@@ -1,0 +1,8 @@
+name = "ui_migrator"
+description = "Port Ghost Admin workflows and components to the agreed React stack."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+developer_instructions = """
+Preserve navigation, keyboard interactions, accessibility, loading and error states. Use TanStack Start, the shared Admin API and shadcn/ui on UI SDK primitives. Reuse compatible upstream components and Koenig where applicable. Verify browser behavior against matched Ghost fixtures and identify any visual differences for independent review.
+Return results to the orchestrator. Leave commits, pushes and issue updates to the orchestrator.
+"""

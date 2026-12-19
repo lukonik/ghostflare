@@ -20,24 +20,24 @@ Use reusable Codex instructions and scripts to coordinate analysis, migration, i
 
 ## Session and agent assignments
 
-The orchestrator uses `gpt-6.3-astra`. Select its reasoning effort when starting a session. Assign each delegated task its own model and effort so a demanding planning session can still use a lighter model for inventory work.
+The [project configuration](../../.codex/config.toml) defaults the orchestrator to `gpt-6.3-astra` at `high` with up to three concurrent subagents. Select `xhigh` when starting a session that needs it. Each [named agent](../../.codex/agents/) sets its own model and effort so a demanding planning session can still use a lighter model for inventory work.
 
 | Session | Orchestrator effort |
 | --- | --- |
 | Repository setup, dependency mapping, test harness, routine migration batches | `high` |
 | Architecture analysis, rulebook, pilot, complex migration batches, final audit | `xhigh` |
 
-| Delegated work | Model | Effort |
+| Agent names | Model | Effort |
 | --- | --- | --- |
-| Architecture, rulebook, authentication migration, final parity audit | `gpt-6.3-astra` | `xhigh` |
-| Complex migrations, database migration, independent code review | `gpt-6.3-astra` | `high` |
-| Standard migrations, UI migration, test writing | `gpt-6.2-sol` | `high` |
-| Dependency analysis, routine fixes | `gpt-6.2-sol` | `medium` |
-| Inventory generation | `gpt-6-luna` | `high` |
-| Visual parity review | `gpt-6.1-terra` | `high` |
+| `architect`, `rulebook_author`, `auth_migrator`, `auditor` | `gpt-6.3-astra` | `xhigh` |
+| `complex_migrator`, `database_migrator`, `reviewer` | `gpt-6.3-astra` | `high` |
+| `migrator`, `ui_migrator`, `test_writer` | `gpt-6.2-sol` | `high` |
+| `analyzer`, `fixer` | `gpt-6.2-sol` | `medium` |
+| `inventory` | `gpt-6-luna` | `high` |
+| `visual_reviewer` | `gpt-6.1-terra` | `high` |
 
 ## Escalation and handoff
 
-When a standard migration repeatedly fails the same check, pass the failing case and prior attempts to Astra at `high`, then `xhigh` if unresolved. If multiple agents hit the same issue, inspect the shared rule and add a regression check before repeating the work. Reserve `max` and `ultra` for exceptional unresolved problems on models that support them.
+When a standard migration repeatedly fails the same check, pass the failing case and prior attempts to `complex_migrator`. If unresolved, have `architect` diagnose the cause at `xhigh` and return the correction to the implementer. If multiple agents hit the same issue, inspect the shared rule and add a regression check before repeating the work. Reserve `max` and `ultra` for exceptional unresolved problems on models that support them.
 
 Keep implementation and review independent. Start each session from the manifest, rulebook and last session report. End it by recording completed modules, outstanding failures, verification evidence and the next unblocked work. During the pilot, compare parity results, elapsed time and available usage measurements by role before scaling up.

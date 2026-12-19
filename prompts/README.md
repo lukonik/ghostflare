@@ -17,6 +17,6 @@ Open a fresh Codex session in this repository and send **`@prompts/next.md`**. U
 | [phase-8.md](phase-8.md) | Inventory and parity audit | #44 | xhigh |
 | [phase-9.md](phase-9.md) | Release readiness | #45 | xhigh |
 
-The recommended orchestrator is GPT-6.3 Astra. The table is guidance for session setup. Markdown cannot change the active model, grant permissions or launch future sessions. See [ADR 0014](../docs/adr/0014-track-and-verify-the-port.md) for delegated roles and [the session procedure](session.md) for verification, publishing and recovery.
+The [project settings](../.codex/config.toml) default to GPT-6.3 Astra at `high` in a trusted checkout. Select `xhigh` in the session controls for the phases marked above. The prompt cannot switch the running parent session. See [ADR 0014](../docs/adr/0014-track-and-verify-the-port.md) for the 14 named roles and [the session procedure](session.md) for delegation, verification, publishing and recovery.
 
 The numbers above describe the original [GitHub backlog](https://github.com/lukonik/ghostflare/issues). Check live issue states and blocking relationships on every run. Additional work found by the audit needs an explicit scope and phase assignment.

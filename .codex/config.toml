@@ -1,0 +1,8 @@
+# Default for new Ghostflare sessions. See prompts/README.md for xhigh phases.
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+
+[agents]
+enabled = true
+# The orchestrator is separate from the three concurrent subagents.
+max_concurrent_threads_per_session = 3

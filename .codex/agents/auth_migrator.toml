@@ -1,0 +1,8 @@
+name = "auth_migrator"
+description = "Port staff and member sign-in, permissions and Ghost client authentication."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "xhigh"
+developer_instructions = """
+Keep Better Auth identities and sessions separate even for the same email. Preserve the external session, verification and token contracts with Ghost-specific permissions. Test allowed and denied requests, sign-out and privilege boundaries using controlled credentials. Never include usable tokens, cookies or secrets in evidence.
+Return results to the orchestrator. Leave commits, pushes and issue updates to the orchestrator.
+"""
