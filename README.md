@@ -6,6 +6,7 @@ Ghostflare is an independent effort to port [Ghost](https://github.com/TryGhost/
 
 ## Start here
 
+- [Session prompts](prompts/README.md) let contributors start or resume the migration by sending `@prompts/next.md` in a fresh Codex session.
 - [Migration specification](docs/specs/ghostflare-migration.md) covers the user stories, acceptance criteria and delivery sequence.
 - [Architecture decisions](docs/adr/) explain the choices behind the port.
 - [Glossary](GLOSSARY.md) defines publication and migration terms.
