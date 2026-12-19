@@ -1,0 +1,18 @@
+# Ghostflare
+
+Ghostflare is an independent effort to port [Ghost](https://github.com/TryGhost/Ghost) to Cloudflare Workers. The goal is to let a publisher run one publication in their own Cloudflare account while keeping Ghost's editorial workflows and API contracts.
+
+**Status — design complete, implementation pending.** This repository contains the migration plan. There is no deployable application yet.
+
+## Start here
+
+- [Migration specification](docs/specs/ghostflare-migration.md) covers the user stories, acceptance criteria and delivery sequence.
+- [Architecture decisions](docs/adr/) explain the choices behind the port.
+- [Glossary](GLOSSARY.md) defines publication and migration terms.
+- [GitHub issues](https://github.com/lukonik/ghostflare/issues) track work and dependencies.
+
+## First milestone
+
+Reproduce the [Ghost v6.85.0 baseline](docs/adr/0005-verify-against-a-fixed-ghost-release.md) and make its behavior testable. The first publishing pilot will compare drafting, media uploads, publishing, members-only access and unpublishing through the browser and HTTP APIs.
+
+The planned Worker combines Admin, the APIs and public rendering. It uses D1 for relational data and R2 for media and themes. The default theme will be a LiquidJS port of Source. Existing Handlebars themes require porting, and importing an existing publication is outside the initial scope.
