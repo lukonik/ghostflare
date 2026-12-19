@@ -1,0 +1,32 @@
+name: ghostflare-reference
+
+services:
+  ghost:
+    image: ghost:6.85.0@sha256:dcde808eec117c9780bd6eb50152016088e78d02e113fbf5d5b75075b76e2555
+    ports:
+      - "127.0.0.1:2368:2368"
+    environment:
+      NODE_ENV: development
+      url: http://127.0.0.1:2368
+      database__client: better-sqlite3
+      database__connection__filename: /var/lib/ghost/content/data/ghost-dev.db
+      mail__transport: SMTP
+      mail__options__host: 127.0.0.1
+      mail__options__port: 1025
+      privacy__useTinfoil: "true"
+    volumes:
+      - content:/var/lib/ghost/content
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:2368/ghost/').then(r => process.exit(r.ok ? 0 : 1))",
+        ]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+
+volumes:
+  content:

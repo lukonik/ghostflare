@@ -1,0 +1,19 @@
+# Independent Ghost checkout and local publication data
+/upstream/
+/reference/.local/
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+
+# Dependencies and generated application output
+node_modules/
+.pnpm-store/
+dist/
+.tanstack/
+.wrangler/
+.output/
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/

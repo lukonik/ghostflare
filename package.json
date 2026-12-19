@@ -1,0 +1,22 @@
+{
+  "name": "ghostflare-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @ghostflare/worker dev",
+    "build": "pnpm --filter @ghostflare/worker build",
+    "preview": "pnpm --filter @ghostflare/worker preview",
+    "typecheck": "pnpm --filter @ghostflare/worker typecheck",
+    "lint": "oxlint apps/worker/src apps/worker/test apps/worker/vite.config.ts apps/worker/vitest.config.ts",
+    "format": "oxfmt .oxfmtrc.json .oxlintrc.json package.json pnpm-workspace.yaml tsconfig.base.json apps/worker/src apps/worker/test apps/worker/package.json apps/worker/tsconfig.json apps/worker/vite.config.ts apps/worker/vitest.config.ts apps/worker/wrangler.jsonc",
+    "format:check": "pnpm run format --check",
+    "test": "pnpm --filter @ghostflare/worker test"
+  },
+  "devDependencies": {
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0"
+  },
+  "engines": {
+    "node": "^24.0.0 || ^26.0.0"
+  },
+  "packageManager": "pnpm@11.25.0"
+}
