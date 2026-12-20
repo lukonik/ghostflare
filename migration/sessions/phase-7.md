@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 5 of 26 issues verified · [#23–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 6 of 26 issues verified · [#24–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -195,15 +195,55 @@ Ghost passed 22/22 in 344.31 s and the final focused run passed 4/4 in 63.36 s. 
 
 This client lacked a named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions and configured models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The orchestrator traced Ghost behavior, integrated the APIs, Source and additional tests, and handled GitHub and the handoff.
 
+## Batch 6 · Scheduled publication
+
+2026-12-20 · **Verified [#23](https://github.com/lukonik/ghostflare/issues/23#issuecomment-7884406018) on [main at ca736c6](https://github.com/lukonik/ghostflare/commit/ca736c6c2088a89d7e74f6644e00dd1b12ebefff).** The clean base was `661c53f`. Issues #1–22 had completed closures and evidence on main. The only prerequisite for #23 was #17. This batch kept the shared editor, publication fixtures and controlled clock together. No other ticket was included.
+
+The CLI was signed out and local Git could not push as the repository owner. The verified owner connector read the native dependencies and published the reviewed tree with a check on the expected parent. The fetched commit matched the staged tree. GitHub confirmed one evidence comment and closure as completed.
+
+### Results
+
+The [manifest](../manifest.json) records the Admin and post model ports in `clients/admin` and `ghost`, plus replacements for scheduler operations in `ghost`, `framework/support` and `packages/adapters/scheduling-base`. [Migration 0011](../../packages/database/migrations/0011_scheduling.sql) preserves the existing relations and indexes scheduled entries by UTC deadline. Each minute the [Worker](../../apps/worker/src/worker.ts) awaits [one conditional D1 update](../../packages/database/src/index.ts) of still-scheduled posts and pages due by the event timestamp. Publication sets the current Owner as publisher, retains the chosen time and changes the public revision in the same transaction.
+
+| Check | Expected on Ghost and observed on both publications |
+| --- | --- |
+| [Schedule in Admin](../../packages/parity/test/scheduling-admin.test.ts) | The editor scheduled a post for 16:20 UTC the following day. Reopening the post and updating its paragraph preserved that time. The confirmation card and simulated clipboard used the same shareable preview. The public URL returned 404. An anonymous cancellation returned 403. |
+| Change and cancel | Unschedule returned the item to draft and cleared its date. After rescheduling, the reopened post showed 18:45. Final cancellation preserved the edited Lexical document and kept the public URL private. API cancellation with the date omitted retained the old date but disabled publication. |
+| [Before publication](../../packages/parity/test/scheduling-api.test.ts) | Seven minutes early, stale deliveries published nothing. One minute early, the direct URLs and keyed Content API items returned 404. Neither the home page nor the posts API listed the entries. Ghost's clock advanced without a callback at that minute. The Worker received an early tick. |
+| At the deadline | Two concurrent deliveries published one post and one page. Both URLs and API items returned 200 with the saved body and chosen instant. Only the post appeared in the listings. The editor showed Published and kept the unsaved title locally. Stale cancellation returned 409 and trying to schedule the live post returned 422. |
+| Replay and missed delivery | The canceled draft, deleted post and post moved 15 minutes later stayed private at the first deadline. Nine minutes after the second deadline, the moved post published with its new scheduled date. Replays preserved the revisions and listing counts. Both mailboxes recorded zero additional messages. |
+| [Permissions](../../packages/parity/test/editorial-permissions.test.ts) and validation | An Editor scheduled and canceled another writer's draft. An Author scheduled their own. Demotion to Contributor immediately blocked changes and deletion. Missing, invalid, cleared or too-old deadlines on scheduled entries returned 422. |
+| Sensitivity | Both targets caught two deliberately incorrect results. The first substituted the original time on reopen. The second shifted the Content API timestamp forward one minute. Only comparison values changed. Normal reruns passed. |
+
+The second Worker served warm reads after the transition and on replay. Explicit Update saved the local title after publication. [D1 tests](../../packages/database/test/scheduling.test.ts) counted two changes on one overlapping tick and zero on the other. They also covered owner changes, a missing Owner, a failed relation restore during upgrade, a failed revision change on a large post and successful retries. Failed writes left the saved data and public revision intact.
+
+### Review and limits
+
+Independent code review led to corrections for publisher attribution, deadline refresh and the preview link. The Worker regression suite caught a title-only save after withdrawal that skipped Koenig normalization. Restoring the previous post save path fixed it while status-only changes still preserve the document. The reviewer found no remaining blocker on recheck.
+
+Independent visual review compared six 1280 × 800 pairs in ignored `packages/parity/test-results/scheduling/` and rechecked the full-page schedule flow and centered confirmation. Chrome localizes the native date field. Social sharing controls and parts of the surrounding editor still differ. Mobile Admin and other publication timezones remain unchecked under #30.
+
+[G07](../gaps.md#g07) records the timing difference. Ghost uses per-item timers and a signed callback with a five-minute tolerance. The Worker publishes at the first eligible minute tick, so times between ticks can wait until the next minute. The open editor checks the server for up to 90 seconds after the deadline. Reopen after a longer delay. Hosted Cron, extended outages, large backlogs and other scheduler consumers remain unverified. Newsletter delivery and retries need #34–35. Installation needs #43. No exception was approved.
+
+### Reproduction
+
+Use the [workspace checks](../../docs/workspace.md), Batch 1 commands and [scheduling comparisons](../../packages/parity/README.md#compare-scheduled-publication). The clean reference matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Smoke confirmed Admin, Source and the Content API on the persistent publication. Writes used disposable SQLite Ghost with Source 1.7.7, loopback mail and local workerd with D1 and R2. The tests used Chrome, Node 26.15.0 and pnpm 11.25.0.
+
+- Ghost passed 23 of 24 cases outside scheduling in 357.23 s. A concurrent scheduling fixture occupied the author profile port. Moving scheduling to port 2396 resolved it. The author profile and permission rerun passed 2/2 in 27.10 s and the final scheduling run passed 2/2 in 37.86 s. All 26 distinct cases passed across those runs.
+- With `PARITY_WORKER=1`, the focused scheduling and withdrawal rerun passed 3/3 in 14.81 s. The final `pnpm parity --exclude "**/storage.test.ts" --reporter=verbose` passed 25/25 in 110.96 s. Worker storage uses the database suite.
+- Frozen installation, typecheck, lint, formatting, all 39 D1 tests, build, Worker smoke, manifest regeneration, 17 inventory and graph tests and diff checks passed. Vite still warns about chunk size. The manifest covers 10,202 paths in 69 groups with no cycles or missing providers, seven pending decisions and no fully complete groups.
+
+The client lacked a named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions and configured models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The orchestrator integrated the API, Cron handler, controlled clocks and public comparisons, ran the checks and handled GitHub and the handoff.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#23, schedule and cancel a publication](https://github.com/lukonik/ghostflare/issues/23)** is the earliest eligible issue. After #22 closed, #23–25, #27, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#24, round-trip rich editor cards](https://github.com/lukonik/ghostflare/issues/24)** is the earliest eligible issue. After #23 closed, #24, #25, #27, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
 | #26 | #24 |
 | #29 | #27, #28 |
-| #30 | #23, #26 |
+| #30 | #26 |
 | #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
