@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 8 of 26 issues verified · [#26–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 9 of 26 issues verified · [#27–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -309,14 +309,52 @@ Use the [workspace checks](../../docs/workspace.md), [inventory commands](../man
 
 The active client lacked a named role selector. The isolated CLI exposed all 14 project roles and the checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the configured instructions, model and effort for complex_migrator, database_migrator, test_writer, reviewer and visual_reviewer. The orchestrator implemented the API and theme integration, card rendering, feature and legacy comparisons, then handled final verification and publishing.
 
+## Batch 9 · Downloadable files and embedded media
+
+2026-12-20 · **Verified [#26](https://github.com/lukonik/ghostflare/issues/26#issuecomment-7885179959) on [main at 6998d0d](https://github.com/lukonik/ghostflare/commit/6998d0d8a5811f14e3d9675ee98b59be56d53dcb).** The clean base was `1f2309e`. Earlier handoffs, completed issues #1–25 and evidence on main agreed. The sole dependency for #26 was #24, completed. File, Audio and Video share the upload lifecycle, rendering and publication fixtures. No other issue was included.
+
+The CLI was signed out. The verified owner connector read the native dependencies, created the reviewed Git objects and advanced main against its expected parent. All 31 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
+
+### Results
+
+The [manifest](../manifest.json) records changes in seven source groups. Admin adapts the file uploader and ports the request hook from Admin X. Installed Koenig supplies all three editor components and node types. The Worker validates Lexical and ports web rendering, Source player behavior and feed conversion. R2 replaces local storage and adapts the storage base’s naming rules. The existing `MEDIA` binding needs no migration.
+
+| Check | Expected on Ghost and observed on both publications |
+| --- | --- |
+| [Edit and publish](../../packages/parity/test/media-cards.test.ts) | The `.exe` extension failed with 415. The same card accepted a text file. The WAV and MP4 retained their sources, titles or filenames, duration or dimensions and the generated JPEG. All three reopened in order at 1280 × 800 and 390 × 844. The published media nodes matched the draft exactly. |
+| Anonymous Source | Chrome downloaded the original filename and exact bytes, decoded the 160 × 90 poster and played and paused both three-second recordings at both widths. The file and audio cards measured about 102 and 104 pixels high. Video retained its 16:9 ratio. Removing the observed poster URL from a copy of the markup failed the intended assertion on both targets. Restored runs passed. |
+| [Uploads and errors](../../packages/parity/test/media-api.test.ts) | Signed-out requests returned 403. Truncated multipart returned 400, missing files 422 and unsupported file extensions, media types or artwork 415. Valid requests returned 201 with dated URLs and the submitted reference. Replacement thumbnails returned 200. Numbered filenames kept the earlier bytes intact. HTML downloads used plain text. |
+| Retrieval | GET and HEAD agreed on type, length, cache policy and byte-range support. Matching ETags returned 304. Fixed, open-ended and suffix ranges returned 206 and the exact slices. Disjoint ranges returned 200, out-of-bounds reads 416 and missing files 404. |
+| Public reads and restrictions | The keyed Content API and Source retained the published HTML including artwork, looping video, caption and custom poster. RSS supplied native controls and the selected poster. After changing to members-only, warm and fresh anonymous reads omitted the protected cards. A known media URL still served the original bytes. |
+| [Recovery](../../packages/parity/test/media-recovery.test.ts) | A truncated WAV produced no playable draft source. A simulated 415 on the generated thumbnail exposed a retry card. Valid replacements survived reload. The two differences below were reproduced. |
+
+### Review and limits
+
+Ghost returned 201 for the truncated WAV and its editor could not obtain a duration. The Worker editor reports the error before POST. After the failed thumbnail PUT, Ghost saved the video URL despite an empty picker. The Worker omits that new video from the draft until it has a poster. API-supplied videos can still lack a thumbnail.
+
+Independent review found incomplete-card validation, RSS playback and editor timing issues. Invalid Worker input now returns 422 before mutation. RSS and scriptless previews offer native playback. Uploads wait for metadata and staged URLs, with bounded waits and cleanup on removal. Holding the JPEG callback reproduced two failures on the previous build. The new regressions verified that a replacement drop keeps Preview and Publish disabled and that deleting a pasted video cancels the upload even after decoding finishes. The reviewer cleared both fixes.
+
+Independent visual review compared four pairs under ignored `packages/parity/test-results/media-cards/`. Matching the Admin gradient and public file padding corrected the poster overlay and a four-pixel shift below the file. A minor metadata baseline difference remains. The absent Admin cover row shifts cards about 60 pixels upward and the mobile editor is wider. Check these and broader drag, clipboard and keyboard behavior under #30.
+
+[G03](../gaps.md#g03) and [G04](../gaps.md#g04) track the failure differences, canonical local URLs, caption subset, 10 MiB multipart limit, 100 name attempts, narrower SVG handling and unverified hosted behavior. Fourteen other card families remain, including provider embeds without an assigned issue. No exception was approved.
+
+### Reproduction
+
+Use the [workspace checks](../../docs/workspace.md), [manifest checks](../manifest/README.md#check-the-baseline) and [media comparisons](../../packages/parity/README.md#compare-file-audio-and-video-cards). The clean pin was Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5` with Source 1.7.7. Persistent Admin, Source and Content API smoke passed. Writes used disposable SQLite Ghost, isolated mail and local workerd with D1, R2 and Images. The runs used Chrome, Node 26.15.0 and pnpm 11.25.0.
+
+- Ghost passed 31 existing scenarios in 465.03 s and the three shared media checks in 43.94 s. The additional cancellation case exercises the Worker guard only.
+- On the final build, `PARITY_WORKER=1 pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 34/34 in 146.48 s. Only the Ghost-specific storage test was excluded. The four Worker media cases also passed separately in 19.66 s. The clean run followed correction of a relative fixture path and a wait for the complete initial draft.
+- Frozen install, typecheck, lint, formatting, 42 D1 tests, production build, Worker smoke, two image HTML tests, manifest regeneration and verification, 17 inventory and graph tests and Git diff checks passed. Vite still warns about chunk size. The manifest retains 10,202 paths in 69 groups, seven pending decisions, zero cycles, zero missing providers and no fully complete groups.
+
+The active client lacked a project role selector. The local CLI prompt exposed an agent-type parameter without the project descriptions. All 14 checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions, model and effort for complex_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. Repeated slash-menu failures were escalated to complex_migrator. Both browser checks now select a whole paragraph and wait for the menu. The orchestrator integrated rendering, access checks, API and recovery comparisons, editor fixes, verification and publishing.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#26, publish downloadable files and embedded media](https://github.com/lukonik/ghostflare/issues/26)** is the earliest eligible issue. After #25 closed, #26, #27, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#27, browse paginated Source archives](https://github.com/lukonik/ghostflare/issues/27)** is the earliest eligible issue. After #26 closed, #27, #28, #30, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
 | #29 | #27, #28 |
-| #30 | #26 |
 | #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
