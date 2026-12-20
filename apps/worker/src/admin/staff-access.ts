@@ -38,6 +38,7 @@ export function staffAccess(user: StaffUser) {
   const staffSettings = administrator || roles.has("Editor") || roles.has("Super Editor");
   return {
     administrator,
+    members: administrator || roles.has("Super Editor"),
     contributor,
     staffSettings,
     ownPostsOnly: contributor || roles.has("Author"),

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authorizationError, denied, failure, originError, readBody, respond } from "./http";
 import { clearLimit, clearVerificationEmailLimit, limit } from "./limits";
 import { directory } from "./directory";
+import { audience } from "./audience";
 import { invitation } from "./invites";
 import { setup } from "./owner";
 import { settings } from "./settings";
@@ -181,7 +182,7 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
   if (
     action === "DELETE /ghost/api/admin/session" ||
     path === "/ghost/api/admin/settings" ||
-    /^\/ghost\/api\/admin\/(users|roles|invites)(?:\/|$)/.test(path)
+    /^\/ghost\/api\/admin\/(users|roles|invites|members|newsletters)(?:\/|$)/.test(path)
   ) {
     const refused = authorizationError(request) ?? originError(request, ctx.origin);
     if (refused) return refused;
@@ -189,6 +190,8 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
     if (!authorized(current)) return denied();
     if (action === "DELETE /ghost/api/admin/session") return signOut(ctx, current);
     if (path === "/ghost/api/admin/settings") return settings(ctx, current.user);
+    if (/^\/ghost\/api\/admin\/(members|newsletters)(?:\/|$)/.test(path))
+      return audience(ctx, current.user, path);
     return directory(ctx, current.user, path);
   }
 }

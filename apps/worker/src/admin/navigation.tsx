@@ -126,6 +126,14 @@ function SidebarLinks({
             <Tag size={iconSize} strokeWidth={1.5} aria-hidden /> Tags
           </NavLink>
         )}
+        {access.members && (
+          <NavLink
+            href="#/members"
+            current={screen === "/members" || screen.startsWith("/members/")}
+          >
+            <UsersRound size={iconSize} strokeWidth={1.5} aria-hidden /> Members
+          </NavLink>
+        )}
       </div>
       <div className="mt-auto pt-6">
         {access.staffSettings && (

@@ -224,8 +224,7 @@ async function checkSource(page: Page, expected: typeof updated, origin: string,
   await checkSourceLinks(page.locator(".gh-footer-menu"), expected.secondary_navigation, origin);
 }
 
-// Regression checks for the Worker editor and local Portal. The isolated
-// reference cannot load the third-party Portal bundle.
+// Regression checks for the Worker editor and local Portal.
 async function checkWorkerMenu(staff: Page, reader: Page, dialog: Locator, origin: string) {
   const panel = await navigationPanel(dialog, "Primary");
   const inputs = panel.getByTestId("navigation-item-editor").getByLabel("URL", { exact: true });
@@ -252,7 +251,10 @@ async function checkWorkerMenu(staff: Page, reader: Page, dialog: Locator, origi
   await reader.goto("/");
   await reader.locator(".gh-burger").click();
   await reader.getByRole("link", { name: "Join for free" }).click();
-  await reader.getByRole("dialog", { name: "Subscribe" }).waitFor();
+  await reader
+    .getByRole("dialog", { name: updated.title, exact: true })
+    .getByRole("button", { name: "Sign up", exact: true })
+    .waitFor();
 
   // A session lost in another tab must not discard the pending edit.
   const reopened = await showNavigation(staff);

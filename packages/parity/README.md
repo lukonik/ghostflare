@@ -314,6 +314,29 @@ try { pnpm parity draft.test.ts member.test.ts themes.test.ts } finally { Remove
 - [Draft](test/draft.test.ts) reopens a Koenig paragraph from the Admin API and in Chrome. It checks the UUID preview, anonymous denials, invalid JSON in Lexical, rejected stale edits, wrong media type, list navigation, keyboard save and immediate Back. The preview link is shareable. Keep it private. On the Worker, revoking the session before focus and reconnect must preserve the unsaved title and deny the next write.
 - [Themes](test/themes.test.ts) exercises upload, activation, invalid replacement and switching back through Admin and the API. The Handlebars reference includes Ghost's head, foot and card styling requirements. The Liquid ZIP has a root `package.json` with name and version, `index.liquid`, `post.liquid` and optionally `page.liquid`. The [validator](../../apps/worker/src/themes/bundle.ts) also accepts [shared templates and a bounded posts query](#compare-related-posts-and-uploaded-layouts). Sandboxed themes use escaped output with a small filter set and have no Portal script, custom settings or uploaded assets. The owner can also restore bundled Source 1.7.7. The [integrated check](#review-the-image-post) exercises the Liquid Source upload separately.
 
+## Compare member profiles and subscriptions
+
+Run from the workspace root with Chrome, Docker and the frozen dependencies installed. Leave loopback ports 2372–2373 and 2416–2419 available. These tests use temporary publications, local mail capture and synthetic identities. Playwright serves the pinned `@tryghost/portal@2.72.0` package for Ghost’s Portal script request. All other off-site requests remain blocked. The Worker runs its own Portal.
+
+```powershell
+pnpm parity member-portal member-preferences member.test editorial-permissions --reporter=verbose
+pnpm parity member-portal member-preferences --mode changed --reporter=verbose
+pnpm parity member-portal member-preferences --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity member-portal member-preferences member.test editorial-permissions --reporter=verbose
+} finally {
+  Remove-Item Env:PARITY_WORKER
+}
+```
+
+- [Profile and subscription API](test/member-preferences.test.ts) checks a free reader and a second reader sharing the Owner's address. Compare the reader's UUID and newsletter list to Admin browse by email and read by ID. Ghost returns `subscribed: false` on the reader account even with an active subscription. Admin derives its flag from the active list. Test invalid selections, sign-out, sign-in, signed changes, and partial and full one-click unsubscribe. An unsubscribe link is a credential. Never paste one into a report.
+- [Portal and Admin](test/member-portal.test.ts) compares signup with an explicit alternative to the default newsletter, a name edit, help, a second subscription, unsubscribe, logout and sign-in at 1280 × 800 and 390 × 844. The same staff identity remains active. An anonymous browser can follow a signed link. A different signed-in reader sees a warning. Worker-only checks exercise a stale tab after a session switch and the 101st newsletter in Admin.
+- [Editorial permissions](test/editorial-permissions.test.ts) checks live role changes on an existing staff cookie. Super Editor and Administrator can list members. Editor receives 403. [Member isolation](test/member.test.ts) also checks that a member cookie alone cannot perform editorial operations.
+
+Changed mode must fail at the stale default newsletter and both incorrect Admin switch values. It changes only the compared result. Restore ordinary mode before relying on the captures under the ignored `packages/parity/test-results/member-portal/`. Compare the selected controls and member fields. The Admin details have different page heights and scroll positions. [G16](../../migration/gaps.md#g16) records the remaining differences.
+
 ## Compare responsive images
 
 Use the [workspace prerequisites](../../docs/workspace.md), Chrome and disposable local publications. Leave ports 2372–2373, 2385–2386, 2400 and 2410 free. Clear `PARITY_WORKER` and `PARITY_TARGET` first. Each changed run should exit 1 at **Chrome selects the desktop and mobile responsive URLs**. It replaces the desktop `w1000` URL in a copy of the observations with the bare upload. The stored post, image and mobile selection stay unchanged.

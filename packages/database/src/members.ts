@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { and, count, desc, eq, exists, getTableColumns, gt, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -91,4 +92,280 @@ export async function pruneMembers(db: D1Database) {
 
 export function memberStore(db: D1Database) {
   return drizzle(db, { schema: { user, account, session, verification, signingKey } });
+}
+
+const profile = sqliteTable("member_profile", {
+  id: text().primaryKey(),
+  uuid: text().notNull(),
+  expertise: text(),
+  enable_comment_notifications: integer({ mode: "boolean" }).notNull(),
+  enable_updates_and_announcements: integer({ mode: "boolean" }),
+});
+
+const newsletters = sqliteTable("newsletters", {
+  id: text().primaryKey(),
+  uuid: text().notNull(),
+  name: text().notNull(),
+  slug: text().notNull(),
+  description: text(),
+  status: text({ enum: ["active", "archived"] })
+    .notNull()
+    .default("active"),
+  visibility: text().notNull().default("members"),
+  subscribe_on_signup: integer({ mode: "boolean" }).notNull(),
+  sort_order: integer().notNull(),
+});
+
+const links = sqliteTable("member_newsletters", {
+  member: text("member_uuid").notNull(),
+  newsletter: text("newsletter_id").notNull(),
+});
+
+export type Newsletter = typeof newsletters.$inferSelect;
+export type MemberProfile = typeof profile.$inferSelect & {
+  name: string | null;
+  email: string;
+  avatar_image: string | null;
+  created_at: string;
+  updated_at: string;
+  subscribed: boolean;
+  newsletters: Newsletter[];
+};
+
+export function listNewsletters(binding: D1Database, includeArchived = false) {
+  return drizzle(binding)
+    .select()
+    .from(newsletters)
+    .where(includeArchived ? undefined : eq(newsletters.status, "active"))
+    .orderBy(newsletters.sort_order, newsletters.id)
+    .all();
+}
+
+export async function addNewsletter(
+  binding: D1Database,
+  input: Pick<Newsletter, "name" | "slug" | "description" | "subscribe_on_signup">,
+  actorId: string,
+) {
+  const row = await drizzle(binding)
+    .insert(newsletters)
+    .select(sql`select lower(hex(randomblob(12))), ${crypto.randomUUID()}, ${input.name},
+      ${input.slug}, ${input.description}, 'active', 'members', ${Number(input.subscribe_on_signup)},
+      (select coalesce(max(sort_order), -1) + 1 from newsletters)
+      where exists (select 1 from staff_user where id = ${actorId} and status = 'active'
+        and role in ('Owner', 'Administrator'))`)
+    .returning()
+    .get();
+  return row ?? null;
+}
+
+type BrowseMembers = { limit: number; offset: number; email?: string; search?: string };
+
+// Page the people before joining their subscriptions. Both the rows and count
+// come from the same D1 snapshot, even on a page past the last result.
+async function readProfiles(
+  binding: D1Database,
+  filter: SQL | undefined,
+  { limit, offset }: BrowseMembers,
+  includeArchived = false,
+) {
+  const db = drizzle(binding);
+  const page = db
+    .select({
+      ...getTableColumns(profile),
+      email: user.email,
+      name: user.name,
+      avatar_image: user.image,
+      created_at: user.createdAt,
+      updated_at: user.updatedAt,
+    })
+    .from(profile)
+    .innerJoin(user, eq(profile.uuid, user.id))
+    .where(filter)
+    .orderBy(desc(user.createdAt), desc(profile.id))
+    .limit(limit)
+    .offset(offset)
+    .as("person");
+  // D1 batch returns rows keyed by column name. Read people and newsletters
+  // separately so their id, uuid and name columns cannot overwrite each other.
+  const [people, choices, [summary]] = await db.batch([
+    db.select().from(page).orderBy(desc(page.created_at), desc(page.id)),
+    db
+      .select({ member: links.member, ...getTableColumns(newsletters) })
+      .from(page)
+      .innerJoin(links, eq(page.uuid, links.member))
+      .innerJoin(newsletters, eq(links.newsletter, newsletters.id))
+      .where(includeArchived ? undefined : eq(newsletters.status, "active"))
+      .orderBy(newsletters.sort_order, newsletters.id),
+    db
+      .select({ total: count() })
+      .from(profile)
+      .innerJoin(user, eq(profile.uuid, user.id))
+      .where(filter),
+  ]);
+  const members = new Map<string, MemberProfile>();
+  for (const person of people) {
+    members.set(person.uuid, {
+      ...person,
+      name: person.name || null,
+      created_at: person.created_at.toISOString(),
+      updated_at: person.updated_at.toISOString(),
+      subscribed: false,
+      newsletters: [],
+    });
+  }
+  for (const { member: uuid, ...newsletter } of choices) {
+    const member = members.get(uuid)!;
+    // Ghost keeps an archived association in the reader's round trip. Admin
+    // shows active ones only and derives its subscribed flag from those.
+    if (newsletter.status === "active") member.subscribed = true;
+    member.newsletters.push(newsletter);
+  }
+  return { members: [...members.values()], total: summary.total };
+}
+
+export function browseMembers(binding: D1Database, options: BrowseMembers) {
+  const { email, search } = options;
+  const filter = and(
+    email === undefined ? undefined : eq(user.email, email),
+    search
+      ? sql`(instr(lower(${user.name}), lower(${search})) or instr(lower(${user.email}), lower(${search})))`
+      : undefined,
+  );
+  return readProfiles(binding, filter, options);
+}
+
+export async function getMember(binding: D1Database, id: string) {
+  const result = await readProfiles(binding, eq(profile.id, id), { limit: 1, offset: 0 });
+  return result.members[0] ?? null;
+}
+
+export async function getMemberByUuid(binding: D1Database, uuid: string) {
+  const result = await readProfiles(binding, eq(profile.uuid, uuid), { limit: 1, offset: 0 }, true);
+  return result.members[0] ?? null;
+}
+
+const defaults = sql`status = 'active' and subscribe_on_signup = 1 and visibility = 'members'`;
+
+// Only after verification. A second open or a concurrent signup cannot reset
+// a reader's choices. Only the new user id can receive the initial memberships.
+export async function registerMember(
+  binding: D1Database,
+  input: { email: string; name: string; newsletters?: string[] },
+) {
+  const db = drizzle(binding);
+  const id = crypto.randomUUID();
+  const now = new Date();
+  const selected =
+    input.newsletters === undefined
+      ? defaults
+      : sql`status = 'active' and id in (select value from json_each(${JSON.stringify(input.newsletters)}))`;
+  await db.batch([
+    db
+      .insert(user)
+      .values({
+        id,
+        email: input.email,
+        name: input.name,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing({ target: user.email }),
+    db.insert(links).select(sql`select ${id}, id from newsletters where ${selected}
+      and exists (select 1 from member_user where id = ${id})`),
+  ]);
+}
+
+export type MemberChanges = Partial<
+  Pick<
+    MemberProfile,
+    | "name"
+    | "expertise"
+    | "enable_comment_notifications"
+    | "enable_updates_and_announcements"
+    | "subscribed"
+  >
+> & {
+  newsletters?: string[];
+  removeNewsletterUuid?: string;
+};
+
+// The caller supplies either a verified signed-link identity or a live
+// Better Auth session. Check the latter again inside every batched write.
+export async function editMember(
+  binding: D1Database,
+  uuid: string,
+  changes: MemberChanges,
+  sessionId?: string,
+) {
+  const db = drizzle(binding);
+  // Use one expiry boundary for the whole batch. Every statement must
+  // either apply the change or leave the member completely untouched.
+  const now = new Date();
+  const allowed =
+    sessionId === undefined
+      ? exists(db.select({ id: user.id }).from(user).where(eq(user.id, uuid)))
+      : exists(
+          db
+            .select({ id: session.id })
+            .from(session)
+            .where(
+              and(eq(session.id, sessionId), eq(session.userId, uuid), gt(session.expiresAt, now)),
+            ),
+        );
+  const person = db
+    .update(user)
+    .set({
+      name: changes.name === null ? "" : changes.name,
+      updatedAt: now,
+    })
+    .where(and(eq(user.id, uuid), allowed))
+    .returning({ id: user.id });
+  const { expertise, enable_comment_notifications, enable_updates_and_announcements } = changes;
+  const writes = [];
+  if (
+    expertise !== undefined ||
+    enable_comment_notifications !== undefined ||
+    enable_updates_and_announcements !== undefined
+  ) {
+    writes.push(
+      db
+        .update(profile)
+        .set({ expertise, enable_comment_notifications, enable_updates_and_announcements })
+        .where(and(eq(profile.uuid, uuid), allowed)),
+    );
+  }
+  const ids = changes.newsletters ?? (changes.subscribed === false ? [] : undefined);
+  if (ids !== undefined || changes.removeNewsletterUuid) {
+    const remove = changes.removeNewsletterUuid
+      ? sql`uuid = ${changes.removeNewsletterUuid}`
+      : sql`id not in (select value from json_each(${JSON.stringify(ids)}))`;
+    writes.push(
+      db
+        .delete(links)
+        .where(
+          and(
+            eq(links.member, uuid),
+            allowed,
+            sql`newsletter_id in (select id from newsletters where status = 'active' and ${remove})`,
+          ),
+        ),
+    );
+  }
+  if (ids?.length || (ids === undefined && changes.subscribed === true)) {
+    // The legacy flag restores defaults only if no active choices remain.
+    const chosen = ids
+      ? sql`status = 'active' and id in (select value from json_each(${JSON.stringify(ids)}))`
+      : sql`${defaults} and not exists (select 1 from member_newsletters l
+          join newsletters n on l.newsletter_id = n.id where l.member_uuid = ${uuid} and n.status = 'active')`;
+    writes.push(
+      db
+        .insert(links)
+        .select(sql`select ${uuid}, id from newsletters
+      where ${chosen} and ${allowed}`)
+        .onConflictDoNothing(),
+    );
+  }
+  const [changed] = await db.batch([person, ...writes]);
+  return changed.length > 0;
 }

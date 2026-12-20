@@ -8,8 +8,8 @@ import { startMailCapture } from "./staff-mail";
 export const admin = "/ghost/api/admin/";
 export const worker = process.env.PARITY_WORKER === "1";
 
-// Run the same browser requests on both sites. The isolated Ghost fixture
-// cannot load Portal's external bundle, so also exercise the Worker UI below.
+// Run same-origin requests on both sites. The dedicated member-portal test
+// supplies a local copy of the reference Portal in its own browser contexts.
 export async function requestLink(
   page: Page,
   action: "signup" | "signin",
@@ -184,7 +184,12 @@ export async function withMailPublication(
       mail = await startMailCapture();
       mailUrl = mail.url;
       const publication = await workerPublication(
-        { STAFF_MAIL_URL: mailUrl, USE_STRUCTURED_DATA: String(!!options.useStructuredData) },
+        {
+          STAFF_MAIL_URL: mailUrl,
+          // Ghost's pinned development config sets mail.from independently of support.
+          DEFAULT_EMAIL_ADDRESS: "test@example.com",
+          USE_STRUCTURED_DATA: String(!!options.useStructuredData),
+        },
         options.secondReader,
         options.controlClock,
       );

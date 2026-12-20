@@ -13,6 +13,7 @@ export interface StaffEnv {
   BETTER_AUTH_SECRET: string;
   ADMIN_ORIGIN?: string;
   STAFF_MAIL_URL?: string;
+  DEFAULT_EMAIL_ADDRESS?: string;
   STAFF_REQUIRE_EMAIL_MFA?: string;
   STAFF_DEVICE_VERIFICATION?: string;
 }

@@ -1,0 +1,360 @@
+import { CircleUserRound } from "lucide-react";
+import type { FormEvent } from "react";
+
+export type AccountScreen =
+  | "account"
+  | "account/profile"
+  | "account/newsletters"
+  | "account/newsletters/help";
+
+export type Newsletter = {
+  id: string;
+  name: string;
+  description: string | null;
+  subscribe_on_signup?: boolean;
+};
+
+export type PortalSite = {
+  title: string;
+  comments_enabled: string;
+  accent_color?: string;
+  default_email_address?: string;
+  newsletters: Newsletter[];
+};
+
+export type Account = {
+  uuid: string;
+  email: string;
+  name: string | null;
+  newsletters: Newsletter[];
+  enable_comment_notifications: boolean;
+};
+
+export type AccountUpdate = {
+  name?: string;
+  newsletters?: { id: string }[];
+  enable_comment_notifications?: boolean;
+  enable_updates_and_announcements?: boolean;
+};
+
+type MemberAccountProps = {
+  member: Account;
+  screen: AccountScreen;
+  site: PortalSite | null | undefined;
+  busy: boolean;
+  navigate: (screen: AccountScreen) => void;
+  update: (fields: AccountUpdate, message: string) => void;
+  logout: () => void;
+};
+
+export function MemberAccount({
+  member,
+  screen,
+  site,
+  busy,
+  navigate,
+  update,
+  logout,
+}: MemberAccountProps) {
+  const subscribed = member.newsletters.length > 0;
+  const commentsEnabled = !!site?.comments_enabled && site.comments_enabled !== "off";
+  const newsletters = site?.newsletters ?? [];
+  const managePreferences = newsletters.length > 1 || commentsEnabled;
+  const supportAddress = `noreply@${location.hostname}`;
+  const sender = site?.default_email_address || supportAddress;
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name")).trim();
+    update({ name }, "Account details updated successfully");
+  }
+
+  function changeNewsletters(selection: Newsletter[]) {
+    update({ newsletters: selection.map(({ id }) => ({ id })) }, "Email preferences updated.");
+  }
+
+  if (screen === "account/profile") {
+    return (
+      <>
+        <h2 id="member-title" tabIndex={-1}>
+          Account settings
+        </h2>
+        <form onSubmit={save} className="member-profile">
+          <label>
+            Name
+            <input
+              name="name"
+              autoComplete="name"
+              defaultValue={member.name ?? ""}
+              placeholder="Jamie Larson"
+              maxLength={191}
+              readOnly={busy}
+            />
+          </label>
+          <label>
+            Email
+            <input name="email" type="email" value={member.email} readOnly />
+          </label>
+          <button className="member-action" type="submit" disabled={busy}>
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </form>
+      </>
+    );
+  }
+
+  if (screen === "account/newsletters/help") {
+    return (
+      <div className="member-help">
+        <h2 id="member-title" tabIndex={-1}>
+          Help! I'm not receiving emails
+        </h2>
+        <p>If a newsletter you subscribed to hasn't arrived, here are a few things to check.</p>
+        <h3>Verify your email address is correct</h3>
+        <p>
+          Your account email is <strong>{member.email}</strong>. If that address is incorrect,
+          contact support.
+        </p>
+        <h3>Check spam &amp; promotions folders</h3>
+        <p>
+          If you find a newsletter in Spam or Promotions, mark it as safe or move it to your inbox.
+        </p>
+        <h3>Create a new contact</h3>
+        <p>
+          Add <strong>{sender}</strong> to your email contacts.
+        </p>
+        <h3>Check with your mail provider</h3>
+        <p>
+          If you use a corporate or government email account, ask your IT department to allow
+          messages from <strong>{sender}</strong>.
+        </p>
+        <h3>Get in touch for help</h3>
+        <p>
+          If you're still missing emails, contact{" "}
+          <a href={`mailto:${supportAddress}`}>{supportAddress}</a>.
+        </p>
+      </div>
+    );
+  }
+
+  if (screen === "account/newsletters") {
+    return (
+      <>
+        <h2 id="member-title" tabIndex={-1}>
+          Email preferences
+        </h2>
+        {site ? (
+          <EmailPreferences
+            member={member}
+            site={site}
+            busy={busy}
+            update={update}
+            openHelp={() => navigate("account/newsletters/help")}
+          />
+        ) : (
+          <DirectoryStatus site={site} />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <CircleUserRound className="member-avatar" aria-hidden size={56} strokeWidth={0.85} />
+      <h2 id="member-title" tabIndex={-1}>
+        Your account
+      </h2>
+      <div className="member-list">
+        <button
+          className="member-row"
+          data-test-button="edit-profile"
+          aria-label="Edit account"
+          aria-describedby="member-email"
+          onClick={() => navigate("account/profile")}
+          disabled={busy}
+        >
+          <span>
+            <span className="member-row-label">{member.name || "Account"}</span>
+            <span className="member-row-description" id="member-email">
+              {member.email}
+            </span>
+          </span>
+          <span className="member-row-action" aria-hidden>
+            Edit
+          </span>
+        </button>
+        {managePreferences ? (
+          <button
+            className="member-row"
+            data-test-button="manage-newsletters"
+            aria-label="Manage email preferences"
+            onClick={() => navigate("account/newsletters")}
+            disabled={busy}
+          >
+            <span>
+              <span className="member-row-label">Emails</span>
+              <span className="member-row-description">Update your preferences</span>
+            </span>
+            <span className="member-row-action" aria-hidden>
+              Manage
+            </span>
+          </button>
+        ) : (
+          !!newsletters.length && (
+            <PreferenceButton
+              label="Email newsletter"
+              description={subscribed ? "Subscribed" : "Unsubscribed"}
+              testId="default-newsletter-toggle"
+              checked={subscribed}
+              busy={busy}
+              onClick={() => changeNewsletters(subscribed ? [] : newsletters)}
+            />
+          )
+        )}
+      </div>
+      {!site && <DirectoryStatus site={site} />}
+      <footer className="member-footer">
+        <button
+          className="member-secondary"
+          data-test-button="footer-signout"
+          disabled={busy}
+          onClick={logout}
+        >
+          Sign out
+        </button>
+        <a
+          className="member-secondary member-support"
+          data-test-link="footer-support"
+          href={`mailto:${supportAddress}`}
+        >
+          Contact support
+        </a>
+      </footer>
+    </>
+  );
+}
+
+export function EmailPreferences({
+  member,
+  site,
+  busy,
+  update,
+  openHelp,
+}: {
+  member: Pick<Account, "newsletters" | "enable_comment_notifications">;
+  site: PortalSite;
+  busy: boolean;
+  update: MemberAccountProps["update"];
+  openHelp?: () => void;
+}) {
+  const commentsEnabled = !!site.comments_enabled && site.comments_enabled !== "off";
+  const commentSubscription = commentsEnabled && member.enable_comment_notifications;
+  const hasSubscription = member.newsletters.length > 0 || commentSubscription;
+
+  function toggleNewsletter(newsletter: Newsletter, subscribed: boolean) {
+    const selection = subscribed
+      ? member.newsletters.filter(({ id }) => id !== newsletter.id)
+      : [...member.newsletters, newsletter];
+    update({ newsletters: selection.map(({ id }) => ({ id })) }, "Email preferences updated.");
+  }
+
+  return (
+    <>
+      <div className="member-list">
+        {site.newsletters.map((newsletter) => {
+          const subscribed = member.newsletters.some(({ id }) => id === newsletter.id);
+          return (
+            <PreferenceButton
+              key={newsletter.id}
+              label={newsletter.name}
+              description={newsletter.description}
+              testId="newsletter-toggle"
+              checked={subscribed}
+              busy={busy}
+              onClick={() => toggleNewsletter(newsletter, subscribed)}
+            />
+          );
+        })}
+        {commentsEnabled && (
+          <PreferenceButton
+            label="Comments"
+            description="Get notified when someone replies to your comment"
+            testId="comment-toggle"
+            checked={commentSubscription}
+            busy={busy}
+            onClick={() =>
+              update(
+                { enable_comment_notifications: !commentSubscription },
+                "Comment preferences updated.",
+              )
+            }
+          />
+        )}
+        {openHelp && hasSubscription && (
+          <div className="member-list-help">
+            <span>Not receiving emails?</span>
+            <button type="button" disabled={busy} onClick={openHelp}>
+              Get help <span aria-hidden>→</span>
+            </button>
+          </div>
+        )}
+      </div>
+      <button
+        className="member-secondary member-unsubscribe"
+        data-test-button="unsubscribe-from-all-emails"
+        disabled={busy || !hasSubscription}
+        onClick={() =>
+          update(
+            {
+              newsletters: [],
+              ...(commentsEnabled ? { enable_comment_notifications: false } : {}),
+            },
+            "Unsubscribed from all emails.",
+          )
+        }
+      >
+        Unsubscribe from all emails
+      </button>
+    </>
+  );
+}
+
+function DirectoryStatus({ site }: { site: null | undefined }) {
+  return site === null ? (
+    <p role="alert">Email preferences could not be loaded. Please refresh the page.</p>
+  ) : (
+    <p role="status">Loading email preferences…</p>
+  );
+}
+
+export function PreferenceButton({
+  label,
+  description,
+  testId,
+  checked,
+  busy,
+  onClick,
+}: {
+  label: string;
+  description: string | null;
+  testId: string;
+  checked: boolean;
+  busy: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className="member-row member-preference"
+      aria-pressed={checked}
+      disabled={busy}
+      data-testid={testId}
+      onClick={onClick}
+    >
+      <span>
+        <span className="member-row-label">{label}</span>
+        {description && <span className="member-row-description">{description}</span>}
+      </span>
+      <span className="member-toggle" aria-hidden />
+    </button>
+  );
+}

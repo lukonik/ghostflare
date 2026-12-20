@@ -337,11 +337,13 @@ test("The same staff session gains and loses editorial privileges as the owner c
     });
 
     await change("Super Editor");
+    await checked(await writer.get(admin + "members/"), 200);
     expect((await checked(await renameTag(), 200)).tags[0].name).toBe("Tide charts");
     const revised = await saved(await edit(original, { title: "Revised" }));
     expect(revised).toMatchObject({ title: "Revised", primary_author: { id: owner.id } });
     await denied(await activate(), "activate", "themes");
     await change("Editor");
+    await denied(await writer.get(admin + "members/"), "browse", "members");
     const planned = await saved(await edit(revised, schedule));
     expect(planned.status).toBe("scheduled");
     const canceled = await saved(await edit(planned, { status: "draft", published_at: null }));
@@ -364,6 +366,7 @@ test("The same staff session gains and loses editorial privileges as the owner c
     expect((await manager.delete(invites + pending.invites[0].id + "/")).status()).toBe(204);
     if (worker) await checkStaffDirectory(page, staff, origin, roleId("Administrator"));
     await change("Administrator");
+    await checked(await writer.get(admin + "members/"), 200);
     expect((await activate()).status()).toBe(200);
     await denied(await writer.put(userPath(owner.id), assignment("Author")), "edit", "users");
     expect((await checked(await manager.get(me), 200)).users[0].roles[0].name).toBe("Owner");

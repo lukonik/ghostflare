@@ -137,13 +137,14 @@ test("A member sharing a staff email has no staff access, and member logout pres
     if (worker) {
       await page.goto("/#/portal/signin");
       await page.getByRole("textbox", { name: "Email address" }).fill(fixture.email);
-      await page.getByRole("dialog").getByRole("button", { name: "Sign in" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
       await page.getByText("Check your email").waitFor();
       await followLink(page, mailUrl, "signin", 3);
       await page.getByRole("link", { name: "Account", exact: true }).click();
       await page.getByText(fixture.email, { exact: true }).waitFor();
       await page.getByRole("button", { name: "Sign out" }).click();
-      await page.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+      await page.waitForURL((url) => url.pathname === "/" && !url.hash);
+      await page.getByRole("link", { name: "Sign in", exact: true }).waitFor();
       await identity(page, false);
       await staffRead();
     }

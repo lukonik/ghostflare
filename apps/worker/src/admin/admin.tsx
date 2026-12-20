@@ -11,6 +11,7 @@ import { staffAccess, type StaffUser } from "./staff-access";
 import { PublicationSettings } from "./publication-settings";
 import { TagScreen } from "./tags";
 import { AdminNavigation, postViews } from "./navigation";
+import { Members } from "./members";
 
 async function loadSession() {
   const { setup } = await getAdmin<{ setup: [{ status: boolean }] }>("authentication/setup/");
@@ -41,6 +42,7 @@ export function Admin() {
   const editor = /^\/editor\/(post|page)(?:\/([a-z0-9_-]+))?$/i.exec(screen);
   const pagesScreen = screen === "/pages";
   const tagsScreen = screen === "/tags" || screen.startsWith("/tags/");
+  const membersScreen = screen === "/members" || screen.startsWith("/members/");
   const signup = /^\/signup(?:\/(.*))?$/.exec(screen);
   const signupScreen = Boolean(signup);
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
@@ -82,7 +84,7 @@ export function Admin() {
       const sameProfile = previousSlug && previousSlug === staffProfileSlug(next.split("?")[0]);
       if (
         !sameProfile &&
-        (next.startsWith("/editor/") || /^\/(?:settings|tags)(?:[/?]|$)/.test(next))
+        (next.startsWith("/editor/") || /^\/(?:settings|tags|members)(?:[/?]|$)/.test(next))
       )
         await refetch();
       if (currentPath() !== next) return;
@@ -120,6 +122,7 @@ export function Admin() {
         screen.startsWith("/posts") ||
         pagesScreen ||
         tagsScreen ||
+        membersScreen ||
         screen.startsWith("/editor/") ||
         staffScreen ||
         myProfile ||
@@ -140,6 +143,7 @@ export function Admin() {
     publicationScreen,
     pagesScreen,
     tagsScreen,
+    membersScreen,
   ]);
 
   async function signedIn(created: boolean) {
@@ -212,7 +216,12 @@ export function Admin() {
       ? postViews.find((view) => view.status === params.get("type"))?.status
       : undefined;
   const postsActive =
-    !pagesScreen && !tagsScreen && !staffScreen && !themeScreen && !publicationScreen;
+    !pagesScreen &&
+    !tagsScreen &&
+    !membersScreen &&
+    !staffScreen &&
+    !themeScreen &&
+    !publicationScreen;
   return (
     <div className="relative flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:flex-row md:pb-0">
       <AdminNavigation
@@ -232,6 +241,8 @@ export function Admin() {
           baseUrl={data.site?.url ?? location.origin}
           beforeLeave={beforeSettingsLeave}
         />
+      ) : membersScreen && access.members ? (
+        <Members key={staff.id} screen={screen} />
       ) : tagsScreen && access.staffSettings ? (
         <TagScreen
           key={staff.id}
@@ -250,7 +261,7 @@ export function Admin() {
           screen={screen}
           beforeLeave={beforeSettingsLeave}
         />
-      ) : staffScreen || themeScreen || publicationScreen || tagsScreen ? (
+      ) : staffScreen || themeScreen || publicationScreen || tagsScreen || membersScreen ? (
         <main className="p-8">
           <h1 className="mb-2 text-xl font-semibold">Access denied</h1>
           <p role="alert" className="mb-4">

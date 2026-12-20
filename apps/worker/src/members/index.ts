@@ -3,27 +3,33 @@ import { constantTimeEqual } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import ipaddr from "ipaddr.js";
 import { z } from "zod";
-import { pruneMembers, session, useLink, verification } from "@ghostflare/database/members";
+import {
+  pruneMembers,
+  registerMember,
+  session,
+  useLink,
+  verification,
+} from "@ghostflare/database/members";
 import { consumeBudget, resetLimit, siteTitle } from "@ghostflare/database/staff";
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
+import { memberAccount, portalNewsletters, signupNewsletters } from "./preferences";
 import {
+  empty,
   identityToken,
+  json,
   mac,
   memberCookies,
-  memberHeaders,
   members,
+  privateHeaders,
   publicKeys,
-  readMember,
+  readMemberSession,
   type Members,
 } from "./session";
 
 export { currentMember } from "./session";
+export { handleUnsubscribe, unsubscribeUrl } from "./preferences";
 
-const privateHeaders = { "Cache-Control": "no-cache, private, no-store, must-revalidate" };
-const json = (value: object, status = 200) =>
-  Response.json(value, { status, headers: privateHeaders });
-const empty = () => new Response(null, { status: 204, headers: privateHeaders });
 const badRequest = (message: string) => failure(400, "BadRequestError", message);
 
 function integrityToken(ctx: Members) {
@@ -57,6 +63,7 @@ const requestSchema = z.object({
   email: z.string().optional(),
   emailType: z.string().optional(),
   name: z.string().optional(),
+  newsletters: z.unknown().optional(),
   integrityToken: z.string().default(""),
   honeypot: z.unknown().optional(),
   autoRedirect: z.boolean().optional(),
@@ -101,6 +108,9 @@ async function sendLink(ctx: Members, input: object) {
   const requested = data.emailType || "subscribe";
   if (!["signin", "signup", "subscribe"].includes(requested))
     return new Response("Bad Request.", { status: 400, headers: privateHeaders });
+  const newsletters =
+    requested === "signin" ? undefined : await signupNewsletters(ctx.env, data.newsletters);
+  if (newsletters instanceof Response) return newsletters;
   const adapter = (await ctx.auth.$context).internalAdapter;
   const existing = await adapter.findUserByEmail(email);
   // Sign-in never creates an account, and the response does not disclose
@@ -116,7 +126,7 @@ async function sendLink(ctx: Members, input: object) {
   if (data.autoRedirect !== false && referrer) url.searchParams.set("r", referrer.href);
   await adapter.createVerificationValue({
     identifier,
-    value: JSON.stringify({ email, name: data.name || "", action }),
+    value: JSON.stringify({ email, name: data.name || "", action, newsletters }),
     expiresAt: new Date(now + 86400000),
   });
   const title = await siteTitle(ctx.env.DB);
@@ -161,7 +171,14 @@ async function exchange(ctx: Members, url: URL) {
   let success = false;
   if (value) {
     const record = JSON.parse(value);
-    const issued = await ctx.auth.api.finishSignIn({ body: record, returnHeaders: true });
+    // The stored challenge determines whether this may create an identity.
+    // Neither the action nor the choices come from the redirect's query.
+    if (record.action === "signup" || record.action === "subscribe")
+      await registerMember(ctx.env.DB, record);
+    const issued = await ctx.auth.api.finishSignIn({
+      body: { email: record.email },
+      returnHeaders: true,
+    });
     if (issued.response.success) {
       memberCookies(headers, ctx.origin, issued.headers);
       result.searchParams.set("action", record.action);
@@ -191,23 +208,18 @@ export async function handleMembers(
       return json(await publicKeys(ctx));
     case "GET /members/api/integrity-token":
       return new Response(integrityToken(ctx), { headers: privateHeaders });
+    case "GET /members/portal/newsletters":
+      return portalNewsletters(env);
     case "GET /members/api/member":
+    case "PUT /members/api/member":
+      return memberAccount(ctx, false);
+    case "GET /members/api/member/newsletters":
+    case "PUT /members/api/member/newsletters":
+      return memberAccount(ctx, true);
     case "GET /members/api/session": {
-      const member = await readMember(ctx);
+      const member = (await readMemberSession(ctx))?.user;
       if (!member) return empty();
-      if (action.endsWith("/session"))
-        return new Response(await identityToken(ctx, member.email), { headers: privateHeaders });
-      return json({
-        uuid: member.id,
-        email: member.email,
-        name: member.name || null,
-        firstname: member.name?.split(" ")[0] || null,
-        avatar_image: member.image || null,
-        status: "free",
-        paid: false,
-        subscriptions: [],
-        created_at: member.createdAt,
-      });
+      return new Response(await identityToken(ctx, member.email), { headers: privateHeaders });
     }
     case "POST /members/api/send-magic-link":
     case "DELETE /members/api/session": {
@@ -216,8 +228,11 @@ export async function handleMembers(
       const input = await readBody(request);
       if (input instanceof Response) return input;
       if (request.method === "POST") return sendLink(ctx, input);
-      const current = await ctx.auth.api.getSession({ headers: memberHeaders(request) });
+      const current = await readMemberSession(ctx);
       if (current) {
+        const expected = request.headers.get("X-Ghostflare-Member");
+        if (expected !== null && expected !== current.user.id)
+          return failure(409, "ConflictError", "The signed-in member has changed.");
         const all = "all" in input && input.all === true;
         await ctx.db
           .delete(session)

@@ -1,0 +1,154 @@
+import { z } from "zod";
+import {
+  addNewsletter,
+  browseMembers,
+  getMember,
+  listNewsletters,
+  type MemberProfile,
+} from "@ghostflare/database/members";
+import { unsubscribeUrl } from "../members";
+import { failure, forbidden, readBody, respond, staffPage } from "./http";
+import type { StaffIdentity } from "./roles";
+import type { StaffContext, StaffEnv } from "./staff";
+
+// The Admin projection uses the active associations, even when the legacy
+// member-facing subscribed field is false. Never serialize session records.
+function serializeMember(env: StaffEnv, member: MemberProfile) {
+  return {
+    id: member.id,
+    uuid: member.uuid,
+    email: member.email,
+    name: member.name,
+    avatar_image: member.avatar_image,
+    created_at: member.created_at,
+    updated_at: member.updated_at,
+    status: "free",
+    note: null,
+    geolocation: null,
+    labels: [],
+    subscriptions: [],
+    current_subscription: null,
+    comped: false,
+    email_count: 0,
+    email_opened_count: 0,
+    email_open_rate: null,
+    last_seen_at: null,
+    enable_comment_notifications: member.enable_comment_notifications,
+    enable_updates_and_announcements: member.enable_updates_and_announcements,
+    can_comment: true,
+    commenting: { disabled: false, disabled_reason: null, disabled_until: null },
+    email_suppression: { suppressed: false, info: null },
+    subscribed: member.subscribed,
+    newsletters: member.newsletters.map(({ id, name, description, status }) => ({
+      id,
+      name,
+      description,
+      status,
+    })),
+    unsubscribe_url: unsubscribeUrl(env, member.uuid),
+  };
+}
+
+const newsletter = z.strictObject({
+  name: z.string().trim().min(1).max(191),
+  description: z.string().max(2000).nullish(),
+  subscribe_on_signup: z.boolean().default(true),
+});
+const newNewsletter = z.object({ newsletters: z.tuple([newsletter]) });
+
+async function directory(ctx: StaffContext, staff: StaffIdentity) {
+  const { request, env } = ctx;
+  const params = new URL(request.url).searchParams;
+  if (request.method === "GET") {
+    const page = staffPage(request);
+    const all = await listNewsletters(env.DB);
+    if (params.get("limit") === "all") {
+      return respond(200, {
+        newsletters: all,
+        meta: {
+          pagination: {
+            page: 1,
+            limit: "all",
+            pages: 1,
+            total: all.length,
+            next: null,
+            prev: null,
+          },
+        },
+      });
+    }
+    return respond(200, {
+      newsletters: all.slice(page.offset, page.offset + page.limit),
+      meta: page.meta(all.length),
+    });
+  }
+  if (request.method !== "POST") return;
+  if (staff.role !== "Owner" && staff.role !== "Administrator")
+    return forbidden("add", "newsletters");
+  const input = await readBody(request);
+  if (input instanceof Response) return input;
+  const parsed = newNewsletter.safeParse(input);
+  if (!parsed.success || params.has("opt_in_existing"))
+    return failure(422, "ValidationError", "Validation error, cannot save newsletter.");
+  const { name, description, subscribe_on_signup } = parsed.data.newsletters[0];
+  const slug =
+    name
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-|-$/g, "") || "newsletter";
+  try {
+    const result = await addNewsletter(
+      env.DB,
+      { name, description: description ?? null, subscribe_on_signup, slug },
+      staff.id,
+    );
+    if (!result) return forbidden("add", "newsletters");
+    const response = respond(201, { newsletters: [result] });
+    response.headers.set("X-Cache-Invalidate", "/*");
+    return response;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /UNIQUE constraint failed: newsletters\.(name|slug)/.test(error.message + String(error.cause))
+    )
+      return failure(422, "ValidationError", "A newsletter with this name already exists.");
+    throw error;
+  }
+}
+
+export async function audience(ctx: StaffContext, staff: StaffIdentity, path: string) {
+  const canRead = ["Owner", "Administrator", "Super Editor"].includes(staff.role);
+  if (path === "/ghost/api/admin/newsletters") {
+    if (!canRead && staff.role !== "Editor")
+      return forbidden(ctx.request.method === "GET" ? "browse" : "add", "newsletters");
+    return directory(ctx, staff);
+  }
+
+  const match = /^\/ghost\/api\/admin\/members(?:\/([\w-]+))?$/.exec(path);
+  if (!match || ctx.request.method !== "GET") return;
+  const id = match[1];
+  if (!canRead) return forbidden(id ? "read" : "browse", "members");
+  if (id) {
+    const member = await getMember(ctx.env.DB, id);
+    return member
+      ? respond(200, { members: [serializeMember(ctx.env, member)] })
+      : failure(404, "NotFoundError", "Member not found.");
+  }
+  const params = new URL(ctx.request.url).searchParams;
+  const filter = params.get("filter");
+  const address = filter && /^email:(?:'([^']+)'|([^' ,+]+))$/i.exec(filter);
+  if (filter && !address) return failure(400, "BadRequestError", "Invalid filter.");
+  const page = staffPage(ctx.request);
+  const { members, total } = await browseMembers(ctx.env.DB, {
+    limit: page.limit,
+    offset: page.offset,
+    email: address ? (address[1] ?? address[2]).toLowerCase() : undefined,
+    search: params.get("search") ?? undefined,
+  });
+  return respond(200, {
+    members: members.map((member) => serializeMember(ctx.env, member)),
+    meta: page.meta(total),
+  });
+}

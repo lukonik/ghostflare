@@ -2,7 +2,11 @@ function openPortal() {
   if (/^#\/portal\/?$/.test(location.hash)) {
     const action = document.querySelector(".gh-account") ? "account" : "signup";
     location.replace("/members/portal/#/portal/" + action);
-  } else if (/^#\/portal\/(signin|signup(?:\/free)?|account)\/?$/.test(location.hash)) {
+  } else if (
+    /^#\/portal\/(signin|signup(?:\/free)?|account(?:\/(?:profile|newsletters(?:\/help)?))?)\/?$/.test(
+      location.hash,
+    )
+  ) {
     location.replace("/members/portal/" + location.hash);
   }
 }

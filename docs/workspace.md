@@ -45,6 +45,16 @@ The port's workspace discovers packages under `apps/` and `packages/`. The Ghost
 
 Vite regenerates `apps/worker/src/routeTree.gen.ts` when starting development or building. Commit route-tree changes when adding or changing file routes so a fresh checkout can type-check immediately. See the [TanStack Router FAQ](https://tanstack.com/router/latest/docs/faq#should-i-commit-my-routetreegents-file-into-git).
 
+## Check a member account
+
+Apply [0015_member_preferences.sql](../packages/database/migrations/0015_member_preferences.sql) after 0014 in one local D1 batch. Existing members keep their account and start with no newsletters because the earlier schema recorded no consent. New signups get the active defaults unless they choose a different set. The first newsletter takes the publication title at setup.
+
+Use a [disposable publication and loopback mailbox](../packages/parity/README.md#compare-member-profiles-and-subscriptions). Open **Subscribe** on Source. With multiple newsletters, select the ones to receive and choose **Continue**. Follow the captured link, open **Account** and edit the name. **Emails → Manage** lists each newsletter and comment notifications. **Unsubscribe from all emails** leaves the reader signed in. After **Sign out**, use **Sign in** to verify the choices again.
+
+In Admin, an Owner, Administrator or Super Editor can open **Members**, search by name or email and inspect the reader's active subscriptions. The detail view is read-only. An Owner or Administrator can create another newsletter through `POST /ghost/api/admin/newsletters/` with `{"newsletters":[{"name":"Sunday digest","subscribe_on_signup":false}]}`. Existing readers keep their current choices.
+
+Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
+
 ## Customize Source
 
 Apply [0013_featured_posts.sql](../packages/database/migrations/0013_featured_posts.sql) and [0014_sharing_metadata.sql](../packages/database/migrations/0014_sharing_metadata.sql) after 0012. Apply each migration in one D1 batch. Use the existing `THEMES` R2 bucket. Leave the active theme set to the built-in Source.

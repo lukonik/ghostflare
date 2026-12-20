@@ -4,7 +4,7 @@ import { publishDue } from "@ghostflare/database";
 import { handleStaff } from "./auth";
 import { handleMedia, type MediaEnv } from "./media";
 import { handleThemes, type ThemeEnv } from "./themes";
-import { handleMembers } from "./members";
+import { handleMembers, handleUnsubscribe } from "./members";
 import { adminPosts } from "./posts/admin";
 import { contentPosts, preview, previewSource, publicPage } from "./posts/public";
 
@@ -31,6 +31,39 @@ export default {
     }
     if (/^\/content\/(images|files|media)\//.test(pathname))
       return (await handleMedia(request, env)) ?? new Response(null, { status: 404 });
+    if (
+      pathname === "/unsubscribe/" ||
+      (pathname === "/" && searchParams.get("action") === "unsubscribe")
+    ) {
+      if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN) return new Response(null, { status: 503 });
+      if (pathname === "/unsubscribe/" && request.method === "POST")
+        return handleUnsubscribe(request, env);
+      if (request.method !== "GET" && request.method !== "HEAD")
+        return new Response(null, { status: 405 });
+      const headers = new Headers({
+        "Cache-Control": "private, no-store",
+        "Referrer-Policy": "no-referrer",
+      });
+      if (!searchParams.get("uuid"))
+        return new Response("Email address not found.", { status: 400, headers });
+      const params = new URLSearchParams();
+      for (const name of ["uuid", "newsletter", "comments", "updatesandannouncements", "key"]) {
+        const value = searchParams.get(name);
+        if (value) params.set(name, value);
+      }
+      // Preserve Ghost's redirect. Keep the signed request out of public
+      // templates, cache keys and subresource referrers on the next hop.
+      const destination = new URL("/", env.ADMIN_ORIGIN);
+      if (pathname === "/unsubscribe/") {
+        params.set("action", "unsubscribe");
+        destination.search = params.toString();
+      } else {
+        destination.pathname = "/members/portal/";
+        destination.hash = "/portal/unsubscribe?" + params;
+      }
+      headers.set("Location", destination.href);
+      return new Response(null, { status: 302, headers });
+    }
     if (pathname === "/members/portal/") return start.fetch(request);
     if (
       pathname.startsWith("/members/") &&

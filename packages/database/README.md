@@ -23,6 +23,14 @@ The [public revision migration](migrations/0005_public_cache.sql) changes the Ca
 
 A web-only edit batches the post update with reads of its tags and authors. For a newsletter, use **one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)** for the conditional draft update and pending email insert. Keep these statements adjacent. SQLite `changes()` checks that the immediately preceding update affected one row. A stale update then creates no email. An insert failure aborts the entire batch. The post ID uniquely identifies the pending email. Dispatch and events belong after a successful, non-null result. Recovery after a lost response or interrupted dispatch still requires durable job handling. This package sends no mail.
 
+## Member profiles and subscriptions
+
+Apply [0015_member_preferences.sql](migrations/0015_member_preferences.sql) after 0014. Each member keeps their Better Auth UUID. A separate 24-character ID identifies the same reader in Admin. The migration creates profiles for existing readers without guessing newsletter consent. The default newsletter takes its name from the publication at setup and keeps that name across title changes.
+
+[The member repository](src/members.ts) registers the verified email and initial choices in one D1 batch. A repeated link cannot replace an existing member's profile or resubscribe them. An omitted selection applies the active defaults. An empty list opts out. Changes to active subscriptions preserve archived associations. Each actual join or removal writes an event in the same transaction. Notification flags are independent of the newsletter list.
+
+For signed-in writes pass the live member session ID to `editMember`. Only the authenticated signed-link paths may omit it. The [D1 tests](test/members.test.ts) cover migration, concurrent registration, revoked or mismatched sessions, pagination with multiple subscriptions, transition counts and rollback after a failed insert. Use the [browser and HTTP checks](../parity/README.md#compare-member-profiles-and-subscriptions) for the two API projections and sign-out.
+
 ## Feature images
 
 Apply migration 0012 in one D1 batch. It adds two nullable columns and rotates the public cache revision. Existing posts and pages keep their publication dates and edit versions. Pass `featureImage` (up to 2,000 characters) and `featureImageAlt` (up to 191) independently. Omit a field to preserve it or send `null` to clear it. The caller handles URL normalization. Both fields are public metadata, including on members-only previews. The display flag controls rendering separately.

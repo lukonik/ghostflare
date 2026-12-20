@@ -19,6 +19,11 @@ import type { StaffEnv } from "../auth";
 const cookie = "ghost-members-ssr";
 const lifetime = 184 * 24 * 60 * 60;
 
+export const privateHeaders = { "Cache-Control": "no-cache, private, no-store, must-revalidate" };
+export const json = (value: object, status = 200) =>
+  Response.json(value, { status, headers: privateHeaders });
+export const empty = () => new Response(null, { status: 204, headers: privateHeaders });
+
 export function mac(key: string, data: string) {
   return createHmac("sha256", key).update(data).digest("hex");
 }
@@ -28,20 +33,12 @@ export function mac(key: string, data: string) {
 const finishSignIn = createAuthEndpoint(
   {
     method: "POST",
-    body: z.object({
-      email: z.email(),
-      name: z.string(),
-      action: z.enum(["signup", "signin", "subscribe"]),
-    }),
+    body: z.object({ email: z.email() }),
   },
   async (ctx) => {
-    const { email, name, action } = ctx.body;
     const adapter = ctx.context.internalAdapter;
-    const existing = await adapter.findUserByEmail(email);
-    if (!existing && action === "signin") return ctx.json({ success: false });
-    const member =
-      existing?.user ??
-      (await adapter.createUser({ email, name, emailVerified: true }, { method: "magic-link" }));
+    const member = (await adapter.findUserByEmail(ctx.body.email))?.user;
+    if (!member) return ctx.json({ success: false });
     const session = await adapter.createSession(member.id, false);
     await setSessionCookie(ctx, { user: member, session }, false);
     return ctx.json({ success: true });
@@ -109,15 +106,15 @@ export function memberCookies(headers: Headers, origin: string, signed?: Headers
   headers.append("Set-Cookie", cookie + ".sig=" + signature + scope);
 }
 
-export async function readMember(ctx: Members) {
+export async function readMemberSession(ctx: Members) {
   const headers = memberHeaders(ctx.request);
   if (!headers.has("cookie")) return null;
-  return (await ctx.auth.api.getSession({ headers }))?.user ?? null;
+  return ctx.auth.api.getSession({ headers });
 }
 
 export async function currentMember(request: Request, env: StaffEnv) {
   if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN) return null;
-  const person = await readMember(members(request, env));
+  const person = (await readMemberSession(members(request, env)))?.user;
   return person ? { id: person.id, email: person.email, name: person.name } : null;
 }
 
