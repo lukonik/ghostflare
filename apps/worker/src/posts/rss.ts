@@ -1,5 +1,5 @@
-import { createPostRepository, type Tag } from "@ghostflare/database";
-import { bylines, publicationSettings } from "@ghostflare/database/staff";
+import { createPostRepository, type Tag, type Author } from "@ghostflare/database";
+import { publicationSettings } from "@ghostflare/database/staff";
 import type { StaffEnv } from "../auth";
 import { escapeHtml } from "./lexical";
 
@@ -10,20 +10,20 @@ function cdata(value: string) {
 
 // Ghost's default collection requests the first page of posts. Resolve
 // access as an anonymous reader even when a subscriber fetches the feed.
-export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag) {
+export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag, writer?: Author) {
   const { origin, pathname } = new URL(request.url);
-  const [site, authors, { posts }] = await Promise.all([
+  const [site, { posts }] = await Promise.all([
     publicationSettings(env.DB),
-    bylines(env.DB),
     createPostRepository(env.DB).listPublic({
       page: 1,
       limit: 15,
       reader: "anonymous",
       tagId: tag?.id,
+      authorId: writer?.id,
     }),
   ]);
   const items = posts.map((post) => {
-    const author = authors.get(post.authorId);
+    const author = post.primaryAuthor;
     const link = origin + "/" + encodeURIComponent(post.slug) + "/";
     const date = new Date(post.publishedAt ?? post.updatedAt).toUTCString();
     const categories = post.tags
@@ -38,7 +38,8 @@ export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag) {
   });
   const home = escapeHtml(origin + "/");
   const feed = escapeHtml(origin + pathname);
-  const title = tag ? tag.name + " - " + site.title : site.title;
+  const archive = tag ?? writer;
+  const title = archive ? archive.name + " - " + site.title : site.title;
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
     <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"
       xmlns:content="http://purl.org/rss/1.0/modules/content/"

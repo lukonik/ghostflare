@@ -8,6 +8,7 @@ import {
   type Canvas,
   type EditorialType,
   type Post,
+  type PostAuthor,
   type PostVisibility,
 } from "./content";
 
@@ -15,6 +16,8 @@ export type PendingImage = { src?: string; done: () => void };
 
 const autosaveDelay = 3000;
 const noTags: readonly SelectedTag[] = [];
+const noAuthors: readonly PostAuthor[] = [];
+export const authorsRequired = "At least one author is required.";
 
 function sameTags(before = noTags, after = noTags) {
   return (
@@ -29,27 +32,38 @@ function sameCanvas(before: Canvas, after: Canvas) {
     before.lexical === after.lexical &&
     before.visibility === after.visibility &&
     sameTags(before.tags, after.tags) &&
+    sameAuthors(before.authors, after.authors) &&
     before.show_title_and_feature_image === after.show_title_and_feature_image
   );
+}
+
+function sameAuthors(before = noAuthors, after = noAuthors) {
+  return before.length === after.length && before.every(({ id }, index) => id === after[index].id);
 }
 
 export function usePostEditor(
   type: EditorialType,
   initial: Post | undefined,
   title: string,
-  authorId: string | undefined,
+  writer: PostAuthor,
 ) {
   const queryClient = useQueryClient();
   const savedPost = useRef(initial);
   const [post, setPost] = useState(initial);
   const [visibility, setVisibility] = useState(initial?.visibility ?? "public");
   const [tags, setTags] = useState(initial?.tags ?? noTags);
+  const [authors, setAuthors] = useState(
+    initial
+      ? (initial.authors ?? (initial.primary_author ? [initial.primary_author] : noAuthors))
+      : [writer],
+  );
   const [showTitle, setShowTitle] = useState(initial?.show_title_and_feature_image ?? true);
   const savedCanvas = useRef<Canvas>({
     title,
     lexical: initial?.lexical ?? null,
     visibility,
     tags,
+    authors,
     show_title_and_feature_image: type === "page" ? showTitle : undefined,
   });
   const liveCanvas = useRef<Canvas>(savedCanvas.current);
@@ -76,8 +90,7 @@ export function usePostEditor(
 
   const [dirty, setDirty] = useState(false);
   const save = useMutation({
-    mutationFn: (canvas: Partial<Canvas>) =>
-      writePost(type, canvas, savedPost.current, savedPost.current?.status, authorId),
+    mutationFn: (canvas: Partial<Canvas>) => writePost(type, canvas, savedPost.current),
   });
   const changeStatus = useMutation({
     mutationFn: ({
@@ -124,6 +137,16 @@ export function usePostEditor(
     if (savedPost.current) void flushSettings().catch(() => {});
   }
 
+  function editAuthors(value: readonly PostAuthor[]) {
+    setAuthors(value);
+    stage({ ...liveCanvas.current, authors: value });
+    if (value.length && savedPost.current) void flushSettings().catch(() => {});
+  }
+
+  function validateAuthors() {
+    if (liveCanvas.current.authors?.length === 0) throw new Error(authorsRequired);
+  }
+
   function stageBody(lexical: string, sources: Set<string>) {
     stage({ ...liveCanvas.current, lexical });
     // The upload promise resolves before Koenig updates the node. Only release
@@ -143,6 +166,7 @@ export function usePostEditor(
 
   function flush(): Promise<Post | undefined> {
     window.clearTimeout(timer.current);
+    if (liveCanvas.current.authors?.length === 0) return Promise.reject(new Error(authorsRequired));
     if (images.current.size)
       return new Promise<void>((resolve) => idle.current.add(resolve)).then(flush);
     if (transition.current) return transition.current;
@@ -156,17 +180,19 @@ export function usePostEditor(
   }
 
   async function flushSettings(): Promise<Post | undefined> {
+    validateAuthors();
     if (transition.current) return transition.current;
     if (savedPost.current?.status !== "published") return flush();
     if (pending.current) {
       await pending.current;
       return flushSettings();
     }
-    const { visibility, show_title_and_feature_image, tags } = liveCanvas.current;
+    const { visibility, show_title_and_feature_image, tags, authors } = liveCanvas.current;
     const baseline = savedCanvas.current;
     const settings = {
       visibility: visibility !== baseline.visibility ? visibility : undefined,
       tags: sameTags(tags, baseline.tags) ? undefined : tags,
+      authors: sameAuthors(authors, baseline.authors) ? undefined : authors,
       show_title_and_feature_image:
         show_title_and_feature_image !== baseline.show_title_and_feature_image
           ? show_title_and_feature_image
@@ -175,7 +201,8 @@ export function usePostEditor(
     if (
       settings.visibility === undefined &&
       settings.show_title_and_feature_image === undefined &&
-      settings.tags === undefined
+      settings.tags === undefined &&
+      settings.authors === undefined
     )
       return savedPost.current;
     // Published canvas edits wait for Update while the settings save separately.
@@ -185,7 +212,7 @@ export function usePostEditor(
       .then((post) => {
         acknowledge(
           post,
-          { ...baseline, visibility, show_title_and_feature_image, tags },
+          { ...baseline, visibility, show_title_and_feature_image, tags, authors },
           settings.tags,
         );
         return post;
@@ -199,11 +226,16 @@ export function usePostEditor(
 
   async function saveChanges() {
     while (!images.current.size && !sameCanvas(liveCanvas.current, savedCanvas.current)) {
+      validateAuthors();
       const snapshot = liveCanvas.current;
       const tags = sameTags(snapshot.tags, savedCanvas.current.tags) ? undefined : snapshot.tags;
       const post = await save.mutateAsync({
         ...snapshot,
         tags,
+        authors:
+          savedPost.current && sameAuthors(snapshot.authors, savedCanvas.current.authors)
+            ? undefined
+            : snapshot.authors,
         lexical:
           type === "page" && savedPost.current && snapshot.lexical === savedCanvas.current.lexical
             ? undefined
@@ -238,9 +270,14 @@ export function usePostEditor(
       liveCanvas.current = { ...liveCanvas.current, tags: current };
       setTags(current ?? noTags);
     }
+    const returnedAuthors = post.authors ?? canvas.authors;
+    if (sameAuthors(liveCanvas.current.authors, canvas.authors)) {
+      liveCanvas.current = { ...liveCanvas.current, authors: returnedAuthors };
+      setAuthors(returnedAuthors ?? noAuthors);
+    }
     savedPost.current = post;
     setPost(post);
-    savedCanvas.current = { ...canvas, tags: returnedTags };
+    savedCanvas.current = { ...canvas, tags: returnedTags, authors: returnedAuthors };
     setDirty(!sameCanvas(liveCanvas.current, savedCanvas.current));
     void queryClient.invalidateQueries({ queryKey: ["admin", editorialResources[type].plural] });
     if (submittedTags) void queryClient.invalidateQueries({ queryKey: tagsKey });
@@ -254,6 +291,7 @@ export function usePostEditor(
       transition.current = previousSave
         .then(async () => {
           if (images.current.size) throw new Error("Wait for the image upload to finish.");
+          validateAuthors();
           const post = savedPost.current;
           if (!post) throw new Error("Add a title or body before publishing.");
           if (post.status === status) throw new Error(`This ${type}'s status has already changed.`);
@@ -268,6 +306,7 @@ export function usePostEditor(
               lexical: canvas.lexical !== baseline.lexical ? canvas.lexical : undefined,
               visibility: canvas.visibility !== baseline.visibility ? canvas.visibility : undefined,
               tags,
+              authors: sameAuthors(canvas.authors, baseline.authors) ? undefined : canvas.authors,
               show_title_and_feature_image:
                 canvas.show_title_and_feature_image !== baseline.show_title_and_feature_image
                   ? canvas.show_title_and_feature_image
@@ -295,6 +334,7 @@ export function usePostEditor(
       return post;
     }
     while (transition.current || pending.current) await (transition.current ?? pending.current);
+    validateAuthors();
     if (!sameCanvas(liveCanvas.current, savedCanvas.current)) {
       throw new Error(`This ${type} has unsaved changes.`);
     }
@@ -314,10 +354,12 @@ export function usePostEditor(
   }, []);
 
   return {
+    authors,
     beforeNavigation,
     startImage,
     uploading,
     dirty,
+    editAuthors,
     editShowTitle,
     editTags,
     editVisibility,

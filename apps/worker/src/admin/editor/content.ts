@@ -5,6 +5,12 @@ import type { SelectedTag } from "../tags/api";
 export type EditorialType = "post" | "page";
 export type PostVisibility = "public" | "members";
 
+export interface PostAuthor {
+  id: string;
+  name: string;
+  email?: string;
+}
+
 export const editorialResources = {
   post: { plural: "posts", title: "Posts", singular: "Post" },
   page: { plural: "pages", title: "Pages", singular: "Page" },
@@ -15,6 +21,7 @@ export interface Canvas {
   lexical: string | null;
   visibility: PostVisibility;
   tags?: readonly SelectedTag[];
+  authors?: readonly PostAuthor[];
   show_title_and_feature_image?: boolean;
 }
 
@@ -25,8 +32,7 @@ export interface Post extends Canvas {
   published_at?: string | null;
   status: "draft" | "published";
   url: string;
-  authors?: { id: string; name: string }[];
-  primary_author?: { id: string; name: string };
+  primary_author?: PostAuthor;
 }
 
 const endpoint = (type: EditorialType, id?: string) =>
@@ -50,7 +56,6 @@ export async function writePost(
   canvas: Partial<Canvas>,
   previous?: Post,
   status = previous?.status ?? "draft",
-  authorId?: string,
 ): Promise<Post> {
   const { plural } = editorialResources[type];
   const body = {
@@ -64,7 +69,7 @@ export async function writePost(
           type === "page" ? canvas.show_title_and_feature_image : undefined,
         status,
         updated_at: previous?.updated_at,
-        authors: !previous && authorId ? [{ id: authorId }] : undefined,
+        authors: canvas.authors?.map(({ id }) => ({ id })),
       },
     ],
   };

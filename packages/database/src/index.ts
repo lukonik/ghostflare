@@ -1,8 +1,25 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { and, asc, count, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
+import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
+import {
+  authorFilter,
+  authorRows,
+  insertAuthors,
+  replaceAuthors,
+  withAuthors,
+  type Author,
+  type AuthorFilter,
+} from "./authors";
+export {
+  createAuthorRepository,
+  AuthorInputError,
+  type Author,
+  type AuthorFilter,
+  type AuthorReference,
+} from "./authors";
 import {
   replaceTags,
   retrySlug,
@@ -66,15 +83,24 @@ export async function publicRevision(binding: D1Database) {
   return value;
 }
 
-export type Post = typeof posts.$inferSelect & { tags: Tag[]; primaryTag: Tag | null };
+export type Post = typeof posts.$inferSelect & {
+  tags: Tag[];
+  primaryTag: Tag | null;
+  authors: Author[];
+  primaryAuthor: Author | null;
+};
 export type PostType = Post["type"];
 export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
-  Partial<Pick<Post, "visibility" | "showTitleAndFeatureImage">> & { tags?: TagReference[] };
+  Partial<Pick<Post, "visibility" | "showTitleAndFeatureImage" | "publishedAt">> & {
+    tags?: TagReference[];
+    authorIds?: string[];
+  };
 export type PostEdit = Partial<
   Pick<Post, "title" | "slug" | "authorId" | "visibility" | "status" | "showTitleAndFeatureImage">
 > &
   ({ lexical: string; html: string } | { lexical?: never; html?: never }) & {
     tags?: TagReference[];
+    authorIds?: string[];
     publisherId?: string;
     newsletterId?: string;
   };
@@ -111,41 +137,45 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
   const db = drizzle(binding);
   const scope = eq(posts.type, type);
 
-  function relatedTags(filter: SQL | undefined, order: SQL[] = [], limit = 1, offset = 0) {
-    const ids = db
+  function relatedIds(filter: SQL | undefined, order: SQL[] = [], limit = 1, offset = 0) {
+    return db
       .select({ id: posts.id })
       .from(posts)
       .where(filter)
       .orderBy(...order)
       .limit(limit)
       .offset(offset);
-    return tagRows(db, ids);
   }
 
   async function findPrivate(identifier: SQL) {
     const filter = and(scope, identifier);
-    const [post, rows] = await db.batch([
+    const ids = relatedIds(filter);
+    const [post, rows, authors] = await db.batch([
       db.select().from(posts).where(filter),
-      relatedTags(filter),
+      tagRows(db, ids),
+      authorRows(db, ids),
     ]);
-    return withTags(post, rows).at(0) ?? null;
+    return withAuthors(withTags(post, rows), authors).at(0) ?? null;
   }
 
   async function findPublic(identifier: SQL, reader?: Reader) {
     const filter = and(scope, published(reader), identifier);
-    const [post, rows] = await db.batch([
+    const ids = relatedIds(filter);
+    const [post, rows, authors] = await db.batch([
       db
         .select({ ...publicFields, html: readerHtml(reader) })
         .from(posts)
         .where(filter),
-      relatedTags(filter),
+      tagRows(db, ids),
+      authorRows(db, ids),
     ]);
-    return withTags(post, rows).at(0) ?? null;
+    return withAuthors(withTags(post, rows), authors).at(0) ?? null;
   }
 
   return {
     async create(input: Draft, publishBy?: string) {
       const now = new Date().toISOString();
+      const authorIds = input.authorIds ?? [input.authorId];
       const insert = db
         .insert(posts)
         .values({
@@ -155,23 +185,34 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           title: input.title,
           showTitleAndFeatureImage: input.showTitleAndFeatureImage,
           slug: input.slug,
-          authorId: input.authorId,
+          authorId: authorIds[0],
           lexical: input.lexical,
           html: input.html,
           visibility: input.visibility ?? "public",
           status: publishBy ? "published" : "draft",
-          publishedAt: publishBy ? now : null,
+          publishedAt: publishBy ? (input.publishedAt ?? now) : null,
           publishedBy: publishBy ?? null,
           createdAt: now,
           updatedAt: now,
         })
         .returning();
       const inputs = input.tags;
-      if (!inputs?.length) return withTags([await insert.get()], [])[0];
+      const assign = insertAuthors(db, input.id, authorIds, sql`1`);
+      const writers = authorRows(db, input.id);
+      if (!inputs?.length) {
+        const [saved, , authors] = await db.batch([insert, assign, writers]);
+        return withAuthors(withTags(saved, []), authors)[0];
+      }
       return retrySlug(async () => {
         const assignments = await replaceTags(db, input.id, inputs, sql`1`);
-        const [saved, , , , rows] = await db.batch([insert, ...assignments, tagRows(db, input.id)]);
-        return withTags(saved, rows)[0];
+        const [saved, , authors, , , , rows] = await db.batch([
+          insert,
+          assign,
+          writers,
+          ...assignments,
+          tagRows(db, input.id),
+        ]);
+        return withAuthors(withTags(saved, rows), authors)[0];
       });
     },
 
@@ -199,13 +240,13 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       authorId?: string,
       formats: string[] = ["lexical"],
       slug?: string,
-      tags: TagFilter = {},
+      filters: TagFilter & AuthorFilter = {},
     ) {
       const filter = and(
         scope,
-        tagFilter(tags),
+        tagFilter(filters),
         status ? eq(posts.status, status) : undefined,
-        authorId ? eq(posts.authorId, authorId) : undefined,
+        await authorFilter(db, filters, authorId),
         slug === undefined ? undefined : eq(posts.slug, slug),
       );
       // A withdrawn draft retains its publication date. Only use that date
@@ -219,7 +260,8 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           : [];
       order.push(desc(posts.updatedAt), desc(posts.id));
       const offset = (page - 1) * limit;
-      const [rows, [summary], relations] = await db.batch([
+      const ids = relatedIds(filter, order, limit, offset);
+      const [rows, [summary], relations, authors] = await db.batch([
         db
           .select({
             ...publicFields,
@@ -234,9 +276,10 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           .limit(limit)
           .offset(offset),
         db.select({ total: count() }).from(posts).where(filter),
-        relatedTags(filter, order, limit, offset),
+        tagRows(db, ids),
+        authorRows(db, ids),
       ]);
-      return { rows: withTags(rows, relations), total: summary.total };
+      return { rows: withAuthors(withTags(rows, relations), authors), total: summary.total };
     },
 
     // Never delete a newly published or reassigned post after checking an
@@ -267,12 +310,14 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         eq(posts.updatedAt, expectedUpdatedAt),
         patch.newsletterId !== undefined ? eq(posts.status, "draft") : undefined,
       );
+      const authorIds =
+        patch.authorIds ?? (patch.authorId !== undefined ? [patch.authorId] : undefined);
       const update = db
         .update(posts)
         .set({
           title: patch.title,
           showTitleAndFeatureImage: patch.showTitleAndFeatureImage,
-          authorId: patch.authorId,
+          authorId: authorIds?.[0],
           slug: patch.slug,
           visibility: patch.visibility,
           status: patch.status,
@@ -289,7 +334,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         .returning();
 
       // Keep changes() adjacent to the guarded UPDATE. Read the replacement
-      // tags before the post timestamp advances, all in the same snapshot.
+      // relations before the post timestamp advances, all in the same snapshot.
       const queue =
         patch.newsletterId === undefined
           ? []
@@ -298,21 +343,17 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
                 .select(sql`select ${id}, ${patch.newsletterId}, 'pending' where changes() = 1
           and not exists (select 1 from ${emails} where ${emails.postId} = ${id})`),
             ];
-      const inputs = patch.tags;
-      if (!inputs) {
-        const [rows, saved] = await db.batch([tagRows(db, id), update, ...queue]);
-        return withTags(saved, rows).at(0) ?? null;
-      }
+      const guard = exists(db.select({ id: posts.id }).from(posts).where(match));
+      const writers = authorIds ? replaceAuthors(db, id, authorIds, guard) : ([] as const);
       return retrySlug(async () => {
-        const guard = exists(db.select({ id: posts.id }).from(posts).where(match));
-        const assignments = await replaceTags(db, id, inputs, guard);
-        const [, , , rows, saved] = await db.batch([
-          ...assignments,
-          tagRows(db, id),
-          update,
-          ...queue,
-        ]);
-        return withTags(saved, rows).at(0) ?? null;
+        const tags = patch.tags ? await replaceTags(db, id, patch.tags, guard) : ([] as const);
+        const finish = [authorRows(db, id), tagRows(db, id), update, ...queue] as const;
+        const results = await db.batch([...tags, ...writers, ...finish] as const);
+        // Skip the optional assignment results. Array.slice loses tuple types.
+        const [authors, rows, saved] = results.slice(tags.length + writers.length) as BatchResponse<
+          [...typeof finish]
+        >;
+        return withAuthors(withTags(saved, rows), authors).at(0) ?? null;
       });
     },
 
@@ -330,14 +371,15 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       authorId,
       reader,
       slug,
-      ...tags
-    }: TagFilter & {
-      page: number;
-      limit: number;
-      authorId?: string;
-      reader?: Reader;
-      slug?: string;
-    }) {
+      ...filters
+    }: TagFilter &
+      AuthorFilter & {
+        page: number;
+        limit: number;
+        authorId?: string;
+        reader?: Reader;
+        slug?: string;
+      }) {
       const offset = (page - 1) * limit;
       if (
         !Number.isSafeInteger(page) ||
@@ -351,15 +393,16 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       const filter = and(
         scope,
         published(reader),
-        tagFilter(tags),
-        authorId === undefined ? undefined : eq(posts.authorId, authorId),
+        tagFilter(filters),
+        await authorFilter(db, filters, authorId),
         slug === undefined ? undefined : eq(posts.slug, slug),
       );
       const order =
         type === "page"
           ? [asc(posts.title), desc(posts.id)]
           : [desc(posts.publishedAt), desc(posts.updatedAt), desc(posts.id)];
-      const [items, [summary], relations] = await db.batch([
+      const ids = relatedIds(filter, order, limit, offset);
+      const [items, [summary], relations, authors] = await db.batch([
         db
           .select({ ...publicFields, html: readerHtml(reader) })
           .from(posts)
@@ -368,9 +411,10 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           .limit(limit)
           .offset(offset),
         db.select({ total: count() }).from(posts).where(filter),
-        relatedTags(filter, order, limit, offset),
+        tagRows(db, ids),
+        authorRows(db, ids),
       ]);
-      return { posts: withTags(items, relations), total: summary.total };
+      return { posts: withAuthors(withTags(items, relations), authors), total: summary.total };
     },
   };
 }

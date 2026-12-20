@@ -23,6 +23,8 @@ Apply [0008_pages.sql](../packages/database/migrations/0008_pages.sql) before ru
 
 Apply [0009_tags.sql](../packages/database/migrations/0009_tags.sql) after the page migration. As Owner, create a tag in **Tags → New tag** or enter one in **Post settings → Tags**. Drag a tag or focus it and press Alt with an arrow key to reorder it. A public tag in the first position links to its archive on Source. Names starting with `#` create internal tags. Readers can query them with a Content API key, so keep sensitive information out of tag names. See the [tag comparisons](../packages/parity/README.md#compare-post-tags).
 
+Apply [0010_authors.sql](../packages/database/migrations/0010_authors.sql) after tags. Each existing post and page needs a matching staff record for its first author. If a record is missing, restore it and retry the migration. In **Staff**, edit your profile and social links. As Owner, open **Post settings → Authors** and add a second writer. Drag a name or focus it and press Alt with an arrow key to change the order. Save, publish and follow each byline link to the writer’s archive. See the [author comparisons](../packages/parity/README.md#compare-authors-and-bylines).
+
 For an unconfigured Worker, run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
 
 The port's workspace discovers packages under `apps/` and `packages/`. The Ghost checkout under `upstream/ghost` uses its own toolchain. Building, checking, and serving the Worker requires no Ghost checkout, database, or Cloudflare account.

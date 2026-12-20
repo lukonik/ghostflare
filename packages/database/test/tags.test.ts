@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostRepository, createTagRepository, publicRevision, TagInputError } from "../src";
 import { content } from "./content";
-import { databaseRuntime, migrate, type TestDatabase } from "./d1";
+import { databaseRuntime, migratePosts, type TestDatabase } from "./d1";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
@@ -22,15 +22,7 @@ const publicList = { ...list, public: true };
 beforeEach(async () => {
   runtime = databaseRuntime();
   db = await runtime.getD1Database("DB");
-  for (const migration of [
-    "0001_posts",
-    "0002_staff",
-    "0005_public_cache",
-    "0008_pages",
-    "0009_tags",
-  ]) {
-    await migrate(db, migration + ".sql");
-  }
+  await migratePosts(db);
   posts = createPostRepository(db);
   pages = createPostRepository(db, "page");
   tags = createTagRepository(db);

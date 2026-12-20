@@ -1,4 +1,36 @@
-{% if tag %}
+{% if author %}
+  <section class="gh-archive gh-inner">
+    <div class="gh-archive-inner">
+      <header class="gh-archive-wrapper">
+        <h1 class="gh-article-title is-title">
+          {% if author.website %}<a class="gh-author-social-link" href="{{ author.website }}" target="_blank" rel="noopener">{{ author.name }}</a>{% else %}{{ author.name }}{% endif %}
+        </h1>
+        {% if author.bio %}<p class="gh-article-excerpt">{{ author.bio }}</p>{% endif %}
+        <footer class="gh-author-meta">
+          <div class="gh-author-social">
+            {% for link in author.links %}
+              <a class="gh-author-social-link" href="{{ link.url }}" aria-label="{{ link.name }}" target="_blank" rel="noopener">
+                {% case link.name %}
+                  {% when "X" %}<svg viewBox="0 0 20 20"><path fill="currentColor" d="M1 2h5.5l4.6 6.2 5.4-6.2h2L12 9.5l7 8.5h-5.5l-5-6.4L3 18H1l6.6-7.6zM4 3.5l10.3 13h1.8L5.8 3.5z" fill-rule="evenodd"/></svg>
+                  {% when "Facebook" %}<svg viewBox="0 0 20 20"><circle fill="currentColor" cx="10" cy="10" r="10"/><path fill="white" d="M9 20v-8H6V9h3V7c0-3 1-4 4-4h2v3h-2q-1 0-1 1v2h3l-.5 3H12v8z"/></svg>
+                  {% when "LinkedIn" %}<svg viewBox="0 0 20 20" fill="currentColor"><rect width="19" height="19" x=".5" y=".5" rx="2"/><circle cx="5" cy="5" r="1.6" fill="white"/><path fill="white" d="M3.6 8h2.8v8.5H3.6zm4.4 0h2.7v1.2C12.1 7 16.6 7 16.6 11v5.5h-2.8v-5c0-2.3-3-2.3-3 .3v4.7H8z"/></svg>
+                  {% when "YouTube" %}<svg viewBox="0 0 20 20" fill="currentColor"><rect y="3" width="20" height="14" rx="4"/><path fill="white" d="M8 7v6l5-3z"/></svg>
+                  {% when "Instagram" %}<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1.6" y="1.6" width="16.8" height="16.8" rx="5"/><circle cx="10" cy="10" r="4.2"/><circle cx="15" cy="5" r=".4"/></svg>
+                  {% when "TikTok" %}<svg viewBox="0 0 20 20" fill="currentColor"><path d="M11 1h3q.5 4 4.5 4.3v3.2A8 8 0 0 1 14 7v6.2a5.8 5.8 0 1 1-5.9-5.9v3.3a2.6 2.6 0 1 0 2.7 2.6z"/></svg>
+                  {% when "Bluesky" %}<svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 9C8 5 2-1 1 3c-.4 2 0 5 .6 6 1 1 3 1.4 5 1.3-6 1-4.9 4.3-1 7 2.4 1.6 3.6-2.2 4.4-4 .8 1.8 2 5.6 4.4 4 3.9-2.7 5-6-1-7 2 .1 4-.3 5-1.3.6-1 1-4 .6-6-1-4-7 2-9 6"/></svg>
+                  {% when "Threads" %}<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M17 7c-1-8-14-8-14 3 0 10 12 11 13.5 5 1.5-6-10-7-10-2.6 0 3.7 6 3 6.3-1.6.4-5-4-6-6-3"/></svg>
+                  {% when "Mastodon" %}<svg viewBox="0 0 20 20" fill="currentColor"><path d="M1 6C1 2 4 1 10 1s9 1 9 5c0 7-1 9-14 8 1 2 4 2 7 1.5V18C3 20 1 16 1 6"/><path stroke="white" stroke-width="2" fill="none" d="M5 12V7q0-4 5-1v6-6q5-3 5 1v5"/></svg>
+                {% endcase %}
+              </a>
+            {% endfor %}
+          </div>
+          {% if author.location %}<div class="gh-author-location">{{ author.location }}</div>{% endif %}
+        </footer>
+      </header>
+      {% if author.profile_image %}<img class="gh-article-image" src="{{ author.profile_image }}" alt="{{ author.name }}">{% endif %}
+    </div>
+  </section>
+{% elsif tag %}
   <section class="gh-archive gh-inner">
     <div class="gh-archive-inner">
       <header class="gh-archive-wrapper">
@@ -14,15 +46,15 @@
   </section>
 {% endif %}
 <section class="gh-container is-list">
-  {% if posts.size > 0 and previous == nil and member == false and tag == nil %}<h2 class="gh-container-title">Latest</h2>{% endif %}
+  {% if posts.size > 0 and previous == nil and member == false and tag == nil and author == nil %}<h2 class="gh-container-title">Latest</h2>{% endif %}
   <main class="gh-main">
     <div class="gh-feed">
       {% for item in posts %}
-        <article class="gh-card post{% if tag %}{{ item.tagClasses }}{% endif %}{% unless item.featureImage %} no-image{% endunless %}">
+        <article class="gh-card post{% if tag or author %}{{ item.tagClasses }}{% endif %}{% unless item.featureImage %} no-image{% endunless %}">
           <div class="gh-card-link">
             {% if item.featureImage %}<img class="gh-card-image" src="{{ item.featureImage }}" alt="{{ item.title }}">{% endif %}
             <div class="gh-card-wrapper">
-              {% if tag and item.primaryTag %}<p class="gh-card-tag">{{ item.primaryTag.name }}</p>{% endif %}
+              {% if item.primaryTag %}<p class="gh-card-tag">{{ item.primaryTag.name }}</p>{% endif %}
               <h3 class="gh-card-title"><a class="gh-card-title-link" href="{{ item.url }}">{{ item.title }}</a></h3>
               {% unless item.excerpt == empty %}<p class="gh-card-excerpt">{{ item.excerpt }}</p>{% endunless %}
               <footer class="gh-card-meta">

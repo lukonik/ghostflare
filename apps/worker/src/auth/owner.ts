@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { failure, respond } from "./http";
-import { account, publication, user } from "@ghostflare/database/staff";
+import { account, publication, staffSlug, user } from "@ghostflare/database/staff";
 import type { StaffContext } from "./staff";
 
 const setupSchema = z.object({
@@ -49,26 +49,13 @@ export function passwordError(password: string, email: string, title: string, ho
   }
 }
 
-export function staffSlug(name: string, taken = new Set<string>()) {
-  const full =
-    name
-      .normalize("NFKD")
-      .toLowerCase()
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 185) || "user";
-  const short = full === "ghost-owner" ? full : full.split("-")[0];
-  if (!taken.has(short)) return short;
-  let slug = full;
-  for (let i = 2; taken.has(slug); i++) slug = `${full}-${i}`;
-  return slug;
-}
+export { staffSlug };
 
 type Profile = Pick<
   typeof user.$inferSelect,
   "id" | "name" | "email" | "status" | "createdAt" | "updatedAt"
-> & { lastSeen?: Date | null; slug?: string | null };
+> &
+  Partial<typeof user.$inferSelect>;
 
 export function profile(person: Profile, origin: string) {
   const { id, name, email, status } = person;
@@ -79,23 +66,23 @@ export function profile(person: Profile, origin: string) {
     slug,
     email,
     status,
-    profile_image: null,
-    cover_image: null,
-    bio: null,
-    website: null,
-    location: null,
-    facebook: null,
-    twitter: null,
-    threads: null,
-    bluesky: null,
-    mastodon: null,
-    tiktok: null,
-    youtube: null,
-    instagram: null,
-    linkedin: null,
+    profile_image: person.image ?? null,
+    cover_image: person.cover_image ?? null,
+    bio: person.bio ?? null,
+    website: person.website ?? null,
+    location: person.location ?? null,
+    facebook: person.facebook ?? null,
+    twitter: person.twitter ?? null,
+    threads: person.threads ?? null,
+    bluesky: person.bluesky ?? null,
+    mastodon: person.mastodon ?? null,
+    tiktok: person.tiktok ?? null,
+    youtube: person.youtube ?? null,
+    instagram: person.instagram ?? null,
+    linkedin: person.linkedin ?? null,
     accessibility: '{"nightShift":"system"}',
-    meta_title: null,
-    meta_description: null,
+    meta_title: person.meta_title ?? null,
+    meta_description: person.meta_description ?? null,
     tour: null,
     comment_notifications: true,
     free_member_signup_notification: true,

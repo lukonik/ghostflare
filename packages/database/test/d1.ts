@@ -32,3 +32,26 @@ export async function migrate(db: TestDatabase, file: string) {
       .map((statement) => db.prepare(statement)),
   );
 }
+
+// 0010 adds an author foreign key. Seed real staff records for existing
+// bylines before upgrading, including the legacy owner without a slug.
+export async function migrateLegacyPosts(db: TestDatabase) {
+  await migrate(db, "0001_posts.sql");
+  await migrate(db, "0002_staff.sql");
+  await migrate(db, "0005_public_cache.sql");
+  await migrate(db, "0006_staff_invites.sql");
+  await db
+    .prepare(`INSERT INTO staff_user
+    (id, name, slug, email, created_at, updated_at, status, role)
+    VALUES ('owner', 'Owner Name', NULL, 'owner@example.test', 1, 1, 'active', 'Owner'),
+           ('writer', 'Writer', 'writer', 'writer@example.test', 1, 1, 'active', 'Author'),
+           ('guest', 'Guest', 'guest', 'guest@example.test', 1, 1, 'active', 'Contributor')`)
+    .run();
+}
+
+export async function migratePosts(db: TestDatabase) {
+  await migrateLegacyPosts(db);
+  await migrate(db, "0008_pages.sql");
+  await migrate(db, "0009_tags.sql");
+  await migrate(db, "0010_authors.sql");
+}

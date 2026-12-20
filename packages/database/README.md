@@ -1,4 +1,4 @@
-# D1 posts, pages and tags
+# D1 posts, pages, tags and authors
 
 Run from the workspace root after installing dependencies.
 
@@ -11,7 +11,7 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0009_tags.sql](migrations/0009_tags.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. Drafts and published documents reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0010_authors.sql](migrations/0010_authors.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. Drafts and published documents reserve their slugs across both types. Pages publish to the web only.
 
 The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. An explicit `anonymous` or `member` reader also sees published members-only titles. SQL selects an empty body for anonymous readers before deriving excerpts. Only pass `member` after verifying the session. Public queries omit Lexical and the preview UUID. The listing returns rows and the filtered total from the same database snapshot.
 
@@ -21,7 +21,17 @@ The [public revision migration](migrations/0005_public_cache.sql) changes the Ca
 
 `edit` matches the ID and exact ISO `updatedAt` in the write itself. Each success advances the timestamp by at least one millisecond. A null result means no row matched. The API must distinguish a missing post from a stale version (409, `UPDATE_COLLISION`). Publishing sets a missing publication time and records the supplied publisher on transition. Only the single-author pilot may default the publisher to the author.
 
-A web-only edit batches the post update with a read of its tags. For a newsletter, use **one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)** for the conditional draft update and pending email insert. Keep these statements adjacent. SQLite `changes()` checks that the immediately preceding update affected one row. A stale update then creates no email. An insert failure aborts the entire batch. The post ID uniquely identifies the pending email. Dispatch and events belong after a successful, non-null result. Recovery after a lost response or interrupted dispatch still requires durable job handling. This package sends no mail.
+A web-only edit batches the post update with reads of its tags and authors. For a newsletter, use **one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)** for the conditional draft update and pending email insert. Keep these statements adjacent. SQLite `changes()` checks that the immediately preceding update affected one row. A stale update then creates no email. An insert failure aborts the entire batch. The post ID uniquely identifies the pending email. Dispatch and events belong after a successful, non-null result. Recovery after a lost response or interrupted dispatch still requires durable job handling. This package sends no mail.
+
+## Authors and profiles
+
+The [author migration](migrations/0010_authors.sql) copies each post and page's original staff ID into position zero. The foreign key requires a matching staff row. A [missing staff ID](test/author-migration.test.ts) aborts the migration. Restoring that record allows a retry. The [upgrade test](test/pages.test.ts) preserves the original post, its pending email and its legacy owner's derived slug.
+
+Pass ordered `authorIds` to create or edit a byline. The first ID also populates `authorId`. A lone `authorId` replaces the byline with that writer. Omit both fields when editing unrelated properties. The [author repository](src/authors.ts) resolves IDs, slugs or emails in that order, falls back to the owner on a miss and keeps the first occurrence of each ID. The caller checks whether the actor may assign authors. An empty byline is invalid.
+
+- **Port** `matchAuthors` and `serialize` in `core/server/models/relations/authors.js`. The first writer becomes the primary author. Archive and staff filters include coauthors. The primary filter matches only position zero.
+- **Port** `Author.shouldHavePosts`, `filteredCollection` in `core/server/models/base/plugins/filtered-collection.ts` and `User.countRelations`. A published page makes an author public. Only published posts count toward the public total for that author. Authors without either are absent from reads and pagination. Compare `test/e2e-api/content/authors.test.js` and the slug ordering cases in `test/legacy/api/content/authors.test.js`.
+- **Replace** linked-record locking with conditional relation changes in the same D1 batch as the post. The [author tests](test/authors.test.ts) force a foreign key failure, race two saves and reopen a near-limit document with 110 authors. Updating a public profile rotates the cache revision independently of post edits. Public rows select only the profile fields. Authenticated Admin callers can load staff records separately.
 
 ## Tags and archives
 
@@ -39,7 +49,7 @@ The [pinned Ghost trace](../../migration/inventory/publish.md) observed an owner
 
 - **Replace** the connection in `core/server/data/db/configure-knex.ts` and the locked edit in `core/server/models/post.js` (`Post.edit`) with Drizzle and a conditional D1 write. See the stale save in `test/e2e-api/admin/posts.test.ts`.
 - **Replace** the transaction in `core/server/services/posts/posts-service.js` (`editPost`, including `createOrRetryEmail`) with the batch above. The rollback, retry and overlap expectations come from `test/integration/services/email-service/atomic-publish.test.ts`.
-- **Port** the publication timestamp, public status filter and published ordering from `core/server/models/post.js` (`publishedForPublic`, `orderDefaultRaw`). Compare the author filter and tied-date pagination tests in `test/e2e-api/content/posts.test.js`. The pilot filters by a single author ID. Ghost also supports multiple authors and additional filter syntax.
+- **Port** the publication timestamp, public status filter and published ordering from `core/server/models/post.js` (`publishedForPublic`, `orderDefaultRaw`). Compare the author filter and tied-date pagination tests in `test/e2e-api/content/posts.test.js`. An author ID or slug matches any position in the byline. A primary author slug matches only the first position. Broader filter combinations remain under #39.
 - **Port** the `posts.type` and `show_title_and_feature_image` defaults from `core/server/data/schema/schema.ts`. The `pagesOnly` filters in `core/server/api/endpoints/pages.js` and `pages-public.js` scope reads. In `utils/serializers/input/pages.js`, `add` forces the type, `destroy` matches it and `setDefaultOrder` sorts public pages by title. `Post.onSaving` checks slugs through `generateSlug` across statuses. Compare the collision and title toggle in `test/e2e-api/admin/pages.test.js` and the public browse and restricted format cases in `test/e2e-api/content/pages.test.js`.
 - **Replace** the locked save used by `PostsService.editPage` with the same conditional write as posts. The [page tests](test/pages.test.ts) upgrade an existing post with a pending email, verify type and slug checks, and force a failed revision update while publishing a large draft. A retry publishes the original draft once.
 - Fixtures use the paragraph, extended text and image shapes in `test/utils/fixtures/email-service/golden-post.json`. HTML is a fixture input. Rendering, card editing, staff permissions, restricted reader access and HTTP responses require separate comparisons.

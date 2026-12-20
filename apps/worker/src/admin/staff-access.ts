@@ -4,12 +4,30 @@ export interface StaffRole {
   description?: string;
 }
 
-export interface StaffUser {
+export const staffSocialFields = [
+  "twitter",
+  "facebook",
+  "linkedin",
+  "bluesky",
+  "threads",
+  "mastodon",
+  "tiktok",
+  "youtube",
+  "instagram",
+] as const;
+export type StaffSocialField = (typeof staffSocialFields)[number];
+
+export interface StaffUser extends Partial<Record<StaffSocialField, string | null>> {
   id: string;
   name: string;
   email: string;
   slug: string;
   status?: string;
+  bio?: string | null;
+  location?: string | null;
+  website?: string | null;
+  profile_image?: string | null;
+  cover_image?: string | null;
   roles: StaffRole[];
 }
 

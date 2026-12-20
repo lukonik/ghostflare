@@ -86,14 +86,38 @@ export async function updatePublicationSettings(
   return row ?? null;
 }
 
-export async function bylines(db: D1Database) {
-  const authors = await drizzle(db)
-    .select({ id: user.id, name: user.name, slug: user.slug })
-    .from(user);
-  return new Map(authors.map((author) => [author.id, author]));
+export function staffSlug(name: string, taken = new Set<string>()) {
+  const full =
+    name
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 185) || "user";
+  const short = full === "ghost-owner" ? full : full.split("-")[0];
+  if (!taken.has(short)) return short;
+  let slug = full;
+  for (let i = 2; taken.has(slug); i++) slug = `${full}-${i}`;
+  return slug;
 }
 
-export type Bylines = Awaited<ReturnType<typeof bylines>>;
+// Ghost limits public author counts to published posts. Staff with
+// post:browse also count drafts and standalone pages.
+export function authorPostCount(publishedOnly = false) {
+  const scope = publishedOnly ? sql`and p.type = 'post' and p.status = 'published'` : sql``;
+  return sql<number>`(select count(*) from posts_authors pa
+    join posts p on p.id = pa.post_id where pa.author_id = staff_user.id ${scope})`;
+}
+
+// Only call for authenticated Admin responses.
+export async function staffByIds(binding: D1Database, ids: string[]) {
+  const rows = await drizzle(binding)
+    .select()
+    .from(user)
+    .where(sql`id in (select value from json_each(${JSON.stringify(ids)}))`);
+  return new Map(rows.map((row) => [row.id, row]));
+}
 
 export const user = sqliteTable("staff_user", {
   id: text("id").primaryKey(),
@@ -102,6 +126,21 @@ export const user = sqliteTable("staff_user", {
   name: text("name").notNull(),
   slug: text("slug").unique(),
   image: text("image"),
+  cover_image: text(),
+  bio: text(),
+  website: text(),
+  location: text(),
+  facebook: text(),
+  twitter: text(),
+  threads: text(),
+  bluesky: text(),
+  mastodon: text(),
+  tiktok: text(),
+  youtube: text(),
+  instagram: text(),
+  linkedin: text(),
+  meta_title: text(),
+  meta_description: text(),
   ...timestamps,
   lastSeen: integer("last_seen", { mode: "timestamp_ms" }),
   status: text("status").notNull(),

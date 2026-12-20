@@ -1,5 +1,5 @@
-import { listRoles, user } from "@ghostflare/database/staff";
-import { and, asc, count, desc, eq, exists, isNull } from "drizzle-orm";
+import { authorPostCount, listRoles, user } from "@ghostflare/database/staff";
+import { and, asc, count, desc, eq, exists, getTableColumns, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { failure, forbidden, readBody, respond, staffPage } from "./http";
@@ -10,31 +10,116 @@ import type { StaffContext } from "./staff";
 
 type Person = typeof user.$inferSelect;
 
-function serialize(person: Person, origin: string, roles?: Roles) {
+export function serializeStaff(person: Person, origin: string, roles?: Roles) {
   const record = profile(person, origin);
   if (!roles) return record;
   return { ...record, roles: roles.filter((role) => role.name === person.role) };
 }
 
+const text = (length: number) =>
+  z
+    .string()
+    .refine((value) => Array.from(value).length <= length)
+    .nullish();
+const webUrl = z
+  .url({ protocol: /^https?$/ })
+  .max(2000)
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return !url.username && !url.password;
+  });
+const imageUrl = z
+  .union([
+    z.literal(""),
+    webUrl,
+    z
+      .string()
+      .max(2000)
+      .regex(/^\/content\/images\/[^\s\\]+$/),
+  ])
+  .nullish();
+const profileFields = z.object({
+  name: z.string().trim().min(1).max(191).optional(),
+  slug: z.string().max(191).optional(),
+  profile_image: imageUrl,
+  cover_image: imageUrl,
+  bio: text(250),
+  location: text(150),
+  website: z
+    .string()
+    .trim()
+    .transform((value) =>
+      value && !/^[a-z][a-z0-9+.-]*:/i.test(value) ? "http://" + value : value,
+    )
+    .pipe(z.union([z.literal(""), webUrl]))
+    .nullish(),
+  facebook: text(2000),
+  twitter: text(2000),
+  threads: text(191),
+  bluesky: text(191),
+  mastodon: text(191),
+  tiktok: text(191),
+  youtube: text(191),
+  instagram: text(191),
+  linkedin: text(191),
+  meta_title: text(300),
+  meta_description: text(500),
+});
+
+async function profileSlug(ctx: StaffContext, target: Person, input: string) {
+  const normalized =
+    input
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .slice(0, 185)
+      .replace(/^-|-$/g, "") || staffSlug(target.name);
+  const base = ["ghost", "rss", "amp"].includes(normalized) ? normalized + "-user" : normalized;
+  const staff = await ctx.db.select({ id: user.id, name: user.name, slug: user.slug }).from(user);
+  const taken = new Set(
+    staff
+      .filter((person) => person.id !== target.id)
+      .map((person) => person.slug ?? staffSlug(person.name)),
+  );
+  let slug = base;
+  for (let i = 2; taken.has(slug); i++) slug = base + "-" + i;
+  return slug;
+}
+
 const editBody = z.object({
   users: z
     .array(
-      z.object({
+      profileFields.extend({
         id: z.string().optional(),
         status: z.string().optional(),
-        roles: z.array(z.union([z.string(), z.object({ id: z.string() })])),
+        roles: z.array(z.union([z.string(), z.object({ id: z.string() })])).optional(),
       }),
     )
     .length(1),
 });
 
-async function editRole(ctx: StaffContext, actor: StaffIdentity, target: Person, roles: Roles) {
+async function editUser(ctx: StaffContext, actor: StaffIdentity, target: Person, roles: Roles) {
   const input = await readBody(ctx.request);
   if (input instanceof Response) return input;
   const parsed = editBody.safeParse(input);
   const invalid = (context: string) =>
     failure(422, "ValidationError", "Validation error, cannot edit user.", { context });
-  if (!parsed.success) return invalid("Invalid role assigned to the user");
+  if (!parsed.success) {
+    const field = parsed.error.issues[0].path[2];
+    if (field === "website")
+      return invalid("Validation (isEmptyOrURL) failed for website users.website");
+    if (field === "name") return invalid("Value in [users.name] cannot be blank.");
+    if (field === "bio" || field === "location") {
+      return invalid(
+        `Value in [users.${field}] exceeds maximum length of ${field === "bio" ? 250 : 150} characters. users.${field}`,
+      );
+    }
+    return invalid(
+      field === "roles" ? "Invalid role assigned to the user" : "Invalid user profile.",
+    );
+  }
   const [data] = parsed.data.users;
   if (data.id && data.id !== target.id)
     return failure(400, "BadRequestError", "Mismatched user ID.");
@@ -42,8 +127,9 @@ async function editRole(ctx: StaffContext, actor: StaffIdentity, target: Person,
   // account active. Ghost Admin may echo an unchanged status on save.
   if (data.status !== undefined && data.status !== target.status)
     return invalid("Staff status changes are not supported.");
-  if (data.roles.length > 1) return invalid("Only one role per user is supported at the moment.");
-  const assigned = data.roles[0];
+  if (data.roles && data.roles.length > 1)
+    return invalid("Only one role per user is supported at the moment.");
+  const assigned = data.roles?.[0];
   const roleId = typeof assigned === "string" ? assigned : assigned?.id;
   const role = roles.find(
     (role) => role.id === roleId || (role.name !== "Owner" && role.name === roleId),
@@ -51,42 +137,66 @@ async function editRole(ctx: StaffContext, actor: StaffIdentity, target: Person,
   const refuse = () => forbidden("edit", "users");
   // A self edit may echo an unchanged role. A different target must pass
   // both checks, even if the role to assign is the actor's own role.
-  if (target.id === actor.id)
-    return !assigned || (role?.id === roleId && role.name === actor.role) ? target : refuse();
-  if (!canAssign(actor.role, target.role)) return refuse();
-  if (!assigned) return target;
-  if (!role)
-    return invalid(
-      "Role should be an existing role id or a role name Invalid role assigned to the user",
-    );
-  if (role.name === "Owner" && actor.role === "Owner") {
-    return invalid("This method does not support assigning the owner role");
+  if (target.id === actor.id) {
+    if (assigned && (role?.id !== roleId || role?.name !== actor.role)) return refuse();
+  } else {
+    if (!canAssign(actor.role, target.role)) return refuse();
+    if (assigned) {
+      if (!role)
+        return invalid(
+          "Role should be an existing role id or a role name Invalid role assigned to the user",
+        );
+      if (role.name === "Owner" && actor.role === "Owner")
+        return invalid("This method does not support assigning the owner role");
+      if (!canAssign(actor.role, role.name)) return refuse();
+    }
   }
-  if (!canAssign(actor.role, role.name)) return refuse();
+  const { profile_image, id: _id, status: _status, roles: _roles, ...fields } = data;
+  // A role and profile submitted together must succeed or fail together.
+  const patch: Partial<Person> = fields;
+  const absolute = (value: string | null) => (value?.startsWith("/") ? ctx.origin + value : value);
+  if (profile_image !== undefined) patch.image = absolute(profile_image);
+  if (fields.cover_image !== undefined) patch.cover_image = absolute(fields.cover_image);
+  if (fields.slug !== undefined) patch.slug = await profileSlug(ctx, target, fields.slug);
+  else if (fields.name !== undefined && !target.slug) patch.slug = staffSlug(target.name);
+  // Keep unchanged columns out of UPDATE OF triggers. Role changes alone
+  // do not affect public profiles or anonymous cache entries.
+  for (const key of Object.keys(patch) as (keyof Person)[]) {
+    if (patch[key] === target[key]) delete patch[key];
+  }
+  const invalidate = Object.keys(patch).length > 0;
+  if (assigned && role && role.name !== target.role) patch.role = role.name;
+  if (!Object.keys(patch).length) return { person: target, invalidate };
   const editor = alias(user, "editor");
-  const [updated] = await ctx.db
-    .update(user)
-    .set({ role: role.name, updatedAt: new Date() })
-    .where(
-      and(
-        eq(user.id, target.id),
-        eq(user.role, target.role),
-        exists(
-          ctx.db
-            .select()
-            .from(editor)
-            .where(
-              and(
-                eq(editor.id, actor.id),
-                eq(editor.role, actor.role),
-                eq(editor.status, "active"),
+  try {
+    const [updated] = await ctx.db
+      .update(user)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(
+        and(
+          eq(user.id, target.id),
+          eq(user.role, target.role),
+          exists(
+            ctx.db
+              .select()
+              .from(editor)
+              .where(
+                and(
+                  eq(editor.id, actor.id),
+                  eq(editor.role, actor.role),
+                  eq(editor.status, "active"),
+                ),
               ),
-            ),
+          ),
         ),
-      ),
-    )
-    .returning();
-  return updated ?? refuse();
+      )
+      .returning();
+    return updated ? { person: updated, invalidate } : refuse();
+  } catch (error) {
+    if (error instanceof Error && String(error.cause).includes("staff_user.slug"))
+      return invalid("Choose another slug.");
+    return failure(500, "InternalServerError", "Could not save user.");
+  }
 }
 
 async function users(
@@ -100,7 +210,11 @@ async function users(
   const params = new URL(request.url).searchParams;
   const include = params.get("include")?.split(",");
   const includeRoles = include?.includes("roles") || include?.includes("roles.permissions");
-  const record = (person: Person) => serialize(person, origin, includeRoles ? roles : undefined);
+  const counts = include?.includes("count.posts");
+  const record = (person: Person & { postCount?: number }) => ({
+    ...serializeStaff(person, origin, includeRoles ? roles : undefined),
+    ...(counts && person.postCount !== undefined ? { count: { posts: person.postCount } } : {}),
+  });
   if (id) {
     let value;
     try {
@@ -124,25 +238,41 @@ async function users(
       return failure(404, "NotFoundError", "Resource not found error, cannot read user.", {
         context: "User not found.",
       });
+    let invalidate = false;
     if (request.method === "PUT" && !field) {
-      const updated = await editRole(ctx, actor, person, roles);
+      const updated = await editUser(ctx, actor, person, roles);
       if (updated instanceof Response) return updated;
-      return respond(200, { users: [record(updated)] });
-    }
-    if (request.method === "GET") return respond(200, { users: [record(person)] });
-    return;
+      person = updated.person;
+      invalidate = updated.invalidate;
+    } else if (request.method !== "GET") return;
+    const count = counts
+      ? await db
+          .select({ postCount: authorPostCount() })
+          .from(user)
+          .where(eq(user.id, person.id))
+          .get()
+      : undefined;
+    const response = respond(200, { users: [record({ ...person, ...count })] });
+    if (invalidate) response.headers.set("X-Cache-Invalidate", "/*");
+    return response;
   }
   if (request.method !== "GET") return;
   const { limit, offset, meta } = staffPage(request);
   const filter = params.get("filter");
   const byRole = filter?.match(/^roles\.name:['"]?([^'"]+)['"]?$/);
   const where = byRole ? eq(user.role, byRole[1]) : undefined;
+  const byCount = /^count\.posts desc(?:,\s*name asc)?$/i.test(params.get("order") ?? "");
   const [rows, [summary]] = await db.batch([
     db
-      .select()
+      .select({ ...getTableColumns(user), ...(counts ? { postCount: authorPostCount() } : {}) })
       .from(user)
       .where(where)
-      .orderBy(desc(user.lastSeen), asc(user.name), desc(user.createdAt), asc(user.id))
+      .orderBy(
+        byCount ? desc(authorPostCount()) : desc(user.lastSeen),
+        asc(user.name),
+        desc(user.createdAt),
+        asc(user.id),
+      )
       .limit(limit)
       .offset(offset),
     db.select({ total: count() }).from(user).where(where),

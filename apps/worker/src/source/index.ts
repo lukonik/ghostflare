@@ -1,6 +1,6 @@
 import font from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import { Liquid } from "liquidjs";
-import type { Tag } from "@ghostflare/database";
+import type { Author, Tag } from "@ghostflare/database";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
 import layout from "./default.liquid?raw";
 import listing from "./index.liquid?raw";
@@ -16,8 +16,7 @@ export interface SourcePost {
   /** Only access-checked HTML produced by the post renderer. */
   html: string;
   visibility: "public" | "members" | "paid";
-  author: string;
-  authorSlug?: string;
+  authors: Author[];
   featureImage?: string | null;
   showTitleAndFeatureImage?: boolean;
   publishedAt: string | null;
@@ -33,6 +32,7 @@ interface SourceOptions {
   key: string;
   post?: SourcePost;
   tag?: Tag;
+  author?: Author;
   posts: SourcePost[];
   page?: number;
   pages?: number;
@@ -67,7 +67,8 @@ export async function installedSource(files: SourceFiles) {
   );
   return hex === "fe27fbaf0f8fc3e732d70d50b3e77ec84b37ed94b094dbb504e959f07eca3315" || // e3da19c
     hex === "077fe0d5526ae2d278bf4de02667fa7c817293091e9ee44ed0b222cf5c24fca6" || // 9876b03
-    hex === "131d8fa66b0273a3952ab4e76abad085c5dbf4c59dab8a4415e996b0f9351dd9" // 9dfdc7d
+    hex === "131d8fa66b0273a3952ab4e76abad085c5dbf4c59dab8a4415e996b0f9351dd9" || // 9dfdc7d
+    hex === "0edd4d2efef53f7166bc0647cb75efbb3c3f1e1d17d696f9867b7633db36e055" // f0cc0b0
     ? sourceFiles
     : null;
 }
@@ -109,10 +110,35 @@ export function paragraphText(html: string) {
 }
 
 const tagPath = (tag: Tag) => "/tag/" + encodeURIComponent(tag.slug) + "/";
+const authorPath = (author: Author) => "/author/" + encodeURIComponent(author.slug) + "/";
+
+// Source 1.7.7 author.hbs order and Ghost's social_url helper. Handles are
+// data, never markup. Liquid escapes both the result and the display text.
+function socialLinks(author: Author) {
+  const platforms = [
+    ["twitter", "X", "x.com/"],
+    ["facebook", "Facebook", "www.facebook.com/"],
+    ["linkedin", "LinkedIn", "www.linkedin.com/in/"],
+    ["bluesky", "Bluesky", "bsky.app/profile/"],
+    ["threads", "Threads", "www.threads.net/@"],
+    ["mastodon", "Mastodon", ""],
+    ["tiktok", "TikTok", "www.tiktok.com/@"],
+    ["youtube", "YouTube", "www.youtube.com/"],
+    ["instagram", "Instagram", "www.instagram.com/"],
+  ] as const;
+  return platforms.flatMap(([key, name, prefix]) => {
+    const value = author[key];
+    if (!value) return [];
+    if (key === "linkedin" && /^(in|company|school|pub)\//.test(value))
+      return [{ name, url: "https://www.linkedin.com/" + value }];
+    const handle = key === "twitter" || prefix.endsWith("@") ? value.replace(/^@/, "") : value;
+    return [{ name, url: "https://" + prefix + handle }];
+  });
+}
+
 function present(post: SourcePost, origin: string) {
   const published = new Date(post.publishedAt ?? post.updatedAt);
   const text = paragraphText(post.html);
-  const slug = post.authorSlug ?? post.author.split(/\s+/)[0].toLowerCase();
   return {
     title: post.title,
     slug: post.slug,
@@ -124,8 +150,12 @@ function present(post: SourcePost, origin: string) {
     html: post.html,
     restricted: post.visibility !== "public",
     url: "/" + encodeURIComponent(post.slug) + "/",
-    author: post.author,
-    authorUrl: "/author/" + encodeURIComponent(slug) + "/",
+    author: post.authors.map(({ name }) => name).join(", "),
+    authors: post.authors.map((author) => ({
+      name: author.name,
+      url: authorPath(author),
+      image: author.profile_image,
+    })),
     featureImage: post.featureImage,
     date: date.format(published).replace("Sept", "Sep"),
     day: published.toISOString().slice(0, 10),
@@ -173,9 +203,10 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const { engine, shell } = files ? compile(files) : bundled;
   const { origin, site, key, member = false, page = 1, pages = 1 } = options;
   const { title, description } = site;
-  const { tag } = options;
+  const { tag, author } = options;
+  const archive = tag ?? author;
   const post = options.view !== "index" && options.post ? present(options.post, origin) : null;
-  const root = tag ? tagPath(tag) : "/";
+  const root = tag ? tagPath(tag) : author ? authorPath(author) : "/";
   const pagePath = (n: number) => root + (n === 1 ? "" : "page/" + n + "/");
   const path = post?.url ?? pagePath(page);
   return engine.renderSync(shell, {
@@ -189,14 +220,22 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     key,
     post,
     tag,
+    author: author ? { ...author, links: socialLinks(author) } : null,
     member,
     description,
-    metaDescription: tag ? (tag.description?.trim() ?? "") : description.trim(),
+    metaDescription:
+      archive && page > 1
+        ? ""
+        : author
+          ? (author.meta_description || author.bio || "").trim()
+          : tag
+            ? (tag.description?.trim() ?? "")
+            : description.trim(),
     navigation: menu(site.navigation, origin, path),
     secondaryNavigation: menu(site.secondary_navigation, origin, path),
     documentTitle:
       post?.title ??
-      (tag ? tag.name + " - " : "") + title + (page === 1 ? "" : " (Page " + page + ")"),
+      (archive ? archive.name + " - " : "") + title + (page === 1 ? "" : " (Page " + page + ")"),
     canonical: origin + path,
     next: !post && page < pages ? pagePath(page + 1) : null,
     previous: !post && page > 1 ? pagePath(page - 1) : null,

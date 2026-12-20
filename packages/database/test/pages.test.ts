@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostRepository, publicRevision } from "../src";
 import { content } from "./content";
-import { databaseRuntime, migrate, type TestDatabase } from "./d1";
+import { databaseRuntime, migrate, migrateLegacyPosts, type TestDatabase } from "./d1";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
@@ -19,9 +19,7 @@ const draft = {
 beforeEach(async () => {
   runtime = databaseRuntime();
   db = await runtime.getD1Database("DB");
-  await migrate(db, "0001_posts.sql");
-  await migrate(db, "0002_staff.sql");
-  await migrate(db, "0005_public_cache.sql");
+  await migrateLegacyPosts(db);
   // Upgrade a publication that already has a published post and pending delivery.
   const now = new Date().toISOString();
   await db
@@ -35,6 +33,7 @@ beforeEach(async () => {
   await db.prepare("INSERT INTO post_emails VALUES ('1', 'daily', 'pending')").run();
   await migrate(db, "0008_pages.sql");
   await migrate(db, "0009_tags.sql");
+  await migrate(db, "0010_authors.sql");
   posts = createPostRepository(db);
   pages = createPostRepository(db, "page");
 });
@@ -51,6 +50,8 @@ test("upgraded posts and new pages share slugs but cannot read or change one ano
     showTitleAndFeatureImage: true,
     tags: [],
     primaryTag: null,
+    authors: [{ id: "owner", slug: "owner" }],
+    primaryAuthor: { id: "owner", name: "Owner Name" },
     lexical: draft.lexical,
   });
   const page = await pages.create(draft);

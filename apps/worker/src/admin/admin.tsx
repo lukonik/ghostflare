@@ -7,7 +7,7 @@ import { SignIn, Verify } from "./sign-in";
 import { Editor, Posts } from "./editor";
 import { ThemePanel } from "../themes/panel";
 import { Signup } from "./signup";
-import { StaffPanel } from "./staff";
+import { isOwnStaffProfile, StaffPanel, staffProfilePath, staffProfileSlug } from "./staff";
 import { staffAccess, type StaffUser } from "./staff-access";
 import { PublicationSettings } from "./publication-settings";
 import { TagScreen } from "./tags";
@@ -46,6 +46,8 @@ export function Admin() {
   const signup = /^\/signup(?:\/(.*))?$/.exec(screen);
   const signupScreen = Boolean(signup);
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
+  const staffProfileScreen = Boolean(staffProfileSlug(screen));
+  const myProfile = screen === "/my-profile";
   const themeScreen = screen === "/settings/design/change-theme";
   const publicationScreen = /^\/settings(?:\/general|\/navigation(?:\/edit)?)?$/.test(screen);
   const { data, isError, refetch } = useQuery({
@@ -53,8 +55,8 @@ export function Admin() {
     queryFn: loadSession,
     // A failed background check could unmount an editing screen and discard
     // local edits. Initial entry and every write still check the staff session.
-    refetchOnWindowFocus: !editor && !publicationScreen && !tagsScreen,
-    refetchOnReconnect: !editor && !publicationScreen && !tagsScreen,
+    refetchOnWindowFocus: !editor && !publicationScreen && !tagsScreen && !staffProfileScreen,
+    refetchOnReconnect: !editor && !publicationScreen && !tagsScreen && !staffProfileScreen,
   });
 
   useEffect(() => {
@@ -73,7 +75,13 @@ export function Admin() {
           return;
         }
       }
-      if (next.startsWith("/editor/") || /^\/(?:settings|tags)(?:[/?]|$)/.test(next))
+      const previous = new URL(event.oldURL).hash.slice(1).split("?")[0];
+      const previousSlug = staffProfileSlug(previous);
+      const sameProfile = previousSlug && previousSlug === staffProfileSlug(next.split("?")[0]);
+      if (
+        !sameProfile &&
+        (next.startsWith("/editor/") || /^\/(?:settings|tags)(?:[/?]|$)/.test(next))
+      )
         await refetch();
       if (currentPath() === next) {
         setPagesMenuOpen(false);
@@ -95,6 +103,10 @@ export function Admin() {
 
   useEffect(() => {
     if (!data || screen === "/signout") return;
+    if (myProfile && data.staff) {
+      location.replace("#" + staffProfilePath(data.staff.slug || data.staff.id));
+      return;
+    }
     if (data.setup) {
       if (screen !== "/setup") location.replace("#/setup");
     } else if (!data.staff && !signupScreen && !["/signin", "/signin/verify"].includes(screen)) {
@@ -104,6 +116,7 @@ export function Admin() {
         tagsScreen ||
         screen.startsWith("/editor/") ||
         staffScreen ||
+        myProfile ||
         themeScreen ||
         publicationScreen
       )
@@ -116,6 +129,7 @@ export function Admin() {
     screen,
     signupScreen,
     staffScreen,
+    myProfile,
     themeScreen,
     publicationScreen,
     pagesScreen,
@@ -159,7 +173,19 @@ export function Admin() {
 
   const staff = data.staff;
   const access = staffAccess(staff);
+  const ownStaffProfile = staffScreen && isOwnStaffProfile(staff, screen);
   const type = editor?.[1].toLowerCase() === "page" || pagesScreen ? "page" : "post";
+  if (ownStaffProfile && !access.staffSettings) {
+    return (
+      <StaffPanel
+        key={staff.id}
+        staff={staff}
+        path={path}
+        baseUrl={data.site?.url ?? location.origin}
+        beforeLeave={beforeSettingsLeave}
+      />
+    );
+  }
   if (editor)
     return (
       <Editor
@@ -262,7 +288,13 @@ export function Admin() {
           </>
         )}
         <div className="mt-auto">
-          <div className="font-semibold truncate">{staff.name}</div>
+          <a
+            href="#/my-profile"
+            aria-label="Your profile"
+            className="block truncate font-semibold hover:underline"
+          >
+            {staff.name}
+          </a>
           <a
             href="#/signout"
             className="flex gap-2 items-center text-sm text-gray-600 mt-2 hover:text-black"
@@ -273,7 +305,13 @@ export function Admin() {
         </div>
       </aside>
       {staffScreen && access.staffSettings ? (
-        <StaffPanel key={staff.id} staff={staff} path={path} />
+        <StaffPanel
+          key={staff.id}
+          staff={staff}
+          path={path}
+          baseUrl={data.site?.url ?? location.origin}
+          beforeLeave={beforeSettingsLeave}
+        />
       ) : tagsScreen && access.staffSettings ? (
         <TagScreen
           key={staff.id}

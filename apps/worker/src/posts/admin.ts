@@ -1,6 +1,10 @@
-import { createPostRepository, TagInputError, type Post } from "@ghostflare/database";
-import { bylines, type Bylines } from "@ghostflare/database/staff";
-import { staffSlug } from "../auth/owner";
+import {
+  createAuthorRepository,
+  createPostRepository,
+  TagInputError,
+  type Post,
+} from "@ghostflare/database";
+import { adminWriters, authorAssignments, postAuthorFilter } from "./authors";
 import { z } from "zod";
 import { currentStaff, type StaffEnv, type StaffIdentity } from "../auth";
 import {
@@ -21,7 +25,7 @@ const records = z
       title: z.string().max(255).optional(),
       slug: z.string().max(191).optional(),
       tags: assignments,
-      authors: z.array(z.union([z.object({ id: z.string().optional() }), z.string()])).optional(),
+      authors: authorAssignments,
       status: z.enum(["draft", "published"]).optional(),
       visibility: z.enum(["public", "members"]).optional(),
       show_title_and_feature_image: z.boolean().optional(),
@@ -33,6 +37,7 @@ const records = z
       html: z.string().nullish(),
       mobiledoc: z.string().nullish(),
       updated_at: z.string().optional(),
+      published_at: z.iso.datetime({ offset: true }).nullish(),
     }),
   )
   .length(1);
@@ -53,16 +58,14 @@ export function pagination(page: number, limit: number, total: number) {
 function serialize(
   post: Omit<Post, "lexical" | "html" | "publishedBy"> & Partial<Post>,
   origin: string,
-  writers: Bylines,
+  writers: Awaited<ReturnType<typeof adminWriters>>,
   formats: string[],
 ) {
-  const writer = writers.get(post.authorId);
-  const name = writer?.name ?? "Ghost";
-  const author = { id: post.authorId, name, slug: writer?.slug ?? staffSlug(name) };
+  const authors = post.authors.map((author) => writers.get(author.id) ?? author);
   return {
     id: post.id,
-    authors: [author],
-    primary_author: author,
+    authors,
+    primary_author: authors[0] ?? null,
     ...postTags(post, origin, true),
     uuid: post.uuid,
     title: post.title,
@@ -101,12 +104,15 @@ function postPermission(
   const refuse = () => forbidden(action, resource, "posts");
   if (!post && resource === "pages") return refuse();
   const primary = input?.authors?.[0];
-  const proposedId = typeof primary === "object" ? primary.id : undefined;
-  if (
-    (post && post.authorId !== staff.id) ||
-    ((!post || input?.authors) && proposedId !== staff.id)
-  )
-    return refuse();
+  const proposedId = primary && "id" in primary ? primary.id : undefined;
+  if (!post) {
+    if (proposedId !== staff.id) return refuse();
+  } else if (!input) {
+    if (post.authorId !== staff.id) return refuse();
+  } else {
+    if (!post.authors.some((author) => author.id === staff.id)) return refuse();
+    if (input.authors && proposedId !== post.authorId) return refuse();
+  }
 
   if (staff.role === "Contributor") {
     if ((post && post.status !== "draft") || input?.status === "published") return refuse();
@@ -174,15 +180,16 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     return response;
   }
   if (request.method === "GET") {
-    const writers = await bylines(env.DB);
-    if (existing)
+    if (existing) {
+      const writers = await adminWriters(env, origin, [existing]);
       return respond(200, { [resource]: [serialize(existing, origin, writers, formats)] });
+    }
     const page = Number(searchParams.get("page") ?? 1);
     const limit =
       searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
     const filter = searchParams.get("filter");
     const tags = postTagFilter(filter);
-    const author = filter?.match(/^authors\.id:([a-f0-9]{24})$/)?.[1];
+    const authors = postAuthorFilter(filter);
     const slug = filter?.match(/^slug:([\p{L}\p{N}_-]+)$/u)?.[1];
     if (
       !Number.isSafeInteger(page * limit) ||
@@ -192,7 +199,7 @@ export async function adminPosts(request: Request, env: StaffEnv) {
       limit < 1 ||
       limit > 100 ||
       (filter &&
-        !author &&
+        !authors &&
         !slug &&
         !tags &&
         filter !== "status:draft" &&
@@ -203,11 +210,12 @@ export async function adminPosts(request: Request, env: StaffEnv) {
       page,
       limit,
       filter === "status:draft" ? "draft" : filter === "status:published" ? "published" : undefined,
-      author,
+      authors?.authorId,
       formats,
       slug,
-      tags,
+      { ...tags, ...authors },
     );
+    const writers = await adminWriters(env, origin, rows);
     return respond(200, {
       [resource]: rows.map((row) => serialize(row, origin, writers, formats)),
       meta: { pagination: pagination(page, limit, total) },
@@ -240,20 +248,18 @@ export async function adminPosts(request: Request, env: StaffEnv) {
       input.lexical = converted;
     }
   }
-  const writers = await bylines(env.DB);
-  let authorId = existing?.authorId ?? staff.id;
-  // Ghost drops the authors relation after checking Contributors and
-  // Authors. Editors can assign a different primary writer.
+  // Ghost ignores secondary author changes submitted by Authors or
+  // Contributors after checking that the saved primary author is unchanged.
+  let authorIds: string[] | undefined;
   if (input.authors && staff.role !== "Contributor" && staff.role !== "Author") {
-    const [primary] = input.authors;
-    if (
-      input.authors.length !== 1 ||
-      typeof primary !== "object" ||
-      !primary.id ||
-      !writers.has(primary.id)
-    )
-      return failure(422, "ValidationError", "Choose one existing staff author.");
-    authorId = primary.id;
+    if (!input.authors.length)
+      return failure(
+        422,
+        "ValidationError",
+        "Validation error, cannot " + (existing ? "edit " : "save ") + type + ".",
+        { context: "At least one author is required." },
+      );
+    authorIds = await createAuthorRepository(env.DB).resolve(input.authors);
   }
   const title = (input.title ?? existing?.title)?.trim() || "(Untitled)";
   const lexical =
@@ -281,7 +287,7 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   }
   const fields = {
     title,
-    authorId,
+    authorIds,
     // Post.permissible excludes this relation from Contributor writes.
     tags: staff.role === "Contributor" ? undefined : input.tags,
     slug,
@@ -300,11 +306,18 @@ export async function adminPosts(request: Request, env: StaffEnv) {
       : await repo.create(
           {
             ...fields,
+            authorId: authorIds?.[0] ?? staff.id,
+            // Ghost orders explicit publications by their supplied timestamp,
+            // even for a future date. Scheduling has its own status.
+            publishedAt: input.published_at
+              ? new Date(input.published_at).toISOString()
+              : undefined,
             id: crypto.randomUUID().replaceAll("-", "").slice(0, 24),
           },
           input.status === "published" ? staff.id : undefined,
         );
     if (!saved) return collision();
+    const writers = await adminWriters(env, origin, [saved]);
     const response = respond(existing ? 200 : 201, {
       [resource]: [serialize(saved, origin, writers, formats)],
     });

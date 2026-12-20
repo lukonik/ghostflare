@@ -23,7 +23,7 @@ export const assignments = z
   .array(z.union([name.transform((name) => ({ name })), reference]))
   .optional();
 
-function slugList(value: string) {
+export function slugList(value: string) {
   if (!value.startsWith("[") || !value.endsWith("]")) return;
   const slugs = value.slice(1, -1).split(",");
   return slugs.every((slug) => /^[\p{L}\p{N}_-]+$/u.test(slug)) ? slugs : undefined;

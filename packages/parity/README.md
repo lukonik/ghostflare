@@ -142,6 +142,28 @@ Both changed runs must fail twice. One comparison promotes a public tag behind a
 - [API and cache](test/tags-api.test.ts) checks IDs, slugs, order, primary tags, omitted and empty assignments, stale writes, tag counts, RSS and filtered queries including the unchanged Ghost client. Internal tags appear in keyed results and CSS classes. They have no public archive. Repeat reads on a second Worker before changing the tag, assignments and publication state.
 - [Editorial permissions](test/editorial-permissions.test.ts) changes roles on the same session. [Restricted reads](test/restricted.test.ts) alternates a member and an anonymous reader on the tag archive as well as the article and listing. Check the keyed API separately.
 
+## Compare authors and bylines
+
+Leave ports 2372–2373, 2388–2389 and 2394–2395 free. Start with both target variables unset. Use only disposable publications and the loopback mailbox. The Worker applies the [author migration](../database/README.md#authors-and-profiles).
+
+```powershell
+pnpm parity authors-api.test.ts authors.test.ts --mode changed
+pnpm parity authors restricted --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity authors-api.test.ts authors.test.ts --mode changed
+  pnpm parity authors restricted --reporter=verbose
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+Each changed run must fail twice. One check substitutes the second author for the primary author in the API result. The other swaps the byline links in the browser. Require both normal runs to pass.
+
+- [Editor and Source](test/authors.test.ts) invites an Author, uploads a portrait and verifies the Author has no picker. The Owner adds and reorders writers, reopens the draft and publishes. Follow each name and compare the ordered byline, public profile and exact posts on each archive at 1280 × 800 and 390 × 844. Remove one writer with Enter and check both the article and the archive again.
+- [Staff profile](test/authors-profile.test.ts) saves the name, slug, portrait, location, bio and social links. Check the new URL and reload. On the Worker, a failed directory refresh and a canceled close must preserve unsaved fields. Review the seven screenshot pairs from both browser tests in ignored `packages/parity/test-results/authors/`. External assets are blocked, Ghost Admin receives an empty font stylesheet and access tokens are masked. Keep the captures local.
+- [API and cache](test/authors-api.test.ts) checks role changes, ordered assignment, stale edits, draft and page visibility, profile privacy, primary author filters, RSS and the unchanged Ghost client. Warm a second Worker before changing the profile, assignment and publication state. Explicitly published articles with past and future dates must appear in publication order.
+- [Restricted reads](test/restricted.test.ts) reads a protected author archive as a member and a guest in both orders. Check the response after withdrawal as well.
+
 ## Compare drafts, members and theme activation
 
 Run the same command on Ghost first, then with `PARITY_WORKER=1` after a fresh build. Leave ports 2372–2375 free. No supplied target is used for these checks.

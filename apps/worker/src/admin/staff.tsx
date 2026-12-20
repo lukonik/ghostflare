@@ -20,10 +20,21 @@ import {
 } from "@ui-sdk/react/select";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { ChevronDown, UserRound } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { z } from "zod";
 import { AdminError, adminRequest, getAdmin } from "./api";
 import { staffAccess, type StaffRole, type StaffUser } from "./staff-access";
+import {
+  profileChanges,
+  profileFields,
+  profileSection,
+  ProfileImage,
+  PublicProfileFields,
+  readProfile,
+  type ProfileErrors,
+  type ProfileField,
+  type ProfileImageField,
+} from "./staff-profile-fields";
 
 interface Invite {
   id: string;
@@ -85,7 +96,9 @@ const staffTabs = [
   ["invited", "Invited"],
 ] as const;
 
-function staffPath(tab: string, detail?: "invite" | { slug: string }) {
+type ProfileTab = "profile" | "social-links";
+
+function staffPath(tab: string, detail?: "invite" | { slug: string; section?: ProfileTab }) {
   const route =
     detail === "invite"
       ? "/invite"
@@ -94,8 +107,38 @@ function staffPath(tab: string, detail?: "invite" | { slug: string }) {
         : detail
           ? "/" + encodeURIComponent(detail.slug)
           : "";
+  const section =
+    detail && detail !== "invite" && detail.section === "social-links" ? "/social-links" : "";
   return (
-    "/settings/staff" + route + (tab === "administrators" ? "" : "?tab=" + encodeURIComponent(tab))
+    "/settings/staff" +
+    route +
+    section +
+    (tab === "administrators" ? "" : "?tab=" + encodeURIComponent(tab))
+  );
+}
+
+export function staffProfilePath(slug: string) {
+  return staffPath("administrators", { slug });
+}
+
+export function staffProfileSlug(path: string) {
+  if (!path.startsWith("/settings/staff/")) return;
+  const detail = path.slice("/settings/staff".length).replace(/^\/|\/$/g, "");
+  const slug = detail.replace(/\/(?:edit|social-links)$/, "");
+  if (!slug || slug === "invite") return;
+  return slug === "profile/invite" ? "invite" : slug;
+}
+
+export function isOwnStaffProfile(staff: StaffUser, path: string) {
+  return staffProfileSlug(path) === encodeURIComponent(staff.slug || staff.id);
+}
+
+function mayOpenProfile(staff: StaffUser, user: StaffUser) {
+  const access = staffAccess(staff);
+  return (
+    staff.id === user.id ||
+    access.administrator ||
+    (access.staffSettings && user.roles.some(({ name }) => name === "Contributor"))
   );
 }
 
@@ -124,6 +167,7 @@ function StaffDialog({
   testId,
   close,
   finalFocus,
+  standalone,
   children,
 }: {
   title: string;
@@ -131,9 +175,19 @@ function StaffDialog({
   testId: string;
   close: () => void;
   finalFocus: () => HTMLElement | null;
+  standalone?: boolean;
   children: ReactNode;
 }) {
   const profile = testId === "user-detail-modal";
+  if (standalone) {
+    return (
+      <main data-testid={testId} className="mx-auto min-h-screen w-full max-w-[600px] px-6 py-8">
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
+        {children}
+      </main>
+    );
+  }
   return (
     <Dialog
       open
@@ -177,19 +231,35 @@ function StaffDialog({
   );
 }
 
-export function StaffPanel({ staff, path }: { staff: StaffUser; path: string }) {
+export function StaffPanel({
+  staff,
+  path,
+  baseUrl,
+  beforeLeave,
+}: {
+  staff: StaffUser;
+  path: string;
+  baseUrl: string;
+  beforeLeave: RefObject<((next: string) => boolean) | null>;
+}) {
   const [pathname, search] = path.split("?");
   const requested = new URLSearchParams(search).get("tab");
-  const { administrator } = staffAccess(staff);
+  const { administrator, staffSettings } = staffAccess(staff);
   const tabs = staffTabs.filter(([key]) => administrator || key !== "invited");
   const tab = tabs.some(([key]) => key === requested) ? requested! : "administrators";
   const detail = pathname.slice("/settings/staff".length).replace(/^\/|\/$/g, "");
   const showInvite = detail === "invite";
   const [notice, setNotice] = useState<{ title: string; detail?: string }>();
+  const [slugChange, setSlugChange] = useState<{
+    previous: string;
+    next: string;
+    user: StaffUser;
+  }>();
   const inviteButton = useRef<HTMLButtonElement>(null);
   const usersQuery = useQuery({
     queryKey: [...staffKey, staff.id],
     queryFn: ({ signal }) => loadDirectory("users", { include: "roles" }, signal),
+    enabled: staffSettings,
   });
   const invitesQuery = useQuery({
     queryKey: [...invitesKey, staff.id],
@@ -205,13 +275,42 @@ export function StaffPanel({ staff, path }: { staff: StaffUser; path: string }) 
   const users = usersQuery.data ?? [];
   const invites = invitesQuery.data ?? [];
   const owner = users.find((user) => user.roles.some((role) => role.name === "Owner"));
-  const profileSlug = detail === "profile/invite" ? "invite" : detail;
-  const selected = users.find((user) => encodeURIComponent(user.slug || user.id) === profileSlug);
+  const slug = staffProfileSlug(pathname);
+  const section = detail.endsWith("/social-links") ? "social-links" : "profile";
+  const selected =
+    slugChange?.previous === path && location.hash === "#" + slugChange.next
+      ? slugChange.user
+      : isOwnStaffProfile(staff, pathname)
+        ? (users.find(({ id }) => id === staff.id) ?? staff)
+        : users.find((user) => encodeURIComponent(user.slug || user.id) === slug);
   const close = () => {
-    location.hash = staffPath(tab);
+    location.hash = staffSettings ? staffPath(tab) : "/posts/";
   };
   const finalFocus = () =>
     document.getElementById("staff-user-" + selected?.id) ?? inviteButton.current;
+  const profile = selected && mayOpenProfile(staff, selected) && (
+    <ProfileDialog
+      key={selected.id}
+      user={selected}
+      staff={staff}
+      baseUrl={baseUrl}
+      section={section}
+      standalone={!staffSettings}
+      beforeLeave={beforeLeave}
+      close={close}
+      finalFocus={finalFocus}
+      onSection={(next) => {
+        location.hash = staffPath(tab, { slug: selected.slug || selected.id, section: next });
+      }}
+      onSlugChange={(updated) => {
+        const next = staffPath(tab, { slug: updated.slug, section });
+        setSlugChange({ previous: path, next, user: updated });
+        location.replace("#" + next);
+      }}
+    />
+  );
+
+  if (!staffSettings) return profile || null;
 
   return (
     <main className="min-w-0 flex-1 px-6 py-8 sm:px-10" data-testid="users">
@@ -243,7 +342,7 @@ export function StaffPanel({ staff, path }: { staff: StaffUser; path: string }) 
         {usersQuery.error && (
           <QueryError error={usersQuery.error} retry={() => void usersQuery.refetch()} />
         )}
-        {owner && <StaffRow user={owner} owner edit={administrator} tab={tab} />}
+        {owner && <StaffRow user={owner} owner edit={mayOpenProfile(staff, owner)} tab={tab} />}
         {(users.length > 1 || (administrator && invites.length > 0) || tab === "invited") && (
           <Tabs
             value={tab}
@@ -327,7 +426,12 @@ export function StaffPanel({ staff, path }: { staff: StaffUser; path: string }) 
                     </>
                   ) : group.length ? (
                     group.map((user) => (
-                      <StaffRow key={user.id} user={user} edit={administrator} tab={tab} />
+                      <StaffRow
+                        key={user.id}
+                        user={user}
+                        edit={mayOpenProfile(staff, user)}
+                        tab={tab}
+                      />
                     ))
                   ) : (
                     <p className="py-4 text-sm text-gray-500">No {label.toLowerCase()} found.</p>
@@ -361,13 +465,8 @@ export function StaffPanel({ staff, path }: { staff: StaffUser; path: string }) 
           }}
         />
       )}
-      {detail &&
-        !showInvite &&
-        !usersQuery.isPending &&
-        !usersQuery.error &&
-        (selected && administrator ? (
-          <RoleDialog key={selected.id} user={selected} close={close} finalFocus={finalFocus} />
-        ) : (
+      {profile ||
+        (detail && !showInvite && !usersQuery.isPending && !usersQuery.error && (
           <StaffDialog
             title="Staff profile"
             testId="user-detail-modal"
@@ -401,7 +500,7 @@ function StaffRow({
   const href = "#" + staffPath(tab, { slug: user.slug || user.id });
   const identity = (
     <>
-      <Avatar />
+      <Avatar src={user.profile_image} />
       <span className="min-w-0">
         <span className="block truncate font-medium">{name}</span>
         <span className="block truncate text-sm text-gray-500">{user.email}</span>
@@ -434,10 +533,14 @@ function StaffRow({
   );
 }
 
-function Avatar() {
+function Avatar({ src }: { src?: string | null }) {
   return (
-    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-500">
-      <UserRound size={19} aria-hidden />
+    <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gray-100 text-gray-500">
+      {src ? (
+        <img src={src} alt="" className="size-full object-cover" />
+      ) : (
+        <UserRound size={19} aria-hidden />
+      )}
     </span>
   );
 }
@@ -654,20 +757,42 @@ function InviteDialog({
   );
 }
 
-function RoleDialog({
+function ProfileDialog({
   user,
+  staff,
+  baseUrl,
+  section,
+  standalone,
+  beforeLeave,
   close,
   finalFocus,
+  onSection,
+  onSlugChange,
 }: {
   user: StaffUser;
+  staff: StaffUser;
+  baseUrl: string;
+  section: ProfileTab;
+  standalone: boolean;
+  beforeLeave: RefObject<((next: string) => boolean) | null>;
   close: () => void;
   finalFocus: () => HTMLElement | null;
+  onSection: (section: ProfileTab) => void;
+  onSlugChange: (user: StaffUser) => void;
 }) {
   const client = useQueryClient();
-  const roles = useAssignableRoles();
+  const { administrator } = staffAccess(staff);
+  const roles = useAssignableRoles(administrator);
   const [choice, setChoice] = useState<string | null>(null);
+  const [original, setOriginal] = useState(() => readProfile(user));
+  const [details, setDetails] = useState(original);
+  const [errors, setErrors] = useState<ProfileErrors>({});
+  const acceptedSlug = useRef(user.slug || user.id);
   const current = user.roles[0];
   const isOwner = current?.name === "Owner";
+  const isSelf = staff.id === user.id;
+  const editable = isSelf || !isOwner;
+  const roleEditable = administrator && !isOwner && !isSelf;
   const options: Array<StaffRole & { hint?: string }> = roleOptions.flatMap(([name, hint]) => {
     const role = roles.data?.roles.find((option) => option.name === name);
     return role ? [{ ...role, hint }] : [];
@@ -675,88 +800,229 @@ function RoleDialog({
   if (current && !options.some(({ id }) => id === current.id)) {
     options.push(current);
   }
+  const upload = useMutation({
+    mutationFn: async ({ field, file }: { field: ProfileImageField; file: File }) => {
+      const body = new FormData();
+      body.append("file", file);
+      const { images } = JSON.parse(await adminRequest("images/upload/", "POST", body)) as {
+        images: Array<{ url: string }>;
+      };
+      if (!images[0]?.url) throw new Error("Could not upload the image.");
+      return { field, url: images[0].url };
+    },
+    onSuccess: ({ field, url }) => change(field, url),
+  });
   const save = useMutation({
-    mutationFn: async (role: StaffRole) => {
+    mutationFn: async (changes: Record<string, unknown>) => {
       const data = await adminRequest(
         "users/" + encodeURIComponent(user.id) + "/?include=roles",
         "PUT",
         {
-          users: [{ id: user.id, roles: [{ id: role.id }] }],
+          users: [{ id: user.id, ...changes }],
         },
       );
       return (JSON.parse(data) as { users: StaffUser[] }).users[0];
     },
     onSuccess: async (updated) => {
+      const next = readProfile(updated);
+      setOriginal(next);
+      setDetails(next);
+      setChoice(null);
+      if (updated.slug !== user.slug) {
+        acceptedSlug.current = updated.slug;
+        onSlugChange(updated);
+      }
       client.setQueriesData<StaffUser[]>({ queryKey: staffKey }, (data) =>
         data?.map((row) => (row.id === updated.id ? updated : row)),
       );
       await Promise.all([
         client.invalidateQueries({ queryKey: staffKey }),
         client.invalidateQueries({ queryKey: ["session"] }),
+        client.invalidateQueries({ queryKey: ["admin", "author-choices"] }),
       ]);
     },
   });
   const selected = options.find(({ id }) => id === (choice ?? current?.id));
+  const roleChange = roleEditable && selected && selected.id !== current?.id ? selected : undefined;
+  const dirty = Boolean(
+    roleChange || profileFields.some((field) => details[field] !== original[field]),
+  );
+  const busy = save.isPending || upload.isPending;
+
+  useEffect(() => {
+    const allow = (next: string) => {
+      const slug = staffProfileSlug(next.split("?")[0]);
+      if (
+        slug === encodeURIComponent(user.slug || user.id) ||
+        slug === encodeURIComponent(acceptedSlug.current)
+      )
+        return true;
+      return (
+        !busy && (!dirty || window.confirm("Close this profile and discard your unsaved changes?"))
+      );
+    };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirty || busy) event.preventDefault();
+    };
+    beforeLeave.current = allow;
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      if (beforeLeave.current === allow) beforeLeave.current = null;
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [beforeLeave, busy, dirty, user.id, user.slug]);
+
+  function change(field: ProfileField, value: string, error?: string) {
+    setDetails((before) => ({ ...before, [field]: value }));
+    setErrors((before) => ({ ...before, [field]: error }));
+    save.reset();
+  }
+
+  function submit() {
+    if (!editable || busy || !dirty) return;
+    const { changes, errors } = profileChanges(details, original);
+    setErrors(errors);
+    const firstError = profileFields.find((field) => errors[field]);
+    if (firstError) {
+      const next = profileSection(firstError);
+      if (next !== section) onSection(next);
+      else document.getElementById("staff-" + firstError)?.focus();
+      return;
+    }
+    save.mutate({ ...changes, ...(roleChange ? { roles: [{ id: roleChange.id }] } : {}) });
+  }
+
+  function requestClose() {
+    if (!busy) close();
+  }
+
   return (
     <StaffDialog
       title={user.name}
       description={current?.name}
       testId="user-detail-modal"
-      close={() => {
-        if (!save.isPending) close();
-      }}
+      close={requestClose}
       finalFocus={finalFocus}
+      standalone={standalone}
     >
       <form
+        noValidate
         className="mt-6 grid gap-5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (selected && selected.id !== current?.id && !isOwner && !save.isPending)
-            save.mutate(selected);
+          submit();
         }}
       >
-        <label className="grid gap-2 text-sm font-semibold">
-          Full name
-          <Input className="staff-input bg-gray-50" value={user.name} readOnly />
-        </label>
-        <label className="grid gap-2 text-sm font-semibold">
-          Email address
-          <Input className="staff-input bg-gray-50" value={user.email} readOnly />
-        </label>
-        <Select
-          value={selected?.id ?? null}
-          items={options.map(({ id, name }) => ({ value: id, label: name }))}
-          onValueChange={(value) => {
-            setChoice(value);
-            save.reset();
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          {(["profile_image", "cover_image"] as const).map((field) => (
+            <ProfileImage
+              key={field}
+              kind={field}
+              value={details[field]}
+              disabled={busy}
+              editable={editable}
+              onUpload={(file) => upload.mutate({ field, file })}
+              onRemove={() => change(field, "")}
+            />
+          ))}
+        </div>
+        <Tabs
+          value={section}
+          onValueChange={(next) => {
+            if (next === "profile" || next === "social-links") onSection(next);
           }}
         >
-          <SelectLabel className="mb-2 block text-sm font-semibold">Role</SelectLabel>
-          <SelectTrigger
-            disabled={isOwner || roles.isPending || save.isPending}
-            data-testid="role-select"
-            className="staff-input flex w-full items-center justify-between"
-          >
-            <SelectValue />
-            <ChevronDown size={16} aria-hidden />
-          </SelectTrigger>
-          <SelectContent className="max-w-[calc(100vw-4rem)] rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
-            {options.map(({ id, name, hint }) => (
-              <SelectItem
-                key={id}
-                value={id}
-                label={name}
-                className="cursor-pointer rounded-md p-2 data-highlighted:bg-gray-100"
+          <TabsList className="flex gap-5 border-b border-gray-200">
+            <TabsTab
+              value="profile"
+              title="Profile"
+              className="staff-tab aria-selected:border-[#15171a] aria-selected:text-[#15171a]"
+            >
+              Profile
+            </TabsTab>
+            <TabsTab
+              value="social-links"
+              title="Social Links"
+              className="staff-tab aria-selected:border-[#15171a] aria-selected:text-[#15171a]"
+            >
+              Social Links
+            </TabsTab>
+          </TabsList>
+          <TabsPanel value="profile" className="grid gap-5 pt-5">
+            <label className="grid gap-2 text-sm font-semibold">
+              Email
+              <Input className="staff-input bg-gray-50" value={user.email} readOnly />
+            </label>
+            {administrator && (
+              <Select
+                value={selected?.id ?? null}
+                items={options.map(({ id, name }) => ({ value: id, label: name }))}
+                onValueChange={(value) => {
+                  setChoice(value);
+                  save.reset();
+                }}
               >
-                <span className="block text-sm font-semibold">{name}</span>
-                {hint && <span className="block text-xs text-gray-600">{hint}</span>}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {isOwner && <p className="text-sm text-gray-600">This user is the owner of the site.</p>}
-        {roles.error && !isOwner && (
-          <QueryError error={roles.error} retry={() => void roles.refetch()} />
+                <SelectLabel className="mb-2 block text-sm font-semibold">Role</SelectLabel>
+                <SelectTrigger
+                  disabled={!roleEditable || roles.isPending || busy}
+                  data-testid="role-select"
+                  className="staff-input flex w-full items-center justify-between"
+                >
+                  <SelectValue />
+                  <ChevronDown size={16} aria-hidden />
+                </SelectTrigger>
+                <SelectContent className="max-w-[calc(100vw-4rem)] rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
+                  {options.map(({ id, name, hint }) => (
+                    <SelectItem
+                      key={id}
+                      value={id}
+                      label={name}
+                      className="cursor-pointer rounded-md p-2 data-highlighted:bg-gray-100"
+                    >
+                      <span className="block text-sm font-semibold">{name}</span>
+                      {hint && <span className="block text-xs text-gray-600">{hint}</span>}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {isOwner && (
+              <p className="text-sm text-gray-600">This user is the owner of the site.</p>
+            )}
+            {roles.error && roleEditable && (
+              <QueryError error={roles.error} retry={() => void roles.refetch()} />
+            )}
+            <PublicProfileFields
+              section="profile"
+              profile={details}
+              baseUrl={baseUrl}
+              disabled={!editable || busy}
+              errors={errors}
+              onChange={change}
+              onSocialBlur={change}
+            />
+          </TabsPanel>
+          <TabsPanel value="social-links" className="grid gap-5 pt-5">
+            <PublicProfileFields
+              section="social-links"
+              profile={details}
+              baseUrl={baseUrl}
+              disabled={!editable || busy}
+              errors={errors}
+              onChange={change}
+              onSocialBlur={change}
+            />
+          </TabsPanel>
+        </Tabs>
+        {upload.isPending && (
+          <p role="status" className="text-sm text-gray-500">
+            Uploading image…
+          </p>
+        )}
+        {upload.error && (
+          <p role="alert" className="text-sm text-red-700">
+            {upload.error.message}
+          </p>
         )}
         {save.error && (
           <p role="alert" className="text-sm text-red-700">
@@ -765,19 +1031,20 @@ function RoleDialog({
         )}
         {save.isSuccess && (
           <p role="status" className="sr-only">
-            Role saved.
+            Profile saved.
           </p>
         )}
-        <div className="flex justify-end gap-2">
-          <DialogClose type="button" disabled={save.isPending} className="staff-button-outline">
+        <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-200 bg-white pt-4 after:absolute after:-inset-x-6 after:top-full after:h-6 after:bg-white sm:after:-inset-x-8 sm:after:h-8">
+          <Button
+            type="button"
+            disabled={busy}
+            className="staff-button-outline"
+            onClick={requestClose}
+          >
             Close
-          </DialogClose>
-          {!isOwner && (
-            <Button
-              type="submit"
-              className="staff-button-primary"
-              disabled={!selected || selected.id === current?.id || save.isPending}
-            >
+          </Button>
+          {editable && (
+            <Button type="submit" className="staff-button-primary" disabled={!dirty || busy}>
               {save.isPending ? "Saving..." : save.isSuccess ? "Saved" : "Save"}
             </Button>
           )}

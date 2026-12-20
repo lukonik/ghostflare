@@ -64,7 +64,7 @@ function deniedBody(raw: string, surface: string) {
 
 async function sourcePage(page: Page, article: Article, state: CacheState) {
   const allowed = state === "BYPASS";
-  for (const path of ["/", "/tag/crossings/", "/" + article.slug + "/"]) {
+  for (const path of ["/", "/tag/crossings/", "/author/test/", "/" + article.slug + "/"]) {
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     assert(response);
     expect(response.status(), path).toBe(200);
@@ -75,7 +75,7 @@ async function sourcePage(page: Page, article: Article, state: CacheState) {
       deniedBody(raw, path + " HTML");
       deniedBody(await page.content(), path + " browser DOM");
     }
-    if (path === "/" || path === "/tag/crossings/") {
+    if (path === "/" || path === "/tag/crossings/" || path === "/author/test/") {
       const card = page.locator(".gh-card").filter({ hasText: article.title });
       expect(await card.count()).toBe(1);
       expect(await card.locator(".gh-card-excerpt").allTextContents()).toEqual(
@@ -172,6 +172,7 @@ async function warmPublicCache(page: Page, article: Article, key: string) {
   for (const path of [
     "/",
     "/tag/crossings/",
+    "/author/test/",
     "/" + article.slug + "/",
     api,
     api + "slug/" + article.slug + "/",

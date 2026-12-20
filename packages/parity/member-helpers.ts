@@ -143,7 +143,17 @@ export async function openPage(browser: Browser, origin: string) {
   return page;
 }
 
+interface MailOptions {
+  port?: number;
+  secondReader?: boolean;
+}
+
 interface MailPublication {
+  read: (path: string) => Promise<{
+    status: number;
+    headers: { get: (key: string) => string | null };
+    text: () => Promise<string>;
+  }>;
   origin: string;
   page: Page;
   openViewer: () => Promise<Page>;
@@ -155,19 +165,29 @@ interface MemberFixture extends MailPublication {
   owner: { id: string };
 }
 
-export async function withMailPublication(run: (fixture: MailPublication) => Promise<void>) {
+export async function withMailPublication(
+  run: (fixture: MailPublication) => Promise<void>,
+  options: MailOptions = {},
+) {
   let target: { origin: string; stop: () => void | Promise<void> } | undefined;
   let mail: Awaited<ReturnType<typeof startMailCapture>> | undefined;
   let mailUrl: string;
+  let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
   let browser: Browser | undefined;
   try {
     if (worker) {
       const { workerPublication } = await import("./worker-target");
       mail = await startMailCapture();
       mailUrl = mail.url;
-      target = await workerPublication({ STAFF_MAIL_URL: mailUrl });
+      const publication = await workerPublication(
+        { STAFF_MAIL_URL: mailUrl },
+        options.secondReader,
+      );
+      reader = publication.reader;
+      if (options.secondReader) assert(reader, "A second reader Worker must be running");
+      target = publication;
     } else {
-      const ghost = staffGhostPublication();
+      const ghost = staffGhostPublication(options.port);
       target = ghost;
       mailUrl = ghost.mailUrl;
       ghost.start();
@@ -176,7 +196,11 @@ export async function withMailPublication(run: (fixture: MailPublication) => Pro
     browser = await chromium.launch({ channel: "chrome" });
     const active = browser;
     const page = await openPage(active, origin);
-    await run({ origin, page, openViewer: () => openPage(active, origin), mailUrl });
+    const read = async (path: string) =>
+      reader
+        ? reader.fetch(origin + path, { redirect: "manual" })
+        : fetch(origin + path, { redirect: "manual" });
+    await run({ origin, read, page, openViewer: () => openPage(active, origin), mailUrl });
   } finally {
     try {
       await browser?.close();
@@ -190,7 +214,10 @@ export async function withMailPublication(run: (fixture: MailPublication) => Pro
   }
 }
 
-export async function withMemberPublication(run: (fixture: MemberFixture) => Promise<void>) {
+export async function withMemberPublication(
+  run: (fixture: MemberFixture) => Promise<void>,
+  options: MailOptions = {},
+) {
   await withMailPublication(async (publication) => {
     const password = randomUUID();
     const setup = await publication.page.request.post(admin + "authentication/setup/", {
@@ -201,5 +228,5 @@ export async function withMemberPublication(run: (fixture: MemberFixture) => Pro
     expect(setup.status()).toBe(201);
     const owner = (await setup.json()).users[0];
     await run({ ...publication, password, owner });
-  });
+  }, options);
 }

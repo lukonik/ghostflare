@@ -3,7 +3,13 @@ import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { X } from "lucide-react";
 import { useEffect } from "react";
 import type { SelectedTag } from "../tags/api";
-import { editorialResources, type EditorialType, type PostVisibility } from "./content";
+import { AuthorPicker } from "./author-picker";
+import {
+  editorialResources,
+  type EditorialType,
+  type PostAuthor,
+  type PostVisibility,
+} from "./content";
 import { TagPicker } from "./tag-picker";
 
 export function PostSettings({
@@ -16,6 +22,8 @@ export function PostSettings({
   tags,
   onTags,
   tagsDisabled,
+  authors,
+  onAuthors,
   showTitle,
   onShowTitle,
 }: {
@@ -28,6 +36,8 @@ export function PostSettings({
   tags: readonly SelectedTag[];
   onTags?: (tags: readonly SelectedTag[]) => void;
   tagsDisabled: boolean;
+  authors: readonly PostAuthor[];
+  onAuthors?: (authors: readonly PostAuthor[]) => void;
   showTitle: boolean;
   onShowTitle: (showTitle: boolean) => void;
 }) {
@@ -81,6 +91,9 @@ export function PostSettings({
             <option value="members">Members only</option>
           </select>
         </div>
+      )}
+      {onAuthors && (
+        <AuthorPicker selected={authors} onChange={onAuthors} disabled={tagsDisabled} />
       )}
       {type === "page" && (
         <div className="flex items-center justify-between gap-3">

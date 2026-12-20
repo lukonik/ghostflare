@@ -38,7 +38,7 @@ import {
   type Post,
 } from "./content";
 import { publicationKey, PublishDialog, UnpublishDialog } from "./publish";
-import { usePostEditor } from "./use-draft";
+import { authorsRequired, usePostEditor } from "./use-draft";
 
 export { Posts } from "./posts";
 
@@ -201,17 +201,14 @@ function PostEditor({
   const unpublishButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const access = staffAccess(staff);
-  const editor = usePostEditor(
-    type,
-    initialPost,
-    title,
-    isPage || access.ownPostsOnly ? staff.id : undefined,
-  );
+  const editor = usePostEditor(type, initialPost, title, staff);
   const editorRef = useRef(editor);
   editorRef.current = editor;
   const published = editor.post?.status === "published";
   const canEdit = canEditPost(staff, editor.post);
   const canPublish = canEdit && access.canPublish;
+  const canCreditOthers = canEdit && !access.ownPostsOnly;
+  const authorsInvalid = canCreditOthers && editor.authors.length === 0;
   useEffect(() => {
     beforeLeave.current = () => editorRef.current.beforeNavigation();
     return () => {
@@ -235,6 +232,15 @@ function PostEditor({
     toggleSettings(false);
     settingsButton.current?.focus();
   }, [toggleSettings]);
+
+  const requireAuthors = useCallback(() => {
+    if (!authorsInvalid) return true;
+    toggleSettings(true);
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLInputElement>('[data-testid="settings-authors-input"]')?.focus();
+    });
+    return false;
+  }, [authorsInvalid, toggleSettings]);
 
   function save() {
     if (ready && !failed && canEdit) void editor.flush().catch(() => {});
@@ -300,7 +306,7 @@ function PostEditor({
         !openingPreview
       ) {
         event.preventDefault();
-        if (!event.repeat && !editorRef.current.uploading) setPublishOpen(true);
+        if (!event.repeat && !editorRef.current.uploading && requireAuthors()) setPublishOpen(true);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -317,6 +323,7 @@ function PostEditor({
     preview,
     openingPreview,
     openPreview,
+    requireAuthors,
     settingsOpen,
     toggleSettings,
   ]);
@@ -327,8 +334,9 @@ function PostEditor({
     return () => window.clearTimeout(timeout);
   }, [reverted]);
 
-  const saveMessage =
-    editor.saveError instanceof AdminError && editor.saveError.status === 409
+  const saveMessage = authorsInvalid
+    ? authorsRequired
+    : editor.saveError instanceof AdminError && editor.saveError.status === 409
       ? `Saving failed! Someone else is editing this ${type}.`
       : editor.saveError?.message;
 
@@ -428,7 +436,7 @@ function PostEditor({
                       ref={unpublishButton}
                       type="button"
                       disabled={!ready || failed || editor.uploading}
-                      onClick={() => setUnpublishOpen(true)}
+                      onClick={() => requireAuthors() && setUnpublishOpen(true)}
                       className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
                     >
                       Unpublish
@@ -457,7 +465,11 @@ function PostEditor({
                     editor.uploading ||
                     (published && (!editor.dirty || editor.saving))
                   }
-                  onClick={published ? save : () => setPublishOpen(true)}
+                  onClick={() => {
+                    if (!requireAuthors()) return;
+                    if (published) save();
+                    else setPublishOpen(true);
+                  }}
                   className={
                     isPage
                       ? "rounded-full bg-[#15171a] px-4 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50 sm:bg-transparent sm:text-emerald-700 sm:hover:bg-emerald-50"
@@ -509,13 +521,15 @@ function PostEditor({
             className="mx-auto max-w-[740px] bg-red-50 px-4 py-3 text-sm text-red-700"
           >
             {saveMessage}{" "}
-            <Button
-              type="button"
-              className="underline"
-              onClick={() => void editor.retry().catch(() => {})}
-            >
-              Retry
-            </Button>
+            {!authorsInvalid && (
+              <Button
+                type="button"
+                className="underline"
+                onClick={() => void editor.retry().catch(() => {})}
+              >
+                Retry
+              </Button>
+            )}
           </p>
         )}
         {reverted && (
@@ -664,6 +678,8 @@ function PostEditor({
             tags={editor.tags}
             onTags={canEdit && !access.contributor ? editor.editTags : undefined}
             tagsDisabled={editor.uploading}
+            authors={editor.authors}
+            onAuthors={canCreditOthers ? editor.editAuthors : undefined}
             disabled={editor.uploading || editor.saving}
             canManageAccess={access.canManagePostAccess && canEdit}
             showTitle={editor.showTitle}
