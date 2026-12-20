@@ -11,7 +11,9 @@ pnpm format:check
 pnpm test
 ```
 
-`pnpm build` creates the Worker and its static assets in `apps/worker/dist`. `pnpm test` builds the Worker, starts a local preview on an available port, verifies that `/` returns the rendered HTML, and shuts down the preview.
+`pnpm build` creates the Worker and its static assets in `apps/worker/dist`. `pnpm test` runs the [local D1 tests](../packages/database/README.md), builds the Worker, starts a local preview on an available port, verifies that `/` returns the rendered HTML, and shuts down the preview.
+
+Use the [staff comparison](../packages/parity/README.md#compare-owner-sessions) for a fresh, fully configured Admin on every run. For manual testing, apply `pnpm --filter @ghostflare/worker exec wrangler d1 migrations apply DB --local` only on a disposable local publication. In the ignored `apps/worker/.dev.vars`, set `ADMIN_ORIGIN` to `http://127.0.0.1:3000` and `BETTER_AUTH_SECRET` to a fresh random 32-byte secret. Open `/ghost/` on that origin with `pnpm dev`. Use a fictitious owner. Returning on a new device requires a loopback mail sink configured as `STAFF_MAIL_URL`. The automated scenario supplies one. Admin fails closed without the origin and secret.
 
 Run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
 

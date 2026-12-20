@@ -33,6 +33,24 @@ Select `pnpm parity publishing.test.ts` to run just the publishing scenario. The
 
 Set `PARITY_TARGET` to its origin, for example `http://127.0.0.1:2371`, and run `pnpm parity`. Configure the target's public URL to match. The runner accepts only HTTP on 127.0.0.1 with an explicit port and rejects the persistent reference on 2368. Clear the variable before repeating the default proof. Use the same UTC, English, web-only fixture and theme behavior on both sides. The current Worker smoke page cannot yet serve this scenario.
 
+## Compare owner sessions
+
+Leave ports 2372 and 2373 free for [Ghost and its in-memory SMTP sink](staff-ghost-target.ts). Run in PowerShell from the repository root. Start with `PARITY_WORKER` unset. Only the second command should fail, with `CHANGED_RESULT` instead of `2FA_NEW_DEVICE_DETECTED`.
+
+```powershell
+pnpm parity staff-
+pnpm parity staff-session --mode changed
+pnpm parity staff-
+pnpm build
+$env:PARITY_WORKER = "1"
+try { pnpm parity staff- } finally { Remove-Item Env:PARITY_WORKER }
+```
+
+The [Worker target](worker-target.ts) runs Vite's built modules and assets in workerd on a free loopback port. It creates an isolated D1 database, applies the SQL migrations, generates a temporary Better Auth secret and sends challenges to a local HTTP sink. The reference uses legacy sessions with device verification enabled. Both discard mail, credentials and data at teardown. No staff test uses a supplied publication.
+
+- [Browser session](test/staff-session.test.ts) follows Ghost's `e2e/tests/admin/signin.test.ts`, `two-factor-auth.test.ts` and `ghost/test/e2e-api/admin/session.test.js`. Check denial, sign-in, the protected Posts deep link, device challenge, rotated cookie, logout and revoked access. Only the verification mail subject is compared. Welcome mail and the rest of onboarding are outside this fixture.
+- [API guards](test/staff-guards.test.ts) cover anonymous body limits, header precedence, cross-origin refusal, resend invalidation and overlapping submissions. Two clients start with the same pending cookie. Exactly one can read the owner afterward.
+
 ## What must match
 
 The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5) as follows.

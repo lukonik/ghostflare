@@ -1,7 +1,15 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "ghostflare",
-  "main": "@tanstack/react-start/server-entry",
+  "main": "src/worker.ts",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ghostflare",
+      "database_id": "local-publication",
+      "migrations_dir": "../../packages/database/migrations",
+    },
+  ],
   "compatibility_date": "2026-12-16",
   "compatibility_flags": ["nodejs_compat"],
 }

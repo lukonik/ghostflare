@@ -2,7 +2,10 @@
   "name": "@ghostflare/database",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./staff": "./src/staff.ts"
+  },
   "scripts": {
     "typecheck": "tsc --project tsconfig.json",
     "test": "vitest run"
