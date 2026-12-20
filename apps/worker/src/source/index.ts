@@ -1,5 +1,6 @@
 import font from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import { Liquid } from "liquidjs";
+import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
 import layout from "./default.liquid?raw";
 import listing from "./index.liquid?raw";
 import article from "./post.liquid?raw";
@@ -23,7 +24,7 @@ export interface SourcePost {
 interface SourceOptions {
   view: "post" | "index";
   origin: string;
-  title: string;
+  site: PublicationSettings;
   key: string;
   post?: SourcePost;
   posts: SourcePost[];
@@ -42,6 +43,21 @@ export function matchesSource(files: SourceFiles) {
   return (Object.keys(sourceFiles) as (keyof SourceFiles)[]).every(
     (name) => files[name] === sourceFiles[name],
   );
+}
+
+// Existing pilot installations may have the reviewed, fixed-menu layout
+// in R2. Upgrade that exact layout in memory, never execute an unknown file.
+export async function installedSource(files: SourceFiles) {
+  if (matchesSource(files)) return files;
+  if (typeof files.default !== "string" || !matchesSource({ ...files, default: layout }))
+    return null;
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(files.default));
+  const hex = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  return hex === "1ac3502191df3fd49ab662bbb8ddad39f6210743db25b6f2437336c2c3efb829"
+    ? sourceFiles
+    : null;
 }
 
 function compile(files: SourceFiles) {
@@ -93,12 +109,49 @@ function present(post: SourcePost) {
   };
 }
 
+// navigation.js and buildLinkClasses with navigationIcons disabled. Preserve
+// fragment links (including Portal), protocol-relative URLs and list order.
+function menu(items: NavigationItem[], origin: string, path: string) {
+  const clean = (url: string) => url.split("#")[0].replace(/^\/|\/$/g, "");
+  const location = clean(path);
+  return items.flatMap(({ label, url }) => {
+    if (!label?.trim()) return [];
+    // HTML escaping alone cannot make an executable URL safe to follow.
+    if (/^(?:javascript|data|vbscript):/i.test(url)) return [];
+    let href = /^\/(?!\/)/.test(url) ? origin + url : url;
+    try {
+      // The Ghost url helper escapes Unicode once and keeps IPv6 literals.
+      href = encodeURI(decodeURI(href)).replaceAll("%5B", "[").replaceAll("%5D", "]");
+    } catch {
+      href = "";
+    }
+    const target = clean(
+      href.startsWith(origin + "/") || href === origin ? href.slice(origin.length) : href,
+    );
+    const active =
+      target === location
+        ? " nav-current"
+        : target && location.startsWith(target + "/")
+          ? " nav-current-parent"
+          : "";
+    const slug = label
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-|-$/g, "");
+    return [{ href, label, classes: "nav-" + slug + active }];
+  });
+}
+
 export function renderSource(options: SourceOptions, files?: SourceFiles): string {
   if (files && !matchesSource(files)) throw new Error("Unrecognized Source templates");
   const { engine, shell } = files ? compile(files) : bundled;
-  const { origin, title, key, member = false, page = 1, pages = 1 } = options;
+  const { origin, site, key, member = false, page = 1, pages = 1 } = options;
+  const { title, description } = site;
   const post = options.view === "post" && options.post ? present(options.post) : null;
   const pagePath = (n: number) => (n === 1 ? "/" : "/page/" + n + "/");
+  const path = post?.url ?? pagePath(page);
   return engine.renderSync(shell, {
     theme: options.theme,
     preview: options.preview,
@@ -109,9 +162,12 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     key,
     post,
     member,
-    description: "Thoughts, stories and ideas.",
+    description,
+    metaDescription: description.trim(),
+    navigation: menu(site.navigation, origin, path),
+    secondaryNavigation: menu(site.secondary_navigation, origin, path),
     documentTitle: post?.title ?? title + (page === 1 ? "" : " (Page " + page + ")"),
-    canonical: origin + (post?.url ?? pagePath(page)),
+    canonical: origin + path,
     next: !post && page < pages ? pagePath(page + 1) : null,
     previous: !post && page > 1 ? pagePath(page - 1) : null,
     posts: options.posts.map(present),

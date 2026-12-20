@@ -1,0 +1,116 @@
+import { drizzle } from "drizzle-orm/d1";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { publicRevision } from "../src";
+import {
+  publication,
+  publicationSettings,
+  siteTitle,
+  updatePublicationSettings,
+} from "../src/staff";
+import { databaseRuntime, migrate, type TestDatabase } from "./d1";
+
+let runtime: ReturnType<typeof databaseRuntime>;
+let db: TestDatabase;
+
+const initial = {
+  title: "Harbor notes",
+  description: "Thoughts, stories and ideas.",
+  navigation: [
+    { label: "Home", url: "/" },
+    { label: "About", url: "/about/" },
+  ],
+  secondary_navigation: [{ label: "Sign up", url: "#/portal/" }],
+};
+
+beforeEach(async () => {
+  runtime = databaseRuntime();
+  db = await runtime.getD1Database("DB");
+  await migrate(db, "0001_posts.sql");
+  await migrate(db, "0002_staff.sql");
+  await migrate(db, "0005_public_cache.sql");
+  await migrate(db, "0006_staff_invites.sql");
+  await db
+    .prepare(`INSERT INTO staff_user
+    (id, name, email, created_at, updated_at, status, role) VALUES
+    ('owner', 'Owner', 'owner@example.test', 1, 1, 'active', 'Owner'),
+    ('admin', 'Admin', 'admin@example.test', 1, 1, 'active', 'Administrator')`)
+    .run();
+  await db.prepare("INSERT INTO publication (id, title) VALUES (1, ?)").bind(initial.title).run();
+  await migrate(db, "0007_publication_settings.sql");
+});
+
+afterEach(async () => runtime.dispose());
+
+test("an upgraded publication and a new owner setup use the same defaults", async () => {
+  expect(await publicationSettings(db)).toEqual(initial);
+  await db.prepare("DELETE FROM publication").run();
+  expect(await siteTitle(db)).toBe("Ghost");
+  expect(await publicationSettings(db)).toEqual({ ...initial, title: "Ghost" });
+  expect(await updatePublicationSettings(db, "owner", { title: "Early" })).toBeNull();
+  await drizzle(db).insert(publication).values({ id: 1, title: initial.title });
+  expect(await publicationSettings(db)).toEqual(initial);
+});
+
+test("overlapping partial updates preserve both menus in order and refresh public reads", async () => {
+  const before = await publicRevision(db);
+  const details = { title: "Šibenik", description: "Ferries and islands ⛴" };
+  const menus = {
+    navigation: [
+      { label: "Zlarin", url: "/zlarin/" },
+      { label: "About", url: "/about/", icon: null },
+      { label: "Zlarin", url: "/zlarin/" },
+    ],
+    secondary_navigation: [],
+  };
+  const [renamed, reordered] = await Promise.all([
+    updatePublicationSettings(db, "owner", details),
+    updatePublicationSettings(db, "admin", menus),
+  ]);
+  expect(renamed).toMatchObject(details);
+  expect(reordered).toMatchObject(menus);
+  expect(await siteTitle(db)).toBe(details.title);
+  expect(await publicationSettings(db)).toEqual({ ...details, ...menus });
+  const revised = await publicRevision(db);
+  expect(revised).not.toBe(before);
+  const reversed = { navigation: menus.navigation.slice(0, 2).reverse() };
+  expect(await updatePublicationSettings(db, "admin", reversed)).toEqual({
+    ...details,
+    ...menus,
+    ...reversed,
+  });
+  expect(await publicRevision(db)).not.toBe(revised);
+});
+
+test("a failed multi-field save leaves the previous settings and public revision intact", async () => {
+  const navigation = [{ label: "⛴".repeat(21000), url: "/ferry/" }];
+  await updatePublicationSettings(db, "owner", { navigation });
+  const before = await publicRevision(db);
+  await expect(
+    updatePublicationSettings(db, "owner", {
+      title: "Discard this title",
+      secondary_navigation: [{ label: "⛴".repeat(650000), url: "/large/" }],
+    }),
+  ).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("publication_size") },
+  });
+  expect(await publicRevision(db)).toBe(before);
+  expect(await publicationSettings(db)).toEqual({ ...initial, navigation });
+  const cleared = { title: "", description: "", navigation: [], secondary_navigation: [] };
+  expect(await updatePublicationSettings(db, "owner", cleared)).toEqual(cleared);
+  expect(await publicationSettings(db)).toEqual(cleared);
+});
+
+test("a pending edit loses permission after demotion, suspension or account removal", async () => {
+  const before = await publicRevision(db);
+  const pending = () => updatePublicationSettings(db, "admin", { title: "Denied", navigation: [] });
+  await db.prepare("UPDATE staff_user SET role = 'Editor' WHERE id = 'admin'").run();
+  expect(await pending()).toBeNull();
+  await db
+    .prepare("UPDATE staff_user SET role = 'Administrator', status = 'inactive' WHERE id = 'admin'")
+    .run();
+  expect(await pending()).toBeNull();
+  await db.prepare("DELETE FROM staff_user WHERE id = 'admin'").run();
+  expect(await pending()).toBeNull();
+  expect(await publicationSettings(db)).toEqual(initial);
+  expect(await publicRevision(db)).toBe(before);
+});

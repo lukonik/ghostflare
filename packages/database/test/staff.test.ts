@@ -1,10 +1,9 @@
-import { readFile } from "node:fs/promises";
-import { Miniflare } from "miniflare";
+import { databaseRuntime, migrate, type TestDatabase } from "./d1";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { acceptStaffInvite, reserveStaffInvite } from "../src/staff";
 
-let runtime: Miniflare;
-let db: Awaited<ReturnType<Miniflare["getD1Database"]>>;
+let runtime: ReturnType<typeof databaseRuntime>;
+let db: TestDatabase;
 
 const sender = { id: "sender", role: "Editor" };
 const email = "writer@example.test";
@@ -17,41 +16,16 @@ const invite = {
 };
 const person = { name: "Writer", slug: "writer", passwordHash: "unused-test-value" };
 
-async function migrate(file: string) {
-  const sql = await readFile(new URL("../migrations/" + file, import.meta.url), "utf8");
-  await db.batch(
-    sql
-      .split(";")
-      .filter((statement) => statement.trim())
-      .map((statement) => db.prepare(statement)),
-  );
-}
-
 beforeEach(async () => {
-  runtime = new Miniflare({
-    workers: [
-      {
-        config: {
-          name: "staff-test",
-          compatibilityDate: "2026-12-16",
-          compatibilityFlags: ["nodejs_compat"],
-          env: { DB: { type: "d1", id: "test" } },
-          manifest: {
-            mainModule: "index.mjs",
-            modules: { "index.mjs": { type: "esm", contents: "export default {}" } },
-          },
-        },
-      },
-    ],
-  });
+  runtime = databaseRuntime();
   db = await runtime.getD1Database("DB");
-  await migrate("0002_staff.sql");
+  await migrate(db, "0002_staff.sql");
   await db
     .prepare(`INSERT INTO staff_user
     (id, name, email, created_at, updated_at, status, role)
     VALUES ('owner', 'Owner', 'owner@example.test', 1, 1, 'active', 'Owner')`)
     .run();
-  await migrate("0006_staff_invites.sql");
+  await migrate(db, "0006_staff_invites.sql");
   await db
     .prepare(`INSERT INTO staff_user
     (id, name, email, created_at, updated_at, status, role)

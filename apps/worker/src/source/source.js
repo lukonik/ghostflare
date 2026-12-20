@@ -1,5 +1,8 @@
 function openPortal() {
-  if (/^#\/portal\/(signin|signup|account)\/?$/.test(location.hash)) {
+  if (/^#\/portal\/?$/.test(location.hash)) {
+    const action = document.querySelector(".gh-account") ? "account" : "signup";
+    location.replace("/members/portal/#/portal/" + action);
+  } else if (/^#\/portal\/(signin|signup(?:\/free)?|account)\/?$/.test(location.hash)) {
     location.replace("/members/portal/" + location.hash);
   }
 }
@@ -9,6 +12,15 @@ window.addEventListener("hashchange", openPortal);
 const menu = document.querySelector(".gh-burger");
 menu.addEventListener("click", () => {
   menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true"));
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+    menu.setAttribute("aria-expanded", "false");
+    menu.focus();
+  }
+});
+document.querySelector("#navigation").addEventListener("click", (event) => {
+  if (event.target.closest("a")) menu.setAttribute("aria-expanded", "false");
 });
 
 const search = document.querySelector("#search input");

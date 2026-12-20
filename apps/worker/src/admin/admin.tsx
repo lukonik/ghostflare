@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Newspaper, UsersRound } from "lucide-react";
+import { LogOut, Newspaper, Settings, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminError, adminRequest, getAdmin } from "./api";
 import { SignIn, Verify } from "./sign-in";
@@ -8,11 +8,12 @@ import { ThemePanel } from "../themes/panel";
 import { Signup } from "./signup";
 import { StaffPanel } from "./staff";
 import { staffAccess, type StaffUser } from "./staff-access";
+import { PublicationSettings } from "./publication-settings";
 
 async function loadSession() {
   const { setup } = await getAdmin<{ setup: [{ status: boolean }] }>("authentication/setup/");
   if (!setup[0].status) return { setup: true };
-  const { site } = await getAdmin<{ site: { title: string } }>("site/");
+  const { site } = await getAdmin<{ site: { title: string; url?: string } }>("site/");
   try {
     const { users } = await getAdmin<{ users: [StaffUser] }>("users/me/?include=roles");
     return { staff: users[0], site };
@@ -29,6 +30,7 @@ function currentPath() {
 export function Admin() {
   const [path, setPath] = useState(currentPath);
   const beforeLeave = useRef<(() => Promise<unknown>) | null>(null);
+  const beforeSettingsLeave = useRef<((next: string) => boolean) | null>(null);
   const [destination, setDestination] = useState("/posts/");
   const [failedLogout, setFailedLogout] = useState(false);
   const [signinError, setSigninError] = useState("");
@@ -38,18 +40,23 @@ export function Admin() {
   const signupScreen = Boolean(signup);
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
   const themeScreen = screen === "/settings/design/change-theme";
+  const publicationScreen = /^\/settings(?:\/general|\/navigation(?:\/edit)?)?$/.test(screen);
   const { data, isError, refetch } = useQuery({
     queryKey: ["session"],
     queryFn: loadSession,
-    // A failed background check would unmount the editor and discard local
-    // edits. Initial entry and every API action still require a staff session.
-    refetchOnWindowFocus: !post,
-    refetchOnReconnect: !post,
+    // A failed background check could unmount an editing screen and discard
+    // local edits. Initial entry and every write still check the staff session.
+    refetchOnWindowFocus: !post && !publicationScreen,
+    refetchOnReconnect: !post && !publicationScreen,
   });
 
   useEffect(() => {
     const navigate = async (event: HashChangeEvent) => {
       const next = currentPath();
+      if (beforeSettingsLeave.current && !beforeSettingsLeave.current(next)) {
+        history.replaceState(history.state, "", event.oldURL);
+        return;
+      }
       try {
         await beforeLeave.current?.();
       } catch {
@@ -59,7 +66,7 @@ export function Admin() {
           return;
         }
       }
-      if (next.startsWith("/editor/") || next.startsWith("/settings/")) await refetch();
+      if (next.startsWith("/editor/") || /^\/settings(?:[/?]|$)/.test(next)) await refetch();
       if (currentPath() === next) setPath(next);
     };
     window.addEventListener("hashchange", navigate);
@@ -84,12 +91,13 @@ export function Admin() {
         screen.startsWith("/posts") ||
         screen.startsWith("/editor/") ||
         staffScreen ||
-        themeScreen
+        themeScreen ||
+        publicationScreen
       )
         setDestination(path);
       location.replace("#/signin");
     }
-  }, [data, path, screen, signupScreen, staffScreen, themeScreen]);
+  }, [data, path, screen, signupScreen, staffScreen, themeScreen, publicationScreen]);
 
   async function signedIn(created: boolean) {
     const result = await refetch();
@@ -132,12 +140,18 @@ export function Admin() {
     return <Editor key={staff.id} staff={staff} postId={post[1]} beforeLeave={beforeLeave} />;
   return (
     <div className="flex min-h-screen flex-col sm:flex-row">
-      <aside className="flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64">
+      <aside
+        className={
+          publicationScreen
+            ? "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64 lg:m-2 lg:w-[300px] lg:rounded-xl lg:border lg:border-[#e5e7eb]"
+            : "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64"
+        }
+      >
         <strong className="truncate text-lg">{data.site?.title}</strong>
         <a
           className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
           href="#/posts/"
-          aria-current={!staffScreen && !themeScreen ? "page" : undefined}
+          aria-current={!staffScreen && !themeScreen && !publicationScreen ? "page" : undefined}
         >
           <Newspaper size={17} aria-hidden /> Posts
         </a>
@@ -151,13 +165,22 @@ export function Admin() {
           </a>
         )}
         {access.administrator && (
-          <a
-            className="px-2 font-medium"
-            href="#/settings/design/change-theme"
-            aria-current={themeScreen ? "page" : undefined}
-          >
-            Change theme
-          </a>
+          <>
+            <a
+              className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
+              href="#/settings"
+              aria-current={publicationScreen ? "page" : undefined}
+            >
+              <Settings size={17} aria-hidden /> Settings
+            </a>
+            <a
+              className="px-2 font-medium"
+              href="#/settings/design/change-theme"
+              aria-current={themeScreen ? "page" : undefined}
+            >
+              Change theme
+            </a>
+          </>
         )}
         <div className="mt-auto">
           <div className="font-semibold truncate">{staff.name}</div>
@@ -174,7 +197,15 @@ export function Admin() {
         <StaffPanel key={staff.id} staff={staff} path={path} />
       ) : themeScreen && access.administrator ? (
         <ThemePanel />
-      ) : staffScreen || themeScreen ? (
+      ) : publicationScreen && access.administrator ? (
+        <PublicationSettings
+          key={staff.id}
+          staffId={staff.id}
+          baseUrl={data.site?.url ?? location.origin}
+          screen={screen}
+          beforeLeave={beforeSettingsLeave}
+        />
+      ) : staffScreen || themeScreen || publicationScreen ? (
         <main className="p-8">
           <h1 className="mb-2 text-xl font-semibold">Access denied</h1>
           <p role="alert" className="mb-4">

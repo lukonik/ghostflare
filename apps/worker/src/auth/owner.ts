@@ -118,7 +118,14 @@ const alreadySetup = () => failure(403, "NoPermissionError", "Setup has already 
 export async function setup(ctx: StaffContext, site = false, input?: object) {
   const { db, origin, request } = ctx;
   const existing = await db.select().from(publication).get();
-  if (site) return respond(200, { site: { title: existing?.title ?? "Ghost" } });
+  if (site)
+    return respond(200, {
+      site: {
+        title: existing ? existing.title || null : "Ghost",
+        description: existing ? existing.description || null : "Thoughts, stories and ideas",
+        url: origin + "/",
+      },
+    });
   if (request.method === "GET") return respond(200, { setup: [{ status: !!existing }] });
   if (existing) return alreadySetup();
 

@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { sql } from "drizzle-orm";
+import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -8,13 +8,82 @@ const timestamps = {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 };
 
+export type NavigationItem = {
+  label?: string;
+  url: string;
+  icon?: string | null;
+  visibility?: string;
+};
+
+const defaults = {
+  title: "Ghost",
+  description: "Thoughts, stories and ideas.",
+  navigation: [
+    { label: "Home", url: "/" },
+    { label: "About", url: "/about/" },
+  ],
+  secondary_navigation: [{ label: "Sign up", url: "#/portal/" }],
+};
+
 export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
   title: text("title").notNull(),
+  description: text("description").notNull().default(defaults.description),
+  navigation: text("navigation", { mode: "json" })
+    .$type<NavigationItem[]>()
+    .notNull()
+    .default(defaults.navigation),
+  secondary_navigation: text("secondary_navigation", { mode: "json" })
+    .$type<NavigationItem[]>()
+    .notNull()
+    .default(defaults.secondary_navigation),
 });
 
 export async function siteTitle(db: D1Database) {
-  return (await drizzle(db).select().from(publication).get())?.title ?? "Ghost";
+  const row = await drizzle(db).select({ title: publication.title }).from(publication).get();
+  return row?.title ?? defaults.title;
+}
+
+export type PublicationSettings = Omit<typeof publication.$inferSelect, "id">;
+const settingsFields = {
+  title: publication.title,
+  description: publication.description,
+  navigation: publication.navigation,
+  secondary_navigation: publication.secondary_navigation,
+};
+
+export async function publicationSettings(db: D1Database): Promise<PublicationSettings> {
+  const row = await drizzle(db).select(settingsFields).from(publication).get();
+  return row ?? structuredClone(defaults);
+}
+
+// A concurrent role change must take effect before a delayed save. Only write
+// supplied fields so independent edits cannot overwrite each other.
+export async function updatePublicationSettings(
+  binding: D1Database,
+  actorId: string,
+  patch: Partial<PublicationSettings>,
+): Promise<PublicationSettings | null> {
+  const db = drizzle(binding);
+  const permitted = exists(
+    db
+      .select({ id: user.id })
+      .from(user)
+      .where(
+        and(
+          eq(user.id, actorId),
+          eq(user.status, "active"),
+          inArray(user.role, ["Owner", "Administrator"]),
+        ),
+      ),
+  );
+  const row = await db
+    .update(publication)
+    .set(patch)
+    .where(permitted)
+    .returning(settingsFields)
+    .get();
+  return row ?? null;
 }
 
 export async function bylines(db: D1Database) {

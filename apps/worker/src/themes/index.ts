@@ -1,5 +1,5 @@
 import type { R2Bucket, R2Object } from "@cloudflare/workers-types";
-import { matchesSource, type SourceFiles } from "../source";
+import { installedSource, type SourceFiles } from "../source";
 import { currentStaff, type StaffEnv } from "../auth";
 import { authorizationError, denied, failure, originError, respond } from "../auth/http";
 import { render, validate, type Templates, type ThemeContext, type View } from "./bundle";
@@ -161,8 +161,9 @@ export async function activeTheme(env: ThemeEnv) {
   if (!object) return null;
   const files = await object.json<Templates | SourceFiles>();
   if ("default" in files) {
-    if (!matchesSource(files)) return null;
-    return { name, source: files, version: object.etag };
+    const source = await installedSource(files);
+    if (!source) return null;
+    return { name, source, version: object.etag };
   }
   return { name, templates: files };
 }

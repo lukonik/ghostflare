@@ -76,6 +76,28 @@ Only the two changed runs should fail. Each substitutes 200 for a 403 in memory.
 
 Compare the five pairs under ignored `packages/parity/test-results/staff-invites/` at 1280 × 720. Match the invite form, signup, role selection and both editor states. The harness blocks external resources and fulfills Ghost's preloaded font stylesheet with empty CSS. Captures use fallback fonts. Keep mail links and browser state private.
 
+## Compare publication settings and navigation
+
+Use the owner-session prerequisites. Leave both target variables unset initially. The tests create disposable publications and use Chrome, a loopback mailbox and ports 2372, 2373 and 2379. No supplied publication is edited.
+
+```powershell
+pnpm parity settings --reporter=verbose
+pnpm parity settings --mode changed
+pnpm parity settings
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity settings --mode changed
+  pnpm parity settings
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+Only the changed runs should fail. [The browser comparison](test/settings.test.ts) reverses a copy of the saved footer links. [The API comparison](test/settings-api.test.ts) substitutes 200 for a demoted Editor's 403. Neither mutation writes the simulated result.
+
+- As Owner, start with two links per menu. Edit the title and description. Delete a row, edit another, add a link and use Space, Arrow Up, Space to reorder each menu. Check the PUT, GET, reloaded inputs and anonymous Source links in order. Compare the six image pairs under ignored `packages/parity/test-results/settings/` at 1280 × 800 and 390 × 844. Source captures include the full page and an open mobile menu. The test blocks external assets and supplies an empty font stylesheet for Ghost Admin.
+- On a fresh publication compare the defaults, group filters, member and anonymous denials, an Administrator's write and the four remaining editorial roles on that same cookie. Ghost's seeded article quotes the old publication title. Both tests remove it before comparing public text. Read the same listing, permalink and keyed Content API settings twice before and after edits. Check link encoding, the current page, validation failures and empty menus. Admin returns JSON strings for the two menus and the Content API returns arrays.
+- On the Worker, check the free signup suggestion through the local Portal, relative paths that resemble schemes and preservation of the unsaved label after a session expires. Run `pnpm --filter @ghostflare/database test` for [upgrades, overlapping edits, rollback and authorization during a write](../database/test/publication.test.ts).
+
 ## Compare drafts, members and theme activation
 
 Run the same command on Ghost first, then with `PARITY_WORKER=1` after a fresh build. Leave ports 2372–2375 free. No supplied target is used for these checks.

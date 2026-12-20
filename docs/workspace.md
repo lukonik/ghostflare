@@ -17,7 +17,9 @@ Use the [staff comparison](../packages/parity/README.md#compare-owner-sessions) 
 
 For [staff invitations and role changes](../packages/parity/README.md#compare-editorial-roles), use the disposable fixtures or apply the local migrations through `0006_staff_invites.sql` before signing in. As the owner, open **Staff** and choose **Invite people**. The same loopback mailbox receives invitation links. Keep those links private. Use a separate browser context for the invitee. The Admin API checks current roles on each request. Reopening an editor refreshes the available controls.
 
-Run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
+Apply [0007_publication_settings.sql](../packages/database/migrations/0007_publication_settings.sql) as well before using a configured publication with this build. The migration preserves the existing title. As Owner or Administrator, open **Settings** to change the title and description. Choose **Navigation → Customize** to edit primary and secondary links. Drag a handle or press Space, use the arrow keys and press Space again. Save, reload and check both the header and footer on Source. The [settings comparisons](../packages/parity/README.md#compare-publication-settings-and-navigation) use fresh local databases with all migrations applied.
+
+For an unconfigured Worker, run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
 
 The port's workspace discovers packages under `apps/` and `packages/`. The Ghost checkout under `upstream/ghost` uses its own toolchain. Building, checking, and serving the Worker requires no Ghost checkout, database, or Cloudflare account.
 

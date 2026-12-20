@@ -627,6 +627,22 @@
             "target": "apps/worker/src/admin/editor/index.tsx checks the role and saved authorship on entry. Keep the API as the write authority.",
             "gaps": ["G02"],
             "issues": [18]
+          },
+          {
+            "path": "clients/admin/src/settings/general/title-and-description.tsx",
+            "operation": "Save publication details from General settings",
+            "classification": "port",
+            "target": "apps/worker/src/admin/publication-settings.tsx validates the editable title and description and saves changed fields through the shared Admin API.",
+            "gaps": ["G05"],
+            "issues": [19]
+          },
+          {
+            "path": "clients/admin/src/settings/site/navigation-modal.tsx",
+            "operation": "Edit and reorder the primary and secondary menus",
+            "classification": "port",
+            "target": "apps/worker/src/admin/navigation-settings.tsx provides two editable menus, pointer and keyboard reordering, URL suggestions, validation and unsaved-change protection.",
+            "gaps": ["G05"],
+            "issues": [19]
           }
         ],
         "status": "in-progress",
@@ -636,7 +652,8 @@
           "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts cover upload, retry, preview, publish and Posts confirmation. See migration/sessions/phase-5.md.",
           "Phase 5 #15, #16 • packages/parity/test/withdrawal.test.ts confirms withdrawal and reopening on both sides. restricted.test.ts checks the Worker Post access selector and anonymous responses after each change.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Owner publication, theme activation, withdrawal and further edits passed on both targets. The expired Worker session retained the unsaved title after a refused write.",
-          "#18 · migration/sessions/phase-7.md · packages/parity/test/staff-invites.test.ts compares invitation, signup, Contributor save and refused publication, owner promotion, publication and unchanged free member access. Both targets caught the changed denial."
+          "#18 · migration/sessions/phase-7.md · packages/parity/test/staff-invites.test.ts compares invitation, signup, Contributor save and refused publication, owner promotion, publication and unchanged free member access. Both targets caught the changed denial.",
+          "#19 · migration/sessions/phase-7.md · packages/parity/test/settings.test.ts saved the title, description and both menus, reordered links by keyboard and checked reopened controls and Source at two widths. Reversing the returned secondary order failed on both targets."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -644,7 +661,8 @@
           "Independent review found navigation could discard an in-flight image. Worker test delays upload through attempted publication and navigation.",
           "Independent review found risk of normalizing unchanged Lexical during withdrawal. Only changed fields accompany status transitions. See migration/sessions/phase-5.md.",
           "#17 · Review found automatic refresh could discard edits. Focus and reconnect regression covered in packages/parity/test/draft.test.ts. Full recovery remains G02.",
-          "#18 · Independent code review and five paired desktop captures. Corrected dialog positioning, signup spacing, incomplete directory pages, duplicate invitation checks and stale resend. Rechecked enabled Author publication and Contributor Save. Settings, profile and editor layout differences remain under #30."
+          "#18 · Independent code review and five paired desktop captures. Corrected dialog positioning, signup spacing, incomplete directory pages, duplicate invitation checks and stale resend. Rechecked enabled Author publication and Contributor Save. Settings, profile and editor layout differences remain under #30.",
+          "#19 · Six paired captures and independent review. Fixed scheme-like relative paths, the free signup fragment, an empty shortcut save and the session refresh that could discard pending edits. Worker regression covers the refused save after logout. The broader settings shell remains under #30."
         ]
       }
     },
@@ -743,7 +761,9 @@
         "issues": [19],
         "status": "planned",
         "evidence": [],
-        "review": []
+        "review": [
+          "#19 · Publication details and menus do not exercise the announcement script. Its configuration, delivery and dismissal remain unverified for inventory reconciliation."
+        ]
       }
     },
     {
@@ -1260,7 +1280,7 @@
             "classification": "port",
             "target": "Default Liquid Source in R2. Compare bundled Source 1.7.7 for anonymous readers and members at desktop and mobile sizes.",
             "gaps": ["G05", "G13", "X01"],
-            "issues": [13, 14, 27, 28, 29]
+            "issues": [13, 14, 19, 27, 28, 29]
           },
           {
             "path": "ghost/content/themes/casper",
@@ -1422,6 +1442,38 @@
             "target": "apps/worker/src/posts/admin.ts and themes/index.ts distinguish browse, active theme, upload and activation. Images remain available to Contributors.",
             "gaps": ["G02"],
             "issues": [18]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Browse and edit site title, description and both menus",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts validates menu entries, checks the staff role and returns JSON strings and the site invalidation header. Input errors reject all fields. Per-model length errors retain valid siblings.",
+            "gaps": ["G02", "G06"],
+            "issues": [19]
+          },
+          {
+            "path": "ghost/core/server/models/settings.js",
+            "operation": "Persist accepted publication setting changes and invalidate old responses",
+            "classification": "replace",
+            "target": "packages/database/src/staff.ts and migration 0007 patch one publication row, recheck the acting role on write and use the existing public revision trigger. The D1 tests cover upgrades, interleaving, revocation and rollback.",
+            "gaps": ["G01", "G06"],
+            "issues": [19]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings-public.js",
+            "operation": "Expose publication details and ordered menu arrays through the Content API",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts verifies the key and reads the public subset from D1 behind the revision-aware cache.",
+            "gaps": ["G06"],
+            "issues": [19]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/navigation.js",
+            "operation": "Render primary and secondary menus with navigationIcons disabled",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.ts and default.liquid present escaped labels, ordered links and current-page classes on listings and articles. G05 records the beta and layout limits.",
+            "gaps": ["G05", "X01"],
+            "issues": [19]
           }
         ],
         "status": "in-progress",
@@ -1433,7 +1485,8 @@
           "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts exercise R2 originals, web publication, author, canonical, pagination, Liquid Source and an existing Content API client. See migration/sessions/phase-5.md and G04–G06.",
           "Phase 5 #15, #16 • packages/parity/test/{withdrawal,restricted,cache,image}.test.ts cover article withdrawal, authorized HTML, member-only images, empty keyed API projections and a second local reader Worker. See migration/sessions/phase-5.md and G06.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Paired browser and HTTP checks passed for owner actions, R2 Source activation against Source 1.7.7, public and restricted reads, withdrawal and anonymous and free previews. The published UUID field differs under G06.",
-          "#18 · migration/sessions/phase-7.md · packages/parity/test/editorial-permissions.test.ts compares six roles on disposable Ghost and workerd, including failed writes, direct reads, theme management and demotion. packages/database/test/staff.test.ts covers D1 acceptance, rollback and races. G02 records the Author visibility failure and integration-role difference."
+          "#18 · migration/sessions/phase-7.md · packages/parity/test/editorial-permissions.test.ts compares six roles on disposable Ghost and workerd, including failed writes, direct reads, theme management and demotion. packages/database/test/staff.test.ts covers D1 acceptance, rollback and races. G02 records the Author visibility failure and integration-role difference.",
+          "#19 · migration/sessions/phase-7.md · packages/parity/test/settings-api.test.ts compared six roles, same-email member and anonymous denials, mixed validation errors, public and Admin reads and cleared menus. Both targets caught a simulated successful Editor write. packages/database/test/publication.test.ts checked migration 0007 and the D1 write guard."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -1443,7 +1496,8 @@
           "Independent review found MIME, protected slug, email-only, paging and member route gaps. Added regression checks. Paired visual review covered 1280 and 390 px with external images blocked.",
           "Independent review led to checks for untouched Lexical and field selections omitting access. Raw HTML, DOM, API and repeated access changes checked locally.",
           "#17 · Review found incomplete Source activation and preview audience handling. New checks cover reactivation, unchanged warm pages until activation, image gating and removal of the preview referrer. G05 and G06 remain open.",
-          "#18 · Independent review found silent status changes and divergent byline slugs. Mixed suspension writes now fail with 422. Two writers sharing a first name kept distinct slugs in Admin, the article and the Content API. Expanded permissions remain open."
+          "#18 · Independent review found silent status changes and divergent byline slugs. Mixed suspension writes now fail with 422. Two writers sharing a first name kept distinct slugs in Admin, the article and the Content API. Expanded permissions remain open.",
+          "#19 · Independent review verified the fixes including whitespace metadata. A second local Worker rendered the previous reviewed R2 layout with current menus and rejected a modified layout. G05 covers unverified settings and theme behavior."
         ]
       }
     },
@@ -1994,11 +2048,13 @@
         "status": "in-progress",
         "evidence": [
           "Phase 5 #15, #16 • apps/worker/src/posts/cache.ts uses revisioned Cache API entries. packages/parity/test/cache.test.ts changes visibility and withdraws posts with a second reader Worker sharing D1.",
-          "Phase 6 #17 · migration/sessions/phase-6.md · The activated R2 Source version isolates anonymous HTML. Repeated public and restricted requests hit the Worker cache, member requests bypassed it, and withdrawal removed content from all four reads."
+          "Phase 6 #17 · migration/sessions/phase-6.md · The activated R2 Source version isolates anonymous HTML. Repeated public and restricted requests hit the Worker cache, member requests bypassed it, and withdrawal removed content from all four reads.",
+          "#19 · packages/parity/test/settings-api.test.ts warmed the home page, article and Content API settings, then read the new values at the same URLs after an Administrator edit and after a partially accepted owner edit. Repeated anonymous Worker reads were hits."
         ],
         "review": [
           "Independent review found no pilot leak. Local cache hits checked on listing, slug, keyed browse and read. In-flight and geographic cases remain open under G06. See migration/sessions/phase-5.md.",
-          "#17 · Independent review covered theme transitions and both viewer orders. A second local Worker passed the text case. Distributed caches remain G06."
+          "#17 · Independent review covered theme transitions and both viewer orders. A second local Worker passed the text case. Distributed caches remain G06.",
+          "#19 · Independent review found no cache blocker. The two-Worker settings check in migration/sessions/phase-7.md used local D1 and R2. Distributed invalidation remains open in G06."
         ]
       }
     },

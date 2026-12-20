@@ -1,41 +1,16 @@
 import { content } from "./content";
-import { readFile } from "node:fs/promises";
-import { Miniflare } from "miniflare";
+import { databaseRuntime, migrate, type TestDatabase } from "./d1";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostRepository, type Draft } from "../src";
 
-let runtime: Miniflare;
-let binding: Awaited<ReturnType<Miniflare["getD1Database"]>>;
+let runtime: ReturnType<typeof databaseRuntime>;
+let binding: TestDatabase;
 let repository: ReturnType<typeof createPostRepository>;
 
 beforeEach(async () => {
-  runtime = new Miniflare({
-    workers: [
-      {
-        config: {
-          name: "post-test",
-          compatibilityDate: "2026-12-16",
-          compatibilityFlags: ["nodejs_compat"],
-          env: { DB: { type: "d1", id: "test" } },
-          manifest: {
-            mainModule: "index.mjs",
-            modules: { "index.mjs": { type: "esm", contents: "export default {}" } },
-          },
-        },
-      },
-    ],
-  });
+  runtime = databaseRuntime();
   binding = await runtime.getD1Database("DB");
-  const migration = await readFile(
-    new URL("../migrations/0001_posts.sql", import.meta.url),
-    "utf8",
-  );
-  await binding.batch(
-    migration
-      .split(";")
-      .filter((s) => s.trim())
-      .map((s) => binding.prepare(s)),
-  );
+  await migrate(binding, "0001_posts.sql");
   repository = createPostRepository(binding);
 });
 

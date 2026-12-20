@@ -6,6 +6,7 @@ import { clearLimit, clearVerificationEmailLimit, limit } from "./limits";
 import { directory } from "./directory";
 import { invitation } from "./invites";
 import { setup } from "./owner";
+import { settings } from "./settings";
 import { isStaffRole, type StaffIdentity } from "./roles";
 import { session, user } from "@ghostflare/database/staff";
 import {
@@ -179,6 +180,7 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
   }
   if (
     action === "DELETE /ghost/api/admin/session" ||
+    path === "/ghost/api/admin/settings" ||
     /^\/ghost\/api\/admin\/(users|roles|invites)(?:\/|$)/.test(path)
   ) {
     const refused = authorizationError(request) ?? originError(request, ctx.origin);
@@ -186,6 +188,7 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
     const current = await readSession(ctx);
     if (!authorized(current)) return denied();
     if (action === "DELETE /ghost/api/admin/session") return signOut(ctx, current);
+    if (path === "/ghost/api/admin/settings") return settings(ctx, current.user);
     return directory(ctx, current.user, path);
   }
 }

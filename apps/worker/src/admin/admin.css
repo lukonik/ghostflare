@@ -42,6 +42,50 @@ button:not(:disabled) {
   @apply shrink-0 border-b-2 border-transparent py-2 text-sm font-medium text-gray-600 focus-visible:outline-2 data-selected:border-[#15171a] data-selected:text-[#15171a];
 }
 
+.publication-card {
+  @apply rounded-xl border border-[#e2e4e6] bg-white p-5 sm:p-7;
+}
+
+.publication-card[data-editing="true"] {
+  @apply shadow-md;
+}
+
+.publication-action {
+  @apply -mt-1 rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-black/5 focus-visible:outline-2 disabled:opacity-55;
+}
+
+.publication-input {
+  @apply h-8 w-full rounded-lg border border-[#e2e4e6] bg-white px-3 text-sm outline-none focus:border-[#92999e] focus:ring-2 focus:ring-black/10 aria-invalid:border-red-500;
+}
+
+.publication-link-input {
+  @apply h-[38px];
+}
+
+.publication-save:disabled {
+  @apply bg-[#f3f4f4] text-[#626d79] opacity-100;
+}
+
+.publication-icon {
+  @apply grid h-[38px] w-full place-items-center rounded-md text-[#343f4c] hover:bg-black/5 focus-visible:outline-2 disabled:opacity-55;
+}
+
+.publication-modal-close {
+  @apply size-8 sm:hidden;
+}
+
+.publication-handle {
+  @apply flex h-7 touch-none items-center text-[#626d79] opacity-60 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2;
+}
+
+button.publication-handle:not(:disabled) {
+  cursor: grab;
+}
+
+button.publication-handle[aria-pressed="true"]:not(:disabled) {
+  cursor: grabbing;
+}
+
 .koenig-react-editor.koenig-lexical .kg-prose > p {
   font-size: 20px;
 }

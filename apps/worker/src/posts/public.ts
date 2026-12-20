@@ -1,5 +1,5 @@
 import { contentKey, createPostRepository, type Reader } from "@ghostflare/database";
-import { bylines, siteTitle, type Bylines } from "@ghostflare/database/staff";
+import { bylines, publicationSettings, type Bylines } from "@ghostflare/database/staff";
 import { staffSlug } from "../auth/owner";
 import { currentMember } from "../members";
 import { activeTheme, renderTheme, type ThemeEnv } from "../themes";
@@ -131,13 +131,36 @@ export async function contentPosts(request: Request, env: StaffEnv) {
     denied.headers.set("X-Ghostflare-Cache", "BYPASS");
     return denied;
   }
-  if (url.searchParams.get("key") !== (await contentKey(env.DB)))
-    return failure(401, "UnauthorizedError", "Invalid API key");
+  const key = url.searchParams.get("key");
+  if (!key)
+    return failure(403, "NoPermissionError", "Authorization failed", {
+      context:
+        "Unable to determine the authenticated member or integration. Check the supplied Content API Key and ensure cookies are being passed through if member auth is failing.",
+    });
+  if (key !== (await contentKey(env.DB)))
+    return failure(401, "UnauthorizedError", "Unknown Content API Key", {
+      code: "UNKNOWN_CONTENT_API_KEY",
+    });
   return cachedPublic(request, env, () => contentResponse(url, env, "anonymous"));
 }
 
 async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
   const { pathname, searchParams } = url;
+  if (pathname === "/ghost/api/content/settings/") {
+    const { title, description, navigation, secondary_navigation } = await publicationSettings(
+      env.DB,
+    );
+    return respond(200, {
+      settings: {
+        title: title || null,
+        description: description || null,
+        url: url.origin + "/",
+        navigation,
+        secondary_navigation,
+      },
+      meta: {},
+    });
+  }
   const repo = createPostRepository(env.DB);
   const authors = await bylines(env.DB);
   const format = (post: PublicPost) => contentFields(withAuthor(post, authors), url, reader);
@@ -202,10 +225,10 @@ async function renderPage(
   if (!detail && !Number.isSafeInteger(page * limit)) return missingPage();
   if (!detail && page === 1 && pathname !== "/") return Response.redirect(origin + "/", 301);
   const view = detail ? "post" : "index";
-  const title = await siteTitle(env.DB);
+  const site = await publicationSettings(env.DB);
   if (active?.templates)
     return renderTheme(request, active.templates, view, {
-      site: { title },
+      site: { title: site.title },
       post: detail ? { title: detail.title, html: detail.html } : undefined,
     });
   const [key, authors] = await Promise.all([contentKey(env.DB), bylines(env.DB)]);
@@ -216,7 +239,7 @@ async function renderPage(
   const html = renderSource(
     {
       view,
-      title,
+      site,
       origin,
       key,
       posts,
