@@ -10,6 +10,7 @@ export function staffGhostPublication(
   complimentaryTiers = false,
   stripeSecret?: string,
   bulkMail = false,
+  acceptBulk = false,
 ) {
   const project = `ghostflare-staff-parity-${randomUUID()}`;
   const origin = `http://127.0.0.1:${port}`;
@@ -67,12 +68,14 @@ ${preloads
 `
     : "";
   const stripePort = stripeSecret ? `, "127.0.0.1:${port + 2}:${ghostStripePort}"` : "";
-  const mailgunSettings = bulkMail
-    ? `      bulkEmail__mailgun__apiKey: "parity-mailgun-key"
+  const mailgunSettings =
+    bulkMail || acceptBulk
+      ? `      bulkEmail__mailgun__apiKey: "parity-mailgun-key"
       bulkEmail__mailgun__domain: "parity.example.test"
       bulkEmail__mailgun__baseUrl: "http://127.0.0.1:1026/v3"
+${acceptBulk ? '      bulkEmail__batchSize: "1"\n      bulkEmail__mailgun__testmode: "true"\n' : ""}
 `
-    : "";
+      : "";
   const override = `services:
   ghost:
 ${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"${stripePort}]
@@ -94,6 +97,7 @@ ${stripeSettings}${mailgunSettings}  mailbox:
     environment:
       PARITY_STAFF_SMTP: "1"
       PARITY_BULK_MAIL: "${Number(bulkMail)}"
+      PARITY_ACCEPT_BULK: "${Number(acceptBulk)}"
     entrypoint: ["node", "/parity/staff-mail.ts"]
     command: []
     healthcheck:

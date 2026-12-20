@@ -19,6 +19,7 @@ import {
 import { content } from "./content";
 import {
   databaseRuntime,
+  newsletterFixture,
   migrate,
   migrateThroughAuthors,
   migrateThroughPreferences,
@@ -302,6 +303,8 @@ test.each(["post", "page"] as const)(
 
 test("a failed tier assignment rolls back content, tags, bylines, email and public revision", async () => {
   await upgrade();
+  await migrate(db, "0019_newsletter_delivery.sql");
+  const newsletter = await newsletterFixture(db);
   const posts = createPostRepository(db);
   const [, paid] = await listTiers(db);
   await expect(
@@ -315,7 +318,7 @@ test("a failed tier assignment rolls back content, tags, bylines, email and publ
       tiers: [paid.id, "missing"],
       title: "Lost",
       status: "published",
-      newsletterId: "daily",
+      newsletter,
       authorIds: ["writer"],
       tags: [{ name: "Lost" }],
     }),

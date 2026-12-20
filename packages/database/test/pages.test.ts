@@ -3,6 +3,7 @@ import { createPostRepository, publicRevision } from "../src";
 import { content } from "./content";
 import {
   databaseRuntime,
+  newsletterFixture,
   migrate,
   migrateAfterAuthors,
   migrateLegacyPosts,
@@ -51,6 +52,7 @@ afterEach(async () => {
 });
 
 test("upgraded posts and new pages share slugs but cannot read or change one another", async () => {
+  const newsletter = await newsletterFixture(db);
   const post = (await posts.findByUuid("old-uuid"))!;
   expect(post).toMatchObject({
     type: "post",
@@ -89,14 +91,25 @@ test("upgraded posts and new pages share slugs but cannot read or change one ano
     pages.edit(page.id, page.updatedAt, { slug: post.slug, status: "published" }),
   ).rejects.toMatchObject(slugConflict);
   await expect(
-    pages.edit(page.id, page.updatedAt, { status: "published", newsletterId: "daily" }),
+    pages.edit(page.id, page.updatedAt, { status: "published", newsletter }),
   ).rejects.toThrow(/newsletter/);
   expect(await pages.findBySlug(page.slug)).toEqual(page);
   expect(await posts.findById(post.id)).toEqual(post);
   expect(await publicRevision(db)).toBe(before);
-  expect((await db.prepare("SELECT * FROM post_emails").all()).results).toEqual([
-    { post_id: "1", newsletter_id: "daily", status: "pending" },
-  ]);
+  expect(
+    (await db.prepare("SELECT post_id, newsletter_id, status FROM post_emails").all()).results,
+  ).toEqual([{ post_id: "1", newsletter_id: "daily", status: "pending" }]);
+  const withdrawn = (await posts.edit(post.id, post.updatedAt, { status: "draft" }))!;
+  expect(
+    await posts.edit(post.id, withdrawn.updatedAt, { status: "published", newsletter }),
+  ).toBeNull();
+  expect(await posts.findById(post.id)).toEqual(withdrawn);
+  expect(await db.prepare("SELECT * FROM newsletter_recipients").first()).toBeNull();
+  await posts.remove(post.id, withdrawn.updatedAt);
+  expect(await posts.findById(post.id)).toBeNull();
+  expect(
+    await db.prepare("select status, id, requested_at from post_emails where post_id='1'").first(),
+  ).toEqual({ status: "pending", id: null, requested_at: null });
 });
 
 test("page preview survives edits and withdrawal while public reads follow the current revision", async () => {

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { Miniflare } from "miniflare";
+import { addAdminMember, listNewsletters } from "../src/members";
 
 export type TestDatabase = Awaited<ReturnType<Miniflare["getD1Database"]>>;
 
@@ -70,9 +71,20 @@ export async function migrateAfterAuthors(db: TestDatabase) {
   await migrate(db, "0016_tiers.sql");
   await migrate(db, "0017_paid_subscriptions.sql");
   await migrate(db, "0018_newsletter_audience.sql");
+  await migrate(db, "0019_newsletter_delivery.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {
   await migrateThroughAuthors(db);
   await migrateAfterAuthors(db);
+}
+
+export async function newsletterFixture(db: TestDatabase) {
+  const [newsletter] = await listNewsletters(db);
+  await addAdminMember(
+    db,
+    { name: "Reader", email: "newsletter@example.test", tiers: [], newsletters: [newsletter.id] },
+    "owner",
+  );
+  return { id: newsletter.id, filter: "all", audience: { newsletterSlug: newsletter.slug } };
 }

@@ -79,7 +79,17 @@ Apply [0018_newsletter_audience.sql](../packages/database/migrations/0018_newsle
 
 In the post editor, open **Publish** and expand the subscriber row. Choose a newsletter, then select free subscribers, paid subscribers or **Specific people** by tier. The count excludes unsubscribed and disabled addresses and counts each member once. Only an Owner, Administrator or Super Editor can see counts. Close the dialog to keep the draft. The editor remembers the newsletter on this device. Reopening Publish resets audience choices from the post's access settings.
 
-Open **Preview → Email** to compare free and paid views or select a tier. Switch between desktop and phone. A public preview divider on a paid or tiered post marks where the email asks ineligible readers to upgrade. Without a divider, the preview includes the full body. Email-only cards stay off the website. The subject defaults to the title and can be set with `email_subject` on the Admin posts API. Publishing still affects only the site. See the [isolated newsletter checks](../packages/parity/README.md#compare-newsletter-audience-and-email-preview).
+Open **Preview → Email** to compare free and paid views or select a tier. Switch between desktop and phone. A public preview divider on a paid or tiered post marks where the email asks ineligible readers to upgrade. Without a divider, the preview includes the full body. Email-only cards stay off the website. The subject defaults to the title and can be set with `email_subject` on the Admin posts API. See the [isolated preview checks](../packages/parity/README.md#compare-newsletter-audience-and-email-preview).
+
+## Test newsletter delivery
+
+Apply [0019](../packages/database/migrations/0019_newsletter_delivery.sql) after 0018 in one local D1 batch. The [delivery comparison](../packages/parity/README.md#compare-newsletter-delivery) sets up a disposable publication, `NEWSLETTER_QUEUE` and a separate `BULK_MAIL_URL` for you. Only loopback publications and the loopback provider’s `/bulk-mail/` endpoint are supported. The Worker submits only synthetic `@example.test` addresses. Leave live credentials out of this setup.
+
+1. Open a draft and choose **Publish → Publish on site → Publish and email**. Pick the list and subscriber groups, then review and confirm with **Publish & send, right now**. The default is site only. Scheduling and pages remain web only.
+2. Watch the editor’s delivery report or reopen the post and choose its status. **Email submitted** means the provider accepted the messages. No inbox delivery or tracking event is implied. Use the signed one-click link from the captured message to unsubscribe from just that list.
+3. For a partial failure, choose **Retry sending email** as an Editor, Super Editor, Administrator or Owner. Only known failures can be retried. Republishing can also resume those failures. An uncertain outcome blocks retry because the provider may have accepted the message. Reconcile the attempt with the provider before considering a new send.
+
+The [outbox](../packages/database/README.md#newsletter-delivery) keeps recipients and the published content in D1. The queue carries the email ID. The minute trigger checks for missed work. Keep captured messages, links and the disposable database private. See [G08](../migration/gaps.md#g08) for limits.
 
 ## Customize Source
 

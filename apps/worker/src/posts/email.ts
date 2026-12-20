@@ -2,6 +2,7 @@ import type { Post } from "@ghostflare/database";
 import type { Newsletter } from "@ghostflare/database/members";
 import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
 import { escapeHtml, checkLink } from "./card-html";
+import type { EmailTarget } from "./email-cards";
 import { renderLexical } from "./lexical";
 
 type EmailPost = Pick<
@@ -22,14 +23,15 @@ type EmailPost = Pick<
   tiers: readonly { slug: string }[];
 };
 
-interface Preview {
+interface EmailOptions {
   origin: string;
   site: string;
   newsletter: Pick<Newsletter, "name" | "slug">;
   unsubscribe: string;
-  status: "free" | "paid" | null;
-  tier: string | null;
 }
+type Audience =
+  | { status: "free" | "paid" | null; tier: string | null; member?: never }
+  | { member: NonNullable<EmailTarget["member"]>; status?: never; tier?: never };
 
 type Node = DefaultTreeAdapterTypes.ChildNode;
 
@@ -118,11 +120,13 @@ footer{padding:30px 0}
 }
 `;
 
-export function renderEmail(post: EmailPost, options: Preview) {
-  const { origin, newsletter, status, tier } = options;
+export function renderEmail(post: EmailPost, options: EmailOptions & Audience) {
+  const { origin, newsletter, member, tier } = options;
+  const status = member ? (member.status === "free" ? "free" : "paid") : options.status;
   const postUrl =
     origin + (post.status === "published" ? "/" + post.slug + "/" : "/p/" + post.uuid + "/");
   const raw = renderLexical(post.lexical, origin, {
+    member,
     status,
     postUrl,
     unsubscribe: options.unsubscribe,
@@ -136,7 +140,10 @@ export function renderEmail(post: EmailPost, options: Preview) {
     status === null ||
     !restricted ||
     (status === "paid" &&
-      (post.visibility === "paid" || post.tiers.some((row) => !tier || row.slug === tier)));
+      (post.visibility === "paid" ||
+        post.tiers.some((row) =>
+          member ? member.tiers.includes(row.slug) : !tier || row.slug === tier,
+        )));
   const boundary = raw.indexOf("<!--members-only-->");
   const locked = !hasAccess && boundary !== -1;
   const fragment = parseFragment(locked ? raw.slice(0, boundary) : raw);

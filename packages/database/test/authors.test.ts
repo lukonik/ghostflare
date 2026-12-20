@@ -10,7 +10,7 @@ import {
 } from "../src";
 import { authorPostCount, staffByIds, user } from "../src/staff";
 import { content } from "./content";
-import { databaseRuntime, migratePosts, type TestDatabase } from "./d1";
+import { databaseRuntime, newsletterFixture, migratePosts, type TestDatabase } from "./d1";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
@@ -166,6 +166,7 @@ test("profile updates refresh archive keys and public bylines, without disclosin
 });
 
 test("a failed assignment rolls back every change and only one concurrent reorder commits", async () => {
+  const newsletter = await newsletterFixture(db);
   const saved = await posts.create({
     ...draft,
     authorIds: ["owner", "guest"],
@@ -177,7 +178,7 @@ test("a failed assignment rolls back every change and only one concurrent reorde
       authorIds,
       status: "published",
       tags: [{ name: "New" }],
-      newsletterId: "daily",
+      newsletter,
     });
   await expect(publish(["writer", "missing"])).rejects.toThrow(/FOREIGN KEY/);
   expect(await posts.findById(saved.id)).toEqual(saved);

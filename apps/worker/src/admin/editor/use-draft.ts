@@ -14,6 +14,7 @@ import {
   type PostAuthor,
   type PostVisibility,
 } from "./content";
+import type { NewsletterSend } from "./newsletter";
 import { canScheduleAt, schedulePassed } from "./schedule";
 import { mediaMetadataTimeout, type PendingUpload, type UploadLabel } from "./upload";
 
@@ -193,12 +194,14 @@ export function usePostEditor(
       post,
       status,
       publishedAt,
+      send,
     }: {
       canvas: Partial<Canvas>;
       post: Post;
       status: Post["status"];
       publishedAt?: string | null;
-    }) => writePost(type, canvas, post, status, publishedAt),
+      send?: NewsletterSend;
+    }) => writePost(type, canvas, post, status, publishedAt, send),
   });
 
   function stage(canvas: Canvas) {
@@ -421,9 +424,10 @@ export function usePostEditor(
     if (submittedTags) void queryClient.invalidateQueries({ queryKey: tagsKey });
   }
 
-  function transitionTo(status: "published" | "draft"): Promise<Post>;
-  function transitionTo(status: "scheduled", publishedAt: string): Promise<Post>;
-  function transitionTo(status: Post["status"], publishedAt?: string) {
+  function transitionTo(
+    status: "published" | "draft" | "scheduled",
+    { publishedAt, send }: { publishedAt?: string; send?: NewsletterSend } = {},
+  ) {
     if (uploads.current.size) return Promise.reject(new Error("Wait for the upload to finish."));
     if (publishedAt && !canScheduleAt(publishedAt))
       return Promise.reject(new Error(schedulePassed));
@@ -457,6 +461,7 @@ export function usePostEditor(
             post,
             status,
             publishedAt: status === "draft" && post.status === "scheduled" ? null : publishedAt,
+            send,
           });
           save.reset();
           acknowledge(result, canvas, tags);

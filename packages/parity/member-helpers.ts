@@ -152,6 +152,7 @@ interface MailOptions {
   complimentaryTiers?: boolean;
   stripeSecret?: string;
   bulkMail?: boolean;
+  acceptBulk?: boolean;
 }
 
 export interface MailPublication {
@@ -168,6 +169,7 @@ export interface MailPublication {
   page: Page;
   openViewer: () => Promise<Page>;
   mailUrl: string;
+  replayNewsletter?: (emailId: string) => Promise<void>;
   stripe?: { origin: string; link: (links: StripeLinks) => void | Promise<void> };
 }
 
@@ -187,11 +189,12 @@ export async function withMailPublication(
   let mailUrl: string;
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
   let tick: MailPublication["tick"];
+  let replayNewsletter: MailPublication["replayNewsletter"];
   let browser: Browser | undefined;
   try {
     if (worker) {
       const { workerPublication } = await import("./worker-target");
-      mail = await startMailCapture();
+      mail = await startMailCapture({ acceptBulk: options.acceptBulk });
       mailUrl = mail.url;
       if (options.stripeSecret) provider = await startStripeProvider();
       const publication = await workerPublication(
@@ -200,6 +203,7 @@ export async function withMailPublication(
           // Ghost's pinned development config sets mail.from independently of support.
           DEFAULT_EMAIL_ADDRESS: "test@example.com",
           USE_STRUCTURED_DATA: String(!!options.useStructuredData),
+          ...(options.acceptBulk ? { BULK_MAIL_URL: new URL("/bulk-mail/", mailUrl).href } : {}),
           ...(provider && options.stripeSecret
             ? { STRIPE_API_URL: provider.origin, STRIPE_WEBHOOK_SECRET: options.stripeSecret }
             : {}),
@@ -208,6 +212,7 @@ export async function withMailPublication(
         options.controlClock,
       );
       if (options.controlClock) tick = publication.tick;
+      if (options.acceptBulk) replayNewsletter = publication.replayNewsletter;
       reader = publication.reader;
       if (options.secondReader) assert(reader, "A second reader Worker must be running");
       target = publication;
@@ -237,6 +242,7 @@ export async function withMailPublication(
         options.complimentaryTiers,
         options.stripeSecret,
         options.bulkMail,
+        options.acceptBulk,
       );
       if (options.controlClock) tick = ghost.tick;
       target = ghost;
@@ -258,6 +264,7 @@ export async function withMailPublication(
       page,
       openViewer: () => openPage(active, origin),
       mailUrl,
+      replayNewsletter,
       tick,
       stripe,
     });

@@ -27,7 +27,8 @@ import {
 } from "./content";
 import { publicationKey, PublishDialog, UnpublishDialog, type Publication } from "./publish";
 import { authorsRequired, tiersRequired, usePostEditor } from "./use-draft";
-import { useNewsletterOptions } from "./newsletter";
+import { useNewsletterOptions, type NewsletterSend } from "./newsletter";
+import { NewsletterDelivery, newsletterDeliveryKey } from "./newsletter-delivery";
 import { PostPreview } from "./post-preview";
 
 export { Posts } from "./posts";
@@ -176,6 +177,7 @@ function PostEditor({
     initialPost?.title === "(Untitled)" ? "" : (initialPost?.title ?? ""),
   );
   const [publishOpen, setPublishOpen] = useState(false);
+  const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(initialSettings);
   const toggleSettings = useCallback((open: boolean) => {
@@ -259,11 +261,16 @@ function PostEditor({
     if (ready && !failed && canEdit) void editor.flush().catch(() => {});
   }
 
-  async function publish(publishedAt?: string) {
+  async function publish({ publishedAt, send }: { publishedAt?: string; send?: NewsletterSend }) {
     const result = publishedAt
-      ? await editor.transitionTo("scheduled", publishedAt)
-      : await editor.transitionTo("published");
+      ? await editor.transitionTo("scheduled", { publishedAt })
+      : await editor.transitionTo("published", { send });
     if (audienceAvailable) newsletter.forget(result.id);
+    if (!publishedAt && result.email && (send || result.email.status !== "submitted")) {
+      void queryClient.invalidateQueries({ queryKey: newsletterDeliveryKey(result.email.id) });
+      setDeliveryOpen(true);
+      return;
+    }
     const { title, url, status, published_at, html, authors } = result;
     queryClient.setQueryData<Publication>(publicationKey(type), {
       title,
@@ -272,6 +279,7 @@ function PostEditor({
       published_at,
       html,
       authors,
+      emailRequested: Boolean(send),
     });
     location.hash = listPath;
   }
@@ -298,6 +306,7 @@ function PostEditor({
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || typeof event.key !== "string")
         return;
+      if (deliveryOpen) return;
       const key = event.key.toLowerCase();
       if (key === "s") {
         event.preventDefault();
@@ -348,6 +357,7 @@ function PostEditor({
     canEdit,
     canPublish,
     publishOpen,
+    deliveryOpen,
     unpublishOpen,
     manualUpdate,
     preview,
@@ -454,6 +464,16 @@ function PostEditor({
                 )
               ) : null}
             </span>
+            {!isPage && editor.post?.email && (
+              <NewsletterDelivery
+                key={editor.post.email.id}
+                email={editor.post.email}
+                open={deliveryOpen && !publishOpen}
+                onOpenChange={setDeliveryOpen}
+                canRetry={canEdit && access.staffSettings && published}
+                finalFocus={() => publishButton.current}
+              />
+            )}
           </div>
           <div data-testid="editor-header-actions" className="flex items-center gap-2">
             <div className="fixed inset-x-0 bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-black/5 bg-white/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static sm:border-0 sm:bg-transparent sm:p-0">
@@ -683,11 +703,18 @@ function PostEditor({
         open={canPublish && publishOpen && preview === null}
         onClose={() => setPublishOpen(false)}
         onPublish={publish}
+        onPrepareEmail={async () => {
+          const post = await editor.beforeNavigation();
+          if (post?.status !== "draft" || post.email) {
+            throw new Error("Save a draft before publishing and emailing.");
+          }
+        }}
         onPreview={() => void openPreview()}
         openingPreview={openingPreview}
         finalFocus={() => (preview === null ? (publishButton.current ?? saveButton.current) : null)}
         title={title.trim()}
         newsletter={audienceAvailable ? newsletter : undefined}
+        email={editor.post?.email}
         canCountRecipients={access.members}
         visibility={editor.visibility}
         tierIds={editor.tiers.map(({ id }) => id)}

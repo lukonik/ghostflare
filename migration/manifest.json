@@ -287,11 +287,6 @@
       },
       {
         "id": "ghost",
-        "path": "ghost/core/server/services/jobs-service/index.ts",
-        "operation": "Durable job handoff"
-      },
-      {
-        "id": "ghost",
         "path": "ghost/core/server/data/exporter/site-exporter.ts",
         "operation": "SiteExporter.createArchive"
       },
@@ -1014,6 +1009,38 @@
             "target": "apps/worker/src/admin/editor/post-preview.tsx uses a sandboxed document, a newsletter selector and a read-only subject. Test sending and sharing remain outside the preview.",
             "gaps": ["G08", "G15"],
             "issues": [34]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/components/publish-type-options.tsx",
+            "operation": "Select immediate site publication with or without a newsletter",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/newsletter-audience.tsx defaults to web only. A local provider enables an explicit publish and email choice.",
+            "gaps": ["G08", "G15"],
+            "issues": [35]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/components/confirm-step.tsx",
+            "operation": "Review the selected list and recipient count before confirming",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/publish.tsx waits for counting and names the publication action and list.",
+            "gaps": ["G08", "G15"],
+            "issues": [35]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/use-publish-flow.ts",
+            "operation": "Submit the newsletter slug and filter with the post update",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/use-draft.ts and content.ts preserve the saved draft on failed publication and pass the resulting email to the editor.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "clients/admin/src/posts/analytics/email-sending-status/post-analytics-email-sending-status.tsx",
+            "operation": "Report submission progress and offer a retry after failure",
+            "classification": "replace",
+            "target": "apps/worker/src/admin/editor/newsletter-delivery.tsx keeps the result and retry dialog in the editor. Post analytics remains separate.",
+            "gaps": ["G08", "G15"],
+            "issues": [35]
           }
         ],
         "status": "in-progress",
@@ -1036,7 +1063,8 @@
           "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares member identity and both switches before and after unsubscribe at two widths. editorial-permissions.test.ts compares Super Editor, Editor and Administrator access on one live session.",
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-admin.test.ts saves a priced tier and reopens a selected-tier draft in both browsers. Worker controls add and remove a grant without affecting newsletters. editorial-permissions.test.ts exercises live role changes.",
           "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares the desktop member record for active, pending cancellation and ended subscriptions. Both targets retained the canceled annual plan in history.",
-          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts follows e2e/tests/admin/posts/publishing-to-segments.test.ts through final review. Both editors showed one Channel Pass subscriber on Dockside Dispatch and rendered the matching tier on desktop and a locked Channel Pass preview on mobile. newsletter-roles.test.ts exercised the picker without recipient reads."
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts follows e2e/tests/admin/posts/publishing-to-segments.test.ts through final review. Both editors showed one Channel Pass subscriber on Dockside Dispatch and rendered the matching tier on desktop and a locked Channel Pass preview on mobile. newsletter-roles.test.ts exercised the picker without recipient reads.",
+          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts follows confirmation, a held submission, partial failure and retry on Ghost and the Worker. See clients/admin/src/posts/analytics/post-analytics.acceptance.test.tsx."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1057,7 +1085,8 @@
           "#31 · Independent review caught a 100-item limit on the directory. The Worker regression now reads the 101st subscription in Admin. G16 records the read-only and visual limits.",
           "#32 · Independent comparison found consistent saved selections in distinct dialogs. G16 records the simpler editor and missing controls. A Worker price-edit check preserves API-created multiline benefits.",
           "#33 · The paired review confirmed matching plan values and the generic Subscription label after cancellation. G16 records missing menu actions and differences in layout and activity history.",
-          "#34 · Independent review found computed tiers on public posts could select every tier. Only tier-restricted posts now seed the specific list. Paired review confirmed Continue, Close and the mobile Upgrade action fit after layout fixes. G15 records the read-only subject and differences in controls. Delivery remains off."
+          "#34 · Independent review found computed tiers on public posts could select every tier. Only tier-restricted posts now seed the specific list. Paired review confirmed Continue, Close and the mobile Upgrade action fit after layout fixes. G15 records the read-only subject and differences in controls. Delivery remains off.",
+          "#35 · Four desktop pairs showed the selected list, partial refusal and final submission. Independent visual review confirmed the action and subject fit. Ghost opens Post analytics after publication. G15 records layout and navigation differences."
         ]
       }
     },
@@ -1114,7 +1143,7 @@
         "classification": "adapt",
         "target": "Shared Admin API hooks and providers wired to TanStack Start. Compare query invalidation, upload errors, session loss and route changes.",
         "gaps": ["G01", "G02", "G03", "G04", "G08", "G10", "G11", "G12", "G14", "G15"],
-        "issues": [9, 11, 12, 14, 26, 30, 34, 37, 38, 41],
+        "issues": [9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41],
         "operations": [
           {
             "path": "clients/admin-x-framework/src/api/posts.ts",
@@ -1167,18 +1196,28 @@
             "target": "apps/worker/src/admin/editor/newsletter.ts queries by post, version, newsletter, status and optional tier. Closing the email view releases the unused preview.",
             "gaps": ["G08"],
             "issues": [34]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/emails.ts",
+            "operation": "Read sending status and request a retry for an email",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/newsletter-delivery.tsx polls while active and refreshes the sending status after retry.",
+            "gaps": ["G08"],
+            "issues": [35]
           }
         ],
         "status": "in-progress",
         "evidence": [
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-recovery.test.ts compares unreadable audio and a failed thumbnail PUT, a valid replacement and a reopened draft.",
           "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts checks zero writes for blank Name, a controlled 400, a single keyboard retry returning 201 and a fresh read of the slug and description.",
-          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts compares the addresses and totals of seven selections on both targets and captures the final scoped browser request. See clients/admin-x-framework/test/unit/utils/recipient-filter.test.ts. newsletter-roles.test.ts checks invalid fields, tiers and legacy segments. newsletter-preview.test.ts rejects an invalid member status."
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts compares the addresses and totals of seven selections on both targets and captures the final scoped browser request. See clients/admin-x-framework/test/unit/utils/recipient-filter.test.ts. newsletter-roles.test.ts checks invalid fields, tiers and legacy segments. newsletter-preview.test.ts rejects an invalid member status.",
+          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts checks both targets for progress from one of two to two of two. Authors can read status but cannot retry. Competing and settled retries fail."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
           "#30 · Review identified a window for lost edits during the Worker session refresh. The departing form stays disabled until the new tag screen takes over.",
-          "#34 · The comparison accounts for the inherited Harbor Pass selection before switching to Channel Pass. The supported union covers status and tiers. G08 leaves saved segments, labels and broader filters open."
+          "#34 · The comparison accounts for the inherited Harbor Pass selection before switching to Channel Pass. The supported union covers status and tiers. G08 leaves saved segments, labels and broader filters open.",
+          "#35 · Review verified that the Worker warns about an unknown outcome and hides retry. G08 leaves time estimates and full email representations open."
         ]
       }
     },
@@ -1892,9 +1931,8 @@
           {
             "path": "ghost/core/server/services/jobs-service/index.ts",
             "operation": "Durable job handoff",
-            "classification": null,
-            "target": "D1 job records and Queues with stable job IDs.",
-            "decisionNeeded": "Can the MySQL outbox relay be adapted to D1 or must dispatch be replaced to survive failed enqueue and uncertain delivery?",
+            "classification": "replace",
+            "target": "packages/database/src/newsletters.ts records delivery work in the publication batch. apps/worker/src/posts/delivery.ts enqueues only the email ID and recovers missing signals on the next minute sweep.",
             "gaps": ["G08"],
             "issues": [35]
           },
@@ -2748,6 +2786,94 @@
             "target": "apps/worker/src/posts/email.ts emits a responsive document and walks its parsed markup for plaintext. Custom design, localization and mail client behavior are unverified.",
             "gaps": ["G08"],
             "issues": [34]
+          },
+          {
+            "path": "ghost/core/server/services/posts/post-email-handler.js",
+            "operation": "Check newsletter publication and retry known failures on republication",
+            "classification": "port",
+            "target": "apps/worker/src/posts/newsletter.ts accepts one newsletter with the initial post edit. A second publication cannot replace the edition or repeat a successful send.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/data/schema/schema.ts",
+            "operation": "Keep each edition and its recipient outcomes across publication changes",
+            "classification": "replace",
+            "target": "packages/database/migrations/0019_newsletter_delivery.sql adds immutable content and recipient records to the local outbox.",
+            "gaps": ["G01", "G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-service.js",
+            "operation": "Commit a post and its newsletter together",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts and packages/database/src/newsletters.ts conditionally snapshot the edition and audience in the same D1 batch as publication.",
+            "gaps": ["G01", "G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/jobs/send-email-job.ts",
+            "operation": "Resume pending sends and limit automatic recovery of old jobs",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts and packages/database/src/newsletters.ts recover due work. Old unsubmitted work requires editorial retry. Uncertain submissions stay blocked.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Reserve, settle and retry newsletter recipients",
+            "classification": "replace",
+            "target": "packages/database/src/newsletters.ts guards each attempt with a unique claim and preserves the submission key on known refusals. A lost receipt prevents replay.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/send-eligibility.ts",
+            "operation": "Check the current address, suppression, list and segment before sending",
+            "classification": "adapt",
+            "target": "packages/database/src/newsletters.ts rechecks the initial selection on claim. Signing up after publication cannot add a recipient.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-segmenter.js",
+            "operation": "Choose content for each recipient by current membership and tier",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/delivery.ts passes each claimed member and the saved post access rules to the renderer.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Personalize both message bodies and the list unsubscribe link",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/email.ts and email-cards.ts render HTML and plaintext with per-reader access and a signed link.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/mailgun-email-provider.js",
+            "operation": "Submit mail with one-click unsubscribe headers and classify the response",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts accepts only a loopback JSON receiver and synthetic addresses. Throttling permits bounded retries. No live mail adapter is enabled.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/sending-status.ts",
+            "operation": "Report preparation, progress, failure and submission",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/newsletter.ts derives progress and retry eligibility from stored outcomes without estimating remaining time.",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/emails.js",
+            "operation": "Authorize sending status and serialize retries",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts and newsletter.ts expose status to staff and require Editor or higher for a conditional retry.",
+            "gaps": ["G02", "G08"],
+            "issues": [35]
           }
         ],
         "status": "in-progress",
@@ -2774,7 +2900,8 @@
           "#31 · migration/sessions/phase-7.md · packages/parity/test/member-preferences.test.ts compares two identities, Admin state, malformed edits, signed reads and one-click requests against Ghost. packages/database/test/members.test.ts covers upgrade, rollback, archival, stale sessions and transition counts.",
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts and tier-admin.test.ts compare tier creation, paid and selected audiences, public dividers, UUID previews, grants, revocation and warm API reads. See ghost/test/e2e-api/admin/tiers.test.js, admin/members.test.js and content/posts.test.js. packages/database/test/tiers.test.ts covers 0016, rollback and existing grants.",
           "#33 · migration/sessions/phase-7.md · packages/parity/test/billing-access.test.ts translates ghost/test/e2e-api/members/webhooks.test.js and stripe-webhook-outcomes.test.ts into signed HTTP checks. Ghost and Worker agreed on rejection, activation, renewal, product and price changes, delayed retries, pending and final cancellation, account fields and raw paid and selected-tier Source pages. packages/database/test/subscriptions.test.ts checks rollback, contention and histories.",
-          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{preview,roles,cards}.test.ts compare Ghost and Worker using the cases in ghost/test/e2e-api/admin/{email-previews.test.js,member-filter-agreement.test.ts}. Two lists returned 3 and 4 subscribers. Opt-outs stayed excluded. HTML and plaintext agreed on links, tier gates, example values and CTAs. No mail was sent. packages/database/test/{members,subscriptions,tiers,posts}.test.ts exercise suppressions, pagination, overlapping access and subject limits."
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{preview,roles,cards}.test.ts compare Ghost and Worker using the cases in ghost/test/e2e-api/admin/{email-previews.test.js,member-filter-agreement.test.ts}. Two lists returned 3 and 4 subscribers. Opt-outs stayed excluded. HTML and plaintext agreed on links, tier gates, example values and CTAs. No mail was sent. packages/database/test/{members,subscriptions,tiers,posts}.test.ts exercise suppressions, pagination, overlapping access and subject limits.",
+          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts compares Ghost and Worker recipient sets, refusal, retry, one-click opt-out and gated HTML and text. See ghost/test/e2e-api/admin/email-retry.test.ts, ghost/test/e2e-api/admin/emails.test.js, ghost/test/integration/services/email-service/atomic-publish.test.ts and ghost/test/unit/server/services/email-service/send-eligibility.test.ts."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -2799,7 +2926,8 @@
           "#31 · Independent review found malformed choices could clear opt-ins. Both targets rejected null items before writing. The Worker rejects ambiguous references and checks the visible reader on Portal writes. See G16.",
           "#32 · Independent review found a blank-title migration failure and a duplicated tier ID that could change an Author's selection. Regression checks cover both. Source related cards now keep Ghost's lock. G06, G09 and G16 record local cache limits, provider readiness and missing billing.",
           "#33 · Independent review led to product-based lookup, default tier discovery, weekly and nullable prices, legacy comp status, removal of stale staff grants and version rotation even on unchanged reads. G09 records the separate legacy subscription cancellation difference and unverified provider writes.",
-          "#34 · Review confirmed restricted roles can preview without browsing members. Personalized links that become invalid return 422 without exposing the member. Oversized documents fail before parsing nested HTML. G08 records rendering limits and the remaining delivery work."
+          "#34 · Review confirmed restricted roles can preview without browsing members. Personalized links that become invalid return 422 without exposing the member. Oversized documents fail before parsing nested HTML. G08 records rendering limits and the remaining delivery work.",
+          "#35 · Independent review covered the stale cutoff, deletion, legacy rows, the synthetic address restriction and replay after settlement. G08 records the earlier audience snapshot, retained outcomes, local provider and outstanding hosted checks. No exception was approved."
         ]
       }
     },
@@ -3826,9 +3954,23 @@
         "target": "Job envelopes and settlement contracts on Queues. Check interrupted attempts, duplicate IDs and concurrency limits.",
         "gaps": ["G08", "G13"],
         "issues": [35],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#35 · migration/sessions/phase-7.md · apps/worker/test/delivery.test.ts exercises a lost enqueue, overlapping recovery and replay. packages/database/test/newsletters.test.ts covers interruption after acceptance. packages/parity/test/newsletter-delivery.test.ts compares explicit refusal on both targets and exercises Worker throttling and a lost receipt."
+        ],
+        "review": [
+          "#35 · Review confirmed no repeated submission after an unknown result. This replacement covers local newsletter jobs only. Hosted limits and other job adapters remain open."
+        ],
+        "operations": [
+          {
+            "path": "packages/adapters/jobs-base/src/base.ts",
+            "operation": "Wake newsletter consumers and settle individual attempts",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts consumes email IDs. D1 claims work and retains outcomes independently of Queue acknowledgements.",
+            "gaps": ["G08"],
+            "issues": [35]
+          }
+        ]
       }
     },
     {

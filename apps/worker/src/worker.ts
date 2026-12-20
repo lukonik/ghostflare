@@ -1,16 +1,20 @@
 import start from "@tanstack/react-start/server-entry";
-import type { D1Database, ScheduledController } from "@cloudflare/workers-types";
+import type { ScheduledController } from "@cloudflare/workers-types";
 import { publishDue } from "@ghostflare/database";
-import { handleStaff } from "./auth";
+import { handleStaff, type StaffEnv } from "./auth";
 import { handleMedia, type MediaEnv } from "./media";
 import { handleThemes, type ThemeEnv } from "./themes";
 import { handleMembers, handleUnsubscribe } from "./members";
 import { adminPosts } from "./posts/admin";
+import { deliverEmails, recoverEmails } from "./posts/delivery";
 import { contentPosts, preview, previewSource, publicPage } from "./posts/public";
 
 export default {
-  async scheduled(controller: ScheduledController, env: { DB: D1Database }) {
+  queue: deliverEmails,
+
+  async scheduled(controller: ScheduledController, env: StaffEnv) {
     await publishDue(env.DB, controller.scheduledTime);
+    await recoverEmails(env);
   },
 
   async fetch(request: Request, env: ThemeEnv & MediaEnv) {

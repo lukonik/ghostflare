@@ -1,4 +1,4 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, Queue } from "@cloudflare/workers-types";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
@@ -13,6 +13,8 @@ export interface StaffEnv {
   BETTER_AUTH_SECRET: string;
   ADMIN_ORIGIN?: string;
   STAFF_MAIL_URL?: string;
+  BULK_MAIL_URL?: string;
+  NEWSLETTER_QUEUE?: Queue<{ emailId: string }>;
   DEFAULT_EMAIL_ADDRESS?: string;
   STAFF_REQUIRE_EMAIL_MFA?: string;
   STAFF_DEVICE_VERIFICATION?: string;

@@ -19,25 +19,35 @@ export type EmailTarget = {
   status: "free" | "paid" | null;
   postUrl: string;
   unsubscribe: string;
+  member?: {
+    name: string | null;
+    email: string;
+    uuid: string;
+    status: "free" | "paid" | "comped";
+    tiers: string[];
+  };
 };
 
 // The preview uses Ghost's example identity even if the publication has
 // members. Substitute before validating links, so a replacement cannot
 // turn an otherwise relative URL into a disallowed destination.
 function replacements(target: EmailTarget, origin: string) {
+  const { member } = target;
+  const name = member ? (member.name ?? "") : "Jamie Larson";
   const values = new Map([
-    ["first_name", "Jamie"],
-    ["name", "Jamie Larson"],
-    ["email", "jamie@example.com"],
-    ["uuid", "example-uuid"],
-    ["status", target.status ?? "paid"],
+    ["first_name", name.split(" ")[0]],
+    ["name", name],
+    ["email", member?.email ?? "jamie@example.com"],
+    ["uuid", member?.uuid ?? "example-uuid"],
+    ["status", member?.status === "comped" ? "complimentary" : (target.status ?? "paid")],
     ["unsubscribe_url", target.unsubscribe],
     ["manage_account_url", origin + "/#/portal/account"],
   ]);
   return (source: string) =>
     source.replace(
-      /(?:%%)?\{(\w+)(?:,? *"[^"]*")?\}(?:%%)?/g,
-      (token: string, name: string) => values.get(name) ?? token,
+      /(?:%%)?\{(\w+)(?:,? *"([^"]*)")?\}(?:%%)?/g,
+      (token: string, key: string, fallback = "") =>
+        values.has(key) ? values.get(key) || fallback : token,
     );
 }
 

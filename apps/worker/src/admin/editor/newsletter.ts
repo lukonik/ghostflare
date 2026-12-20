@@ -4,6 +4,11 @@ import { getAdmin } from "../api";
 import { useTiers } from "../tiers/api";
 import type { Post } from "./content";
 
+export interface NewsletterSend {
+  slug: string;
+  segment: string;
+}
+
 interface Newsletter {
   id: string;
   slug: string;
@@ -62,12 +67,15 @@ export function useNewsletterOptions(post: Post | undefined, enabled: boolean) {
   }
   const directory = useQuery({
     queryKey: ["admin", "editor-newsletters"],
-    queryFn: async () =>
-      (await getAdmin<{ newsletters: Newsletter[] }>("newsletters/?limit=all")).newsletters,
+    queryFn: () =>
+      getAdmin<{
+        newsletters: Newsletter[];
+        meta?: { newsletter_delivery_enabled?: boolean };
+      }>("newsletters/?limit=all"),
     enabled,
   });
   const tierDirectory = useTiers({ enabled });
-  const newsletters = (directory.data ?? [])
+  const newsletters = (directory.data?.newsletters ?? [])
     .filter(({ status }) => status === "active")
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   const tiers = (tierDirectory.data ?? [])
@@ -96,6 +104,7 @@ export function useNewsletterOptions(post: Post | undefined, enabled: boolean) {
     tiers,
     directory,
     tierDirectory,
+    deliveryEnabled: directory.data?.meta?.newsletter_delivery_enabled === true,
     choose,
     forget: (id: string) => storePick(id, undefined),
   };

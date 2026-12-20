@@ -211,6 +211,8 @@ const nonFree = sql`exists (select 1 from member_access where member_uuid = ${pr
 const paying = sql`exists (select 1 from stripe_subscriptions where member_id = ${profile.id}
   and entitled and lower(coalesce(nickname, '')) <> 'complimentary')`;
 
+export const recipientStatus = sql`case when ${paying} then 'paid' when ${nonFree} then 'comped' else 'free' end`;
+
 function recipientSegments(segments: NewsletterAudience["segments"]) {
   if (!segments || (segments.includes("free") && segments.includes("nonFree"))) return;
   const matches: SQL[] = [];
@@ -236,7 +238,7 @@ function recipientSegments(segments: NewsletterAudience["segments"]) {
   return or(...matches) ?? sql`0`;
 }
 
-function newsletterRecipients({ newsletterSlug, paidOnly, segments }: NewsletterAudience) {
+export function newsletterRecipients({ newsletterSlug, paidOnly, segments }: NewsletterAudience) {
   // Check eligibility in the same snapshot as the count. A match on several
   // tiers or subscriptions still represents one person before pagination.
   return and(

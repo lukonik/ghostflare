@@ -23,6 +23,7 @@ import {
   respond,
 } from "../auth/http";
 import { pageFromHtml, renderLexical } from "./lexical";
+import { afterPublication, postNewsletters, publicationEmail } from "./newsletter";
 import { isUploadedImage } from "../media/path";
 import { adminTags, assignments, postTagFilter, postTags, segment } from "./tags";
 import { metadataText, resolveSharingUrls, sharingAttributes } from "./sharing";
@@ -45,8 +46,8 @@ const records = z
       show_title_and_feature_image: z.boolean().optional(),
       feature_image: z.string().max(2000).nullish(),
       feature_image_alt: z.string().max(191).nullish(),
-      newsletter: z.null().optional(),
-      email_segment: z.null().optional(),
+      // Newsletter relations are read-only. Only query options on publish
+      // can request a send, even if an API client round-trips a whole post.
       email_only: z.literal(false).optional(),
       posts_meta: z.object({ email_only: z.literal(false).optional() }).nullish(),
       lexical: z.string().nullish(),
@@ -77,6 +78,7 @@ function serialize(
   writers: Awaited<ReturnType<typeof adminWriters>>,
   formats: string[],
   directory: Tier[],
+  newsletters: Awaited<ReturnType<typeof postNewsletters>>,
 ) {
   const authors = post.authors.map((author) => writers.get(author.id) ?? author);
   return {
@@ -110,8 +112,7 @@ function serialize(
           lexical: post.lexical,
           html: post.html,
           email_subject: post.email_subject,
-          email: null,
-          newsletter: null,
+          ...newsletters(post.id),
         }),
   };
 }
@@ -245,8 +246,9 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     const directory = await listTiers(env.DB, true);
     if (existing) {
       const writers = await adminWriters(env, origin, [existing]);
+      const newsletters = await postNewsletters(env, type === "post" ? [existing.id] : []);
       return respond(200, {
-        [resource]: [serialize(existing, origin, writers, formats, directory)],
+        [resource]: [serialize(existing, origin, writers, formats, directory, newsletters)],
       });
     }
     const page = Number(searchParams.get("page") ?? 1);
@@ -279,8 +281,14 @@ export async function adminPosts(request: Request, env: StaffEnv) {
       { ...tags, ...authors },
     );
     const writers = await adminWriters(env, origin, rows);
+    const newsletters = await postNewsletters(
+      env,
+      type === "post" ? rows.map((row) => row.id) : [],
+    );
     return respond(200, {
-      [resource]: rows.map((row) => serialize(row, origin, writers, formats, directory)),
+      [resource]: rows.map((row) =>
+        serialize(row, origin, writers, formats, directory, newsletters),
+      ),
       meta: { pagination: pagination(page, limit, total) },
     });
   }
@@ -292,10 +300,9 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   const [input] = "pages" in parsed.data ? parsed.data.pages : parsed.data.posts;
   const blocked = postPermission(staff, resource, existing, input);
   if (blocked) return blocked;
-  if (searchParams.has("newsletter") || searchParams.has("email_segment")) {
-    return failure(422, "ValidationError", "Only web publication is supported.");
-  }
   if (existing && input.updated_at !== existing.updatedAt) return collision();
+  const newsletter = await publicationEmail(env, searchParams, existing, input.status);
+  if (newsletter instanceof Response) return newsletter;
   if (!resolveSharingUrls(input, origin))
     return failure(422, "ValidationError", "Invalid canonical or sharing image URL.");
   if (input.feature_image && !isUploadedImage(input.feature_image, origin))
@@ -394,6 +401,7 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     const saved = existing
       ? await repo.edit(id, existing.updatedAt, {
           ...fields,
+          newsletter,
           publisherId: staff.id,
         })
       : await repo.create(
@@ -407,9 +415,19 @@ export async function adminPosts(request: Request, env: StaffEnv) {
           input.status === "published" ? staff.id : undefined,
         );
     if (!saved) return collision();
+    if (
+      type === "post" &&
+      existing &&
+      existing.status !== "published" &&
+      saved.status === "published"
+    )
+      await afterPublication(env, saved.id, !!newsletter);
+    const newsletters = await postNewsletters(env, type === "post" ? [saved.id] : []);
     const writers = await adminWriters(env, origin, [saved]);
     const response = respond(existing ? 200 : 201, {
-      [resource]: [serialize(saved, origin, writers, formats, await listTiers(env.DB, true))],
+      [resource]: [
+        serialize(saved, origin, writers, formats, await listTiers(env.DB, true), newsletters),
+      ],
     });
     if (!existing)
       response.headers.set(

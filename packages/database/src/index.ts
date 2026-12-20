@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, exists, inArray, ne, sql, type SQL } from "d
 import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { queueNewsletter, type NewsletterSend } from "./newsletters";
 import { sharingColumns, sharingFields, type SharingFields } from "./sharing";
 export { sharingFields, type SharingFields } from "./sharing";
 import { insertTiers, replaceTiers, tierRows, withTiers, tierWriteError, type Tier } from "./tiers";
@@ -80,12 +81,6 @@ const posts = sqliteTable("posts", {
   publishedBy: text("published_by"),
 });
 
-const emails = sqliteTable("post_emails", {
-  postId: text("post_id").primaryKey(),
-  newsletterId: text("newsletter_id").notNull(),
-  status: text().notNull(),
-});
-
 export async function contentKey(binding: D1Database) {
   const key = await binding
     .prepare("SELECT value FROM content_key WHERE id=1")
@@ -155,7 +150,7 @@ export type PostEdit = Partial<Pick<Post, "title" | "slug" | "authorId">> &
   PostOptions &
   ({ lexical: string; html: string } | { lexical?: never; html?: never }) & {
     publisherId?: string;
-    newsletterId?: string;
+    newsletter?: NewsletterSend;
   };
 
 export type Reader = "anonymous" | "member" | { uuid: string; omitTiers?: boolean };
@@ -401,10 +396,11 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
 
     async edit(id: string, expectedUpdatedAt: string, patch: PostEdit) {
       const publishing = patch.status === "published";
-      if (patch.newsletterId !== undefined && type === "page") {
+      const sending = patch.newsletter !== undefined;
+      if (sending && type === "page") {
         throw new Error("Pages cannot be sent by newsletter");
       }
-      if (patch.newsletterId !== undefined && !publishing) {
+      if (sending && !publishing) {
         throw new Error("Newsletter publication requires published status");
       }
       // Even saves within one clock tick must invalidate the previous timestamp.
@@ -415,7 +411,12 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         scope,
         eq(posts.id, id),
         eq(posts.updatedAt, expectedUpdatedAt),
-        patch.newsletterId !== undefined ? eq(posts.status, "draft") : undefined,
+        sending ? eq(posts.status, "draft") : undefined,
+        // An old unverified pending intent has no recoverable audience.
+        // An explicit send must fail before a publication or relation change.
+        sending
+          ? sql`not exists (select 1 from post_emails where post_id = ${id} and id is null)`
+          : undefined,
         patch.status === "scheduled" ? inArray(posts.status, ["draft", "scheduled"]) : undefined,
       );
       const authorIds =
@@ -445,14 +446,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
 
       // Keep changes() adjacent to the guarded UPDATE. Read the replacement
       // relations before the post timestamp advances, all in the same snapshot.
-      const queue =
-        patch.newsletterId === undefined
-          ? []
-          : [
-              db.insert(emails)
-                .select(sql`select ${id}, ${patch.newsletterId}, 'pending' where changes() = 1
-          and not exists (select 1 from ${emails} where ${emails.postId} = ${id})`),
-            ];
+      const queue = patch.newsletter ? queueNewsletter(db, id, patch.newsletter, updatedAt) : [];
       const guard = exists(db.select({ id: posts.id }).from(posts).where(match));
       const writers = authorIds ? replaceAuthors(db, id, authorIds, guard) : ([] as const);
       const selection = patch.visibility && patch.visibility !== "tiers" ? [] : patch.tiers;

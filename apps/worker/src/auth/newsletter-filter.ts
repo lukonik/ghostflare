@@ -17,6 +17,18 @@ function segment(value: string): Segment | undefined {
   return tier[1] === "tier" ? { tierSlug: name } : { tierId: name };
 }
 
+// The publish query carries only the union, without the newsletter scope
+// that surrounds it in the member count request.
+export function recipientSegments(expression: string) {
+  const segments: Segment[] = [];
+  for (const term of expression.split(",")) {
+    const parsed = segment(term.trim());
+    if (!parsed) return;
+    segments.push(parsed);
+  }
+  return segments;
+}
+
 // getNewsletterRecipientFilter scopes every count. The picker appends a
 // single term for a checkbox and a parenthesized union for the whole list.
 export function newsletterFilter(filter: string): NewsletterAudience | undefined {
@@ -32,12 +44,8 @@ export function newsletterFilter(filter: string): NewsletterAudience | undefined
   if (terms.length !== 1) return;
   const [expression] = terms;
   const union = expression.startsWith("(") && expression.endsWith(")");
-  const values = union ? expression.slice(1, -1).split(",") : [expression];
-  const segments: Segment[] = [];
-  for (const value of values) {
-    const parsed = segment(value.trim());
-    if (!parsed) return;
-    segments.push(parsed);
-  }
+  if (!union && expression.includes(",")) return;
+  const segments = recipientSegments(union ? expression.slice(1, -1) : expression);
+  if (!segments) return;
   return { newsletterSlug, paidOnly, segments };
 }

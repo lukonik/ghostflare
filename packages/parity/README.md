@@ -480,6 +480,31 @@ try {
 
 Compare the 12 pairs in ignored `packages/parity/test-results/pilot/`. Match `ghost` and `worker` by viewer (public, denied or member), page (home or post) and viewport width (1280 or 390). The corresponding heights are 800 and 844. Check the image or subscription prompt, listing order, controls, byline, wrapping and footer. Bounding boxes use CSS pixels measured on pinned Ghost with a tolerance below two pixels. External resources are blocked.
 
+## Compare newsletter delivery
+
+```powershell
+node reference/checkout.mjs
+pnpm parity newsletter-delivery
+pnpm parity newsletter-delivery --mode changed
+pnpm parity newsletter-delivery
+pnpm build
+$env:PARITY_WORKER = '1'
+try {
+    pnpm parity newsletter-delivery
+    pnpm parity newsletter-delivery --mode changed
+    pnpm parity newsletter-delivery
+} finally {
+    Remove-Item Env:PARITY_WORKER
+}
+```
+
+- [Shared browser and HTTP check](test/newsletter-delivery.test.ts) selects a second newsletter as Owner and confirms two subscribers. The [loopback provider](staff-mail.ts) captures the actual Mailgun form on Ghost and the bulk submission request on the Worker. It holds and rejects one address. The post is public while the newsletter is sending. Staff sees the failure and one of two recipients processed, retries from the staff screen and sees two submitted. The provider records one acceptance per address. An anonymous session cannot read or retry the job. A second retry during submission, a retry after submission, and republishing the same post leave the original delivery intact.
+- Follow the accepted message's one-click link as an anonymous viewer. Admin shows that the reader keeps their default newsletter subscription. Send a subsequent free-only edition and verify the provider receives just the remaining free member on the selected newsletter. Addresses on the other newsletter, the reader who unsubscribed, the original opt-out and a complimentary subscriber are excluded. Changed mode inserts a stale recipient into the compared result and must fail at the provider-recipient assertion.
+- The Author can read the failure but gets 403 on retry. The final tier-restricted edition reaches both remaining subscribers. Inspect the HTML and plaintext for each address. Both should include the opening paragraph. Only the Harbor Pass reader should see the text beyond the divider.
+- The Worker-only check returns a controlled 429, verifies reuse of the submission identity on the automatic retry, then drops a provider response after recording the attempt. It verifies the unknown outcome blocks manual retry, shows a duplicate warning in the editor and remains unchanged when the job is replayed through Miniflare's Queue. The [Worker test](../../apps/worker/test/delivery.test.ts) interrupts the enqueue and awaits overlapping and repeated consumer calls.
+- Compare four screenshot pairs at 1280 × 800 in ignored `packages/parity/test-results/newsletter-delivery/`. Compare the final review, active submission, partial failure and settled status. The Worker reports delivery from the editor. Ghost's publish flow hands off to Post analytics. Keep unsubscribe credentials and captures local. The test provider records submission and never sends mail.
+- Source checks include `EmailService.retryEmail`, `BatchSendingService.sendBatch`, `MailgunClient.send`, `EmailRenderer.createUnsubscribeUrl` and `SendingStatusService.statusFor`. The scenarios reuse the retry and republish assertions in `ghost/test/e2e-api/admin/email-retry.test.ts`, the submit-failure and progress assertions in `clients/admin/src/posts/analytics/post-analytics.acceptance.test.tsx` and the one-click response in `ghost/test/e2e-frontend/members.test.js`.
+
 ## Compare newsletter audience and email preview
 
 Run from the repository root with the [owner-session prerequisites](#compare-owner-sessions). Leave ports 2500–2502, 2510–2511 and 2520–2521 free and unset `PARITY_TARGET` and `PARITY_WORKER` for the reference runs. Each run creates a disposable local publication. The Ghost fixture uses complimentary tiers, synthetic Stripe keys routed to the existing loopback fake and a local Mailgun endpoint that counts and rejects delivery requests.

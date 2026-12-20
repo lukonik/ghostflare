@@ -19,8 +19,13 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { EditorialType, Post, PostVisibility } from "./content";
-import type { NewsletterOptions } from "./newsletter";
-import { NewsletterAudience, type Audience } from "./newsletter-audience";
+import { useRecipientCount, type NewsletterOptions, type NewsletterSend } from "./newsletter";
+import {
+  audienceSegment,
+  defaultAudience,
+  NewsletterAudience,
+  type Audience,
+} from "./newsletter-audience";
 import {
   canScheduleAt,
   defaultSchedule,
@@ -38,7 +43,7 @@ export const publicationKey = (type: EditorialType) => ["admin", "last-publicati
 export type Publication = Pick<
   Post,
   "title" | "url" | "status" | "published_at" | "html" | "authors"
->;
+> & { emailRequested?: boolean };
 
 const panel = "m-auto w-[calc(100%-2rem)] max-w-xl rounded-xl bg-white p-6 shadow-xl sm:p-10";
 const pagePanel =
@@ -206,11 +211,13 @@ export function PublishDialog({
   open,
   onClose,
   onPublish,
+  onPrepareEmail,
   onPreview,
   openingPreview,
   finalFocus,
   title,
   newsletter,
+  email,
   canCountRecipients,
   visibility,
   tierIds,
@@ -218,44 +225,65 @@ export function PublishDialog({
   type: EditorialType;
   open: boolean;
   onClose: () => void;
-  onPublish: (publishedAt?: string) => Promise<void>;
+  onPublish: (options: { publishedAt?: string; send?: NewsletterSend }) => Promise<void>;
+  onPrepareEmail: () => Promise<void>;
   onPreview: () => void;
   openingPreview: boolean;
   finalFocus: () => HTMLElement | null;
   title: string;
   newsletter?: NewsletterOptions;
+  email?: Post["email"];
   canCountRecipients: boolean;
   visibility: PostVisibility;
   tierIds: readonly string[];
 }) {
   const [reviewing, setReviewing] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [timingOpen, setTimingOpen] = useState(false);
-  const [audience, setAudience] = useState<Audience>();
+  const [modeOpen, setModeOpen] = useState(false);
+  const [sendEmail, setSendEmail] = useState(false);
+  const [choices, setChoices] = useState<Audience>();
+  const [sendReview, setSendReview] = useState<NewsletterSend & { label: string }>();
   const [scheduled, setScheduled] = useState(false);
   const [fields, setFields] = useState(defaultSchedule);
   const acceptedFields = useRef(fields);
   const [timingError, setTimingError] = useState("");
   const timingId = useId();
+  const modeId = useId();
   const dateInput = useRef<HTMLInputElement>(null);
   const timeInput = useRef<HTMLInputElement>(null);
   const pending = useRef(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   const publishedAt = scheduled ? scheduleTimestamp(fields) : null;
+  const audience = choices ?? defaultAudience(visibility, tierIds, newsletter?.tiers);
+  const segment = audienceSegment(audience);
+  const defaultTiersPending =
+    !choices && visibility === "tiers" && (newsletter?.tierDirectory.isPending ?? false);
+  const selectedCount = useRecipientCount(
+    newsletter?.selected,
+    segment,
+    open && canCountRecipients && !newsletter?.directory.isError && !defaultTiersPending,
+  );
+  const deliveryEnabled = newsletter?.deliveryEnabled && !email;
+  const counting = sendEmail && canCountRecipients && Boolean(segment) && selectedCount.isFetching;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || preparing) return;
     if (reviewing) reviewHeading.current?.focus();
     else continueButton.current?.focus();
-  }, [open, reviewing]);
+  }, [open, preparing, reviewing]);
 
   function resetAndClose() {
     setReviewing(false);
     setError("");
     setTimingOpen(false);
-    setAudience(undefined);
+    setModeOpen(false);
+    setSendEmail(false);
+    setChoices(undefined);
+    setSendReview(undefined);
     setScheduled(false);
     acceptedFields.current = defaultSchedule();
     setFields(acceptedFields.current);
@@ -263,7 +291,9 @@ export function PublishDialog({
     onClose();
   }
 
-  function continueToReview() {
+  async function continueToReview() {
+    if (pending.current) return;
+    setError("");
     if (scheduled && (!publishedAt || !canScheduleAt(publishedAt))) {
       setTimingOpen(true);
       setTimingError(
@@ -274,6 +304,54 @@ export function PublishDialog({
         else timeInput.current?.focus();
       });
       return;
+    }
+    if (sendEmail) {
+      if (!deliveryEnabled || !newsletter.selected || newsletter.directory.isError) {
+        setError("Newsletter delivery is unavailable.");
+        return;
+      }
+      if (defaultTiersPending) {
+        setError("Wait for the recipient tiers to load.");
+        return;
+      }
+      if (!segment) {
+        setError("Select at least one subscribed recipient.");
+        return;
+      }
+      pending.current = true;
+      setPreparing(true);
+      try {
+        const result =
+          canCountRecipients && selectedCount.isPending
+            ? await selectedCount.refetch({ cancelRefetch: false })
+            : selectedCount;
+        const count = canCountRecipients && !result.isError ? result.data : undefined;
+        if (count === 0) {
+          setError("Select at least one subscribed recipient.");
+          return;
+        }
+        const all = audience.free && audience.paid;
+        const label =
+          count === undefined
+            ? all
+              ? "all subscribers"
+              : "the selected subscribers"
+            : `${all ? "all " : ""}${count.toLocaleString()} ${count === 1 ? "subscriber" : "subscribers"}`;
+        await onPrepareEmail();
+        setSendReview({
+          slug: newsletter.selected.slug,
+          segment: all ? "all" : segment,
+          label: `${label} of ${newsletter.selected.name}`,
+        });
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Couldn’t save the draft for review.");
+        return;
+      } finally {
+        pending.current = false;
+        setPreparing(false);
+      }
+    } else {
+      setSendReview(undefined);
     }
     setReviewing(true);
   }
@@ -311,11 +389,20 @@ export function PublishDialog({
       setError(schedulePassed);
       return;
     }
+    if (
+      sendReview &&
+      (!deliveryEnabled ||
+        newsletter.directory.isError ||
+        !newsletter.newsletters.some(({ slug }) => slug === sendReview.slug))
+    ) {
+      setError("Newsletter delivery is unavailable. Go back to review your settings.");
+      return;
+    }
     pending.current = true;
     setPublishing(true);
     setError("");
     try {
-      await onPublish(publishedAt ?? undefined);
+      await onPublish({ publishedAt: publishedAt ?? undefined, send: sendReview });
       resetAndClose();
     } catch (cause) {
       setError(
@@ -349,14 +436,14 @@ export function PublishDialog({
             <DialogClose
               type="button"
               aria-label={type === "page" ? "Close" : "Close publishing"}
-              disabled={publishing || openingPreview}
+              disabled={publishing || openingPreview || preparing}
               className="rounded-full px-3 py-1.5 text-[13px] font-medium hover:bg-gray-100 disabled:opacity-50"
             >
               Close
             </DialogClose>
             <Button
               type="button"
-              disabled={publishing || openingPreview}
+              disabled={publishing || openingPreview || preparing}
               className={outlinePill}
               onClick={onPreview}
             >
@@ -383,6 +470,11 @@ export function PublishDialog({
                     </time>{" "}
                     your {type} will be published on your site.
                   </>
+                ) : sendReview ? (
+                  <>
+                    Your post will be published on your site, and delivered to{" "}
+                    <strong>{sendReview.label}</strong>.
+                  </>
                 ) : (
                   <>
                     Your {type} <strong>{title || "(Untitled)"}</strong> will be published on your
@@ -390,6 +482,11 @@ export function PublishDialog({
                   </>
                 )}
               </p>
+              {email && email.status !== "submitted" && (
+                <p className="mb-6 text-[15px]">
+                  Republishing can resume this newsletter for remaining subscribers.
+                </p>
+              )}
               {error && (
                 <p
                   role="alert"
@@ -420,30 +517,104 @@ export function PublishDialog({
                   onClick={() => void confirm()}
                 >
                   {publishing
-                    ? scheduled
-                      ? "Scheduling…"
-                      : "Publishing…"
-                    : `Publish ${type}, ${publishedAt ? `on ${formatScheduleDay(publishedAt)}` : "right now"}`}
+                    ? sendReview
+                      ? "Publishing and queueing email…"
+                      : scheduled
+                        ? "Scheduling…"
+                        : "Publishing…"
+                    : sendReview
+                      ? "Publish & send, right now"
+                      : `Publish ${type}, ${publishedAt ? `on ${formatScheduleDay(publishedAt)}` : "right now"}`}
                 </Button>
               </div>
             </div>
           ) : (
             <div data-testid="publish-flow-options">
-              <div className="mb-5 divide-y divide-black/10 text-[15px]">
-                <p
-                  data-testid="publish-setting-publish-type"
-                  className="flex min-h-14 items-center gap-3 px-1"
-                >
-                  <Send size={16} aria-hidden /> {type === "post" ? "Publish on site" : "Publish"}
-                </p>
-                {newsletter && (
+              <div inert={preparing} className="mb-5 divide-y divide-black/10 text-[15px]">
+                <div data-testid="publish-setting-publish-type">
+                  {newsletter && (deliveryEnabled || sendEmail) ? (
+                    <>
+                      <Button
+                        type="button"
+                        aria-expanded={modeOpen}
+                        aria-controls={modeId}
+                        className="flex min-h-14 w-full items-center gap-3 rounded px-1 text-left hover:bg-gray-50"
+                        onClick={() => setModeOpen(!modeOpen)}
+                      >
+                        <Send size={16} aria-hidden />
+                        {sendEmail ? "Publish and email" : "Publish on site"}
+                        <ChevronDown
+                          size={16}
+                          aria-hidden
+                          className={`ml-auto shrink-0 ${modeOpen ? "rotate-180" : ""}`}
+                        />
+                      </Button>
+                      <div id={modeId} hidden={!modeOpen} className="pb-4 pl-8 pr-1 text-[13px]">
+                        <fieldset className="grid gap-2">
+                          <legend className="sr-only">How to publish</legend>
+                          <label className="flex items-center gap-2">
+                            <input
+                              id="publish-type-publish+send"
+                              type="radio"
+                              name={modeId}
+                              className="size-4 accent-[#101010]"
+                              checked={sendEmail}
+                              disabled={
+                                !deliveryEnabled ||
+                                scheduled ||
+                                !newsletter.selected ||
+                                newsletter.directory.isError
+                              }
+                              onChange={() => {
+                                setSendEmail(true);
+                                setError("");
+                              }}
+                            />
+                            Publish and email
+                          </label>
+                          <label className="flex items-center gap-2">
+                            <input
+                              id="publish-type-publish"
+                              type="radio"
+                              name={modeId}
+                              className="size-4 accent-[#101010]"
+                              checked={!sendEmail}
+                              onChange={() => {
+                                setSendEmail(false);
+                                setError("");
+                              }}
+                            />
+                            Publish only
+                          </label>
+                        </fieldset>
+                        {scheduled && (
+                          <p className="mt-2 text-gray-600">
+                            Email is available when publishing right now.
+                          </p>
+                        )}
+                        {!newsletter.selected && (
+                          <p className="mt-2 text-gray-600">No active newsletters.</p>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="flex min-h-14 items-center gap-3 px-1">
+                      <Send size={16} aria-hidden />{" "}
+                      {type === "post" ? "Publish on site" : "Publish"}
+                    </p>
+                  )}
+                </div>
+                {newsletter && (sendEmail || (!deliveryEnabled && !email)) && (
                   <NewsletterAudience
                     options={newsletter}
                     canCount={canCountRecipients}
-                    visibility={visibility}
-                    tierIds={tierIds}
-                    choices={audience}
-                    onChange={setAudience}
+                    audience={audience}
+                    selectedCount={selectedCount}
+                    defaultTiersPending={defaultTiersPending}
+                    onChange={(next) => {
+                      setChoices(next);
+                      setError("");
+                    }}
                   />
                 )}
                 <div data-testid="publish-setting-publish-at">
@@ -497,11 +668,17 @@ export function PublishDialog({
                             name={timingId}
                             className="size-4 accent-[#101010]"
                             checked={scheduled}
+                            disabled={sendEmail}
                             onChange={chooseSchedule}
                           />
                           Schedule for later
                         </label>
                       </fieldset>
+                      {sendEmail && (
+                        <p className="text-[13px] text-gray-600">
+                          Choose Publish only to schedule a post.
+                        </p>
+                      )}
                       {scheduled && (
                         <ScheduleFields
                           label="Schedule publication"
@@ -522,14 +699,25 @@ export function PublishDialog({
                   </div>
                 </div>
               </div>
+              {error && (
+                <p role="alert" className="mb-5 rounded bg-red-50 p-3 text-sm text-red-700">
+                  {error}
+                </p>
+              )}
               <Button
                 ref={continueButton}
                 type="button"
                 data-testid="publish-continue"
+                disabled={preparing || counting}
                 className={`${pill} bg-[#101010] text-white hover:bg-black/85`}
-                onClick={continueToReview}
+                onClick={() => void continueToReview()}
               >
-                Continue, final review <ArrowRight size={16} aria-hidden />
+                {preparing
+                  ? "Saving draft…"
+                  : counting
+                    ? "Counting subscribers…"
+                    : "Continue, final review"}
+                <ArrowRight size={16} aria-hidden />
               </Button>
             </div>
           )}
@@ -646,7 +834,11 @@ export function PublishedDialog({
             <DialogDescription
               className={isPage ? "text-3xl font-bold tracking-tight" : "mt-2 text-gray-600"}
             >
-              {isPage ? "Your page is published." : "Spread the word!"}
+              {isPage
+                ? "Your page is published."
+                : post?.emailRequested
+                  ? "Couldn’t verify newsletter delivery."
+                  : "Spread the word!"}
             </DialogDescription>
             {isPage ? (
               <a

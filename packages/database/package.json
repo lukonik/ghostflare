@@ -5,7 +5,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./staff": "./src/staff.ts",
-    "./members": "./src/members.ts"
+    "./members": "./src/members.ts",
+    "./newsletters": "./src/newsletters.ts"
   },
   "scripts": {
     "typecheck": "tsc --project tsconfig.json",

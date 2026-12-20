@@ -3,6 +3,7 @@ import { adminRequest, getAdmin } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
 import type { SelectedTag } from "../tags/api";
 import type { TierReference } from "../tiers/api";
+import type { NewsletterSend } from "./newsletter";
 
 export type EditorialType = "post" | "page";
 export type PostVisibility = "public" | "members" | "paid" | "tiers";
@@ -75,6 +76,11 @@ export interface Post extends Canvas {
   status: "draft" | "scheduled" | "published";
   url: string;
   primary_author?: PostAuthor;
+  email?: {
+    id: string;
+    subject: string;
+    status: "pending" | "submitting" | "submitted" | "failed";
+  } | null;
 }
 
 const endpoint = (type: EditorialType, id?: string) =>
@@ -83,10 +89,17 @@ const endpoint = (type: EditorialType, id?: string) =>
 export const editorUrl = (type: EditorialType, id?: string) =>
   `#/editor/${type}/` + (id ? encodeURIComponent(id) + "/" : "");
 
+function editorQuery(type: EditorialType) {
+  return new URLSearchParams({
+    formats: "lexical",
+    include: type === "post" ? "authors,tags,email" : "authors,tags",
+  });
+}
+
 export async function loadPost(type: EditorialType, id: string) {
   const resource = editorialResources[type];
   const data = await getAdmin<Record<typeof resource.plural, Post[]>>(
-    endpoint(type, id) + "?formats=lexical&include=authors,tags",
+    endpoint(type, id) + "?" + editorQuery(type),
   );
   const post = data[resource.plural]?.[0];
   if (!post) throw new Error(`${resource.singular} not found.`);
@@ -99,6 +112,7 @@ export async function writePost(
   previous?: Post,
   status = previous?.status ?? "draft",
   publishedAt?: string | null,
+  send?: NewsletterSend,
 ): Promise<Post> {
   const { plural } = editorialResources[type];
   const body = {
@@ -118,12 +132,13 @@ export async function writePost(
       },
     ],
   };
+  const query = editorQuery(type);
+  if (send) {
+    query.set("newsletter", send.slug);
+    query.set("email_segment", send.segment);
+  }
   const data: Record<typeof plural, Post[]> = JSON.parse(
-    await adminRequest(
-      endpoint(type, previous?.id) + "?formats=lexical&include=authors,tags",
-      previous ? "PUT" : "POST",
-      body,
-    ),
+    await adminRequest(endpoint(type, previous?.id) + "?" + query, previous ? "PUT" : "POST", body),
   );
   const post = data[plural]?.[0];
   if (!post || post.status !== status) throw new Error(`The ${type} could not be saved.`);

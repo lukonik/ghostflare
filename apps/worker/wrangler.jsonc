@@ -4,6 +4,12 @@
   "main": "src/worker.ts",
   "images": { "binding": "IMAGES" },
   "triggers": { "crons": ["* * * * *"] },
+  "queues": {
+    "producers": [{ "binding": "NEWSLETTER_QUEUE", "queue": "ghostflare-newsletters" }],
+    "consumers": [
+      { "queue": "ghostflare-newsletters", "max_batch_size": 1, "max_batch_timeout": 1 },
+    ],
+  },
   "r2_buckets": [
     { "binding": "THEMES", "bucket_name": "ghostflare-themes" },
     { "binding": "MEDIA", "bucket_name": "ghostflare-media" },

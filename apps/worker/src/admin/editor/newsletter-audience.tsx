@@ -33,6 +33,36 @@ export interface Audience {
   tierSlugs: string[];
 }
 
+export function defaultAudience(
+  visibility: PostVisibility,
+  tierIds: readonly string[],
+  tiers: NewsletterOptions["tiers"] = [],
+): Audience {
+  const all = visibility === "public" || visibility === "members";
+  return {
+    free: all,
+    paid: all || visibility === "paid",
+    specific: visibility === "tiers",
+    tierSlugs:
+      visibility === "tiers"
+        ? tiers.filter(({ id }) => tierIds.includes(id)).map(({ slug }) => slug)
+        : [],
+  };
+}
+
+export const specificSegment = (audience: Audience) =>
+  audience.specific ? audience.tierSlugs.map(tierSegment).join(",") : "";
+
+export function audienceSegment(audience: Audience) {
+  return [
+    audience.free ? freeSegment : "",
+    audience.paid ? paidSegment : "",
+    specificSegment(audience),
+  ]
+    .filter(Boolean)
+    .join(",");
+}
+
 export const newsletterSelect = "staff-input min-w-0 max-w-full bg-white";
 
 function RecipientCheckbox({
@@ -167,46 +197,24 @@ function RecipientTierPicker({
 export function NewsletterAudience({
   options,
   canCount,
-  visibility,
-  tierIds,
-  choices,
+  audience,
+  selectedCount,
+  defaultTiersPending,
   onChange,
 }: {
   options: NewsletterOptions;
   canCount: boolean;
-  visibility: PostVisibility;
-  tierIds: readonly string[];
-  choices?: Audience;
+  audience: Audience;
+  selectedCount: ReturnType<typeof useRecipientCount>;
+  defaultTiersPending: boolean;
   onChange: (audience: Audience) => void;
 }) {
   const details = useId();
   const newsletterLabel = useId();
   const [open, setOpen] = useState(false);
   const { newsletters, tiers, directory, tierDirectory, selected } = options;
-  const all = visibility === "public" || visibility === "members";
-  const audience = choices ?? {
-    free: all,
-    paid: all || visibility === "paid",
-    specific: visibility === "tiers",
-    tierSlugs:
-      visibility === "tiers"
-        ? tiers.filter(({ id }) => tierIds.includes(id)).map(({ slug }) => slug)
-        : [],
-  };
-  const defaultTiersPending = !choices && visibility === "tiers" && tierDirectory.isPending;
-  const specificFilter = audience.specific ? audience.tierSlugs.map(tierSegment).join(",") : "";
-  const recipientFilter = [
-    audience.free ? freeSegment : "",
-    audience.paid ? paidSegment : "",
-    specificFilter,
-  ]
-    .filter(Boolean)
-    .join(",");
-  const selectedCount = useRecipientCount(
-    selected,
-    recipientFilter,
-    canCount && !directory.isError,
-  );
+  const specificFilter = specificSegment(audience);
+  const recipientFilter = audienceSegment(audience);
   const free = useRecipientCount(selected, freeSegment, canCount && open && !directory.isError);
   const paid = useRecipientCount(selected, paidSegment, canCount && open && !directory.isError);
   const specific = useRecipientCount(
@@ -352,7 +360,9 @@ export function NewsletterAudience({
                 </Button>
               </p>
             )}
-            <p className="text-gray-600">Newsletter delivery is off.</p>
+            {!options.deliveryEnabled && (
+              <p className="text-gray-600">Newsletter delivery is off.</p>
+            )}
           </>
         )}
       </div>

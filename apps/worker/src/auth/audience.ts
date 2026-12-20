@@ -10,6 +10,7 @@ import {
   type MemberProfile,
 } from "@ghostflare/database/members";
 import { unsubscribeUrl } from "../members";
+import { deliveryEnabled } from "../posts/delivery";
 import { failure, forbidden, readBody, respond, staffPage } from "./http";
 import { newsletterFilter } from "./newsletter-filter";
 import type { StaffIdentity } from "./roles";
@@ -69,6 +70,7 @@ async function directory(ctx: StaffContext, staff: StaffIdentity) {
       return respond(200, {
         newsletters: all,
         meta: {
+          newsletter_delivery_enabled: deliveryEnabled(env),
           pagination: {
             page: 1,
             limit: "all",
@@ -82,7 +84,7 @@ async function directory(ctx: StaffContext, staff: StaffIdentity) {
     }
     return respond(200, {
       newsletters: all.slice(page.offset, page.offset + page.limit),
-      meta: page.meta(all.length),
+      meta: { ...page.meta(all.length), newsletter_delivery_enabled: deliveryEnabled(env) },
     });
   }
   if (request.method !== "POST") return;

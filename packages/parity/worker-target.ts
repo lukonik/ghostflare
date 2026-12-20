@@ -37,6 +37,15 @@ export async function workerPublication(
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
     ADMIN_ORIGIN: origin,
   };
+  const queue = (
+    config.queues?.producers as { binding: string; queue: string }[] | undefined
+  )?.find(({ binding }) => binding === "NEWSLETTER_QUEUE");
+  const consumer = config.queues?.consumers?.find(
+    ({ queue: queueName }: { queue: string }) => queueName === queue?.queue,
+  );
+  if (settings.BULK_MAIL_URL && (!queue || !consumer)) {
+    throw new Error("Missing the Worker newsletter Queue configuration");
+  }
   const worker = new Miniflare({
     host: "127.0.0.1",
     unsafeTriggerHandlers: controlClock,
@@ -56,11 +65,26 @@ export async function workerPublication(
           ),
         },
         assets: { directory: join(server, config.assets.directory), hasUserWorker: true },
+        triggers:
+          consumer && settings.BULK_MAIL_URL && name === config.name
+            ? [
+                {
+                  type: "queue",
+                  name: consumer.queue,
+                  maxBatchSize: consumer.max_batch_size,
+                  maxBatchTimeout: consumer.max_batch_timeout,
+                  maxRetries: consumer.max_retries,
+                },
+              ]
+            : [],
         env: {
           DB: { type: "d1", id: "publication" },
           THEMES: { type: "r2", name: "themes" },
           MEDIA: { type: "r2", name: "media" },
           IMAGES: { type: "images" },
+          ...(queue && settings.BULK_MAIL_URL
+            ? { [queue.binding]: { type: "queue", name: queue.queue } }
+            : {}),
           ...Object.fromEntries(
             Object.entries(bindings).map(([name, value]) => [name, { type: "text", value }]),
           ),
@@ -91,7 +115,14 @@ export async function workerPublication(
         }),
       );
     }
-    return { origin, reader, tick, db, stop: () => worker.dispose() };
+    const replayNewsletter = async (emailId: string) => {
+      const producer = await worker.getQueueProducer<{ emailId: string }>(
+        "NEWSLETTER_QUEUE",
+        config.name,
+      );
+      await producer.send({ emailId });
+    };
+    return { origin, reader, tick, db, replayNewsletter, stop: () => worker.dispose() };
   } catch (error) {
     await worker.dispose();
     throw error;

@@ -1,5 +1,5 @@
 import { content } from "./content";
-import { databaseRuntime, migratePosts, type TestDatabase } from "./d1";
+import { databaseRuntime, newsletterFixture, migratePosts, type TestDatabase } from "./d1";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostRepository, publicRevision, sharingFields, type Draft } from "../src";
 
@@ -244,6 +244,7 @@ test("round-trips a large UTF-8 post exactly and rejects an oversized replacemen
 });
 
 test("only one concurrent edit wins, even within one clock tick", async () => {
+  const newsletter = await newsletterFixture(binding);
   vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
   const created = await repository.create(draft);
   const results = await Promise.all(
@@ -257,7 +258,7 @@ test("only one concurrent edit wins, even within one clock tick", async () => {
   expect(
     await repository.edit(draft.id, created.updatedAt, {
       status: "published",
-      newsletterId: "ferry",
+      newsletter,
     }),
   ).toBeNull();
   expect(await binding.prepare("SELECT * FROM post_emails").first()).toBeNull();
@@ -265,9 +266,10 @@ test("only one concurrent edit wins, even within one clock tick", async () => {
 });
 
 test("rolls back a failed email insert, then accepts one retry", async () => {
+  const newsletter = await newsletterFixture(binding);
   const created = await repository.create(draft);
   const publish = () =>
-    repository.edit(created.id, created.updatedAt, { status: "published", newsletterId: "ferry" });
+    repository.edit(created.id, created.updatedAt, { status: "published", newsletter });
   await binding
     .prepare(`CREATE TRIGGER fail_email BEFORE INSERT ON post_emails
     BEGIN SELECT RAISE(ABORT, 'Email insert failed'); END`)
@@ -281,21 +283,21 @@ test("rolls back a failed email insert, then accepts one retry", async () => {
   const results = await Promise.all([publish(), publish()]);
   expect(results.filter(Boolean)).toHaveLength(1);
   expect(await repository.findById(draft.id)).toMatchObject({ status: "published" });
-  expect((await binding.prepare("SELECT * FROM post_emails").all()).results).toEqual([
-    { post_id: draft.id, newsletter_id: "ferry", status: "pending" },
-  ]);
+  expect(
+    (await binding.prepare("SELECT post_id, newsletter_id, status FROM post_emails").all()).results,
+  ).toEqual([{ post_id: draft.id, newsletter_id: newsletter.id, status: "pending" }]);
   const withdrawn = await repository.edit(created.id, results.find(Boolean)!.updatedAt, {
     status: "draft",
   });
   // Ghost's createOrRetryEmail skips an existing pending email on republication.
   const republished = await repository.edit(created.id, withdrawn!.updatedAt, {
     status: "published",
-    newsletterId: "ferry",
+    newsletter,
   });
   expect(republished?.status).toBe("published");
-  expect((await binding.prepare("SELECT * FROM post_emails").all()).results).toEqual([
-    { post_id: draft.id, newsletter_id: "ferry", status: "pending" },
-  ]);
+  expect(
+    (await binding.prepare("SELECT post_id, newsletter_id, status FROM post_emails").all()).results,
+  ).toEqual([{ post_id: draft.id, newsletter_id: newsletter.id, status: "pending" }]);
 });
 
 test("filters before counting and paginates tied dates with a stable ID order", async () => {

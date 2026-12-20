@@ -7,6 +7,7 @@ import { clearLimit, clearVerificationEmailLimit, limit } from "./limits";
 import { directory } from "./directory";
 import { audience } from "./audience";
 import { emailPreview } from "../posts/email-preview";
+import { adminEmail } from "../posts/newsletter";
 import { invitation } from "./invites";
 import { setup } from "./owner";
 import { settings } from "./settings";
@@ -184,7 +185,7 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
   if (
     action === "DELETE /ghost/api/admin/session" ||
     path === "/ghost/api/admin/settings" ||
-    /^\/ghost\/api\/admin\/(users|roles|invites|members|newsletters|tiers|email_previews)(?:\/|$)/.test(
+    /^\/ghost\/api\/admin\/(users|roles|invites|members|newsletters|tiers|email_previews|emails)(?:\/|$)/.test(
       path,
     )
   ) {
@@ -198,6 +199,8 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
     // no delivery action, and it never looks up a recipient by address.
     const preview = /^\/ghost\/api\/admin\/email_previews\/posts\/([\w-]+)$/.exec(path);
     if (preview && request.method === "GET") return emailPreview(ctx, preview[1]);
+    const email = /^\/ghost\/api\/admin\/emails\/([\w-]+)(?:\/(status|retry))?$/.exec(path);
+    if (email) return adminEmail(ctx, current.user, email[1], email[2]);
     const tierPath = /^\/ghost\/api\/admin\/tiers(?:\/([\w-]+))?$/.exec(path);
     if (tierPath) return adminTiers(ctx, current.user, tierPath[1]);
     if (/^\/ghost\/api\/admin\/(members|newsletters)(?:\/|$)/.test(path))

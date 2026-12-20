@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostRepository, createTagRepository, publicRevision, TagInputError } from "../src";
 import { content } from "./content";
-import { databaseRuntime, migratePosts, type TestDatabase } from "./d1";
+import { databaseRuntime, newsletterFixture, migratePosts, type TestDatabase } from "./d1";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
@@ -261,6 +261,7 @@ test("tag edits advance the revision, reject stale updates, and delete only assi
 });
 
 test("only the winning save can create tags or change order, even on a same-tick retry", async () => {
+  const newsletter = await newsletterFixture(db);
   vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
   const created = await posts.create({ ...draft, tags: [{ name: "Port" }] });
   const edits = await Promise.all(
@@ -268,7 +269,7 @@ test("only the winning save can create tags or change order, even on a same-tick
       posts.edit(created.id, created.updatedAt, {
         tags: [{ name }, ...created.tags],
         status: "published",
-        newsletterId: "daily",
+        newsletter,
       }),
     ),
   );
@@ -286,13 +287,14 @@ test("only the winning save can create tags or change order, even on a same-tick
 });
 
 test("a failed link or email rolls back inline tags, assignments, publication and revision", async () => {
+  const newsletter = await newsletterFixture(db);
   const created = await posts.create({ ...draft, tags: [{ name: "Original" }] });
   const initial = await publicRevision(db);
   const save = () =>
     posts.edit(created.id, created.updatedAt, {
       tags: [{ name: "Retry" }],
       status: "published",
-      newsletterId: "daily",
+      newsletter,
     });
   for (const table of ["posts_tags", "post_emails"]) {
     await db

@@ -124,6 +124,39 @@ test("post access and email card audiences are separate, including the hidden pr
   }
 });
 
+test("personalize the delivery for one reader and check all their tiers before revealing gated text", () => {
+  const article = post(
+    { type: "email", html: '<p>{first_name, "Friend"} • {email} • {status}</p>' },
+    { type: "paywall" },
+    paragraph("Harbor schedules"),
+  );
+  const member = {
+    email: "reader@example.test",
+    name: null,
+    uuid: "reader",
+    status: "comped" as const,
+    tiers: ["channel"],
+  };
+  const send = (reader: Omit<typeof member, "name"> & { name: string | null }) =>
+    renderEmail(article, {
+      member: reader,
+      origin,
+      site: options.site,
+      newsletter: options.newsletter,
+      unsubscribe: origin + "/unsubscribe/?uuid=reader",
+    });
+  const locked = send(member);
+  for (const part of [locked.html, locked.plaintext]) {
+    expect(part).toContain("Friend • reader@example.test • complimentary");
+    expect(part).not.toContain("Harbor schedules");
+    expect(part).not.toContain("Jamie");
+  }
+  const allowed = send({ ...member, name: "<Sam> West", tiers: ["channel", "harbor"] });
+  expect(allowed.html).toContain("&lt;Sam&gt; • reader@example.test");
+  expect(allowed.plaintext).toContain("<Sam> • reader@example.test");
+  for (const part of [allowed.html, allowed.plaintext]) expect(part).toContain("Harbor schedules");
+});
+
 test("email-only cards validate before save and keep example details out of web views", () => {
   const draft = post(
     {
