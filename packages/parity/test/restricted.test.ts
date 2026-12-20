@@ -27,7 +27,7 @@ type Article = (typeof articles)[number];
 async function publishRestricted(staff: Page, article: Article) {
   const { lexical } = content(article.body);
   const created = await staff.request.post(posts, {
-    data: { posts: [{ title: article.title, lexical, status: "draft" }] },
+    data: { posts: [{ title: article.title, lexical, status: "draft", tags: ["Crossings"] }] },
   });
   expect(created.status()).toBe(201);
   const [draft] = (await created.json()).posts;
@@ -64,7 +64,7 @@ function deniedBody(raw: string, surface: string) {
 
 async function sourcePage(page: Page, article: Article, state: CacheState) {
   const allowed = state === "BYPASS";
-  for (const path of ["/", "/" + article.slug + "/"]) {
+  for (const path of ["/", "/tag/crossings/", "/" + article.slug + "/"]) {
     const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     assert(response);
     expect(response.status(), path).toBe(200);
@@ -75,7 +75,7 @@ async function sourcePage(page: Page, article: Article, state: CacheState) {
       deniedBody(raw, path + " HTML");
       deniedBody(await page.content(), path + " browser DOM");
     }
-    if (path === "/") {
+    if (path === "/" || path === "/tag/crossings/") {
       const card = page.locator(".gh-card").filter({ hasText: article.title });
       expect(await card.count()).toBe(1);
       expect(await card.locator(".gh-card-excerpt").allTextContents()).toEqual(
@@ -169,7 +169,13 @@ async function rejectedIdentity(page: Page, key: string, token: string) {
 async function warmPublicCache(page: Page, article: Article, key: string) {
   // Fill the old public revision and prove that it actually contained the
   // paragraph before the editor restricts this post again.
-  for (const path of ["/", "/" + article.slug + "/", api, api + "slug/" + article.slug + "/"]) {
+  for (const path of [
+    "/",
+    "/tag/crossings/",
+    "/" + article.slug + "/",
+    api,
+    api + "slug/" + article.slug + "/",
+  ]) {
     for (const state of ["MISS", "HIT"] as const) {
       const response = await page.request.get(path, {
         params: path.startsWith(api) ? { key } : {},
@@ -203,7 +209,7 @@ async function editorAccess(staff: Page, id: string, anonymous: Page, key: strin
     if (value === "public") await warmPublicCache(anonymous, articles[1], key);
   }
   await staff.reload();
-  await staff.getByRole("button", { name: "Post settings" }).click();
+  await staff.getByRole("button", { name: "Post settings", expanded: true }).waitFor();
   expect(await access.inputValue()).toBe("members");
 }
 

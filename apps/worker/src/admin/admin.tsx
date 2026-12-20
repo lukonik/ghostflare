@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
-import { File, LogOut, Menu, Newspaper, Settings, UsersRound } from "lucide-react";
+import { File, LogOut, Menu, Newspaper, Settings, Tags, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminError, adminRequest, getAdmin } from "./api";
 import { SignIn, Verify } from "./sign-in";
@@ -10,6 +10,7 @@ import { Signup } from "./signup";
 import { StaffPanel } from "./staff";
 import { staffAccess, type StaffUser } from "./staff-access";
 import { PublicationSettings } from "./publication-settings";
+import { TagScreen } from "./tags";
 
 async function loadSession() {
   const { setup } = await getAdmin<{ setup: [{ status: boolean }] }>("authentication/setup/");
@@ -40,6 +41,8 @@ export function Admin() {
   const screen = path.split("?")[0].replace(/\/$/, "");
   const editor = /^\/editor\/(post|page)(?:\/([a-z0-9_-]+))?$/i.exec(screen);
   const pagesScreen = screen === "/pages";
+  const tagsScreen = screen === "/tags" || screen.startsWith("/tags/");
+  const postsTag = screen === "/posts" ? new URLSearchParams(path.split("?")[1]).get("tag") : null;
   const signup = /^\/signup(?:\/(.*))?$/.exec(screen);
   const signupScreen = Boolean(signup);
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
@@ -50,8 +53,8 @@ export function Admin() {
     queryFn: loadSession,
     // A failed background check could unmount an editing screen and discard
     // local edits. Initial entry and every write still check the staff session.
-    refetchOnWindowFocus: !editor && !publicationScreen,
-    refetchOnReconnect: !editor && !publicationScreen,
+    refetchOnWindowFocus: !editor && !publicationScreen && !tagsScreen,
+    refetchOnReconnect: !editor && !publicationScreen && !tagsScreen,
   });
 
   useEffect(() => {
@@ -70,7 +73,8 @@ export function Admin() {
           return;
         }
       }
-      if (next.startsWith("/editor/") || /^\/settings(?:[/?]|$)/.test(next)) await refetch();
+      if (next.startsWith("/editor/") || /^\/(?:settings|tags)(?:[/?]|$)/.test(next))
+        await refetch();
       if (currentPath() === next) {
         setPagesMenuOpen(false);
         setPath(next);
@@ -97,6 +101,7 @@ export function Admin() {
       if (
         screen.startsWith("/posts") ||
         pagesScreen ||
+        tagsScreen ||
         screen.startsWith("/editor/") ||
         staffScreen ||
         themeScreen ||
@@ -105,7 +110,17 @@ export function Admin() {
         setDestination(path);
       location.replace("#/signin");
     }
-  }, [data, path, screen, signupScreen, staffScreen, themeScreen, publicationScreen, pagesScreen]);
+  }, [
+    data,
+    path,
+    screen,
+    signupScreen,
+    staffScreen,
+    themeScreen,
+    publicationScreen,
+    pagesScreen,
+    tagsScreen,
+  ]);
 
   async function signedIn(created: boolean) {
     const result = await refetch();
@@ -155,6 +170,20 @@ export function Admin() {
         beforeLeave={beforeLeave}
       />
     );
+  const compactNavigation = pagesScreen || (tagsScreen && access.staffSettings);
+  const navigationToggle = compactNavigation && (
+    <Button
+      ref={pagesMenuButton}
+      type="button"
+      aria-label="Admin navigation"
+      aria-expanded={pagesMenuOpen}
+      aria-controls="admin-navigation"
+      onClick={() => setPagesMenuOpen((open) => !open)}
+      className="rounded p-1.5 hover:bg-gray-100 sm:hidden"
+    >
+      <Menu size={17} aria-hidden />
+    </Button>
+  );
   return (
     <div
       className="relative flex min-h-screen flex-col sm:flex-row"
@@ -166,9 +195,9 @@ export function Admin() {
       }}
     >
       <aside
-        id={pagesScreen ? "admin-navigation" : undefined}
+        id={compactNavigation ? "admin-navigation" : undefined}
         className={
-          pagesScreen
+          compactNavigation
             ? `${pagesMenuOpen ? "flex" : "hidden"} absolute inset-x-3 top-16 z-20 flex-col gap-4 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] p-5 shadow-lg sm:static sm:flex sm:w-64 sm:rounded-none sm:border-0 sm:shadow-none lg:m-2 lg:w-[300px] lg:rounded-xl lg:border`
             : publicationScreen
               ? "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64 lg:m-2 lg:w-[300px] lg:rounded-xl lg:border lg:border-[#e5e7eb]"
@@ -180,7 +209,9 @@ export function Admin() {
           className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
           href="#/posts/"
           aria-current={
-            !pagesScreen && !staffScreen && !themeScreen && !publicationScreen ? "page" : undefined
+            !pagesScreen && !tagsScreen && !staffScreen && !themeScreen && !publicationScreen
+              ? "page"
+              : undefined
           }
         >
           <Newspaper size={17} aria-hidden /> Posts
@@ -192,6 +223,15 @@ export function Admin() {
             aria-current={pagesScreen ? "page" : undefined}
           >
             <File size={17} aria-hidden /> Pages
+          </a>
+        )}
+        {access.staffSettings && (
+          <a
+            className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
+            href="#/tags"
+            aria-current={tagsScreen ? "page" : undefined}
+          >
+            <Tags size={17} aria-hidden /> Tags
           </a>
         )}
         {access.staffSettings && (
@@ -234,6 +274,15 @@ export function Admin() {
       </aside>
       {staffScreen && access.staffSettings ? (
         <StaffPanel key={staff.id} staff={staff} path={path} />
+      ) : tagsScreen && access.staffSettings ? (
+        <TagScreen
+          key={staff.id}
+          path={path}
+          screen={screen}
+          baseUrl={data.site?.url ?? location.origin}
+          beforeLeave={beforeSettingsLeave}
+          navigationToggle={navigationToggle}
+        />
       ) : themeScreen && access.administrator ? (
         <ThemePanel />
       ) : publicationScreen && access.administrator ? (
@@ -244,11 +293,11 @@ export function Admin() {
           screen={screen}
           beforeLeave={beforeSettingsLeave}
         />
-      ) : staffScreen || themeScreen || publicationScreen ? (
+      ) : staffScreen || themeScreen || publicationScreen || tagsScreen ? (
         <main className="p-8">
           <h1 className="mb-2 text-xl font-semibold">Access denied</h1>
           <p role="alert" className="mb-4">
-            You don’t have permission to open these settings.
+            You don’t have permission to open this page.
           </p>
           <a className="underline" href="#/posts/">
             Go to Posts
@@ -256,24 +305,11 @@ export function Admin() {
         </main>
       ) : (
         <Posts
-          key={`${staff.id}:${access.ownPostsOnly}:${type}`}
+          key={`${staff.id}:${access.ownPostsOnly}:${type}:${postsTag ?? ""}`}
           staff={staff}
           type={type}
-          navigationToggle={
-            pagesScreen && (
-              <Button
-                ref={pagesMenuButton}
-                type="button"
-                aria-label="Admin navigation"
-                aria-expanded={pagesMenuOpen}
-                aria-controls="admin-navigation"
-                onClick={() => setPagesMenuOpen((open) => !open)}
-                className="rounded p-1.5 hover:bg-gray-100 sm:hidden"
-              >
-                <Menu size={17} aria-hidden />
-              </Button>
-            )
-          }
+          tag={postsTag}
+          navigationToggle={navigationToggle}
         />
       )}
     </div>

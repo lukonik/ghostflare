@@ -1,4 +1,9 @@
-import { contentKey, createPostRepository, type Reader } from "@ghostflare/database";
+import {
+  contentKey,
+  createPostRepository,
+  createTagRepository,
+  type Reader,
+} from "@ghostflare/database";
 import { bylines, publicationSettings, type Bylines } from "@ghostflare/database/staff";
 import { staffSlug } from "../auth/owner";
 import { currentMember } from "../members";
@@ -7,7 +12,8 @@ import { cachedPublic } from "./cache";
 import { renderSource, paragraphText } from "../source";
 import type { StaffEnv } from "../auth";
 import { failure, respond } from "../auth/http";
-import { missingRecord, pagination, segment } from "./admin";
+import { missingRecord, pagination } from "./admin";
+import { postTagFilter, postTags, readTags, segment } from "./tags";
 import { renderFeed } from "./rss";
 
 // Ghost's previews controller treats the UUID as a shareable capability.
@@ -85,6 +91,7 @@ function contentFields(post: ReturnType<typeof withAuthor>, url: URL, reader: Re
   const text = paragraphText(post.html);
   const fields = url.searchParams.get("fields")?.split(",");
   const formats = url.searchParams.get("formats")?.split(",") ?? ["html"];
+  const include = url.searchParams.get("include")?.split(",");
   const person = {
     id: post.authorId,
     name: author,
@@ -110,9 +117,8 @@ function contentFields(post: ReturnType<typeof withAuthor>, url: URL, reader: Re
     ...(post.type === "page"
       ? { show_title_and_feature_image: post.showTitleAndFeatureImage }
       : {}),
-    ...(url.searchParams.get("include")?.split(",").includes("authors")
-      ? { authors: [person], primary_author: person }
-      : {}),
+    ...(include?.includes("tags") ? postTags(post, url.origin, false) : {}),
+    ...(include?.includes("authors") ? { authors: [person], primary_author: person } : {}),
   };
   if (!fields) return data;
   // Page reads retain the identifier used to resolve the URL. A pages
@@ -163,6 +169,7 @@ export async function contentPosts(request: Request, env: StaffEnv) {
 
 async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
   const { pathname, searchParams } = url;
+  if (pathname.startsWith("/ghost/api/content/tags/")) return readTags(url, env, false);
   if (pathname === "/ghost/api/content/settings/") {
     const { title, description, navigation, secondary_navigation } = await publicationSettings(
       env.DB,
@@ -188,7 +195,7 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
   const format = (post: PublicPost) => contentFields(withAuthor(post, authors), url, reader);
   if (!slug && !id) {
     const page = Number(searchParams.get("page") ?? 1),
-      limit = Number(searchParams.get("limit") ?? 15);
+      limit = searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
     if (
       !Number.isSafeInteger(page) ||
       !Number.isSafeInteger(limit) ||
@@ -200,9 +207,10 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
       return failure(400, "BadRequestError", "Invalid pagination.");
     const filter = searchParams.get("filter");
     const slug = filter?.match(/^slug:([\p{L}\p{N}_-]+)$/u)?.[1];
-    if (type === "page" && filter && !slug)
-      return failure(400, "BadRequestError", "Unsupported page filter.");
-    const { posts, total } = await repo.listPublic({ page, limit, reader, slug });
+    const tags = postTagFilter(filter);
+    if (filter && !slug && !tags)
+      return failure(400, "BadRequestError", "Unsupported " + type + " filter.");
+    const { posts, total } = await repo.listPublic({ page, limit, reader, slug, ...tags });
     return respond(200, {
       [resource]: posts.map(format),
       meta: { pagination: pagination(page, limit, total) },
@@ -240,7 +248,20 @@ async function renderPage(
   active: Awaited<ReturnType<typeof activeTheme>>,
   preview?: { detail: PublicPost; member: boolean },
 ) {
-  const { origin, pathname } = new URL(request.url);
+  const { origin, pathname, search } = new URL(request.url);
+  const archive = /^\/tag\/([^/]+)(?:\/page\/([1-9]\d*)|\/(rss))?\/?$/.exec(pathname);
+  if (archive && (!pathname.endsWith("/") || archive[2] === "1")) {
+    const path = archive[2] === "1" ? "/tag/" + archive[1] + "/" : pathname + "/";
+    return Response.redirect(origin + path + search, 301);
+  }
+  const tag = archive
+    ? await createTagRepository(env.DB).findBySlug(segment(archive[1]), {
+        public: true,
+        visibility: "public",
+      })
+    : null;
+  if (archive && !tag) return missingPage();
+  if (archive?.[3] && tag) return renderFeed(request, env, tag);
   const member =
     preview?.member ?? (request.headers.has("cookie") && !!(await currentMember(request, env)));
   const reader: Reader = member ? "member" : "anonymous";
@@ -251,10 +272,15 @@ async function renderPage(
     (slug &&
       ((await repo.findPublicBySlug(segment(slug), reader)) ??
         (await createPostRepository(env.DB, "page").findPublicBySlug(segment(slug), reader))));
-  const page = pathname === "/" ? 1 : Number(/^\/page\/([1-9]\d*)\/$/.exec(pathname)?.[1]);
+  const page = archive
+    ? Number(archive[2] ?? 1)
+    : pathname === "/"
+      ? 1
+      : Number(/^\/page\/([1-9]\d*)\/$/.exec(pathname)?.[1]);
   const limit = 12;
   if (!detail && !Number.isSafeInteger(page * limit)) return missingPage();
-  if (!detail && page === 1 && pathname !== "/") return Response.redirect(origin + "/", 301);
+  if (!detail && !tag && page === 1 && pathname !== "/")
+    return Response.redirect(origin + "/", 301);
   const view = detail ? detail.type : "index";
   const site = await publicationSettings(env.DB);
   if (active?.templates)
@@ -263,7 +289,7 @@ async function renderPage(
       post: detail ? { title: detail.title, html: detail.html } : undefined,
     });
   const [key, authors] = await Promise.all([contentKey(env.DB), bylines(env.DB)]);
-  const listing = detail ? null : await repo.listPublic({ page, limit, reader });
+  const listing = detail ? null : await repo.listPublic({ page, limit, reader, tagId: tag?.id });
   const pages = Math.max(1, Math.ceil((listing?.total ?? 0) / limit));
   if (!detail && page > pages) return missingPage();
   const posts = listing?.posts.map((row) => withAuthor(row, authors)) ?? [];
@@ -274,6 +300,7 @@ async function renderPage(
       origin,
       key,
       posts,
+      tag: tag ?? undefined,
       page: detail ? 1 : page,
       pages,
       post: detail ? withAuthor(detail, authors) : undefined,

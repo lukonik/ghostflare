@@ -1,7 +1,26 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+import {
+  replaceTags,
+  retrySlug,
+  tagFilter,
+  tagRows,
+  withTags,
+  type Tag,
+  type TagReference,
+  type TagFilter,
+} from "./tags";
+export {
+  createTagRepository,
+  TagInputError,
+  type Tag,
+  type TagInput,
+  type TagReference,
+  type TagFilter,
+} from "./tags";
 
 const posts = sqliteTable("posts", {
   id: text().primaryKey(),
@@ -47,14 +66,15 @@ export async function publicRevision(binding: D1Database) {
   return value;
 }
 
-export type Post = typeof posts.$inferSelect;
+export type Post = typeof posts.$inferSelect & { tags: Tag[]; primaryTag: Tag | null };
 export type PostType = Post["type"];
 export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
-  Partial<Pick<Post, "visibility" | "showTitleAndFeatureImage">>;
+  Partial<Pick<Post, "visibility" | "showTitleAndFeatureImage">> & { tags?: TagReference[] };
 export type PostEdit = Partial<
   Pick<Post, "title" | "slug" | "authorId" | "visibility" | "status" | "showTitleAndFeatureImage">
 > &
   ({ lexical: string; html: string } | { lexical?: never; html?: never }) & {
+    tags?: TagReference[];
     publisherId?: string;
     newsletterId?: string;
   };
@@ -91,24 +111,42 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
   const db = drizzle(binding);
   const scope = eq(posts.type, type);
 
+  function relatedTags(filter: SQL | undefined, order: SQL[] = [], limit = 1, offset = 0) {
+    const ids = db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(filter)
+      .orderBy(...order)
+      .limit(limit)
+      .offset(offset);
+    return tagRows(db, ids);
+  }
+
   async function findPrivate(identifier: SQL) {
-    return (await db.select().from(posts).where(and(scope, identifier)).get()) ?? null;
+    const filter = and(scope, identifier);
+    const [post, rows] = await db.batch([
+      db.select().from(posts).where(filter),
+      relatedTags(filter),
+    ]);
+    return withTags(post, rows).at(0) ?? null;
   }
 
   async function findPublic(identifier: SQL, reader?: Reader) {
-    return (
-      (await db
+    const filter = and(scope, published(reader), identifier);
+    const [post, rows] = await db.batch([
+      db
         .select({ ...publicFields, html: readerHtml(reader) })
         .from(posts)
-        .where(and(scope, published(reader), identifier))
-        .get()) ?? null
-    );
+        .where(filter),
+      relatedTags(filter),
+    ]);
+    return withTags(post, rows).at(0) ?? null;
   }
 
   return {
     async create(input: Draft, publishBy?: string) {
       const now = new Date().toISOString();
-      return db
+      const insert = db
         .insert(posts)
         .values({
           id: input.id,
@@ -127,8 +165,14 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           createdAt: now,
           updatedAt: now,
         })
-        .returning()
-        .get();
+        .returning();
+      const inputs = input.tags;
+      if (!inputs?.length) return withTags([await insert.get()], [])[0];
+      return retrySlug(async () => {
+        const assignments = await replaceTags(db, input.id, inputs, sql`1`);
+        const [saved, , , , rows] = await db.batch([insert, ...assignments, tagRows(db, input.id)]);
+        return withTags(saved, rows)[0];
+      });
     },
 
     findById(id: string) {
@@ -155,9 +199,11 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       authorId?: string,
       formats: string[] = ["lexical"],
       slug?: string,
+      tags: TagFilter = {},
     ) {
       const filter = and(
         scope,
+        tagFilter(tags),
         status ? eq(posts.status, status) : undefined,
         authorId ? eq(posts.authorId, authorId) : undefined,
         slug === undefined ? undefined : eq(posts.slug, slug),
@@ -171,7 +217,9 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
               desc(sql`case when ${posts.status} != 'draft' then ${posts.publishedAt} end`),
             ]
           : [];
-      const [rows, [summary]] = await db.batch([
+      order.push(desc(posts.updatedAt), desc(posts.id));
+      const offset = (page - 1) * limit;
+      const [rows, [summary], relations] = await db.batch([
         db
           .select({
             ...publicFields,
@@ -182,12 +230,13 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           })
           .from(posts)
           .where(filter)
-          .orderBy(...order, desc(posts.updatedAt), desc(posts.id))
+          .orderBy(...order)
           .limit(limit)
-          .offset((page - 1) * limit),
+          .offset(offset),
         db.select({ total: count() }).from(posts).where(filter),
+        relatedTags(filter, order, limit, offset),
       ]);
-      return { rows, total: summary.total };
+      return { rows: withTags(rows, relations), total: summary.total };
     },
 
     // Never delete a newly published or reassigned post after checking an
@@ -212,6 +261,12 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       const updatedAt = new Date(
         Math.max(Date.now(), Date.parse(expectedUpdatedAt) + 1),
       ).toISOString();
+      const match = and(
+        scope,
+        eq(posts.id, id),
+        eq(posts.updatedAt, expectedUpdatedAt),
+        patch.newsletterId !== undefined ? eq(posts.status, "draft") : undefined,
+      );
       const update = db
         .update(posts)
         .set({
@@ -230,24 +285,35 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           then ${patch.publisherId ?? posts.authorId} else ${posts.publishedBy} end`
             : undefined,
         })
-        .where(
-          and(
-            scope,
-            eq(posts.id, id),
-            eq(posts.updatedAt, expectedUpdatedAt),
-            patch.newsletterId !== undefined ? eq(posts.status, "draft") : undefined,
-          ),
-        )
+        .where(match)
         .returning();
 
-      if (patch.newsletterId === undefined) return (await update.get()) ?? null;
-
-      // A stale UPDATE is a successful no-op. Only its winner may insert the email.
-      const queueEmail = db.insert(emails)
-        .select(sql`select ${id}, ${patch.newsletterId}, 'pending' where changes() = 1
-          and not exists (select 1 from ${emails} where ${emails.postId} = ${id})`);
-      const [saved] = await db.batch([update, queueEmail]);
-      return saved[0] ?? null;
+      // Keep changes() adjacent to the guarded UPDATE. Read the replacement
+      // tags before the post timestamp advances, all in the same snapshot.
+      const queue =
+        patch.newsletterId === undefined
+          ? []
+          : [
+              db.insert(emails)
+                .select(sql`select ${id}, ${patch.newsletterId}, 'pending' where changes() = 1
+          and not exists (select 1 from ${emails} where ${emails.postId} = ${id})`),
+            ];
+      const inputs = patch.tags;
+      if (!inputs) {
+        const [rows, saved] = await db.batch([tagRows(db, id), update, ...queue]);
+        return withTags(saved, rows).at(0) ?? null;
+      }
+      return retrySlug(async () => {
+        const guard = exists(db.select({ id: posts.id }).from(posts).where(match));
+        const assignments = await replaceTags(db, id, inputs, guard);
+        const [, , , rows, saved] = await db.batch([
+          ...assignments,
+          tagRows(db, id),
+          update,
+          ...queue,
+        ]);
+        return withTags(saved, rows).at(0) ?? null;
+      });
     },
 
     findPublicBySlug(slug: string, reader?: Reader) {
@@ -264,7 +330,8 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       authorId,
       reader,
       slug,
-    }: {
+      ...tags
+    }: TagFilter & {
       page: number;
       limit: number;
       authorId?: string;
@@ -284,6 +351,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       const filter = and(
         scope,
         published(reader),
+        tagFilter(tags),
         authorId === undefined ? undefined : eq(posts.authorId, authorId),
         slug === undefined ? undefined : eq(posts.slug, slug),
       );
@@ -291,7 +359,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         type === "page"
           ? [asc(posts.title), desc(posts.id)]
           : [desc(posts.publishedAt), desc(posts.updatedAt), desc(posts.id)];
-      const [items, [summary]] = await db.batch([
+      const [items, [summary], relations] = await db.batch([
         db
           .select({ ...publicFields, html: readerHtml(reader) })
           .from(posts)
@@ -300,8 +368,9 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           .limit(limit)
           .offset(offset),
         db.select({ total: count() }).from(posts).where(filter),
+        relatedTags(filter, order, limit, offset),
       ]);
-      return { posts: items, total: summary.total };
+      return { posts: withTags(items, relations), total: summary.total };
     },
   };
 }

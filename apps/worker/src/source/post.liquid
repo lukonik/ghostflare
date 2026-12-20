@@ -1,6 +1,7 @@
 <main class="gh-main">
-  <article class="gh-article post">
+  <article class="gh-article post{{ post.tagClasses }}">
     <header class="gh-article-header gh-canvas">
+      {% if post.primaryTag %}<a class="gh-article-tag" href="{{ post.primaryTag.url }}">{{ post.primaryTag.name }}</a>{% endif %}
       <h1 class="gh-article-title">{{ post.title }}</h1>
       <div class="gh-meta-share">
         <div class="gh-article-meta">

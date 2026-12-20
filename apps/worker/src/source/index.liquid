@@ -1,18 +1,28 @@
-{% unless previous or member %}
+{% if tag %}
+  <section class="gh-archive gh-inner">
+    <div class="gh-archive-inner">
+      <header class="gh-archive-wrapper">
+        <h1 class="gh-article-title is-title">{{ tag.name }}</h1>
+        {% if tag.description %}<p class="gh-article-excerpt">{{ tag.description }}</p>{% endif %}
+      </header>
+    </div>
+  </section>
+{% elsif previous == nil and member == false %}
   <section class="gh-header is-classic">
     <h1 class="gh-header-title">{{ description }}</h1>
     {% include 'signup' %}
   </section>
-{% endunless %}
+{% endif %}
 <section class="gh-container is-list">
-  {% if posts.size > 0 and previous == nil and member == false %}<h2 class="gh-container-title">Latest</h2>{% endif %}
+  {% if posts.size > 0 and previous == nil and member == false and tag == nil %}<h2 class="gh-container-title">Latest</h2>{% endif %}
   <main class="gh-main">
     <div class="gh-feed">
       {% for item in posts %}
-        <article class="gh-card post{% unless item.featureImage %} no-image{% endunless %}">
+        <article class="gh-card post{% if tag %}{{ item.tagClasses }}{% endif %}{% unless item.featureImage %} no-image{% endunless %}">
           <div class="gh-card-link">
             {% if item.featureImage %}<img class="gh-card-image" src="{{ item.featureImage }}" alt="{{ item.title }}">{% endif %}
             <div class="gh-card-wrapper">
+              {% if tag and item.primaryTag %}<p class="gh-card-tag">{{ item.primaryTag.name }}</p>{% endif %}
               <h3 class="gh-card-title"><a class="gh-card-title-link" href="{{ item.url }}">{{ item.title }}</a></h3>
               {% unless item.excerpt == empty %}<p class="gh-card-excerpt">{{ item.excerpt }}</p>{% endunless %}
               <footer class="gh-card-meta">

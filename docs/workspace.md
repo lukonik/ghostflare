@@ -21,6 +21,8 @@ Apply [0007_publication_settings.sql](../packages/database/migrations/0007_publi
 
 Apply [0008_pages.sql](../packages/database/migrations/0008_pages.sql) before running this build against existing local data. Existing entries keep their post URLs. As Owner, open **Pages → New page**, add text and an image, save and reopen the draft. Use **Preview** before publishing. The published page has its own address and stays out of Posts, the home feed and `/rss/`. Reopen it from Pages to unpublish. The [standalone page checks](../packages/parity/README.md#compare-standalone-pages) use disposable publications.
 
+Apply [0009_tags.sql](../packages/database/migrations/0009_tags.sql) after the page migration. As Owner, create a tag in **Tags → New tag** or enter one in **Post settings → Tags**. Drag a tag or focus it and press Alt with an arrow key to reorder it. A public tag in the first position links to its archive on Source. Names starting with `#` create internal tags. Readers can query them with a Content API key, so keep sensitive information out of tag names. See the [tag comparisons](../packages/parity/README.md#compare-post-tags).
+
 For an unconfigured Worker, run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
 
 The port's workspace discovers packages under `apps/` and `packages/`. The Ghost checkout under `upstream/ghost` uses its own toolchain. Building, checking, and serving the Worker requires no Ghost checkout, database, or Cloudflare account.

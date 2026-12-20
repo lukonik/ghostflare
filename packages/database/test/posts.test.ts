@@ -11,7 +11,10 @@ beforeEach(async () => {
   runtime = databaseRuntime();
   binding = await runtime.getD1Database("DB");
   await migrate(binding, "0001_posts.sql");
+  await migrate(binding, "0002_staff.sql");
+  await migrate(binding, "0005_public_cache.sql");
   await migrate(binding, "0008_pages.sql");
+  await migrate(binding, "0009_tags.sql");
   repository = createPostRepository(binding);
 });
 

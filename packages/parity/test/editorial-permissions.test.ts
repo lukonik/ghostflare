@@ -188,6 +188,17 @@ test("The same staff session gains and loses editorial privileges as the owner c
     const path = (post: Article) => posts + post.id + "/";
     const data = (post: object) => ({ data: { posts: [post] } });
     const own = { authors: [{ id: person.id }] };
+    const tags = admin + "tags/";
+    const createTag = (name: string) => writer.post(tags, { data: { tags: [{ name }] } });
+    const topic = (
+      await checked(await manager.post(tags, { data: { tags: [{ name: "Tides" }] } }), 201)
+    ).tags[0];
+    const topicPath = tags + topic.id + "/";
+    const renameTag = () => writer.put(topicPath, { data: { tags: [{ name: "Tide charts" }] } });
+    for (const source of [tags, topicPath]) expect((await writer.get(source)).status()).toBe(200);
+    await denied(await createTag("Crew"), "add", "tags");
+    await denied(await renameTag(), "edit", "tags");
+    await denied(await writer.delete(topicPath), "destroy", "tags");
     const add = (input: object) => writer.post(posts, data({ title: "At sea", ...input }));
     const edit = (post: Article, input: object) =>
       writer.put(path(post), data({ updated_at: post.updated_at, ...input }));
@@ -244,7 +255,8 @@ test("The same staff session gains and loses editorial privileges as the owner c
     await denied(await add({}), "add", "posts");
     await denied(await add(another), "add", "posts");
     await denied(await add({ ...own, status: "published" }), "add", "posts");
-    const draft = await saved(await add(own), 201);
+    const draft = await saved(await add({ ...own, tags: [{ id: topic.id }] }), 201);
+    expect(draft).toMatchObject({ tags: [], primary_tag: null });
     const filtered = await checked(
       await writer.get(posts + "?filter=authors.id:" + person.id),
       200,
@@ -256,8 +268,9 @@ test("The same staff session gains and loses editorial privileges as the owner c
     await denied(await writer.delete(path(original)), "destroy", "posts");
     expect((await read(original)).updated_at).toBe(original.updated_at);
     expect((await read(draft)).updated_at).toBe(draft.updated_at);
-    const privateDraft = await saved(await edit(draft, { visibility: "members" }));
-    expect(privateDraft).toMatchObject({ visibility: "members", status: "draft" });
+    const privateDraft = await saved(await edit(draft, { visibility: "members", tags: ["Crew"] }));
+    expect(privateDraft).toMatchObject({ visibility: "members", status: "draft", tags: [] });
+    expect((await manager.get(tags + "slug/crew/")).status()).toBe(404);
     expect((await writer.delete(path(privateDraft))).status()).toBe(204);
     expect((await manager.get(path(privateDraft))).status()).toBe(404);
     const image = { name: "deck.png", mimeType: "image/png", buffer: readFileSync("ferry.png") };
@@ -275,6 +288,9 @@ test("The same staff session gains and loses editorial privileges as the owner c
 
     await change("Author");
     await checkPageAccess("Author");
+    const crew = (await checked(await createTag("Crew"), 201)).tags[0];
+    await denied(await renameTag(), "edit", "tags");
+    await denied(await writer.delete(topicPath), "destroy", "tags");
     expect((await writer.get(themes + "active/")).status()).toBe(200);
     // Pin the observed v6.85.0 failure separately from a permission refusal.
     const failed = await add({ ...own, visibility: "members" });
@@ -282,7 +298,14 @@ test("The same staff session gains and loses editorial privileges as the owner c
       type: "InternalServerError",
       message: "Internal server error, cannot save post.",
     });
-    const published = await saved(await add({ ...own, status: "published" }), 201);
+    const published = await saved(
+      await add({ ...own, status: "published", tags: [{ id: crew.id }, "Watch"] }),
+      201,
+    );
+    expect(published).toMatchObject({
+      primary_tag: { id: crew.id },
+      tags: [{ name: "Crew" }, { name: "Watch" }],
+    });
     expect(published).toMatchObject({ status: "published", primary_author: { id: person.id } });
     await denied(await edit(published, { visibility: "members" }), "edit", "posts");
     await change("Contributor");
@@ -300,10 +323,13 @@ test("The same staff session gains and loses editorial privileges as the owner c
     });
 
     await change("Super Editor");
+    expect((await checked(await renameTag(), 200)).tags[0].name).toBe("Tide charts");
     const revised = await saved(await edit(original, { title: "Revised" }));
     expect(revised).toMatchObject({ title: "Revised", primary_author: { id: owner.id } });
     await denied(await activate(), "activate", "themes");
     await change("Editor");
+    expect((await writer.delete(topicPath)).status()).toBe(204);
+    expect((await manager.get(topicPath)).status()).toBe(404);
     const addedPage = await checked(await writer.post(pages, createPage("Editorial page")), 201);
     expect(addedPage.pages[0].status).toBe("draft");
     const reassigned = await saved(await edit(revised, { ...own, visibility: "members" }));

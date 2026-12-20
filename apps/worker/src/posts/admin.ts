@@ -1,4 +1,4 @@
-import { createPostRepository, type Post } from "@ghostflare/database";
+import { createPostRepository, TagInputError, type Post } from "@ghostflare/database";
 import { bylines, type Bylines } from "@ghostflare/database/staff";
 import { staffSlug } from "../auth/owner";
 import { z } from "zod";
@@ -13,12 +13,14 @@ import {
   respond,
 } from "../auth/http";
 import { pageFromHtml, renderLexical } from "./lexical";
+import { adminTags, assignments, postTagFilter, postTags, segment } from "./tags";
 
 const records = z
   .array(
     z.object({
       title: z.string().max(255).optional(),
       slug: z.string().max(191).optional(),
+      tags: assignments,
       authors: z.array(z.union([z.object({ id: z.string().optional() }), z.string()])).optional(),
       status: z.enum(["draft", "published"]).optional(),
       visibility: z.enum(["public", "members"]).optional(),
@@ -61,6 +63,7 @@ function serialize(
     id: post.id,
     authors: [author],
     primary_author: author,
+    ...postTags(post, origin, true),
     uuid: post.uuid,
     title: post.title,
     slug: post.slug,
@@ -123,13 +126,6 @@ export function missingRecord(type: Post["type"]) {
     context: type === "page" ? "Page not found." : "Post not found.",
   });
 }
-export function segment(path: string) {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return "";
-  }
-}
 const collision = () =>
   failure(409, "UpdateCollisionError", "Saving failed! Someone else is editing this post.", {
     code: "UPDATE_COLLISION",
@@ -151,13 +147,14 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   const { pathname, searchParams, origin } = new URL(request.url);
   const match =
     /^\/ghost\/api\/admin\/(posts|pages)(?:\/(?:slug\/([^/]+)|([a-z0-9_-]+)))?\/?$/.exec(pathname);
-  if (!match) return;
-  const resource = match[1] === "pages" ? "pages" : "posts";
-  const type = resource === "pages" ? "page" : "post";
+  if (!match && !/^\/ghost\/api\/admin\/tags(?:\/|$)/.test(pathname)) return;
   const refused = authorizationError(request) ?? originError(request, env.ADMIN_ORIGIN ?? origin);
   if (refused) return refused;
   const staff = await currentStaff(request, env);
   if (!staff) return denied();
+  if (!match) return adminTags(request, env, staff);
+  const resource = match[1] === "pages" ? "pages" : "posts";
+  const type = resource === "pages" ? "page" : "post";
   const repo = createPostRepository(env.DB, type);
   const [, , bySlug, id] = match;
   if (bySlug && request.method !== "GET") return missingRecord(type);
@@ -181,8 +178,10 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     if (existing)
       return respond(200, { [resource]: [serialize(existing, origin, writers, formats)] });
     const page = Number(searchParams.get("page") ?? 1);
-    const limit = Number(searchParams.get("limit") ?? 15);
+    const limit =
+      searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
     const filter = searchParams.get("filter");
+    const tags = postTagFilter(filter);
     const author = filter?.match(/^authors\.id:([a-f0-9]{24})$/)?.[1];
     const slug = filter?.match(/^slug:([\p{L}\p{N}_-]+)$/u)?.[1];
     if (
@@ -192,7 +191,12 @@ export async function adminPosts(request: Request, env: StaffEnv) {
       page < 1 ||
       limit < 1 ||
       limit > 100 ||
-      (filter && !author && !slug && filter !== "status:draft" && filter !== "status:published")
+      (filter &&
+        !author &&
+        !slug &&
+        !tags &&
+        filter !== "status:draft" &&
+        filter !== "status:published")
     )
       return failure(400, "BadRequestError", "Invalid post query.");
     const { rows, total } = await repo.listAdmin(
@@ -202,6 +206,7 @@ export async function adminPosts(request: Request, env: StaffEnv) {
       author,
       formats,
       slug,
+      tags,
     );
     return respond(200, {
       [resource]: rows.map((row) => serialize(row, origin, writers, formats)),
@@ -277,6 +282,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   const fields = {
     title,
     authorId,
+    // Post.permissible excludes this relation from Contributor writes.
+    tags: staff.role === "Contributor" ? undefined : input.tags,
     slug,
     lexical,
     html,
@@ -301,11 +308,14 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     const response = respond(existing ? 200 : 201, {
       [resource]: [serialize(saved, origin, writers, formats)],
     });
-    if (!existing && type === "page")
-      response.headers.set("Location", origin + "/ghost/api/admin/pages/" + saved.id + "/");
+    if (!existing)
+      response.headers.set(
+        "Location",
+        origin + "/ghost/api/admin/" + resource + "/" + saved.id + "/",
+      );
     if (saved.status === "published" || existing?.status === "published")
       response.headers.set("X-Cache-Invalidate", "/*");
-    else if (existing && type === "page") {
+    else if (existing) {
       const path = "/p/" + saved.uuid + "/";
       response.headers.set(
         "X-Cache-Invalidate",
@@ -317,6 +327,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     }
     return response;
   } catch (error) {
+    if (error instanceof TagInputError)
+      return failure(422, "ValidationError", "Invalid tag assignment.");
     const cause = error instanceof Error ? String(error.cause) : "";
     if (cause.includes("post_size"))
       return failure(422, "ValidationError", "This post exceeds the current storage limit.");

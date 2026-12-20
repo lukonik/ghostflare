@@ -140,6 +140,20 @@ function DeniedEditor({ type }: { type: EditorialType }) {
   );
 }
 
+// Ghost remembers a deliberate toggle across posts and pages on desktop.
+// On narrow screens the panel covers the editor, so start with it closed.
+const settingsKey = "ghost-editor-settings-open";
+function initialSettings() {
+  try {
+    return (
+      window.matchMedia("(min-width: 1024px)").matches &&
+      localStorage.getItem(settingsKey) === "open"
+    );
+  } catch {
+    return false;
+  }
+}
+
 function PostEditor({
   type,
   initial,
@@ -161,7 +175,16 @@ function PostEditor({
   );
   const [publishOpen, setPublishOpen] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(initialSettings);
+  const toggleSettings = useCallback((open: boolean) => {
+    setSettingsOpen(open);
+    try {
+      if (window.matchMedia("(min-width: 1024px)").matches)
+        localStorage.setItem(settingsKey, open ? "open" : "closed");
+    } catch {
+      // Storage can be disabled independently of the current panel.
+    }
+  }, []);
   const [reverted, setReverted] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [openingPreview, setOpeningPreview] = useState(false);
@@ -209,9 +232,9 @@ function PostEditor({
   const focusTitle = useCallback(() => titleInput.current?.focus(), []);
   const failEditor = useCallback(() => setFailed(true), []);
   const closeSettings = useCallback(() => {
-    setSettingsOpen(false);
+    toggleSettings(false);
     settingsButton.current?.focus();
-  }, []);
+  }, [toggleSettings]);
 
   function save() {
     if (ready && !failed && canEdit) void editor.flush().catch(() => {});
@@ -253,16 +276,8 @@ function PostEditor({
           void editorRef.current.flush().catch(() => {});
         }
       }
-      if (
-        isPage &&
-        !event.shiftKey &&
-        ready &&
-        !failed &&
-        canEdit &&
-        !publishOpen &&
-        !unpublishOpen
-      ) {
-        if (key === "p" && !published) {
+      if (!event.shiftKey && ready && !failed && canEdit && !publishOpen && !unpublishOpen) {
+        if (isPage && key === "p" && !published) {
           event.preventDefault();
           if (!event.repeat && !openingPreview && !editorRef.current.uploading) {
             if (preview === null) void openPreview();
@@ -271,7 +286,7 @@ function PostEditor({
         }
         if (key === "." && preview === null) {
           event.preventDefault();
-          if (!event.repeat) setSettingsOpen((open) => !open);
+          if (!event.repeat) toggleSettings(!settingsOpen);
         }
       }
       if (
@@ -302,6 +317,8 @@ function PostEditor({
     preview,
     openingPreview,
     openPreview,
+    settingsOpen,
+    toggleSettings,
   ]);
 
   useEffect(() => {
@@ -316,7 +333,10 @@ function PostEditor({
       : editor.saveError?.message;
 
   return (
-    <main className="min-h-screen bg-white" data-testid="post-editor">
+    <main
+      className={`min-h-screen bg-white ${settingsOpen ? "lg:pr-88" : ""}`}
+      data-testid="post-editor"
+    >
       <Dialog
         open={preview !== null}
         onOpenChange={(open) => {
@@ -463,11 +483,11 @@ function PostEditor({
               ref={settingsButton}
               type="button"
               aria-label={isPage ? "Settings" : "Post settings"}
-              aria-expanded={settingsOpen}
+              aria-expanded={settingsOpen && ready && !failed && canEdit}
               aria-controls="post-settings"
               data-testid="settings-menu-toggle"
               disabled={!ready || failed || !canEdit}
-              onClick={() => setSettingsOpen((open) => !open)}
+              onClick={() => toggleSettings(!settingsOpen)}
               className="rounded-md p-2.5 text-gray-600 hover:bg-gray-100 disabled:opacity-50"
             >
               {isPage ? <PanelRight size={18} aria-hidden /> : <Settings size={18} aria-hidden />}
@@ -629,18 +649,27 @@ function PostEditor({
           </div>
         </DialogContent>
       </Dialog>
-      {settingsOpen && !unpublishOpen && !publishOpen && preview === null && (
-        <PostSettings
-          type={type}
-          close={closeSettings}
-          visibility={editor.visibility}
-          onVisibility={editor.editVisibility}
-          disabled={editor.uploading || editor.saving}
-          canManageAccess={access.canManagePostAccess && canEdit}
-          showTitle={editor.showTitle}
-          onShowTitle={editor.editShowTitle}
-        />
-      )}
+      {settingsOpen &&
+        ready &&
+        !failed &&
+        canEdit &&
+        !unpublishOpen &&
+        !publishOpen &&
+        preview === null && (
+          <PostSettings
+            type={type}
+            close={closeSettings}
+            visibility={editor.visibility}
+            onVisibility={editor.editVisibility}
+            tags={editor.tags}
+            onTags={canEdit && !access.contributor ? editor.editTags : undefined}
+            tagsDisabled={editor.uploading}
+            disabled={editor.uploading || editor.saving}
+            canManageAccess={access.canManagePostAccess && canEdit}
+            showTitle={editor.showTitle}
+            onShowTitle={editor.editShowTitle}
+          />
+        )}
       <PublishDialog
         type={type}
         open={canPublish && publishOpen}

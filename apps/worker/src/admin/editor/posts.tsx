@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
-import { ChevronRight, FileText, Image, Pen, Plus } from "lucide-react";
+import { ChevronRight, FileText, Image, Pen, Plus, Tag, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getAdmin } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
+import { readTag, tagsKey } from "../tags/api";
 import { editorUrl, editorialResources, type EditorialType, type Post } from "./content";
 import { PublishedDialog, publicationKey } from "./publish";
 
@@ -45,10 +46,12 @@ export function Posts({
   staff,
   type,
   navigationToggle,
+  tag,
 }: {
   staff: StaffUser;
   type: EditorialType;
   navigationToggle?: ReactNode;
+  tag?: string | null;
 }) {
   const { plural, title } = editorialResources[type];
   const isPage = type === "page";
@@ -60,10 +63,17 @@ export function Posts({
   );
   const [page, setPage] = useState(1);
   const access = staffAccess(staff);
+  const { data: selectedTag } = useQuery({
+    queryKey: [...tagsKey, "detail", tag],
+    queryFn: () => readTag(tag!),
+    enabled: !!tag && !access.ownPostsOnly,
+    retry: false,
+  });
   const filters = new URLSearchParams({ limit: "30", page: String(page), include: "authors" });
   // Pages default to full Lexical documents. The list only needs metadata.
   if (isPage) filters.set("formats", "mobiledoc");
   if (access.ownPostsOnly) filters.set("filter", "authors.id:" + staff.id);
+  else if (tag) filters.set("filter", "tag:" + tag);
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ["admin", plural, staff.id, filters.toString()],
     queryFn: () => getAdmin<EditorialList>(plural + "/?" + filters),
@@ -111,6 +121,24 @@ export function Posts({
           )}
         </a>
       </header>
+      {tag && !access.ownPostsOnly && (
+        <div className="mb-4 flex rounded-lg bg-gray-50 p-2 text-[13px]">
+          <div className="flex min-w-0 items-center divide-x divide-gray-200 rounded-md border border-gray-200 bg-white">
+            <span className="flex items-center gap-1.5 px-2">
+              <Tag size={15} aria-hidden /> Tag
+            </span>
+            <span className="px-2.5 text-gray-500">is</span>
+            <span className="truncate px-2.5">{selectedTag?.name ?? tag}</span>
+            <a
+              href="#/posts"
+              aria-label={`Clear tag filter ${selectedTag?.name ?? tag}`}
+              className="p-1.5 text-gray-500 hover:bg-gray-100"
+            >
+              <X size={14} aria-hidden />
+            </a>
+          </div>
+        </div>
+      )}
       <div data-testid={isPage ? "posts-list" : "post-list"} className="border-t border-black/10">
         {isPending && (
           <p role="status" className="py-6 text-sm text-gray-500">

@@ -2,7 +2,9 @@ import { Button } from "@ui-sdk/react/button";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { X } from "lucide-react";
 import { useEffect } from "react";
+import type { SelectedTag } from "../tags/api";
 import { editorialResources, type EditorialType, type PostVisibility } from "./content";
+import { TagPicker } from "./tag-picker";
 
 export function PostSettings({
   type,
@@ -11,6 +13,9 @@ export function PostSettings({
   disabled,
   visibility,
   onVisibility,
+  tags,
+  onTags,
+  tagsDisabled,
   showTitle,
   onShowTitle,
 }: {
@@ -20,6 +25,9 @@ export function PostSettings({
   disabled: boolean;
   visibility: PostVisibility;
   onVisibility: (visibility: PostVisibility) => void;
+  tags: readonly SelectedTag[];
+  onTags?: (tags: readonly SelectedTag[]) => void;
+  tagsDisabled: boolean;
   showTitle: boolean;
   onShowTitle: (showTitle: boolean) => void;
 }) {
@@ -38,10 +46,10 @@ export function PostSettings({
       id="post-settings"
       data-testid="post-settings-sidebar"
       aria-labelledby="post-settings-heading"
-      className="fixed inset-y-0 top-16 right-0 z-20 flex w-[min(100vw,22rem)] flex-col gap-7 overflow-y-auto border-l border-black/10 bg-white p-6 shadow-lg"
+      className="fixed inset-y-0 top-16 right-0 z-20 flex w-[min(100vw,22rem)] flex-col gap-7 overflow-y-auto border-l border-black/10 bg-white p-5 shadow-lg lg:inset-y-2 lg:right-2 lg:w-[21.375rem] lg:rounded-xl lg:border lg:border-black/5 lg:bg-[#fafafa] lg:shadow-none"
     >
       <header className="flex items-center justify-between">
-        <h2 id="post-settings-heading" className="text-lg font-semibold">
+        <h2 id="post-settings-heading" className="text-[15px] font-semibold">
           {singular} settings
         </h2>
         <Button
@@ -53,6 +61,7 @@ export function PostSettings({
           <X size={18} aria-hidden />
         </Button>
       </header>
+      {onTags && <TagPicker selected={tags} onChange={onTags} disabled={tagsDisabled} />}
       {canManageAccess && (
         <div>
           <label htmlFor="post-access" className="mb-2 block text-sm font-semibold">

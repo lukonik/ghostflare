@@ -120,6 +120,28 @@ Both changed runs should fail at `RSS feed leaks the standalone page title`. The
 - [Page API](test/pages-api.test.ts) checks a shared slug collision, draft-first Admin order, public title order, slug filtering, stale saves, preview editing, member access, theme selection and withdrawal. Use the same Ghost Content API client with each site's key. [Editorial permissions](test/editorial-permissions.test.ts) checks Contributor and Author refusals, assigned draft edits and Editor creation.
 - [HTML and cache](test/pages-source.test.ts) follows the plain paragraph case from `ghost/test/e2e-api/admin/pages.test.js`. Open it in Koenig and turn off **Show title and feature image**. Read the page, browse, slug and ID twice at each step through restriction and withdrawal. A second local Worker shares D1 with the writer. Each successful pair should show a miss then a hit. The Worker also rejects unsupported source markup without changing the draft. See [G03](../../migration/gaps.md#g03) and [G06](../../migration/gaps.md#g06) for limits.
 
+## Compare post tags
+
+Leave ports 2372, 2373 and 2385–2387 free. Start with both target variables unset. Each run uses disposable data. The Worker runs all [D1 migrations](../database/README.md#tags-and-archives).
+
+```powershell
+pnpm parity tags-api.test.ts tags.test.ts --mode changed
+pnpm parity tags editorial-permissions restricted --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity tags-api.test.ts tags.test.ts --mode changed
+  pnpm parity tags editorial-permissions restricted --reporter=verbose
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+Both changed runs must fail twice. One comparison promotes a public tag behind an internal first tag. The other changes the article link in the browser to point to an internal archive. Require both normal runs to pass.
+
+- [Post settings and Source](test/tags.test.ts) creates a public tag with a description. Add it, a second public tag and an internal tag to a draft. Reopen the draft, publish, follow the first link, remove that tag and check the new link and counts. The old archive should return 404. Compare the article and archive at 1280 × 800 and 390 × 844.
+- [Tag management](test/tags-management.test.ts) renames a tag with Ctrl+S. Follow its archive and the post count link. Assign a second post outside the screen, check the updated warning and confirm deletion. Ghost needs a reload for that count. The Worker refreshes on entry. Compare the 11 pairs from both browser tests under ignored `packages/parity/test-results/tags/`. External assets are blocked and Ghost Admin receives an empty font stylesheet.
+- [API and cache](test/tags-api.test.ts) checks IDs, slugs, order, primary tags, omitted and empty assignments, stale writes, tag counts, RSS and filtered queries including the unchanged Ghost client. Internal tags appear in keyed results and CSS classes. They have no public archive. Repeat reads on a second Worker before changing the tag, assignments and publication state.
+- [Editorial permissions](test/editorial-permissions.test.ts) changes roles on the same session. [Restricted reads](test/restricted.test.ts) alternates a member and an anonymous reader on the tag archive as well as the article and listing. Check the keyed API separately.
+
 ## Compare drafts, members and theme activation
 
 Run the same command on Ghost first, then with `PARITY_WORKER=1` after a fresh build. Leave ports 2372–2375 free. No supplied target is used for these checks.

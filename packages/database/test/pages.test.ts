@@ -34,6 +34,7 @@ beforeEach(async () => {
     .run();
   await db.prepare("INSERT INTO post_emails VALUES ('1', 'daily', 'pending')").run();
   await migrate(db, "0008_pages.sql");
+  await migrate(db, "0009_tags.sql");
   posts = createPostRepository(db);
   pages = createPostRepository(db, "page");
 });
@@ -48,6 +49,8 @@ test("upgraded posts and new pages share slugs but cannot read or change one ano
   expect(post).toMatchObject({
     type: "post",
     showTitleAndFeatureImage: true,
+    tags: [],
+    primaryTag: null,
     lexical: draft.lexical,
   });
   const page = await pages.create(draft);

@@ -1,5 +1,6 @@
 import font from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import { Liquid } from "liquidjs";
+import type { Tag } from "@ghostflare/database";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
 import layout from "./default.liquid?raw";
 import listing from "./index.liquid?raw";
@@ -20,6 +21,8 @@ export interface SourcePost {
   featureImage?: string | null;
   showTitleAndFeatureImage?: boolean;
   publishedAt: string | null;
+  tags: Tag[];
+  primaryTag: Tag | null;
   updatedAt: string;
 }
 
@@ -29,6 +32,7 @@ interface SourceOptions {
   site: PublicationSettings;
   key: string;
   post?: SourcePost;
+  tag?: Tag;
   posts: SourcePost[];
   page?: number;
   pages?: number;
@@ -47,22 +51,23 @@ export function matchesSource(files: SourceFiles) {
   );
 }
 
-// Upgrade the two reviewed four-file versions in memory. A supplied
-// page template must always match the current five-file package.
+// Upgrade only whole reviewed packages in memory. Hash in a fixed order
+// including page when present, so mixed or modified uploads stay rejected.
 export async function installedSource(files: SourceFiles) {
   if (matchesSource(files)) return files;
-  if (
-    Object.hasOwn(files, "page") ||
-    typeof files.default !== "string" ||
-    !matchesSource({ ...files, default: layout, page: standalone })
-  )
-    return null;
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(files.default));
+  const parts = [files.default, files.index, files.post];
+  if (Object.hasOwn(files, "page")) parts.push(files.page);
+  parts.push(files.signup);
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(JSON.stringify(parts)),
+  );
   const hex = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join(
     "",
   );
-  return hex === "1ac3502191df3fd49ab662bbb8ddad39f6210743db25b6f2437336c2c3efb829" ||
-    hex === "8025693e07f1d7731b8be90f5c249fe90a8f5026fe6a6d8bdc25349235439ca7"
+  return hex === "fe27fbaf0f8fc3e732d70d50b3e77ec84b37ed94b094dbb504e959f07eca3315" || // e3da19c
+    hex === "077fe0d5526ae2d278bf4de02667fa7c817293091e9ee44ed0b222cf5c24fca6" || // 9876b03
+    hex === "131d8fa66b0273a3952ab4e76abad085c5dbf4c59dab8a4415e996b0f9351dd9" // 9dfdc7d
     ? sourceFiles
     : null;
 }
@@ -103,13 +108,18 @@ export function paragraphText(html: string) {
     .replace(/\s+/g, " ");
 }
 
-function present(post: SourcePost) {
+const tagPath = (tag: Tag) => "/tag/" + encodeURIComponent(tag.slug) + "/";
+function present(post: SourcePost, origin: string) {
   const published = new Date(post.publishedAt ?? post.updatedAt);
   const text = paragraphText(post.html);
   const slug = post.authorSlug ?? post.author.split(/\s+/)[0].toLowerCase();
   return {
     title: post.title,
     slug: post.slug,
+    tagClasses: post.tags.map((tag) => " tag-" + tag.slug).join(""),
+    primaryTag: post.primaryTag
+      ? { name: post.primaryTag.name, url: origin + tagPath(post.primaryTag) }
+      : null,
     showTitle: post.showTitleAndFeatureImage !== false,
     html: post.html,
     restricted: post.visibility !== "public",
@@ -163,8 +173,10 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const { engine, shell } = files ? compile(files) : bundled;
   const { origin, site, key, member = false, page = 1, pages = 1 } = options;
   const { title, description } = site;
-  const post = options.view !== "index" && options.post ? present(options.post) : null;
-  const pagePath = (n: number) => (n === 1 ? "/" : "/page/" + n + "/");
+  const { tag } = options;
+  const post = options.view !== "index" && options.post ? present(options.post, origin) : null;
+  const root = tag ? tagPath(tag) : "/";
+  const pagePath = (n: number) => root + (n === 1 ? "" : "page/" + n + "/");
   const path = post?.url ?? pagePath(page);
   return engine.renderSync(shell, {
     theme: options.theme,
@@ -176,15 +188,18 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     title,
     key,
     post,
+    tag,
     member,
     description,
-    metaDescription: description.trim(),
+    metaDescription: tag ? (tag.description?.trim() ?? "") : description.trim(),
     navigation: menu(site.navigation, origin, path),
     secondaryNavigation: menu(site.secondary_navigation, origin, path),
-    documentTitle: post?.title ?? title + (page === 1 ? "" : " (Page " + page + ")"),
+    documentTitle:
+      post?.title ??
+      (tag ? tag.name + " - " : "") + title + (page === 1 ? "" : " (Page " + page + ")"),
     canonical: origin + path,
     next: !post && page < pages ? pagePath(page + 1) : null,
     previous: !post && page > 1 ? pagePath(page - 1) : null,
-    posts: options.posts.map(present),
+    posts: options.posts.map((item) => present(item, origin)),
   });
 }

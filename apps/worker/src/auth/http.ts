@@ -113,14 +113,15 @@ export function authorizationError(request: Request) {
 
 const anonymousLimit = 100 * 1024;
 
-export function staffPage(request: Request) {
-  const params = new URL(request.url).searchParams;
+export function staffPage(request: Request | URL) {
+  const params = request instanceof URL ? request.searchParams : new URL(request.url).searchParams;
   const positive = (value: string | null, fallback: number) =>
     Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : fallback;
   const page = positive(params.get("page"), 1);
   const limit =
     params.get("limit") === "all" ? 100 : Math.min(100, positive(params.get("limit"), 15));
   return {
+    page,
     limit,
     offset: (page - 1) * limit,
     meta(total: number) {

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { tagKey, tagsKey, type SelectedTag } from "../tags/api";
 import {
   editorialResources,
   editorUrl,
@@ -13,12 +14,21 @@ import {
 export type PendingImage = { src?: string; done: () => void };
 
 const autosaveDelay = 3000;
+const noTags: readonly SelectedTag[] = [];
+
+function sameTags(before = noTags, after = noTags) {
+  return (
+    before.length === after.length &&
+    before.every((tag, index) => tagKey(tag) === tagKey(after[index]))
+  );
+}
 
 function sameCanvas(before: Canvas, after: Canvas) {
   return (
     before.title === after.title &&
     before.lexical === after.lexical &&
     before.visibility === after.visibility &&
+    sameTags(before.tags, after.tags) &&
     before.show_title_and_feature_image === after.show_title_and_feature_image
   );
 }
@@ -33,11 +43,13 @@ export function usePostEditor(
   const savedPost = useRef(initial);
   const [post, setPost] = useState(initial);
   const [visibility, setVisibility] = useState(initial?.visibility ?? "public");
+  const [tags, setTags] = useState(initial?.tags ?? noTags);
   const [showTitle, setShowTitle] = useState(initial?.show_title_and_feature_image ?? true);
   const savedCanvas = useRef<Canvas>({
     title,
     lexical: initial?.lexical ?? null,
     visibility,
+    tags,
     show_title_and_feature_image: type === "page" ? showTitle : undefined,
   });
   const liveCanvas = useRef<Canvas>(savedCanvas.current);
@@ -106,6 +118,12 @@ export function usePostEditor(
     if (savedPost.current) void flushSettings().catch(() => {});
   }
 
+  function editTags(value: readonly SelectedTag[]) {
+    setTags(value);
+    stage({ ...liveCanvas.current, tags: value });
+    if (savedPost.current) void flushSettings().catch(() => {});
+  }
+
   function stageBody(lexical: string, sources: Set<string>) {
     stage({ ...liveCanvas.current, lexical });
     // The upload promise resolves before Koenig updates the node. Only release
@@ -144,23 +162,32 @@ export function usePostEditor(
       await pending.current;
       return flushSettings();
     }
-    const { visibility, show_title_and_feature_image } = liveCanvas.current;
+    const { visibility, show_title_and_feature_image, tags } = liveCanvas.current;
     const baseline = savedCanvas.current;
     const settings = {
       visibility: visibility !== baseline.visibility ? visibility : undefined,
+      tags: sameTags(tags, baseline.tags) ? undefined : tags,
       show_title_and_feature_image:
         show_title_and_feature_image !== baseline.show_title_and_feature_image
           ? show_title_and_feature_image
           : undefined,
     };
-    if (settings.visibility === undefined && settings.show_title_and_feature_image === undefined)
+    if (
+      settings.visibility === undefined &&
+      settings.show_title_and_feature_image === undefined &&
+      settings.tags === undefined
+    )
       return savedPost.current;
     // Published canvas edits wait for Update while the settings save separately.
     savingSettings.current = true;
     pending.current = save
       .mutateAsync(settings)
       .then((post) => {
-        acknowledge(post, { ...baseline, visibility, show_title_and_feature_image });
+        acknowledge(
+          post,
+          { ...baseline, visibility, show_title_and_feature_image, tags },
+          settings.tags,
+        );
         return post;
       })
       .finally(() => {
@@ -173,8 +200,10 @@ export function usePostEditor(
   async function saveChanges() {
     while (!images.current.size && !sameCanvas(liveCanvas.current, savedCanvas.current)) {
       const snapshot = liveCanvas.current;
+      const tags = sameTags(snapshot.tags, savedCanvas.current.tags) ? undefined : snapshot.tags;
       const post = await save.mutateAsync({
         ...snapshot,
+        tags,
         lexical:
           type === "page" && savedPost.current && snapshot.lexical === savedCanvas.current.lexical
             ? undefined
@@ -189,18 +218,32 @@ export function usePostEditor(
       if (!savedPost.current && location.hash.replace(/\/$/, "") === editorUrl(type).slice(0, -1)) {
         history.replaceState(history.state, "", editorUrl(type, post.id));
       }
-      acknowledge(post, snapshot);
+      acknowledge(post, snapshot, tags);
       if (post.status === "published") break;
     }
     return savedPost.current;
   }
 
-  function acknowledge(post: Post, canvas: Canvas) {
+  function acknowledge(post: Post, canvas: Canvas, submittedTags?: readonly SelectedTag[]) {
+    const returnedTags = post.tags ?? canvas.tags;
+    const liveTags = liveCanvas.current.tags;
+    if (sameTags(liveTags, canvas.tags)) {
+      liveCanvas.current = { ...liveCanvas.current, tags: returnedTags };
+      setTags(returnedTags ?? noTags);
+    } else if (submittedTags && returnedTags?.length === submittedTags.length) {
+      // A save can give an inline tag an ID while the live selection changes.
+      // Reconcile the surviving entries without replacing its newer order.
+      const saved = new Map(submittedTags.map((tag, index) => [tagKey(tag), returnedTags[index]]));
+      const current = liveTags?.map((tag) => saved.get(tagKey(tag)) ?? tag);
+      liveCanvas.current = { ...liveCanvas.current, tags: current };
+      setTags(current ?? noTags);
+    }
     savedPost.current = post;
     setPost(post);
-    savedCanvas.current = canvas;
-    setDirty(!sameCanvas(liveCanvas.current, canvas));
+    savedCanvas.current = { ...canvas, tags: returnedTags };
+    setDirty(!sameCanvas(liveCanvas.current, savedCanvas.current));
     void queryClient.invalidateQueries({ queryKey: ["admin", editorialResources[type].plural] });
+    if (submittedTags) void queryClient.invalidateQueries({ queryKey: tagsKey });
   }
 
   function transitionTo(status: Post["status"]) {
@@ -218,11 +261,13 @@ export function usePostEditor(
           // Koenig can normalize an imported document when opening it. An
           // untouched field must survive withdrawal byte-for-byte.
           const baseline = savedCanvas.current;
+          const tags = sameTags(canvas.tags, baseline.tags) ? undefined : canvas.tags;
           const result = await changeStatus.mutateAsync({
             canvas: {
               title: canvas.title !== baseline.title ? canvas.title : undefined,
               lexical: canvas.lexical !== baseline.lexical ? canvas.lexical : undefined,
               visibility: canvas.visibility !== baseline.visibility ? canvas.visibility : undefined,
+              tags,
               show_title_and_feature_image:
                 canvas.show_title_and_feature_image !== baseline.show_title_and_feature_image
                   ? canvas.show_title_and_feature_image
@@ -232,7 +277,7 @@ export function usePostEditor(
             status,
           });
           save.reset();
-          acknowledge(result, canvas);
+          acknowledge(result, canvas, tags);
           return result;
         })
         .finally(() => {
@@ -249,7 +294,7 @@ export function usePostEditor(
       if (images.current.size) return beforeNavigation();
       return post;
     }
-    await (transition.current ?? pending.current);
+    while (transition.current || pending.current) await (transition.current ?? pending.current);
     if (!sameCanvas(liveCanvas.current, savedCanvas.current)) {
       throw new Error(`This ${type} has unsaved changes.`);
     }
@@ -274,6 +319,7 @@ export function usePostEditor(
     uploading,
     dirty,
     editShowTitle,
+    editTags,
     editVisibility,
     initializeBody,
     flush,
@@ -285,6 +331,7 @@ export function usePostEditor(
     showTitle,
     stageTitle,
     stageBody,
+    tags,
     visibility,
   };
 }

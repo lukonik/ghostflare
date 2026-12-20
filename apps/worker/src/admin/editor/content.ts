@@ -1,5 +1,6 @@
 import { adminRequest, getAdmin } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
+import type { SelectedTag } from "../tags/api";
 
 export type EditorialType = "post" | "page";
 export type PostVisibility = "public" | "members";
@@ -13,6 +14,7 @@ export interface Canvas {
   title: string;
   lexical: string | null;
   visibility: PostVisibility;
+  tags?: readonly SelectedTag[];
   show_title_and_feature_image?: boolean;
 }
 
@@ -36,7 +38,7 @@ export const editorUrl = (type: EditorialType, id?: string) =>
 export async function loadPost(type: EditorialType, id: string) {
   const resource = editorialResources[type];
   const data = await getAdmin<Record<typeof resource.plural, Post[]>>(
-    endpoint(type, id) + "?formats=lexical&include=authors",
+    endpoint(type, id) + "?formats=lexical&include=authors,tags",
   );
   const post = data[resource.plural]?.[0];
   if (!post) throw new Error(`${resource.singular} not found.`);
@@ -57,6 +59,7 @@ export async function writePost(
         title: canvas.title === undefined ? undefined : canvas.title || "(Untitled)",
         lexical: canvas.lexical,
         visibility: canvas.visibility,
+        tags: canvas.tags?.map((tag) => (tag.id ? { id: tag.id } : { name: tag.name })),
         show_title_and_feature_image:
           type === "page" ? canvas.show_title_and_feature_image : undefined,
         status,
@@ -67,7 +70,7 @@ export async function writePost(
   };
   const data: Record<typeof plural, Post[]> = JSON.parse(
     await adminRequest(
-      endpoint(type, previous?.id) + "?formats=lexical&include=authors",
+      endpoint(type, previous?.id) + "?formats=lexical&include=authors,tags",
       previous ? "PUT" : "POST",
       body,
     ),

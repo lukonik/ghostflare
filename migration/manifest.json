@@ -667,6 +667,46 @@
             "target": "apps/worker/src/admin/editor/post-settings.tsx changes the page flag independently of pending edits to published text. Feature image selection remains open.",
             "gaps": ["G03", "G05"],
             "issues": [20]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/tags-section.tsx",
+            "operation": "Save the selected tags separately from pending text",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/post-settings.tsx and use-draft.ts reconcile ordered edits with IDs returned by the server. Contributor submissions cannot change assignments.",
+            "gaps": ["G02", "G03"],
+            "issues": [21]
+          },
+          {
+            "path": "clients/admin/src/shared/tags/tag-picker.tsx",
+            "operation": "Find existing tags, add names inline, reorder and remove",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/tag-picker.tsx supports public and internal tags, keyboard selection and pointer reordering.",
+            "gaps": ["G03"],
+            "issues": [21]
+          },
+          {
+            "path": "clients/admin/src/editor/settings-open.ts",
+            "operation": "Restore the settings panel on desktop",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/index.tsx restores the preference after editor initialization.",
+            "gaps": ["G03"],
+            "issues": [21]
+          },
+          {
+            "path": "clients/admin/src/tags/components/tags-list.tsx",
+            "operation": "Browse public and internal tags and follow the post count",
+            "classification": "port",
+            "target": "apps/worker/src/admin/tags/index.tsx and editor/posts.tsx show separate lists and link each count to a filtered view.",
+            "gaps": ["G02", "G05"],
+            "issues": [21]
+          },
+          {
+            "path": "clients/admin/src/tags/detail/tag-detail.tsx",
+            "operation": "Create, rename and delete shared tags",
+            "classification": "port",
+            "target": "apps/worker/src/admin/tags/tag-detail.tsx edits name, slug and description, opens the public archive and confirms deletion with the post count. Color, cover, metadata and code injection remain open.",
+            "gaps": ["G02", "G05"],
+            "issues": [21]
           }
         ],
         "status": "in-progress",
@@ -678,7 +718,8 @@
           "Phase 6 #17 · migration/sessions/phase-6.md · Owner publication, theme activation, withdrawal and further edits passed on both targets. The expired Worker session retained the unsaved title after a refused write.",
           "#18 · migration/sessions/phase-7.md · packages/parity/test/staff-invites.test.ts compares invitation, signup, Contributor save and refused publication, owner promotion, publication and unchanged free member access. Both targets caught the changed denial.",
           "#19 · migration/sessions/phase-7.md · packages/parity/test/settings.test.ts saved the title, description and both menus, reordered links by keyboard and checked reopened controls and Source at two widths. Reversing the returned secondary order failed on both targets.",
-          "#20 · migration/sessions/phase-7.md · packages/parity/test/pages.test.ts edited image alt text after reopening, previewed, published, withdrew and reopened the same page. pages-source.test.ts changed the title switch in Chrome. Both targets caught a simulated RSS leak."
+          "#20 · migration/sessions/phase-7.md · packages/parity/test/pages.test.ts edited image alt text after reopening, previewed, published, withdrew and reopened the same page. pages-source.test.ts changed the title switch in Chrome. Both targets caught a simulated RSS leak.",
+          "#21 · migration/sessions/phase-7.md · packages/parity/test/tags.test.ts and tags-management.test.ts checked creation, draft reopening, publication, keyboard removal, filtered posts, rename and deletion in both Admin interfaces. Both caught a simulated internal archive link."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -688,7 +729,8 @@
           "#17 · Review found automatic refresh could discard edits. Focus and reconnect regression covered in packages/parity/test/draft.test.ts. Full recovery remains G02.",
           "#18 · Independent code review and five paired desktop captures. Corrected dialog positioning, signup spacing, incomplete directory pages, duplicate invitation checks and stale resend. Rechecked enabled Author publication and Contributor Save. Settings, profile and editor layout differences remain under #30.",
           "#19 · Six paired captures and independent review. Fixed scheme-like relative paths, the free signup fragment, an empty shortcut save and the session refresh that could discard pending edits. Worker regression covers the refused save after logout. The broader settings shell remains under #30.",
-          "#20 · Seven paired screenshots and independent code review. Corrected mobile navigation, byline and time, editor action placement, word count and confirmation position. List filters, feature-image controls and sharing still differ under #30. The Pages list skips full Lexical bodies."
+          "#20 · Seven paired screenshots and independent code review. Corrected mobile navigation, byline and time, editor action placement, word count and confirmation position. List filters, feature-image controls and sharing still differ under #30. The Pages list skips full Lexical bodies.",
+          "#21 · Independent code review and 11 paired screenshots. Corrected saved panel state, stale counts, list tabs, filter label and deletion warning. Ghost needed a reload after an external assignment. The Worker refreshes on entry. Broader Admin controls remain under #30."
         ]
       }
     },
@@ -1548,6 +1590,54 @@
             "target": "apps/worker/src/posts/rss.ts reads only the first 15 anonymous post results. Metadata, description truncation and other feed variants remain open.",
             "gaps": ["G05", "G06"],
             "issues": [20]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Order tag relationships and select the primary tag",
+            "classification": "port",
+            "target": "packages/database/src/tags.ts resolves assignments, maintains positions and filters by slug, ID and primary position. An internal first tag suppresses the primary label.",
+            "gaps": ["G03", "G06"],
+            "issues": [21]
+          },
+          {
+            "path": "ghost/core/server/models/tag.js",
+            "operation": "Replace relation locks and detach shared tags",
+            "classification": "replace",
+            "target": "packages/database/migrations/0009_tags.sql and src/tags.ts use conditional D1 batches, cascading deletes and transactional public revision changes. Existing IDs attach the saved tag. Inline renaming remains open under #41.",
+            "gaps": ["G03", "G06"],
+            "issues": [21]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/tags.js",
+            "operation": "Admin tag reads, permissions, mutations and counts",
+            "classification": "port",
+            "target": "apps/worker/src/posts/tags.ts and admin.ts validate staff operations, ordered assignments and filtered post queries.",
+            "gaps": ["G02", "G06"],
+            "issues": [21]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/tags-public.js",
+            "operation": "Keyed tag reads and counts",
+            "classification": "port",
+            "target": "apps/worker/src/posts/tags.ts and public.ts return used public and internal tags, filtered posts and optional counts. The total includes unused tags.",
+            "gaps": ["G06"],
+            "issues": [21]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/taxonomy-router.js",
+            "operation": "Link primary tags and serve public archives",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts and src/source render access-checked cards, the archive title and description and links in Liquid. Internal tags have no archive. Full pagination and related articles remain under #27 and #28.",
+            "gaps": ["G05", "G06"],
+            "issues": [21]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Filter tag feeds and emit public categories",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts serves the archive feed, includes only public category names and keeps the publication and self links distinct.",
+            "gaps": ["G05", "G06"],
+            "issues": [21]
           }
         ],
         "status": "in-progress",
@@ -1561,7 +1651,8 @@
           "Phase 6 #17 · migration/sessions/phase-6.md · Paired browser and HTTP checks passed for owner actions, R2 Source activation against Source 1.7.7, public and restricted reads, withdrawal and anonymous and free previews. The published UUID field differs under G06.",
           "#18 · migration/sessions/phase-7.md · packages/parity/test/editorial-permissions.test.ts compares six roles on disposable Ghost and workerd, including failed writes, direct reads, theme management and demotion. packages/database/test/staff.test.ts covers D1 acceptance, rollback and races. G02 records the Author visibility failure and integration-role difference.",
           "#19 · migration/sessions/phase-7.md · packages/parity/test/settings-api.test.ts compared six roles, same-email member and anonymous denials, mixed validation errors, public and Admin reads and cleared menus. Both targets caught a simulated successful Editor write. packages/database/test/publication.test.ts checked migration 0007 and the D1 write guard.",
-          "#20 · migration/sessions/phase-7.md · packages/parity/test/pages*.test.ts and editorial-permissions.test.ts checked separate APIs, slug collisions, stale saves, assigned drafts, title visibility, Liquid template choice, warm access changes, withdrawal and a control post in RSS. packages/database/test/pages.test.ts covers upgrades, filtering, rollback and type isolation."
+          "#20 · migration/sessions/phase-7.md · packages/parity/test/pages*.test.ts and editorial-permissions.test.ts checked separate APIs, slug collisions, stale saves, assigned drafts, title visibility, Liquid template choice, warm access changes, withdrawal and a control post in RSS. packages/database/test/pages.test.ts covers upgrades, filtering, rollback and type isolation.",
+          "#21 · migration/sessions/phase-7.md · packages/parity/test/tags-api.test.ts, restricted.test.ts and editorial-permissions.test.ts compared roles, ordered writes, keyed queries, RSS, access and warm reads across mutations. Both targets caught an incorrect primary tag. packages/database/test/tags.test.ts checked large documents, concurrency and rollback."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -1573,7 +1664,8 @@
           "#17 · Review found incomplete Source activation and preview audience handling. New checks cover reactivation, unchanged warm pages until activation, image gating and removal of the preview referrer. G05 and G06 remain open.",
           "#18 · Independent review found silent status changes and divergent byline slugs. Mixed suspension writes now fail with 422. Two writers sharing a first name kept distinct slugs in Admin, the article and the Content API. Expanded permissions remain open.",
           "#19 · Independent review verified the fixes including whitespace metadata. A second local Worker rendered the previous reviewed R2 layout with current menus and rejected a modified layout. G05 covers unverified settings and theme behavior.",
-          "#20 · Independent review found silent HTML loss, incomplete slug filtering and missing cross-Worker evidence. Checked conversion and rejection, filtered totals and a second reader after restriction and withdrawal. Two previous reviewed Source uploads rendered in memory. G03, G05 and G06 remain open."
+          "#20 · Independent review found silent HTML loss, incomplete slug filtering and missing cross-Worker evidence. Checked conversion and rejection, filtered totals and a second reader after restriction and withdrawal. Two previous reviewed Source uploads rendered in memory. G03, G05 and G06 remain open.",
+          "#21 · Independent review covered roles, ordering and caches. Fixed null slugs, missing deletes, slug lists and RSS links. Three prior Source uploads served the archive without an R2 rewrite. Modified templates returned 503. G05 and G06 remain open."
         ]
       }
     },
