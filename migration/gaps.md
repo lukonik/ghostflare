@@ -16,6 +16,8 @@ All G entries below are **open**. They identify missing evidence or design decis
 
 ### G01
 
+[Pilot #8](../packages/database/README.md) matched the 1,995,090-byte fixture and protected stale and failed writes. SQLite Ghost also reopened the 2,030,090-byte fixture. The D1 pilot refuses this size to keep a complete post under the [hosted row limit](https://developers.cloudflare.com/d1/platform/limits/). This remains a blocking difference for larger documents. Evaluate splitting the document into revision-bound chunks with atomic writes and a full HTTP round trip before accepting the final schema. Hosted contention and newsletter dispatch remain untested.
+
 **Post persistence** · #8, #14, #41. Which D1 operations preserve `editPost` under contention? Prove one winning edit and a rejected stale write. For newsletter publication, fail the email insert and require the post change to roll back. Record document sizes, filter combinations and pagination boundaries that round-trip before accepting the schema.
 
 ### G02

@@ -1302,12 +1302,14 @@
             "issues": []
           }
         ],
-        "status": "planned",
+        "status": "in-progress",
         "evidence": [
-          "#7 · migration/sessions/phase-4.md · packages/parity/test/publishing.test.ts verified Ghost staff and anonymous draft reads, publication and full and projected Content API responses. Reference only. Worker behavior is still planned."
+          "#7 · migration/sessions/phase-4.md · packages/parity/test/publishing.test.ts verified Ghost staff and anonymous draft reads, publication and full and projected Content API responses. Reference only. Worker behavior is still planned.",
+          "#8 Database setup and editPost persistence → packages/database/README.md, migration/sessions/phase-5.md. Ghost reopened both UTF-8 fixtures and refused a stale publish (409). Drizzle on local D1 passed 6 tests including rollback, concurrent retry, query boundaries and pagination. G01 tracks rejected oversized writes."
         ],
         "review": [
-          "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified."
+          "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
+          "#8 Independent review verified the stale timestamp guard and the pending email check on republication. Hosted D1 and full newsletter handling remain open."
         ]
       }
     },

@@ -1,0 +1,48 @@
+# D1 post pilot
+
+Run from the workspace root after installing dependencies.
+
+```sh
+pnpm --filter @ghostflare/database typecheck
+pnpm --filter @ghostflare/database test --reporter verbose
+```
+
+Each [Vitest case](test/posts.test.ts) starts a fresh Miniflare with a local workerd D1 binding, applies [0001_posts.sql](migrations/0001_posts.sql) in a batch and disposes the runtime. Vitest runs the [Drizzle repository](src/index.ts) in Node through the binding proxy. No publication, account, secrets, deployed Worker or reference checkout are required.
+
+## Contract and atomicity
+
+Pass one publication's `env.DB` to `createPostRepository`. The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById` returns the private document. `findPublicBySlug` and `listPublic` select only published, public rows and omit Lexical and the preview UUID. The listing returns metadata and the filtered total from the same database snapshot.
+
+`edit` matches the ID and exact ISO `updatedAt` in the write itself. Each success advances the timestamp by at least one millisecond. A null result means no row matched. The API must distinguish a missing post from a stale version (409, `UPDATE_COLLISION`). Publishing sets a missing publication time and records the supplied publisher on transition. Only the single-author pilot may default the publisher to the author.
+
+Web-only publication is one statement. For a newsletter, use **one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)** for the conditional draft update and pending email insert. Keep these statements adjacent. SQLite `changes()` checks that the immediately preceding update affected one row. A stale update then creates no email. An insert failure aborts the entire batch. The post ID uniquely identifies the pending email. Dispatch, events and cache invalidation belong after a successful, non-null result. Recovery after a lost response or interrupted dispatch still requires durable job handling. This package sends no mail.
+
+## Source and comparison scope
+
+The [pinned Ghost trace](../../migration/inventory/publish.md) observed an owner saving Harbor notes, publishing to the web without email, then reading the original Lexical as staff and rendered HTML as a visitor. The other expectations below come from source at [Ghost v6.85.0](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost). The upstream suites were inspected only.
+
+- **Replace** the connection in `core/server/data/db/configure-knex.ts` and the locked edit in `core/server/models/post.js` (`Post.edit`) with Drizzle and a conditional D1 write. See the stale save in `test/e2e-api/admin/posts.test.ts`.
+- **Replace** the transaction in `core/server/services/posts/posts-service.js` (`editPost`, including `createOrRetryEmail`) with the batch above. The rollback, retry and overlap expectations come from `test/integration/services/email-service/atomic-publish.test.ts`.
+- **Port** the publication timestamp, public status filter and published ordering from `core/server/models/post.js` (`publishedForPublic`, `orderDefaultRaw`). Compare the author filter and tied-date pagination tests in `test/e2e-api/content/posts.test.js`. The pilot filters by a single author ID. Ghost also supports multiple authors, tags and additional filter syntax.
+- Fixtures use the paragraph, extended text and image shapes in `test/utils/fixtures/email-service/golden-post.json`. HTML is a fixture input. Rendering, card editing, staff permissions, restricted reader access and HTTP responses require separate comparisons.
+
+## Local results for #8
+
+Run `pnpm parity storage.test.ts` with Docker and port 2370 free. The [reference test](../parity/test/storage.test.ts) submitted the same [UTF-8 fixtures](test/content.ts) to Ghost 6.85.0 on SQLite. Both sizes reopened with identical Lexical and rendered HTML. The first stale publish attempt returned 200 because all writes shared a second. Waiting across the timestamp boundary and checking that the revision advanced reproduced 409 `UPDATE_COLLISION` with the newer draft unchanged. The D1 repository advances even same-tick edits. Its email batch also skips an existing pending email when republishing after withdrawal.
+
+Node 26.15.0, Drizzle 0.45.4, Miniflare 5.20261216.0, workerd 1.20261216.1, compatibility date 2026-12-16 with `nodejs_compat`. Six tests passed on repeat. One verbose run took 3.24 s. Times below include runtime setup and teardown.
+
+| Case                                        | Observed result                                                                                                                                                        |   Time |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -----: |
+| Harbor notes                                | Draft hidden, image edit reopened, publisher and HTML retained, email absent, withdrawn slug hidden                                                                    | 431 ms |
+| 1,140 UTF-8 paragraphs                      | 1,097,910 bytes Lexical and 897,180 bytes HTML reopened exactly. An attempted 2,030,090-byte replacement rolled back. Original published intact.                       | 756 ms |
+| Two editors at the same instant             | One winner, one null result. Stale newsletter attempt created no email.                                                                                                | 357 ms |
+| Forced email insert failure                 | Test trigger aborted the write. Draft and timestamp unchanged, public lookup and email empty. Two simultaneous retries produced one pending email and one publication. | 413 ms |
+| Published + public + owner, tied timestamps | Six records, four public, three matching owner. Limit two returned IDs 3 and 2, then 1, then empty. Count stayed three and page one repeated exactly.                  | 496 ms |
+| Bound statements                            | 100 parameters and 100,000 SQL bytes accepted. One more of either failed.                                                                                              | 367 ms |
+
+The first large fixture had only 1,820,090 combined bytes and failed the test's 1.9 MB minimum. Increasing its paragraph count exercised the intended boundary.
+
+[Cloudflare's limits](https://developers.cloudflare.com/d1/platform/limits/) apply per statement. Raw local inserts accepted a 2,000,001-byte string despite the hosted 2,000,000-byte row limit. The migration checks all stored UTF-8 values against 1,999,900 bytes, reserving 100 bytes for record headers. Parameters keep body text out of SQL. A single edit or read uses one statement. Newsletter publication and filtered listing each use two statements in one binding call.
+
+[Gap G01](../../migration/gaps.md#g01) remains open beyond this pilot. Ghost's `core/server/data/schema/schema.ts` permits much larger documents. The single-row design rejects oversize writes without truncation. Larger imports need a storage design and a tested API error contract before schema acceptance. Hosted limits, real publication load, distributed retries and full newsletter behavior remain unverified.

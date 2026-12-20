@@ -1,0 +1,209 @@
+import { content } from "./content";
+import { readFile } from "node:fs/promises";
+import { Miniflare } from "miniflare";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { createPostRepository, type Draft } from "../src";
+
+let runtime: Miniflare;
+let binding: Awaited<ReturnType<Miniflare["getD1Database"]>>;
+let repository: ReturnType<typeof createPostRepository>;
+
+beforeEach(async () => {
+  runtime = new Miniflare({
+    workers: [
+      {
+        config: {
+          name: "post-test",
+          compatibilityDate: "2026-12-16",
+          compatibilityFlags: ["nodejs_compat"],
+          env: { DB: { type: "d1", id: "test" } },
+          manifest: {
+            mainModule: "index.mjs",
+            modules: { "index.mjs": { type: "esm", contents: "export default {}" } },
+          },
+        },
+      },
+    ],
+  });
+  binding = await runtime.getD1Database("DB");
+  const migration = await readFile(
+    new URL("../migrations/0001_posts.sql", import.meta.url),
+    "utf8",
+  );
+  await binding.batch(
+    migration
+      .split(";")
+      .filter((s) => s.trim())
+      .map((s) => binding.prepare(s)),
+  );
+  repository = createPostRepository(binding);
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await runtime.dispose();
+});
+
+const draft: Draft = {
+  id: "1",
+  authorId: "owner",
+  title: "Harbor notes",
+  slug: "harbor-notes",
+  ...content("The morning ferry leaves at seven."),
+};
+
+test("reopens and edits a private draft, publishes to the web only, then withdraws", async () => {
+  const created = await repository.createDraft(draft);
+  expect(created).toMatchObject({ ...draft, status: "draft", publishedAt: null });
+  expect(await repository.findById(draft.id)).toEqual(created);
+  expect(await repository.findPublicBySlug(draft.slug)).toBeNull();
+
+  const document = JSON.parse(draft.lexical);
+  const src = "/content/images/ferry.jpg";
+  document.root.children.push({
+    type: "image",
+    version: 1,
+    src,
+    width: 640,
+    height: 480,
+    title: "",
+    alt: "Šibenik ⛴",
+    caption: "",
+    cardWidth: "regular",
+    href: "",
+  });
+  const card = {
+    lexical: JSON.stringify(document),
+    html: draft.html + `<figure><img src="${src}" alt="Šibenik ⛴"></figure>`,
+  };
+  const edited = await repository.edit(draft.id, created.updatedAt, card);
+  expect(await repository.findById(draft.id)).toMatchObject(card);
+  const post = await repository.edit(draft.id, edited!.updatedAt, {
+    status: "published",
+    publisherId: "editor",
+  });
+  expect(post).toMatchObject({ ...card, publishedAt: post!.updatedAt, publishedBy: "editor" });
+  const visible = await repository.findPublicBySlug(draft.slug);
+  expect(visible).toMatchObject({ id: draft.id, html: card.html });
+  expect(visible).not.toHaveProperty("lexical");
+  expect(visible).not.toHaveProperty("uuid");
+  expect(await binding.prepare("SELECT * FROM post_emails").first()).toBeNull();
+  await repository.edit(draft.id, post!.updatedAt, { status: "draft" });
+  expect(await repository.findPublicBySlug(draft.slug)).toBeNull();
+});
+
+test("round-trips a large UTF-8 post exactly and rejects an oversized replacement", async () => {
+  const large = content("Šibenik ⛴ ".repeat(60), 1140);
+  const bytes = (value: string) => Buffer.byteLength(value, "utf8");
+  expect(bytes(large.lexical)).toBe(1_097_910);
+  expect(bytes(large.html)).toBe(897_180);
+  const saved = await repository.createDraft({ ...draft, ...large });
+  const reopened = await repository.findById(draft.id);
+  expect(reopened?.lexical === large.lexical).toBe(true);
+  expect(reopened?.html === large.html).toBe(true);
+  const oversized = content("Šibenik ⛴ ".repeat(60), 1160);
+  await expect(
+    repository.edit(draft.id, saved.updatedAt, { ...oversized, status: "published" }),
+  ).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("post_size") },
+  });
+  expect(await repository.findById(draft.id)).toEqual(saved);
+  expect(await repository.findPublicBySlug(draft.slug)).toBeNull();
+  const published = await repository.edit(saved.id, saved.updatedAt, { status: "published" });
+  expect(published?.lexical === large.lexical).toBe(true);
+  expect((await repository.findPublicBySlug(draft.slug))?.html === large.html).toBe(true);
+});
+
+test("only one concurrent edit wins, even within one clock tick", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
+  const created = await repository.createDraft(draft);
+  const results = await Promise.all(
+    ["Pier one", "Pier two"].map((title) =>
+      repository.edit(draft.id, created.updatedAt, { title }),
+    ),
+  );
+  expect(results.filter(Boolean)).toHaveLength(1);
+  const winner = results.find(Boolean)!;
+  expect(winner.updatedAt).not.toBe(created.updatedAt);
+  expect(
+    await repository.edit(draft.id, created.updatedAt, {
+      status: "published",
+      newsletterId: "ferry",
+    }),
+  ).toBeNull();
+  expect(await binding.prepare("SELECT * FROM post_emails").first()).toBeNull();
+  expect(await repository.findById(draft.id)).toEqual(winner);
+});
+
+test("rolls back a failed email insert, then accepts one retry", async () => {
+  const created = await repository.createDraft(draft);
+  const publish = () =>
+    repository.edit(created.id, created.updatedAt, { status: "published", newsletterId: "ferry" });
+  await binding
+    .prepare(`CREATE TRIGGER fail_email BEFORE INSERT ON post_emails
+    BEGIN SELECT RAISE(ABORT, 'Email insert failed'); END`)
+    .run();
+  await expect(publish()).rejects.toThrow(/Email insert failed/);
+  expect(await repository.findById(draft.id)).toEqual(created);
+  expect(await repository.findPublicBySlug(draft.slug)).toBeNull();
+  expect(await binding.prepare("SELECT * FROM post_emails").first()).toBeNull();
+
+  await binding.prepare("DROP TRIGGER fail_email").run();
+  const results = await Promise.all([publish(), publish()]);
+  expect(results.filter(Boolean)).toHaveLength(1);
+  expect(await repository.findById(draft.id)).toMatchObject({ status: "published" });
+  expect((await binding.prepare("SELECT * FROM post_emails").all()).results).toEqual([
+    { post_id: draft.id, newsletter_id: "ferry", status: "pending" },
+  ]);
+  const withdrawn = await repository.edit(created.id, results.find(Boolean)!.updatedAt, {
+    status: "draft",
+  });
+  // Ghost's createOrRetryEmail skips an existing pending email on republication.
+  const republished = await repository.edit(created.id, withdrawn!.updatedAt, {
+    status: "published",
+    newsletterId: "ferry",
+  });
+  expect(republished?.status).toBe("published");
+  expect((await binding.prepare("SELECT * FROM post_emails").all()).results).toEqual([
+    { post_id: draft.id, newsletter_id: "ferry", status: "pending" },
+  ]);
+});
+
+test("filters before counting and paginates tied dates with a stable ID order", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
+  for (const id of ["3", "1", "2", "4", "5", "6"]) {
+    const post = await repository.createDraft({
+      ...draft,
+      id,
+      slug: `ferry-${id}`,
+      authorId: id === "4" ? "guest" : "owner",
+      visibility: id === "5" ? "members" : "public",
+    });
+    if (id !== "6") await repository.edit(id, post.updatedAt, { status: "published" });
+  }
+  const page = (page: number) => repository.listPublic({ page, limit: 2, authorId: "owner" });
+  const first = await page(1);
+  expect(first.total).toBe(3);
+  expect(new Set(first.posts.map((p) => p.publishedAt)).size).toBe(1);
+  expect(first.posts.map((p) => p.id)).toEqual(["3", "2"]);
+  expect((await page(2)).posts.map((p) => p.id)).toEqual(["1"]);
+  expect(await page(3)).toEqual({ total: 3, posts: [] });
+  expect(await page(1)).toEqual(first);
+  expect((await repository.listPublic({ page: 1, limit: 5 })).total).toBe(4);
+  expect(await repository.findPublicBySlug("ferry-5")).toBeNull();
+  await expect(page(0)).rejects.toThrow(RangeError);
+});
+
+test("observes D1 parameter and SQL length boundaries", async () => {
+  const query = (n: number) =>
+    binding
+      .prepare(`SELECT 1 WHERE 1 IN (${Array(n).fill("?").join(",")})`)
+      .bind(...Array(n).fill(1))
+      .first();
+  expect(await query(100)).toEqual({ "1": 1 });
+  await expect(query(101)).rejects.toThrow(/too many SQL variables/);
+  expect(await binding.prepare("SELECT 1".padEnd(100_000)).first()).toEqual({ "1": 1 });
+  await expect(binding.prepare("SELECT 1".padEnd(100_001)).first()).rejects.toThrow(
+    /statement too long/,
+  );
+});

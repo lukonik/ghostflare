@@ -6,10 +6,10 @@
     "build": "pnpm --filter @ghostflare/worker build",
     "preview": "pnpm --filter @ghostflare/worker preview",
     "typecheck": "pnpm -r typecheck",
-    "lint": "oxlint apps/worker/src apps/worker/test apps/worker/vite.config.ts apps/worker/vitest.config.ts packages/parity",
-    "format": "oxfmt .oxfmtrc.json .oxlintrc.json package.json pnpm-workspace.yaml tsconfig.base.json apps/worker/src apps/worker/test apps/worker/package.json apps/worker/tsconfig.json apps/worker/vite.config.ts apps/worker/vitest.config.ts apps/worker/wrangler.jsonc packages/parity",
+    "lint": "oxlint apps/worker/src apps/worker/test apps/worker/vite.config.ts apps/worker/vitest.config.ts packages/parity packages/database",
+    "format": "oxfmt .oxfmtrc.json .oxlintrc.json package.json pnpm-workspace.yaml tsconfig.base.json apps/worker/src apps/worker/test apps/worker/package.json apps/worker/tsconfig.json apps/worker/vite.config.ts apps/worker/vitest.config.ts apps/worker/wrangler.jsonc packages/parity packages/database",
     "format:check": "pnpm run format --check",
-    "test": "pnpm --filter @ghostflare/worker test",
+    "test": "pnpm --filter @ghostflare/database test && pnpm --filter @ghostflare/worker test",
     "parity": "pnpm --filter @ghostflare/parity test"
   },
   "devDependencies": {

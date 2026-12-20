@@ -9,9 +9,9 @@ Use the [workspace prerequisites](../../docs/workspace.md), Git, Chrome, Linux c
 ```sh
 pnpm install --frozen-lockfile
 node reference/checkout.mjs
-pnpm parity
-pnpm parity --mode changed
-pnpm parity
+pnpm parity publishing.test.ts
+pnpm parity publishing.test.ts --mode changed
+pnpm parity publishing.test.ts
 ```
 
 1. Expect one passing test on a fresh Ghost 6.85.0 publication. [The runner](target.ts) starts the [pinned image](../../reference/compose.yaml) with SQLite, Source 1.7.7, no subscribers and an unused SMTP endpoint. It creates a unique Compose project and volume for each run.
@@ -26,6 +26,8 @@ pnpm parity
 3. Running without the flag restores the original comparison input. Expect one pass. The harness closes Chrome and removes its project and volume on success or failure. After a forced interruption, verify the temporary project name in the Compose output before running `docker compose -p PROJECT -f reference/compose.yaml down --volumes` for that project only.
 
 ## Use another publication
+
+Select `pnpm parity publishing.test.ts` to run just the publishing scenario. The full suite also runs a [storage comparison](../database/README.md) on a separate disposable Ghost even when `PARITY_TARGET` is set. The tests run serially to keep their volumes separate on the same port.
 
 **Use an empty, disposable local publication with outbound mail disabled.** The scenario completes owner setup, saves a draft and publishes it. The harness leaves a supplied target running with that data. Prepare a fresh target for every invocation.
 
