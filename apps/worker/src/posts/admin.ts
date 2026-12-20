@@ -11,7 +11,7 @@ const body = z.object({
         title: z.string().max(255).optional(),
         slug: z.string().max(191).optional(),
         status: z.enum(["draft", "published"]).optional(),
-        visibility: z.literal("public").optional(),
+        visibility: z.enum(["public", "members"]).optional(),
         newsletter: z.null().optional(),
         email_segment: z.null().optional(),
         email_only: z.literal(false).optional(),
@@ -119,7 +119,6 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   const [input] = parsed.data.posts;
   if (
     (!existing && input.status === "published") ||
-    (existing?.status === "published" && input.status === "draft") ||
     searchParams.has("newsletter") ||
     searchParams.has("email_segment")
   ) {
@@ -150,7 +149,13 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     if (suffix > 32) return failure(422, "ValidationError", "Choose another slug.");
     slug = desired + "-" + suffix;
   }
-  const fields = { title, slug, lexical, html };
+  const fields = {
+    title,
+    slug,
+    lexical,
+    html,
+    visibility: input.visibility ?? existing?.visibility ?? "public",
+  };
   try {
     const saved = existing
       ? await repo.edit(id, existing.updatedAt, {
@@ -165,7 +170,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
         });
     if (!saved) return collision();
     const response = respond(existing ? 200 : 201, { posts: [serialize(saved, origin)] });
-    if (saved.status === "published") response.headers.set("X-Cache-Invalidate", "/*");
+    if (saved.status === "published" || existing?.status === "published")
+      response.headers.set("X-Cache-Invalidate", "/*");
     return response;
   } catch (error) {
     const cause = error instanceof Error ? String(error.cause) : "";

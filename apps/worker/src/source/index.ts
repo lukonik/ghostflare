@@ -12,6 +12,7 @@ export interface SourcePost {
   slug: string;
   /** Only access-checked HTML produced by the post renderer. */
   html: string;
+  visibility: "public" | "members" | "paid";
   author: string;
   authorSlug?: string;
   featureImage?: string | null;
@@ -47,9 +48,8 @@ const date = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-function present(post: SourcePost) {
-  const published = new Date(post.publishedAt ?? post.updatedAt);
-  const text = post.html
+export function paragraphText(html: string) {
+  return html
     .replace(/<\/?(?:p|br|figure|h[1-6])\b[^>]*>/gi, " ")
     .replace(/<[^>]*>/g, "")
     .replaceAll("&lt;", "<")
@@ -59,10 +59,16 @@ function present(post: SourcePost) {
     .replaceAll("&amp;", "&")
     .trim()
     .replace(/\s+/g, " ");
+}
+
+function present(post: SourcePost) {
+  const published = new Date(post.publishedAt ?? post.updatedAt);
+  const text = paragraphText(post.html);
   const slug = post.authorSlug ?? post.author.split(/\s+/)[0].toLowerCase();
   return {
     title: post.title,
     html: post.html,
+    restricted: post.visibility !== "public",
     url: "/" + encodeURIComponent(post.slug) + "/",
     author: post.author,
     authorUrl: "/author/" + encodeURIComponent(slug) + "/",

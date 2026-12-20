@@ -1,8 +1,8 @@
-import { chromium, type Page } from "playwright";
+import type { Page } from "playwright";
 import { expect, test } from "vitest";
 import { createDraft } from "../browser";
 import { fixture } from "../fixture";
-import { publication } from "../target";
+import { withMailPublication, followLink, requestLink, identity } from "../member-helpers";
 
 const upload = "/ghost/api/admin/images/upload/";
 const image = {
@@ -226,44 +226,71 @@ async function checkPublishedImage(
   expect((await media.body()).equals(image.buffer)).toBe(true);
 }
 
-test("Retry a rejected image, reopen and edit the Koenig draft, then preview and publish the stored image", async () => {
-  const target =
-    process.env.PARITY_WORKER === "1"
-      ? await (await import("../worker-target")).workerPublication()
-      : publication(undefined, 2376);
-  try {
-    if ("start" in target) target.start?.();
-    const browser = await chromium.launch({ channel: "chrome" });
-    try {
-      const page = await browser.newPage({
-        baseURL: target.origin,
-        viewport: { width: 1280, height: 800 },
-        serviceWorkers: "block",
-      });
-      page.setDefaultTimeout(12000);
-      await page
-        .context()
-        .route("**/*", (route) =>
-          new URL(route.request().url()).origin === target.origin
-            ? route.continue()
-            : route.abort(),
-        );
-      const id = await createDraft(page, target.origin);
-      const draft = await checkImage(page, target.origin, id);
-      const reader = await browser.newPage({ serviceWorkers: "block" });
-      reader.setDefaultTimeout(12000);
-      await reader
-        .context()
-        .route("**/*", (route) =>
-          new URL(route.request().url()).origin === target.origin
-            ? route.continue()
-            : route.abort(),
-        );
-      await checkPublishedImage(page, reader, target.origin, id, draft);
-    } finally {
-      await browser.close();
+test("Retry a rejected image and follow the same card through public and members-only publication and withdrawal", async () => {
+  await withMailPublication(async ({ page, origin, mailUrl, openViewer }) => {
+    const id = await createDraft(page, origin);
+    const draft = await checkImage(page, origin, id);
+    const reader = await openViewer();
+    const member = await openViewer();
+    await member.goto("/");
+    await requestLink(member, "signup");
+    await followLink(member, mailUrl, "signup", 1);
+    await identity(member, true);
+    const home = await reader.goto("/");
+    const key = (await home!.text()).match(/data-key="([a-f0-9]+)"/)?.[1];
+    expect(!!key).toBe(true);
+    const path = "/" + draft.slug + "/";
+    const api = "/ghost/api/content/posts/slug" + path;
+    const admin = "/ghost/api/admin/posts/" + id + "/?formats=lexical,html";
+    async function hidden(viewer: Page, status: number) {
+      const response = await viewer.goto(path);
+      expect(response?.status()).toBe(status);
+      const json = await viewer.request.get(api, { params: { key: key! } });
+      expect(json.status()).toBe(status);
+      for (const raw of [await response!.text(), await json.text(), await viewer.content()]) {
+        expect(raw.includes(draft.src)).toBe(false);
+        expect(raw.includes(fixture.body)).toBe(false);
+      }
     }
-  } finally {
-    await target.stop?.();
-  }
+    async function transition(status: "published" | "draft") {
+      const [before] = (await (await page.request.get(admin)).json()).posts;
+      const result = await page.request.put(admin, {
+        data: {
+          posts: [
+            {
+              updated_at: before.updated_at,
+              status,
+              ...(status === "published" ? { visibility: "members" } : {}),
+            },
+          ],
+        },
+      });
+      expect(result.status()).toBe(200);
+      const [after] = (await result.json()).posts;
+      expect(after.status).toBe(status);
+      expect(JSON.parse(after.lexical)).toEqual(JSON.parse(before.lexical));
+      expect(after.html).toBe(draft.edited);
+    }
+    await hidden(reader, 404);
+    await checkPublishedImage(page, reader, origin, id, draft);
+    await transition("draft");
+    await hidden(reader, 404);
+    await transition("published");
+    await hidden(reader, 200);
+    const visible = await member.goto(path);
+    expect(visible?.status()).toBe(200);
+    expect((await visible!.text()).includes(draft.edited)).toBe(true);
+    const picture = member.locator(".gh-content img.kg-image");
+    expect(await picture.getAttribute("src")).toBe(draft.src);
+    await picture.evaluate((element: HTMLImageElement) => element.decode());
+    await hidden(reader, 200);
+    await transition("draft");
+    await hidden(member, 404);
+    await hidden(reader, 404);
+    // The publication controls disclosure of the URL. A reader who already
+    // saved the original URL still has access to that public media object.
+    const original = await fetch(draft.src, { redirect: "manual" });
+    expect(original.status).toBe(200);
+    expect(Buffer.from(await original.arrayBuffer()).equals(image.buffer)).toBe(true);
+  });
 });

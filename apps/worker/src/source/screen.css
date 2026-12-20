@@ -362,6 +362,34 @@ img {
   text-decoration: underline;
   color: var(--accent);
 }
+.gh-post-upgrade-cta {
+  background: var(--accent);
+  color: white;
+  text-align: center;
+  padding: 40px 20px;
+  border-radius: 4px;
+  font:
+    16px/1.5 Inter,
+    sans-serif;
+}
+.gh-post-upgrade-cta h2 {
+  margin: 0 0 20px;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.gh-post-upgrade-cta a {
+  color: inherit;
+}
+.gh-post-upgrade-cta .gh-button {
+  background: white;
+  color: var(--accent);
+  display: inline-flex;
+  text-decoration: none;
+}
+.gh-post-upgrade-cta p {
+  margin: 18px 0 0;
+}
 .gh-content img {
   height: auto;
 }

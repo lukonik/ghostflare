@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { adminRequest, getAdmin } from "../api";
 import { PublishedDialog, publicationKey } from "./publish";
 
+export type PostVisibility = "public" | "members";
+
 export interface Post {
   id: string;
   uuid: string;
@@ -12,6 +14,7 @@ export interface Post {
   lexical: string | null;
   updated_at: string;
   status: "draft" | "published";
+  visibility: PostVisibility;
   url: string;
 }
 
@@ -23,6 +26,7 @@ interface PostList {
 export interface Canvas {
   title: string;
   lexical: string | null;
+  visibility: PostVisibility;
 }
 
 export const postListKey = ["admin", "posts"];
@@ -40,7 +44,7 @@ export async function loadPost(id: string) {
 }
 
 export async function writePost(
-  canvas: Canvas,
+  canvas: Partial<Canvas>,
   previous?: Post,
   status = previous?.status ?? "draft",
 ): Promise<Post> {
@@ -48,8 +52,9 @@ export async function writePost(
   const body = {
     posts: [
       {
-        title: canvas.title || "(Untitled)",
+        title: canvas.title === undefined ? undefined : canvas.title || "(Untitled)",
         lexical: canvas.lexical,
+        visibility: canvas.visibility,
         status,
         updated_at: previous?.updated_at,
       },

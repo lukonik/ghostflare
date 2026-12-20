@@ -68,7 +68,7 @@ try { pnpm parity draft.test.ts member.test.ts themes.test.ts } finally { Remove
 
 ## Compare images and web publishing
 
-Leave ports 2370 and 2376 free. The local Worker uses disposable D1 and R2 bindings. Run these commands from the repository root.
+Leave ports 2370, 2372 and 2373 free. The local Worker uses disposable D1 and R2 bindings. Run these commands from the repository root.
 
 ```powershell
 pnpm parity image.test.ts publishing.test.ts
@@ -79,6 +79,22 @@ try { pnpm parity image.test.ts publishing.test.ts } finally { Remove-Item Env:P
 
 - [Image](test/image.test.ts) checks duplicate naming, invalid media, typing after failure and retry on the same card. Reopen the editor, edit the paragraph, compare the entire persisted image node, decode both preview and public images and compare original PNG bytes. The fixture covers an original 1 × 1 PNG. The pilot accepts PNG, JPEG, GIF and WebP with at most 10 MiB per request and 100 megapixels per image. Resizing, SVG and rich captions remain open.
 - [Publishing](test/publishing.test.ts) removes the seeded Coming soon article only from its own disposable Ghost. It compares one published article through Admin, the public site, raw Content API reads and unmodified `@tryghost/content-api` read and browse calls with authors. For visual review, compare each pair in ignored `packages/parity/test-results/source/` at 1280 × 800 and 390 × 844. Both viewers block external requests. The Worker uses locally served Inter and a neutral background when the reference cover is unavailable. Keep the images local.
+
+## Compare withdrawal and restricted reads
+
+Start with both target variables unset. Use the same loopback resources as the member tests plus ports 2377 and 2378.
+
+```powershell
+pnpm parity withdrawal.test.ts restricted.test.ts cache.test.ts
+pnpm build
+$env:PARITY_WORKER = "1"
+try { pnpm parity withdrawal.test.ts restricted.test.ts cache.test.ts } finally { Remove-Item Env:PARITY_WORKER }
+```
+
+- [Withdrawal](test/withdrawal.test.ts) warms the listing, article, Content API browse and slug read. Confirm Unpublish in Admin. Reopen and edit the draft while checking the withdrawn article stays absent and the control article remains. Run with `--mode changed` to inject a stale listing title into the comparison and require a failure.
+- [Restricted](test/restricted.test.ts) publishes two posts without a public preview divider. Anonymous readers see the title and subscription prompt. A verified free member sees the paragraph and listing excerpt. The keyed API returns no protected text even with member cookies or projections omitting `access`. The Members identity token is rejected by the reference Content API. The test alternates both orders, checks raw responses, DOM and logout, and exercises the Worker access selector. Changed mode injects protected text into a copy of the response.
+- [Cache](test/cache.test.ts) follows a public article through restriction and withdrawal. Ghost uses repeated reads on its standard local configuration. A second local Worker reads from the same D1 as the writer. On successful anonymous reads expect `X-Ghostflare-Cache` to change from `MISS` to `HIT`. Cookie and authorization requests bypass this cache. Responses delivered to clients carry `private, no-store`. No distributed cache is required.
+- The image scenario also withdraws and republishes the same card for members, decodes it as a free member and checks that anonymous responses omit its URL. A known original media URL remains public after withdrawal.
 
 ## What must match
 

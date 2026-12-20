@@ -19,6 +19,15 @@
       </div>
       {% if post.featureImage %}<img class="gh-article-image" src="{{ post.featureImage }}" alt="{{ post.title }}">{% endif %}
     </header>
-    <section class="gh-content gh-canvas is-body">{{ post.html | raw }}</section>
+    <section class="gh-content gh-canvas is-body">
+      {{ post.html | raw }}
+      {% if post.restricted and member == false %}
+        <aside class="gh-post-upgrade-cta">
+          <h2>This post is for subscribers only</h2>
+          <a class="gh-button" href="#/portal/signup">Subscribe now</a>
+          <p>Already have an account? <a href="#/portal/signin">Sign in</a></p>
+        </aside>
+      {% endif %}
+    </section>
   </article>
 </main>

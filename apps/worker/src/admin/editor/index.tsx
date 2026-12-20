@@ -7,7 +7,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
-import { ChevronLeft, ExternalLink, X } from "lucide-react";
+import { ChevronLeft, ExternalLink, Settings, X } from "lucide-react";
 import {
   Component,
   lazy,
@@ -20,8 +20,9 @@ import {
 } from "react";
 import type { KoenigAPI } from "@tryghost/koenig-lexical";
 import { AdminError } from "../api";
+import { PostSettings } from "./post-settings";
 import { loadPost, postKey, type Post } from "./posts";
-import { publicationKey, PublishDialog } from "./publish";
+import { publicationKey, PublishDialog, UnpublishDialog } from "./publish";
 import { usePostEditor } from "./use-draft";
 
 export { Posts } from "./posts";
@@ -95,6 +96,9 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
     initialPost?.title === "(Untitled)" ? "" : (initialPost?.title ?? ""),
   );
   const [publishOpen, setPublishOpen] = useState(false);
+  const [unpublishOpen, setUnpublishOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [reverted, setReverted] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [openingPreview, setOpeningPreview] = useState(false);
   const [ready, setReady] = useState(false);
@@ -104,6 +108,8 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const publishButton = useRef<HTMLButtonElement>(null);
+  const unpublishButton = useRef<HTMLButtonElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const editor = usePostEditor(initialPost, title);
   const editorRef = useRef(editor);
   editorRef.current = editor;
@@ -127,15 +133,24 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
   }, []);
   const focusTitle = useCallback(() => titleInput.current?.focus(), []);
   const failEditor = useCallback(() => setFailed(true), []);
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    settingsButton.current?.focus();
+  }, []);
 
   function save() {
     if (ready && !failed) void editor.flush().catch(() => {});
   }
 
   async function publish() {
-    const { title, url } = await editor.publish();
+    const { title, url } = await editor.transitionTo("published");
     queryClient.setQueryData(publicationKey, { title, url });
     location.hash = "/posts/";
+  }
+
+  async function unpublish() {
+    await editor.transitionTo("draft");
+    setReverted(true);
   }
 
   async function openPreview() {
@@ -158,7 +173,7 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
       const key = event.key.toLowerCase();
       if (key === "s") {
         event.preventDefault();
-        if (!event.repeat && ready && !failed && !publishOpen) {
+        if (!event.repeat && ready && !failed && !publishOpen && !unpublishOpen) {
           void editorRef.current.flush().catch(() => {});
         }
       }
@@ -177,7 +192,13 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [ready, failed, publishOpen, published, preview, openingPreview]);
+  }, [ready, failed, publishOpen, unpublishOpen, published, preview, openingPreview]);
+
+  useEffect(() => {
+    if (!reverted) return;
+    const timeout = window.setTimeout(() => setReverted(false), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [reverted]);
 
   const saveMessage =
     editor.saveError instanceof AdminError && editor.saveError.status === 409
@@ -238,14 +259,25 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
           </div>
           <div data-testid="editor-header-actions" className="flex items-center gap-2">
             {published ? (
-              <a
-                href={editor.post?.url}
-                target="_blank"
-                rel="noreferrer"
-                className="px-3 py-2 text-sm font-semibold"
-              >
-                View post
-              </a>
+              <>
+                <a
+                  href={editor.post?.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden px-3 py-2 text-sm font-semibold sm:inline"
+                >
+                  View post
+                </a>
+                <Button
+                  ref={unpublishButton}
+                  type="button"
+                  disabled={!ready || failed || editor.uploading}
+                  onClick={() => setUnpublishOpen(true)}
+                  className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
+                >
+                  Unpublish
+                </Button>
+              </>
             ) : (
               <Button
                 ref={previewButton}
@@ -272,6 +304,19 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
             >
               {published ? "Update" : "Publish"}
             </Button>
+            <Button
+              ref={settingsButton}
+              type="button"
+              aria-label="Post settings"
+              aria-expanded={settingsOpen}
+              aria-controls="post-settings"
+              data-testid="settings-menu-toggle"
+              disabled={!ready || failed}
+              onClick={() => setSettingsOpen((open) => !open)}
+              className="rounded-md p-2.5 text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+            >
+              <Settings size={18} aria-hidden />
+            </Button>
           </div>
         </header>
         {saveMessage && (
@@ -281,9 +326,21 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
             className="mx-auto max-w-[740px] bg-red-50 px-4 py-3 text-sm text-red-700"
           >
             {saveMessage}{" "}
-            <Button type="button" className="underline" onClick={save}>
+            <Button
+              type="button"
+              className="underline"
+              onClick={() => void editor.retry().catch(() => {})}
+            >
               Retry
             </Button>
+          </p>
+        )}
+        {reverted && (
+          <p
+            role="status"
+            className="fixed bottom-5 left-5 z-20 rounded-lg bg-[#15171a] px-4 py-3 text-sm text-white shadow"
+          >
+            Post reverted to a draft.
           </p>
         )}
         <div className="mx-auto mt-12 max-w-[788px] px-6 pb-28 sm:mt-16">
@@ -383,12 +440,26 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
           </div>
         </DialogContent>
       </Dialog>
+      {settingsOpen && !unpublishOpen && !publishOpen && preview === null && (
+        <PostSettings
+          close={closeSettings}
+          visibility={editor.visibility}
+          onVisibility={editor.editVisibility}
+          disabled={editor.uploading || editor.saving}
+        />
+      )}
       <PublishDialog
         open={publishOpen}
         onClose={() => setPublishOpen(false)}
         onPublish={publish}
         finalFocus={() => publishButton.current}
         title={title.trim()}
+      />
+      <UnpublishDialog
+        open={unpublishOpen}
+        onClose={() => setUnpublishOpen(false)}
+        onUnpublish={unpublish}
+        finalFocus={() => unpublishButton.current ?? publishButton.current}
       />
     </main>
   );

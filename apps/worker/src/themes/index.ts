@@ -129,15 +129,17 @@ export async function handleThemes(request: Request, env: ThemeEnv) {
   }
 }
 
+export async function activeTheme(env: ThemeEnv) {
+  return (await env.THEMES.get(activeKey))?.text();
+}
+
 export async function renderTheme(
   request: Request,
   env: ThemeEnv,
+  active: string,
   view: View,
   context: ThemeContext,
 ) {
-  if (request.method !== "GET" && request.method !== "HEAD") return null;
-  const active = await (await env.THEMES.get(activeKey))?.text();
-  if (!active) return null;
   const bundle = await env.THEMES.get(prefix + active);
   if (!bundle) return new Response("Theme unavailable", { status: 503 });
   const templates = await bundle.json<Templates>();

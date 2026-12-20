@@ -4,6 +4,7 @@ import {
   DialogBackdrop,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
 import { ArrowLeft, ArrowRight, Clock, ExternalLink, Send, X } from "lucide-react";
@@ -17,6 +18,76 @@ const primary =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-[#15171a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-black disabled:opacity-50";
 const secondary =
   "inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50";
+
+export function UnpublishDialog({
+  open,
+  onClose,
+  onUnpublish,
+  finalFocus,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onUnpublish: () => Promise<void>;
+  finalFocus: () => HTMLElement | null;
+}) {
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
+
+  async function confirm() {
+    if (pending.current) return;
+    pending.current = true;
+    setRunning(true);
+    setError("");
+    try {
+      await onUnpublish();
+      onClose();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The post could not be unpublished.");
+    } finally {
+      pending.current = false;
+      setRunning(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || pending.current) return;
+        setError("");
+        onClose();
+      }}
+    >
+      <DialogBackdrop className="fixed inset-0 bg-black/40" />
+      <DialogContent data-testid="update-flow-modal" finalFocus={finalFocus} className={panel}>
+        <DialogTitle className="text-3xl font-bold tracking-tight">Unpublish post</DialogTitle>
+        <DialogDescription className="my-5 text-gray-700">
+          Your post will be removed from your site and saved as a private draft.
+        </DialogDescription>
+        {error && (
+          <p role="alert" className="mb-5 rounded bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <DialogClose type="button" disabled={running} className={secondary}>
+            Close
+          </DialogClose>
+          <Button
+            type="button"
+            data-testid="publish-revert-to-draft"
+            disabled={running}
+            className={primary}
+            onClick={() => void confirm()}
+          >
+            {running ? "Unpublishing…" : "Unpublish and revert to private draft →"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export function PublishDialog({
   open,

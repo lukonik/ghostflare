@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -33,6 +33,14 @@ export async function contentKey(binding: D1Database) {
   return key;
 }
 
+export async function publicRevision(binding: D1Database) {
+  const value = await binding
+    .prepare("SELECT value FROM public_revision WHERE id=1")
+    .first<string>("value");
+  if (!value) throw new Error("Missing publication revision");
+  return value;
+}
+
 export type Post = typeof posts.$inferSelect;
 export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
   Partial<Pick<Post, "visibility">>;
@@ -42,7 +50,21 @@ export type PostEdit = Partial<Pick<Post, "title" | "slug" | "visibility" | "sta
     newsletterId?: string;
   };
 
-const published = and(eq(posts.status, "published"), eq(posts.visibility, "public"));
+export type Reader = "anonymous" | "member";
+// Unscoped repository calls only return fully public rows. Explicit readers
+// can discover members-only titles, but only members can select the body.
+function published(reader?: Reader) {
+  return and(
+    eq(posts.status, "published"),
+    reader ? inArray(posts.visibility, ["public", "members"]) : eq(posts.visibility, "public"),
+  );
+}
+
+function readerHtml(reader?: Reader) {
+  return sql<string>`case when ${posts.visibility} = 'public' or
+    (${posts.visibility} = 'members' and ${reader === "member" ? 1 : 0})
+    then ${posts.html} else '' end`;
+}
 const publicFields = {
   id: posts.id,
   title: posts.title,
@@ -149,12 +171,12 @@ export function createPostRepository(binding: D1Database) {
       return saved[0] ?? null;
     },
 
-    async findPublicBySlug(slug: string) {
+    async findPublicBySlug(slug: string, reader?: Reader) {
       return (
         (await db
-          .select({ ...publicFields, html: posts.html })
+          .select({ ...publicFields, html: readerHtml(reader) })
           .from(posts)
-          .where(and(published, eq(posts.slug, slug)))
+          .where(and(published(reader), eq(posts.slug, slug)))
           .get()) ?? null
       );
     },
@@ -163,10 +185,12 @@ export function createPostRepository(binding: D1Database) {
       page,
       limit,
       authorId,
+      reader,
     }: {
       page: number;
       limit: number;
       authorId?: string;
+      reader?: Reader;
     }) {
       const offset = (page - 1) * limit;
       if (
@@ -179,12 +203,12 @@ export function createPostRepository(binding: D1Database) {
         throw new RangeError("Invalid page or limit");
       }
       const filter = and(
-        published,
+        published(reader),
         authorId === undefined ? undefined : eq(posts.authorId, authorId),
       );
       const [items, [summary]] = await db.batch([
         db
-          .select({ ...publicFields, html: posts.html })
+          .select({ ...publicFields, html: readerHtml(reader) })
           .from(posts)
           .where(filter)
           .orderBy(desc(posts.publishedAt), desc(posts.updatedAt), desc(posts.id))

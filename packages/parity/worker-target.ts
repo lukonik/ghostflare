@@ -20,7 +20,10 @@ async function localPort() {
 }
 
 // Run Vite's entire output, including lazy routes, on disposable local bindings.
-export async function workerPublication(settings: Record<string, string> = {}) {
+export async function workerPublication(
+  settings: Record<string, string> = {},
+  secondReader = false,
+) {
   const port = await localPort();
   const origin = "http://127.0.0.1:" + port;
   const config = JSON.parse(readFileSync(join(server, "wrangler.json"), "utf8"));
@@ -36,37 +39,35 @@ export async function workerPublication(settings: Record<string, string> = {}) {
   const worker = new Miniflare({
     host: "127.0.0.1",
     port,
-    workers: [
-      {
-        config: {
-          name: config.name,
-          compatibilityDate: config.compatibility_date,
-          compatibilityFlags: config.compatibility_flags,
-          manifest: {
-            mainModule: entry,
-            modules: Object.fromEntries(
-              [entry, ...chunks].map((path) => [
-                path.replaceAll("\\", "/"),
-                { type: "esm", contents: readFileSync(join(server, path), "utf8") },
-              ]),
-            ),
-          },
-          assets: { directory: join(server, config.assets.directory), hasUserWorker: true },
-          env: {
-            DB: { type: "d1", id: "publication" },
-            THEMES: { type: "r2", name: "themes" },
-            MEDIA: { type: "r2", name: "media" },
-            ...Object.fromEntries(
-              Object.entries(bindings).map(([name, value]) => [name, { type: "text", value }]),
-            ),
-          },
+    workers: (secondReader ? [config.name, "reader"] : [config.name]).map((name) => ({
+      config: {
+        name,
+        compatibilityDate: config.compatibility_date,
+        compatibilityFlags: config.compatibility_flags,
+        manifest: {
+          mainModule: entry,
+          modules: Object.fromEntries(
+            [entry, ...chunks].map((path) => [
+              path.replaceAll("\\", "/"),
+              { type: "esm", contents: readFileSync(join(server, path), "utf8") },
+            ]),
+          ),
+        },
+        assets: { directory: join(server, config.assets.directory), hasUserWorker: true },
+        env: {
+          DB: { type: "d1", id: "publication" },
+          THEMES: { type: "r2", name: "themes" },
+          MEDIA: { type: "r2", name: "media" },
+          ...Object.fromEntries(
+            Object.entries(bindings).map(([name, value]) => [name, { type: "text", value }]),
+          ),
         },
       },
-    ],
+    })),
   });
   try {
     await worker.ready;
-    const db = await worker.getD1Database("DB");
+    const db = await worker.getD1Database("DB", config.name);
     const directory = fileURLToPath(new URL("../database/migrations/", import.meta.url));
     for (const file of readdirSync(directory)
       .filter((name) => name.endsWith(".sql"))
@@ -74,7 +75,8 @@ export async function workerPublication(settings: Record<string, string> = {}) {
       const sql = readFileSync(join(directory, file), "utf8");
       await db.batch(unstable_splitSqlQuery(sql).map((statement) => db.prepare(statement)));
     }
-    return { origin, stop: () => worker.dispose() };
+    const reader = secondReader ? await worker.getWorker("reader") : undefined;
+    return { origin, reader, stop: () => worker.dispose() };
   } catch (error) {
     await worker.dispose();
     throw error;

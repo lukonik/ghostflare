@@ -1,23 +1,37 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { postListKey, postEditorUrl, writePost, type Canvas, type Post } from "./posts";
+import {
+  postListKey,
+  postEditorUrl,
+  writePost,
+  type Canvas,
+  type Post,
+  type PostVisibility,
+} from "./posts";
 
 export type PendingImage = { src?: string; done: () => void };
 
 const autosaveDelay = 3000;
 
 function sameCanvas(before: Canvas, after: Canvas) {
-  return before.title === after.title && before.lexical === after.lexical;
+  return (
+    before.title === after.title &&
+    before.lexical === after.lexical &&
+    before.visibility === after.visibility
+  );
 }
 
 export function usePostEditor(initial: Post | undefined, title: string) {
   const queryClient = useQueryClient();
   const savedPost = useRef(initial);
-  const savedCanvas = useRef<Canvas>({ title, lexical: initial?.lexical ?? null });
+  const [post, setPost] = useState(initial);
+  const [visibility, setVisibility] = useState(initial?.visibility ?? "public");
+  const savedCanvas = useRef<Canvas>({ title, lexical: initial?.lexical ?? null, visibility });
   const liveCanvas = useRef<Canvas>(savedCanvas.current);
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef<Promise<Post | undefined> | undefined>(undefined);
-  const publishing = useRef<Promise<Post> | undefined>(undefined);
+  const savingAccess = useRef(false);
+  const transition = useRef<Promise<Post> | undefined>(undefined);
   const images = useRef(new Set<PendingImage>());
   const idle = useRef(new Set<() => void>());
   const [uploading, setUploading] = useState(false);
@@ -37,11 +51,18 @@ export function usePostEditor(initial: Post | undefined, title: string) {
 
   const [dirty, setDirty] = useState(false);
   const save = useMutation({
-    mutationFn: (canvas: Canvas) => writePost(canvas, savedPost.current),
+    mutationFn: (canvas: Partial<Canvas>) => writePost(canvas, savedPost.current),
   });
-  const publishPost = useMutation({
-    mutationFn: ({ canvas, post }: { canvas: Canvas; post: Post }) =>
-      writePost(canvas, post, "published"),
+  const changeStatus = useMutation({
+    mutationFn: ({
+      canvas,
+      post,
+      status,
+    }: {
+      canvas: Partial<Canvas>;
+      post: Post;
+      status: Post["status"];
+    }) => writePost(canvas, post, status),
   });
 
   function stage(canvas: Canvas) {
@@ -57,6 +78,12 @@ export function usePostEditor(initial: Post | undefined, title: string) {
 
   function stageTitle(value: string) {
     stage({ ...liveCanvas.current, title: value.trim() });
+  }
+
+  function editVisibility(value: PostVisibility) {
+    setVisibility(value);
+    stage({ ...liveCanvas.current, visibility: value });
+    if (savedPost.current) void flushVisibility().catch(() => {});
   }
 
   function stageBody(lexical: string, sources: Set<string>) {
@@ -80,12 +107,37 @@ export function usePostEditor(initial: Post | undefined, title: string) {
     window.clearTimeout(timer.current);
     if (images.current.size)
       return new Promise<void>((resolve) => idle.current.add(resolve)).then(flush);
-    if (publishing.current) return publishing.current;
+    if (transition.current) return transition.current;
+    if (pending.current && savingAccess.current) return pending.current.then(flush);
     if (!pending.current) {
       pending.current = saveChanges().finally(() => {
         pending.current = undefined;
       });
     }
+    return pending.current;
+  }
+
+  async function flushVisibility(): Promise<Post | undefined> {
+    if (transition.current) return transition.current;
+    if (savedPost.current?.status !== "published") return flush();
+    if (pending.current) {
+      await pending.current;
+      return flushVisibility();
+    }
+    if (liveCanvas.current.visibility === savedCanvas.current.visibility) return savedPost.current;
+    const visibility = liveCanvas.current.visibility;
+    // Changing access is immediate, while canvas edits to a published post wait for Update.
+    savingAccess.current = true;
+    pending.current = save
+      .mutateAsync({ visibility })
+      .then((post) => {
+        acknowledge(post, { ...savedCanvas.current, visibility });
+        return post;
+      })
+      .finally(() => {
+        pending.current = undefined;
+        savingAccess.current = false;
+      });
     return pending.current;
   }
 
@@ -104,41 +156,55 @@ export function usePostEditor(initial: Post | undefined, title: string) {
 
   function acknowledge(post: Post, canvas: Canvas) {
     savedPost.current = post;
+    setPost(post);
     savedCanvas.current = canvas;
     setDirty(!sameCanvas(liveCanvas.current, canvas));
     void queryClient.invalidateQueries({ queryKey: postListKey });
   }
 
-  function publish() {
+  function transitionTo(status: Post["status"]) {
     if (images.current.size)
       return Promise.reject(new Error("Wait for the image upload to finish."));
-    if (!publishing.current) {
-      const draftSave = flush();
-      publishing.current = draftSave
-        .then(async (post) => {
+    if (!transition.current) {
+      const previousSave = status === "published" ? flush() : Promise.resolve(pending.current);
+      transition.current = previousSave
+        .then(async () => {
           if (images.current.size) throw new Error("Wait for the image upload to finish.");
+          const post = savedPost.current;
           if (!post) throw new Error("Add a title or body before publishing.");
-          if (post.status !== "draft") throw new Error("This post is already published.");
+          if (post.status === status) throw new Error("This post's status has already changed.");
           const canvas = liveCanvas.current;
-          const result = await publishPost.mutateAsync({ canvas, post });
+          // Koenig can normalize an imported document when opening it. An
+          // untouched field must survive withdrawal byte-for-byte.
+          const baseline = savedCanvas.current;
+          const result = await changeStatus.mutateAsync({
+            canvas: {
+              title: canvas.title !== baseline.title ? canvas.title : undefined,
+              lexical: canvas.lexical !== baseline.lexical ? canvas.lexical : undefined,
+              visibility: canvas.visibility !== baseline.visibility ? canvas.visibility : undefined,
+            },
+            post,
+            status,
+          });
+          save.reset();
           acknowledge(result, canvas);
           return result;
         })
         .finally(() => {
-          publishing.current = undefined;
+          transition.current = undefined;
         });
     }
-    return publishing.current;
+    return transition.current;
   }
 
   async function beforeNavigation(): Promise<Post | undefined> {
     while (images.current.size) await new Promise<void>((resolve) => idle.current.add(resolve));
-    if (savedPost.current?.status !== "published" && !publishing.current) {
+    if (savedPost.current?.status !== "published" && !transition.current) {
       const post = await flush();
       if (images.current.size) return beforeNavigation();
       return post;
     }
-    await (publishing.current ?? pending.current);
+    await (transition.current ?? pending.current);
     if (!sameCanvas(liveCanvas.current, savedCanvas.current)) {
       throw new Error("This post has unsaved changes.");
     }
@@ -162,13 +228,16 @@ export function usePostEditor(initial: Post | undefined, title: string) {
     startImage,
     uploading,
     dirty,
+    editVisibility,
     initializeBody,
     flush,
-    post: savedPost.current,
-    publish,
+    post,
+    transitionTo,
+    retry: () => (save.variables?.title === undefined ? flushVisibility() : flush()),
     saveError: save.error,
     saving: save.isPending,
     stageTitle,
     stageBody,
+    visibility,
   };
 }

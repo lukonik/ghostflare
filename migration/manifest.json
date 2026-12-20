@@ -585,12 +585,14 @@
         "evidence": [
           "#9 Sign-in and protected Posts deep link → apps/worker/src/admin. packages/parity/test/staff-session.test.ts passed on Ghost and Worker at 1280 × 800, including invalid credentials, auto-submitted challenge and sign-out. See migration/sessions/phase-5.md.",
           "#11 and #13 → apps/worker/src/admin/editor and themes/panel.tsx. Reopen, save by shortcut, preview and change a Liquid theme. See migration/sessions/phase-5.md.",
-          "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts cover upload, retry, preview, publish and Posts confirmation. See migration/sessions/phase-5.md."
+          "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts cover upload, retry, preview, publish and Posts confirmation. See migration/sessions/phase-5.md.",
+          "Phase 5 #15, #16 • packages/parity/test/withdrawal.test.ts confirms withdrawal and reopening on both sides. restricted.test.ts checks the Worker Post access selector and anonymous responses after each change."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
           "Independent review caught Back losing unsaved edits. Flushing before hash navigation passed both browser tests. Visual and recovery coverage remains open.",
-          "Independent review found navigation could discard an in-flight image. Worker test delays upload through attempted publication and navigation."
+          "Independent review found navigation could discard an in-flight image. Worker test delays upload through attempted publication and navigation.",
+          "Independent review found risk of normalizing unchanged Lexical during withdrawal. Only changed fields accompany status transitions. See migration/sessions/phase-5.md."
         ]
       }
     },
@@ -750,10 +752,12 @@
         "issues": [10, 16, 31, 32, 33],
         "status": "in-progress",
         "evidence": [
-          "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts."
+          "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts.",
+          "Phase 5 #16 • packages/parity/test/restricted.test.ts alternates anonymous and free members using local mail and checks post visibility after sign-out."
         ],
         "review": [
-          "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran."
+          "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
+          "Independent review of browser and cookie boundaries. No paid or tiered fixture. See migration/sessions/phase-5.md."
         ]
       }
     },
@@ -1322,14 +1326,16 @@
           "#8 Database setup and editPost persistence → packages/database/README.md, migration/sessions/phase-5.md. Ghost reopened both UTF-8 fixtures and refused a stale publish (409). Drizzle on local D1 passed 6 tests including rollback, concurrent retry, query boundaries and pagination. G01 tracks rejected oversized writes.",
           "#9 Staff sign-in, credential storage, verification and logout → apps/worker/src/auth, packages/database/src/staff.ts and migration/sessions/phase-5.md. Shared browser and guards passed on legacy Ghost and workerd with isolated mail. Same-origin, invalid credentials, cookies, concurrent verification, resend and denial covered. G02 remains for other identities.",
           "#10, #11, #13 → apps/worker/src/members, posts and themes. See migration/sessions/phase-5.md. Shared checks cover same-email free sessions, private drafts, GET and failed edit behavior, rendered preview, R2 upload and Liquid activation. G02, G03 and G05 retain broader gaps.",
-          "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts exercise R2 originals, web publication, author, canonical, pagination, Liquid Source and an existing Content API client. See migration/sessions/phase-5.md and G04–G06."
+          "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts exercise R2 originals, web publication, author, canonical, pagination, Liquid Source and an existing Content API client. See migration/sessions/phase-5.md and G04–G06.",
+          "Phase 5 #15, #16 • packages/parity/test/{withdrawal,restricted,cache,image}.test.ts cover article withdrawal, authorized HTML, member-only images, empty keyed API projections and a second local reader Worker. See migration/sessions/phase-5.md and G06."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
           "#8 Independent review verified the stale timestamp guard and the pending email check on republication. Hosted D1 and full newsletter handling remain open.",
           "#9 Independent review confirmed parser, identity precedence, limiter and database corrections. API keys, full profiles and roles remain open.",
           "Independent #10/#11/#13 review confirmed separate member storage, bounded authenticated JSON, 301 guard on published previews and theme validation before R2 writes.",
-          "Independent review found MIME, protected slug, email-only, paging and member route gaps. Added regression checks. Paired visual review covered 1280 and 390 px with external images blocked."
+          "Independent review found MIME, protected slug, email-only, paging and member route gaps. Added regression checks. Paired visual review covered 1280 and 390 px with external images blocked.",
+          "Independent review led to checks for untouched Lexical and field selections omitting access. Raw HTML, DOM, API and repeated access changes checked locally."
         ]
       }
     },
@@ -1873,9 +1879,13 @@
         "target": "Separate internal stores from the Cache API for shareable public responses. Check settings, image sizes, theme validation and stats against their sources after changes. Keep staff presence private.",
         "gaps": ["G04", "G05", "G06", "G10", "G13", "G14"],
         "issues": [13, 14, 15, 16, 19, 25, 32, 37],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "Phase 5 #15, #16 • apps/worker/src/posts/cache.ts uses revisioned Cache API entries. packages/parity/test/cache.test.ts changes visibility and withdraws posts with a second reader Worker sharing D1."
+        ],
+        "review": [
+          "Independent review found no pilot leak. Local cache hits checked on listing, slug, keyed browse and read. In-flight and geographic cases remain open under G06. See migration/sessions/phase-5.md."
+        ]
       }
     },
     {

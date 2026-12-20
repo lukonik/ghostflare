@@ -191,6 +191,15 @@ test("filters before counting and paginates tied dates with a stable ID order", 
   expect(await page(1)).toEqual(first);
   expect((await repository.listPublic({ page: 1, limit: 5 })).total).toBe(4);
   expect(await repository.findPublicBySlug("ferry-5")).toBeNull();
+  for (const reader of ["anonymous", "member"] as const) {
+    const detail = await repository.findPublicBySlug("ferry-5", reader);
+    const list = await repository.listPublic({ page: 1, limit: 10, reader });
+    expect(list.total).toBe(5);
+    expect(detail?.html).toBe(reader === "member" ? draft.html : "");
+    expect(detail).not.toHaveProperty("lexical");
+    expect(list.posts.find((post) => post.id === "5")).toEqual(detail);
+    expect(await repository.findPublicBySlug("ferry-6", reader)).toBeNull();
+  }
   await expect(page(0)).rejects.toThrow(RangeError);
 });
 
