@@ -147,6 +147,7 @@ interface MailOptions {
   port?: number;
   secondReader?: boolean;
   controlClock?: boolean;
+  useStructuredData?: boolean;
 }
 
 interface MailPublication {
@@ -183,7 +184,7 @@ export async function withMailPublication(
       mail = await startMailCapture();
       mailUrl = mail.url;
       const publication = await workerPublication(
-        { STAFF_MAIL_URL: mailUrl },
+        { STAFF_MAIL_URL: mailUrl, USE_STRUCTURED_DATA: String(!!options.useStructuredData) },
         options.secondReader,
         options.controlClock,
       );
@@ -192,7 +193,11 @@ export async function withMailPublication(
       if (options.secondReader) assert(reader, "A second reader Worker must be running");
       target = publication;
     } else {
-      const ghost = staffGhostPublication(options.port, options.controlClock);
+      const ghost = staffGhostPublication(
+        options.port,
+        options.controlClock,
+        options.useStructuredData,
+      );
       if (options.controlClock) tick = ghost.tick;
       target = ghost;
       mailUrl = ghost.mailUrl;

@@ -3,6 +3,8 @@ import { and, asc, count, desc, eq, exists, inArray, ne, sql, type SQL } from "d
 import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sharingColumns, sharingFields, type SharingFields } from "./sharing";
+export { sharingFields, type SharingFields } from "./sharing";
 
 import {
   authorFilter,
@@ -46,6 +48,9 @@ const posts = sqliteTable("posts", {
     .notNull()
     .default("post"),
   title: text().notNull(),
+  featured: integer({ mode: "boolean" }).notNull().default(false),
+  ...sharingColumns(),
+  custom_excerpt: text(),
   featureImage: text("feature_image"),
   featureImageAlt: text("feature_image_alt"),
   showTitleAndFeatureImage: integer("show_title_and_feature_image", { mode: "boolean" })
@@ -117,11 +122,14 @@ type PostOptions = Partial<
     Post,
     | "visibility"
     | "status"
+    | "featured"
+    | "custom_excerpt"
     | "showTitleAndFeatureImage"
     | "featureImage"
     | "featureImageAlt"
     | "publishedAt"
-  >
+  > &
+    SharingFields
 > & {
   tags?: TagReference[];
   authorIds?: string[];
@@ -154,6 +162,17 @@ const publicFields = {
   id: posts.id,
   type: posts.type,
   title: posts.title,
+  featured: posts.featured,
+  custom_excerpt: posts.custom_excerpt,
+  meta_title: posts.meta_title,
+  meta_description: posts.meta_description,
+  og_title: posts.og_title,
+  og_description: posts.og_description,
+  twitter_title: posts.twitter_title,
+  twitter_description: posts.twitter_description,
+  canonical_url: posts.canonical_url,
+  og_image: posts.og_image,
+  twitter_image: posts.twitter_image,
   featureImage: posts.featureImage,
   featureImageAlt: posts.featureImageAlt,
   showTitleAndFeatureImage: posts.showTitleAndFeatureImage,
@@ -233,6 +252,9 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           uuid: crypto.randomUUID(),
           type,
           title: input.title,
+          featured: input.featured,
+          ...sharingFields(input),
+          custom_excerpt: input.custom_excerpt,
           featureImage: input.featureImage,
           featureImageAlt: input.featureImageAlt,
           showTitleAndFeatureImage: input.showTitleAndFeatureImage,
@@ -366,6 +388,9 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         .update(posts)
         .set({
           title: patch.title,
+          featured: patch.featured,
+          ...sharingFields(patch),
+          custom_excerpt: patch.custom_excerpt,
           featureImage: patch.featureImage,
           featureImageAlt: patch.featureImageAlt,
           showTitleAndFeatureImage: patch.showTitleAndFeatureImage,
@@ -418,6 +443,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       limit,
       authorId,
       excludeId,
+      featured,
       reader,
       slug,
       ...filters
@@ -427,6 +453,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         limit: number;
         authorId?: string;
         excludeId?: string;
+        featured?: boolean;
         reader?: Reader;
         slug?: string;
       }) {
@@ -443,6 +470,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       const filter = and(
         scope,
         published(reader),
+        featured === undefined ? undefined : eq(posts.featured, featured),
         excludeId === undefined ? undefined : ne(posts.id, excludeId),
         tagFilter(filters),
         await authorFilter(db, filters, authorId),

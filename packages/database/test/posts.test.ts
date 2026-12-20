@@ -178,6 +178,20 @@ test("round-trips a large UTF-8 post exactly and rejects an oversized replacemen
       tags: [{ name: "Port" }],
     }),
   ).rejects.toMatchObject({ cause: { message: expect.stringContaining("post_size_with_image") } });
+  // The overrides fit their individual limits, but the UTF-8 body and
+  // metadata together no longer fit the scheduled row.
+  await expect(
+    repository.edit(draft.id, saved.updatedAt, {
+      status: "scheduled",
+      publishedAt: "2027-01-01T00:00:00.000Z",
+      custom_excerpt: "岸".repeat(300),
+      meta_description: "船".repeat(500),
+      og_description: "船".repeat(500),
+      twitter_description: "船".repeat(500),
+    }),
+  ).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("post_size_with_metadata") },
+  });
   expect(await repository.findById(draft.id)).toEqual(saved);
   expect(await binding.prepare("SELECT * FROM tags").first()).toBeNull();
   const oversized = content("Šibenik ⛴ ".repeat(60), 1160);
@@ -280,6 +294,23 @@ test("filters before counting and paginates tied dates with a stable ID order", 
     expect(await repository.findPublicBySlug("ferry-6", reader)).toBeNull();
   }
   await expect(page(0)).rejects.toThrow(RangeError);
+});
+
+test("featured cards honor publication and reader access across edits", async () => {
+  const read = () =>
+    repository.listPublic({ page: 1, limit: 4, reader: "anonymous", featured: true });
+  const item = await repository.create({ ...draft, featured: true, visibility: "members" });
+  await repository.create({ ...draft, id: "ordinary", slug: "ordinary" }, "owner");
+  expect((await read()).total).toBe(0);
+  const published = await repository.edit(item.id, item.updatedAt, { status: "published" });
+  expect(await read()).toMatchObject({
+    total: 1,
+    posts: [{ id: item.id, html: "", featured: true }],
+  });
+  expect(await repository.edit(item.id, item.updatedAt, { featured: false })).toBeNull();
+  expect((await read()).total).toBe(1);
+  await repository.edit(item.id, published!.updatedAt, { featured: false });
+  expect((await read()).total).toBe(0);
 });
 
 test("related posts exclude the current ID before counting and filling each reader's page", async () => {

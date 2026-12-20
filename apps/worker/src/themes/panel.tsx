@@ -130,7 +130,14 @@ export function ThemePanel() {
             <strong>{theme.name}</strong>
             <span className="mr-auto text-gray-600">{theme.package.version}</span>
             {theme.active ? (
-              <span className="font-semibold text-emerald-700">Active</span>
+              <>
+                {theme.name === "source" && (
+                  <a className="publication-action" href="#/settings/design/edit">
+                    Customize
+                  </a>
+                )}
+                <span className="font-semibold text-emerald-700">Active</span>
+              </>
             ) : (
               <button
                 className="font-semibold"

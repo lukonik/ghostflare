@@ -2,7 +2,9 @@
   <article class="gh-article post{{ post.tagClasses }}">
     <header class="gh-article-header gh-canvas">
       {% if post.primaryTag %}<a class="gh-article-tag" href="{{ post.primaryTag.url }}">{{ post.primaryTag.name }}</a>{% endif %}
-      <h1 class="gh-article-title">{{ post.title }}</h1>
+      <h1 class="gh-article-title is-title">{{ post.title }}</h1>
+      {% if post.customExcerpt %}<p class="gh-article-excerpt is-body">{{ post.customExcerpt }}</p>{% endif %}
+      {% if custom.show_post_metadata %}
       <div class="gh-meta-share">
         <div class="gh-article-meta">
           <div class="gh-article-author-image">
@@ -21,12 +23,17 @@
             <div class="gh-article-meta-content"><time class="gh-article-meta-date" datetime="{{ post.day }}">{{ post.date }}</time></div>
           </div>
         </div>
-        <button class="gh-button gh-button-share" popovertarget="share">Share</button>
-        <div popover id="share"><label>Link to this post <input readonly value="{{ canonical }}" autofocus></label><a href="mailto:?body={{ canonical | url_encode }}">Email this post</a></div>
+        <a href="#/share" class="gh-button gh-button-share">Share</a>
+        <div popover id="share">
+          <label>Link to this post <input readonly value="{{ canonicalUrl }}" autofocus></label>
+          <a href="mailto:">Email this post</a>
+          <div class="gh-share-links"></div>
+        </div>
       </div>
+      {% endif %}
       {% include 'featureImage' %}
     </header>
-    <section class="gh-content gh-canvas is-body">
+    <section class="gh-content gh-canvas is-body{% if custom.enable_drop_caps_on_posts %} drop-cap{% endif %}">
       {{ post.html | raw }}
       {% if post.access == false %}
         <aside class="gh-post-upgrade-cta">

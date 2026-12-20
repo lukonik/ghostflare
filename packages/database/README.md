@@ -11,7 +11,7 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0012_feature_images.sql](migrations/0012_feature_images.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0014_sharing_metadata.sql](migrations/0014_sharing_metadata.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
 
 The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. An explicit `anonymous` or `member` reader also sees published members-only titles. SQL selects an empty body for anonymous readers before deriving excerpts. Only pass `member` after verifying the session. Public queries omit Lexical and the preview UUID. The listing returns rows and the filtered total from the same database snapshot.
 
@@ -29,6 +29,12 @@ Apply migration 0012 in one D1 batch. It adds two nullable columns and rotates t
 
 - **Port** the limits in Ghost's `core/server/data/schema/schema.ts` and the flat fields in `core/server/api/endpoints/utils/serializers/output/mappers/posts.js`. Store the URL and alt text together on the versioned row. Ghost keeps the alt text in `posts_meta`.
 - **Check** [partial edits, restricted reads and UTF-8 limits](test/posts.test.ts) and [upgrade rollback, retry and scheduled publication](test/scheduling.test.ts). Both fields count toward the row budget, including the reserved publisher space for scheduled items.
+
+## Featured posts and sharing metadata
+
+Apply [0013](migrations/0013_featured_posts.sql) and [0014](migrations/0014_sharing_metadata.sql) in order, each in one D1 batch. Both rotate the public revision. Existing records keep their timestamps and begin with `featured` false and no overrides. Featured selection uses published posts ordered by publication date and ID. The post size check includes the new text and still reserves room for the publisher of a scheduled post.
+
+For posts, pages and tags, use `meta_title`, `og_title` and `twitter_title` (300 characters each), the corresponding `_description` fields (500 each), and `canonical_url`, `og_image` and `twitter_image` (2,000 each after URL expansion). Posts and pages also accept `custom_excerpt` (300). Omit overrides to preserve them or pass `null` to clear them. These values are public. Reader access still controls the body and excerpts derived from it.
 
 ## Scheduled publication
 

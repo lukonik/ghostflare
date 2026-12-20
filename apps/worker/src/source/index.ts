@@ -1,7 +1,14 @@
 import font from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
 import italic from "@fontsource-variable/inter/files/inter-latin-wght-italic.woff2?url";
+import serif from "@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?url";
+import serifItalic from "@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-italic.woff2?url";
+import mono from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
 import { Liquid } from "liquidjs";
-import type { Author, Tag } from "@ghostflare/database";
+import type { Author, Tag, SharingFields } from "@ghostflare/database";
+import type { SourceSettings } from "../themes/settings";
+import { defaultCover, socialLinks, sourceMetadata } from "./metadata";
+import metadata from "./metadata.liquid?raw";
+import header from "./header.liquid?raw";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
 import { isUploadedImage, resizedUrl } from "../media/path";
 import layout from "./default.liquid?raw";
@@ -20,7 +27,8 @@ import mediaScript from "./media.js?raw";
 const css = `@font-face{font-family:Inter;src:url("${italic}") format("woff2");font-style:italic;font-weight:100 900;font-display:optional}
 ${screen}`;
 
-export interface SourcePost {
+export interface SourcePost extends Partial<SharingFields> {
+  custom_excerpt?: string | null;
   title: string;
   slug: string;
   /** Only access-checked HTML produced by the post renderer. */
@@ -36,7 +44,10 @@ export interface SourcePost {
   updatedAt: string;
 }
 
-interface SourceOptions {
+export interface SourceOptions {
+  useStructuredData?: boolean;
+  custom: SourceSettings;
+  featured: SourcePost[];
   view: "post" | "page" | "index";
   origin: string;
   site: PublicationSettings;
@@ -84,7 +95,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "0edd4d2efef53f7166bc0647cb75efbb3c3f1e1d17d696f9867b7633db36e055" || // f0cc0b0
     hex === "f359bd217bfdc89fbf04bb76750c74cff590d88cde8a370ee990baf04f62e9ff" || // 72a6dec
     hex === "21581b6de5090e4894b6fd74300ceffa7c368b23c5f9b20fa4c3f9af13062501" || // 970f650
-    hex === "ae779886eb1ac3fd0b54c00c4809cb45db4da39d15f0101eb1b119e007d39eb0" // 615d35d
+    hex === "ae779886eb1ac3fd0b54c00c4809cb45db4da39d15f0101eb1b119e007d39eb0" || // 615d35d
+    hex === "8ed337b608f4210764cec814264a93d394fd24437517cb8bf9d4213ec5ab0b1a" // 3966065
     ? sourceFiles
     : null;
 }
@@ -93,6 +105,8 @@ function compile(files: SourceFiles) {
   const engine = new Liquid({
     templates: {
       listing: files.index,
+      header,
+      metadata,
       article: files.post,
       page: files.page,
       signup: files.signup,
@@ -138,30 +152,6 @@ export function paragraphText(html: string) {
 const tagPath = (tag: Tag) => "/tag/" + encodeURIComponent(tag.slug) + "/";
 const authorPath = (author: Author) => "/author/" + encodeURIComponent(author.slug) + "/";
 
-// Source 1.7.7 author.hbs order and Ghost's social_url helper. Handles are
-// data, never markup. Liquid escapes both the result and the display text.
-function socialLinks(author: Author) {
-  const platforms = [
-    ["twitter", "X", "x.com/"],
-    ["facebook", "Facebook", "www.facebook.com/"],
-    ["linkedin", "LinkedIn", "www.linkedin.com/in/"],
-    ["bluesky", "Bluesky", "bsky.app/profile/"],
-    ["threads", "Threads", "www.threads.net/@"],
-    ["mastodon", "Mastodon", ""],
-    ["tiktok", "TikTok", "www.tiktok.com/@"],
-    ["youtube", "YouTube", "www.youtube.com/"],
-    ["instagram", "Instagram", "www.instagram.com/"],
-  ] as const;
-  return platforms.flatMap(([key, name, prefix]) => {
-    const value = author[key];
-    if (!value) return [];
-    if (key === "linkedin" && /^(in|company|school|pub)\//.test(value))
-      return [{ name, url: "https://www.linkedin.com/" + value }];
-    const handle = key === "twitter" || prefix.endsWith("@") ? value.replace(/^@/, "") : value;
-    return [{ name, url: "https://" + prefix + handle }];
-  });
-}
-
 // Source's img_url helper returns site-relative paths for uploaded images.
 function portrait(src: string | null, origin: string, width: number) {
   return src && isUploadedImage(src, origin)
@@ -203,7 +193,9 @@ function present(post: SourcePost, origin: string, member: boolean, listing = fa
     featureImage: cover(post, origin, listing),
     date: date.format(published).replace("Sept", "Sep"),
     day: published.toISOString().slice(0, 10),
-    excerpt: text.split(" ", 50).join(" "),
+    customExcerpt: post.custom_excerpt,
+    text: listing ? undefined : post.html.split("</p><p>").map(paragraphText).join("\n\n"),
+    excerpt: post.custom_excerpt || text.split(" ", 50).join(" "),
   };
 }
 
@@ -242,13 +234,43 @@ function menu(items: NavigationItem[], origin: string, path: string) {
   });
 }
 
+// Source's home.hbs uses a separate query for the cards after each header.
+export function sourceHeaderCount(custom: SourceSettings) {
+  if (custom.header_style === "Magazine") return 7;
+  if (custom.header_style === "Highlight") return custom.show_featured_posts ? 4 : 10;
+  return 0;
+}
+
+function appearance(custom: SourceSettings) {
+  const color = custom.site_background_color;
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  const light = rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114 < 128000;
+  const fontName = (name: string) =>
+    name === "Elegant serif" ? "serif" : name === "Consistent mono" ? "mono" : "sans";
+  return {
+    custom,
+    light,
+    serif,
+    serifItalic,
+    mono,
+    titleFont: fontName(custom.title_font),
+    bodyFont: fontName(custom.body_font),
+    navigationLayout:
+      custom.navigation_layout === "Stacked"
+        ? "stacked"
+        : custom.navigation_layout === "Logo on the left"
+          ? "left-logo"
+          : "middle-logo",
+    accent: custom.header_and_footer_color === "Accent color",
+  };
+}
+
 export function renderSource(options: SourceOptions, files?: SourceFiles): string {
   if (files && !matchesSource(files)) throw new Error("Unrecognized Source templates");
   const { engine, shell } = files ? compile(files) : bundled;
   const { origin, site, key, member = false, page = 1, pages = 1 } = options;
   const { title, description } = site;
-  const { tag, author } = options;
-  const archive = tag ?? author;
+  const { tag, author, custom } = options;
   const post =
     options.view !== "index" && options.post
       ? present(options.post, origin, options.preview?.member ?? member)
@@ -262,7 +284,19 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const root = tag ? tagPath(tag) : author ? authorPath(author) : "/";
   const pagePath = (n: number) => root + (n === 1 ? "" : "page/" + n + "/");
   const path = post?.url ?? options.archivePath ?? pagePath(page);
+  const home = !tag && !author && !post && page === 1;
+  const count = home ? sourceHeaderCount(custom) : 0;
+  const cards = options.posts.map((item) => present(item, origin, member, true));
+  const cardWithoutTags = (item: SourcePost) =>
+    present({ ...item, tags: [], primaryTag: null }, origin, member, true);
   return engine.renderSync(shell, {
+    ...appearance(custom),
+    ...sourceMetadata(options, origin + path, post?.text),
+    defaultCover,
+    home,
+    showCta: !member && cards.length >= 7,
+    lead: cards.slice(0, count),
+    featured: options.featured.map(cardWithoutTags),
     theme: options.theme,
     preview: !!options.preview,
     isPage: options.view === "page",
@@ -282,27 +316,13 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
       : null,
     member,
     description,
-    metaDescription:
-      archive && page > 1
-        ? ""
-        : author
-          ? (author.meta_description || author.bio || "").trim()
-          : tag
-            ? (tag.description?.trim() ?? "")
-            : description.trim(),
     navigation: menu(site.navigation, origin, path),
     secondaryNavigation: menu(site.secondary_navigation, origin, path),
-    documentTitle:
-      post?.title ??
-      (archive ? archive.name + " - " : "") + title + (page === 1 ? "" : " (Page " + page + ")"),
-    canonical: origin + path,
     next: !post && page < pages ? origin + pagePath(page + 1) : null,
     previous: !post && page > 1 ? origin + pagePath(page - 1) : null,
     allPosts: origin + "/page/2/",
-    posts: options.posts.map((item) => present(item, origin, member, true)),
+    posts: cards.slice(count),
     // Source's post.hbs requests authors only, so these cards have no tags.
-    related: options.related?.map((item) =>
-      present({ ...item, tags: [], primaryTag: null }, origin, member, true),
-    ),
+    related: options.related?.map(cardWithoutTags),
   });
 }

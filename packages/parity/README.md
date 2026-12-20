@@ -207,6 +207,28 @@ try {
 - Compare the eight pairs in ignored `packages/parity/test-results/related/` by theme, audience and viewport (1280 × 800 or 390 × 844). These captures cover the related section only. The harness resolves relative links against each publication's own origin and uses separate IDs and sessions.
 - [Theme validation](test/themes.test.ts) checks that a rejected replacement leaves the active theme intact. Worker cases include missing or recursive references, private outputs, unsupported queries, nested loops and excessive expansion. See the [Liquid authoring example](../../docs/workspace.md#upload-a-liquid-theme-with-related-posts).
 
+## Compare Source settings and metadata
+
+Leave ports 2382–2383, 2486–2487, 2494–2497 free. Use the pinned Ghost image, Docker and Chrome. Start with the target variables unset. Run each command from the repository root in PowerShell. Only the two changed runs should fail. They substitute the wrong layout and validation status and swap two Highlight cards.
+
+```powershell
+pnpm parity source- --reporter=verbose
+pnpm parity source-settings.test.ts source-api.test.ts source-layouts.test.ts --mode changed
+pnpm parity source- --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity source-settings.test.ts source-api.test.ts source-layouts.test.ts --mode changed
+  pnpm parity source- --reporter=verbose
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+- [Settings](test/source-api.test.ts) checks live role changes, invalid multi-field edits and theme isolation. [Design](test/source-design.test.ts) checks the Worker preview, a failed save, retry and reload. Compare public HTML before and after saving.
+- [Reactivation](test/source-settings.test.ts) follows navigation, footer links, List and Grid, Landing and Off, a tagged article, a page and a members-only article. Compare readbacks after switching to an uploaded theme and back. Check 301 and 302 locations against each local origin, missing pages and the link home. The stock cover URL serves the same local ferry image to both browsers.
+- [Layouts](test/source-layouts.test.ts) publishes 22 articles. Compare the exact Highlight and Magazine columns, featured order before and after removing the lead, Latest cards, Search and sidebar visibility. Pair files by view and width in ignored `packages/parity/test-results/source-layouts/` and `source-settings/`. Inspect 1280 × 800 and 390 × 844, including the mobile menu.
+- [Metadata](test/source-metadata.test.ts) warms a page, edits and clears overrides, then sets an external canonical and distinct social images. Compare parsed head values and JSON-LD, including escaped text. Check raw HTML and anonymous keyed reads for protected body text. The two head comparisons explicitly enable structured data on both disposable publications. The regular reference stays private.
+- External scripts stay blocked. Both browsers follow the Source Share hash. Worker checks also inspect the resulting links without following them and search public posts outside the first page, tags and authors. See [G05](../../migration/gaps.md#g05) for the scope of these comparisons.
+
 ## Compare scheduled publication
 
 Use Chrome, Docker and the pinned reference image. Leave both target variables unset and ports 2372–2373, 2392–2393 and 2396 free. Run these PowerShell commands from the workspace root. Only the two changed runs should fail. One comparison substitutes the original schedule for the second one on reopen. The other moves a copy of the observed Content API date one minute forward.

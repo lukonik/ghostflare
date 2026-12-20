@@ -32,6 +32,64 @@ afterEach(async () => {
   await runtime.dispose();
 });
 
+test("sharing overrides persist across partial edits and rejected assignments", async () => {
+  const tag = await tags.create({
+    name: "Port",
+    meta_title: "Port archive",
+    twitter_title: "Port news",
+    og_image: "https://example.test/archive.jpg",
+    canonical_url: "https://example.test/archive/",
+  });
+  const entry = await pages.create(
+    {
+      ...draft,
+      tags: [{ id: tag.id }],
+      custom_excerpt: "Morning arrivals",
+      meta_title: "Timetable",
+      og_description: "This week's schedule",
+      twitter_image: "https://example.test/schedule.jpg",
+      canonical_url: "https://example.test/schedule/",
+    },
+    "owner",
+  );
+  const before = await publicRevision(db);
+  const updated = await tags.edit(tag.id, tag.updatedAt, {
+    twitter_title: null,
+    canonical_url: null,
+  });
+  expect(updated).toMatchObject({
+    meta_title: "Port archive",
+    twitter_title: null,
+    canonical_url: null,
+  });
+  expect(await publicRevision(db)).not.toBe(before);
+  const current = await pages.edit(entry.id, entry.updatedAt, { meta_title: null });
+  expect(current).toMatchObject({ custom_excerpt: "Morning arrivals", meta_title: null });
+  const revision = await publicRevision(db);
+  await expect(
+    pages.edit(entry.id, current!.updatedAt, {
+      og_description: "x".repeat(501),
+      tags: [{ name: "Other" }],
+    }),
+  ).rejects.toThrow();
+  expect(await publicRevision(db)).toBe(revision);
+  expect(await pages.findPublicBySlug(entry.slug)).toMatchObject({
+    custom_excerpt: "Morning arrivals",
+    meta_title: null,
+    og_description: "This week's schedule",
+    twitter_image: "https://example.test/schedule.jpg",
+    canonical_url: "https://example.test/schedule/",
+    tags: [
+      {
+        meta_title: "Port archive",
+        twitter_title: null,
+        og_image: "https://example.test/archive.jpg",
+      },
+    ],
+  });
+  expect(await tags.findBySlug("other")).toBeNull();
+});
+
 test("inline names, normalized slugs and IDs preserve the first occurrence and order", async () => {
   const created = await posts.create(
     {

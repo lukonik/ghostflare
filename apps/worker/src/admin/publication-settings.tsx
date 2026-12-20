@@ -293,6 +293,15 @@ export function PublicationSettings({
               )}
             </form>
             <h2 className="mt-12 mb-5 text-2xl font-bold tracking-tight">Site</h2>
+            <section className="publication-card mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold">Design &amp; branding</h3>
+                <p className="mt-1 text-sm">Change the layout and appearance of your theme</p>
+              </div>
+              <a href="#/settings/design/edit" className="publication-action">
+                Customize
+              </a>
+            </section>
             <section data-testid="navigation" className="publication-card">
               <header className="flex items-start justify-between gap-3">
                 <div>

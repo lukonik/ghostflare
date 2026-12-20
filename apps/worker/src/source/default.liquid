@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+<html lang="en" class="has-{% if light %}light{% else %}dark{% endif %}-text"{% if theme %} data-theme="{{ theme }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ documentTitle }}</title>
-  <link rel="canonical" href="{{ canonical }}">
-  {% if post == nil and metaDescription != empty %}<meta name="description" content="{{ metaDescription }}">{% endif %}
+  <link rel="canonical" href="{{ canonicalUrl }}">
+  {% include 'metadata' %}
   {% if previous %}<link rel="prev" href="{{ previous }}">{% endif %}
   {% if next %}<link rel="next" href="{{ next }}">{% endif %}
   {% if preview %}
@@ -18,15 +18,21 @@
   <meta name="ghost-content-api" data-key="{{ key }}">
   <link rel="preload" as="font" href="{{ font }}" type="font/woff2" crossorigin>
   <style>
+    :root { --background-color: {{ custom.site_background_color }} }
     @font-face{font-family:Inter;src:url("{{ font }}") format("woff2");font-weight:100 900;font-display:swap}
+    {% if titleFont == "serif" or bodyFont == "serif" %}
+      @font-face{font-family:"EB Garamond";src:url("{{ serif }}") format("woff2");font-weight:400 800;font-display:swap}
+      @font-face{font-family:"EB Garamond";src:url("{{ serifItalic }}") format("woff2");font-weight:400 800;font-style:italic;font-display:swap}
+    {% endif %}
+    {% if titleFont == "mono" %}@font-face{font-family:"JetBrains Mono";src:url("{{ mono }}") format("woff2");font-weight:100 800;font-display:swap}{% endif %}
     {{ css | raw }}
   </style>
 </head>
-<body class="{% if isPage %}page-template page-{{ post.slug }}{% elsif post %}post-template{{ post.tagClasses }}{% elsif author %}author-template author-{{ author.slug }}{% elsif tag %}tag-template tag-{{ tag.slug }}{% else %}home-template{% endif %}{% if previous %} paged{% endif %} has-sans-title has-sans-body">
+<body class="{% if isPage %}page-template page-{{ post.slug }}{% elsif post %}post-template{{ post.tagClasses }}{% elsif author %}author-template author-{{ author.slug }}{% elsif tag %}tag-template tag-{{ tag.slug }}{% elsif home %}home-template{% endif %}{% if previous %} paged{% endif %} has-{{ titleFont }}-title has-{{ bodyFont }}-body">
 <div class="gh-viewport">
-  <header id="gh-navigation" class="gh-navigation">
+  <header id="gh-navigation" class="gh-navigation is-{{ navigationLayout }}{% if accent %} has-accent-color{% endif %}">
     <div class="gh-navigation-inner">
-      <a class="gh-navigation-logo" href="/">{{ title }}</a>
+      <a class="gh-navigation-logo is-title" href="/">{{ title }}</a>
       <button class="gh-search" aria-label="Search" popovertarget="search">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
       </button>
@@ -55,16 +61,14 @@
   {% if isPage %}{% include 'page' %}{% elsif post %}{% include 'article' %}{% else %}{% include 'listing' %}{% endif %}
   <section popover id="search">
     <label>Search <input type="search" autofocus></label>
-    <ul>
-      {% if post %}<li><a href="{{ post.url }}">{{ post.title }}</a></li>{% endif %}
-      {% for item in posts %}<li><a href="{{ item.url }}">{{ item.title }}</a></li>{% endfor %}
-    </ul>
+    <p role="status"></p>
+    <ul></ul>
   </section>
-  <footer class="gh-footer">
+  <footer class="gh-footer{% if accent %} has-accent-color{% endif %}">
     {% unless member %}
       <section class="gh-footer-signup">
-        <h2 class="gh-footer-signup-header">{{ title }}</h2>
-        <p class="gh-footer-signup-subhead">{{ description }}</p>
+        <h2 class="gh-footer-signup-header is-title">{{ custom.signup_heading | default: title }}</h2>
+        <p class="gh-footer-signup-subhead is-body">{{ custom.signup_subheading | default: description }}</p>
         {% include 'signup' %}
       </section>
     {% endunless %}
@@ -73,7 +77,7 @@
       <a href="https://www.facebook.com/ghost" aria-label="Facebook"><svg width="20" height="20" viewBox="0 0 20 20"><circle fill="currentColor" cx="10" cy="10" r="10"/><path fill="white" d="M9 20v-8H6V9h3V7c0-3 1-4 4-4h2v3h-2q-1 0-1 1v2h3l-.5 3H12v8z"/></svg></a>
     </div>
     <div class="gh-footer-bar">
-      <span class="gh-footer-logo">{{ title }}</span>
+      <span class="gh-footer-logo is-title">{{ title }}</span>
       <nav class="gh-footer-menu" aria-label="Secondary">
         {% if secondaryNavigation.size > 0 %}
           <ul class="nav">

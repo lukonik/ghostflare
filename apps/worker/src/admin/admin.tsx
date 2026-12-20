@@ -6,6 +6,7 @@ import { AdminError, adminRequest, getAdmin } from "./api";
 import { SignIn, Verify } from "./sign-in";
 import { Editor, Posts } from "./editor";
 import { ThemePanel } from "../themes/panel";
+import { SourceDesign } from "../themes/design";
 import { Signup } from "./signup";
 import { isOwnStaffProfile, StaffPanel, staffProfilePath, staffProfileSlug } from "./staff";
 import { staffAccess, type StaffUser } from "./staff-access";
@@ -48,15 +49,18 @@ export function Admin() {
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
   const staffProfileScreen = Boolean(staffProfileSlug(screen));
   const myProfile = screen === "/my-profile";
-  const themeScreen = screen === "/settings/design/change-theme";
+  const designScreen = screen === "/settings/design/edit";
+  const themeScreen = screen === "/settings/design/change-theme" || designScreen;
   const publicationScreen = /^\/settings(?:\/general|\/navigation(?:\/edit)?)?$/.test(screen);
   const { data, isError, refetch } = useQuery({
     queryKey: ["session"],
     queryFn: loadSession,
     // A failed background check could unmount an editing screen and discard
     // local edits. Initial entry and every write still check the staff session.
-    refetchOnWindowFocus: !editor && !publicationScreen && !tagsScreen && !staffProfileScreen,
-    refetchOnReconnect: !editor && !publicationScreen && !tagsScreen && !staffProfileScreen,
+    refetchOnWindowFocus:
+      !editor && !publicationScreen && !designScreen && !tagsScreen && !staffProfileScreen,
+    refetchOnReconnect:
+      !editor && !publicationScreen && !designScreen && !tagsScreen && !staffProfileScreen,
   });
 
   useEffect(() => {
@@ -196,6 +200,8 @@ export function Admin() {
         beforeLeave={beforeLeave}
       />
     );
+  if (designScreen && access.administrator)
+    return <SourceDesign key={staff.id} staffId={staff.id} beforeLeave={beforeSettingsLeave} />;
   const compactNavigation = pagesScreen || (tagsScreen && access.staffSettings);
   const navigationToggle = compactNavigation && (
     <Button

@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sharingColumns, sharingFields } from "./sharing";
 
 const tags = sqliteTable("tags", {
   id: text().primaryKey(),
@@ -22,6 +23,7 @@ const tags = sqliteTable("tags", {
   visibility: text({ enum: ["public", "internal"] }).notNull(),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
+  ...sharingColumns(),
 });
 
 const links = sqliteTable("posts_tags", {
@@ -66,7 +68,7 @@ function uniqueSlug(base: string, taken: Set<string>) {
   return slug;
 }
 
-function newTag(input: TagInput, slug: string): Tag {
+function newTag(input: TagInput, slug: string) {
   const name = input.name?.trim() || (input.slug ? slug : "");
   if (!name || name.startsWith(",") || name.length > 191)
     throw new TagInputError("Invalid tag name");
@@ -77,6 +79,7 @@ function newTag(input: TagInput, slug: string): Tag {
     slug,
     visibility: name.startsWith("#") ? "internal" : (input.visibility ?? "public"),
     description: input.description ?? null,
+    ...sharingFields(input),
     createdAt: now,
     updatedAt: now,
   };
@@ -184,6 +187,7 @@ export function createTagRepository(binding: D1Database) {
             name,
             slug,
             description: patch.description,
+            ...sharingFields(patch),
             updatedAt,
             visibility: sql`case when substr(${name ?? tags.name}, 1, 1) = '#' then 'internal'
             else ${patch.visibility ?? tags.visibility} end`,
@@ -285,7 +289,7 @@ async function resolve(db: DrizzleD1Database, inputs: TagReference[]) {
   for (const tag of found) if (!byName.has(tag.name)) byName.set(tag.name, tag);
   const taken = new Set(bySlug.keys());
   const ids = new Set<string>();
-  const additions: Tag[] = [];
+  const additions: ReturnType<typeof newTag>[] = [];
   for (const input of candidates) {
     const existing =
       input.id !== undefined
@@ -318,7 +322,10 @@ export async function replaceTags(
   return [
     db.delete(links).where(and(eq(links.postId, postId), guard)),
     db.insert(tags).select(sql`select value ->> 'id', value ->> 'name', value ->> 'slug',
-      value ->> 'description', value ->> 'visibility', value ->> 'createdAt', value ->> 'updatedAt'
+      value ->> 'description', value ->> 'visibility', value ->> 'createdAt', value ->> 'updatedAt',
+      value ->> 'meta_title', value ->> 'meta_description', value ->> 'og_title',
+      value ->> 'og_description', value ->> 'twitter_title', value ->> 'twitter_description',
+      value ->> 'canonical_url', value ->> 'og_image', value ->> 'twitter_image'
       from json_each(${JSON.stringify(additions)}) where ${guard}`),
     db
       .insert(links)

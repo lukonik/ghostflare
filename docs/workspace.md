@@ -45,6 +45,16 @@ The port's workspace discovers packages under `apps/` and `packages/`. The Ghost
 
 Vite regenerates `apps/worker/src/routeTree.gen.ts` when starting development or building. Commit route-tree changes when adding or changing file routes so a fresh checkout can type-check immediately. See the [TanStack Router FAQ](https://tanstack.com/router/latest/docs/faq#should-i-commit-my-routetreegents-file-into-git).
 
+## Customize Source
+
+Apply [0013_featured_posts.sql](../packages/database/migrations/0013_featured_posts.sql) and [0014_sharing_metadata.sql](../packages/database/migrations/0014_sharing_metadata.sql) after 0012. Apply each migration in one D1 batch. Use the existing `THEMES` R2 bucket. Leave the active theme set to the built-in Source.
+
+As Owner or Administrator, open **Change theme → Customize**. Try **Highlight** with featured posts or **Landing** with your own header text. Switch the preview between desktop and mobile. The preview shows the anonymous homepage. **Save** or Ctrl+S publishes the changes. Activate another theme, return to Source and reopen Customize to check your values. Each theme keeps its own layout. Uploaded themes do not expose the Source controls.
+
+Use the Admin API to set `featured` on a post, `custom_excerpt` on a post or page, or [sharing fields](../packages/database/README.md#featured-posts-and-sharing-metadata) on a post, page or tag. Treat excerpts, canonical links and social cards as public, including on restricted articles. Use a site-relative path starting with one slash or a credential-free HTTP(S) URL. A custom canonical changes the Share link. The JSON-LD article URL remains on your publication.
+
+The default build follows the private reference configuration. To include Open Graph, Twitter cards and JSON-LD, set the Worker variable `USE_STRUCTURED_DATA` to the string `"true"`. The title, description when available and canonical link are independent of this switch. See the [Source comparisons](../packages/parity/README.md#compare-source-settings-and-metadata) for both viewport sizes and the [known limits](../migration/gaps.md#g05).
+
 ## Upload a Liquid theme with related posts
 
 In Admin, select **Change theme** in the sidebar as Owner or Administrator. Choose **Upload theme**, select a ZIP and activate it. Give the ZIP a name such as `journal.zip`. Keep `package.json`, `index.liquid`, `post.liquid` and an optional `page.liquid` at its root. The page view falls back to the post template. Use `{"name":"journal","version":"1.0.0"}` for the manifest.

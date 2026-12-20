@@ -95,9 +95,14 @@ test("a failed upgrade rolls back and retry preserves bylines, tags, pending mai
   await check();
   await db.prepare("DROP TRIGGER fail_revision").run();
   await migrate(db, "0012_feature_images.sql");
+  await migrate(db, "0013_featured_posts.sql");
+  await migrate(db, "0014_sharing_metadata.sql");
   const migrated = await publicRevision(db);
   expect(migrated).not.toBe(before);
   expect(await posts.findByUuid("one")).toMatchObject({
+    featured: false,
+    custom_excerpt: null,
+    meta_title: null,
     featureImage: null,
     featureImageAlt: null,
     authors: [{ id: "writer" }, { id: "owner" }],

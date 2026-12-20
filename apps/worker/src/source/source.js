@@ -23,18 +23,122 @@ document.querySelector("#navigation").addEventListener("click", (event) => {
   if (event.target.closest("a")) menu.setAttribute("aria-expanded", "false");
 });
 
-const search = document.querySelector("#search input");
-search.addEventListener("input", () => {
-  for (const item of document.querySelectorAll("#search li")) {
-    item.hidden = !item.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+// Source delegates to Sodo Search. Load public titles, excerpts and taxonomy
+// names only when opened, using the publication's anonymous Content API.
+const dialog = document.querySelector("#search");
+const search = dialog.querySelector("input");
+const statusMessage = dialog.querySelector("p");
+const results = dialog.querySelector("ul");
+async function searchEntries(resource, signal) {
+  const params = new URLSearchParams({
+    key: document.querySelector('meta[name="ghost-content-api"]').dataset.key,
+    fields: resource === "posts" ? "title,excerpt,url" : "name,url",
+    limit: "100",
+  });
+  if (resource === "tags") params.set("filter", "visibility:public");
+  const entries = [];
+  let page = 1;
+  do {
+    params.set("page", String(page));
+    const response = await fetch("/ghost/api/content/" + resource + "/?" + params, {
+      credentials: "omit",
+      mode: "same-origin",
+      redirect: "error",
+      signal,
+    });
+    if (!response.ok) throw new Error("Search unavailable");
+    const data = await response.json();
+    for (const item of data[resource]) {
+      const url = new URL(item.url);
+      if (url.origin !== location.origin) continue;
+      const label = item.title || item.name;
+      entries.push({
+        label,
+        url: url.href,
+        text: (label + " " + (item.excerpt || "")).toLowerCase(),
+      });
+    }
+    page = data.meta.pagination.next;
+  } while (page);
+  return entries;
+}
+let searchData;
+let load;
+function showMatches() {
+  if (!searchData) return;
+  const query = search.value.trim().toLowerCase();
+  const matches = searchData.filter((item) => item.text.includes(query));
+  results.replaceChildren(
+    ...matches.map(({ label, url }) => {
+      const row = document.createElement("li");
+      const anchor = document.createElement("a");
+      anchor.textContent = label;
+      anchor.href = url;
+      row.append(anchor);
+      return row;
+    }),
+  );
+  statusMessage.textContent = matches.length ? "" : "No results found";
+}
+search.addEventListener("input", showMatches);
+dialog.addEventListener("toggle", async () => {
+  load?.abort();
+  results.replaceChildren();
+  searchData = null;
+  if (!dialog.matches(":popover-open")) return;
+  load = new AbortController();
+  const { signal } = load;
+  statusMessage.textContent = "Searching…";
+  try {
+    const groups = await Promise.all(
+      ["posts", "tags", "authors"].map((kind) => searchEntries(kind, signal)),
+    );
+    if (signal.aborted) return;
+    searchData = groups.flat();
+    showMatches();
+  } catch {
+    if (!signal.aborted) statusMessage.textContent = "Search is unavailable. Please try again.";
   }
 });
-document.querySelector("#share input")?.addEventListener("focus", (event) => event.target.select());
+const share = document.querySelector("#share");
+if (share) {
+  const url = document.head.querySelector('link[rel="canonical"]').href;
+  const title = document.head.querySelector('meta[property="og:title"]')?.content || document.title;
+  const text = [title, url].filter(Boolean).join(" ");
+  const body = [title, url].filter(Boolean).join("\n\n");
+  share.querySelector("input").value = url;
+  share.querySelector("a").href =
+    "mailto:?subject=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
+  function addNetwork(name, address, values) {
+    const link = document.createElement("a");
+    link.textContent = name;
+    link.href = address + "?" + new URLSearchParams(values);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    share.querySelector(".gh-share-links").append(link);
+  }
+  addNetwork("X", "https://twitter.com/intent/tweet", { url, text: title });
+  addNetwork("Facebook", "https://www.facebook.com/sharer/sharer.php", { u: url });
+  addNetwork("Threads", "https://www.threads.net/intent/post", { text });
+  addNetwork("LinkedIn", "https://www.linkedin.com/shareArticle", { mini: "true", url, title });
+  addNetwork("Bluesky", "https://bsky.app/intent/compose", { text });
+  const syncShare = () => {
+    if (location.hash === "#/share") share.showPopover();
+    else share.hidePopover();
+  };
+  share.querySelector("input").addEventListener("focus", (event) => event.target.select());
+  share.addEventListener("toggle", () => {
+    if (!share.matches(":popover-open") && location.hash === "#/share")
+      history.replaceState(null, "", location.pathname + location.search);
+  });
+  window.addEventListener("hashchange", syncShare);
+  syncShare();
+}
 
 // Source 1.7.7 pagination.js follows the archive's head links, leaving the
 // browser URL and the existing cards in place as the footer comes into view.
 function paginateArchive() {
-  const feed = document.querySelector(":is(.tag-template, .author-template) .gh-feed");
+  const feed = document.querySelector(":is(.tag-template, .author-template, .paged) .gh-feed");
   const footer = document.querySelector(".gh-footer");
   const next = document.head.querySelector('link[rel="next"]');
   if (!feed || !footer || !next) return;
@@ -70,7 +174,7 @@ function paginateArchive() {
 }
 paginateArchive();
 
-for (const form of document.querySelectorAll(".gh-form")) {
+for (const form of document.querySelectorAll("form.gh-form")) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = form.querySelector("button");

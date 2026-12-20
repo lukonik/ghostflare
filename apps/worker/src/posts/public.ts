@@ -3,17 +3,20 @@ import {
   createAuthorRepository,
   createPostRepository,
   createTagRepository,
+  sharingFields,
   type Reader,
 } from "@ghostflare/database";
 import { publicationSettings } from "@ghostflare/database/staff";
 import { postAuthorFilter, publicAuthor, readAuthors } from "./authors";
 import { currentMember } from "../members";
-import { activeTheme, renderTheme, type ThemeEnv } from "../themes";
+import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../themes";
+import { sourceDefaults, type SourceSettings } from "../themes/settings";
 import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
-import { renderMissingPage, renderSource, paragraphText } from "../source";
-import type { StaffEnv } from "../auth";
-import { failure, respond } from "../auth/http";
+import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } from "../source";
+import { currentStaff, type StaffEnv } from "../auth";
+import { denied, failure, respond } from "../auth/http";
+import { previewSettings } from "../themes/settings-api";
 import { missingRecord, pagination } from "./admin";
 import { postTagFilter, postTags, readTags, segment } from "./tags";
 import { renderFeed } from "./rss";
@@ -66,7 +69,8 @@ export async function preview(request: Request, env: ThemeEnv) {
   const detail = { ...post, html: visible ? post.html : "" };
   // An arbitrary uploaded document can replace the referrer policy. Keep
   // private URLs on reviewed Source templates until G05 covers other themes.
-  const response = await renderPage(request, env, active?.source ? active : undefined, {
+  const custom = active ? sourceDefaults : (await sourceSettings(env.THEMES)).values;
+  const response = await renderPage(request, env, active?.source ? active : undefined, custom, {
     detail,
     member,
   });
@@ -85,6 +89,8 @@ const utc = (date: string | null) => date?.replace(/\.\d{3}Z$/, "+00:00") ?? nul
 
 function contentFields(post: PublicPost, url: URL, reader: Reader) {
   const text = paragraphText(post.html);
+  const access =
+    post.visibility === "public" || (post.visibility === "members" && reader === "member");
   const fields = url.searchParams.get("fields")?.split(",");
   const formats = url.searchParams.get("formats")?.split(",") ?? ["html"];
   const include = url.searchParams.get("include")?.split(",");
@@ -102,17 +108,18 @@ function contentFields(post: PublicPost, url: URL, reader: Reader) {
     slug: post.slug,
     ...(formats.includes("html") ? { html: readerHtml(post.html, url.origin) } : {}),
     ...(formats.includes("plaintext") || fields?.includes("plaintext") ? { plaintext: text } : {}),
-    excerpt: text.split(" ", 50).join(" "),
+    excerpt: access ? post.custom_excerpt || text.split(" ", 50).join(" ") : "",
     visibility: post.visibility,
+    featured: post.featured,
     url: url.origin + "/" + post.slug + "/",
     created_at: utc(post.createdAt),
     updated_at: utc(post.updatedAt),
     published_at: utc(post.publishedAt),
-    access: post.visibility === "public" || reader === "member",
+    access,
     feature_image: post.featureImage,
     feature_image_alt: post.featureImageAlt,
-    custom_excerpt: null,
-    canonical_url: null,
+    ...sharingFields(post),
+    custom_excerpt: post.custom_excerpt,
     ...(post.type === "page"
       ? { show_title_and_feature_image: post.showTitleAndFeatureImage }
       : {}),
@@ -142,14 +149,16 @@ function contentFields(post: PublicPost, url: URL, reader: Reader) {
 // Construct a narrow Liquid scope from the same reader-filtered D1 rows as
 // Source. In particular, never pass a staff record, session or preview UUID.
 function themePost(post: PublicPost, reader: Reader) {
+  const access =
+    post.visibility === "public" || (post.visibility === "members" && reader === "member");
   return {
     title: post.title,
     slug: post.slug,
     url: "/" + encodeURIComponent(post.slug) + "/",
     author: post.authors.map(({ name }) => name).join(", "),
-    access: post.visibility === "public" || (post.visibility === "members" && reader === "member"),
+    access,
     html: post.html,
-    excerpt: paragraphText(post.html).split(" ", 50).join(" "),
+    excerpt: access ? post.custom_excerpt || paragraphText(post.html).split(" ", 50).join(" ") : "",
   };
 }
 
@@ -250,38 +259,84 @@ function missingPage({ headers = new Headers(), invalidPage = false } = {}) {
 }
 
 export async function publicPage(request: Request, env: ThemeEnv) {
-  if (new URL(request.url).pathname === "/rss/")
-    return cachedPublic(request, env, () => renderFeed(request, env));
+  const { pathname, search } = new URL(request.url);
+  // Ghost's pretty-urls runs before the collection, taxonomy and entry routers.
+  // A Location assembled from the request path must stay site-relative.
+  const redirect = (path: string) =>
+    new Response(null, { status: 301, headers: { Location: path + search } });
+  if (pathname.startsWith("//")) return missingPage();
+  if (!pathname.endsWith("/") && !/\.[a-z0-9]+$/i.test(pathname))
+    return redirect(pathname.replace(/\/{2,}/g, "/") + "/");
+  if (/\/amp\/$/i.test(pathname)) return redirect(pathname.slice(0, -4));
+  if (/[A-Z]/.test(pathname.replace(/%[a-f0-9]{2}/gi, ""))) return redirect(pathname.toLowerCase());
+  // RSS and Admin aliases precede the taxonomy lookup, including unknown slugs.
+  if (/^\/(?:(?:tag|author)\/[^/]+\/)?feed\/$/.test(pathname))
+    return new Response(null, {
+      status: 301,
+      headers: { Location: pathname.slice(0, -5) + "rss/" },
+    });
+  const edit = /^\/(tag|author)\/([^/]+)\/edit\/$/.exec(pathname);
+  if (edit) {
+    const section = edit[1] === "tag" ? "tags" : "settings/staff";
+    return Response.redirect(
+      new URL("/ghost/#/" + section + "/" + edit[2] + "/", request.url),
+      302,
+    );
+  }
+  if (pathname === "/rss/") return cachedPublic(request, env, () => renderFeed(request, env));
   const active = await activeTheme(env);
   if (active === null) return new Response("Theme unavailable", { status: 503 });
-  // An activated Source upload must never reuse HTML from the previous theme.
+  // Read the exact settings used for this render before the cache lookup.
+  // Uploaded packages never inherit the built-in theme's customizations.
+  const settings = active ? undefined : await sourceSettings(env.THEMES);
   const variant = active?.templates
     ? null
-    : active
-      ? active.name + "/" + active.version
-      : undefined;
-  return cachedPublic(request, env, () => renderPage(request, env, active), variant);
+    : [
+        "source",
+        env.USE_STRUCTURED_DATA === "true" ? "social" : "private",
+        active?.name ?? "source",
+        active?.version ?? settings?.version,
+      ].join("/");
+  return cachedPublic(
+    request,
+    env,
+    () => renderPage(request, env, active, settings?.values ?? sourceDefaults),
+    variant,
+  );
+}
+
+// The staff session is scoped to /ghost. Render the design preview here as
+// an anonymous homepage without forwarding staff cookies or filling caches.
+export async function previewSource(request: Request, env: ThemeEnv) {
+  if (request.method !== "POST") return new Response(null, { status: 405 });
+  const staff = await currentStaff(request, env);
+  if (staff?.role !== "Owner" && staff?.role !== "Administrator") return denied();
+  const custom = await previewSettings(request);
+  if (custom instanceof Response) return custom;
+  const page = await renderPage(new Request(new URL("/", request.url)), env, undefined, custom);
+  page.headers.set(
+    "Content-Security-Policy",
+    "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https://static.ghost.org; font-src 'self'",
+  );
+  page.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return page;
 }
 
 async function renderPage(
   request: Request,
   env: ThemeEnv,
   active: Awaited<ReturnType<typeof activeTheme>>,
+  custom: SourceSettings,
   preview?: { detail: PublicPost; member: boolean },
 ) {
   const { origin, pathname, search } = new URL(request.url);
   const archive = /^\/(tag|author)\/([^/]+)(?:\/page\/(\d+)|\/(rss))?\/?$/i.exec(pathname);
-  if (archive) {
-    // Ghost's pretty-urls runs before the taxonomy router's page-param.
-    // Preserve the query through each redirect, including the page-one alias.
-    const redirect = (path: string) =>
-      new Response(null, { status: 301, headers: { Location: path + search } });
-    if (!pathname.endsWith("/")) return redirect(pathname + "/");
-    if (/[A-Z]/.test(pathname.replace(/%[a-f0-9]{2}/gi, "")))
-      return redirect(pathname.toLowerCase());
-    if (Number(archive[3]) === 1) return redirect("/" + archive[1] + "/" + archive[2] + "/");
-    if (Number(archive[3]) === 0) return missingPage({ invalidPage: true });
+  const pageParam = archive?.[3] ?? /^\/page\/(\d+)\/$/.exec(pathname)?.[1];
+  if (Number(pageParam) === 1) {
+    const root = archive ? "/" + archive[1] + "/" + archive[2] + "/" : "/";
+    return new Response(null, { status: 301, headers: { Location: root + search } });
   }
+  if (Number(pageParam) === 0) return missingPage({ invalidPage: true });
   const tag =
     archive?.[1] === "tag"
       ? await createTagRepository(env.DB).findBySlug(segment(archive[2]), {
@@ -300,21 +355,21 @@ async function renderPage(
   const member = request.headers.has("cookie") && !!(await currentMember(request, env));
   const reader: Reader = member ? "member" : "anonymous";
   const repo = createPostRepository(env.DB);
-  const slug = /^\/([^/]+)\/$/.exec(pathname)?.[1];
+  const entry = /^\/([^/]+)\/(?:(edit)\/)?$/.exec(pathname);
+  const slug = entry?.[1];
   const detail =
     preview?.detail ??
     (slug &&
       ((await repo.findPublicBySlug(segment(slug), reader)) ??
         (await createPostRepository(env.DB, "page").findPublicBySlug(segment(slug), reader))));
-  const page = archive
-    ? Number(archive[3] ?? 1)
-    : pathname === "/"
-      ? 1
-      : Number(/^\/page\/([1-9]\d*)\/$/.exec(pathname)?.[1]);
+  if (entry?.[2] && detail)
+    return Response.redirect(
+      origin + "/ghost/#/editor/" + detail.type + "/" + detail.id + "/",
+      302,
+    );
+  const page = Number(pageParam ?? (archive || pathname === "/" ? 1 : NaN));
   const limit = 12;
   if (!detail && !Number.isSafeInteger(page * limit)) return missingPage();
-  if (!detail && !archive && page === 1 && pathname !== "/")
-    return Response.redirect(origin + "/", 301);
   const view = detail ? detail.type : "index";
   if (detail) detail.html = readerHtml(detail.html, origin);
   const site = await publicationSettings(env.DB);
@@ -345,9 +400,19 @@ async function renderPage(
     });
   }
   const key = await contentKey(env.DB);
+  // Source's home header consumes the newest cards before Latest. Its
+  // "See all" destination starts with those first twelve articles again.
+  const headerCount = !archive && page === 1 ? sourceHeaderCount(custom) : 0;
+  const allPosts = !archive && page === 2;
   const listing = detail
     ? null
-    : await repo.listPublic({ page, limit, reader, tagId: tag?.id, authorId: author?.id });
+    : await repo.listPublic({
+        page: allPosts ? 1 : page,
+        limit: allPosts ? limit * 2 : limit + headerCount,
+        reader,
+        tagId: tag?.id,
+        authorId: author?.id,
+      });
   const pages = Math.max(1, Math.ceil((listing?.total ?? 0) / limit));
   if (!detail && page > pages) return missingPage({ invalidPage: true });
   const html = renderSource(
@@ -356,13 +421,29 @@ async function renderPage(
       site,
       origin,
       key,
+      custom,
+      useStructuredData: env.USE_STRUCTURED_DATA === "true",
+      featured:
+        headerCount && custom.show_featured_posts
+          ? (
+              await repo.listPublic({
+                page: 1,
+                limit: custom.header_style === "Magazine" ? 4 : 6,
+                reader,
+                featured: true,
+              })
+            ).posts
+          : [],
       posts: listing?.posts ?? [],
-      related: view === "post" ? await queryPosts({ excludeCurrent: true, limit: 4 }) : [],
+      related:
+        view === "post" && custom.show_related_articles
+          ? await queryPosts({ excludeCurrent: true, limit: 4 })
+          : [],
       author: author ?? undefined,
       tag: tag ?? undefined,
       page: detail ? 1 : page,
       pages,
-      archivePath: archive ? pathname : undefined,
+      archivePath: !detail ? pathname : undefined,
       post: detail || undefined,
       member,
       preview: preview && { member: preview.member },
@@ -374,7 +455,7 @@ async function renderPage(
     headers: {
       // Only reviewed Source cards can be appended to an existing document.
       // A sandboxed theme may have been activated between page requests.
-      ...(archive ? { "X-Ghostflare-Source": "archive" } : {}),
+      ...(archive || page > 1 ? { "X-Ghostflare-Source": "archive" } : {}),
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store",
       Vary: "Cookie",

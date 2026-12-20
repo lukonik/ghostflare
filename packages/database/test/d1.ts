@@ -59,6 +59,8 @@ export async function migrateThroughAuthors(db: TestDatabase) {
 export async function migrateAfterAuthors(db: TestDatabase) {
   await migrate(db, "0011_scheduling.sql");
   await migrate(db, "0012_feature_images.sql");
+  await migrate(db, "0013_featured_posts.sql");
+  await migrate(db, "0014_sharing_metadata.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

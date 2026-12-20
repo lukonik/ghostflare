@@ -2,7 +2,11 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-export function staffGhostPublication(port = 2372, controlClock = false) {
+export function staffGhostPublication(
+  port = 2372,
+  controlClock = false,
+  useStructuredData = false,
+) {
   const project = `ghostflare-staff-parity-${randomUUID()}`;
   const origin = `http://127.0.0.1:${port}`;
   const mailUrl = `http://127.0.0.1:${port + 1}/mail/`;
@@ -22,6 +26,7 @@ export function staffGhostPublication(port = 2372, controlClock = false) {
 ${clock}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"]
     environment:
       url: ${origin}
+      privacy__useStructuredData: "${useStructuredData}"
       security__staffDeviceVerification: "true"
   mailbox:
     extends:

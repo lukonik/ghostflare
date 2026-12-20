@@ -4,15 +4,22 @@ import { currentStaff, type StaffEnv } from "../auth";
 import { authorizationError, denied, failure, originError, respond } from "../auth/http";
 import { validate } from "./bundle";
 import { compileTheme, type Templates, type ThemeContext } from "./liquid";
+import { sourceDefinitions } from "./settings";
+import { activeKey, customThemeSettings, reactivateSource } from "./settings-api";
+export { sourceSettings } from "./settings-api";
 
 export interface ThemeEnv extends StaffEnv {
   THEMES: R2Bucket;
+  USE_STRUCTURED_DATA?: string;
 }
 
 const prefix = "installed/";
-const activeKey = "active";
 const maxRequest = 512 * 1024;
-const source = { name: "source", version: "1.7.7" };
+const source = {
+  name: "source",
+  version: "1.7.7",
+  config: { posts_per_page: 12, card_assets: true, custom: sourceDefinitions },
+};
 
 function describe(name: string, manifest: unknown, active?: string) {
   return {
@@ -100,7 +107,8 @@ export async function handleThemes(request: Request, env: ThemeEnv) {
     /^\/ghost\/api\/admin\/themes(?:\/(active|upload|([a-z0-9][a-z0-9_-]{0,63})\/activate))?\/?$/.exec(
       url.pathname,
     );
-  if (!match) return;
+  const settings = /^\/ghost\/api\/admin\/custom_theme_settings\/?$/.test(url.pathname);
+  if (!match && !settings) return;
   const refused =
     authorizationError(request) ?? originError(request, env.ADMIN_ORIGIN ?? url.origin);
   if (refused) return refused;
@@ -108,6 +116,7 @@ export async function handleThemes(request: Request, env: ThemeEnv) {
   if (!staff) return denied();
 
   const bucket = env.THEMES;
+  if (!match) return customThemeSettings(request, bucket, staff.role);
   const [, action, name] = match;
   // All editorial roles may browse. Reading the active theme is a distinct
   // permission, and only administrators may replace or activate a theme.
@@ -134,8 +143,10 @@ export async function handleThemes(request: Request, env: ThemeEnv) {
         name + " cannot be activated because it was not found in the theme directory.",
       );
     // The public renderer selects bundled Source when no R2 override exists.
-    if (name === source.name) await bucket.delete(activeKey);
-    else await bucket.put(activeKey, name);
+    if (name === source.name) {
+      if (!(await reactivateSource(bucket)))
+        return failure(409, "ConflictError", "Theme settings changed. Please try again.");
+    } else await bucket.put(activeKey, name);
     return installed(theme);
   }
   if (request.method === "GET" && (!action || action === "active")) {

@@ -1,0 +1,62 @@
+{% case custom.header_style %}
+  {% when "Highlight", "Magazine" %}
+    <section class="gh-header is-{{ custom.header_style | downcase }}">
+      <div class="gh-header-inner">
+        {% if custom.header_style == "Highlight" %}
+          <div class="gh-header-left">
+            {% for item in lead limit:1 %}{% include 'postCard' %}{% endfor %}
+          </div>
+          <div class="gh-header-middle">
+            {% for item in lead offset:1 limit:3 %}{% include 'postCard' %}{% endfor %}
+          </div>
+          <div class="gh-header-right">
+            {% if custom.show_featured_posts %}
+              <section class="gh-featured">
+                <h2 class="gh-featured-title">Featured</h2>
+                <div class="gh-featured-feed">{% for item in featured %}{% include 'postCard' %}{% endfor %}</div>
+              </section>
+            {% else %}
+              <div class="gh-featured-feed">{% for item in lead offset:4 %}{% include 'postCard' %}{% endfor %}</div>
+            {% endif %}
+          </div>
+        {% else %}
+          {% for item in lead limit:1 %}{% include 'postCard' %}{% endfor %}
+          <div class="gh-header-left">
+            {% for item in lead offset:1 limit:3 %}{% include 'postCard' %}{% endfor %}
+          </div>
+          <div class="gh-header-right">
+            {% for item in lead offset:4 %}{% include 'postCard' %}{% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
+    {% if custom.header_style == "Magazine" and custom.show_featured_posts %}
+      <section class="gh-featured">
+        <h2 class="gh-featured-title">Featured</h2>
+        <div class="gh-featured-feed">{% for item in featured %}{% include 'postCard' %}{% endfor %}</div>
+      </section>
+    {% endif %}
+    {% if showCta %}
+      <section class="gh-cta">
+        <div class="gh-cta-content">
+          <h2 class="gh-cta-title is-title">{{ custom.signup_heading | default: title }}</h2>
+          <p class="gh-cta-description is-body">{{ custom.signup_subheading | default: description }}</p>
+        </div>
+        {% include 'signup' %}
+      </section>
+    {% endif %}
+  {% when "Landing", "Search" %}
+    {% if member == false or custom.header_style == "Search" %}
+      <section class="gh-header is-classic{% if custom.background_image %} has-image{% endif %}">
+        {% if custom.background_image %}<img class="gh-header-image" fetchpriority="high" src="{{ defaultCover }}" alt="{{ title }}">{% endif %}
+        <div class="gh-header-inner">
+          <h1 class="gh-header-title is-title">{{ custom.header_text | default: description }}</h1>
+          {% if custom.header_style == "Landing" %}
+            {% include 'signup' %}
+          {% else %}
+            <div class="gh-form"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg><button class="gh-form-input" data-ghost-search popovertarget="search">Search posts, tags and authors</button></div>
+          {% endif %}
+        </div>
+      </section>
+    {% endif %}
+{% endcase %}

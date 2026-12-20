@@ -6,7 +6,7 @@ import { handleMedia, type MediaEnv } from "./media";
 import { handleThemes, type ThemeEnv } from "./themes";
 import { handleMembers } from "./members";
 import { adminPosts } from "./posts/admin";
-import { contentPosts, preview, publicPage } from "./posts/public";
+import { contentPosts, preview, previewSource, publicPage } from "./posts/public";
 
 export default {
   async scheduled(controller: ScheduledController, env: { DB: D1Database }) {
@@ -19,6 +19,8 @@ export default {
       if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN) {
         return new Response("Admin is not configured", { status: 503 });
       }
+      if (pathname === "/ghost/api/admin/themes/source/preview/")
+        return previewSource(request, env);
       const response =
         (await adminPosts(request, env)) ??
         (await handleMedia(request, env)) ??

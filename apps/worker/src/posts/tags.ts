@@ -1,10 +1,18 @@
-import { createTagRepository, TagInputError, type Tag, type TagFilter } from "@ghostflare/database";
+import {
+  createTagRepository,
+  sharingFields,
+  TagInputError,
+  type Tag,
+  type TagFilter,
+} from "@ghostflare/database";
 import { z } from "zod";
 import type { StaffEnv, StaffIdentity } from "../auth";
 import { failure, forbidden, readBody, respond, staffPage } from "../auth/http";
+import { resolveSharingUrls, sharingAttributes } from "./sharing";
 
 const name = z.string().trim().min(1).max(191).regex(/^[^,]/);
 const attributes = z.object({
+  ...sharingAttributes,
   name: name.optional(),
   slug: z
     .string()
@@ -62,17 +70,9 @@ function serialize(tag: Tag, origin: string, admin: boolean) {
       origin +
       (tag.visibility === "public" ? "/tag/" + encodeURIComponent(tag.slug) + "/" : "/404/"),
     feature_image: null,
-    og_image: null,
-    og_title: null,
-    og_description: null,
-    twitter_image: null,
-    twitter_title: null,
-    twitter_description: null,
-    meta_title: null,
-    meta_description: null,
+    ...sharingFields(tag),
     codeinjection_head: null,
     codeinjection_foot: null,
-    canonical_url: null,
     accent_color: null,
     ...(admin ? { created_at: tag.createdAt, updated_at: tag.updatedAt } : {}),
   };
@@ -195,6 +195,8 @@ export async function adminTags(request: Request, env: StaffEnv, staff: StaffIde
     );
   }
   const [input] = parsed.data.tags;
+  if (!resolveSharingUrls(input, url.origin))
+    return failure(422, "ValidationError", "Invalid canonical or sharing image URL.");
   try {
     const saved = existing
       ? await repo.edit(id, existing.updatedAt, input)

@@ -39,29 +39,26 @@
       </header>
     </div>
   </section>
-{% elsif previous == nil and member == false %}
-  <section class="gh-header is-classic">
-    <h1 class="gh-header-title">{{ description }}</h1>
-    {% include 'signup' %}
-  </section>
+{% elsif home %}
+  {% include 'header' %}
 {% endif %}
-<section class="gh-container is-list">
-  {% if posts.size > 0 and previous == nil and member == false and tag == nil and author == nil %}<h2 class="gh-container-title">Latest</h2>{% endif %}
+<section class="gh-container is-{{ custom.post_feed_style | downcase }}{% if custom.show_publication_info_sidebar %} has-sidebar{% endif %}{% unless custom.show_images_in_feed %} no-image{% endunless %}">
+  {% unless tag or author %}<h2 class="gh-container-title">Latest</h2>{% endunless %}
   <main class="gh-main">
     <div class="gh-feed">
       {% for item in posts %}
         {% include 'postCard' %}
       {% endfor %}
     </div>
-    {% if previous or next %}
-      {% if tag or author %}
-        <div class="gh-more is-title"><a href="{{ allPosts }}">See all</a></div>
-      {% else %}
-        <nav class="pagination">
-          {% if previous %}<a href="{{ previous }}">Newer posts</a>{% endif %}
-          {% if next %}<a href="{{ next }}">Older posts</a>{% endif %}
-        </nav>
-      {% endif %}
-    {% endif %}
+    {% if previous or next %}<div class="gh-more is-title"><a href="{{ allPosts }}">See all</a></div>{% endif %}
   </main>
+  {% if custom.show_publication_info_sidebar %}
+    <aside class="gh-sidebar">
+      <section class="gh-about">
+        <h3 class="gh-about-title is-title">{{ title }}</h3>
+        {% unless description == empty %}<p class="gh-about-description is-body">{{ description }}</p>{% endunless %}
+        {% unless member %}<a class="gh-button" href="#/portal/signup">Subscribe</a>{% endunless %}
+      </section>
+    </aside>
+  {% endif %}
 </section>

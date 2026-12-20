@@ -1,6 +1,7 @@
 import {
   createAuthorRepository,
   createPostRepository,
+  sharingFields,
   TagInputError,
   type Post,
 } from "@ghostflare/database";
@@ -20,6 +21,7 @@ import {
 import { pageFromHtml, renderLexical } from "./lexical";
 import { isUploadedImage } from "../media/path";
 import { adminTags, assignments, postTagFilter, postTags, segment } from "./tags";
+import { metadataText, resolveSharingUrls, sharingAttributes } from "./sharing";
 
 const postStatus = z.enum(["draft", "scheduled", "published"]);
 const records = z
@@ -31,6 +33,9 @@ const records = z
       authors: authorAssignments,
       status: postStatus.optional(),
       visibility: z.enum(["public", "members"]).optional(),
+      featured: z.boolean().optional(),
+      ...sharingAttributes,
+      custom_excerpt: metadataText(300),
       show_title_and_feature_image: z.boolean().optional(),
       feature_image: z.string().max(2000).nullish(),
       feature_image_alt: z.string().max(191).nullish(),
@@ -77,6 +82,9 @@ function serialize(
     slug: post.slug,
     status: post.status,
     visibility: post.visibility,
+    featured: post.featured,
+    ...sharingFields(post),
+    custom_excerpt: post.custom_excerpt,
     feature_image: post.featureImage,
     feature_image_alt: post.featureImageAlt,
     created_at: post.createdAt,
@@ -271,6 +279,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     return failure(422, "ValidationError", "Only web publication is supported.");
   }
   if (existing && input.updated_at !== existing.updatedAt) return collision();
+  if (!resolveSharingUrls(input, origin))
+    return failure(422, "ValidationError", "Invalid canonical or sharing image URL.");
   if (input.feature_image && !isUploadedImage(input.feature_image, origin))
     return failure(422, "ValidationError", "Select an image uploaded to this publication.");
   const publishedAt = publicationDate(input, existing, type);
@@ -338,6 +348,9 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     lexical,
     html,
     visibility: input.visibility ?? existing?.visibility ?? "public",
+    featured: input.featured,
+    ...sharingFields(input),
+    custom_excerpt: input.custom_excerpt,
     showTitleAndFeatureImage: type === "page" ? input.show_title_and_feature_image : undefined,
     featureImage: input.feature_image === "" ? null : input.feature_image,
     featureImageAlt: input.feature_image_alt === "" ? null : input.feature_image_alt,

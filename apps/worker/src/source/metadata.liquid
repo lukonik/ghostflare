@@ -1,0 +1,35 @@
+{% if metaDescription and metaDescription != empty %}<meta name="description" content="{{ metaDescription }}">{% endif %}
+  <link rel="alternate" type="application/rss+xml" title="{{ title }}" href="{{ rssUrl }}">
+  {% if sharing %}
+  <meta property="og:site_name" content="{{ title }}">
+  <meta property="og:type" content="{{ sharing.type }}">
+  <meta property="og:title" content="{{ sharing.ogTitle }}">
+  {% if sharing.ogDescription and sharing.ogDescription != empty %}<meta property="og:description" content="{{ sharing.ogDescription }}">{% endif %}
+  <meta property="og:url" content="{{ canonicalUrl }}">
+  {% if sharing.ogImage %}<meta property="og:image" content="{{ sharing.ogImage.url }}">{% endif %}
+  {% if sharing.published %}<meta property="article:published_time" content="{{ sharing.published }}">{% endif %}
+  {% if sharing.modified %}<meta property="article:modified_time" content="{{ sharing.modified }}">{% endif %}
+  {% for tag in sharing.tags %}<meta property="article:tag" content="{{ tag }}">{% endfor %}
+  <meta property="article:publisher" content="https://www.facebook.com/ghost">
+  {% if sharing.facebook %}<meta property="article:author" content="{{ sharing.facebook }}">{% endif %}
+  <meta name="twitter:card" content="{% if sharing.twitterImage %}summary_large_image{% else %}summary{% endif %}">
+  <meta name="twitter:title" content="{{ sharing.twitterTitle }}">
+  {% if sharing.twitterDescription and sharing.twitterDescription != empty %}<meta name="twitter:description" content="{{ sharing.twitterDescription }}">{% endif %}
+  <meta name="twitter:url" content="{{ canonicalUrl }}">
+  {% if sharing.twitterImage %}<meta name="twitter:image" content="{{ sharing.twitterImage }}">{% endif %}
+  {% if sharing.author %}
+  <meta name="twitter:label1" content="Written by">
+  <meta name="twitter:data1" content="{{ sharing.author }}">
+  {% endif %}
+  {% if sharing.keywords %}
+  <meta name="twitter:label2" content="Filed under">
+  <meta name="twitter:data2" content="{{ sharing.keywords }}">
+  {% endif %}
+  <meta name="twitter:site" content="@ghost">
+  {% if sharing.twitter %}<meta name="twitter:creator" content="{{ sharing.twitter }}">{% endif %}
+  {% if sharing.ogImage.width %}
+  <meta property="og:image:width" content="{{ sharing.ogImage.width }}">
+  <meta property="og:image:height" content="{{ sharing.ogImage.height }}">
+  {% endif %}
+  <script type="application/ld+json">{{ jsonLd | raw }}</script>
+  {% endif %}
