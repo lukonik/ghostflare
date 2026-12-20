@@ -1,0 +1,75 @@
+# Migration gaps and exceptions
+
+Use this register when the [rulebook](rulebook.md) cannot settle a decision or a comparison fails. Search by source path, operation and viewer first. Extend an existing record for the same failure. Link its stable ID from the affected issue, [handoff](sessions/) and manifest once available. Keep resolved entries and their history.
+
+## Record and resolve a case
+
+1. Give the case the next unused ID (`G` for a gap or `X` for an exception). Record **open**, its kind (missing rule, missing evidence, baseline failure, environment failure, regression or proposed exception), the affected issue or unassigned scope, pinned path and operation, dependencies, rule and ADR. For an unclear classification, list the alternatives and the evidence needed to decide.
+2. Record the actor, configuration, fixture, steps and expected result. Include the actual Ghost and Worker results separately, their revisions, commands and sanitized evidence. Mark unrun checks explicitly. Describe who is affected, what changes for them and what remains blocked. Keep credentials, account details, local data and checkout contents out of the record.
+3. Reproduce on the pin. Fix the fixture or environment if necessary. For a regression, fix the port and repeat the comparison. For a missing rule, follow [the change procedure](rulebook.md#change-a-rule). An unavailable dependency or a failing test grants no exception.
+4. For an intentional difference, describe the smallest proposed change, alternatives, compatibility impact and retained obligations. Link an existing decision that explicitly covers it or obtain a recorded maintainer decision before marking it **approved**. Update the ADR if the architecture changes. A rejected proposal leaves the original obligation open.
+5. Mark **resolved** only after linking the decision or fix, independent review and passing reruns for affected callers. For an approved difference, test the agreed behavior and the limits of the exception. Keep the original comparison visible. Reopen on contradictory evidence.
+
+## Open questions from the inventory
+
+All G entries below are **open**. They identify missing evidence or design decisions for the indicated behavior. They inherit [the pinned source, tests and proposed fixtures](inventory/worker-risks.md) and [runtime measurements](inventory/README.md#local-worker-measurements). The [examples](examples.md) identify observed Ghost results. Other comparisons here are unrun. These entries block claims about the affected behavior. They do not assign new work to existing tickets.
+
+### G01
+
+**Post persistence** · #8, #14, #41. Which D1 operations preserve `editPost` under contention? Prove one winning edit and a rejected stale write. For newsletter publication, fail the email insert and require the post change to roll back. Record document sizes, filter combinations and pagination boundaries that round-trip before accepting the schema.
+
+### G02
+
+**Identity and permissions** · #9, #10, #18, #40. Compare legacy sessions, device challenges, invalid credentials, contributor publish denials, role changes and revocation with controlled mail. Check staff and member isolation at the same email, including concurrent cookies. Exercise integration and staff tokens separately. Keep the optional Ghost Better Auth configuration distinct from the SQLite [sign-in example](examples.md#sign-in-as-staff).
+
+### G03
+
+**Editor and rendering** · #11, #24. Which DOM operations can the Koenig renderer obtain through injection? Exercise HTML import separately. Compare saved Lexical, rendered image and paywall cards, invalid input errors and reopen after autosave. A read-only rendering pass cannot establish editability.
+
+### G04
+
+**Uploads and transformations** · #12, #25, #26. Establish which decoders and variants need adaptation. Compare duplicate names, sanitized SVG, rejected formats, redirects, content types and dimensions on fresh R2 and Images reads. Check original files independently of resized versions.
+
+### G05
+
+**Themes** · #13, #14, #28, #29. Determine how to validate an upload and keep one active version of R2 templates, partials and assets. Switch themes without a build, reject an invalid upload and reread the previous site. Check helper limits, overrides, localization and restricted queries against bundled Source and paired fixtures. See [X01](#x01).
+
+### G06
+
+**Access and cache invalidation** · #14–16, #32, #36. How do other instances see publication, withdrawal, tier and theme changes? Start with anonymous public responses only. Bypass personalized reads until proven safe. Warm listings, slugs and API responses, then alternate viewers, including two members of one tier. Check embeds, excerpts and raw bodies. Separate UUID previews and gift links from slug access. Compare comment reads, votes and edits after tier loss.
+
+### G07
+
+**Scheduling** · #23. Replay missed, early, late and overlapping Cron ticks against the baseline's tolerance with a controlled clock. Recheck status and time after cancellation or rescheduling. Count publications and newsletter emails.
+
+### G08
+
+**Jobs and newsletters** · #34, #35. How does a committed job survive an enqueue failure? Interrupt before enqueue and after a fake provider accepts a batch. Distinguish known failures from uncertain delivery before retrying. Compare recipients, gated content, rendered email and duplicates. Test the MySQL outbox separately.
+
+### G09
+
+**Billing and webhooks** · #33, #42. Verify raw payload handling, destination restrictions and retries with isolated endpoints. Compare rejected signatures, duplicate effects on entitlements, published and unpublished events and removal after HTTP 410.
+
+### G10
+
+**Reports** · #37, #38. Exercise known counts and role restrictions. Compare a working analytics stub with failing and absent configurations. An empty fallback can conceal missing data.
+
+### G11
+
+**Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
+
+### G12
+
+**Routing** · #27, #29, #30, #39. Check cold and repeated requests. Compare missing API and media responses, Admin deep links, custom permalinks and feeds. Detect a theme fallback swallowing errors or request state crossing viewers.
+
+### G13
+
+**Coverage beyond the default fixture** · #6, #44. Record separate fixture needs for optional auth, MySQL jobs, configurable caches, paid tiers, mail, billing and analytics with the relevant G entries. Reconcile both [theme gitlinks](inventory/README.md#what-the-counts-mean) separately from the test fixtures. Flag unavailable branches, ambiguous text matches and uncovered paths for review.
+
+## Approved differences
+
+### X01
+
+**Theme format** · approved by [ADR 0009](../docs/adr/0009-render-themes-with-liquidjs.md), #13, #28. Ghost's `ghost/core/frontend/services/theme-engine/engine.js` compiles Handlebars. Ghostflare will accept LiquidJS themes from R2. Theme authors must port templates and helpers. Running existing Handlebars themes unchanged and automatic conversion are outside [the agreed scope](../docs/specs/ghostflare-migration.md#out-of-scope).
+
+This changes the input format only. Admin activation without redeployment, routing, metadata, layout, query restrictions, pagination and reader access still need comparison. See [the content helper](examples.md#render-the-content-helper) and [G05](#g05). Worker verification remains open.

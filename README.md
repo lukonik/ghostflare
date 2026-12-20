@@ -16,6 +16,7 @@ The workspace serves a smoke page on a local Worker. A separate Ghost publicatio
 - [Session prompts](prompts/README.md) let contributors start or resume the migration by sending `@prompts/next.md` in a fresh Codex session.
 - [Migration specification](docs/specs/ghostflare-migration.md) covers the user stories, acceptance criteria and delivery sequence.
 - [Architecture decisions](docs/adr/) explain the choices behind the port.
+- [Porting rulebook](migration/rulebook.md) explains how to classify changes, [apply the rules](migration/examples.md) and [record gaps and exceptions](migration/gaps.md).
 - [Glossary](GLOSSARY.md) defines publication and migration terms.
 - [GitHub issues](https://github.com/lukonik/ghostflare/issues) track work and dependencies.
 
