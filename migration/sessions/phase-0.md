@@ -1,6 +1,6 @@
 # Phase 0 · Foundation
 
-2026-12-19 to 2026-12-20 · **in progress** · [#1](https://github.com/lukonik/ghostflare/issues/1), [#2](https://github.com/lukonik/ghostflare/issues/2), [#3](https://github.com/lukonik/ghostflare/issues/3)
+2026-12-19 to 2026-12-20 · **complete** · [#1](https://github.com/lukonik/ghostflare/issues/1), [#2](https://github.com/lukonik/ghostflare/issues/2), [#3](https://github.com/lukonik/ghostflare/issues/3)
 
 ## Reproduce from a clean checkout
 
@@ -11,7 +11,7 @@ Run from the Ghostflare repository root. The two checks can run independently.
 
 ## Evidence
 
-- [Worker and reference commit](https://github.com/lukonik/ghostflare/commit/911afc163338138295fd2baf0587c349583e701c) · #1 and #2 completed on main. Independent review found no blockers.
+- [Worker and reference](https://github.com/lukonik/ghostflare/commit/911afc163338138295fd2baf0587c349583e701c) and [session guidance and reproduction](https://github.com/lukonik/ghostflare/commit/84f7a53f52b27d2cd92a2d44bcf27efd3e0c98cc) landed on main. GitHub confirmed all three issues closed as completed. Independent review found no blockers.
 - #1 passed from a clean export without Ghost on Node.js 26.15.0 and pnpm 11.25.0. The frozen install, strict type-check before build, Vite build, Oxlint and Oxfmt passed. Vitest passed 1/1 against the built Worker. The development server returned HTTP 200 with the expected heading.
 - #2 matched GitHub tag `v6.85.0` and detached HEAD to `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. A deliberately mismatched tag reported both revisions and stopped before cloning. A new volume seeded Ghost 6.85.0 with Source 1.7.7. Chrome displayed Admin setup and the article. Admin, article and Content API returned HTTP 200. URL, title and full article body agreed. The HTTP check also passed after restart.
 - #3 matched the project defaults and all 14 role assignments to [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Codex CLI 0.178.0 rendered the expected models and efforts in `codex debug prompt-input` with a temporary copy of the project configuration and roles as `CODEX_HOME`. The active client lacked named roles. Fresh contexts received the checked-in instructions and explicit model and effort selections. `migrator` and `complex_migrator` implemented separate issues. A separate read-only `reviewer` checked both, confirmed review independence, verified the role table and found no routing or documentation blockers.
@@ -20,4 +20,6 @@ Run from the Ghostflare repository root. The two checks can run independently.
 
 ## Resume
 
-Publish the verified handoff and confirm #3 closes as completed. The next task after closure is [#4](https://github.com/lukonik/ghostflare/issues/4), upstream inventory, via [`@prompts/phase-1.md`](../../prompts/phase-1.md). Recheck native blockers first. The shallow checkout leaves the Casper and Source submodules uninitialized. Account for those pinned paths during inventory. The running image includes Source.
+No Phase 0 blockers remain. GitHub listed #3 as the only blocker of [#4](https://github.com/lukonik/ghostflare/issues/4) and confirmed it completed. Start upstream inventory with [`@prompts/phase-1.md`](../../prompts/phase-1.md) after the usual preflight.
+
+The shallow checkout leaves the Casper and Source submodules uninitialized. Account for those pinned paths during inventory. The running image includes Source.
