@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 1 of 26 issues verified · [#19–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 2 of 26 issues verified · [#20–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -53,16 +53,50 @@ try {
 
 All passed. Ghost ran 13/13 in 201.34 s. Both affected cases passed again in 35.61 s after review. The final Worker ran 12/12 in 53.61 s. Storage uses separate database tests on the Worker. All ten database tests, the build and Worker smoke test passed. Vite still warns about chunk size. Manifest regeneration and 17 inventory and graph tests passed with 10,202 paths, 69 groups, no cycles or missing providers, seven pending classifications and zero fully complete groups. Git diff checks passed.
 
+## Batch 2 · Publication settings and navigation
+
+2026-12-20 · **Verified [#19](https://github.com/lukonik/ghostflare/issues/19#issuecomment-7883228493) on [main at 41e883b](https://github.com/lukonik/ghostflare/commit/41e883b0d4321db560cd6043e9613c797a56ad1f).** The clean base was `e3da19c`. Issues #1–18 were completed with evidence on main. The sole prerequisite for #19 was #17. The browser workflow and the API comparison each used a fresh publication. No other ticket was included.
+
+The GitHub CLI was signed out. The verified owner connector read the issue states, comments and native dependencies, published the reviewed tree against the expected parent and confirmed one evidence comment and closure as completed. The fetched tree matched the staged files. All 14 role definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). The client had no named role selector. Fresh contexts used the prescribed instructions, models and efforts for analyzer, database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The orchestrator integrated the Admin and Content APIs, Source and cache checks and handled GitHub updates.
+
+### Results
+
+The [manifest](../manifest.json) records the port of General settings and the navigation editor in `clients/admin`, the API and frontend helper in `ghost`, and the D1 replacement for the settings model. The existing publication revision trigger invalidates public reads. Apply [0007_publication_settings.sql](../../packages/database/migrations/0007_publication_settings.sql) before using this build with an existing local publication. The harness applies the migrations automatically.
+
+| Check | Expected on Ghost and observed on both publications |
+| --- | --- |
+| [Admin save and reload](../../packages/parity/test/settings.test.ts) | The owner saved the title and description, then changed, removed, added and keyboard-reordered links in each menu. PUT and GET returned 200. Reload restored the two text inputs and the ordered menus. Admin displayed absolute local URLs and stored relative paths in JSON strings. |
+| Source and public settings | The home page showed the new title in the document, header and footer and the description in the heading and metadata. Primary links read Timetable then Harbor. Secondary links read Contact then Crew. The desktop page and open mobile menu agreed. The article marked the current link and escaped its label. The keyed Content API returned link arrays. A missing key gave 403 and an unknown key 401. |
+| [Permissions](../../packages/parity/test/settings-api.test.ts) | Administrator PUT returned 200 with wildcard invalidation. Anonymous and same-email member edits returned 403. After demotion the same staff cookie could read these settings but Editor, Super Editor, Author and Contributor writes each returned 403 with the expected error, no invalidation header and unchanged saved values. |
+| Validation and warm reads | An invalid menu returned 422 and prevented the accompanying title update. An overlong description returned 422 but the valid title persisted, matching Ghost's separate model saves. Repeated reads of the same listing, article and keyed settings URLs showed current values. Worker repeats were cache hits. Clearing the description and menus removed the meta element and links. |
+| Sensitivity | Reversing a copy of the secondary navigation failed the saved-order check. Substituting 200 for the Editor denial failed the permission check. Both targets detected both changes and passed normal reruns. |
+
+### Review and limits
+
+Independent review cleared fixes for scheme-like relative paths, Free signup, session refresh during edits, saving an unchanged title with a shortcut and whitespace-only metadata. The Worker regression reopened a local path beginning with `/https://`, followed the selected `#/portal/signup/free` link into the local Portal and retained an unsaved label when logout and reconnect led to a refused save. Pointer reorder, shortcut save, validation, cancellation and published-post suggestions also passed a disposable Worker browser check. Focus refresh, the unchanged shortcut and whitespace-only description fixes were reviewed in code. A [D1 check](../../packages/database/test/publication.test.ts) covered an existing publication, concurrent partial updates, failed writes and a stale administrator role.
+
+A separate Miniflare probe placed the four reviewed Source templates from `e3da19c` in the local active R2 object. A second Worker sharing that database and bucket saw a miss then a hit both before and after the edit. The saved object was unchanged. Appending text to the previous layout returned 503. No hosted bindings or geographic cache checks were used.
+
+Independent visual review checked six pairs in ignored `packages/parity/test-results/settings/`. The 1280 × 800 Admin captures agreed on fields, controls, focus and order. The Worker uses its existing sidebar and shorter settings screen. The menus were about 10 px shorter. Source matched the checked text and order at 1280 × 800 and 390 × 844, including the open mobile menu. Ghost's external cover was blocked and the preloaded font stylesheet was fulfilled with empty CSS. Loaded covers and mobile Admin were not verified.
+
+See [G05](../gaps.md#g05) for remaining differences. This comparison covers title, description and the two default menus. The API exposes the checked subset of settings. The navigation icons beta, the announcement bar, the wider settings screen, overflow menus and suggestions beyond 100 published posts remain unverified. The Worker omits executable and data links from Source. No exception was approved. The broader Source and Admin comparisons remain under #29 and #30.
+
+### Reproduction
+
+Use [the workspace prerequisites](../../docs/workspace.md) and [the two settings comparisons](../../packages/parity/README.md#compare-publication-settings-and-navigation). The separate read-only checkout matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The persistent publication passed smoke only. All writes used disposable fixtures, Chrome, isolated mail, SQLite Ghost with Source 1.7.7 and local workerd with D1 and R2. Node 26.15.0 and pnpm 11.25.0 were used.
+
+Repeat the Batch 1 commands above with `settings` added to the Worker parity filter. Both new scenarios are included in the default Ghost suite. All 15 Ghost tests passed in 236.55 s and all 14 Worker comparisons passed in 65.45 s. The separate 14 D1 tests, Worker build and smoke test, frozen install, typecheck, lint, formatting and diff checks passed. Vite still warns about bundle size. Manifest regeneration and 17 inventory and graph tests passed with 10,202 paths, 69 groups, no cycles or missing providers, seven pending classifications and zero fully complete groups.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **#19, publication settings and navigation**, is the earliest eligible issue. After #18 closed, #19–25, #28, #31, #37, #39, #40 and #43 had no unfinished blockers. The new eligible issues are #22 and #40.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#20, publish a standalone page](https://github.com/lukonik/ghostflare/issues/20)** is the earliest eligible issue. After #19 closed, #20–25, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
 | #26 | #24 |
 | #27 | #21, #22 |
-| #29 | #19, #20, #27, #28 |
-| #30 | #19–23, #26 |
+| #29 | #20, #27, #28 |
+| #30 | #20–23, #26 |
 | #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
