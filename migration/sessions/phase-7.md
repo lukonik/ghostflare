@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 13 of 26 issues verified · [#31–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 14 of 26 issues verified · [#32–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -464,13 +464,33 @@ Follow the [Admin comparisons](../../packages/parity/README.md#compare-admin-int
 
 The client lacked a project role selector. The local CLI exposed the parameter without the project descriptions. The 14 checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the specified instructions, models and efforts for two ui_migrator assignments, test_writer, reviewer and visual_reviewer. The orchestrator handled integration, verification and publication. The GitHub CLI was signed out. Public REST supplied native blockers. The verified owner connector advanced main against the expected parent. All 14 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 14 · Member profiles and subscriptions
+
+**Verified [#31](https://github.com/lukonik/ghostflare/issues/31#issuecomment-7887422742) on [main at c8a9e74](https://github.com/lukonik/ghostflare/commit/c8a9e74636ebb7cb9d2cda49e83d6203c97783da) on 2026-12-20.** This batch covers #31 only. The clean base was `3a19be4`. The first 30 issues had completed closures and evidence on main, including #17, the sole native prerequisite.
+
+### Results
+
+- **Reader and Admin.** The [HTTP comparison](../../packages/parity/test/member-preferences.test.ts) followed a captured signup link, changed the profile and subscriptions, then compared the reader with Admin browse by email and read by ID. The UUID, name and active choices agreed. Both targets returned the legacy reader flag `subscribed: false` even with a subscription. Admin's flag followed the active list. Both honored signed preference changes without creating a session, rejected a mismatched reader and accepted partial and full one-click unsubscribe requests.
+- **Same email, separate sessions.** At 1280 × 800 and 390 × 844 the [Portal comparison](../../packages/parity/test/member-portal.test.ts) picked only the optional newsletter, saved a new name, added the default and verified both switches in Admin. Unsubscribe cleared both switches and comment notifications. Member logout returned 204. Signing back in restored the same member with the choices still off. The Owner retained staff access and the original name throughout. [Role checks](../../packages/parity/test/editorial-permissions.test.ts) allowed Super Editor and Administrator to browse members and denied Editor after a role change on the same session.
+- **Storage and scope.** Apply [migration 0015](../../packages/database/migrations/0015_member_preferences.sql) after 0014. Existing accounts start with no newsletter selections because earlier signups recorded no consent. Verified new accounts get active defaults unless they submit an explicit selection. An empty list opts out. [D1 tests](../../packages/database/test/members.test.ts) check upgrades, concurrent signup, event counts, archived choices, session checks, pagination and rollback. The [manifest](../manifest.json) records the Portal and Admin ports, D1 replacement and reuse of Portal 2.72.0 in the reference browser.
+- **Review.** Independent code review caught a malformed list that could clear subscriptions, stale tabs acting on the next reader and a 100-newsletter directory limit. Reinspection cleared the fixes. Both targets preserved choices after a null entry. Worker-only checks covered stale saves and logout plus a selected 101st newsletter. Independent visual review compared 20 screen pairs under the ignored `packages/parity/test-results/member-portal/`. Contact support and Get help were missing. Both were added and the configured sender matched on reinspection at both widths. [G16](../gaps.md#g16) records the read-only Admin detail and email address, stricter handling of ambiguous selections, visual differences and untested delivery and billing.
+
+### Verification
+
+Use the [paired commands](../../packages/parity/README.md#compare-member-profiles-and-subscriptions), [workspace checks](../../docs/workspace.md) and [manifest checks](../manifest/README.md#check-the-baseline). The read-only checkout matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Reference smoke passed. The comparisons used disposable publications, loopback mail, local D1 and Chrome with Node 26.15.0 and pnpm 11.25.0.
+
+- Ghost passed six shared checks in 87.38 s. After the sender comparison was added, the restored member checks passed 4/4 in 59.23 s with two Worker-only skips. On each target, changed mode detected the stale default and one incorrect Admin switch at each width.
+- The first full Worker run passed 49/50. The settings check still expected a dialog named Subscribe. It now checks the saved publication title and Sign up button. The rebuilt Worker passed 10/10 targeted checks in 36.07 s. With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 51/51 in 218.58 s. Storage is Ghost-only.
+- Frozen install, typecheck, lint, formatting, production build, 52 D1 tests, 11 Worker tests, manifest regeneration and verification, 17 inventory and graph checks and Git diff checks passed. Vite still warns about chunk size. The manifest covers 10,202 paths and 69 groups, with seven pending decisions, zero cycles, zero missing providers and no complete groups.
+
+The client lacked a project role selector and the local CLI prompt lacked project descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the specified instructions, models and efforts for auth_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The independent code review and recheck completed. An automated flag stopped a supplemental reviewer run on the final sender and test edits. The orchestrator checked those changes and ran the tests. The CLI was signed out. Public REST supplied native blockers. The verified owner connector advanced main against the expected parent. All 33 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#31, manage a member profile and subscriptions](https://github.com/lukonik/ghostflare/issues/31)** is the earliest eligible issue. Its prerequisite #17 is complete. Issues #37, #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#32, manage paid tiers and access](https://github.com/lukonik/ghostflare/issues/32)** is the earliest eligible issue. Its prerequisite #31 is complete. Issues #34, #36, #37, #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
 | #38 | #35, #37 |
