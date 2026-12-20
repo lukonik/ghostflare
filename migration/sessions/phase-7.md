@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 12 of 26 issues verified · [#30–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 13 of 26 issues verified · [#31–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -441,9 +441,32 @@ Use the [workspace checks](../../docs/workspace.md), [Source scenarios](../../pa
 
 The client lacked a project role selector. The local CLI prompt exposed the parameter without project descriptions. The 14 checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts followed the role instructions, models and efforts for two complex_migrator assignments, test_writer, reviewer and visual_reviewer. The orchestrator integrated the changes, resolved findings and handled verification and GitHub. The CLI was signed out. Public REST supplied native dependencies. The verified owner connector advanced main against its expected parent. All 49 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 13 · Admin interactions
+
+**Verified [#30](https://github.com/lukonik/ghostflare/issues/30#issuecomment-7886954738) on [main at 51e578b](https://github.com/lukonik/ghostflare/commit/51e578bb907de0fa5f230c54810a521090eb0987) on 2026-12-20.** This batch covers #30 only. The clean base was `dbc53b8`. All 29 earlier issues had completed closures with evidence on main, including the six native prerequisites #19, #20, #21, #22, #23 and #26.
+
+### Results
+
+- **Navigation and forms.** The [paired Owner flows](../../packages/parity/test/admin-interactions.test.ts) traversed Posts → Pages → Tags and returned through browser history. Settings opened with Ctrl+comma. The editor arrow returned to Drafts and Posts cleared the filter. Mobile drawer focus, Escape and Ctrl+B worked at 390 × 844. Both publications rejected a blank tag name before writing, linked the error to Name and retained the description. After a controlled 400, Ctrl+S retried once with the displayed slug. The 201 response, saved form, list and fresh read agreed.
+- **Editor and recovery.** The [editor comparison](../../packages/parity/test/admin-editor.test.ts) moved from the title to Koenig, toggled settings with Ctrl+period and checked focus in both directions. A controlled 422 left the prior revision intact. Focusing Retry sent no write. Enter saved the revision once. Ctrl+P showed the latest title and body, Ctrl+Shift+P opened Publish and Escape left a draft after reload. Enter in the title added a first paragraph without replacing the original.
+- **Visual comparison.** Independent review compared 23 pairs at 1280 × 800 and 390 × 844. The ignored captures are under `packages/parity/test-results/admin-interactions/` and `admin-editor/`. Review caught premature saved-tag captures, the exposed mobile editor behind settings and dense tag rows. Reinspection confirmed the loaded forms, full-width panel and stacked rows. [G15](../gaps.md#g15) classifies the remaining layout, focus and control differences. Author status views need combined filters that preserve the author restriction. Missing sidebar destinations, advanced editor and tag fields, preview controls and other shortcuts remain open. No exception was approved.
+
+The [manifest](../manifest.json) records the navigation and editor ports, adapted tag writes, replacement sidebar controls and reused Koenig API. All four groups remain in progress. No database migration is needed.
+
+### Checks and review
+
+Follow the [Admin comparisons](../../packages/parity/README.md#compare-admin-interactions), [workspace checks](../../docs/workspace.md) and [manifest procedure](../manifest/README.md#check-the-baseline). The pin and persistent smoke check passed for Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Browser writes used isolated Ghost and local Worker publications. The environment used Chrome, Node 26.15.0 and pnpm 11.25.0.
+
+- Ghost passed 3/3 in 53.00 s. The changed run failed at both missing descriptions and the incorrect published status. The restored run passed 3/3 in 53.42 s. The final tag checks also passed 2/2 in 33.91 s.
+- The previous Worker build lacked the post word count. Initial integration also exposed an empty submitted slug and missing drawer state. Independent code review caught the filtered return path and an implicit retry on title blur. After corrections the Worker passed 3/3 in 14.32 s and `pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 45/45 in 203.15 s with `PARITY_WORKER=1`. Storage is Ghost-only.
+- Review then identified an edit that could be lost between tag creation and the session refresh. Holding that request exposed an enabled departing form at both widths. The final guard keeps it locked until the fresh form takes over. After rebuilding, `pnpm parity admin-editor admin-interactions tags.test tags-management --reporter=verbose` passed 5/5 in 24.63 s on the Worker, including that transition, rename and deletion. The full 45 ran before this last guard.
+- Frozen install, typecheck, lint, formatting, 46 D1 tests, production build, 11 Worker tests, regeneration and verification of the manifest, 17 inventory and graph checks and Git diff checks passed. Vite still warns about bundle size. The manifest covers 10,202 paths and 69 groups with seven pending decisions, zero cycles, zero missing providers and no complete groups.
+
+The client lacked a project role selector. The local CLI exposed the parameter without the project descriptions. The 14 checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the specified instructions, models and efforts for two ui_migrator assignments, test_writer, reviewer and visual_reviewer. The orchestrator handled integration, verification and publication. The GitHub CLI was signed out. Public REST supplied native blockers. The verified owner connector advanced main against the expected parent. All 14 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#30, check Admin interaction parity](https://github.com/lukonik/ghostflare/issues/30)** is the earliest eligible issue. Its prerequisites #19, #20, #21, #22, #23 and #26 are complete. Issues #31, #37, #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#31, manage a member profile and subscriptions](https://github.com/lukonik/ghostflare/issues/31)** is the earliest eligible issue. Its prerequisite #17 is complete. Issues #37, #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
