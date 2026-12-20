@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 11 of 26 issues verified · [#29–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 12 of 26 issues verified · [#30–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -412,9 +412,38 @@ Use the [workspace checks](../../docs/workspace.md), [manifest checks](../manife
 
 The active client lacked a project role selector. The local CLI prompt exposed the parameter without project descriptions. The 14 checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions, models and efforts for analyzer, database_migrator, complex_migrator, test_writer, reviewer and visual_reviewer. The orchestrator integrated the changes, implemented uploaded templates and queries, fixed the review findings and handled verification and GitHub. The CLI was signed out. Public REST supplied native dependencies and the verified owner connector advanced main against its expected parent. All 21 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 12 · Source settings and metadata
+
+**Verified [#29](https://github.com/lukonik/ghostflare/issues/29#issuecomment-7886398840) on [main at 875407d](https://github.com/lukonik/ghostflare/commit/875407d5bb6ce9db1789c36e82cf98e8f7c5a134) on 2026-12-20.** The clean base was `3966065`. Issues #1–28 were completed with evidence on main. The native blockers for #29 were #19, #20, #27 and #28. This batch covers #29 only.
+
+### Results
+
+- **Ported Source behavior.** The 19 declarations from bundled Source 1.7.7 drive navigation, headers, typography, feeds, bylines, post controls and the footer. Both targets restored the saved values and the rendered layout after switching to an uploaded theme and back. The 22-post fixture matched Highlight, Magazine and Search, including featured order after removing the lead. The smaller publication matched Landing, Off, List, Grid, the mobile menu, secondary links, a tag, a post and a page.
+- **Ported public metadata and routes.** Apply [0013](../../packages/database/migrations/0013_featured_posts.sql) and [0014](../../packages/database/migrations/0014_sharing_metadata.sql) in order. Published posts, pages and tags retain sharing overrides. Head comparisons covered edits, clearing, escaping, social images, an external canonical and a local JSON-LD URL. Explicit excerpts stayed public while anonymous HTML and keyed reads withheld the protected body. Missing slashes, case, page one, AMP, feed and edit aliases returned the expected locations and statuses. A missing page returned 404 and linked home.
+- **Adapted Admin and storage.** Owners and Administrators can customize the active Source theme. Changing staff roles took effect immediately. An invalid patch preserved the prior values. Numeric text values became strings after reactivation as in Ghost. The Worker preview scrolled while links and forms stayed inert. Unsaved changes stayed private, survived a failed save and reached a second reader after retry. Conditional R2 writes merged independent edits and preserved the previous version on failure. Eight historical template sets through `3966065` upgraded in memory and a modified index failed for each set.
+- **Replaced cache behavior.** The public cache now separates the structured data flag, theme, R2 version and D1 revision. Warm HTML refreshed after a successful edit and survived a rejected edit. The [manifest](../manifest.json) records the operations for Ghost, Admin, Portal, Sodo Search and the storage and cache adapters. All six groups remain in progress.
+
+### Review and limits
+
+Independent code review caught incomplete taxonomy aliases, search confined to visible cards, a preview that blocked scrolling, missing sharing overrides and a Share dialog that ignored the canonical. The fixes passed targeted checks and final review. The previous build failed the new numeric-text and custom-share assertions. The rebuilt Worker passed both.
+
+Independent visual review compared 24 pairs at 1280 × 800 and 390 × 844 under the ignored `packages/parity/test-results/source-settings/` and `source-layouts/` directories. Review found a mobile card spacing error and a missing stock cover. The corrected spacing and a decoded, controlled cover with matching alt text passed reinspection. Minor mobile menu and Highlight spacing differences remain.
+
+The default configuration keeps structured data off like the private reference. The two head comparisons enabled it explicitly. The Worker adapts sharing and search locally. Both browsers checked the Share hash. External Portal and Sodo scripts stayed blocked, so dialog appearance, ranking and keyboard parity remain open. Featured status and sharing overrides use the Admin API. See [G05](../gaps.md#g05), [G06](../gaps.md#g06) and [G12](../gaps.md#g12) for remaining differences including long menus, remote image dimensions, concurrent activation, custom routes and the limits of the bundled-theme comparison.
+
+### Reproduction
+
+Use the [workspace checks](../../docs/workspace.md), [Source scenarios](../../packages/parity/README.md#compare-source-settings-and-metadata) and [manifest checks](../manifest/README.md#check-the-baseline). The read-only reference matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Persistent reference smoke passed. Writes used disposable Ghost publications, a local mail sink and local workerd with D1 and R2. The environment used Node 26.15.0, pnpm 11.25.0 and Chrome.
+
+- Ghost passed 37 checks in 565.03 s with one Worker-only skip during integration. The final focused run of `pnpm parity source- --reporter=verbose` passed four shared scenarios in 55.91 s and skipped the Worker preview. The changed runs on both targets failed all three intended assertions for layout, card order and validation status.
+- With `PARITY_WORKER=1`, the restored five Source checks passed in 19.84 s. The full `pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 42/42 in 191.31 s. Storage applies only to Ghost.
+- Frozen install, typecheck, lint, formatting, 46 D1 tests, production build, 11 Worker tests, manifest regeneration and verification, 17 inventory and graph checks and Git diff checks passed. Vite still warns about chunk size. The manifest retains 10,202 paths, 69 groups, seven pending decisions, zero cycles, zero missing providers and no complete groups.
+
+The client lacked a project role selector. The local CLI prompt exposed the parameter without project descriptions. The 14 checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts followed the role instructions, models and efforts for two complex_migrator assignments, test_writer, reviewer and visual_reviewer. The orchestrator integrated the changes, resolved findings and handled verification and GitHub. The CLI was signed out. Public REST supplied native dependencies. The verified owner connector advanced main against its expected parent. All 49 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#29, complete Source settings and metadata](https://github.com/lukonik/ghostflare/issues/29)** is the earliest eligible issue. Its prerequisites #19, #20, #27 and #28 are complete. Issues #30, #31, #37, #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#30, check Admin interaction parity](https://github.com/lukonik/ghostflare/issues/30)** is the earliest eligible issue. Its prerequisites #19, #20, #21, #22, #23 and #26 are complete. Issues #31, #37, #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
