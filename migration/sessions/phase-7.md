@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 3 of 26 issues verified · [#21–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 4 of 26 issues verified · [#22–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -122,16 +122,53 @@ Use [workspace prerequisites](../../docs/workspace.md) and [standalone page comp
 
 Repeat Batch 1's commands with `settings pages` added to the Worker parity filter. Ghost passed 17/17 in 264.92 s before the HTML comparison was added to the running suite. All three final page comparisons passed separately in 44.60 s. The Worker passed 17/17 in 78.16 s. The frozen install, typecheck, lint, formatting, 20 D1 tests, Worker build and smoke, manifest regeneration, 17 inventory and graph tests and diff checks passed. Vite still warns about chunk size. The manifest covers 10,202 paths in 69 groups with no cycles or missing providers, seven pending decisions and zero fully complete groups.
 
+## Batch 4 · Organize posts by tag
+
+**Verified [#21](https://github.com/lukonik/ghostflare/issues/21#issuecomment-7883819215) on [main at ed72804](https://github.com/lukonik/ghostflare/commit/ed728044b4b45faa6a8afe5fe0098c74a2958ce4).** Preflight found the first three batches on main at `9dfdc7d` and a completion record for each of #1–20. The only native prerequisite for #21 was #17. This batch covered #21 alone because the following author work also touches ordered post relations, reader queries and Source links.
+
+The GitHub CLI was signed out. The verified owner connector checked issues, comments and native dependencies and advanced main from its expected parent. The fetched tree matched the reviewed index. GitHub confirmed one evidence comment and closure as completed.
+
+### Results
+
+Apply [0009_tags.sql](../../packages/database/migrations/0009_tags.sql) after the page migration on existing local data. The [manifest](../manifest.json) records the Admin and server ports and the replacement of relation locks with D1 batches, foreign keys and transactional changes to the public revision. Both groups remain in progress.
+
+| Check | Expected on Ghost and observed on both publications |
+| --- | --- |
+| [Assign and remove in Admin](../../packages/parity/test/tags.test.ts) | Create Ferry routes with a description, then assign it, Harbor departures and #Crew roster to a draft. Both editors reopened with the panel open and three tags in order. The published article linked to Ferry routes. Removing it with Enter promoted Harbor departures and left the original archive at 404. The public list showed zero and one post respectively. Only the internal list showed #Crew roster. |
+| Public and internal tags | At 1280 × 800 and 390 × 844 the primary link opened the archive with its heading, description, canonical URL and matching card linking back to the post. Source included the internal slug in CSS classes and omitted the internal label. An internal tag in first position suppressed the primary link. The keyed API returned that tag with a `/404/` URL and could filter posts by it. Its archive and feed returned 404. |
+| [Admin and Content APIs](../../packages/parity/test/tags-api.test.ts) | Creation returned 201 and a location. A blank name returned 422 and a null slug was generated. Names and IDs preserved order, a repeated case variant was dropped, omission kept the order and an empty array cleared it. A stale write returned 409 without creating a tag. The unmodified Ghost client read the tag count and queried the primary tag. Unused tags disappeared from results but still counted in the pagination total. |
+| [Manage a shared tag](../../packages/parity/test/tags-management.test.ts) | Ctrl+S changed the name and slug while preserving the ID. The action menu opened the archive and the count linked to a filtered Posts list. After assigning a second post the confirmation warned about two posts. Deletion removed the tag and archive and kept the published article. Deleting the first of two tags promoted the next tag on read. The primary filter still required stored position zero, while the ordinary tag filter matched. |
+| [Roles](../../packages/parity/test/editorial-permissions.test.ts) | Contributor could read tags. Direct mutations returned 403 and post writes dropped the submitted tags. Author could create and assign tags but could neither rename nor delete them. Super Editor could rename and Editor could delete. |
+| [Reader access](../../packages/parity/test/restricted.test.ts), invalidation and RSS | Repeated reads on a second Worker hit the cache before rename. Old archives and filtered results disappeared after rename, clearing, deletion or withdrawal. A signed-in member and a guest alternated on a restricted archive in both orders. The keyed API withheld the protected body. Both feeds included only public categories, the site link and their own feed URL. Missing trailing slash and page one redirected with 301. Page two returned 404 on the one-post fixture. |
+
+### Review and limits
+
+Independent review led to fixes for stale counts, nullable slugs, missing delete responses, slug lists, RSS links and editor readiness. Ghost reused a count of one after an external assignment and hash navigation. Reloading Ghost showed two. The Worker refreshes on entry. The browser check now waits for the entire saved paragraph because an early Ghost autosave contained only part of the sentence. Both targets failed the two deliberately changed comparisons for primary selection and archive URL. Normal runs passed.
+
+Independent visual review covered 11 pairs in ignored `packages/parity/test-results/tags/`. The final captures showed all three tags, both lists, desktop and mobile articles and archives, and the two-post warning. The filtered Posts view now shows the tag name. External assets were blocked and the Ghost Admin font stylesheet was empty. Broader Admin filters, color, image and metadata controls and the article's related posts still differ.
+
+The [D1 checks](../../packages/database/test/tags.test.ts) covered concurrent creation, stale updates, rollback and 105 assignments on a large document. A separate Chrome probe reordered a published post with Alt+Left and a pointer drag. The API confirmed both orders and retained the original title while an edit was pending. In a local R2 upgrade probe, the Source sets from `e3da19c`, `9876b03` and `9dfdc7d` each served the archive to a second Worker with a miss and a hit. The stored bytes were unchanged. Altering the listing or supplying a different page template returned 503.
+
+[G05](../gaps.md#g05) and [G06](../gaps.md#g06) track the remaining differences. A post write with an existing tag ID attaches the saved tag. Ghost also allows inline renames of that shared record. Use the Tags endpoint on the Worker. Broader archive pagination, related posts, metadata, Admin parity and wider API behavior remain under #27–30, #39 and #41. Hosted bindings and mobile Admin were not checked. No exception was approved.
+
+### Reproduction
+
+Use the [workspace prerequisites](../../docs/workspace.md) and [tag comparisons](../../packages/parity/README.md#compare-post-tags). Repeat Batch 1's commands with `settings pages tags` added to the Worker filter. The clean reference matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Only smoke ran on the persistent publication. Writes used disposable SQLite Ghost with Source 1.7.7, isolated mail and local workerd with D1 and R2. Runs used Chrome, Node 26.15.0 and pnpm 11.25.0.
+
+Ghost passed 21/21 in 314.25 s and the Worker passed 20/20 in 94.09 s. The Ghost suite also runs the storage comparison. The frozen install, typecheck, lint, formatting, 27 D1 tests, Worker build and smoke, manifest regeneration, 17 inventory and graph tests and diff checks passed. Vite still warns about chunk size. The manifest covers 10,202 paths in 69 groups with no cycles or missing providers, seven pending decisions and zero fully complete groups.
+
+This client lacked a named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the prescribed instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The orchestrator traced Ghost behavior, integrated the APIs, Source and additional tests and handled the tracker and commits.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#21, organize posts by tag](https://github.com/lukonik/ghostflare/issues/21)** is the earliest eligible issue. After #20 closed, #21–25, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#22, publish author profiles and bylines](https://github.com/lukonik/ghostflare/issues/22)** is the earliest eligible issue. After #21 closed, #22–25, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
 | #26 | #24 |
-| #27 | #21, #22 |
+| #27 | #22 |
 | #29 | #27, #28 |
-| #30 | #21–23, #26 |
+| #30 | #22, #23, #26 |
 | #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
