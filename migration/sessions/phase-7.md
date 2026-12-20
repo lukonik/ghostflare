@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 18 of 26 issues verified · [#36–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 19 of 26 issues verified · [#37–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -597,9 +597,38 @@ Four screenshot pairs at 1280 × 800 showed the selection, sending status, parti
 
 The client lacked a named role selector and the CLI prompt lacked the project descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The GitHub CLI was signed out. The verified owner connector checked native blockers and advanced main from the expected parent. The fetched tree matched all 42 staged files. GitHub confirmed one evidence comment and completed closure.
 
+## Batch 19 · Post discussion and moderation
+
+**Verified [#36](https://github.com/lukonik/ghostflare/issues/36#issuecomment-7891005944) on [main at 9c24c4e](https://github.com/lukonik/ghostflare/commit/9c24c4e14bfa52f65f80be2895715532f6a79871).** The [previous handoff](https://github.com/lukonik/ghostflare/commit/46fad3fd81e2408ef53ad84756e684eef181bb5f) matched main and the completed issues through #35. The only prerequisite for #36 was completed #31. This batch follows one discussion through Source, two member accounts, anonymous reads and Admin. Staff and member sessions stayed separate even when they shared an email address.
+
+| [Shared comparisons](../../packages/parity/README.md#compare-post-discussion-and-moderation) | Expected and observed on Ghost v6.85.0 and the local Worker |
+| --- | --- |
+| Posting and viewing | With comments off, browsing and posting returned 405 and Source omitted the discussion. Paid-only posting returned 403 for a free member and 201 with a complimentary grant. With all members enabled, a member posted, another replied, and the author edited the original. Vote state stayed private to each reader. |
+| Unauthorized actions | Anonymous and staff-cookie-only posts returned 401. Another member could neither edit nor delete the comment. Anonymous, member and Editor attempts to hide it returned 403. The Editor could not browse the queue or disable a member. |
+| [Moderation](../../packages/parity/test/comments-api.test.ts) | The Owner hid a parent and a leaf. Fresh reads omitted the leaf and kept a redacted parent with a visible reply. Staff retained the hidden text. Showing the parent restored it. Hiding a nested target replaced the snippet with `[removed]`. Staff imports normalized markup. A pinned root came first and pinning a reply returned 400. |
+| [Suspension](../../packages/parity/test/comments-browser.test.ts) | Disabling a member removed the composer and retained a read-only like total. Posts, replies, edits, deletion and votes returned 403 with the reason. Reporting another member still returned 204. Enabling restored participation without republishing comments hidden by the bulk action. |
+| [Loss of paid access](../../packages/parity/test/comment-access.test.ts) | Source withheld the paid text and discussion mount. The discussion API remained readable without the protected excerpt. The former subscriber could retract a vote, edit and delete their old comment. New posts and votes returned 403. A direct read after deletion returned 200 with null HTML. The thread list was empty. |
+
+### Implementation and review
+
+[Migration 0020](../../packages/database/migrations/0020_comments.sql) adds publication policy, restrictions, comments, votes and reports. The [repository](../../packages/database/src/comments.ts) replaces Bookshelf operations with guarded D1 batches and recursive queries. The [Worker](../../apps/worker/src/comments/index.ts) ports the access rules and reuses the pinned sanitizer. The [manifest](../manifest.json) records the Admin adaptation, Ghost server operations and the move from planned reuse to a Source port for the reader UI. Only the Ghost browser fixture loads the original Comments UI bundle.
+
+Independent review prompted individual suspension controls, corrections to relation projections, staff excerpts and vote ordering, and a fix for links to off-page replies. The Worker check opened a reply under the 21st root, loaded the next page and found one copy. A stale reader identity returned 409. [D1 tests](../../packages/database/test/comments.test.ts) checked expiry, role loss, concurrent votes, bulk rollback and a 1,950,007-byte comment preserved after a rejected 2,010,000-byte edit.
+
+Five pairs at 1280 × 800 covered Settings, a visible thread, moderation, the hidden parent and suspension. Visual review prompted dislike controls and closer thread styling. Ghost's sticky header partly covered the first moderation row. The Worker has a simpler Access form and queue, direct Report action and no configured support link. The plain-text composer can lose formatting on edits. The public post relation also omits the Worker preview UUID. [G02](../gaps.md#g02), [G06](../gaps.md#g06) and [G15](../gaps.md#g15) retain the differences. No exception was approved. Full API filters and relations, notifications, action history, analytics, mobile and keyboard-only workflows and hosted thread limits remain unverified.
+
+### Checks
+
+- Ghost checkout and smoke passed at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The reference stayed clean. Checks used Node 26.15.0, pnpm 11.25.0, Docker, Chrome, local Workers and loopback mail.
+- `pnpm parity comments-api comments-browser comment-access --mode changed` failed all three intended assertions on both targets when the comparison exposed hidden text, replaced the placeholder or included the paid paragraph. Restored Ghost passed 3/3 in 47.96 s. The extended browser check passed again in 21.25 s. The rebuilt Worker passed 3/3 in 12.76 s.
+- With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --reporter=verbose` first passed 63/64. The new read-only vote assertion ran against the earlier build. After rebuilding, the added pagination setup first attempted to seed free comments in paid-only mode and correctly received 403. The fixture now switches back to all members before seeding. The full rerun passed 64/64 across 55 files in 285.19 s. Storage is Ghost-only.
+- Frozen install, typecheck, lint, formatting, production build, 98 database tests, 20 Worker tests and staged Git diff checks passed. Vite retained its chunk-size warning. Manifest regeneration, verification and 17 inventory, manifest and graph tests passed. The 10,202 paths in 69 groups retain six pending decisions, no missing providers, no cycles and no complete groups.
+
+The client had no named role selector and the CLI prompt lacked the project role descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The GitHub CLI was signed out. The verified owner connector read native blockers and advanced main from its expected parent. The fetched tree matched all 43 staged files. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#36, participate in and moderate comments](https://github.com/lukonik/ghostflare/issues/36)** is the earliest eligible issue. Its sole prerequisite #31 is complete. Issues #37, #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#37, compare publication analytics](https://github.com/lukonik/ghostflare/issues/37)** is the earliest eligible issue. Its only prerequisite #17 is complete. Issues #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
