@@ -4,6 +4,7 @@ import type { NavigationItem, PublicationSettings } from "@ghostflare/database/s
 import layout from "./default.liquid?raw";
 import listing from "./index.liquid?raw";
 import article from "./post.liquid?raw";
+import standalone from "./page.liquid?raw";
 import signup from "./signup.liquid?raw";
 import css from "./screen.css?raw";
 import script from "./source.js?raw";
@@ -17,12 +18,13 @@ export interface SourcePost {
   author: string;
   authorSlug?: string;
   featureImage?: string | null;
+  showTitleAndFeatureImage?: boolean;
   publishedAt: string | null;
   updatedAt: string;
 }
 
 interface SourceOptions {
-  view: "post" | "index";
+  view: "post" | "page" | "index";
   origin: string;
   site: PublicationSettings;
   key: string;
@@ -37,7 +39,7 @@ interface SourceOptions {
 
 // Only the reviewed Source files may use raw HTML and partials. Check every
 // template again on retrieval, independent of the ZIP name or its manifest.
-const sourceFiles = { default: layout, index: listing, post: article, signup };
+const sourceFiles = { default: layout, index: listing, post: article, page: standalone, signup };
 export type SourceFiles = typeof sourceFiles;
 export function matchesSource(files: SourceFiles) {
   return (Object.keys(sourceFiles) as (keyof SourceFiles)[]).every(
@@ -45,24 +47,34 @@ export function matchesSource(files: SourceFiles) {
   );
 }
 
-// Existing pilot installations may have the reviewed, fixed-menu layout
-// in R2. Upgrade that exact layout in memory, never execute an unknown file.
+// Upgrade the two reviewed four-file versions in memory. A supplied
+// page template must always match the current five-file package.
 export async function installedSource(files: SourceFiles) {
   if (matchesSource(files)) return files;
-  if (typeof files.default !== "string" || !matchesSource({ ...files, default: layout }))
+  if (
+    Object.hasOwn(files, "page") ||
+    typeof files.default !== "string" ||
+    !matchesSource({ ...files, default: layout, page: standalone })
+  )
     return null;
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(files.default));
   const hex = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join(
     "",
   );
-  return hex === "1ac3502191df3fd49ab662bbb8ddad39f6210743db25b6f2437336c2c3efb829"
+  return hex === "1ac3502191df3fd49ab662bbb8ddad39f6210743db25b6f2437336c2c3efb829" ||
+    hex === "8025693e07f1d7731b8be90f5c249fe90a8f5026fe6a6d8bdc25349235439ca7"
     ? sourceFiles
     : null;
 }
 
 function compile(files: SourceFiles) {
   const engine = new Liquid({
-    templates: { listing: files.index, article: files.post, signup: files.signup },
+    templates: {
+      listing: files.index,
+      article: files.post,
+      page: files.page,
+      signup: files.signup,
+    },
     outputEscape: "escape",
     ownPropertyOnly: true,
     strictFilters: true,
@@ -97,6 +109,8 @@ function present(post: SourcePost) {
   const slug = post.authorSlug ?? post.author.split(/\s+/)[0].toLowerCase();
   return {
     title: post.title,
+    slug: post.slug,
+    showTitle: post.showTitleAndFeatureImage !== false,
     html: post.html,
     restricted: post.visibility !== "public",
     url: "/" + encodeURIComponent(post.slug) + "/",
@@ -149,12 +163,13 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const { engine, shell } = files ? compile(files) : bundled;
   const { origin, site, key, member = false, page = 1, pages = 1 } = options;
   const { title, description } = site;
-  const post = options.view === "post" && options.post ? present(options.post) : null;
+  const post = options.view !== "index" && options.post ? present(options.post) : null;
   const pagePath = (n: number) => (n === 1 ? "/" : "/page/" + n + "/");
   const path = post?.url ?? pagePath(page);
   return engine.renderSync(shell, {
     theme: options.theme,
     preview: options.preview,
+    isPage: options.view === "page",
     font,
     css,
     script,

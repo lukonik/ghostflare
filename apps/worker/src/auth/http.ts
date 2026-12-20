@@ -55,8 +55,8 @@ export const denied = () =>
   });
 
 // The Admin API wraps model errors and keeps the failed permission as context.
-export function forbidden(action: string, resource: string) {
-  const context = `You do not have permission to ${action} ${resource}`;
+export function forbidden(action: string, resource: string, permission = resource) {
+  const context = `You do not have permission to ${action} ${permission}`;
   const verb =
     action === "add"
       ? "save"

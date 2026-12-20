@@ -109,7 +109,13 @@ export async function activateSourceUpload(staff: Page, reader: Page, path: stri
   const files: Record<string, Uint8Array> = {
     "package.json": strToU8(JSON.stringify({ name, version: "1.7.7" })),
   };
-  for (const file of ["default.liquid", "index.liquid", "post.liquid", "signup.liquid"]) {
+  for (const file of [
+    "default.liquid",
+    "index.liquid",
+    "post.liquid",
+    "page.liquid",
+    "signup.liquid",
+  ]) {
     files[file] = readFileSync(new URL("../../apps/worker/src/source/" + file, import.meta.url));
   }
   const zip = (contents: typeof files) => ({
@@ -145,5 +151,7 @@ export async function activateSourceUpload(staff: Page, reader: Page, path: stri
     const modified = zip({ ...files, [file]: strToU8("{{ post.html | raw }}") });
     expect((await replace(modified)).status(), file).toBe(422);
   }
-  expect((await replace(zip({ ...files, "page.liquid": strToU8("injected") }))).status()).toBe(422);
+  const incomplete = { ...files };
+  delete incomplete["page.liquid"];
+  expect((await replace(zip(incomplete))).status()).toBe(422);
 }

@@ -1,4 +1,4 @@
-# D1 post pilot
+# D1 posts and pages
 
 Run from the workspace root after installing dependencies.
 
@@ -7,13 +7,17 @@ pnpm --filter @ghostflare/database typecheck
 pnpm --filter @ghostflare/database test --reporter verbose
 ```
 
-Each [Vitest case](test/posts.test.ts) starts a fresh Miniflare with a local workerd D1 binding, applies [0001_posts.sql](migrations/0001_posts.sql) in a batch and disposes the runtime. Vitest runs the [Drizzle repository](src/index.ts) in Node through the binding proxy. No publication, account, secrets, deployed Worker or reference checkout are required.
+Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fresh Miniflare with a local workerd D1 binding, applies the relevant migrations in batches and disposes the runtime. Vitest runs the [Drizzle repository](src/index.ts) in Node through the binding proxy. No publication, account, secrets, deployed Worker or reference checkout are required.
 
 ## Contract and atomicity
 
-Pass one publication's `env.DB` to `createPostRepository`. The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById` returns the private document. By default `findPublicBySlug` and `listPublic` select only published public posts. An explicit `anonymous` or `member` reader also sees published members-only titles. SQL selects an empty body for anonymous readers before deriving excerpts. Only pass `member` after verifying the session. Both public queries omit Lexical and the preview UUID. The listing returns rows and the filtered total from the same database snapshot.
+Apply migrations through [0008_pages.sql](migrations/0008_pages.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. Drafts and published documents reserve their slugs across both types. Pages publish to the web only.
 
-The [public revision migration](migrations/0005_public_cache.sql) changes the Cache API namespace in the same transaction as any change to published posts. A late fill still writes to the previous namespace. The [two-Worker test](../parity/test/cache.test.ts) uses all migrations on a shared local binding. After a visibility change it verifies new responses even when the old public HTML and JSON were warm.
+The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. An explicit `anonymous` or `member` reader also sees published members-only titles. SQL selects an empty body for anonymous readers before deriving excerpts. Only pass `member` after verifying the session. Public queries omit Lexical and the preview UUID. The listing returns rows and the filtered total from the same database snapshot.
+
+For pages, `listAdmin` follows `Post.orderDefaultRaw` for the supported statuses. Drafts come first by last edit, then published pages by publication date, with the most recent first. A withdrawn draft's previous publication date does not affect its order. Page rows include Lexical by default. The optional `formats` argument selects Lexical, HTML or both. Post listings omit both bodies.
+
+The [public revision migration](migrations/0005_public_cache.sql) changes the Cache API namespace in the same transaction as any change to published posts or pages. A late fill still writes to the previous namespace. The [two-Worker test](../parity/test/cache.test.ts) uses all migrations on a shared local binding. After a visibility change it verifies new responses even when the old public HTML and JSON were warm.
 
 `edit` matches the ID and exact ISO `updatedAt` in the write itself. Each success advances the timestamp by at least one millisecond. A null result means no row matched. The API must distinguish a missing post from a stale version (409, `UPDATE_COLLISION`). Publishing sets a missing publication time and records the supplied publisher on transition. Only the single-author pilot may default the publisher to the author.
 
@@ -26,6 +30,8 @@ The [pinned Ghost trace](../../migration/inventory/publish.md) observed an owner
 - **Replace** the connection in `core/server/data/db/configure-knex.ts` and the locked edit in `core/server/models/post.js` (`Post.edit`) with Drizzle and a conditional D1 write. See the stale save in `test/e2e-api/admin/posts.test.ts`.
 - **Replace** the transaction in `core/server/services/posts/posts-service.js` (`editPost`, including `createOrRetryEmail`) with the batch above. The rollback, retry and overlap expectations come from `test/integration/services/email-service/atomic-publish.test.ts`.
 - **Port** the publication timestamp, public status filter and published ordering from `core/server/models/post.js` (`publishedForPublic`, `orderDefaultRaw`). Compare the author filter and tied-date pagination tests in `test/e2e-api/content/posts.test.js`. The pilot filters by a single author ID. Ghost also supports multiple authors, tags and additional filter syntax.
+- **Port** the `posts.type` and `show_title_and_feature_image` defaults from `core/server/data/schema/schema.ts`. The `pagesOnly` filters in `core/server/api/endpoints/pages.js` and `pages-public.js` scope reads. In `utils/serializers/input/pages.js`, `add` forces the type, `destroy` matches it and `setDefaultOrder` sorts public pages by title. `Post.onSaving` checks slugs through `generateSlug` across statuses. Compare the collision and title toggle in `test/e2e-api/admin/pages.test.js` and the public browse and restricted format cases in `test/e2e-api/content/pages.test.js`.
+- **Replace** the locked save used by `PostsService.editPage` with the same conditional write as posts. The [page tests](test/pages.test.ts) upgrade an existing post with a pending email, verify type and slug checks, and force a failed revision update while publishing a large draft. A retry publishes the original draft once.
 - Fixtures use the paragraph, extended text and image shapes in `test/utils/fixtures/email-service/golden-post.json`. HTML is a fixture input. Rendering, card editing, staff permissions, restricted reader access and HTTP responses require separate comparisons.
 
 ## Local results for #8

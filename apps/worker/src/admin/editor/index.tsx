@@ -7,7 +7,15 @@ import {
   DialogContent,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
-import { ChevronLeft, ExternalLink, Settings, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ExternalLink,
+  EyeOff,
+  PanelRight,
+  Settings,
+  X,
+} from "lucide-react";
 import {
   Component,
   lazy,
@@ -22,7 +30,13 @@ import type { KoenigAPI } from "@tryghost/koenig-lexical";
 import { AdminError } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
 import { PostSettings } from "./post-settings";
-import { canEditPost, loadPost, postKey, type Post } from "./posts";
+import {
+  canEditPost,
+  editorialResources,
+  loadPost,
+  type EditorialType,
+  type Post,
+} from "./content";
 import { publicationKey, PublishDialog, UnpublishDialog } from "./publish";
 import { usePostEditor } from "./use-draft";
 
@@ -60,16 +74,19 @@ class EditorErrorBoundary extends Component<
 type LeaveGuard = React.RefObject<(() => Promise<unknown>) | null>;
 export function Editor({
   staff,
+  type,
   postId,
   beforeLeave,
 }: {
   staff: StaffUser;
+  type: EditorialType;
   postId?: string;
   beforeLeave: LeaveGuard;
 }) {
+  const { plural, title } = editorialResources[type];
   const { data, error, refetch } = useQuery({
-    queryKey: postKey(postId),
-    queryFn: () => loadPost(postId!),
+    queryKey: ["admin", type, postId],
+    queryFn: () => loadPost(type, postId!),
     enabled: Boolean(postId),
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -79,8 +96,8 @@ export function Editor({
   if (postId && !data) {
     return (
       <main className="px-8 py-6">
-        <a href="#/posts/" className="text-sm font-medium">
-          Posts
+        <a href={`#/${plural}/`} className="text-sm font-medium">
+          {title}
         </a>
         {error ? (
           <p role="alert" data-testid="editor-load-error" className="py-5 text-red-700">
@@ -95,35 +112,48 @@ export function Editor({
       </main>
     );
   }
-  return <EditorAccess key={postId} staff={staff} initial={data} beforeLeave={beforeLeave} />;
+  return (
+    <EditorAccess key={postId} staff={staff} type={type} initial={data} beforeLeave={beforeLeave} />
+  );
 }
 
-function EditorAccess(props: { initial?: Post; beforeLeave: LeaveGuard; staff: StaffUser }) {
+function EditorAccess(props: {
+  type: EditorialType;
+  initial?: Post;
+  beforeLeave: LeaveGuard;
+  staff: StaffUser;
+}) {
   const [allowedOnEntry] = useState(() => canEditPost(props.staff, props.initial));
-  if (!allowedOnEntry) return <DeniedEditor />;
+  if (!allowedOnEntry) return <DeniedEditor type={props.type} />;
   return <PostEditor {...props} />;
 }
 
-function DeniedEditor() {
+function DeniedEditor({ type }: { type: EditorialType }) {
+  const { plural, title } = editorialResources[type];
   useEffect(() => {
-    location.replace("#/posts/");
-  }, []);
+    location.replace(`#/${plural}/`);
+  }, [plural]);
   return (
     <p role="status" className="p-8">
-      Returning to Posts…
+      Returning to {title}…
     </p>
   );
 }
 
 function PostEditor({
+  type,
   initial,
   beforeLeave,
   staff,
 }: {
+  type: EditorialType;
   initial?: Post;
   beforeLeave: LeaveGuard;
   staff: StaffUser;
 }) {
+  const { plural, title: listTitle, singular } = editorialResources[type];
+  const isPage = type === "page";
+  const listPath = `/${plural}/`;
   const queryClient = useQueryClient();
   const [initialPost] = useState(initial);
   const [title, setTitle] = useState(
@@ -137,6 +167,8 @@ function PostEditor({
   const [openingPreview, setOpeningPreview] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [words, setWords] = useState(0);
+  const [selectedWords, setSelectedWords] = useState<number | null>(null);
   const api = useRef<KoenigAPI | null>(null);
   const initialized = useRef(false);
   const titleInput = useRef<HTMLTextAreaElement>(null);
@@ -146,7 +178,12 @@ function PostEditor({
   const unpublishButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const access = staffAccess(staff);
-  const editor = usePostEditor(initialPost, title, access.ownPostsOnly ? staff.id : undefined);
+  const editor = usePostEditor(
+    type,
+    initialPost,
+    title,
+    isPage || access.ownPostsOnly ? staff.id : undefined,
+  );
   const editorRef = useRef(editor);
   editorRef.current = editor;
   const published = editor.post?.status === "published";
@@ -182,8 +219,8 @@ function PostEditor({
 
   async function publish() {
     const { title, url } = await editor.transitionTo("published");
-    queryClient.setQueryData(publicationKey, { title, url });
-    location.hash = "/posts/";
+    queryClient.setQueryData(publicationKey(type), { title, url });
+    location.hash = listPath;
   }
 
   async function unpublish() {
@@ -191,10 +228,11 @@ function PostEditor({
     setReverted(true);
   }
 
-  async function openPreview() {
+  const openPreview = useCallback(async () => {
     setOpeningPreview(true);
     try {
-      const post = await editor.flush();
+      const current = editorRef.current;
+      const post = await (isPage ? current.beforeNavigation() : current.flush());
       if (post) setPreview("/p/" + encodeURIComponent(post.uuid) + "/");
       else setPreview("");
     } catch {
@@ -202,7 +240,7 @@ function PostEditor({
     } finally {
       setOpeningPreview(false);
     }
-  }
+  }, [isPage]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -213,6 +251,27 @@ function PostEditor({
         event.preventDefault();
         if (!event.repeat && ready && !failed && canEdit && !publishOpen && !unpublishOpen) {
           void editorRef.current.flush().catch(() => {});
+        }
+      }
+      if (
+        isPage &&
+        !event.shiftKey &&
+        ready &&
+        !failed &&
+        canEdit &&
+        !publishOpen &&
+        !unpublishOpen
+      ) {
+        if (key === "p" && !published) {
+          event.preventDefault();
+          if (!event.repeat && !openingPreview && !editorRef.current.uploading) {
+            if (preview === null) void openPreview();
+            else setPreview(null);
+          }
+        }
+        if (key === "." && preview === null) {
+          event.preventDefault();
+          if (!event.repeat) setSettingsOpen((open) => !open);
         }
       }
       if (
@@ -234,6 +293,7 @@ function PostEditor({
   }, [
     ready,
     failed,
+    isPage,
     canEdit,
     canPublish,
     publishOpen,
@@ -241,6 +301,7 @@ function PostEditor({
     published,
     preview,
     openingPreview,
+    openPreview,
   ]);
 
   useEffect(() => {
@@ -251,7 +312,7 @@ function PostEditor({
 
   const saveMessage =
     editor.saveError instanceof AdminError && editor.saveError.status === 409
-      ? "Saving failed! Someone else is editing this post."
+      ? `Saving failed! Someone else is editing this ${type}.`
       : editor.saveError?.message;
 
   return (
@@ -265,7 +326,8 @@ function PostEditor({
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-4 bg-white/95 px-4 sm:px-7">
           <div className="flex items-center gap-5">
             <a
-              href="#/posts/"
+              href={`#${listPath}`}
+              aria-label={isPage ? listTitle : undefined}
               className="flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-black"
               onClick={(event) => {
                 if (editor.uploading) {
@@ -286,13 +348,13 @@ function PostEditor({
                 void editor
                   .flush()
                   .then(() => {
-                    location.hash = "/posts/";
+                    location.hash = listPath;
                   })
                   .catch(() => {});
               }}
             >
-              <ChevronLeft size={17} aria-hidden />
-              Posts
+              {isPage ? <ArrowLeft size={17} aria-hidden /> : <ChevronLeft size={17} aria-hidden />}
+              {!isPage && listTitle}
             </a>
             <span role="status" data-testid="editor-status" className="text-sm text-gray-500">
               {editor.uploading
@@ -302,76 +364,105 @@ function PostEditor({
                   : published
                     ? "Published"
                     : editor.post
-                      ? "Draft"
-                      : "New post"}
+                      ? isPage && !editor.dirty
+                        ? "Draft - Saved"
+                        : "Draft"
+                      : isPage
+                        ? null
+                        : "New post"}
             </span>
           </div>
           <div data-testid="editor-header-actions" className="flex items-center gap-2">
-            {published ? (
-              <>
-                <a
-                  href={editor.post?.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hidden px-3 py-2 text-sm font-semibold sm:inline"
+            <div
+              className={
+                isPage
+                  ? "fixed inset-x-0 bottom-0 flex items-center justify-end gap-2 border-t border-black/5 bg-white/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static sm:border-0 sm:bg-transparent sm:p-0"
+                  : "contents"
+              }
+            >
+              {isPage && words > 0 && (
+                <span
+                  data-testid="editor-word-count"
+                  className="mr-auto whitespace-nowrap pl-1 text-xs text-gray-500 sm:fixed sm:right-7 sm:bottom-5 sm:mr-0"
                 >
-                  View post
-                </a>
-                {canPublish && (
-                  <Button
-                    ref={unpublishButton}
-                    type="button"
-                    disabled={!ready || failed || editor.uploading}
-                    onClick={() => setUnpublishOpen(true)}
-                    className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
+                  {selectedWords === null ? null : `${selectedWords.toLocaleString()} of `}
+                  {words.toLocaleString()} {words === 1 ? "word" : "words"}
+                </span>
+              )}
+              {published ? (
+                <>
+                  <a
+                    href={editor.post?.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={
+                      isPage
+                        ? "rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100"
+                        : "hidden px-3 py-2 text-sm font-semibold sm:inline"
+                    }
                   >
-                    Unpublish
-                  </Button>
-                )}
-              </>
-            ) : (
-              <Button
-                ref={previewButton}
-                type="button"
-                disabled={!ready || failed || !canEdit || openingPreview || editor.uploading}
-                onClick={() => void openPreview()}
-                className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
-              >
-                Preview
-              </Button>
-            )}
-            {canPublish && (
-              <Button
-                ref={publishButton}
-                type="button"
-                disabled={
-                  !ready ||
-                  failed ||
-                  openingPreview ||
-                  editor.uploading ||
-                  (published && (!editor.dirty || editor.saving))
-                }
-                onClick={published ? save : () => setPublishOpen(true)}
-                className="rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
-              >
-                {published ? "Update" : "Publish"}
-              </Button>
-            )}
-            {access.contributor && canEdit && (
-              <Button
-                type="button"
-                ref={saveButton}
-                disabled={!ready || failed || editor.saving || editor.uploading}
-                onClick={save}
-                className="min-h-8 rounded-full bg-[#0b0c0d] px-4 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
-              >
-                {editor.saving ? "Saving" : "Save"}
-              </Button>
-            )}
+                    View {type}
+                  </a>
+                  {canPublish && (
+                    <Button
+                      ref={unpublishButton}
+                      type="button"
+                      disabled={!ready || failed || editor.uploading}
+                      onClick={() => setUnpublishOpen(true)}
+                      className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
+                    >
+                      Unpublish
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <Button
+                  ref={previewButton}
+                  type="button"
+                  disabled={!ready || failed || !canEdit || openingPreview || editor.uploading}
+                  onClick={() => void openPreview()}
+                  className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
+                >
+                  Preview
+                </Button>
+              )}
+              {canPublish && (
+                <Button
+                  ref={publishButton}
+                  type="button"
+                  disabled={
+                    !ready ||
+                    failed ||
+                    openingPreview ||
+                    editor.uploading ||
+                    (published && (!editor.dirty || editor.saving))
+                  }
+                  onClick={published ? save : () => setPublishOpen(true)}
+                  className={
+                    isPage
+                      ? "rounded-full bg-[#15171a] px-4 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50 sm:bg-transparent sm:text-emerald-700 sm:hover:bg-emerald-50"
+                      : "rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+                  }
+                >
+                  {published ? "Update" : "Publish"}
+                </Button>
+              )}
+              {access.contributor && canEdit && (
+                <Button
+                  type="button"
+                  ref={saveButton}
+                  disabled={!ready || failed || editor.saving || editor.uploading}
+                  onClick={save}
+                  className="min-h-8 rounded-full bg-[#0b0c0d] px-4 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+                >
+                  {editor.saving ? "Saving" : "Save"}
+                </Button>
+              )}
+            </div>
             <Button
               ref={settingsButton}
               type="button"
-              aria-label="Post settings"
+              aria-label={isPage ? "Settings" : "Post settings"}
               aria-expanded={settingsOpen}
               aria-controls="post-settings"
               data-testid="settings-menu-toggle"
@@ -379,7 +470,7 @@ function PostEditor({
               onClick={() => setSettingsOpen((open) => !open)}
               className="rounded-md p-2.5 text-gray-600 hover:bg-gray-100 disabled:opacity-50"
             >
-              <Settings size={18} aria-hidden />
+              {isPage ? <PanelRight size={18} aria-hidden /> : <Settings size={18} aria-hidden />}
             </Button>
           </div>
         </header>
@@ -388,7 +479,7 @@ function PostEditor({
             role="alert"
             className="mx-auto max-w-[740px] bg-red-50 px-4 py-3 text-sm text-red-700"
           >
-            You no longer have permission to edit this post.
+            You no longer have permission to edit this {type}.
           </p>
         )}
         {saveMessage && (
@@ -410,17 +501,27 @@ function PostEditor({
         {reverted && (
           <p
             role="status"
-            className="fixed bottom-5 left-5 z-20 rounded-lg bg-[#15171a] px-4 py-3 text-sm text-white shadow"
+            className={`fixed left-5 z-20 rounded-lg bg-[#15171a] px-4 py-3 text-sm text-white shadow ${isPage ? "bottom-16 sm:bottom-5" : "bottom-5"}`}
           >
-            Post reverted to a draft.
+            {singular} reverted to a draft.
           </p>
         )}
-        <div className="mx-auto mt-12 max-w-[788px] px-6 pb-28 sm:mt-16">
+        <div className="relative mx-auto mt-12 max-w-[788px] px-6 pb-28 sm:mt-16">
+          {isPage && !editor.showTitle && (
+            <span
+              aria-label="Page title is hidden on the site"
+              data-testid="title-hidden-indicator"
+              role="img"
+              className="absolute top-4 left-0 text-gray-500"
+            >
+              <EyeOff size={16} aria-hidden />
+            </span>
+          )}
           <textarea
             ref={titleInput}
             data-testid="editor-title-input"
-            aria-label="Post title"
-            placeholder="Post title"
+            aria-label={`${singular} title`}
+            placeholder={`${singular} title`}
             value={title}
             autoFocus={!initialPost}
             readOnly={failed || !canEdit}
@@ -436,16 +537,17 @@ function PostEditor({
                 api.current?.focusEditor({ position: "top" });
               }
             }}
-            className="mb-4 block w-full resize-none [field-sizing:content] p-0 text-[2rem] leading-tight font-bold tracking-tight outline-none placeholder:text-gray-400 sm:text-[3rem]"
+            className={`mb-4 block w-full resize-none [field-sizing:content] p-0 text-[2rem] leading-tight font-bold tracking-tight outline-none placeholder:text-gray-400 sm:text-[3rem] ${isPage && !editor.showTitle ? "opacity-50 focus:opacity-100" : ""}`}
           />
           {failed && (
             <p role="alert" data-testid="editor-load-error" className="py-5 text-sm text-red-700">
-              The post editor could not load this document.
+              The {type} editor could not load this document.
             </p>
           )}
           <EditorErrorBoundary onError={failEditor}>
             <Suspense fallback={<EditorLoading />}>
               <Body
+                type={type}
                 lexical={initialPost?.lexical ?? null}
                 readOnly={failed || !canEdit}
                 startImage={editor.startImage}
@@ -453,15 +555,17 @@ function PostEditor({
                 onError={failEditor}
                 focusTitle={focusTitle}
                 registerAPI={registerAPI}
+                onWordCount={isPage ? setWords : undefined}
+                onSelectionWordCount={isPage ? setSelectedWords : undefined}
               />
             </Suspense>
           </EditorErrorBoundary>
         </div>
-        <DialogBackdrop className="fixed inset-0 bg-black/45" />
+        <DialogBackdrop className={`fixed inset-0 bg-black/45 ${isPage ? "z-30" : ""}`} />
         <DialogContent
           data-testid="post-preview-modal"
           finalFocus={() => previewButton.current}
-          className="m-auto h-[calc(100%-2rem)] max-h-none w-[calc(100%-2rem)] max-w-[1120px] overflow-hidden rounded-xl bg-[#f5f5f5] p-0 shadow-2xl"
+          className={`m-auto h-[calc(100%-2rem)] max-h-none w-[calc(100%-2rem)] max-w-[1120px] overflow-hidden rounded-xl bg-[#f5f5f5] p-0 shadow-2xl ${isPage ? "fixed inset-0 z-40" : ""}`}
         >
           <div className="flex h-full flex-col">
             <div className="flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-4">
@@ -479,18 +583,31 @@ function PostEditor({
                 )}
                 <DialogClose
                   type="button"
-                  aria-label="Close preview"
+                  aria-label={isPage ? "Close" : "Close preview"}
                   className="rounded p-1 text-gray-600 hover:bg-gray-100"
                 >
                   <X aria-hidden size={20} />
                 </DialogClose>
+                {isPage && canPublish && (
+                  <Button
+                    type="button"
+                    className="rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    disabled={!preview || editor.uploading}
+                    onClick={() => {
+                      setPreview(null);
+                      setPublishOpen(true);
+                    }}
+                  >
+                    Publish
+                  </Button>
+                )}
               </div>
             </div>
             {preview ? (
               <div data-testid="post-preview-browser" className="min-h-0 flex-1 bg-white">
                 <iframe
                   data-testid="post-preview-browser-frame"
-                  title="Post preview"
+                  title={`${singular} preview`}
                   src={preview}
                   sandbox="allow-same-origin"
                   className="h-full w-full border-0"
@@ -506,7 +623,7 @@ function PostEditor({
               </div>
             ) : (
               <p data-testid="post-preview-unavailable" className="m-auto text-sm text-gray-600">
-                A post gets its preview link the first time it is saved.
+                A {type} gets its preview link the first time it is saved.
               </p>
             )}
           </div>
@@ -514,14 +631,18 @@ function PostEditor({
       </Dialog>
       {settingsOpen && !unpublishOpen && !publishOpen && preview === null && (
         <PostSettings
+          type={type}
           close={closeSettings}
           visibility={editor.visibility}
           onVisibility={editor.editVisibility}
           disabled={editor.uploading || editor.saving}
           canManageAccess={access.canManagePostAccess && canEdit}
+          showTitle={editor.showTitle}
+          onShowTitle={editor.editShowTitle}
         />
       )}
       <PublishDialog
+        type={type}
         open={canPublish && publishOpen}
         onClose={() => setPublishOpen(false)}
         onPublish={publish}
@@ -529,6 +650,7 @@ function PostEditor({
         title={title.trim()}
       />
       <UnpublishDialog
+        type={type}
         open={canPublish && unpublishOpen}
         onClose={() => setUnpublishOpen(false)}
         onUnpublish={unpublish}

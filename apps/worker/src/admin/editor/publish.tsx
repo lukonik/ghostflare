@@ -9,27 +9,32 @@ import {
 } from "@ui-sdk/react/dialog";
 import { ArrowLeft, ArrowRight, Clock, ExternalLink, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Post } from "./posts";
+import type { EditorialType, Post } from "./content";
 
-export const publicationKey = ["admin", "last-publication"];
+export const publicationKey = (type: EditorialType) => ["admin", "last-publication", type];
 
 const panel = "m-auto w-[calc(100%-2rem)] max-w-xl rounded-xl bg-white p-6 shadow-xl sm:p-10";
+const pagePanel =
+  " fixed inset-x-0 top-1/2 z-40 max-h-[calc(100dvh-2rem)] -translate-y-1/2 overflow-y-auto";
 const primary =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-[#15171a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-black disabled:opacity-50";
 const secondary =
   "inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50";
 
 export function UnpublishDialog({
+  type,
   open,
   onClose,
   onUnpublish,
   finalFocus,
 }: {
+  type: EditorialType;
   open: boolean;
   onClose: () => void;
   onUnpublish: () => Promise<void>;
   finalFocus: () => HTMLElement | null;
 }) {
+  const isPage = type === "page";
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
@@ -43,7 +48,7 @@ export function UnpublishDialog({
       await onUnpublish();
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The post could not be unpublished.");
+      setError(cause instanceof Error ? cause.message : `The ${type} could not be unpublished.`);
     } finally {
       pending.current = false;
       setRunning(false);
@@ -59,11 +64,24 @@ export function UnpublishDialog({
         onClose();
       }}
     >
-      <DialogBackdrop className="fixed inset-0 bg-black/40" />
-      <DialogContent data-testid="update-flow-modal" finalFocus={finalFocus} className={panel}>
-        <DialogTitle className="text-3xl font-bold tracking-tight">Unpublish post</DialogTitle>
+      <DialogBackdrop className={`fixed inset-0 bg-black/40 ${isPage ? "z-30" : ""}`} />
+      <DialogContent
+        data-testid="update-flow-modal"
+        finalFocus={finalFocus}
+        className={isPage ? panel + pagePanel : panel}
+      >
+        <DialogTitle className="text-3xl font-bold tracking-tight">
+          {isPage ? "Unpublish" : "Unpublish post"}
+        </DialogTitle>
+        {isPage && (
+          <p className="mt-5 text-2xl font-bold" data-testid="update-flow-title">
+            This page has been published
+          </p>
+        )}
         <DialogDescription className="my-5 text-gray-700">
-          Your post will be removed from your site and saved as a private draft.
+          {isPage
+            ? "Your page was published on your site."
+            : "Your post will be removed from your site and saved as a private draft."}
         </DialogDescription>
         {error && (
           <p role="alert" className="mb-5 rounded bg-red-50 p-3 text-sm text-red-700">
@@ -90,12 +108,14 @@ export function UnpublishDialog({
 }
 
 export function PublishDialog({
+  type,
   open,
   onClose,
   onPublish,
   finalFocus,
   title,
 }: {
+  type: EditorialType;
   open: boolean;
   onClose: () => void;
   onPublish: () => Promise<void>;
@@ -132,7 +152,7 @@ export function PublishDialog({
       setReviewing(false);
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The post could not be published.");
+      setError(cause instanceof Error ? cause.message : `The ${type} could not be published.`);
     } finally {
       pending.current = false;
       setPublishing(false);
@@ -146,8 +166,12 @@ export function PublishDialog({
         if (!next) close();
       }}
     >
-      <DialogBackdrop className="fixed inset-0 bg-black/40" />
-      <DialogContent data-testid="publish-flow-modal" finalFocus={finalFocus} className={panel}>
+      <DialogBackdrop className={`fixed inset-0 bg-black/40 ${type === "page" ? "z-30" : ""}`} />
+      <DialogContent
+        data-testid="publish-flow-modal"
+        finalFocus={finalFocus}
+        className={type === "page" ? panel + pagePanel : panel}
+      >
         <div className="mb-6 flex items-start justify-between gap-2">
           <DialogTitle className="text-3xl font-bold tracking-tight sm:text-4xl">
             <span className="block text-emerald-700">Ready, set, publish.</span>
@@ -155,7 +179,7 @@ export function PublishDialog({
           </DialogTitle>
           <DialogClose
             type="button"
-            aria-label="Close publishing"
+            aria-label={type === "page" ? "Close" : "Close publishing"}
             disabled={publishing}
             className="rounded p-1 hover:bg-gray-100"
           >
@@ -168,7 +192,7 @@ export function PublishDialog({
               Final review
             </h3>
             <p className="mb-6 text-gray-700">
-              Your post <strong>{title || "(Untitled)"}</strong> will be published on your site.
+              Your {type} <strong>{title || "(Untitled)"}</strong> will be published on your site.
             </p>
             {error && (
               <p
@@ -199,7 +223,7 @@ export function PublishDialog({
                 className={primary}
                 onClick={() => void confirm()}
               >
-                {publishing ? "Publishing…" : "Publish post, right now"}
+                {publishing ? "Publishing…" : `Publish ${type}, right now`}
               </Button>
             </div>
           </div>
@@ -233,14 +257,17 @@ export function PublishDialog({
 }
 
 export function PublishedDialog({
+  type,
   post,
   onClose,
   finalFocus,
 }: {
+  type: EditorialType;
   post?: Pick<Post, "title" | "url">;
   onClose: () => void;
   finalFocus: () => HTMLElement | null;
 }) {
+  const isPage = type === "page";
   return (
     <Dialog
       open={Boolean(post)}
@@ -248,22 +275,48 @@ export function PublishedDialog({
         if (!open) onClose();
       }}
     >
-      <DialogBackdrop className="fixed inset-0 bg-black/40" />
-      <DialogContent finalFocus={finalFocus} className={panel}>
-        <DialogTitle className="text-3xl font-bold tracking-tight">
-          Your post is published.
+      <DialogBackdrop className={`fixed inset-0 bg-black/40 ${isPage ? "z-30" : ""}`} />
+      <DialogContent
+        finalFocus={finalFocus}
+        className={
+          isPage
+            ? "fixed inset-x-0 top-6 z-40 mx-auto w-[calc(100%-2rem)] max-w-[540px] rounded-lg bg-white p-6 shadow-xl sm:top-16 sm:p-8"
+            : panel
+        }
+      >
+        <DialogTitle
+          className={`text-3xl font-bold tracking-tight ${isPage ? "text-emerald-800" : ""}`}
+        >
+          {isPage ? "Boom! It’s out there." : "Your post is published."}
         </DialogTitle>
-        <p className="mt-2 text-gray-600">Spread the word!</p>
-        <div className="my-6 rounded-lg border border-black/10 p-4">
-          <p className="font-semibold">{post?.title}</p>
-        </div>
+        <DialogDescription
+          className={isPage ? "text-3xl font-bold tracking-tight" : "mt-2 text-gray-600"}
+        >
+          {isPage ? "Your page is published." : "Spread the word!"}
+        </DialogDescription>
+        {type === "page" ? (
+          <a
+            href={post?.url}
+            target="_blank"
+            rel="noreferrer"
+            className="my-6 block rounded-lg border border-black/10 p-4 font-semibold"
+          >
+            {post?.title}
+          </a>
+        ) : (
+          <div className="my-6 rounded-lg border border-black/10 p-4">
+            <p className="font-semibold">{post?.title}</p>
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <DialogClose type="button" className={secondary}>
             Close
           </DialogClose>
-          <a href={post?.url} target="_blank" rel="noreferrer" className={primary}>
-            View post <ExternalLink size={16} aria-hidden />
-          </a>
+          {type === "post" && (
+            <a href={post?.url} target="_blank" rel="noreferrer" className={primary}>
+              View post <ExternalLink size={16} aria-hidden />
+            </a>
+          )}
         </div>
       </DialogContent>
     </Dialog>

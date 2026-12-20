@@ -335,6 +335,16 @@ img {
   padding: 72px 0 48px;
   overflow-wrap: anywhere;
 }
+.page-template .gh-article {
+  padding: 0 0 6vw;
+}
+.page-template .gh-article-header {
+  margin: 72px 0 32px;
+}
+.page-template .gh-content,
+.page-template .gh-footer {
+  margin-top: 0;
+}
 .gh-canvas {
   display: grid;
   grid-template-columns: minmax(var(--canvas-gap), 1fr) min(

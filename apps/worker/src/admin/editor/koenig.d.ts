@@ -27,6 +27,11 @@ declare module "@tryghost/koenig-lexical" {
     root: { children: Array<{ type: string; src?: string }> };
   }
 
+  export const WordCountPlugin: ComponentType<{ onChange: (count: number) => void }>;
+  export const SelectionWordCountPlugin: ComponentType<{
+    onChange: (count: number | null) => void;
+  }>;
+
   export const KoenigEditor: ComponentType<{
     children?: ReactNode;
     cursorDidExitAtTop: () => void;

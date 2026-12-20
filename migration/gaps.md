@@ -35,6 +35,8 @@ Expanded permission arrays, profile and account lifecycle changes, ownership tra
 
 ### G03
 
+**Page input · #20.** The [page editor comparison](../packages/parity/test/pages.test.ts) covers paragraphs and an editable image card. The [HTML case](../packages/parity/test/pages-source.test.ts) imports plain `<p>` blocks. The Worker refuses other markup, HTML entities and Mobiledoc input with 422 before saving. Ghost uses `@tryghost/kg-html-to-lexical` for wider conversion. Rich input and additional card types need separate comparisons under #24 and #41.
+
 **Editor and rendering** · #11, #24. Which DOM operations can the Koenig renderer obtain through injection? Exercise HTML import separately. Compare saved Lexical, rendered image and paywall cards, invalid input errors and reopen after autosave. A read-only rendering pass cannot establish editability.
 
 The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph and an image. For older documents that Koenig normalizes on load, compare saved Lexical after changing only the title or access. Check that pending edits to a published body remain private until Update.
@@ -49,6 +51,8 @@ The [publishing fixture](../packages/parity/test/image.test.ts) uses a fixed, lo
 
 ### G05
 
+**Standalone pages · #20.** The [page template](../apps/worker/src/source/page.liquid) covers the title toggle, body, image card and member prompt. Current Source uploads require the five reviewed templates. Installed four-file versions from `e3da19c` and `9876b03` get the new layout in memory only if the old layout digest and remaining templates match. Recheck any other upgrade before activating. The page editor lacks feature-image selection, full list filters and the sharing panel. Wider presentation and Admin controls remain under #29 and #30.
+
 **Themes** · #13, #14, #28, #29. Determine how to validate an upload and keep one active version of R2 templates, partials and assets. Switch themes without a build, reject an invalid upload and reread the previous site. Check helper limits, overrides, localization and restricted queries against bundled Source and paired fixtures. See [X01](#x01).
 
 **Source activation · #17.** The [paired check](../packages/parity/README.md#review-the-image-post) uses bundled Ghost Source 1.7.7 and the four reviewed Liquid templates uploaded to R2. Only an exact match can use trusted partials and raw output. Worker assets stay bundled. If a later build changes those templates, an incompatible active upload returns 503. Activate bundled Source in Admin or replace the ZIP with the matching set. Verify version transitions before relying on uploads across upgrades. Generic uploaded themes retain the escaped sandbox and private previews use reviewed Source to protect the UUID. Full theme preview support, loaded covers and arbitrary partials are open.
@@ -58,6 +62,8 @@ The [publishing fixture](../packages/parity/test/image.test.ts) uses a fixed, lo
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**Page access and feeds · #20.** Ghost includes `uuid` in the published Pages API as it does for posts. The Worker omits this preview capability on both resources. See #39 for full projections, metadata, filters and UUID handling. The [two-Worker comparison](../packages/parity/test/pages-source.test.ts) covers the page URL and keyed browse, ID and slug after public, members-only and draft writes. The [RSS comparison](../packages/parity/test/pages.test.ts) verifies exclusion of pages and retention of a control post. The Worker uses anonymous access for this feed, includes the full available HTML as the description and omits some channel metadata. Ghost's generator uses a 50-word fallback. Subscriber feeds, custom routes and broader RSS output remain open for inventory review. No exception was approved.
 
 **Access and cache invalidation** · #14–16, #32, #36. How do other instances see publication, withdrawal, tier and theme changes? Start with anonymous public responses only. Bypass personalized reads until proven safe. Warm listings, slugs and API responses, then alternate viewers, including two members of one tier. Check embeds, excerpts and raw bodies. Separate UUID previews and gift links from slug access. Compare comment reads, votes and edits after tier loss.
 

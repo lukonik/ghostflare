@@ -84,6 +84,35 @@ const document = z.object({
   }),
 });
 
+// Import plain paragraphs only. Reject the whole document if any markup
+// cannot round-trip through the current Lexical renderer.
+export function pageFromHtml(html: string) {
+  if (html.length > 2_000_000) return;
+  const block = { direction: null, format: "", indent: 0, version: 1 };
+  const children = [];
+  const paragraph = /\s*<p>([^<&]+)<\/p>\s*/iy;
+  while (paragraph.lastIndex < html.length) {
+    const match = paragraph.exec(html);
+    if (!match || children.length >= 10_000) return;
+    children.push({
+      ...block,
+      type: "paragraph",
+      children: [
+        {
+          detail: 0,
+          format: 0,
+          mode: "normal",
+          style: "",
+          text: match[1],
+          type: "extended-text",
+          version: 1,
+        },
+      ],
+    });
+  }
+  if (children.length) return JSON.stringify({ root: { ...block, type: "root", children } });
+}
+
 // Validate a rendering view. Persist the original JSON, including Koenig's
 // version, direction and editor metadata, without reserializing the view.
 export function renderLexical(serialized: string, origin: string) {

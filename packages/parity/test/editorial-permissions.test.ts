@@ -197,6 +197,41 @@ test("The same staff session gains and loses editorial privileges as the owner c
     const activate = () => writer.put(themes + "source/activate/");
     const original = await saved(await manager.post(posts, data({ title: "Owner draft" })), 201);
     const another = { authors: [{ id: owner.id }] };
+    const pages = admin + "pages/";
+    const createPage = (title: string) => ({ data: { pages: [{ title, ...own }] } });
+    const assigned = (await checked(await manager.post(pages, createPage("Assigned draft")), 201))
+      .pages[0];
+    const pagePath = pages + assigned.id + "/";
+    const ownerPage = (
+      await checked(
+        await manager.post(pages, {
+          data: { pages: [{ title: "Staff only" }] },
+        }),
+        201,
+      )
+    ).pages[0];
+
+    async function checkPageAccess(role: string) {
+      const current = (await checked(await writer.get(pagePath), 200)).pages[0];
+      const attempt = await writer.post(pages, createPage(role + " page"));
+      expect((await checked(attempt, 403)).errors[0]).toMatchObject({
+        message: "Permission error, cannot save page.",
+        context: "You do not have permission to add posts",
+      });
+      const edit = (draft: Article) =>
+        writer.put(pages + draft.id + "/", {
+          data: { pages: [{ title: role + " revision", updated_at: draft.updated_at }] },
+        });
+      expect((await checked(await edit(current), 200)).pages[0].title).toBe(role + " revision");
+      expect((await checked(await edit(ownerPage), 403)).errors[0]).toMatchObject({
+        message: "Permission error, cannot edit page.",
+        context: "You do not have permission to edit posts",
+      });
+      expect(
+        (await checked(await manager.get(pages + ownerPage.id + "/"), 200)).pages[0].updated_at,
+      ).toBe(ownerPage.updated_at);
+    }
+    await checkPageAccess("Contributor");
 
     // Ghost's API permits a direct read. Admin defaults to a filtered list.
     expect((await saved(await writer.get(path(original)))).title).toBe(original.title);
@@ -239,6 +274,7 @@ test("The same staff session gains and loses editorial privileges as the owner c
     await denied(await activate(), "activate", "themes");
 
     await change("Author");
+    await checkPageAccess("Author");
     expect((await writer.get(themes + "active/")).status()).toBe(200);
     // Pin the observed v6.85.0 failure separately from a permission refusal.
     const failed = await add({ ...own, visibility: "members" });
@@ -268,6 +304,8 @@ test("The same staff session gains and loses editorial privileges as the owner c
     expect(revised).toMatchObject({ title: "Revised", primary_author: { id: owner.id } });
     await denied(await activate(), "activate", "themes");
     await change("Editor");
+    const addedPage = await checked(await writer.post(pages, createPage("Editorial page")), 201);
+    expect(addedPage.pages[0].status).toBe("draft");
     const reassigned = await saved(await edit(revised, { ...own, visibility: "members" }));
     expect(reassigned).toMatchObject({ visibility: "members", primary_author: { id: person.id } });
     await denied(

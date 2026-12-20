@@ -81,9 +81,10 @@ export function validate(bytes: Uint8Array) {
       default: decoder.decode(files["default.liquid"]),
       index: decoder.decode(files["index.liquid"]),
       post: decoder.decode(files["post.liquid"]),
+      page: decoder.decode(files["page.liquid"]),
       signup: decoder.decode(files["signup.liquid"]),
     };
-    if (files["page.liquid"] || !matchesSource(source)) throw new Error("Invalid Source package");
+    if (!matchesSource(source)) throw new Error("Invalid Source package");
     return { metadata, templates: source };
   }
 

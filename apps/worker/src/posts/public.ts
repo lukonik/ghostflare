@@ -7,14 +7,19 @@ import { cachedPublic } from "./cache";
 import { renderSource, paragraphText } from "../source";
 import type { StaffEnv } from "../auth";
 import { failure, respond } from "../auth/http";
-import { pagination } from "./admin";
+import { missingRecord, pagination, segment } from "./admin";
+import { renderFeed } from "./rss";
 
 // Ghost's previews controller treats the UUID as a shareable capability.
 // Never resolve this route by slug or include the UUID in public responses.
 export async function preview(request: Request, env: ThemeEnv) {
   const url = new URL(request.url);
-  const id = /^\/p\/([a-f0-9-]{36})\/$/.exec(url.pathname)?.[1];
-  const post = id && (await createPostRepository(env.DB).findByUuid(id));
+  const match = /^\/p\/([a-f0-9-]{36})\/(?:(edit)\/)?$/i.exec(url.pathname);
+  const id = match?.[1];
+  const post =
+    id &&
+    ((await createPostRepository(env.DB).findByUuid(id)) ??
+      (await createPostRepository(env.DB, "page").findByUuid(id)));
   const headers = new Headers({
     "cache-control": "private, no-store",
     "referrer-policy": "no-referrer",
@@ -30,6 +35,10 @@ export async function preview(request: Request, env: ThemeEnv) {
     (status && (tiers.length > 1 || tiers[0] === ""))
   )
     return missingPage(headers);
+  if (match?.[2]) {
+    headers.set("location", "/ghost/#/editor/" + post.type + "/" + post.id + "/");
+    return new Response(null, { status: 302, headers });
+  }
   if (post.status === "published") {
     headers.set("location", "/" + encodeURIComponent(post.slug) + "/");
     return new Response(null, { status: 301, headers });
@@ -98,22 +107,30 @@ function contentFields(post: ReturnType<typeof withAuthor>, url: URL, reader: Re
     feature_image: null,
     custom_excerpt: null,
     canonical_url: null,
+    ...(post.type === "page"
+      ? { show_title_and_feature_image: post.showTitleAndFeatureImage }
+      : {}),
     ...(url.searchParams.get("include")?.split(",").includes("authors")
       ? { authors: [person], primary_author: person }
       : {}),
   };
   if (!fields) return data;
+  // Page reads retain the identifier used to resolve the URL. A pages
+  // browse does not force the slug into a client-selected projection.
+  const identifier =
+    post.type === "post" || url.pathname.includes("/slug/")
+      ? "slug"
+      : url.pathname.endsWith("/pages/")
+        ? undefined
+        : "id";
   return Object.fromEntries(
-    Object.entries(data).filter(([name]) => fields.includes(name) || name === "slug"),
+    Object.entries(data).filter(
+      ([name]) =>
+        fields.includes(name) ||
+        name === identifier ||
+        (formats.includes(name) && url.searchParams.has("formats")),
+    ),
   );
-}
-
-function segment(path: string) {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return "";
-  }
 }
 
 export async function contentPosts(request: Request, env: StaffEnv) {
@@ -161,10 +178,15 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
       meta: {},
     });
   }
-  const repo = createPostRepository(env.DB);
+  const match =
+    /^\/ghost\/api\/content\/(posts|pages)\/(?:(?:slug\/([^/]+)|([a-z0-9_-]+))\/)?$/.exec(pathname);
+  if (!match) return missingRecord("post");
+  const [, resource, slug, id] = match;
+  const type = resource === "pages" ? "page" : "post";
+  const repo = createPostRepository(env.DB, type);
   const authors = await bylines(env.DB);
   const format = (post: PublicPost) => contentFields(withAuthor(post, authors), url, reader);
-  if (pathname === "/ghost/api/content/posts/") {
+  if (!slug && !id) {
     const page = Number(searchParams.get("page") ?? 1),
       limit = Number(searchParams.get("limit") ?? 15);
     if (
@@ -176,17 +198,20 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
       limit > 100
     )
       return failure(400, "BadRequestError", "Invalid pagination.");
-    const { posts, total } = await repo.listPublic({ page, limit, reader });
+    const filter = searchParams.get("filter");
+    const slug = filter?.match(/^slug:([\p{L}\p{N}_-]+)$/u)?.[1];
+    if (type === "page" && filter && !slug)
+      return failure(400, "BadRequestError", "Unsupported page filter.");
+    const { posts, total } = await repo.listPublic({ page, limit, reader, slug });
     return respond(200, {
-      posts: posts.map(format),
+      [resource]: posts.map(format),
       meta: { pagination: pagination(page, limit, total) },
     });
   }
-  const slug = /^\/ghost\/api\/content\/posts\/slug\/([^/]+)\/$/.exec(pathname)?.[1];
-  const post = slug && (await repo.findPublicBySlug(segment(slug), reader));
-  return post
-    ? respond(200, { posts: [format(post)] })
-    : failure(404, "NotFoundError", "Post not found.");
+  const post = slug
+    ? await repo.findPublicBySlug(segment(slug), reader)
+    : await repo.findPublicById(id, reader);
+  return post ? respond(200, { [resource]: [format(post)] }) : missingRecord(type);
 }
 
 const missingPage = (headers = new Headers()) =>
@@ -196,6 +221,8 @@ const missingPage = (headers = new Headers()) =>
   });
 
 export async function publicPage(request: Request, env: ThemeEnv) {
+  if (new URL(request.url).pathname === "/rss/")
+    return cachedPublic(request, env, () => renderFeed(request, env));
   const active = await activeTheme(env);
   if (active === null) return new Response("Theme unavailable", { status: 503 });
   // An activated Source upload must never reuse HTML from the previous theme.
@@ -219,12 +246,16 @@ async function renderPage(
   const reader: Reader = member ? "member" : "anonymous";
   const repo = createPostRepository(env.DB);
   const slug = /^\/([^/]+)\/$/.exec(pathname)?.[1];
-  const detail = preview?.detail ?? (slug && (await repo.findPublicBySlug(segment(slug), reader)));
+  const detail =
+    preview?.detail ??
+    (slug &&
+      ((await repo.findPublicBySlug(segment(slug), reader)) ??
+        (await createPostRepository(env.DB, "page").findPublicBySlug(segment(slug), reader))));
   const page = pathname === "/" ? 1 : Number(/^\/page\/([1-9]\d*)\/$/.exec(pathname)?.[1]);
   const limit = 12;
   if (!detail && !Number.isSafeInteger(page * limit)) return missingPage();
   if (!detail && page === 1 && pathname !== "/") return Response.redirect(origin + "/", 301);
-  const view = detail ? "post" : "index";
+  const view = detail ? detail.type : "index";
   const site = await publicationSettings(env.DB);
   if (active?.templates)
     return renderTheme(request, active.templates, view, {

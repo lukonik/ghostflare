@@ -1,0 +1,87 @@
+import { adminRequest, getAdmin } from "../api";
+import { staffAccess, type StaffUser } from "../staff-access";
+
+export type EditorialType = "post" | "page";
+export type PostVisibility = "public" | "members";
+
+export const editorialResources = {
+  post: { plural: "posts", title: "Posts", singular: "Post" },
+  page: { plural: "pages", title: "Pages", singular: "Page" },
+} as const;
+
+export interface Canvas {
+  title: string;
+  lexical: string | null;
+  visibility: PostVisibility;
+  show_title_and_feature_image?: boolean;
+}
+
+export interface Post extends Canvas {
+  id: string;
+  uuid: string;
+  updated_at: string;
+  published_at?: string | null;
+  status: "draft" | "published";
+  url: string;
+  authors?: { id: string; name: string }[];
+  primary_author?: { id: string; name: string };
+}
+
+const endpoint = (type: EditorialType, id?: string) =>
+  editorialResources[type].plural + "/" + (id ? encodeURIComponent(id) + "/" : "");
+
+export const editorUrl = (type: EditorialType, id?: string) =>
+  `#/editor/${type}/` + (id ? encodeURIComponent(id) + "/" : "");
+
+export async function loadPost(type: EditorialType, id: string) {
+  const resource = editorialResources[type];
+  const data = await getAdmin<Record<typeof resource.plural, Post[]>>(
+    endpoint(type, id) + "?formats=lexical&include=authors",
+  );
+  const post = data[resource.plural]?.[0];
+  if (!post) throw new Error(`${resource.singular} not found.`);
+  return post;
+}
+
+export async function writePost(
+  type: EditorialType,
+  canvas: Partial<Canvas>,
+  previous?: Post,
+  status = previous?.status ?? "draft",
+  authorId?: string,
+): Promise<Post> {
+  const { plural } = editorialResources[type];
+  const body = {
+    [plural]: [
+      {
+        title: canvas.title === undefined ? undefined : canvas.title || "(Untitled)",
+        lexical: canvas.lexical,
+        visibility: canvas.visibility,
+        show_title_and_feature_image:
+          type === "page" ? canvas.show_title_and_feature_image : undefined,
+        status,
+        updated_at: previous?.updated_at,
+        authors: !previous && authorId ? [{ id: authorId }] : undefined,
+      },
+    ],
+  };
+  const data: Record<typeof plural, Post[]> = JSON.parse(
+    await adminRequest(
+      endpoint(type, previous?.id) + "?formats=lexical&include=authors",
+      previous ? "PUT" : "POST",
+      body,
+    ),
+  );
+  const post = data[plural]?.[0];
+  if (!post || post.status !== status) throw new Error(`The ${type} could not be saved.`);
+  return post;
+}
+
+export function canEditPost(staff: StaffUser, post?: Post) {
+  if (!post) return true;
+  const access = staffAccess(staff);
+  if (!access.ownPostsOnly) return true;
+  const authored =
+    post.authors?.some((author) => author.id === staff.id) ?? post.primary_author?.id === staff.id;
+  return authored && (!access.contributor || post.status === "draft");
+}

@@ -1,12 +1,18 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 const posts = sqliteTable("posts", {
   id: text().primaryKey(),
   uuid: text().notNull(),
+  type: text({ enum: ["post", "page"] })
+    .notNull()
+    .default("post"),
   title: text().notNull(),
+  showTitleAndFeatureImage: integer("show_title_and_feature_image", { mode: "boolean" })
+    .notNull()
+    .default(true),
   slug: text().notNull(),
   authorId: text("author_id").notNull(),
   lexical: text().notNull(),
@@ -42,10 +48,11 @@ export async function publicRevision(binding: D1Database) {
 }
 
 export type Post = typeof posts.$inferSelect;
+export type PostType = Post["type"];
 export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
-  Partial<Pick<Post, "visibility">>;
+  Partial<Pick<Post, "visibility" | "showTitleAndFeatureImage">>;
 export type PostEdit = Partial<
-  Pick<Post, "title" | "slug" | "authorId" | "visibility" | "status">
+  Pick<Post, "title" | "slug" | "authorId" | "visibility" | "status" | "showTitleAndFeatureImage">
 > &
   ({ lexical: string; html: string } | { lexical?: never; html?: never }) & {
     publisherId?: string;
@@ -69,7 +76,9 @@ function readerHtml(reader?: Reader) {
 }
 const publicFields = {
   id: posts.id,
+  type: posts.type,
   title: posts.title,
+  showTitleAndFeatureImage: posts.showTitleAndFeatureImage,
   slug: posts.slug,
   authorId: posts.authorId,
   visibility: posts.visibility,
@@ -78,8 +87,24 @@ const publicFields = {
   publishedAt: posts.publishedAt,
 };
 
-export function createPostRepository(binding: D1Database) {
+export function createPostRepository(binding: D1Database, type: PostType = "post") {
   const db = drizzle(binding);
+  const scope = eq(posts.type, type);
+
+  async function findPrivate(identifier: SQL) {
+    return (await db.select().from(posts).where(and(scope, identifier)).get()) ?? null;
+  }
+
+  async function findPublic(identifier: SQL, reader?: Reader) {
+    return (
+      (await db
+        .select({ ...publicFields, html: readerHtml(reader) })
+        .from(posts)
+        .where(and(scope, published(reader), identifier))
+        .get()) ?? null
+    );
+  }
+
   return {
     async create(input: Draft, publishBy?: string) {
       const now = new Date().toISOString();
@@ -88,7 +113,9 @@ export function createPostRepository(binding: D1Database) {
         .values({
           id: input.id,
           uuid: crypto.randomUUID(),
+          type,
           title: input.title,
+          showTitleAndFeatureImage: input.showTitleAndFeatureImage,
           slug: input.slug,
           authorId: input.authorId,
           lexical: input.lexical,
@@ -104,29 +131,58 @@ export function createPostRepository(binding: D1Database) {
         .get();
     },
 
-    async findById(id: string) {
-      return (await db.select().from(posts).where(eq(posts.id, id)).get()) ?? null;
+    findById(id: string) {
+      return findPrivate(eq(posts.id, id));
     },
 
-    async findByUuid(uuid: string) {
-      return (await db.select().from(posts).where(eq(posts.uuid, uuid)).get()) ?? null;
+    findByUuid(uuid: string) {
+      return findPrivate(eq(posts.uuid, uuid));
     },
 
+    findBySlug(slug: string) {
+      return findPrivate(eq(posts.slug, slug));
+    },
+
+    // Posts and pages share one URL namespace, including unpublished drafts.
     async slugOwner(slug: string) {
       return (await db.select({ id: posts.id }).from(posts).where(eq(posts.slug, slug)).get())?.id;
     },
 
-    async listAdmin(page: number, limit: number, status?: Post["status"], authorId?: string) {
+    async listAdmin(
+      page: number,
+      limit: number,
+      status?: Post["status"],
+      authorId?: string,
+      formats: string[] = ["lexical"],
+      slug?: string,
+    ) {
       const filter = and(
+        scope,
         status ? eq(posts.status, status) : undefined,
         authorId ? eq(posts.authorId, authorId) : undefined,
+        slug === undefined ? undefined : eq(posts.slug, slug),
       );
+      // A withdrawn draft retains its publication date. Only use that date
+      // for published pages, then break ties by last edit and ID.
+      const order =
+        type === "page"
+          ? [
+              desc(sql`(${posts.status} = 'draft')`),
+              desc(sql`case when ${posts.status} != 'draft' then ${posts.publishedAt} end`),
+            ]
+          : [];
       const [rows, [summary]] = await db.batch([
         db
-          .select({ ...publicFields, uuid: posts.uuid, status: posts.status })
+          .select({
+            ...publicFields,
+            uuid: posts.uuid,
+            status: posts.status,
+            ...(type === "page" && formats.includes("lexical") ? { lexical: posts.lexical } : {}),
+            ...(type === "page" && formats.includes("html") ? { html: posts.html } : {}),
+          })
           .from(posts)
           .where(filter)
-          .orderBy(desc(posts.updatedAt), desc(posts.id))
+          .orderBy(...order, desc(posts.updatedAt), desc(posts.id))
           .limit(limit)
           .offset((page - 1) * limit),
         db.select({ total: count() }).from(posts).where(filter),
@@ -139,13 +195,16 @@ export function createPostRepository(binding: D1Database) {
     async remove(id: string, expectedUpdatedAt: string) {
       return db
         .delete(posts)
-        .where(and(eq(posts.id, id), eq(posts.updatedAt, expectedUpdatedAt)))
+        .where(and(scope, eq(posts.id, id), eq(posts.updatedAt, expectedUpdatedAt)))
         .returning({ id: posts.id })
         .get();
     },
 
     async edit(id: string, expectedUpdatedAt: string, patch: PostEdit) {
       const publishing = patch.status === "published";
+      if (patch.newsletterId !== undefined && type === "page") {
+        throw new Error("Pages cannot be sent by newsletter");
+      }
       if (patch.newsletterId !== undefined && !publishing) {
         throw new Error("Newsletter publication requires published status");
       }
@@ -157,6 +216,7 @@ export function createPostRepository(binding: D1Database) {
         .update(posts)
         .set({
           title: patch.title,
+          showTitleAndFeatureImage: patch.showTitleAndFeatureImage,
           authorId: patch.authorId,
           slug: patch.slug,
           visibility: patch.visibility,
@@ -172,6 +232,7 @@ export function createPostRepository(binding: D1Database) {
         })
         .where(
           and(
+            scope,
             eq(posts.id, id),
             eq(posts.updatedAt, expectedUpdatedAt),
             patch.newsletterId !== undefined ? eq(posts.status, "draft") : undefined,
@@ -189,14 +250,12 @@ export function createPostRepository(binding: D1Database) {
       return saved[0] ?? null;
     },
 
-    async findPublicBySlug(slug: string, reader?: Reader) {
-      return (
-        (await db
-          .select({ ...publicFields, html: readerHtml(reader) })
-          .from(posts)
-          .where(and(published(reader), eq(posts.slug, slug)))
-          .get()) ?? null
-      );
+    findPublicBySlug(slug: string, reader?: Reader) {
+      return findPublic(eq(posts.slug, slug), reader);
+    },
+
+    findPublicById(id: string, reader?: Reader) {
+      return findPublic(eq(posts.id, id), reader);
     },
 
     async listPublic({
@@ -204,11 +263,13 @@ export function createPostRepository(binding: D1Database) {
       limit,
       authorId,
       reader,
+      slug,
     }: {
       page: number;
       limit: number;
       authorId?: string;
       reader?: Reader;
+      slug?: string;
     }) {
       const offset = (page - 1) * limit;
       if (
@@ -221,15 +282,21 @@ export function createPostRepository(binding: D1Database) {
         throw new RangeError("Invalid page or limit");
       }
       const filter = and(
+        scope,
         published(reader),
         authorId === undefined ? undefined : eq(posts.authorId, authorId),
+        slug === undefined ? undefined : eq(posts.slug, slug),
       );
+      const order =
+        type === "page"
+          ? [asc(posts.title), desc(posts.id)]
+          : [desc(posts.publishedAt), desc(posts.updatedAt), desc(posts.id)];
       const [items, [summary]] = await db.batch([
         db
           .select({ ...publicFields, html: readerHtml(reader) })
           .from(posts)
           .where(filter)
-          .orderBy(desc(posts.publishedAt), desc(posts.updatedAt), desc(posts.id))
+          .orderBy(...order)
           .limit(limit)
           .offset(offset),
         db.select({ total: count() }).from(posts).where(filter),

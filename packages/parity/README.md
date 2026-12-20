@@ -98,6 +98,28 @@ Only the changed runs should fail. [The browser comparison](test/settings.test.t
 - On a fresh publication compare the defaults, group filters, member and anonymous denials, an Administrator's write and the four remaining editorial roles on that same cookie. Ghost's seeded article quotes the old publication title. Both tests remove it before comparing public text. Read the same listing, permalink and keyed Content API settings twice before and after edits. Check link encoding, the current page, validation failures and empty menus. Admin returns JSON strings for the two menus and the Content API returns arrays.
 - On the Worker, check the free signup suggestion through the local Portal, relative paths that resemble schemes and preservation of the unsaved label after a session expires. Run `pnpm --filter @ghostflare/database test` for [upgrades, overlapping edits, rollback and authorization during a write](../database/test/publication.test.ts).
 
+## Compare standalone pages
+
+Leave ports 2372, 2373, 2380 and 2384 free. Start with both target variables unset. The tests create fresh publications and apply all [local migrations](../database/README.md) on the Worker.
+
+```powershell
+pnpm parity pages editorial-permissions --reporter=verbose
+pnpm parity pages.test.ts --mode changed
+pnpm parity pages.test.ts
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity pages.test.ts --mode changed
+  pnpm parity pages editorial-permissions --reporter=verbose
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+Both changed runs should fail at `RSS feed leaks the standalone page title`. The harness inserts a page item in a copy of the XML. Check the normal run after each failure.
+
+- [Browser lifecycle](test/pages.test.ts) starts with one published control post after removing only the disposable Ghost seeds. Save an image, reopen the page and edit its alt text. Compare the saved node, preview, public HTML, canonical URL, keyed page reads and browse results. Check that the home page, RSS and both Posts APIs still show just the control post. Unpublish, revisit the same URLs and reopen the card. Compare the seven pairs in ignored `packages/parity/test-results/pages/` at 1280 × 800 and 390 × 844. Chrome blocks external assets and supplies an empty Admin font stylesheet.
+- [Page API](test/pages-api.test.ts) checks a shared slug collision, draft-first Admin order, public title order, slug filtering, stale saves, preview editing, member access, theme selection and withdrawal. Use the same Ghost Content API client with each site's key. [Editorial permissions](test/editorial-permissions.test.ts) checks Contributor and Author refusals, assigned draft edits and Editor creation.
+- [HTML and cache](test/pages-source.test.ts) follows the plain paragraph case from `ghost/test/e2e-api/admin/pages.test.js`. Open it in Koenig and turn off **Show title and feature image**. Read the page, browse, slug and ID twice at each step through restriction and withdrawal. A second local Worker shares D1 with the writer. Each successful pair should show a miss then a hit. The Worker also rejects unsupported source markup without changing the draft. See [G03](../../migration/gaps.md#g03) and [G06](../../migration/gaps.md#g06) for limits.
+
 ## Compare drafts, members and theme activation
 
 Run the same command on Ghost first, then with `PARITY_WORKER=1` after a fresh build. Leave ports 2372–2375 free. No supplied target is used for these checks.
@@ -159,7 +181,7 @@ try {
 ```
 
 1. Set up the owner, reject an upload, retry and edit the reopened image post. Compare the preview with fresh media reads. Check the hidden draft, publish in Chrome and [switch themes](theme-helpers.ts) on the article. Both sides activate the minimal Sunrise fixture and return to Source. Only the disposable Ghost loses its seed article.
-2. In Worker Admin, upload and activate the Liquid port without rebuilding. The ZIP contains a manifest and the exact four [Source templates](../../apps/worker/src/source/). CSS, font and script ship with the Worker. Upload alone leaves a cache hit on bundled Source. Activation changes the HTML theme marker and starts with a cache miss. Replacing any template with arbitrary raw output or adding a page must fail with 422. Keep [G05](../../migration/gaps.md#g05) open for other packages and upgrades.
+2. In Worker Admin, upload and activate the Liquid port without rebuilding. The ZIP contains a manifest and the five exact [Source templates](../../apps/worker/src/source/) including `page.liquid`. CSS, font and script ship with the Worker. Upload alone leaves a cache hit on bundled Source. Activation changes the HTML theme marker and starts with a cache miss. Replacing any template with arbitrary raw output or omitting the page must fail with 422. Keep [G05](../../migration/gaps.md#g05) open for other packages and upgrades.
 3. [Compare all reader surfaces](image-views.ts) with the same image, title, paragraph, author, canonical link and unmodified Content API client. Warm listing, article, API browse and slug reads before withdrawing. Republish for members twice, alternating the first viewer. The same-email member can read the article and image. Neither a member cookie at the keyed API nor an anonymous browser may see the protected paragraph or image URL. The [published UUID field](../../migration/gaps.md#g06) remains an open difference.
 4. Withdraw in Admin after each publication. Both lists omit the post and both direct reads return 404. Compare the anonymous, free and invalid UUID preview audiences separately. In the Worker preview, following the publication link must send no referrer. Reopen and edit the draft, compare the whole Lexical document and verify that a previously saved media URL still works.
 

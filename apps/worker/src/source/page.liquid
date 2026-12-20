@@ -1,0 +1,20 @@
+<main class="gh-main">
+  <article class="gh-article post{% unless post.featureImage %} no-image{% endunless %}">
+    {% if post.showTitle %}
+      <header class="gh-article-header gh-canvas">
+        <h1 class="gh-article-title is-title">{{ post.title }}</h1>
+        {% if post.featureImage %}<img class="gh-article-image" src="{{ post.featureImage }}" alt="{{ post.title }}">{% endif %}
+      </header>
+    {% endif %}
+    <section class="gh-content gh-canvas is-body">
+      {{ post.html | raw }}
+      {% if post.restricted and member == false %}
+        <aside class="gh-post-upgrade-cta">
+          <h2>This page is for subscribers only</h2>
+          <a class="gh-button" href="#/portal/signup">Subscribe now</a>
+          <p>Already have an account? <a href="#/portal/signin">Sign in</a></p>
+        </aside>
+      {% endif %}
+    </section>
+  </article>
+</main>

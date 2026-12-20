@@ -643,6 +643,30 @@
             "target": "apps/worker/src/admin/navigation-settings.tsx provides two editable menus, pointer and keyboard reordering, URL suggestions, validation and unsaved-change protection.",
             "gaps": ["G05"],
             "issues": [19]
+          },
+          {
+            "path": "clients/admin/src/posts/list/posts-list-screen.tsx",
+            "operation": "Browse standalone pages separately from posts",
+            "classification": "port",
+            "target": "apps/worker/src/admin/admin.tsx and editor/posts.tsx select the Pages list and its own query keys. Rows open the page editor and display the writer and saved state.",
+            "gaps": ["G02", "G03"],
+            "issues": [20]
+          },
+          {
+            "path": "clients/admin/src/editor/session/editor-session.ts",
+            "operation": "Save, preview, publish and withdraw a page",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/content.ts and use-draft.ts write the pages envelope and preserve the last acknowledged document when the status changes. The confirmation returns to Pages.",
+            "gaps": ["G02", "G03", "G06"],
+            "issues": [20]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/show-title-section.tsx",
+            "operation": "Show title and feature image switch",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/post-settings.tsx changes the page flag independently of pending edits to published text. Feature image selection remains open.",
+            "gaps": ["G03", "G05"],
+            "issues": [20]
           }
         ],
         "status": "in-progress",
@@ -653,7 +677,8 @@
           "Phase 5 #15, #16 • packages/parity/test/withdrawal.test.ts confirms withdrawal and reopening on both sides. restricted.test.ts checks the Worker Post access selector and anonymous responses after each change.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Owner publication, theme activation, withdrawal and further edits passed on both targets. The expired Worker session retained the unsaved title after a refused write.",
           "#18 · migration/sessions/phase-7.md · packages/parity/test/staff-invites.test.ts compares invitation, signup, Contributor save and refused publication, owner promotion, publication and unchanged free member access. Both targets caught the changed denial.",
-          "#19 · migration/sessions/phase-7.md · packages/parity/test/settings.test.ts saved the title, description and both menus, reordered links by keyboard and checked reopened controls and Source at two widths. Reversing the returned secondary order failed on both targets."
+          "#19 · migration/sessions/phase-7.md · packages/parity/test/settings.test.ts saved the title, description and both menus, reordered links by keyboard and checked reopened controls and Source at two widths. Reversing the returned secondary order failed on both targets.",
+          "#20 · migration/sessions/phase-7.md · packages/parity/test/pages.test.ts edited image alt text after reopening, previewed, published, withdrew and reopened the same page. pages-source.test.ts changed the title switch in Chrome. Both targets caught a simulated RSS leak."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -662,7 +687,8 @@
           "Independent review found risk of normalizing unchanged Lexical during withdrawal. Only changed fields accompany status transitions. See migration/sessions/phase-5.md.",
           "#17 · Review found automatic refresh could discard edits. Focus and reconnect regression covered in packages/parity/test/draft.test.ts. Full recovery remains G02.",
           "#18 · Independent code review and five paired desktop captures. Corrected dialog positioning, signup spacing, incomplete directory pages, duplicate invitation checks and stale resend. Rechecked enabled Author publication and Contributor Save. Settings, profile and editor layout differences remain under #30.",
-          "#19 · Six paired captures and independent review. Fixed scheme-like relative paths, the free signup fragment, an empty shortcut save and the session refresh that could discard pending edits. Worker regression covers the refused save after logout. The broader settings shell remains under #30."
+          "#19 · Six paired captures and independent review. Fixed scheme-like relative paths, the free signup fragment, an empty shortcut save and the session refresh that could discard pending edits. Worker regression covers the refused save after logout. The broader settings shell remains under #30.",
+          "#20 · Seven paired screenshots and independent code review. Corrected mobile navigation, byline and time, editor action placement, word count and confirmation position. List filters, feature-image controls and sharing still differ under #30. The Pages list skips full Lexical bodies."
         ]
       }
     },
@@ -1280,7 +1306,7 @@
             "classification": "port",
             "target": "Default Liquid Source in R2. Compare bundled Source 1.7.7 for anonymous readers and members at desktop and mobile sizes.",
             "gaps": ["G05", "G13", "X01"],
-            "issues": [13, 14, 19, 27, 28, 29]
+            "issues": [13, 14, 19, 20, 27, 28, 29]
           },
           {
             "path": "ghost/content/themes/casper",
@@ -1474,6 +1500,54 @@
             "target": "apps/worker/src/source/index.ts and default.liquid present escaped labels, ordered links and current-page classes on listings and articles. G05 records the beta and layout limits.",
             "gaps": ["G05", "X01"],
             "issues": [19]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/pages.js",
+            "operation": "Page CRUD, permissions and version checks",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts scopes operations to pages and checks current staff permissions, author, saved version and web-only publication. Default reads include editable Lexical. G03 tracks limited HTML import.",
+            "gaps": ["G02", "G03"],
+            "issues": [20]
+          },
+          {
+            "path": "ghost/core/server/services/posts/posts-service.js",
+            "operation": "Persist standalone page writes and update the public revision",
+            "classification": "replace",
+            "target": "packages/database/migrations/0008_pages.sql and packages/database/src/index.ts replace the locked edit with typed conditional writes, shared unique slugs and existing revision triggers.",
+            "gaps": ["G01", "G06"],
+            "issues": [20]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/pages-public.js",
+            "operation": "Read and browse published pages",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts handles keyed slug and ID lookup, title ordering, exact slug filters, pagination, selected fields and anonymous access. See G06 for UUID and projection limits.",
+            "gaps": ["G06"],
+            "issues": [20]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/static-pages-router.js",
+            "operation": "Render the page permalink outside post collections",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts selects the uploaded page template or post fallback. apps/worker/src/source/page.liquid renders the title flag, checked body and page subscription prompt.",
+            "gaps": ["G05", "G06", "X01"],
+            "issues": [20]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/controllers/previews.js",
+            "operation": "Resolve a page preview and its edit and publication redirects",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts uses the page UUID for private preview and routes the edit link to the page editor. A published preview links to the public slug.",
+            "gaps": ["G06"],
+            "issues": [20]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Keep standalone pages out of the default RSS channel",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts reads only the first 15 anonymous post results. Metadata, description truncation and other feed variants remain open.",
+            "gaps": ["G05", "G06"],
+            "issues": [20]
           }
         ],
         "status": "in-progress",
@@ -1486,7 +1560,8 @@
           "Phase 5 #15, #16 • packages/parity/test/{withdrawal,restricted,cache,image}.test.ts cover article withdrawal, authorized HTML, member-only images, empty keyed API projections and a second local reader Worker. See migration/sessions/phase-5.md and G06.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Paired browser and HTTP checks passed for owner actions, R2 Source activation against Source 1.7.7, public and restricted reads, withdrawal and anonymous and free previews. The published UUID field differs under G06.",
           "#18 · migration/sessions/phase-7.md · packages/parity/test/editorial-permissions.test.ts compares six roles on disposable Ghost and workerd, including failed writes, direct reads, theme management and demotion. packages/database/test/staff.test.ts covers D1 acceptance, rollback and races. G02 records the Author visibility failure and integration-role difference.",
-          "#19 · migration/sessions/phase-7.md · packages/parity/test/settings-api.test.ts compared six roles, same-email member and anonymous denials, mixed validation errors, public and Admin reads and cleared menus. Both targets caught a simulated successful Editor write. packages/database/test/publication.test.ts checked migration 0007 and the D1 write guard."
+          "#19 · migration/sessions/phase-7.md · packages/parity/test/settings-api.test.ts compared six roles, same-email member and anonymous denials, mixed validation errors, public and Admin reads and cleared menus. Both targets caught a simulated successful Editor write. packages/database/test/publication.test.ts checked migration 0007 and the D1 write guard.",
+          "#20 · migration/sessions/phase-7.md · packages/parity/test/pages*.test.ts and editorial-permissions.test.ts checked separate APIs, slug collisions, stale saves, assigned drafts, title visibility, Liquid template choice, warm access changes, withdrawal and a control post in RSS. packages/database/test/pages.test.ts covers upgrades, filtering, rollback and type isolation."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -1497,7 +1572,8 @@
           "Independent review led to checks for untouched Lexical and field selections omitting access. Raw HTML, DOM, API and repeated access changes checked locally.",
           "#17 · Review found incomplete Source activation and preview audience handling. New checks cover reactivation, unchanged warm pages until activation, image gating and removal of the preview referrer. G05 and G06 remain open.",
           "#18 · Independent review found silent status changes and divergent byline slugs. Mixed suspension writes now fail with 422. Two writers sharing a first name kept distinct slugs in Admin, the article and the Content API. Expanded permissions remain open.",
-          "#19 · Independent review verified the fixes including whitespace metadata. A second local Worker rendered the previous reviewed R2 layout with current menus and rejected a modified layout. G05 covers unverified settings and theme behavior."
+          "#19 · Independent review verified the fixes including whitespace metadata. A second local Worker rendered the previous reviewed R2 layout with current menus and rejected a modified layout. G05 covers unverified settings and theme behavior.",
+          "#20 · Independent review found silent HTML loss, incomplete slug filtering and missing cross-Worker evidence. Checked conversion and rejection, filtered totals and a second reader after restriction and withdrawal. Two previous reviewed Source uploads rendered in memory. G03, G05 and G06 remain open."
         ]
       }
     },
@@ -1646,9 +1722,23 @@
         "target": "Liquid fixtures for page flags, post lists, custom routes and podcast RSS.",
         "gaps": ["G05", "G12", "X01"],
         "issues": [20, 27, 28],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#20 · The matched page retained its body and document title when the heading was hidden. A separate upload selected page and post templates on different URLs. The upstream fixture theme itself was not activated."
+        ],
+        "review": [
+          "#20 · Reviewed the title switch and distinct template selection. The seven paired captures used bundled Source. Custom routes and podcast RSS remain unverified."
+        ],
+        "operations": [
+          {
+            "path": "ghost/test/utils/fixtures/themes/test-theme/page.hbs",
+            "operation": "Conditional page heading and body",
+            "classification": "port",
+            "target": "apps/worker/src/source/page.liquid implements the title flag. packages/parity/test/pages-api.test.ts checks the flag with bundled Source and a separate page template on each engine. Responsive feature images and other fixture routes are open.",
+            "gaps": ["G05", "X01"],
+            "issues": [20]
+          }
+        ]
       }
     },
     {
@@ -1821,10 +1911,24 @@
         "target": "HTML input conversion to editable Lexical state on the Worker.",
         "decisionNeeded": "Does replacing jsdom with a DOM adapter preserve nested HTML and card imports, or must the conversion logic be ported?",
         "gaps": ["G03"],
-        "issues": [11, 24],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "issues": [11, 20, 24],
+        "status": "in-progress",
+        "evidence": [
+          "#20 · packages/parity/test/pages-source.test.ts compared HTML input, Lexical text, editor reopening and title visibility across both publications."
+        ],
+        "review": [
+          "#20 · Fixed silent loss of HTML source. A rejected mixed document leaves the saved draft and version untouched on the Worker. Nested markup, entities, Mobiledoc and imported cards remain open."
+        ],
+        "operations": [
+          {
+            "path": "koenig/kg-html-to-lexical/src/html-to-lexical.ts",
+            "operation": "Convert plain HTML paragraphs to editable page text",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/lexical.ts accepts a bounded sequence of plain paragraphs and rejects unsupported imports before writing. The general DOM conversion decision stays open.",
+            "gaps": ["G03"],
+            "issues": [20]
+          }
+        ]
       }
     },
     {
@@ -1986,17 +2090,19 @@
         "classification": "reuse",
         "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
         "gaps": ["G03", "G04"],
-        "issues": [11, 12, 17, 24, 26],
+        "issues": [11, 12, 17, 20, 24, 26],
         "status": "in-progress",
         "evidence": [
           "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen.",
           "Phase 5 #12 • packages/parity/test/image.test.ts compares image card state before and after typing in the reopened draft.",
-          "Phase 6 #17 · migration/sessions/phase-6.md · Reopened and edited the same card after withdrawal. Title-only save of an imported plain text node normalized it to extended-text on both targets with other fields preserved."
+          "Phase 6 #17 · migration/sessions/phase-6.md · Reopened and edited the same card after withdrawal. Title-only save of an imported plain text node normalized it to extended-text on both targets with other fields preserved.",
+          "#20 · packages/parity/test/pages.test.ts reopened the same Koenig image node, changed only its alt text and verified ten words, exact HTML and unchanged Lexical through publication and withdrawal."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
           "Independent review prompted delayed upload guard and a regression check. See migration/sessions/phase-5.md.",
-          "#17 · Reviewer requested post-withdrawal document checks. See packages/parity/test/withdrawal.test.ts and image.test.ts. Imported formats remain open."
+          "#17 · Reviewer requested post-withdrawal document checks. See packages/parity/test/withdrawal.test.ts and image.test.ts. Imported formats remain open.",
+          "#20 · Paired captures confirmed the count after mounting the Koenig word-count plugins. Non-image card families remain under #24."
         ]
       }
     },

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Newspaper, Settings, UsersRound } from "lucide-react";
+import { Button } from "@ui-sdk/react/button";
+import { File, LogOut, Menu, Newspaper, Settings, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminError, adminRequest, getAdmin } from "./api";
 import { SignIn, Verify } from "./sign-in";
@@ -34,8 +35,11 @@ export function Admin() {
   const [destination, setDestination] = useState("/posts/");
   const [failedLogout, setFailedLogout] = useState(false);
   const [signinError, setSigninError] = useState("");
+  const [pagesMenuOpen, setPagesMenuOpen] = useState(false);
+  const pagesMenuButton = useRef<HTMLButtonElement>(null);
   const screen = path.split("?")[0].replace(/\/$/, "");
-  const post = /^\/editor\/post(?:\/([a-z0-9_-]+))?$/i.exec(screen);
+  const editor = /^\/editor\/(post|page)(?:\/([a-z0-9_-]+))?$/i.exec(screen);
+  const pagesScreen = screen === "/pages";
   const signup = /^\/signup(?:\/(.*))?$/.exec(screen);
   const signupScreen = Boolean(signup);
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
@@ -46,8 +50,8 @@ export function Admin() {
     queryFn: loadSession,
     // A failed background check could unmount an editing screen and discard
     // local edits. Initial entry and every write still check the staff session.
-    refetchOnWindowFocus: !post && !publicationScreen,
-    refetchOnReconnect: !post && !publicationScreen,
+    refetchOnWindowFocus: !editor && !publicationScreen,
+    refetchOnReconnect: !editor && !publicationScreen,
   });
 
   useEffect(() => {
@@ -67,7 +71,10 @@ export function Admin() {
         }
       }
       if (next.startsWith("/editor/") || /^\/settings(?:[/?]|$)/.test(next)) await refetch();
-      if (currentPath() === next) setPath(next);
+      if (currentPath() === next) {
+        setPagesMenuOpen(false);
+        setPath(next);
+      }
     };
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
@@ -89,6 +96,7 @@ export function Admin() {
     } else if (!data.staff && !signupScreen && !["/signin", "/signin/verify"].includes(screen)) {
       if (
         screen.startsWith("/posts") ||
+        pagesScreen ||
         screen.startsWith("/editor/") ||
         staffScreen ||
         themeScreen ||
@@ -97,7 +105,7 @@ export function Admin() {
         setDestination(path);
       location.replace("#/signin");
     }
-  }, [data, path, screen, signupScreen, staffScreen, themeScreen, publicationScreen]);
+  }, [data, path, screen, signupScreen, staffScreen, themeScreen, publicationScreen, pagesScreen]);
 
   async function signedIn(created: boolean) {
     const result = await refetch();
@@ -136,25 +144,56 @@ export function Admin() {
 
   const staff = data.staff;
   const access = staffAccess(staff);
-  if (post)
-    return <Editor key={staff.id} staff={staff} postId={post[1]} beforeLeave={beforeLeave} />;
+  const type = editor?.[1].toLowerCase() === "page" || pagesScreen ? "page" : "post";
+  if (editor)
+    return (
+      <Editor
+        key={staff.id + ":" + type}
+        staff={staff}
+        type={type}
+        postId={editor[2]}
+        beforeLeave={beforeLeave}
+      />
+    );
   return (
-    <div className="flex min-h-screen flex-col sm:flex-row">
+    <div
+      className="relative flex min-h-screen flex-col sm:flex-row"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && pagesMenuOpen) {
+          setPagesMenuOpen(false);
+          pagesMenuButton.current?.focus();
+        }
+      }}
+    >
       <aside
+        id={pagesScreen ? "admin-navigation" : undefined}
         className={
-          publicationScreen
-            ? "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64 lg:m-2 lg:w-[300px] lg:rounded-xl lg:border lg:border-[#e5e7eb]"
-            : "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64"
+          pagesScreen
+            ? `${pagesMenuOpen ? "flex" : "hidden"} absolute inset-x-3 top-16 z-20 flex-col gap-4 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] p-5 shadow-lg sm:static sm:flex sm:w-64 sm:rounded-none sm:border-0 sm:shadow-none lg:m-2 lg:w-[300px] lg:rounded-xl lg:border`
+            : publicationScreen
+              ? "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64 lg:m-2 lg:w-[300px] lg:rounded-xl lg:border lg:border-[#e5e7eb]"
+              : "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64"
         }
       >
         <strong className="truncate text-lg">{data.site?.title}</strong>
         <a
           className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
           href="#/posts/"
-          aria-current={!staffScreen && !themeScreen && !publicationScreen ? "page" : undefined}
+          aria-current={
+            !pagesScreen && !staffScreen && !themeScreen && !publicationScreen ? "page" : undefined
+          }
         >
           <Newspaper size={17} aria-hidden /> Posts
         </a>
+        {!access.contributor && (
+          <a
+            className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
+            href="#/pages/"
+            aria-current={pagesScreen ? "page" : undefined}
+          >
+            <File size={17} aria-hidden /> Pages
+          </a>
+        )}
         {access.staffSettings && (
           <a
             className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
@@ -216,7 +255,26 @@ export function Admin() {
           </a>
         </main>
       ) : (
-        <Posts key={staff.id + ":" + access.ownPostsOnly} staff={staff} />
+        <Posts
+          key={`${staff.id}:${access.ownPostsOnly}:${type}`}
+          staff={staff}
+          type={type}
+          navigationToggle={
+            pagesScreen && (
+              <Button
+                ref={pagesMenuButton}
+                type="button"
+                aria-label="Admin navigation"
+                aria-expanded={pagesMenuOpen}
+                aria-controls="admin-navigation"
+                onClick={() => setPagesMenuOpen((open) => !open)}
+                className="rounded p-1.5 hover:bg-gray-100 sm:hidden"
+              >
+                <Menu size={17} aria-hidden />
+              </Button>
+            )
+          }
+        />
       )}
     </div>
   );

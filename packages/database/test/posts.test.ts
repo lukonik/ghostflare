@@ -11,6 +11,7 @@ beforeEach(async () => {
   runtime = databaseRuntime();
   binding = await runtime.getD1Database("DB");
   await migrate(binding, "0001_posts.sql");
+  await migrate(binding, "0008_pages.sql");
   repository = createPostRepository(binding);
 });
 

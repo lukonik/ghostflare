@@ -1,21 +1,29 @@
 import { Button } from "@ui-sdk/react/button";
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { X } from "lucide-react";
 import { useEffect } from "react";
-import type { PostVisibility } from "./posts";
+import { editorialResources, type EditorialType, type PostVisibility } from "./content";
 
 export function PostSettings({
+  type,
   close,
   canManageAccess,
   disabled,
   visibility,
   onVisibility,
+  showTitle,
+  onShowTitle,
 }: {
+  type: EditorialType;
   close: () => void;
   canManageAccess: boolean;
   disabled: boolean;
   visibility: PostVisibility;
   onVisibility: (visibility: PostVisibility) => void;
+  showTitle: boolean;
+  onShowTitle: (showTitle: boolean) => void;
 }) {
+  const { singular } = editorialResources[type];
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.key !== "Escape") return;
@@ -34,7 +42,7 @@ export function PostSettings({
     >
       <header className="flex items-center justify-between">
         <h2 id="post-settings-heading" className="text-lg font-semibold">
-          Post settings
+          {singular} settings
         </h2>
         <Button
           type="button"
@@ -48,7 +56,7 @@ export function PostSettings({
       {canManageAccess && (
         <div>
           <label htmlFor="post-access" className="mb-2 block text-sm font-semibold">
-            Post access
+            {singular} access
           </label>
           <select
             id="post-access"
@@ -63,6 +71,23 @@ export function PostSettings({
             <option value="public">Public</option>
             <option value="members">Members only</option>
           </select>
+        </div>
+      )}
+      {type === "page" && (
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="page-show-title" className="text-sm font-semibold">
+            Show title and feature image
+          </label>
+          <Switch
+            id="page-show-title"
+            data-testid="settings-show-title-toggle"
+            checked={showTitle}
+            disabled={disabled}
+            onCheckedChange={onShowTitle}
+            className="group relative flex h-5 w-9 shrink-0 items-center rounded-full bg-gray-300 p-0.5 aria-checked:bg-emerald-600 disabled:opacity-50"
+          >
+            <SwitchThumb className="block size-4 rounded-full bg-white shadow transition-transform group-aria-checked:translate-x-4" />
+          </Switch>
         </div>
       )}
     </aside>

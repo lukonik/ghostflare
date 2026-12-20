@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  postListKey,
-  postEditorUrl,
+  editorialResources,
+  editorUrl,
   writePost,
   type Canvas,
+  type EditorialType,
   type Post,
   type PostVisibility,
-} from "./posts";
+} from "./content";
 
 export type PendingImage = { src?: string; done: () => void };
 
@@ -17,11 +18,13 @@ function sameCanvas(before: Canvas, after: Canvas) {
   return (
     before.title === after.title &&
     before.lexical === after.lexical &&
-    before.visibility === after.visibility
+    before.visibility === after.visibility &&
+    before.show_title_and_feature_image === after.show_title_and_feature_image
   );
 }
 
 export function usePostEditor(
+  type: EditorialType,
   initial: Post | undefined,
   title: string,
   authorId: string | undefined,
@@ -30,11 +33,17 @@ export function usePostEditor(
   const savedPost = useRef(initial);
   const [post, setPost] = useState(initial);
   const [visibility, setVisibility] = useState(initial?.visibility ?? "public");
-  const savedCanvas = useRef<Canvas>({ title, lexical: initial?.lexical ?? null, visibility });
+  const [showTitle, setShowTitle] = useState(initial?.show_title_and_feature_image ?? true);
+  const savedCanvas = useRef<Canvas>({
+    title,
+    lexical: initial?.lexical ?? null,
+    visibility,
+    show_title_and_feature_image: type === "page" ? showTitle : undefined,
+  });
   const liveCanvas = useRef<Canvas>(savedCanvas.current);
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef<Promise<Post | undefined> | undefined>(undefined);
-  const savingAccess = useRef(false);
+  const savingSettings = useRef(false);
   const transition = useRef<Promise<Post> | undefined>(undefined);
   const images = useRef(new Set<PendingImage>());
   const idle = useRef(new Set<() => void>());
@@ -56,7 +65,7 @@ export function usePostEditor(
   const [dirty, setDirty] = useState(false);
   const save = useMutation({
     mutationFn: (canvas: Partial<Canvas>) =>
-      writePost(canvas, savedPost.current, savedPost.current?.status, authorId),
+      writePost(type, canvas, savedPost.current, savedPost.current?.status, authorId),
   });
   const changeStatus = useMutation({
     mutationFn: ({
@@ -67,7 +76,7 @@ export function usePostEditor(
       canvas: Partial<Canvas>;
       post: Post;
       status: Post["status"];
-    }) => writePost(canvas, post, status),
+    }) => writePost(type, canvas, post, status),
   });
 
   function stage(canvas: Canvas) {
@@ -88,7 +97,13 @@ export function usePostEditor(
   function editVisibility(value: PostVisibility) {
     setVisibility(value);
     stage({ ...liveCanvas.current, visibility: value });
-    if (savedPost.current) void flushVisibility().catch(() => {});
+    if (savedPost.current) void flushSettings().catch(() => {});
+  }
+
+  function editShowTitle(value: boolean) {
+    setShowTitle(value);
+    stage({ ...liveCanvas.current, show_title_and_feature_image: value });
+    if (savedPost.current) void flushSettings().catch(() => {});
   }
 
   function stageBody(lexical: string, sources: Set<string>) {
@@ -113,7 +128,7 @@ export function usePostEditor(
     if (images.current.size)
       return new Promise<void>((resolve) => idle.current.add(resolve)).then(flush);
     if (transition.current) return transition.current;
-    if (pending.current && savingAccess.current) return pending.current.then(flush);
+    if (pending.current && savingSettings.current) return pending.current.then(flush);
     if (!pending.current) {
       pending.current = saveChanges().finally(() => {
         pending.current = undefined;
@@ -122,26 +137,35 @@ export function usePostEditor(
     return pending.current;
   }
 
-  async function flushVisibility(): Promise<Post | undefined> {
+  async function flushSettings(): Promise<Post | undefined> {
     if (transition.current) return transition.current;
     if (savedPost.current?.status !== "published") return flush();
     if (pending.current) {
       await pending.current;
-      return flushVisibility();
+      return flushSettings();
     }
-    if (liveCanvas.current.visibility === savedCanvas.current.visibility) return savedPost.current;
-    const visibility = liveCanvas.current.visibility;
-    // Changing access is immediate, while canvas edits to a published post wait for Update.
-    savingAccess.current = true;
+    const { visibility, show_title_and_feature_image } = liveCanvas.current;
+    const baseline = savedCanvas.current;
+    const settings = {
+      visibility: visibility !== baseline.visibility ? visibility : undefined,
+      show_title_and_feature_image:
+        show_title_and_feature_image !== baseline.show_title_and_feature_image
+          ? show_title_and_feature_image
+          : undefined,
+    };
+    if (settings.visibility === undefined && settings.show_title_and_feature_image === undefined)
+      return savedPost.current;
+    // Published canvas edits wait for Update while the settings save separately.
+    savingSettings.current = true;
     pending.current = save
-      .mutateAsync({ visibility })
+      .mutateAsync(settings)
       .then((post) => {
-        acknowledge(post, { ...savedCanvas.current, visibility });
+        acknowledge(post, { ...baseline, visibility, show_title_and_feature_image });
         return post;
       })
       .finally(() => {
         pending.current = undefined;
-        savingAccess.current = false;
+        savingSettings.current = false;
       });
     return pending.current;
   }
@@ -151,11 +175,19 @@ export function usePostEditor(
       const snapshot = liveCanvas.current;
       const post = await save.mutateAsync({
         ...snapshot,
+        lexical:
+          type === "page" && savedPost.current && snapshot.lexical === savedCanvas.current.lexical
+            ? undefined
+            : snapshot.lexical,
         visibility:
           snapshot.visibility !== savedCanvas.current.visibility ? snapshot.visibility : undefined,
+        show_title_and_feature_image:
+          snapshot.show_title_and_feature_image !== savedCanvas.current.show_title_and_feature_image
+            ? snapshot.show_title_and_feature_image
+            : undefined,
       });
-      if (!savedPost.current && location.hash === postEditorUrl()) {
-        history.replaceState(history.state, "", postEditorUrl(post.id));
+      if (!savedPost.current && location.hash.replace(/\/$/, "") === editorUrl(type).slice(0, -1)) {
+        history.replaceState(history.state, "", editorUrl(type, post.id));
       }
       acknowledge(post, snapshot);
       if (post.status === "published") break;
@@ -168,7 +200,7 @@ export function usePostEditor(
     setPost(post);
     savedCanvas.current = canvas;
     setDirty(!sameCanvas(liveCanvas.current, canvas));
-    void queryClient.invalidateQueries({ queryKey: postListKey });
+    void queryClient.invalidateQueries({ queryKey: ["admin", editorialResources[type].plural] });
   }
 
   function transitionTo(status: Post["status"]) {
@@ -181,7 +213,7 @@ export function usePostEditor(
           if (images.current.size) throw new Error("Wait for the image upload to finish.");
           const post = savedPost.current;
           if (!post) throw new Error("Add a title or body before publishing.");
-          if (post.status === status) throw new Error("This post's status has already changed.");
+          if (post.status === status) throw new Error(`This ${type}'s status has already changed.`);
           const canvas = liveCanvas.current;
           // Koenig can normalize an imported document when opening it. An
           // untouched field must survive withdrawal byte-for-byte.
@@ -191,6 +223,10 @@ export function usePostEditor(
               title: canvas.title !== baseline.title ? canvas.title : undefined,
               lexical: canvas.lexical !== baseline.lexical ? canvas.lexical : undefined,
               visibility: canvas.visibility !== baseline.visibility ? canvas.visibility : undefined,
+              show_title_and_feature_image:
+                canvas.show_title_and_feature_image !== baseline.show_title_and_feature_image
+                  ? canvas.show_title_and_feature_image
+                  : undefined,
             },
             post,
             status,
@@ -215,7 +251,7 @@ export function usePostEditor(
     }
     await (transition.current ?? pending.current);
     if (!sameCanvas(liveCanvas.current, savedCanvas.current)) {
-      throw new Error("This post has unsaved changes.");
+      throw new Error(`This ${type} has unsaved changes.`);
     }
     return savedPost.current;
   }
@@ -237,14 +273,16 @@ export function usePostEditor(
     startImage,
     uploading,
     dirty,
+    editShowTitle,
     editVisibility,
     initializeBody,
     flush,
     post,
     transitionTo,
-    retry: () => (save.variables?.title === undefined ? flushVisibility() : flush()),
+    retry: () => (save.variables?.title === undefined ? flushSettings() : flush()),
     saveError: save.error,
     saving: save.isPending,
+    showTitle,
     stageTitle,
     stageBody,
     visibility,

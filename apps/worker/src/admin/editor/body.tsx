@@ -1,11 +1,14 @@
 import {
   KoenigComposer,
   KoenigEditor,
+  SelectionWordCountPlugin,
+  WordCountPlugin,
   type KoenigAPI,
   type SerializedBody,
 } from "@tryghost/koenig-lexical";
 import "@tryghost/koenig-lexical/style.css";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import type { EditorialType } from "./content";
 import type { PendingImage } from "./use-draft";
 
 const StartImage = createContext<(() => PendingImage) | null>(null);
@@ -91,6 +94,7 @@ function serializeBody(state: SerializedBody) {
   };
 }
 export function Body({
+  type,
   lexical,
   readOnly,
   startImage,
@@ -98,7 +102,10 @@ export function Body({
   onError,
   focusTitle,
   registerAPI,
+  onWordCount,
+  onSelectionWordCount,
 }: {
+  type: EditorialType;
   lexical: string | null;
   readOnly: boolean;
   startImage: () => PendingImage;
@@ -106,6 +113,8 @@ export function Body({
   onError: (error: Error) => void;
   focusTitle: () => void;
   registerAPI: (api: KoenigAPI | null) => void;
+  onWordCount?: (count: number) => void;
+  onSelectionWordCount?: (count: number | null) => void;
 }) {
   return (
     <div className="koenig-react-editor koenig-lexical" data-testid="editor-body">
@@ -123,10 +132,12 @@ export function Body({
               const { lexical, sources } = serializeBody(state);
               onChange(lexical, sources);
             }}
-            placeholderText="Begin writing your post..."
+            placeholderText={`Begin writing your ${type}...`}
             readOnly={readOnly}
             registerAPI={registerAPI}
           />
+          {onWordCount && <WordCountPlugin onChange={onWordCount} />}
+          {onSelectionWordCount && <SelectionWordCountPlugin onChange={onSelectionWordCount} />}
         </KoenigComposer>
       </StartImage.Provider>
     </div>
