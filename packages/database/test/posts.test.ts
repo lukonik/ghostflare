@@ -282,6 +282,55 @@ test("filters before counting and paginates tied dates with a stable ID order", 
   await expect(page(0)).rejects.toThrow(RangeError);
 });
 
+test("editing a tied post keeps its place across tag and coauthor archive pages", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
+  const tagged = {
+    ...draft,
+    authorIds: ["owner", "writer"],
+    tags: [{ name: "News" }, { name: "Port" }],
+  };
+  const last = await repository.create(tagged, "owner");
+  for (const id of "ABCDEFGHIJKL") {
+    await repository.create({ ...tagged, id, slug: id.toLowerCase() }, "owner");
+  }
+  await repository.create({ ...draft, id: "Z", slug: "unrelated" }, "owner");
+  const archives = [{ tagId: last.tags[1].id }, { authorId: "writer" }];
+  const read = (filter: (typeof archives)[number], page: number) =>
+    repository.listPublic({ ...filter, page, limit: 12, reader: "anonymous" });
+  const firstPage = [..."LKJIHGFEDCBA"];
+  for (const filter of archives) {
+    expect((await read(filter, 1)).posts.map((post) => post.id)).toEqual(firstPage);
+    expect(await read(filter, 2)).toMatchObject({ total: 13, posts: [{ id: last.id }] });
+  }
+
+  const before = await publicRevision(binding);
+  const edited = (await repository.edit(last.id, last.updatedAt, { title: "New title" }))!;
+  expect(edited.publishedAt).toBe(last.publishedAt);
+  expect(edited.updatedAt).not.toBe(last.updatedAt);
+  const changed = await publicRevision(binding);
+  expect(changed).not.toBe(before);
+  for (const filter of archives) {
+    expect((await read(filter, 1)).posts.map((post) => post.id)).toEqual(firstPage);
+    expect(await read(filter, 2)).toMatchObject({
+      total: 13,
+      posts: [{ id: last.id, title: edited.title, authors: last.authors, tags: last.tags }],
+    });
+  }
+
+  const withdrawn = (await repository.edit(last.id, edited.updatedAt, { status: "draft" }))!;
+  expect(await publicRevision(binding)).not.toBe(changed);
+  for (const filter of archives) {
+    expect(await read(filter, 2)).toEqual({ total: 12, posts: [] });
+  }
+
+  // Auto-publication can store different milliseconds in the same Ghost second.
+  vi.advanceTimersByTime(500);
+  await repository.edit(last.id, withdrawn.updatedAt, { status: "published", publishedAt: null });
+  for (const filter of archives) {
+    expect(await read(filter, 2)).toMatchObject({ total: 13, posts: [{ id: last.id }] });
+  }
+});
+
 test("observes D1 parameter and SQL length boundaries", async () => {
   const query = (n: number) =>
     binding

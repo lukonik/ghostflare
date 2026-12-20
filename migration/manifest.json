@@ -1811,7 +1811,7 @@
             "path": "ghost/core/frontend/services/routing/taxonomy-router.js",
             "operation": "Link primary tags and serve public archives",
             "classification": "port",
-            "target": "apps/worker/src/posts/public.ts and src/source render access-checked cards, the archive title and description and links in Liquid. Internal tags have no archive. Full pagination and related articles remain under #27 and #28.",
+            "target": "apps/worker/src/posts/public.ts and src/source render access-checked cards, the archive title and description and links in Liquid. Internal tags have no archive. See #27 for pagination. Related articles remain under #28.",
             "gaps": ["G05", "G06"],
             "issues": [21]
           },
@@ -1891,7 +1891,7 @@
             "path": "ghost/core/frontend/services/routing/taxonomy-router.js",
             "operation": "Serve author archives and profile metadata",
             "classification": "port",
-            "target": "apps/worker/src/posts/public.ts and src/source render the requested profile and access-checked cards for every author position. Wider pagination and related posts remain under #27 and #28.",
+            "target": "apps/worker/src/posts/public.ts and src/source render the requested profile and access-checked cards for every author position. See #27 for pagination. Related articles remain under #28.",
             "gaps": ["G05", "G06"],
             "issues": [22]
           },
@@ -2086,6 +2086,62 @@
             "target": "apps/worker/src/source/media.js binds controls to each player on Source.",
             "gaps": ["G03", "G04"],
             "issues": [26]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/middleware/page-param.js",
+            "operation": "Normalize page aliases on tag and author archives",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts applies slash and case redirects before numeric page validation. The default routes preserve queries, redirect page one and reject out-of-range requests.",
+            "gaps": ["G12"],
+            "issues": [27]
+          },
+          {
+            "path": "ghost/core/frontend/meta/paginated-url.js",
+            "operation": "Build archive page links",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.ts and default.liquid produce absolute adjacent URLs under the requested taxonomy and retain the requested page in the canonical URL.",
+            "gaps": ["G05", "G12"],
+            "issues": [27]
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Browse a Source archive through the footer",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.liquid, screen.css and source.js port the archive branch of Source 1.7.7 post-list and pagination.js. Only reviewed Source responses may append cards. The separate gitlink comparison remains open.",
+            "gaps": ["G05", "G13", "X01"],
+            "issues": [27]
+          },
+          {
+            "path": "ghost/core/server/views/error.hbs",
+            "operation": "Return to the publication from a missing archive",
+            "classification": "port",
+            "target": "apps/worker/src/source/error.liquid supplies the built-in 404 title, headings and homepage link. It runs independently of uploaded templates.",
+            "gaps": ["G05", "G12"],
+            "issues": [27]
+          },
+          {
+            "path": "ghost/core/server/models/tag-public.js",
+            "operation": "Distinguish published tag relations from post counts",
+            "classification": "port",
+            "target": "packages/database/src/tags.ts permits a published page to establish the tag while counting only published posts. The internal-tag archive remains unavailable.",
+            "gaps": ["G06", "G12"],
+            "issues": [27]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/posts.js",
+            "operation": "Keep public posts in setDefaultOrder across archive pages",
+            "classification": "port",
+            "target": "packages/database/src/index.ts orders by publication second and ID descending, including both relation queries. apps/worker/src/posts/cache.ts separates previously cached representations.",
+            "gaps": ["G06", "G12"],
+            "issues": [27]
+          },
+          {
+            "path": "ghost/core/server/models/base/plugins/events.js",
+            "operation": "Generate new editorial IDs for the public tie-break",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/admin.ts calls the same bson-objectid 2.0.4 generator as Ghost. Existing IDs and the independent shareable preview UUIDs are preserved.",
+            "gaps": ["G06", "G12"],
+            "issues": [27]
           }
         ],
         "status": "in-progress",
@@ -2105,7 +2161,8 @@
           "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-api.test.ts and editorial-permissions.test.ts compared privacy, errors, permissions, both public surfaces and overlapping, canceled, rescheduled, deleted and late jobs. Both targets caught a shifted public date. packages/database/test/scheduling.test.ts checked upgrade, rollback and replay.",
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts compare Admin, Source and keyed API HTML, outbound links, visibility changes and warm anonymous reads.",
           "#25 · migration/sessions/phase-7.md · packages/parity/test/feature-images.test.ts and authors.test.ts compare Source 1.7.7 feed, article, page and portrait URLs on Ghost and the Worker. Migration 0012 rollback and scheduling checks pass.",
-          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts covers errors, uploads, thumbnail replacement, fresh and partial reads, Source, Content API, RSS and access changes. packages/parity/test/media-cards.test.ts checks actual downloads and playback."
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts covers errors, uploads, thumbnail replacement, fresh and partial reads, Source, Content API, RSS and access changes. packages/parity/test/media-cards.test.ts checks actual downloads and playback.",
+          "#27 · migration/sessions/phase-7.md · packages/parity/test/archives.test.ts compares 12/12/1 cards, direct and scrolled links, Tab and 404 navigation in Source on Ghost and the Worker. archive-pages.test.ts verifies empty feeds, aliases, ties, access changes, theme switching on the Worker and withdrawal. D1 tests cover secondary relations and same-second publication."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -2123,7 +2180,8 @@
           "#23 · Independent review corrected publisher attribution and confirmed version and cache guards. The withdrawal regression also caught a changed title-only save. Web-only publication passed locally. G07 tracks timing and hosted limits.",
           "#24 · Independent review identified a query parameter parsed as an HTML entity. The Worker preserves copy-id. G03 tracks the baseline result, unknown node handling and incomplete formatting coverage.",
           "#25 · Independent code and visual review covered the image flow. The mobile page footer now aligns. G04 and G05 track custom sizes, other decoders, the blocked site cover and the missing Admin picker.",
-          "#26 · Independent review led to native RSS controls and posters and stricter validation of incomplete cards. The paired Source review confirmed card sizing and spacing at two widths. G04 limits apply."
+          "#26 · Independent review led to native RSS controls and posters and stricter validation of incomplete cards. The paired Source review confirmed card sizing and spacing at two widths. G04 limits apply.",
+          "#27 · Independent review caught random IDs reversing tied titles. Both publications now put the later-created post first after editing the earlier one. Visual review confirmed the 42 px list gap correction and matching 404 views at both widths. G05 and G12 record the limits."
         ]
       }
     },
@@ -2274,10 +2332,12 @@
         "issues": [20, 27, 28],
         "status": "in-progress",
         "evidence": [
-          "#20 · The matched page retained its body and document title when the heading was hidden. A separate upload selected page and post templates on different URLs. The upstream fixture theme itself was not activated."
+          "#20 · The matched page retained its body and document title when the heading was hidden. A separate upload selected page and post templates on different URLs. The upstream fixture theme itself was not activated.",
+          "#27 · The multi-page Source fixture distinguishes tag-only and author-only entries and excludes the unrelated post and draft on both targets."
         ],
         "review": [
-          "#20 · Reviewed the title switch and distinct template selection. The seven paired captures used bundled Source. Custom routes and podcast RSS remain unverified."
+          "#20 · Reviewed the title switch and distinct template selection. The seven paired captures used bundled Source. Custom routes and podcast RSS remain unverified.",
+          "#27 · Paired visual review used bundled Source. Custom routing and podcast fixtures remain open."
         ],
         "operations": [
           {
@@ -2287,6 +2347,14 @@
             "target": "apps/worker/src/source/page.liquid implements the title flag. packages/parity/test/pages-api.test.ts checks the flag with bundled Source and a separate page template on each engine. Responsive feature images and other fixture routes are open.",
             "gaps": ["G05", "X01"],
             "issues": [20]
+          },
+          {
+            "path": "ghost/test/utils/fixtures/themes/test-theme/index.hbs",
+            "operation": "Compare the titles in each filtered post list",
+            "classification": "port",
+            "target": "packages/parity/test/archives.test.ts checks ordered titles and archive URLs through Source, extending the fixture's per-post output to reader links. The fixture theme itself was not activated.",
+            "gaps": ["G05", "G12", "X01"],
+            "issues": [27]
           }
         ]
       }
@@ -3119,8 +3187,12 @@
         "gaps": ["G11", "G12"],
         "issues": [27],
         "status": "planned",
-        "evidence": [],
-        "review": []
+        "evidence": [
+          "#27 · packages/parity/test/archives.test.ts and archive-pages.test.ts exercise only the default tag and author prefixes. No RouteSettingsStore implementation or YAML change was exercised."
+        ],
+        "review": [
+          "#27 · The reviewed archive paths are fixed in the Worker. G12 keeps the configurable taxonomy and store contract open."
+        ]
       }
     },
     {

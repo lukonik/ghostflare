@@ -76,10 +76,14 @@
       {% endfor %}
     </div>
     {% if previous or next %}
-      <nav class="pagination">
-        {% if previous %}<a href="{{ previous }}">Newer posts</a>{% endif %}
-        {% if next %}<a href="{{ next }}">Older posts</a>{% endif %}
-      </nav>
+      {% if tag or author %}
+        <div class="gh-more is-title"><a href="{{ allPosts }}">See all</a></div>
+      {% else %}
+        <nav class="pagination">
+          {% if previous %}<a href="{{ previous }}">Newer posts</a>{% endif %}
+          {% if next %}<a href="{{ next }}">Older posts</a>{% endif %}
+        </nav>
+      {% endif %}
     {% endif %}
   </main>
 </section>

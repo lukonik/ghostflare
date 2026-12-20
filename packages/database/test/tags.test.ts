@@ -100,7 +100,7 @@ test("archives scope published posts, keep internal tags, and count before pagin
   vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
   const port = await tags.create({ name: "Port" });
   const desk = await tags.create({ name: "#Desk" });
-  const unused = await tags.create({ name: "Unused" });
+  const island = await tags.create({ name: "Island" });
   const tagged = { ...draft, tags: [port, desk] };
   await posts.create(tagged, "owner");
   vi.advanceTimersByTime(1000);
@@ -108,15 +108,24 @@ test("archives scope published posts, keep internal tags, and count before pagin
     { ...tagged, id: "access", slug: "access", visibility: "members", tags: [port] },
     "owner",
   );
-  await posts.create({ ...tagged, id: "private", slug: "private", tags: [port, unused] });
-  await pages.create({ ...tagged, id: "visit", slug: "visit", tags: [port, unused] }, "owner");
+  await posts.create({ ...tagged, id: "private", slug: "private", tags: [port, island] });
+  expect(await tags.findBySlug(island.slug, publicList)).toBeNull();
+  const visit = await pages.create(
+    { ...tagged, id: "visit", slug: "visit", tags: [port, island] },
+    "owner",
+  );
   expect(await tags.findById(port.id)).toMatchObject({ postCount: 4 });
   expect(await tags.findById(port.id, { public: true })).toMatchObject({ postCount: 2 });
-  expect(await tags.findBySlug("unused", publicList)).toBeNull();
+  expect(await tags.findBySlug(island.slug, publicList)).toMatchObject({ postCount: 0 });
+  expect(await posts.listPublic({ ...list, tagId: island.id, reader: "anonymous" })).toEqual({
+    total: 0,
+    posts: [],
+  });
   expect(await tags.list(publicList)).toMatchObject({
     total: 3,
     rows: [
       { id: desk.id, postCount: 1 },
+      { id: island.id, postCount: 0 },
       { id: port.id, postCount: 2 },
     ],
   });
@@ -130,7 +139,7 @@ test("archives scope published posts, keep internal tags, and count before pagin
   });
   expect(
     await posts.listAdmin(1, 1, "draft", undefined, [], undefined, { tagId: port.id }),
-  ).toMatchObject({ total: 1, rows: [{ id: "private", tags: [port, unused] }] });
+  ).toMatchObject({ total: 1, rows: [{ id: "private", tags: [port, island] }] });
   expect(await posts.listPublic({ ...list, tagId: port.id })).toMatchObject({
     total: 1,
     posts: [{ id: "news" }],
@@ -145,6 +154,11 @@ test("archives scope published posts, keep internal tags, and count before pagin
   );
   expect(await pages.listPublic(archive)).toMatchObject({ total: 1, posts: [{ id: "visit" }] });
   expect(await posts.listPublic({ ...archive, tag: "%" })).toEqual({ total: 0, posts: [] });
+  const revision = await publicRevision(db);
+  await pages.edit(visit.id, visit.updatedAt, { status: "draft" });
+  expect(await publicRevision(db)).not.toBe(revision);
+  expect(await tags.findBySlug(island.slug, publicList)).toBeNull();
+  expect(await tags.list({ ...publicList, slug: island.slug })).toEqual({ total: 1, rows: [] });
 });
 
 test("tag edits advance the revision, reject stale updates, and delete only assignments", async () => {

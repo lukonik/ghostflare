@@ -164,6 +164,28 @@ Each changed run must fail twice. One check substitutes the second author for th
 - [API and cache](test/authors-api.test.ts) checks role changes, ordered assignment, stale edits, draft and page visibility, profile privacy, primary author filters, RSS and the unchanged Ghost client. Warm a second Worker before changing the profile, assignment and publication state. Explicitly published articles with past and future dates must appear in publication order.
 - [Restricted reads](test/restricted.test.ts) reads a protected author archive as a member and a guest in both orders. Check the response after withdrawal as well.
 
+## Compare Source archives
+
+Use Chrome, Docker and the pinned reference image. Leave both target variables unset and ports 2460–2461 and 2470–2471 free. Run from the repository root in PowerShell. Each run uses a new publication and a loopback mailbox.
+
+```powershell
+pnpm parity test/archives.test.ts test/archive-pages.test.ts --reporter=verbose
+pnpm parity test/archives.test.ts --mode changed
+pnpm parity test/archives.test.ts
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity test/archives.test.ts --mode changed
+  pnpm parity test/archives.test.ts test/archive-pages.test.ts --reporter=verbose
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+Only the changed runs should fail. They replace the first observed card on page two with the last card on page one in a copy of the browser result. Expect report 14 twice and report 13 missing. The publication and captures stay untouched.
+
+- [Browser comparison](test/archives.test.ts) follows the primary tag and author byline from the same article. Each feed has 24 shared posts and one distinct post. Check 12, 12 and one card in descending publication order. Each direct page needs the exact title links, dates, canonical and adjacent URLs. Scroll to the footer twice, check the original address, tab across the first boundary and open the last card. Unused, draft-only and out-of-range archives return 404.
+- Compare the 16 pairs in ignored `packages/parity/test-results/archives/`. Match anonymous tag or author, first page, card 13, last page or page-four error and width. Check the 42-pixel gap across the first boundary and the link back to the front page on a 404. The viewports are 1280 × 800 and 390 × 844. Keep these images local. Source 1.7.7 hides the homepage **See all** link on archives and follows the head’s next link on scroll.
+- [Boundary and access comparison](test/archive-pages.test.ts) checks empty feeds with only a published page, exact multiples, redirects, padded page numbers and edits to tied posts. Warm the second page, restrict its post, alternate free members and guests in both orders, then withdraw it during browsing. Expect no protected excerpt for guests and a 404 for the vanished page. A separate Worker reads the same database. Switching to a sandboxed theme during a scroll must leave the existing Source feed unchanged.
+
 ## Compare scheduled publication
 
 Use Chrome, Docker and the pinned reference image. Leave both target variables unset and ports 2372–2373, 2392–2393 and 2396 free. Run these PowerShell commands from the workspace root. Only the two changed runs should fail. One comparison substitutes the original schedule for the second one on reopen. The other moves a copy of the observed Content API date one minute forward.

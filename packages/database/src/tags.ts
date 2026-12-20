@@ -125,10 +125,13 @@ export function createTagRepository(binding: D1Database) {
     const scope = options.public ? sql`and p.type = 'post' and p.status = 'published'` : sql``;
     const postCount = sql<number>`(select count(*) from posts_tags pt
       join posts p on p.id = pt.post_id where pt.tag_id = tags.id ${scope})`;
+    // Published pages make a tag visible but contribute no archive posts.
+    const visible = sql`exists (select 1 from posts_tags pt join posts p on p.id = pt.post_id
+      where pt.tag_id = tags.id and p.status = 'published')`;
     const query = db
       .select({ ...getTableColumns(tags), postCount: postCount.as("post_count") })
       .from(tags)
-      .where(and(filter, options.public ? sql`post_count > 0` : undefined));
+      .where(and(filter, options.public ? visible : undefined));
     return { query, filter };
   }
 

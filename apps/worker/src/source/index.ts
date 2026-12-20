@@ -5,6 +5,7 @@ import type { Author, Tag } from "@ghostflare/database";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
 import { isUploadedImage, resizedUrl } from "../media/path";
 import layout from "./default.liquid?raw";
+import error from "./error.liquid?raw";
 import listing from "./index.liquid?raw";
 import article from "./post.liquid?raw";
 import standalone from "./page.liquid?raw";
@@ -45,6 +46,7 @@ interface SourceOptions {
   posts: SourcePost[];
   page?: number;
   pages?: number;
+  archivePath?: string;
   member?: boolean;
   theme?: string;
   preview?: boolean;
@@ -78,7 +80,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "077fe0d5526ae2d278bf4de02667fa7c817293091e9ee44ed0b222cf5c24fca6" || // 9876b03
     hex === "131d8fa66b0273a3952ab4e76abad085c5dbf4c59dab8a4415e996b0f9351dd9" || // 9dfdc7d
     hex === "0edd4d2efef53f7166bc0647cb75efbb3c3f1e1d17d696f9867b7633db36e055" || // f0cc0b0
-    hex === "f359bd217bfdc89fbf04bb76750c74cff590d88cde8a370ee990baf04f62e9ff" // 72a6dec
+    hex === "f359bd217bfdc89fbf04bb76750c74cff590d88cde8a370ee990baf04f62e9ff" || // 72a6dec
+    hex === "21581b6de5090e4894b6fd74300ceffa7c368b23c5f9b20fa4c3f9af13062501" // 970f650
     ? sourceFiles
     : null;
 }
@@ -100,6 +103,14 @@ function compile(files: SourceFiles) {
   return { engine, shell };
 }
 const bundled = compile(sourceFiles);
+// Ghost serves its built-in error view independently of Source's layout.
+const missing = bundled.engine.parse(error);
+export function renderMissingPage(invalidPage: boolean) {
+  return bundled.engine.renderSync(missing, {
+    message: invalidPage ? "Page not found." : "Page not found",
+  });
+}
+
 const date = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "short",
@@ -243,7 +254,7 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   }
   const root = tag ? tagPath(tag) : author ? authorPath(author) : "/";
   const pagePath = (n: number) => root + (n === 1 ? "" : "page/" + n + "/");
-  const path = post?.url ?? pagePath(page);
+  const path = post?.url ?? options.archivePath ?? pagePath(page);
   return engine.renderSync(shell, {
     theme: options.theme,
     preview: options.preview,
@@ -278,8 +289,9 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
       post?.title ??
       (archive ? archive.name + " - " : "") + title + (page === 1 ? "" : " (Page " + page + ")"),
     canonical: origin + path,
-    next: !post && page < pages ? pagePath(page + 1) : null,
-    previous: !post && page > 1 ? pagePath(page - 1) : null,
+    next: !post && page < pages ? origin + pagePath(page + 1) : null,
+    previous: !post && page > 1 ? origin + pagePath(page - 1) : null,
+    allPosts: origin + "/page/2/",
     posts: options.posts.map((item) => present(item, origin, true)),
   });
 }

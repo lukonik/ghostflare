@@ -22,7 +22,7 @@
     {{ css | raw }}
   </style>
 </head>
-<body class="{% if isPage %}page-template page-{{ post.slug }}{% elsif post %}post-template{{ post.tagClasses }}{% elsif author %}author-template author-{{ author.slug }}{% elsif tag %}tag-template tag-{{ tag.slug }}{% else %}home-template{% endif %} has-sans-title has-sans-body">
+<body class="{% if isPage %}page-template page-{{ post.slug }}{% elsif post %}post-template{{ post.tagClasses }}{% elsif author %}author-template author-{{ author.slug }}{% elsif tag %}tag-template tag-{{ tag.slug }}{% else %}home-template{% endif %}{% if previous %} paged{% endif %} has-sans-title has-sans-body">
 <div class="gh-viewport">
   <header id="gh-navigation" class="gh-navigation">
     <div class="gh-navigation-inner">

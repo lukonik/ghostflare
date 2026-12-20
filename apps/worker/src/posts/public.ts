@@ -10,7 +10,7 @@ import { postAuthorFilter, publicAuthor, readAuthors } from "./authors";
 import { currentMember } from "../members";
 import { activeTheme, renderTheme, type ThemeEnv } from "../themes";
 import { cachedPublic } from "./cache";
-import { renderSource, paragraphText } from "../source";
+import { renderMissingPage, renderSource, paragraphText } from "../source";
 import type { StaffEnv } from "../auth";
 import { failure, respond } from "../auth/http";
 import { missingRecord, pagination } from "./admin";
@@ -33,7 +33,7 @@ export async function preview(request: Request, env: ThemeEnv) {
     "referrer-policy": "no-referrer",
     "x-robots-tag": "noindex, nofollow",
   });
-  if (!post) return missingPage(headers);
+  if (!post) return missingPage({ headers });
   const statuses = url.searchParams.getAll("member_status");
   const tiers = url.searchParams.getAll("member_tier");
   const status = statuses[0];
@@ -42,7 +42,7 @@ export async function preview(request: Request, env: ThemeEnv) {
     (status && !["anonymous", "free", "paid"].includes(status)) ||
     (status && (tiers.length > 1 || tiers[0] === ""))
   )
-    return missingPage(headers);
+    return missingPage({ headers });
   if (match?.[2]) {
     headers.set("location", "/ghost/#/editor/" + post.type + "/" + post.id + "/");
     return new Response(null, { status: 302, headers });
@@ -229,11 +229,10 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
   return post ? respond(200, { [resource]: [format(post)] }) : missingRecord(type);
 }
 
-const missingPage = (headers = new Headers()) =>
-  new Response("<!doctype html><title>Page not found</title><h1>404</h1><p>Page not found</p>", {
-    status: 404,
-    headers: { ...Object.fromEntries(headers), "Content-Type": "text/html; charset=utf-8" },
-  });
+function missingPage({ headers = new Headers(), invalidPage = false } = {}) {
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  return new Response(renderMissingPage(invalidPage), { status: 404, headers });
+}
 
 export async function publicPage(request: Request, env: ThemeEnv) {
   if (new URL(request.url).pathname === "/rss/")
@@ -256,10 +255,17 @@ async function renderPage(
   preview?: { detail: PublicPost; member: boolean },
 ) {
   const { origin, pathname, search } = new URL(request.url);
-  const archive = /^\/(tag|author)\/([^/]+)(?:\/page\/([1-9]\d*)|\/(rss))?\/?$/.exec(pathname);
-  if (archive && (!pathname.endsWith("/") || archive[3] === "1")) {
-    const path = archive[3] === "1" ? "/" + archive[1] + "/" + archive[2] + "/" : pathname + "/";
-    return Response.redirect(origin + path + search, 301);
+  const archive = /^\/(tag|author)\/([^/]+)(?:\/page\/(\d+)|\/(rss))?\/?$/i.exec(pathname);
+  if (archive) {
+    // Ghost's pretty-urls runs before the taxonomy router's page-param.
+    // Preserve the query through each redirect, including the page-one alias.
+    const redirect = (path: string) =>
+      new Response(null, { status: 301, headers: { Location: path + search } });
+    if (!pathname.endsWith("/")) return redirect(pathname + "/");
+    if (/[A-Z]/.test(pathname.replace(/%[a-f0-9]{2}/gi, "")))
+      return redirect(pathname.toLowerCase());
+    if (Number(archive[3]) === 1) return redirect("/" + archive[1] + "/" + archive[2] + "/");
+    if (Number(archive[3]) === 0) return missingPage({ invalidPage: true });
   }
   const tag =
     archive?.[1] === "tag"
@@ -306,7 +312,7 @@ async function renderPage(
     ? null
     : await repo.listPublic({ page, limit, reader, tagId: tag?.id, authorId: author?.id });
   const pages = Math.max(1, Math.ceil((listing?.total ?? 0) / limit));
-  if (!detail && page > pages) return missingPage();
+  if (!detail && page > pages) return missingPage({ invalidPage: true });
   const html = renderSource(
     {
       view,
@@ -318,6 +324,7 @@ async function renderPage(
       tag: tag ?? undefined,
       page: detail ? 1 : page,
       pages,
+      archivePath: archive ? pathname : undefined,
       post: detail || undefined,
       member,
       preview: !!preview,
@@ -327,6 +334,9 @@ async function renderPage(
   );
   return new Response(request.method === "HEAD" ? null : html, {
     headers: {
+      // Only reviewed Source cards can be appended to an existing document.
+      // A sandboxed theme may have been activated between page requests.
+      ...(archive ? { "X-Ghostflare-Source": "archive" } : {}),
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "private, no-store",
       Vary: "Cookie",

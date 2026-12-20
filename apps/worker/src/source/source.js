@@ -31,6 +31,45 @@ search.addEventListener("input", () => {
 });
 document.querySelector("#share input")?.addEventListener("focus", (event) => event.target.select());
 
+// Source 1.7.7 pagination.js follows the archive's head links, leaving the
+// browser URL and the existing cards in place as the footer comes into view.
+function paginateArchive() {
+  const feed = document.querySelector(":is(.tag-template, .author-template) .gh-feed");
+  const footer = document.querySelector(".gh-footer");
+  const next = document.head.querySelector('link[rel="next"]');
+  if (!feed || !footer || !next) return;
+
+  const observer = new IntersectionObserver(async (entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    try {
+      while (footer.getBoundingClientRect().top <= window.innerHeight) {
+        const response = await fetch(next.href, { mode: "same-origin", redirect: "error" });
+        // Never import markup from an uploaded sandboxed theme into Source.
+        if (!response.ok || response.headers.get("X-Ghostflare-Source") !== "archive") {
+          next.remove();
+          return;
+        }
+        const page = new DOMParser().parseFromString(await response.text(), "text/html");
+        const cards = page.querySelectorAll(".gh-feed > article.gh-card");
+        feed.append(...cards);
+        const following = page.head.querySelector('link[rel="next"]');
+        if (!cards.length || !following) {
+          next.remove();
+          return;
+        }
+        next.href = following.href;
+      }
+      observer.observe(footer);
+    } catch {
+      // A failed request ends this scroll, as in the bundled Source theme.
+      next.remove();
+    }
+  });
+  observer.observe(footer);
+}
+paginateArchive();
+
 for (const form of document.querySelectorAll(".gh-form")) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

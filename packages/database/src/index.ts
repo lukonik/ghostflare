@@ -445,10 +445,12 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         await authorFilter(db, filters, authorId),
         slug === undefined ? undefined : eq(posts.slug, slug),
       );
+      // Ghost stores whole seconds and the Content API breaks ties by ID.
+      // Keep the full UTC timestamp for scheduling and version checks.
       const order =
         type === "page"
           ? [asc(posts.title), desc(posts.id)]
-          : [desc(posts.publishedAt), desc(posts.updatedAt), desc(posts.id)];
+          : [desc(sql`substr(${posts.publishedAt}, 1, 19)`), desc(posts.id)];
       const ids = relatedIds(filter, order, limit, offset);
       const [items, [summary], relations, authors] = await db.batch([
         db

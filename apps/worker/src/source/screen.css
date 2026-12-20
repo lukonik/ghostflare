@@ -349,12 +349,18 @@ img {
   border-bottom: var(--line);
   margin-bottom: 21px;
 }
+.gh-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 42px;
+}
 .gh-card {
   position: relative;
 }
-.gh-card + .gh-card {
-  margin-top: 21px;
-  padding-top: 21px;
+.gh-card + .gh-card::before {
+  content: "";
+  position: absolute;
+  inset: -21px 0 auto;
   border-top: var(--line);
 }
 .gh-card-link {
@@ -400,6 +406,18 @@ img {
   position: absolute;
   inset: 0;
 }
+.gh-card-title-link:focus-visible {
+  outline: none;
+}
+.gh-card-title-link:focus-visible::before {
+  outline: auto;
+}
+.gh-card-title-link:hover {
+  opacity: 1;
+}
+.gh-card-link:hover .gh-card-title {
+  opacity: 0.8;
+}
 .gh-card-excerpt {
   font-size: 14.5px;
   line-height: 1.4;
@@ -431,6 +449,10 @@ img {
   display: flex;
   justify-content: space-between;
   margin-top: 32px;
+}
+/* Source's See all link is only visible on the homepage. */
+:is(.tag-template, .author-template) .gh-more {
+  display: none;
 }
 
 .gh-article {

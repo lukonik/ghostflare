@@ -35,7 +35,9 @@ export async function cachedPublic(
   const revision = await publicRevision(env.DB);
   url.pathname = "/" + variant + "/" + revision + url.pathname;
   const key = new Request(url.href);
-  const cache = await caches.open("ghostflare-public-v1").catch(() => null);
+  // Do not mix pages cached under the old updated_at tie-break with the
+  // public ID order, even if there has been no intervening publication.
+  const cache = await caches.open("ghostflare-public-v2").catch(() => null);
   const hit = await cache?.match(key).catch(() => undefined);
   if (hit) return deliver(hit, "HIT");
   const response = await render();

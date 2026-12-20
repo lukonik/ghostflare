@@ -19,6 +19,7 @@
     "@tryghost/koenig-lexical": "2.5.5",
     "@ui-sdk/react": "0.1.0-beta.26",
     "better-auth": "1.7.31",
+    "bson-objectid": "2.0.4",
     "drizzle-orm": "0.45.4",
     "fflate": "0.8.4",
     "image-size": "2.4.0",

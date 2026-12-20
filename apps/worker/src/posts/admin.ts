@@ -5,6 +5,7 @@ import {
   type Post,
 } from "@ghostflare/database";
 import { adminWriters, authorAssignments, postAuthorFilter } from "./authors";
+import ObjectId from "bson-objectid";
 import { z } from "zod";
 import { currentStaff, type StaffEnv, type StaffIdentity } from "../auth";
 import {
@@ -351,7 +352,9 @@ export async function adminPosts(request: Request, env: StaffEnv) {
           {
             ...fields,
             authorId: authorIds?.[0] ?? staff.id,
-            id: crypto.randomUUID().replaceAll("-", "").slice(0, 24),
+            // Ghost's generateId supplies the public tie-break for posts
+            // published in the same second. Preview UUIDs stay independent.
+            id: ObjectId().toHexString(),
           },
           input.status === "published" ? staff.id : undefined,
         );
