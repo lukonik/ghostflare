@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { createPostRepository, publicRevision } from "../src";
-import { databaseRuntime, migrate, migrateLegacyPosts } from "./d1";
+import { databaseRuntime, migrate, migrateAfterAuthors, migrateLegacyPosts } from "./d1";
 
 test("a missing staff identity aborts the upgrade and a corrected retry preserves both bylines", async () => {
   const runtime = databaseRuntime();
@@ -30,6 +30,7 @@ test("a missing staff identity aborts the upgrade and a corrected retry preserve
       .run();
     await migrate(db, "0010_authors.sql");
     expect(await publicRevision(db)).not.toBe(revision);
+    await migrateAfterAuthors(db);
     expect((await createPostRepository(db).findById("1"))?.authors).toMatchObject([
       { id: "owner" },
     ]);

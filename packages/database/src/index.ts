@@ -46,6 +46,8 @@ const posts = sqliteTable("posts", {
     .notNull()
     .default("post"),
   title: text().notNull(),
+  featureImage: text("feature_image"),
+  featureImageAlt: text("feature_image_alt"),
   showTitleAndFeatureImage: integer("show_title_and_feature_image", { mode: "boolean" })
     .notNull()
     .default(true),
@@ -110,26 +112,25 @@ export type Post = typeof posts.$inferSelect & {
   primaryAuthor: Author | null;
 };
 export type PostType = Post["type"];
-export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
-  Partial<Pick<Post, "visibility" | "showTitleAndFeatureImage" | "publishedAt" | "status">> & {
-    tags?: TagReference[];
-    authorIds?: string[];
-  };
-export type PostEdit = Partial<
+type PostOptions = Partial<
   Pick<
     Post,
-    | "title"
-    | "slug"
-    | "authorId"
     | "visibility"
     | "status"
     | "showTitleAndFeatureImage"
+    | "featureImage"
+    | "featureImageAlt"
     | "publishedAt"
   >
-> &
+> & {
+  tags?: TagReference[];
+  authorIds?: string[];
+};
+export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
+  PostOptions;
+export type PostEdit = Partial<Pick<Post, "title" | "slug" | "authorId">> &
+  PostOptions &
   ({ lexical: string; html: string } | { lexical?: never; html?: never }) & {
-    tags?: TagReference[];
-    authorIds?: string[];
     publisherId?: string;
     newsletterId?: string;
   };
@@ -153,6 +154,8 @@ const publicFields = {
   id: posts.id,
   type: posts.type,
   title: posts.title,
+  featureImage: posts.featureImage,
+  featureImageAlt: posts.featureImageAlt,
   showTitleAndFeatureImage: posts.showTitleAndFeatureImage,
   slug: posts.slug,
   authorId: posts.authorId,
@@ -230,6 +233,8 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           uuid: crypto.randomUUID(),
           type,
           title: input.title,
+          featureImage: input.featureImage,
+          featureImageAlt: input.featureImageAlt,
           showTitleAndFeatureImage: input.showTitleAndFeatureImage,
           slug: input.slug,
           authorId: authorIds[0],
@@ -361,6 +366,8 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         .update(posts)
         .set({
           title: patch.title,
+          featureImage: patch.featureImage,
+          featureImageAlt: patch.featureImageAlt,
           showTitleAndFeatureImage: patch.showTitleAndFeatureImage,
           authorId: authorIds?.[0],
           slug: patch.slug,

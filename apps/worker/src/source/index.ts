@@ -3,11 +3,13 @@ import italic from "@fontsource-variable/inter/files/inter-latin-wght-italic.wof
 import { Liquid } from "liquidjs";
 import type { Author, Tag } from "@ghostflare/database";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
+import { isUploadedImage, resizedUrl } from "../media/path";
 import layout from "./default.liquid?raw";
 import listing from "./index.liquid?raw";
 import article from "./post.liquid?raw";
 import standalone from "./page.liquid?raw";
 import signup from "./signup.liquid?raw";
+import featureImage from "./feature-image.liquid?raw";
 import screen from "./screen.css?raw";
 import script from "./source.js?raw";
 
@@ -22,6 +24,7 @@ export interface SourcePost {
   visibility: "public" | "members" | "paid";
   authors: Author[];
   featureImage?: string | null;
+  featureImageAlt?: string | null;
   showTitleAndFeatureImage?: boolean;
   publishedAt: string | null;
   tags: Tag[];
@@ -72,7 +75,8 @@ export async function installedSource(files: SourceFiles) {
   return hex === "fe27fbaf0f8fc3e732d70d50b3e77ec84b37ed94b094dbb504e959f07eca3315" || // e3da19c
     hex === "077fe0d5526ae2d278bf4de02667fa7c817293091e9ee44ed0b222cf5c24fca6" || // 9876b03
     hex === "131d8fa66b0273a3952ab4e76abad085c5dbf4c59dab8a4415e996b0f9351dd9" || // 9dfdc7d
-    hex === "0edd4d2efef53f7166bc0647cb75efbb3c3f1e1d17d696f9867b7633db36e055" // f0cc0b0
+    hex === "0edd4d2efef53f7166bc0647cb75efbb3c3f1e1d17d696f9867b7633db36e055" || // f0cc0b0
+    hex === "f359bd217bfdc89fbf04bb76750c74cff590d88cde8a370ee990baf04f62e9ff" // 72a6dec
     ? sourceFiles
     : null;
 }
@@ -84,6 +88,7 @@ function compile(files: SourceFiles) {
       article: files.post,
       page: files.page,
       signup: files.signup,
+      featureImage,
     },
     outputEscape: "escape",
     ownPropertyOnly: true,
@@ -140,7 +145,25 @@ function socialLinks(author: Author) {
   });
 }
 
-function present(post: SourcePost, origin: string) {
+// Source's img_url helper returns site-relative paths for uploaded images.
+function portrait(src: string | null, origin: string, width: number) {
+  return src && isUploadedImage(src, origin)
+    ? resizedUrl(src.slice(origin.length), width, true)
+    : src;
+}
+
+function cover(post: SourcePost, origin: string, listing: boolean) {
+  if (!post.featureImage || !isUploadedImage(post.featureImage, origin)) return null;
+  const path = post.featureImage.slice(origin.length);
+  const widths = listing ? [160, 320, 600, 960, 1200, 2000] : [320, 600, 960, 1200, 2000];
+  return {
+    src: resizedUrl(path, listing ? 600 : 1200),
+    srcset: widths.map((width) => `${resizedUrl(path, width, true)} ${width}w`).join(", "),
+    alt: post.featureImageAlt || post.title,
+  };
+}
+
+function present(post: SourcePost, origin: string, listing = false) {
   const published = new Date(post.publishedAt ?? post.updatedAt);
   const text = paragraphText(post.html);
   return {
@@ -158,9 +181,9 @@ function present(post: SourcePost, origin: string) {
     authors: post.authors.map((author) => ({
       name: author.name,
       url: authorPath(author),
-      image: author.profile_image,
+      image: portrait(author.profile_image, origin, 160),
     })),
-    featureImage: post.featureImage,
+    featureImage: cover(post, origin, listing),
     date: date.format(published).replace("Sept", "Sep"),
     day: published.toISOString().slice(0, 10),
     excerpt: text.split(" ", 50).join(" "),
@@ -224,7 +247,13 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     key,
     post,
     tag,
-    author: author ? { ...author, links: socialLinks(author) } : null,
+    author: author
+      ? {
+          ...author,
+          profile_image: portrait(author.profile_image, origin, 320),
+          links: socialLinks(author),
+        }
+      : null,
     member,
     description,
     metaDescription:
@@ -243,6 +272,6 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     canonical: origin + path,
     next: !post && page < pages ? pagePath(page + 1) : null,
     previous: !post && page > 1 ? pagePath(page - 1) : null,
-    posts: options.posts.map((item) => present(item, origin)),
+    posts: options.posts.map((item) => present(item, origin, true)),
   });
 }

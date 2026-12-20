@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { contentImagePath } from "../media/path";
+import { contentImageWidths, defaultMaxWidth, isUploadedImage, resizedUrl } from "../media/path";
 import { cardHtml, checkLink } from "./card-html";
 
 export const escapeHtml = (text: string) =>
@@ -45,18 +45,32 @@ const image = z.object({
   visibility,
 });
 
+// Koenig's getAvailableImageWidths retains an intermediate natural width,
+// but never adds the original below the first or above the last breakpoint.
+export function imageAttributes({
+  src,
+  width,
+  height,
+  cardWidth,
+}: Pick<z.infer<typeof image>, "src" | "width" | "height" | "cardWidth">) {
+  const displayed = Math.min(width, defaultMaxWidth);
+  const scaled = width > displayed ? Math.round(displayed / (width / height)) : height;
+  let attributes = `width="${displayed}" height="${scaled}"`;
+  const widths: number[] = contentImageWidths.filter((candidate) => candidate <= width);
+  if (!widths.length) return attributes;
+  if (width > widths.at(-1)! && width < contentImageWidths.at(-1)!) widths.push(width);
+  const srcset = widths.map((size) => {
+    const url = size === width ? src : resizedUrl(src, size);
+    return `${url} ${size}w`;
+  });
+  attributes += ` srcset="${escapeHtml(srcset.join(", "))}"`;
+  if (cardWidth === "regular" && width >= 720) attributes += ' sizes="(min-width: 720px) 720px"';
+  if (cardWidth === "wide" && width >= 1200) attributes += ' sizes="(min-width: 1200px) 1200px"';
+  return attributes;
+}
+
 function renderImage(node: z.infer<typeof image>, origin: string) {
-  const src = new URL(node.src);
-  if (
-    src.origin !== origin ||
-    src.href !== node.src ||
-    src.username ||
-    src.password ||
-    !contentImagePath.test(src.pathname) ||
-    src.search ||
-    src.hash
-  )
-    throw new Error("Invalid image URL");
+  if (!isUploadedImage(node.src, origin)) throw new Error("Invalid image URL");
   const width = node.cardWidth === "regular" ? "" : " kg-width-" + node.cardWidth;
   const caption = node.caption ? "<figcaption>" + escapeHtml(node.caption) + "</figcaption>" : "";
   const title = node.title ? ' title="' + escapeHtml(node.title) + '"' : "";
@@ -67,11 +81,9 @@ function renderImage(node: z.infer<typeof image>, origin: string) {
     escapeHtml(node.alt) +
     '" loading="lazy"' +
     title +
-    ' width="' +
-    node.width +
-    '" height="' +
-    node.height +
-    '">';
+    " " +
+    imageAttributes(node) +
+    ">";
   const content = node.href ? '<a href="' + escapeHtml(node.href) + '">' + img + "</a>" : img;
   return (
     '<figure class="kg-card kg-image-card' +

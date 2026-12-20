@@ -60,6 +60,7 @@ export async function workerPublication(
           DB: { type: "d1", id: "publication" },
           THEMES: { type: "r2", name: "themes" },
           MEDIA: { type: "r2", name: "media" },
+          IMAGES: { type: "images" },
           ...Object.fromEntries(
             Object.entries(bindings).map(([name, value]) => [name, { type: "text", value }]),
           ),

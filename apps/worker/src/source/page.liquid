@@ -3,7 +3,7 @@
     {% if post.showTitle %}
       <header class="gh-article-header gh-canvas">
         <h1 class="gh-article-title is-title">{{ post.title }}</h1>
-        {% if post.featureImage %}<img class="gh-article-image" src="{{ post.featureImage }}" alt="{{ post.title }}">{% endif %}
+        {% include 'featureImage' %}
       </header>
     {% endif %}
     <section class="gh-content gh-canvas is-body">

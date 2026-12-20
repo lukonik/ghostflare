@@ -1,18 +1,20 @@
-import type { R2Bucket } from "@cloudflare/workers-types";
+import type { ImagesBinding, R2Bucket } from "@cloudflare/workers-types";
 import { imageSize } from "image-size";
 import { currentStaff, type StaffEnv } from "../auth";
 import { authorizationError, denied, failure, originError, respond } from "../auth/http";
 
-import { contentImagePath } from "./path";
+import { cacheControl, deliverImage } from "./delivery";
+import { defaultMaxWidth } from "./path";
+import { transformImage } from "./transform";
 
-interface MediaEnv extends StaffEnv {
+export interface MediaEnv extends StaffEnv {
   MEDIA: R2Bucket;
+  IMAGES: ImagesBinding;
 }
 
 const invalidImage = () =>
   failure(415, "UnsupportedMediaTypeError", "Please select a valid image.");
 const maxRequest = 10 * 1024 * 1024;
-const cacheControl = "public, max-age=31536000";
 
 // Bound the multipart envelope even when the client doesn't send Content-Length.
 async function multipart(request: Request) {
@@ -39,7 +41,7 @@ async function multipart(request: Request) {
   }
 }
 
-async function upload(request: Request, bucket: R2Bucket, origin: string) {
+async function upload(request: Request, env: MediaEnv, origin: string) {
   const form = await multipart(request);
   if (form instanceof Response) return form;
   const files = form.getAll("file");
@@ -64,22 +66,53 @@ async function upload(request: Request, bucket: R2Bucket, origin: string) {
   } catch {
     return invalidImage();
   }
+  let processed;
+  try {
+    if (format === "gif") {
+      // Miniflare cannot encode GIFs. Decode a preview before retaining the
+      // original, since even a truncated GIF header can report dimensions.
+      await transformImage(env.IMAGES, bytes, contentType, {
+        dimensions: { width: 1, height: 1 },
+        output: "image/png",
+      });
+      processed = bytes;
+    } else {
+      processed = await transformImage(env.IMAGES, bytes, contentType, {
+        dimensions: { width: defaultMaxWidth },
+      });
+    }
+  } catch {
+    return failure(400, "BadRequestError", "Image processing failed", {
+      help: "Please verify that the image is valid",
+    });
+  }
   const name =
     match[1]
       .normalize("NFKD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^A-Za-z0-9_-]+/g, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 160) || "image";
+      .slice(0, 160)
+      .replace(/(?:_o)+$/, "") || "image";
   const directory = "images/" + new Date().toISOString().slice(0, 7).replace("-", "/") + "/";
-  // Conditional creation prevents simultaneous same-name uploads replacing live media.
+  const bucket = env.MEDIA;
+  const create = { onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType, cacheControl } };
+  // Reserve the original first. Concurrent uploads then get distinct names
+  // and the processed URL always points to a complete pair when returned.
   for (let i = 0; i < 100; i++) {
-    const key = directory + name + (i ? "-" + i : "") + "." + extension;
-    const saved = await bucket.put(key, bytes, {
-      onlyIf: { etagDoesNotMatch: "*" },
-      httpMetadata: { contentType, cacheControl },
-    });
-    if (saved) return respond(201, { images: [{ url: origin + "/content/" + key, ref }] });
+    const stem = directory + name + (i ? "-" + i : "");
+    const key = stem + "." + extension;
+    const original = stem + "_o." + extension;
+    if (await bucket.head(key)) continue;
+    if (!(await bucket.put(original, bytes, create))) continue;
+    try {
+      const saved = await bucket.put(key, processed, { ...create, customMetadata: { original } });
+      if (saved) return respond(201, { images: [{ url: origin + "/content/" + key, ref }] });
+    } catch (error) {
+      await bucket.delete(original);
+      throw error;
+    }
+    await bucket.delete(original);
   }
   return failure(409, "ConflictError", "Choose another image name.");
 }
@@ -92,31 +125,15 @@ export async function handleMedia(request: Request, env: MediaEnv) {
     if (refused) return refused;
     if (!(await currentStaff(request, env))) return denied();
     try {
-      return await upload(request, env.MEDIA, site);
+      return await upload(request, env, site);
     } catch {
       return failure(500, "InternalServerError", "Could not store the image.");
     }
   }
   if (!pathname.startsWith("/content/images/")) return;
-  const missing = () => new Response(null, { status: 404 });
-  if (!["GET", "HEAD"].includes(request.method) || !contentImagePath.test(pathname))
-    return missing();
-  const image = await env.MEDIA.get(pathname.slice("/content/".length));
-  if (!image) return missing();
-  const headers = new Headers({
-    "Content-Type": image.httpMetadata?.contentType ?? "application/octet-stream",
-    "Content-Length": String(image.size),
-    "Cache-Control": cacheControl,
-    "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; sandbox",
-    ETag: image.httpEtag,
-  });
-  if (request.headers.get("if-none-match") === image.httpEtag)
-    return new Response(null, { status: 304, headers });
-  return new Response(
-    request.method === "HEAD" ? null : (image.body as unknown as ReadableStream),
-    {
-      headers,
-    },
-  );
+  try {
+    return await deliverImage(request, env.MEDIA, env.IMAGES);
+  } catch {
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
 }

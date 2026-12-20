@@ -226,6 +226,28 @@ try { pnpm parity draft.test.ts member.test.ts themes.test.ts } finally { Remove
 - [Draft](test/draft.test.ts) reopens a Koenig paragraph from the Admin API and in Chrome. It checks the UUID preview, anonymous denials, invalid JSON in Lexical, rejected stale edits, wrong media type, list navigation, keyboard save and immediate Back. The preview link is shareable. Keep it private. On the Worker, revoking the session before focus and reconnect must preserve the unsaved title and deny the next write.
 - [Themes](test/themes.test.ts) exercises upload, activation, invalid replacement and switching back through Admin and the API. The Handlebars reference includes Ghost's head, foot and card styling requirements. The Liquid ZIP has a root `package.json` with name and version, `index.liquid`, `post.liquid` and optionally `page.liquid`. The [validator](../../apps/worker/src/themes/bundle.ts) accepts escaped title and post variables with a small filter set. The sandboxed minimal themes have no Portal script, data queries, settings, assets or partials. The owner can also restore bundled Source 1.7.7. The [integrated check](#review-the-image-post) exercises the Liquid Source upload separately.
 
+## Compare responsive images
+
+Use the [workspace prerequisites](../../docs/workspace.md), Chrome and disposable local publications. Leave ports 2372–2373, 2385–2386, 2400 and 2410 free. Clear `PARITY_WORKER` and `PARITY_TARGET` first. Each changed run should exit 1 at **Chrome selects the desktop and mobile responsive URLs**. It replaces the desktop `w1000` URL in a copy of the observations with the bare upload. The stored post, image and mobile selection stay unchanged.
+
+```powershell
+$cases = @("responsive-images.test.ts", "image-variants.test.ts", "feature-images.test.ts", "authors.test.ts", "image.test.ts")
+pnpm parity @cases
+pnpm parity responsive-images.test.ts --mode changed
+pnpm parity responsive-images.test.ts
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity responsive-images.test.ts --mode changed
+  pnpm parity @cases
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+- [Koenig cards](test/responsive-images.test.ts) use a [browser-rendered ferry PNG](responsive-fixture.ts). Compare the public HTML and selected network responses in fresh anonymous Chrome contexts at 1280 × 800 and 390 × 844 with a device pixel ratio of one. The regular 1800 × 700 card offers 600, 1000, 1600 and the original 1800 pixels. Expect 1000 × 389 and 600 × 233 files respectively. The direct 1600 × 622 read, original bytes, decoded color samples, CSS proportions and repeated 404s are separate assertions.
+- [Media requests](test/image-variants.test.ts) compare original and optimized PNGs, a reserved suffix, duplicate names, a 2400-pixel variant from a 2700-pixel original, a square WebP crop, cache validators and redirects. A truncated GIF must fail and the tiny two-frame WebP must survive. The [existing editor comparison](test/image.test.ts) uses a pre-optimized PNG. Compare these cases with `packages/image-transform/test/unit/transform.test.ts` and `ghost/test/unit/frontend/web/middleware/handle-image-sizes.test.js` in the pinned checkout.
+- [Source feature images](test/feature-images.test.ts) set the uploaded URL and alt text through the Admin API. Check paths, sizes, WebP responses and layout on the feed, article and standalone page. Verify the page display flag, restricted metadata and clearing a cover. [Author bylines and archives](test/authors.test.ts) use the 160 and 320 pixel WebP paths.
+- Pair the ignored captures under `test-results/responsive-images/` and `test-results/responsive/` by surface and width. The feed uses a full-page capture. The remote site cover is blocked. Compare the uploaded images independently of that placeholder. Local Miniflare supplies R2 and Images. [G04](../../migration/gaps.md#g04) records format and hosting limits.
+
 ## Compare images and web publishing
 
 Leave ports 2370, 2372 and 2373 free. The local Worker uses disposable D1 and R2 bindings. Run these commands from the repository root.

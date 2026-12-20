@@ -11,7 +11,7 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0011_scheduling.sql](migrations/0011_scheduling.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0012_feature_images.sql](migrations/0012_feature_images.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
 
 The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. An explicit `anonymous` or `member` reader also sees published members-only titles. SQL selects an empty body for anonymous readers before deriving excerpts. Only pass `member` after verifying the session. Public queries omit Lexical and the preview UUID. The listing returns rows and the filtered total from the same database snapshot.
 
@@ -22,6 +22,13 @@ The [public revision migration](migrations/0005_public_cache.sql) changes the Ca
 `edit` matches the ID and exact ISO `updatedAt` in the write itself. Each success advances the timestamp by at least one millisecond. A null result means no row matched. The API must distinguish a missing post from a stale version (409, `UPDATE_COLLISION`). Publishing sets a missing publication time and records the supplied publisher on transition. Only the single-author pilot may default the publisher to the author.
 
 A web-only edit batches the post update with reads of its tags and authors. For a newsletter, use **one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)** for the conditional draft update and pending email insert. Keep these statements adjacent. SQLite `changes()` checks that the immediately preceding update affected one row. A stale update then creates no email. An insert failure aborts the entire batch. The post ID uniquely identifies the pending email. Dispatch and events belong after a successful, non-null result. Recovery after a lost response or interrupted dispatch still requires durable job handling. This package sends no mail.
+
+## Feature images
+
+Apply migration 0012 in one D1 batch. It adds two nullable columns and rotates the public cache revision. Existing posts and pages keep their publication dates and edit versions. Pass `featureImage` (up to 2,000 characters) and `featureImageAlt` (up to 191) independently. Omit a field to preserve it or send `null` to clear it. The caller handles URL normalization. Both fields are public metadata, including on members-only previews. The display flag controls rendering separately.
+
+- **Port** the limits in Ghost's `core/server/data/schema/schema.ts` and the flat fields in `core/server/api/endpoints/utils/serializers/output/mappers/posts.js`. Store the URL and alt text together on the versioned row. Ghost keeps the alt text in `posts_meta`.
+- **Check** [partial edits, restricted reads and UTF-8 limits](test/posts.test.ts) and [upgrade rollback, retry and scheduled publication](test/scheduling.test.ts). Both fields count toward the row budget, including the reserved publisher space for scheduled items.
 
 ## Scheduled publication
 

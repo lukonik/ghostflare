@@ -56,7 +56,12 @@ export async function migrateThroughAuthors(db: TestDatabase) {
   await migrate(db, "0010_authors.sql");
 }
 
+export async function migrateAfterAuthors(db: TestDatabase) {
+  await migrate(db, "0011_scheduling.sql");
+  await migrate(db, "0012_feature_images.sql");
+}
+
 export async function migratePosts(db: TestDatabase) {
   await migrateThroughAuthors(db);
-  await migrate(db, "0011_scheduling.sql");
+  await migrateAfterAuthors(db);
 }

@@ -52,7 +52,13 @@
       {% for item in posts %}
         <article class="gh-card post{% if tag or author %}{{ item.tagClasses }}{% endif %}{% unless item.featureImage %} no-image{% endunless %}">
           <div class="gh-card-link">
-            {% if item.featureImage %}<img class="gh-card-image" src="{{ item.featureImage }}" alt="{{ item.title }}">{% endif %}
+            {% if item.featureImage %}
+              <figure class="gh-card-image">
+                <img srcset="{{ item.featureImage.srcset }}"
+                  sizes="auto, (max-width: 1199px) 100vw, 980px"
+                  src="{{ item.featureImage.src }}" alt="{{ item.featureImage.alt }}" loading="lazy">
+              </figure>
+            {% endif %}
             <div class="gh-card-wrapper">
               {% if item.primaryTag %}<p class="gh-card-tag">{{ item.primaryTag.name }}</p>{% endif %}
               <h3 class="gh-card-title"><a class="gh-card-title-link" href="{{ item.url }}">{{ item.title }}</a></h3>

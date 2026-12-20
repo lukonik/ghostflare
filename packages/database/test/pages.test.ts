@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostRepository, publicRevision } from "../src";
 import { content } from "./content";
-import { databaseRuntime, migrate, migrateLegacyPosts, type TestDatabase } from "./d1";
+import {
+  databaseRuntime,
+  migrate,
+  migrateAfterAuthors,
+  migrateLegacyPosts,
+  type TestDatabase,
+} from "./d1";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
@@ -34,6 +40,7 @@ beforeEach(async () => {
   await migrate(db, "0008_pages.sql");
   await migrate(db, "0009_tags.sql");
   await migrate(db, "0010_authors.sql");
+  await migrateAfterAuthors(db);
   posts = createPostRepository(db);
   pages = createPostRepository(db, "page");
 });
@@ -47,6 +54,8 @@ test("upgraded posts and new pages share slugs but cannot read or change one ano
   const post = (await posts.findByUuid("old-uuid"))!;
   expect(post).toMatchObject({
     type: "post",
+    featureImage: null,
+    featureImageAlt: null,
     showTitleAndFeatureImage: true,
     tags: [],
     primaryTag: null,

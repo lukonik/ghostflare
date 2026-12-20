@@ -1,0 +1,8 @@
+{% if post.featureImage %}
+  <figure class="gh-article-image">
+    <img class="gh-feature-image" fetchpriority="high"
+      srcset="{{ post.featureImage.srcset }}"
+      sizes="(max-width: 1200px) 100vw, 1120px"
+      src="{{ post.featureImage.src }}" alt="{{ post.featureImage.alt }}">
+  </figure>
+{% endif %}

@@ -170,6 +170,13 @@ async function checkArticle(page: Page, origin: string, authors: Author[]) {
   expect(
     await avatars.evaluateAll((nodes: HTMLAnchorElement[]) => nodes.map(({ href }) => href)),
   ).toEqual(urls);
+  if (authors.some((author) => author.slug === writerProfile.slug)) {
+    const image = avatars.locator("img.author-profile-image");
+    expect(await image.getAttribute("src")).toMatch(
+      /^\/content\/images\/size\/w160\/format\/webp\/\d{4}\/\d{2}\/harbor-portrait\.png$/,
+    );
+    await image.evaluate((element: HTMLImageElement) => element.decode());
+  }
   return links;
 }
 
@@ -194,6 +201,9 @@ async function checkArchive(page: Page, origin: string, author: Author, titles: 
       "https://x.com/mayaferries",
     );
     const portrait = archive.getByRole("img", { name: writerProfile.name });
+    expect(await portrait.getAttribute("src")).toMatch(
+      /^\/content\/images\/size\/w320\/format\/webp\/\d{4}\/\d{2}\/harbor-portrait\.png$/,
+    );
     expect(
       await portrait.evaluate(
         (image: HTMLImageElement) => image.complete && image.naturalWidth > 0,

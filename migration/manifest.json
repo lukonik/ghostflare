@@ -150,6 +150,8 @@
         "clients/admin",
         "clients/admin-x-framework",
         "ghost",
+        "koenig/kg-default-nodes",
+        "koenig/kg-lexical-html-renderer",
         "koenig/koenig-lexical",
         "packages/adapters/cache-base",
         "packages/adapters/storage-base",
@@ -1495,8 +1497,8 @@
             "operation": "Bundled Source gitlink",
             "classification": "port",
             "target": "Default Liquid Source in R2. Compare bundled Source 1.7.7 for anonymous readers and members at desktop and mobile sizes.",
-            "gaps": ["G05", "G13", "X01"],
-            "issues": [13, 14, 19, 20, 24, 27, 28, 29]
+            "gaps": ["G04", "G05", "G13", "X01"],
+            "issues": [13, 14, 19, 20, 24, 25, 27, 28, 29]
           },
           {
             "path": "ghost/content/themes/casper",
@@ -1932,6 +1934,38 @@
             "target": "apps/worker/src/source/screen.css and index.ts supply the card, emoji, text and italic styles.",
             "gaps": ["G03"],
             "issues": [24]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/images.js",
+            "operation": "Reserve the upload name and retain the processed and original files",
+            "classification": "port",
+            "target": "apps/worker/src/media/index.ts checks staff and the detected raster type, reserves the _o key and writes the processed image with its original key in R2 metadata.",
+            "gaps": ["G04"],
+            "issues": [25]
+          },
+          {
+            "path": "ghost/core/frontend/web/middleware/handle-image-sizes.js",
+            "operation": "Validate size and format paths and serve variants",
+            "classification": "port",
+            "target": "apps/worker/src/media/delivery.ts resolves the original, stores variants in R2 and handles unknown sizes, missing objects, redirects and conditional reads.",
+            "gaps": ["G04"],
+            "issues": [25]
+          },
+          {
+            "path": "ghost/core/server/data/schema/schema.ts",
+            "operation": "Persist feature_image and feature_image_alt on posts and pages",
+            "classification": "adapt",
+            "target": "packages/database/migrations/0012_feature_images.sql and packages/database/src/index.ts add the fields to the versioned row and refresh the public revision. Both fields are public metadata.",
+            "gaps": ["G01", "G04", "G06"],
+            "issues": [25]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+            "operation": "Expose uploaded feature images and alt text",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts and public.ts share the fields with Source. Only local canonical upload URLs are accepted.",
+            "gaps": ["G04", "G05"],
+            "issues": [25]
           }
         ],
         "status": "in-progress",
@@ -1949,7 +1983,8 @@
           "#21 · migration/sessions/phase-7.md · packages/parity/test/tags-api.test.ts, restricted.test.ts and editorial-permissions.test.ts compared roles, ordered writes, keyed queries, RSS, access and warm reads across mutations. Both targets caught an incorrect primary tag. packages/database/test/tags.test.ts checked large documents, concurrency and rollback.",
           "#22 · migration/sessions/phase-7.md · packages/parity/test/authors-api.test.ts, authors.test.ts and restricted.test.ts compared permissions, bylines, public profiles, archive membership, feed creators, unchanged client reads and warm caches. Both targets caught a swapped author and wrong primary writer. packages/database/test/authors.test.ts and author-migration.test.ts covered concurrency, large documents and rollback.",
           "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-api.test.ts and editorial-permissions.test.ts compared privacy, errors, permissions, both public surfaces and overlapping, canceled, rescheduled, deleted and late jobs. Both targets caught a shifted public date. packages/database/test/scheduling.test.ts checked upgrade, rollback and replay.",
-          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts compare Admin, Source and keyed API HTML, outbound links, visibility changes and warm anonymous reads."
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts compare Admin, Source and keyed API HTML, outbound links, visibility changes and warm anonymous reads.",
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/feature-images.test.ts and authors.test.ts compare Source 1.7.7 feed, article, page and portrait URLs on Ghost and the Worker. Migration 0012 rollback and scheduling checks pass."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -1965,7 +2000,8 @@
           "#21 · Independent review covered roles, ordering and caches. Fixed null slugs, missing deletes, slug lists and RSS links. Three prior Source uploads served the archive without an R2 rewrite. Modified templates returned 503. G05 and G06 remain open.",
           "#22 · Independent code and visual reviews. Fixed URL handling, profile invalidation, counts, legacy slugs, archive metadata, mobile sharing and publication dates. Four earlier Source sets served archives without R2 writes. G02, G05 and G06 remain open.",
           "#23 · Independent review corrected publisher attribution and confirmed version and cache guards. The withdrawal regression also caught a changed title-only save. Web-only publication passed locally. G07 tracks timing and hosted limits.",
-          "#24 · Independent review identified a query parameter parsed as an HTML entity. The Worker preserves copy-id. G03 tracks the baseline result, unknown node handling and incomplete formatting coverage."
+          "#24 · Independent review identified a query parameter parsed as an HTML entity. The Worker preserves copy-id. G03 tracks the baseline result, unknown node handling and incomplete formatting coverage.",
+          "#25 · Independent code and visual review covered the image flow. The mobile page footer now aligns. G04 and G05 track custom sizes, other decoders, the blocked site cover and the missing Admin picker."
         ]
       }
     },
@@ -2255,14 +2291,16 @@
       "work": {
         "classification": "adapt",
         "target": "Reuse Koenig nodes in Admin. Port the supported web renderers to typed Worker functions. Unverified families and email output remain open in G03 and G08.",
-        "gaps": ["G03", "G08"],
+        "gaps": ["G03", "G04", "G08"],
         "issues": [11, 24, 25, 26, 34],
         "status": "in-progress",
         "evidence": [
-          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata."
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata.",
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/responsive-images.test.ts compared the same 1800 × 700 PNG at two viewport sizes. Chrome selected w1000 and w600. A change to the desktop URL failed on both targets."
         ],
         "review": [
-          "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25."
+          "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
+          "#25 · Paired captures agreed on the card. apps/worker/test/image-html.test.ts checks natural-width and maximum-width boundaries. G04 and G08 track remaining formats and email."
         ],
         "operations": [
           {
@@ -2448,6 +2486,22 @@
             "target": "Verify aside, at-link, at-link-search, zwnj, TK, headings, quotes, links and lists separately from the card inventory.",
             "gaps": ["G03"],
             "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/image/image-renderer.ts",
+            "operation": "Render local web image cards",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts caps the display dimensions at the default width and selects sizes by card width. apps/worker/src/source/screen.css reproduces the Source canvas.",
+            "gaps": ["G03", "G04"],
+            "issues": [25]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/srcset-attribute.ts",
+            "operation": "Build local responsive candidates",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts selects configured widths, preserving the natural URL at an exact or intermediate width. Email and private picture formats are separate.",
+            "gaps": ["G03", "G04", "G08"],
+            "issues": [25]
           }
         ]
       }
@@ -2535,20 +2589,22 @@
       "work": {
         "classification": "reuse",
         "target": "LexicalHTMLRenderer with its existing dom option. Check image and paywall output for web and email without loading jsdom.",
-        "gaps": ["G03", "G06", "G08"],
-        "issues": [11, 16, 17, 24, 34],
+        "gaps": ["G03", "G04", "G06", "G08"],
+        "issues": [11, 16, 17, 24, 25, 34],
         "status": "in-progress",
         "evidence": [
           "#11 Paragraph and extended-text rendering only → apps/worker/src/posts/lexical.ts. Shared preview compared in packages/parity/test/draft.test.ts. G03 retains other nodes and transforms.",
           "Phase 5 #12 • packages/parity/test/image.test.ts compares rendered paragraph and original image in preview, public HTML and Content API.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Paired HTML, client reads, decoded 288 × 112 PNG and denied article and preview checks passed in packages/parity/test/image.test.ts.",
-          "#24 · packages/parity/test/rich-card-api.test.ts and migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts check the complete ordered HTML on both publications, including nested formatting and omitted empty cards."
+          "#24 · packages/parity/test/rich-card-api.test.ts and migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts check the complete ordered HTML on both publications, including nested formatting and omitted empty cards.",
+          "#25 · migration/sessions/phase-7.md · The shared responsive-images comparison checked raw attributes, DOM and network requests. apps/worker/test/image-html.test.ts covers old, linked and already upgraded cards."
         ],
         "review": [
           "Independent review checked the pilot scope. Unhandled nodes are refused before persistence.",
           "Independent pilot review of rendering and persisted URLs. Full card coverage remains open in G03.",
           "#17 · Independent review found the single-pixel fixture hid alignment problems. Desktop and mobile bounds now match Source for the regular card. Other cards remain G03.",
-          "#24 · The web subset uses parse5 and explicit renderers. No general DOM adapter, email rendering or per-card audience support is claimed."
+          "#24 · The web subset uses parse5 and explicit renderers. No general DOM adapter, email rendering or per-card audience support is claimed.",
+          "#25 · Independent review identified pre-0012 HTML. Theme and Content API reads now upgrade it. RSS and Admin retain stored HTML until resave."
         ],
         "operations": [
           {
@@ -2558,6 +2614,14 @@
             "target": "apps/worker/src/posts/lexical.ts preserves order and validates a separate rendering view. Retain the original Lexical document for Admin.",
             "gaps": ["G03"],
             "issues": [24]
+          },
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/convert-to-html-string.ts",
+            "operation": "Preserve image cards in saved and legacy web HTML",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts emits responsive image attributes. The access-checked readerHtml pass upgrades earlier cards without changing their stored Lexical document.",
+            "gaps": ["G03", "G04"],
+            "issues": [25]
           }
         ]
       }
@@ -2789,12 +2853,14 @@
         "evidence": [
           "Phase 5 #15, #16 • apps/worker/src/posts/cache.ts uses revisioned Cache API entries. packages/parity/test/cache.test.ts changes visibility and withdraws posts with a second reader Worker sharing D1.",
           "Phase 6 #17 · migration/sessions/phase-6.md · The activated R2 Source version isolates anonymous HTML. Repeated public and restricted requests hit the Worker cache, member requests bypassed it, and withdrawal removed content from all four reads.",
-          "#19 · packages/parity/test/settings-api.test.ts warmed the home page, article and Content API settings, then read the new values at the same URLs after an Administrator edit and after a partially accepted owner edit. Repeated anonymous Worker reads were hits."
+          "#19 · packages/parity/test/settings-api.test.ts warmed the home page, article and Content API settings, then read the new values at the same URLs after an Administrator edit and after a partially accepted owner edit. Repeated anonymous Worker reads were hits.",
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts checked repeated GET, HEAD and conditional 304. feature-images.test.ts checked cover removal on warm Source and Content API reads."
         ],
         "review": [
           "Independent review found no pilot leak. Local cache hits checked on listing, slug, keyed browse and read. In-flight and geographic cases remain open under G06. See migration/sessions/phase-5.md.",
           "#17 · Independent review covered theme transitions and both viewer orders. A second local Worker passed the text case. Distributed caches remain G06.",
-          "#19 · Independent review found no cache blocker. The two-Worker settings check in migration/sessions/phase-7.md used local D1 and R2. Distributed invalidation remains open in G06."
+          "#19 · Independent review found no cache blocker. The two-Worker settings check in migration/sessions/phase-7.md used local D1 and R2. Distributed invalidation remains open in G06.",
+          "#25 · Public revision rotation invalidates previous markup. Review verified access checks precede the legacy image upgrade. Distributed behavior remains open in G06."
         ]
       }
     },
@@ -2956,17 +3022,19 @@
         "classification": "adapt",
         "target": "Keep dated paths, sanitization and suffix rules with R2 lookups and Worker responses. Check colliding uploads.",
         "gaps": ["G04", "G05"],
-        "issues": [12, 13, 17, 26],
+        "issues": [12, 13, 17, 25, 26],
         "status": "in-progress",
         "evidence": [
           "#13 → apps/worker/src/themes/index.ts. Local R2 stores individual validated bundles and an active key. See packages/parity/test/themes.test.ts.",
           "Phase 5 #12 • packages/parity/test/image.test.ts verifies duplicate PNG naming, original bytes and fresh reads through local R2. See migration/sessions/phase-5.md.",
-          "Phase 6 #17 · migration/sessions/phase-6.md · Fresh reads preserved the optimized 1,622-byte PNG. Exact Source templates in R2 rendered the public and restricted article. Invalid replacements preserved the active theme."
+          "Phase 6 #17 · migration/sessions/phase-6.md · Fresh reads preserved the optimized 1,622-byte PNG. Exact Source templates in R2 rendered the public and restricted article. Invalid replacements preserved the active theme.",
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts verified duplicate and reserved suffix names, exact originals and fresh reads. The variant larger than the processed upload came from the original."
         ],
         "review": [
           "Independent #13 review checked failed replacement leaves the active theme intact. G05 retains the full upload format and assets.",
           "Independent review prompted wrong MIME and missing file comparisons. G04 remains open for other formats and transforms.",
-          "#17 · Review checked package validation and sandbox limits. G04 tracks recompression of the larger encoding. G05 tracks other templates and upgrade compatibility."
+          "#17 · Review checked package validation and sandbox limits. G04 tracks recompression of the larger encoding. G05 tracks other templates and upgrade compatibility.",
+          "#25 · The Worker links each processed object to its original and supports older single-key objects. Independent review found no permissions change. Hosted R2 failures remain untested."
         ]
       }
     },
@@ -3170,9 +3238,23 @@
         "target": "Cloudflare Images for sharp resizing and conversion. Compare allowed formats, dimensions, content types and rejected inputs.",
         "gaps": ["G04"],
         "issues": [12, 25],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts compared optimization at 288 × 112, a 2000 × 778 fallback, a 2400 × 933 variant and a 64 × 64 WebP crop. Local Ghost and Images agreed on sizes, byte counts and sampled colors."
+        ],
+        "review": [
+          "#25 · Review prompted a real GIF decode and a guard against WebP animation loss. Both regression cases passed. G04 covers animated conversions, untested decoders, JPEG output and hosted verification."
+        ],
+        "operations": [
+          {
+            "path": "packages/image-transform/src/index.ts",
+            "operation": "Replace Sharp resizing and format conversion",
+            "classification": "replace",
+            "target": "apps/worker/src/media/transform.ts uses the Images binding with bounded output and configured sizes. Keep the original when unformatted processing saves no bytes or loses animation.",
+            "gaps": ["G04"],
+            "issues": [25]
+          }
+        ]
       }
     },
     {

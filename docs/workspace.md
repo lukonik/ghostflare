@@ -31,6 +31,10 @@ Open a draft and choose **Publish → Right now → Schedule for later**. Pick t
 
 Use the [rich card comparisons](../packages/parity/README.md#compare-rich-editor-cards) to reopen an Admin draft with a code block, divider, button and callout. Edit and save the cards, reopen the draft and publish it to inspect Source. Use the default card audience. Other card types and restricted card audiences can prevent saving. [G03](../migration/gaps.md#g03) lists the limits.
 
+Apply [0012_feature_images.sql](../packages/database/migrations/0012_feature_images.sql) in one batch after scheduling. The [Worker configuration](../apps/worker/wrangler.jsonc) uses the `MEDIA` R2 bucket for originals and variants and the `IMAGES` binding for transformations. The local [responsive image checks](../packages/parity/README.md#compare-responsive-images) need no Cloudflare account. Publish a wide PNG in a Koenig image card and open the article in fresh desktop and mobile browser contexts. Inspect the selected image under Network.
+
+For a post or page cover, pass the local upload URL as `feature_image` and the description as `feature_image_alt` through the Admin API. Send `null` to clear each field. The editor does not yet have a cover picker. A cover is public metadata even for a members-only post. A known media URL, including the original with the `_o` suffix, remains public after withdrawal.
+
 For an unconfigured Worker, run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
 
 The port's workspace discovers packages under `apps/` and `packages/`. The Ghost checkout under `upstream/ghost` uses its own toolchain. Building, checking, and serving the Worker requires no Ghost checkout, database, or Cloudflare account.

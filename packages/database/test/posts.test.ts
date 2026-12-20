@@ -1,7 +1,7 @@
 import { content } from "./content";
 import { databaseRuntime, migratePosts, type TestDatabase } from "./d1";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createPostRepository, type Draft } from "../src";
+import { createPostRepository, publicRevision, type Draft } from "../src";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let binding: TestDatabase;
@@ -26,6 +26,74 @@ const draft: Draft = {
   slug: "harbor-notes",
   ...content("The morning ferry leaves at seven."),
 };
+
+test.each(["post", "page"] as const)(
+  "%s feature metadata survives partial saves and stays visible with a gated body",
+  async (type) => {
+    const repo = createPostRepository(binding, type);
+    const image = {
+      featureImage: "/content/images/harbor.jpg",
+      featureImageAlt: "Šibenik harbor at dawn",
+    };
+    const before = await publicRevision(binding);
+    const saved = await repo.create({ ...draft, ...image, visibility: "members" });
+    expect(await repo.findByUuid(saved.uuid)).toMatchObject(image);
+    expect(await repo.listAdmin(1, 1)).toMatchObject({ rows: [image] });
+    expect(await repo.findPublicById(saved.id, "member")).toBeNull();
+    expect(await publicRevision(binding)).toBe(before);
+
+    const live = (await repo.edit(saved.id, saved.updatedAt, { status: "published" }))!;
+    const published = await publicRevision(binding);
+    expect(live).toMatchObject(image);
+    expect(await repo.findPublicBySlug(saved.slug)).toBeNull();
+    expect(await repo.findPublicBySlug(saved.slug, "member")).toMatchObject({
+      ...image,
+      html: draft.html,
+    });
+    expect(await repo.listPublic({ page: 1, limit: 1, reader: "anonymous" })).toMatchObject({
+      posts: [{ ...image, html: "" }],
+    });
+
+    const featureImage = "https://images.example.test/ferry.jpg?size=large&v=2";
+    const edited = (await repo.edit(saved.id, live.updatedAt, { featureImage }))!;
+    const changed = await publicRevision(binding);
+    expect(changed).not.toBe(published);
+    expect(await repo.edit(saved.id, live.updatedAt, { featureImage: null })).toBeNull();
+    expect(await publicRevision(binding)).toBe(changed);
+    expect(await repo.findPublicById(saved.id, "anonymous")).toMatchObject({
+      ...image,
+      featureImage,
+      html: "",
+    });
+    const cleaned = (await repo.edit(saved.id, edited.updatedAt, { featureImageAlt: null }))!;
+    expect(cleaned).toMatchObject({ featureImage, featureImageAlt: null });
+    await repo.edit(saved.id, cleaned.updatedAt, { featureImage: null });
+    expect(await repo.findById(saved.id)).toMatchObject({
+      featureImage: null,
+      featureImageAlt: null,
+    });
+  },
+);
+
+test("feature image length limits count characters and a failed edit preserves both fields", async () => {
+  const image = {
+    featureImage: "/content/images/".padEnd(2000, "a"),
+    featureImageAlt: "船".repeat(191),
+  };
+  const saved = await repository.create({ ...draft, ...image }, "owner");
+  const before = await publicRevision(binding);
+  for (const patch of [
+    { featureImage: image.featureImage + "a" },
+    { featureImageAlt: image.featureImageAlt + "船" },
+  ]) {
+    await expect(repository.edit(saved.id, saved.updatedAt, patch)).rejects.toMatchObject({
+      cause: { message: expect.stringContaining("CHECK constraint") },
+    });
+  }
+  expect(await repository.findPublicById(saved.id)).toMatchObject(image);
+  expect(await repository.findById(saved.id)).toEqual(saved);
+  expect(await publicRevision(binding)).toBe(before);
+});
 
 test("reopens and edits a private draft, publishes to the web only, then withdraws", async () => {
   const created = await repository.create(draft);
@@ -101,6 +169,17 @@ test("round-trips a large UTF-8 post exactly and rejects an oversized replacemen
   const reopened = await repository.findById(draft.id);
   expect(reopened?.lexical === large.lexical).toBe(true);
   expect(reopened?.html === large.html).toBe(true);
+  // The URL and alt meet their character limits but together exceed the row's UTF-8 budget.
+  await expect(
+    repository.edit(draft.id, saved.updatedAt, {
+      featureImage: "/content/images/" + "岸".repeat(1500) + ".jpg",
+      featureImageAlt: "船".repeat(191),
+      authorIds: ["writer"],
+      tags: [{ name: "Port" }],
+    }),
+  ).rejects.toMatchObject({ cause: { message: expect.stringContaining("post_size_with_image") } });
+  expect(await repository.findById(draft.id)).toEqual(saved);
+  expect(await binding.prepare("SELECT * FROM tags").first()).toBeNull();
   const oversized = content("Šibenik ⛴ ".repeat(60), 1160);
   await expect(
     repository.edit(draft.id, saved.updatedAt, { ...oversized, status: "published" }),

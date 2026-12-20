@@ -17,6 +17,7 @@ import {
   respond,
 } from "../auth/http";
 import { pageFromHtml, renderLexical } from "./lexical";
+import { isUploadedImage } from "../media/path";
 import { adminTags, assignments, postTagFilter, postTags, segment } from "./tags";
 
 const postStatus = z.enum(["draft", "scheduled", "published"]);
@@ -30,6 +31,8 @@ const records = z
       status: postStatus.optional(),
       visibility: z.enum(["public", "members"]).optional(),
       show_title_and_feature_image: z.boolean().optional(),
+      feature_image: z.string().max(2000).nullish(),
+      feature_image_alt: z.string().max(191).nullish(),
       newsletter: z.null().optional(),
       email_segment: z.null().optional(),
       email_only: z.literal(false).optional(),
@@ -73,6 +76,8 @@ function serialize(
     slug: post.slug,
     status: post.status,
     visibility: post.visibility,
+    feature_image: post.featureImage,
+    feature_image_alt: post.featureImageAlt,
     created_at: post.createdAt,
     updated_at: post.updatedAt,
     published_at: post.publishedAt?.replace(/\.\d{3}Z$/, ".000Z") ?? null,
@@ -265,6 +270,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     return failure(422, "ValidationError", "Only web publication is supported.");
   }
   if (existing && input.updated_at !== existing.updatedAt) return collision();
+  if (input.feature_image && !isUploadedImage(input.feature_image, origin))
+    return failure(422, "ValidationError", "Select an image uploaded to this publication.");
   const publishedAt = publicationDate(input, existing, type);
   if (publishedAt instanceof Response) return publishedAt;
   if (type === "page") {
@@ -331,6 +338,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     html,
     visibility: input.visibility ?? existing?.visibility ?? "public",
     showTitleAndFeatureImage: type === "page" ? input.show_title_and_feature_image : undefined,
+    featureImage: input.feature_image === "" ? null : input.feature_image,
+    featureImageAlt: input.feature_image_alt === "" ? null : input.feature_image_alt,
   };
   try {
     const saved = existing

@@ -108,7 +108,8 @@ function contentFields(post: PublicPost, url: URL, reader: Reader) {
     updated_at: utc(post.updatedAt),
     published_at: utc(post.publishedAt),
     access: post.visibility === "public" || reader === "member",
-    feature_image: null,
+    feature_image: post.featureImage,
+    feature_image_alt: post.featureImageAlt,
     custom_excerpt: null,
     canonical_url: null,
     ...(post.type === "page"

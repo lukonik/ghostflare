@@ -24,7 +24,7 @@
         <button class="gh-button gh-button-share" popovertarget="share">Share</button>
         <div popover id="share"><label>Link to this post <input readonly value="{{ canonical }}" autofocus></label><a href="mailto:?body={{ canonical | url_encode }}">Email this post</a></div>
       </div>
-      {% if post.featureImage %}<img class="gh-article-image" src="{{ post.featureImage }}" alt="{{ post.title }}">{% endif %}
+      {% include 'featureImage' %}
     </header>
     <section class="gh-content gh-canvas is-body">
       {{ post.html | raw }}

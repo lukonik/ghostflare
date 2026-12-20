@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createPostRepository, publishDue, publicRevision } from "../src";
 import { content } from "./content";
-import { databaseRuntime, migrate, migrateThroughAuthors, type TestDatabase } from "./d1";
+import {
+  databaseRuntime,
+  migrate,
+  migrateAfterAuthors,
+  migrateThroughAuthors,
+  type TestDatabase,
+} from "./d1";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
@@ -19,7 +25,7 @@ const draft = {
   ...content("High tide at midnight."),
 };
 const schedule = { status: "scheduled", publishedAt: due } as const;
-const upgrade = () => migrate(db, "0011_scheduling.sql");
+const upgrade = () => migrateAfterAuthors(db);
 
 beforeEach(async () => {
   runtime = databaseRuntime();
@@ -36,31 +42,39 @@ afterEach(async () => {
 });
 
 test("a failed upgrade rolls back and retry preserves bylines, tags, pending mail and page settings", async () => {
-  const saved = await posts.create({
-    ...draft,
-    authorIds: ["writer", "owner"],
-    tags: [{ name: "Sea" }, { name: "#Port" }],
-  });
-  const live = await posts.edit(saved.id, saved.updatedAt, {
-    status: "published",
-    publisherId: "owner",
-    newsletterId: "daily",
-  });
-  const page = await pages.create({
-    ...draft,
-    id: "about",
-    slug: "about",
-    showTitleAndFeatureImage: false,
-  });
+  // Seed the 0010 schema directly. Today's repository expects feature image columns.
+  await db.batch([
+    db
+      .prepare(`INSERT INTO posts
+      (id, uuid, title, slug, author_id, lexical, html, visibility, status, created_at,
+       updated_at, published_at, published_by, type, show_title_and_feature_image)
+      VALUES ('tide','one','Tide','tide','writer',?,?,'public','published',?,?,?,'owner','post',1),
+             ('about','two','About','about','writer',?,?,'public','draft',?,?,NULL,NULL,'page',0)`)
+      .bind(draft.lexical, draft.html, due, due, due, draft.lexical, draft.html, due, due),
+    db.prepare(
+      `INSERT INTO posts_authors VALUES ('tide','writer',0), ('tide','owner',1), ('about','writer',0)`,
+    ),
+    db
+      .prepare(
+        `INSERT INTO tags VALUES ('a','Sea','sea',NULL,'public',?,?), ('b','#Port','hash-port',NULL,'internal',?,?)`,
+      )
+      .bind(due, due, due, due),
+    db.prepare("INSERT INTO posts_tags VALUES ('tide','a',0), ('tide','b',1)"),
+    db.prepare("INSERT INTO post_emails VALUES ('tide','daily','pending')"),
+  ]);
+  const snapshot = async () =>
+    (
+      await db.batch([
+        db.prepare("SELECT * FROM posts ORDER BY id"),
+        db.prepare("SELECT * FROM posts_authors ORDER BY post_id, sort_order"),
+        db.prepare("SELECT * FROM posts_tags ORDER BY post_id, sort_order"),
+        db.prepare("SELECT * FROM post_emails"),
+      ])
+    ).map(({ results }) => results);
+  const original = await snapshot();
   const before = await publicRevision(db);
   const check = async () => {
-    expect(await posts.findByUuid(saved.uuid)).toEqual(live);
-    expect(await pages.findById(page.id)).toEqual(page);
-    expect(await db.prepare("SELECT * FROM post_emails").first()).toEqual({
-      post_id: saved.id,
-      newsletter_id: "daily",
-      status: "pending",
-    });
+    expect(await snapshot()).toEqual(original);
     expect(await publicRevision(db)).toBe(before);
     expect(await db.prepare("PRAGMA foreign_key_check").first()).toBeNull();
   };
@@ -71,11 +85,32 @@ test("a failed upgrade rolls back and retry preserves bylines, tags, pending mai
   await expect(upgrade()).rejects.toThrow(/restore failed/);
   await check();
   await db.prepare("DROP TRIGGER fail_restore").run();
-  await upgrade();
+  await migrate(db, "0011_scheduling.sql");
   await check();
+  await db
+    .prepare(`CREATE TRIGGER fail_revision BEFORE UPDATE ON public_revision
+    BEGIN SELECT RAISE(ABORT, 'revision failed'); END`)
+    .run();
+  await expect(migrate(db, "0012_feature_images.sql")).rejects.toThrow(/revision failed/);
+  await check();
+  await db.prepare("DROP TRIGGER fail_revision").run();
+  await migrate(db, "0012_feature_images.sql");
+  const migrated = await publicRevision(db);
+  expect(migrated).not.toBe(before);
+  expect(await posts.findByUuid("one")).toMatchObject({
+    featureImage: null,
+    featureImageAlt: null,
+    authors: [{ id: "writer" }, { id: "owner" }],
+    tags: [{ name: "Sea" }, { name: "#Port" }],
+  });
+  expect(await pages.findById("about")).toMatchObject({
+    featureImage: null,
+    featureImageAlt: null,
+    showTitleAndFeatureImage: false,
+  });
   const added = await pages.create({ ...draft, id: "visit", slug: "visit" }, "owner");
   const changed = await publicRevision(db);
-  expect(changed).not.toBe(before);
+  expect(changed).not.toBe(migrated);
   await pages.remove(added.id, added.updatedAt);
   expect(await publicRevision(db)).not.toBe(changed);
 });
@@ -83,8 +118,10 @@ test("a failed upgrade rolls back and retry preserves bylines, tags, pending mai
 test("a tick publishes both types once at the deadline and stale writes cannot undo it", async () => {
   await upgrade();
   const saved = await posts.create(draft);
+  const image = { featureImage: "/content/images/tide.jpg", featureImageAlt: "High tide" };
   const scheduled = (await posts.edit(saved.id, saved.updatedAt, {
     ...schedule,
+    ...image,
     publisherId: "writer",
     tags: [{ name: "Sea" }],
   }))!;
@@ -126,6 +163,7 @@ test("a tick publishes both types once at the deadline and stale writes cannot u
     publishedBy: "owner",
   });
   expect(await posts.findPublicBySlug(saved.slug)).toMatchObject({
+    ...image,
     html: draft.html,
     publishedAt: due,
   });

@@ -1,8 +1,8 @@
 import start from "@tanstack/react-start/server-entry";
-import type { D1Database, R2Bucket, ScheduledController } from "@cloudflare/workers-types";
+import type { D1Database, ScheduledController } from "@cloudflare/workers-types";
 import { publishDue } from "@ghostflare/database";
 import { handleStaff } from "./auth";
-import { handleMedia } from "./media";
+import { handleMedia, type MediaEnv } from "./media";
 import { handleThemes, type ThemeEnv } from "./themes";
 import { handleMembers } from "./members";
 import { adminPosts } from "./posts/admin";
@@ -13,7 +13,7 @@ export default {
     await publishDue(env.DB, controller.scheduledTime);
   },
 
-  async fetch(request: Request, env: ThemeEnv & { MEDIA: R2Bucket }) {
+  async fetch(request: Request, env: ThemeEnv & MediaEnv) {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname.startsWith("/ghost/api/admin/") || pathname.startsWith("/ghost/signup/")) {
       if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN) {
