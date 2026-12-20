@@ -66,6 +66,28 @@ All G entries below are **open**. They identify missing evidence or design decis
 
 **Coverage beyond the default fixture** · #6, #44. Record separate fixture needs for optional auth, MySQL jobs, configurable caches, paid tiers, mail, billing and analytics with the relevant G entries. Reconcile both [theme gitlinks](inventory/README.md#what-the-counts-mean) separately from the test fixtures. Flag unavailable branches, ambiguous text matches and uncovered paths for review.
 
+The [manifest](manifest.json) indexes each case by group. The [source and test notes](inventory/worker-risks.md) explain why the default publication cannot settle these questions. Keep the following comparisons open until each fixture has evidence.
+
+| Case                     | Separate fixture                                                                                    | Result to compare                                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| [G02](#g02)              | Optional Better Auth on a supported database, returning staff device and captured verification mail | Challenge, verification, revocation and simultaneous member access                                                                    |
+| [G08](#g08)              | MySQL outbox with an interrupted relay and a controlled mail provider                               | Recovery before enqueue and after provider acceptance, including recipient and duplicate counts                                       |
+| [G06](#g06)              | Configured post cache and public response cache, two instances, cold and warm reads                 | Direct page, list and API after publish and withdrawal, including raw bodies                                                          |
+| [G06](#g06), [G09](#g09) | Two same-tier members, another tier, a guest and isolated billing events                            | Access before and after entitlement changes, including repeated events and comment actions                                            |
+| [G09](#g09)              | Isolated outbound webhook receiver with failure and removal responses                               | Exact payload, retry effects and behavior after 410                                                                                   |
+| [G10](#g10)              | Analytics stub with known visits, failure and absent configuration                                  | Counts and staff permissions in each configuration                                                                                    |
+| [G05](#g05), [X01](#x01) | Pinned Source and Casper trees, bundled Source 1.7.7, and separate theme test fixtures              | Resolve both revisions before comparing their contents. Test activation, layout and reader access independently of fixture rendering. |
+
+The optional host upgrade protocol also needs an isolated fixture. Compare the default unconfigured state with an HTTPS fake host, including replay of the same request and an unavailable host. Check `ghost/core/server/adapters/upgrade/README.md` before deciding how to handle the Unix socket variant on Workers.
+
+The [generated gap index](manifest/README.md#read-the-map) also lists groups without local test paths and counts paths with ambiguous runtime signals. These are review leads. The export comparison in [G11](#g11), the bundled Casper proposal and the optional host integration still need issue assignments.
+
+### G14
+
+**Editor presence** · open · missing rule and evidence · unassigned. At the [pin](inventory/README.md), `ghost/core/server/services/editor-presence/index.ts` uses the configured presence adapter to select memory or Redis. It holds staff activity and advisory editing leases. The public response cache in [G06](#g06) cannot own private leases. Under [ADR 0006](../docs/adr/0006-start-with-drizzle-and-d1.md), can D1 preserve concurrent acquisition, renewal, takeover and expiry across Worker instances? Decide whether to adapt the service or port its rules after measuring contention and latency.
+
+Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
+
 ## Approved differences
 
 ### X01

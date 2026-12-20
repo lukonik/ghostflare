@@ -9,6 +9,7 @@ The workspace serves a smoke page on a local Worker. A separate Ghost publicatio
 - [Worker setup and checks](docs/workspace.md) use Node.js and pnpm. Run `pnpm install --frozen-lockfile` and `pnpm test` to build and check the rendered page.
 - [Ghost reference](docs/reference.md) uses Git, Node.js and Docker. Verify the pinned release before starting the publication. The guide covers the bundled Source theme, seed post, HTTP checks and shutdown.
 - [Upstream inventory](migration/inventory/README.md) covers the pinned packages, tests and Worker risks. [Replay a publish action](migration/inventory/publish.md) in an isolated Ghost publication.
+- [Migration manifest](migration/manifest.json) records dependencies, proposed decisions and progress. [Check the map and find the next work](migration/manifest/README.md) before editing a record.
 - [Session reports](migration/sessions/) record progress, evidence and the next task. Start with the [Phase 0 handoff](migration/sessions/phase-0.md) to reproduce both environments.
 
 ## Start here

@@ -1,0 +1,2570 @@
+{
+  "pin": "a52d8d396e3f39618fc704244f0bf5e925f25dd5",
+  "inventorySha256": "6b4fc2a8518c2db75eb941fe2c1734a6537b0b4edcb66dea24427e476d3984eb",
+  "counts": {
+    "paths": 10202,
+    "modules": 69,
+    "workspace": 59,
+    "runtimeEdges": 68,
+    "developmentEdges": 128,
+    "externalDeclarations": 1134,
+    "complete": 0
+  },
+  "gitlinks": [
+    {
+      "path": "ghost/content/themes/casper",
+      "oid": "a3f491463f08d3be5315c516097831b6e9a4724d",
+      "module": "ghost"
+    },
+    {
+      "path": "ghost/content/themes/source",
+      "oid": "3755d8b7f1d62d952f880867b8088cd7a4c584f7",
+      "module": "ghost"
+    }
+  ],
+  "graph": {
+    "waves": [
+      [
+        "(root)",
+        ".github/scripts/i18n-review",
+        "ghost/test/utils/fixtures/themes/broken-theme",
+        "ghost/test/utils/fixtures/themes/casper",
+        "ghost/test/utils/fixtures/themes/locale-theme",
+        "ghost/test/utils/fixtures/themes/members-test-theme",
+        "ghost/test/utils/fixtures/themes/source",
+        "ghost/test/utils/fixtures/themes/test-theme",
+        "koenig/kg-card-factory",
+        "koenig/kg-clean-basic-html",
+        "koenig/kg-converters",
+        "koenig/kg-simplemde",
+        "koenig/kg-unsplash-selector",
+        "koenig/kg-utils",
+        "tools/configs/eslint",
+        "tools/configs/typescript",
+        "tools/configs/vite-public-app",
+        "tools/configs/vitest"
+      ],
+      [
+        "contracts/_template",
+        "contracts/app-contracts",
+        "contracts/metafield-types",
+        "framework/foundation",
+        "framework/support",
+        "koenig/kg-markdown-html-renderer",
+        "packages/_template",
+        "packages/adapters/cache-base",
+        "packages/adapters/jobs-base",
+        "packages/adapters/redirects-base",
+        "packages/adapters/route-settings-base",
+        "packages/adapters/scheduling-base",
+        "packages/adapters/sso-base",
+        "packages/adapters/storage-base",
+        "packages/adapters/upgrade-base",
+        "packages/admin-api-schema",
+        "packages/api-framework",
+        "packages/domain-events",
+        "packages/i18n",
+        "packages/image-transform",
+        "packages/limit-service",
+        "packages/mw-error-handler",
+        "packages/nql-string",
+        "packages/parse-email-address",
+        "packages/testing/test-data",
+        "tools/configs/eslint-react",
+        "tools/configs/oxlint",
+        "tools/configs/test-workers"
+      ],
+      [
+        "clients/admin-toolbar",
+        "clients/announcement-bar",
+        "clients/comments-ui",
+        "clients/shade",
+        "clients/signup-form",
+        "clients/sodo-search",
+        "koenig/kg-default-cards",
+        "koenig/kg-default-nodes",
+        "packages/app-sdk",
+        "packages/checkout",
+        "packages/metafield-csv",
+        "tools/scripts"
+      ],
+      [
+        "clients/admin-x-framework",
+        "clients/portal",
+        "e2e",
+        "koenig/kg-default-transforms",
+        "tools/gx"
+      ],
+      [
+        "clients/activitypub",
+        "koenig/kg-html-to-lexical",
+        "koenig/kg-lexical-html-renderer",
+        "koenig/koenig-lexical"
+      ],
+      ["clients/admin", "ghost"]
+    ],
+    "cycles": [],
+    "missing": [],
+    "blocked": []
+  },
+  "gaps": {
+    "register": {
+      "G01": [
+        "clients/admin",
+        "clients/admin-x-framework",
+        "framework/support",
+        "ghost",
+        "packages/api-framework",
+        "packages/nql-string"
+      ],
+      "G02": [
+        "clients/admin",
+        "clients/admin-toolbar",
+        "clients/admin-x-framework",
+        "clients/comments-ui",
+        "clients/portal",
+        "ghost",
+        "packages/adapters/sso-base",
+        "packages/api-framework"
+      ],
+      "G03": [
+        "(root)",
+        "clients/admin",
+        "clients/admin-x-framework",
+        "ghost",
+        "koenig/kg-card-factory",
+        "koenig/kg-clean-basic-html",
+        "koenig/kg-converters",
+        "koenig/kg-default-cards",
+        "koenig/kg-default-nodes",
+        "koenig/kg-default-transforms",
+        "koenig/kg-html-to-lexical",
+        "koenig/kg-lexical-html-renderer",
+        "koenig/kg-markdown-html-renderer",
+        "koenig/kg-simplemde",
+        "koenig/kg-unsplash-selector",
+        "koenig/kg-utils",
+        "koenig/koenig-lexical"
+      ],
+      "G04": [
+        "clients/admin",
+        "clients/admin-x-framework",
+        "ghost",
+        "koenig/koenig-lexical",
+        "packages/adapters/cache-base",
+        "packages/adapters/storage-base",
+        "packages/image-transform"
+      ],
+      "G05": [
+        "clients/admin",
+        "ghost",
+        "ghost/test/utils/fixtures/themes/broken-theme",
+        "ghost/test/utils/fixtures/themes/casper",
+        "ghost/test/utils/fixtures/themes/locale-theme",
+        "ghost/test/utils/fixtures/themes/members-test-theme",
+        "ghost/test/utils/fixtures/themes/source",
+        "ghost/test/utils/fixtures/themes/test-theme",
+        "packages/adapters/cache-base",
+        "packages/adapters/storage-base",
+        "packages/i18n",
+        "tools/configs/vite-public-app"
+      ],
+      "G06": [
+        "clients/admin",
+        "clients/comments-ui",
+        "clients/portal",
+        "ghost",
+        "ghost/test/utils/fixtures/themes/members-test-theme",
+        "koenig/kg-lexical-html-renderer",
+        "packages/adapters/cache-base"
+      ],
+      "G07": ["clients/admin", "framework/support", "ghost", "packages/adapters/scheduling-base"],
+      "G08": [
+        "(root)",
+        "clients/admin",
+        "framework/support",
+        "ghost",
+        "koenig/kg-default-cards",
+        "koenig/kg-default-nodes",
+        "koenig/kg-lexical-html-renderer",
+        "packages/adapters/jobs-base",
+        "packages/domain-events",
+        "packages/parse-email-address",
+        "tools/gx"
+      ],
+      "G09": [
+        "clients/admin",
+        "clients/portal",
+        "ghost",
+        "packages/checkout",
+        "packages/domain-events"
+      ],
+      "G10": [
+        "clients/admin",
+        "clients/admin-x-framework",
+        "ghost",
+        "packages/adapters/cache-base"
+      ],
+      "G11": [
+        "clients/admin",
+        "clients/admin-x-framework",
+        "ghost",
+        "packages/adapters/route-settings-base",
+        "packages/metafield-csv"
+      ],
+      "G12": [
+        "clients/admin",
+        "clients/admin-toolbar",
+        "clients/admin-x-framework",
+        "framework/foundation",
+        "ghost",
+        "ghost/test/utils/fixtures/themes/test-theme",
+        "packages/adapters/redirects-base",
+        "packages/adapters/route-settings-base",
+        "packages/api-framework",
+        "packages/mw-error-handler",
+        "tools/scripts"
+      ],
+      "G13": [
+        "(root)",
+        "clients/activitypub",
+        "clients/admin",
+        "clients/portal",
+        "contracts/app-contracts",
+        "e2e",
+        "framework/foundation",
+        "ghost",
+        "ghost/test/utils/fixtures/themes/casper",
+        "ghost/test/utils/fixtures/themes/source",
+        "koenig/kg-unsplash-selector",
+        "packages/adapters/cache-base",
+        "packages/adapters/jobs-base",
+        "packages/adapters/sso-base",
+        "packages/adapters/upgrade-base",
+        "packages/app-sdk",
+        "packages/checkout",
+        "packages/limit-service",
+        "packages/testing/test-data"
+      ],
+      "G14": [
+        "clients/admin",
+        "clients/admin-x-framework",
+        "ghost",
+        "packages/adapters/cache-base"
+      ],
+      "X01": [
+        "ghost",
+        "ghost/test/utils/fixtures/themes/casper",
+        "ghost/test/utils/fixtures/themes/locale-theme",
+        "ghost/test/utils/fixtures/themes/members-test-theme",
+        "ghost/test/utils/fixtures/themes/source",
+        "ghost/test/utils/fixtures/themes/test-theme"
+      ]
+    },
+    "pending": [
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/lib/image/image-decoders.ts",
+        "operation": "restrictImageDecoders"
+      },
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/services/posts-public/index.ts",
+        "operation": "Process-local site.changed invalidation"
+      },
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/services/jobs-service/index.ts",
+        "operation": "Durable job handoff"
+      },
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/data/exporter/site-exporter.ts",
+        "operation": "SiteExporter.createArchive"
+      },
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/adapters/upgrade/HttpUpgradeAdapter.ts",
+        "operation": "Configured host upgrades"
+      },
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/services/editor-presence/index.ts",
+        "operation": "Private staff presence and advisory editing leases"
+      },
+      {
+        "id": "koenig/kg-html-to-lexical"
+      }
+    ],
+    "unassigned": [
+      ".github/scripts/i18n-review",
+      "clients/activitypub",
+      "clients/sodo-search",
+      "contracts/_template",
+      "contracts/app-contracts",
+      "packages/_template",
+      "packages/adapters/redirects-base",
+      "packages/adapters/sso-base",
+      "packages/adapters/upgrade-base",
+      "packages/app-sdk",
+      "packages/limit-service",
+      "packages/metafield-csv",
+      "tools/configs/eslint",
+      "tools/configs/eslint-react",
+      "tools/configs/oxlint",
+      "tools/configs/typescript",
+      "tools/configs/vite-public-app"
+    ],
+    "unassignedOperations": [
+      {
+        "id": "ghost",
+        "path": "ghost/content/themes/casper",
+        "operation": "Bundled Casper gitlink"
+      },
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/data/exporter/site-exporter.ts",
+        "operation": "SiteExporter.createArchive"
+      },
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/adapters/upgrade/HttpUpgradeAdapter.ts",
+        "operation": "Configured host upgrades"
+      },
+      {
+        "id": "ghost",
+        "path": "ghost/core/server/services/editor-presence/index.ts",
+        "operation": "Private staff presence and advisory editing leases"
+      }
+    ],
+    "noTestPaths": [
+      "(root)",
+      "ghost/test/utils/fixtures/themes/broken-theme",
+      "ghost/test/utils/fixtures/themes/casper",
+      "ghost/test/utils/fixtures/themes/locale-theme",
+      "ghost/test/utils/fixtures/themes/members-test-theme",
+      "ghost/test/utils/fixtures/themes/source",
+      "ghost/test/utils/fixtures/themes/test-theme",
+      "koenig/kg-simplemde",
+      "tools/configs/eslint",
+      "tools/configs/eslint-react",
+      "tools/configs/oxlint",
+      "tools/configs/test-workers",
+      "tools/configs/typescript",
+      "tools/configs/vite-public-app",
+      "tools/configs/vitest"
+    ],
+    "signalPaths": {
+      "(root)": 4,
+      ".github/scripts/i18n-review": 3,
+      "clients/activitypub": 39,
+      "clients/admin-toolbar": 1,
+      "clients/admin-x-framework": 29,
+      "clients/admin": 117,
+      "clients/announcement-bar": 2,
+      "clients/comments-ui": 4,
+      "clients/portal": 8,
+      "clients/shade": 11,
+      "clients/signup-form": 6,
+      "clients/sodo-search": 3,
+      "contracts/app-contracts": 8,
+      "contracts/metafield-types": 1,
+      "framework/foundation": 1,
+      "framework/support": 4,
+      "ghost": 818,
+      "koenig/kg-default-nodes": 4,
+      "koenig/kg-lexical-html-renderer": 1,
+      "koenig/kg-simplemde": 2,
+      "koenig/kg-unsplash-selector": 3,
+      "koenig/koenig-lexical": 20,
+      "packages/adapters/storage-base": 1,
+      "packages/admin-api-schema": 1,
+      "packages/api-framework": 6,
+      "packages/app-sdk": 15,
+      "packages/domain-events": 2,
+      "packages/i18n": 4,
+      "packages/image-transform": 1,
+      "packages/limit-service": 3,
+      "packages/mw-error-handler": 2,
+      "tools/configs/eslint-react": 1,
+      "tools/configs/eslint": 1,
+      "tools/configs/oxlint": 7,
+      "tools/configs/test-workers": 1,
+      "tools/configs/vite-public-app": 1,
+      "tools/configs/vitest": 1,
+      "tools/gx": 28,
+      "tools/scripts": 51
+    }
+  },
+  "modules": [
+    {
+      "id": "(root)",
+      "source": "package.json",
+      "paths": 312,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 15
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Independent pnpm workspace, Vite build and single Worker installation. Check startup, Admin assets and bundled theme availability.",
+        "gaps": ["G03", "G08", "G13"],
+        "issues": [11, 24, 30, 34, 43],
+        "operations": [
+          {
+            "path": "patches/lexical@0.13.1.patch",
+            "operation": "Selection after a click that leaves the caret in place",
+            "classification": "reuse",
+            "target": "Pinned Lexical fix in the browser editor. Check card selection after pointer release and cancellation."
+          },
+          {
+            "path": "patches/juice@11.1.1.patch",
+            "operation": "Inlining malformed CSS",
+            "classification": "reuse",
+            "target": "Pinned email inliner fix. Compare previews with empty and incomplete declarations."
+          },
+          {
+            "path": "patches/aria-hidden@1.2.6.patch",
+            "operation": "Radix modal visibility and focus",
+            "classification": "replace",
+            "target": "Admin dialogs on UI SDK primitives. Check focus, scroll lock and background visibility on open and close."
+          }
+        ],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": ".github/scripts/i18n-review",
+      "source": ".github/scripts/i18n-review/package.json",
+      "paths": 12,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 2,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 3
+        }
+      },
+      "work": {
+        "classification": "retire",
+        "rationale": "This CI bot reviews translation pull requests. It supplies no publication translations or runtime behavior.",
+        "gaps": [],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/activitypub",
+      "source": "clients/activitypub/package.json",
+      "paths": 180,
+      "tests": 26,
+      "dependencies": {
+        "runtime": ["clients/admin-x-framework", "clients/shade"],
+        "development": ["tools/configs/eslint-react"],
+        "external": {
+          "dependencies": 13,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 12
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Admin social feed and reader with TanStack routing. Check replies, preferences and missing accounts against an isolated service.",
+        "gaps": ["G13"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/admin",
+      "source": "clients/admin/package.json",
+      "paths": 2058,
+      "tests": 611,
+      "dependencies": {
+        "runtime": [
+          "clients/activitypub",
+          "clients/admin-x-framework",
+          "clients/shade",
+          "contracts/app-contracts",
+          "contracts/metafield-types",
+          "koenig/kg-clean-basic-html",
+          "koenig/kg-converters",
+          "koenig/kg-unsplash-selector",
+          "koenig/koenig-lexical",
+          "packages/checkout",
+          "packages/i18n",
+          "packages/nql-string"
+        ],
+        "development": [
+          "packages/app-sdk",
+          "packages/testing/test-data",
+          "tools/configs/eslint",
+          "tools/configs/eslint-react",
+          "tools/configs/test-workers"
+        ],
+        "external": {
+          "dependencies": 51,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 28
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Ghost React screens in TanStack Start with Query, Form, Table and Zod. Compare workflow controls, shortcuts, validation and role restrictions.",
+        "gaps": [
+          "G01",
+          "G02",
+          "G03",
+          "G04",
+          "G05",
+          "G06",
+          "G07",
+          "G08",
+          "G09",
+          "G10",
+          "G11",
+          "G12",
+          "G13",
+          "G14"
+        ],
+        "issues": [
+          9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34, 35,
+          36, 37, 38, 40, 42
+        ],
+        "operations": [
+          {
+            "path": "clients/admin/src/routes.tsx",
+            "operation": "Route matching and redirects",
+            "classification": "replace",
+            "target": "TanStack Router with the same deep links, role redirects and missing screens."
+          },
+          {
+            "path": "clients/admin/src/auth/setup.tsx",
+            "operation": "Owner setup and sign-in",
+            "classification": "adapt",
+            "target": "React setup form calling the shared Admin API. Check first login and rejected credentials."
+          },
+          {
+            "path": "clients/admin/src/editor/session/use-editor-session.ts",
+            "operation": "useEditorSession autosave and recovery",
+            "classification": "adapt",
+            "target": "Browser Koenig session with Query against the Admin API. Check pending writes on tab hide and reopen."
+          },
+          {
+            "path": "clients/admin/src/editor/session/publish-dispatch.ts",
+            "operation": "createPublishDispatcher",
+            "classification": "reuse",
+            "target": "Editor command dispatch for publish, schedule and revert. Check the resulting Admin requests."
+          },
+          {
+            "path": "clients/admin/src/editor/publish/use-publish-flow.ts",
+            "operation": "Publish confirmation",
+            "classification": "adapt",
+            "target": "React confirmation flow. Flush dirty drafts first and check web-only publication sends no newsletter."
+          }
+        ],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/admin-toolbar",
+      "source": "clients/admin-toolbar/package.json",
+      "paths": 20,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint-react", "tools/configs/vite-public-app"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Public staff toolbar script. Check editor links, absence below editor role and rejection of replies from other windows.",
+        "gaps": ["G02", "G12"],
+        "issues": [9, 18, 30],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/admin-x-framework",
+      "source": "clients/admin-x-framework/package.json",
+      "paths": 200,
+      "tests": 75,
+      "dependencies": {
+        "runtime": [
+          "clients/shade",
+          "contracts/app-contracts",
+          "contracts/metafield-types",
+          "packages/adapters/upgrade-base",
+          "packages/checkout",
+          "packages/limit-service",
+          "packages/metafield-csv",
+          "packages/nql-string"
+        ],
+        "development": ["tools/configs/eslint-react"],
+        "external": {
+          "dependencies": 9,
+          "optionalDependencies": 0,
+          "peerDependencies": 2,
+          "devDependencies": 18
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Shared Admin API hooks and providers wired to TanStack Start. Compare query invalidation, upload errors, session loss and route changes.",
+        "gaps": ["G01", "G02", "G03", "G04", "G10", "G11", "G12", "G14"],
+        "issues": [9, 11, 12, 14, 26, 30, 37, 38, 41],
+        "operations": [
+          {
+            "path": "clients/admin-x-framework/src/api/posts.ts",
+            "operation": "Create and edit posts",
+            "classification": "reuse",
+            "target": "Admin Query hooks. Verify POST for new drafts and PUT with the latest updated_at for existing posts."
+          },
+          {
+            "path": "clients/admin-x-framework/src/providers/router-provider.tsx",
+            "operation": "Router integration",
+            "classification": "replace",
+            "target": "TanStack navigation with equivalent back, forward and deep-link behavior."
+          }
+        ],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/announcement-bar",
+      "source": "clients/announcement-bar/package.json",
+      "paths": 20,
+      "tests": 4,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint-react", "tools/configs/vite-public-app"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Announcement script. Compare published banners, absent settings, dismissal and local preview without a fetch.",
+        "gaps": [],
+        "issues": [19],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/comments-ui",
+      "source": "clients/comments-ui/package.json",
+      "paths": 129,
+      "tests": 36,
+      "dependencies": {
+        "runtime": [],
+        "development": [
+          "packages/i18n",
+          "tools/configs/eslint-react",
+          "tools/configs/typescript",
+          "tools/configs/vite-public-app"
+        ],
+        "external": {
+          "dependencies": 16,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 22
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Embedded comments client. Check replies, votes, edits and staff moderation before and after access changes.",
+        "gaps": ["G02", "G06"],
+        "issues": [36],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/portal",
+      "source": "clients/portal/package.json",
+      "paths": 250,
+      "tests": 72,
+      "dependencies": {
+        "runtime": [],
+        "development": [
+          "contracts/metafield-types",
+          "packages/checkout",
+          "packages/i18n",
+          "tools/configs/eslint-react",
+          "tools/configs/vite-public-app"
+        ],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 19
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Portal membership script. Compare sign-in, profile updates, newsletter choices, tier changes and billing redirects.",
+        "gaps": ["G02", "G06", "G09", "G13"],
+        "issues": [10, 16, 31, 32, 33],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/shade",
+      "source": "clients/shade/package.json",
+      "paths": 375,
+      "tests": 56,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint-react"],
+        "external": {
+          "dependencies": 41,
+          "optionalDependencies": 0,
+          "peerDependencies": 5,
+          "devDependencies": 26
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Admin controls on shadcn/ui and UI SDK with Tailwind and Lucide. Compare visual states, keyboard navigation and focus.",
+        "gaps": [],
+        "issues": [30],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/signup-form",
+      "source": "clients/signup-form/package.json",
+      "paths": 43,
+      "tests": 5,
+      "dependencies": {
+        "runtime": [],
+        "development": [
+          "packages/i18n",
+          "tools/configs/eslint-react",
+          "tools/configs/typescript",
+          "tools/configs/vite-public-app"
+        ],
+        "external": {
+          "dependencies": 2,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 14
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Embedded signup script. Check invalid addresses, submitted labels and referral paths.",
+        "gaps": [],
+        "issues": [31],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "clients/sodo-search",
+      "source": "clients/sodo-search/package.json",
+      "paths": 25,
+      "tests": 6,
+      "dependencies": {
+        "runtime": [],
+        "development": [
+          "packages/i18n",
+          "tools/configs/eslint-react",
+          "tools/configs/vite-public-app"
+        ],
+        "external": {
+          "dependencies": 2,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 15
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Public search script. Compare author, tag and post results, pagination, keyboard selection and focus return.",
+        "gaps": [],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "contracts/_template",
+      "source": "contracts/_template/package.json",
+      "paths": 8,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "retire",
+        "rationale": "Generator example with placeholder names and example validation only. No installed contract consumes it.",
+        "gaps": [],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "contracts/app-contracts",
+      "source": "contracts/app-contracts/package.json",
+      "paths": 83,
+      "tests": 34,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 2,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Shared app manifests, scopes and bridge schemas. Check denied routes and invalid messages through the API and Admin.",
+        "gaps": ["G13"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "contracts/metafield-types",
+      "source": "contracts/metafield-types/package.json",
+      "paths": 28,
+      "tests": 7,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 2,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Member custom field validation using the bundled phone metadata entry. Compare accepted values and errors in Admin, Portal and the API.",
+        "gaps": [],
+        "issues": [31, 33],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "e2e",
+      "source": "e2e/package.json",
+      "paths": 327,
+      "tests": 295,
+      "dependencies": {
+        "runtime": [],
+        "development": [
+          "contracts/metafield-types",
+          "packages/adapters/upgrade-base",
+          "packages/app-sdk",
+          "packages/checkout",
+          "packages/testing/test-data",
+          "tools/configs/test-workers"
+        ],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 20
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Shared Playwright journeys with isolated fixtures and per-publication URLs and credentials. Check that a deliberate mismatch fails.",
+        "gaps": ["G13"],
+        "issues": [7],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "framework/foundation",
+      "source": "framework/foundation/package.json",
+      "paths": 19,
+      "tests": 4,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 3,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Explicit Worker bindings, logging and metrics in place of dynamic adapter loading. Check missing configuration and repeated requests.",
+        "gaps": ["G12", "G13"],
+        "issues": [43],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "framework/support",
+      "source": "framework/support/package.json",
+      "paths": 59,
+      "tests": 22,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 5,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Retain shared value conversions, errors and time helpers with Worker and D1 interfaces. Check ID, date and JSON round trips.",
+        "gaps": ["G01", "G07", "G08"],
+        "issues": [8, 23],
+        "operations": [
+          {
+            "path": "framework/support/src/async/fire-and-forget.ts",
+            "operation": "Unawaited work",
+            "classification": "replace",
+            "target": "Persist schedule changes and enqueue durable jobs. Test cancellation before the next Cron tick."
+          }
+        ],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "ghost",
+      "source": "ghost/package.json",
+      "paths": 3971,
+      "tests": 1359,
+      "dependencies": {
+        "runtime": [
+          "contracts/app-contracts",
+          "contracts/metafield-types",
+          "framework/foundation",
+          "framework/support",
+          "koenig/kg-card-factory",
+          "koenig/kg-converters",
+          "koenig/kg-default-cards",
+          "koenig/kg-default-nodes",
+          "koenig/kg-html-to-lexical",
+          "koenig/kg-lexical-html-renderer",
+          "koenig/kg-markdown-html-renderer",
+          "packages/adapters/cache-base",
+          "packages/adapters/jobs-base",
+          "packages/adapters/redirects-base",
+          "packages/adapters/route-settings-base",
+          "packages/adapters/scheduling-base",
+          "packages/adapters/sso-base",
+          "packages/adapters/storage-base",
+          "packages/adapters/upgrade-base",
+          "packages/admin-api-schema",
+          "packages/api-framework",
+          "packages/checkout",
+          "packages/domain-events",
+          "packages/i18n",
+          "packages/image-transform",
+          "packages/limit-service",
+          "packages/metafield-csv",
+          "packages/mw-error-handler",
+          "packages/nql-string",
+          "packages/parse-email-address"
+        ],
+        "development": ["tools/configs/eslint", "tools/configs/test-workers"],
+        "external": {
+          "dependencies": 130,
+          "optionalDependencies": 1,
+          "peerDependencies": 0,
+          "devDependencies": 48
+        }
+      },
+      "work": {
+        "classification": "port",
+        "target": "Publication rules in one Worker serving Admin, both APIs, membership, media and the site. Compare HTTP contracts, durable effects and reader access.",
+        "gaps": [
+          "G01",
+          "G02",
+          "G03",
+          "G04",
+          "G05",
+          "G06",
+          "G07",
+          "G08",
+          "G09",
+          "G10",
+          "G11",
+          "G12",
+          "G13",
+          "G14",
+          "X01"
+        ],
+        "issues": [
+          7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+          31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43
+        ],
+        "operations": [
+          {
+            "path": "ghost/core/server/ghost-server.ts",
+            "operation": "HTTP listener and process lifecycle",
+            "classification": "replace",
+            "target": "Worker entry points. Verify cold and repeated requests use independent state."
+          },
+          {
+            "path": "ghost/core/boot.js",
+            "operation": "Route precedence",
+            "classification": "port",
+            "target": "Resolve Admin, APIs, membership and media before theme fallback. Check API and media 404 responses."
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/session.ts",
+            "operation": "Staff sign-in decisions",
+            "classification": "port",
+            "target": "Admin session routes. Preserve missing credential errors, first login and locked-account behavior."
+          },
+          {
+            "path": "ghost/core/server/auth/session/middleware.ts",
+            "operation": "createSession, authenticate, verifyAuthCode and logout",
+            "classification": "port",
+            "target": "Staff verification gate. Compare challenge codes, pending access, cookies, response bodies and logout."
+          },
+          {
+            "path": "ghost/core/server/auth/session/session-service.ts",
+            "operation": "Verification and rotation",
+            "classification": "port",
+            "target": "Bind verification to user and origin. Reject replay and allow only one concurrent confirmation."
+          },
+          {
+            "path": "ghost/core/server/models/user.js",
+            "operation": "Credential lookup and password verification in User.check",
+            "classification": "replace",
+            "target": "Staff Better Auth credentials with equivalent invalid-login responses."
+          },
+          {
+            "path": "ghost/core/server/auth/session/session-store.ts",
+            "operation": "Legacy session storage",
+            "classification": "replace",
+            "target": "Staff Better Auth sessions. Check revocation and isolation from a same-email member."
+          },
+          {
+            "path": "ghost/core/server/web/members/app.js",
+            "operation": "Member session backend",
+            "classification": "replace",
+            "target": "Separate member Better Auth instance behind magic links, identity tokens and logout. Verify the staff cookie survives."
+          },
+          {
+            "path": "ghost/core/server/auth/authenticate.ts",
+            "operation": "Resolve API identities",
+            "classification": "port",
+            "target": "Compatibility middleware for keys, tokens and sessions. Compare staff and integration permissions on the same write."
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "permissible, publication time and publishedForPublic",
+            "classification": "port",
+            "target": "Editorial and public read policies. Reject contributor publication, assign the publication time and hide drafts."
+          },
+          {
+            "path": "ghost/core/server/data/db/configure-knex.ts",
+            "operation": "Database setup",
+            "classification": "replace",
+            "target": "Drizzle with one D1 binding per publication. Round-trip large posts and compare filtered pages."
+          },
+          {
+            "path": "ghost/core/server/services/posts/posts-service.js",
+            "operation": "editPost persistence",
+            "classification": "replace",
+            "target": "D1 repository with conditional edits and atomic post and email writes. Check 409 UPDATE_COLLISION and rollback after a failed email insert."
+          },
+          {
+            "path": "ghost/core/server/lib/lexical.js",
+            "operation": "createLexicalHtmlRenderer and buildRenderOptions",
+            "classification": "adapt",
+            "target": "Inject a Worker DOM and media capabilities. Compare saved Lexical, rendered cards and validation errors."
+          },
+          {
+            "path": "ghost/core/server/web/api/middleware/upload.js",
+            "operation": "Multipart staging",
+            "classification": "replace",
+            "target": "Worker upload handling before R2 writes. Preserve size, file type and SVG sanitization checks."
+          },
+          {
+            "path": "ghost/core/server/adapters/storage/LocalStorageBase.ts",
+            "operation": "Durable file reads and writes",
+            "classification": "replace",
+            "target": "R2 objects at compatible URLs. Verify duplicate filenames and original bytes on a fresh request."
+          },
+          {
+            "path": "ghost/core/server/lib/image/image-decoders.ts",
+            "operation": "restrictImageDecoders",
+            "classification": null,
+            "target": "Image format restrictions before Cloudflare Images transformations.",
+            "decisionNeeded": "Can the configured decoder allowlist be enforced by Images or must the Worker inspect input bytes separately?",
+            "gaps": ["G04"],
+            "issues": [12, 25, 26]
+          },
+          {
+            "path": "ghost/core/frontend/services/theme-engine/engine.js",
+            "operation": "Runtime Handlebars compilation",
+            "classification": "replace",
+            "target": "LiquidJS rendering. Compare template selection, partial overrides and metadata."
+          },
+          {
+            "path": "ghost/core/server/services/themes/loader.js",
+            "operation": "Discover themes on disk",
+            "classification": "replace",
+            "target": "Load a single version of R2 templates, partials and assets. Check activation without redeployment and rollback after a rejected upload."
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Bundled Source gitlink",
+            "classification": "port",
+            "target": "Default Liquid Source in R2. Compare bundled Source 1.7.7 for anonymous readers and members at desktop and mobile sizes.",
+            "gaps": ["G05", "G13", "X01"],
+            "issues": [13, 14, 27, 28, 29]
+          },
+          {
+            "path": "ghost/content/themes/casper",
+            "operation": "Bundled Casper gitlink",
+            "classification": "port",
+            "target": "Liquid Casper in R2. Verify the pinned bundle separately from the test fixture, including listing, download and activation.",
+            "gaps": ["G05", "G13", "X01"],
+            "issues": []
+          },
+          {
+            "path": "ghost/core/frontend/helpers/content.js",
+            "operation": "content and restrictedCta",
+            "classification": "adapt",
+            "target": "Liquid arguments, safe HTML and partial lookup. Preserve CTA precedence and tag-safe truncation."
+          },
+          {
+            "path": "ghost/core/frontend/helpers/tpl/content-cta.hbs",
+            "operation": "Default restricted content prompt",
+            "classification": "port",
+            "target": "Liquid partial with the permitted excerpt and viewer-specific sign-in or upgrade link."
+          },
+          {
+            "path": "ghost/core/frontend/services/data/entry-lookup.js",
+            "operation": "entryLookup",
+            "classification": "adapt",
+            "target": "Pass permalink parameters, member and gift context to the internal read. Compare gift URLs with key-only API reads."
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "checkPostAccess and segment checks",
+            "classification": "reuse",
+            "target": "Shared tier policy for public reads, comments and email audiences. Verify access after a tier change."
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "forPost",
+            "classification": "adapt",
+            "target": "Gate HTML and derived text before serialization or rendering. Inspect raw output for hidden text when the access field is omitted."
+          },
+          {
+            "path": "ghost/core/server/services/posts-public/index.ts",
+            "operation": "Process-local site.changed invalidation",
+            "classification": null,
+            "target": "Cross-instance invalidation for anonymous Cache API responses.",
+            "decisionNeeded": "Which invalidation strategy makes withdrawal and tier or theme changes visible on warm pages and API reads across instances?",
+            "gaps": ["G06"],
+            "issues": [14, 15, 16]
+          },
+          {
+            "path": "ghost/core/server/adapters/scheduling/scheduling-default.ts",
+            "operation": "Scheduled callbacks",
+            "classification": "replace",
+            "target": "Cron Triggers with conditional D1 transitions. Check early, late, overlapping and cancelled publications."
+          },
+          {
+            "path": "ghost/core/server/services/jobs-service/index.ts",
+            "operation": "Durable job handoff",
+            "classification": null,
+            "target": "D1 job records and Queues with stable job IDs.",
+            "decisionNeeded": "Can the MySQL outbox relay be adapted to D1 or must dispatch be replaced to survive failed enqueue and uncertain delivery?",
+            "gaps": ["G08"],
+            "issues": [35]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Email template loading and compilation",
+            "classification": "adapt",
+            "target": "Bundle precompiled email templates separately from uploaded themes. Compare previews and segmented messages."
+          },
+          {
+            "path": "ghost/core/server/services/stripe/webhook-controller.ts",
+            "operation": "Billing notifications",
+            "classification": "adapt",
+            "target": "Pass raw request bytes to verification. Check rejected signatures and repeated events against isolated billing fixtures."
+          },
+          {
+            "path": "ghost/core/server/services/webhooks/webhook-trigger.js",
+            "operation": "Outbound delivery",
+            "classification": "adapt",
+            "target": "Worker HTTP delivery with destination checks. Compare signed payloads, retries and hook removal after HTTP 410."
+          },
+          {
+            "path": "ghost/core/server/services/stats/posts-stats-service.js",
+            "operation": "Publication reports",
+            "classification": "adapt",
+            "target": "D1 counts and an optional analytics client. Compare role restrictions and working, absent and failing providers."
+          },
+          {
+            "path": "ghost/core/server/data/exporter/site-exporter.ts",
+            "operation": "SiteExporter.createArchive",
+            "classification": null,
+            "target": "Synchronous ZIP downloads with selected components and nested theme archives.",
+            "decisionNeeded": "Which exports can stream directly and which need Workflows for preparation while preserving download and retry behavior?",
+            "gaps": ["G11"],
+            "issues": []
+          },
+          {
+            "path": "ghost/core/server/adapters/upgrade/HttpUpgradeAdapter.ts",
+            "operation": "Configured host upgrades",
+            "classification": null,
+            "target": "Optional upgrade requests and status checks alongside the default unconfigured response.",
+            "decisionNeeded": "Can the HTTPS host protocol preserve replay and failure behavior for a Worker installation that has no local supervisor socket?",
+            "gaps": ["G13"],
+            "issues": []
+          },
+          {
+            "path": "ghost/core/server/services/editor-presence/index.ts",
+            "operation": "Private staff presence and advisory editing leases",
+            "classification": null,
+            "target": "Publication-specific state for staff tabs across Worker instances. Check acquisition, takeover, expiry and staff isolation.",
+            "decisionNeeded": "Can the existing presence service use an adapted D1 store or must its lease rules be ported to conditional writes?",
+            "gaps": ["G14"],
+            "issues": []
+          }
+        ],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "ghost/test/utils/fixtures/themes/broken-theme",
+      "source": "ghost/test/utils/fixtures/themes/broken-theme/package.json",
+      "paths": 1,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Incomplete theme package for rejection tests. Verify the active site survives a failed upload.",
+        "gaps": ["G05"],
+        "issues": [13],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "ghost/test/utils/fixtures/themes/casper",
+      "source": "ghost/test/utils/fixtures/themes/casper/package.json",
+      "paths": 31,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 16
+        }
+      },
+      "work": {
+        "classification": "port",
+        "target": "Paired Liquid fixture for Casper 5.7.0 templates and assets, separate from the bundled Casper gitlink.",
+        "gaps": ["G05", "G13", "X01"],
+        "issues": [13, 28],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "ghost/test/utils/fixtures/themes/locale-theme",
+      "source": "ghost/test/utils/fixtures/themes/locale-theme/package.json",
+      "paths": 6,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "port",
+        "target": "Liquid translation fixture for interpolation, missing keys and locale fallback.",
+        "gaps": ["G05", "X01"],
+        "issues": [28, 29],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "ghost/test/utils/fixtures/themes/members-test-theme",
+      "source": "ghost/test/utils/fixtures/themes/members-test-theme/package.json",
+      "paths": 4,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "port",
+        "target": "Liquid member fixture. Compare exposed member fields, gated HTML and anonymous identity on gift reads.",
+        "gaps": ["G05", "G06", "X01"],
+        "issues": [16, 28, 32],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "ghost/test/utils/fixtures/themes/source",
+      "source": "ghost/test/utils/fixtures/themes/source/package.json",
+      "paths": 45,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 15
+        }
+      },
+      "work": {
+        "classification": "port",
+        "target": "Liquid counterpart to the Source 1.0.2 test fixture. Compare its settings separately from bundled Source 1.7.7.",
+        "gaps": ["G05", "G13", "X01"],
+        "issues": [13, 28, 29],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "ghost/test/utils/fixtures/themes/test-theme",
+      "source": "ghost/test/utils/fixtures/themes/test-theme/package.json",
+      "paths": 18,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 12
+        }
+      },
+      "work": {
+        "classification": "port",
+        "target": "Liquid fixtures for page flags, post lists, custom routes and podcast RSS.",
+        "gaps": ["G05", "G12", "X01"],
+        "issues": [20, 27, 28],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-card-factory",
+      "source": "koenig/kg-card-factory/package.json",
+      "paths": 12,
+      "tests": 2,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Mobiledoc card factory with supplied DOM. Check comment wrappers and empty output.",
+        "gaps": ["G03"],
+        "issues": [24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-clean-basic-html",
+      "source": "koenig/kg-clean-basic-html/package.json",
+      "paths": 12,
+      "tests": 2,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 10
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Card HTML cleanup with a supplied document factory. Check disallowed tags and whitespace normalization.",
+        "gaps": ["G03"],
+        "issues": [24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-converters",
+      "source": "koenig/kg-converters/package.json",
+      "paths": 16,
+      "tests": 4,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Mobiledoc and Lexical conversions for existing editor and API paths. Compare empty documents and card payloads.",
+        "gaps": ["G03"],
+        "issues": [11, 24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-default-cards",
+      "source": "koenig/kg-default-cards/package.json",
+      "paths": 65,
+      "tests": 22,
+      "dependencies": {
+        "runtime": ["koenig/kg-markdown-html-renderer", "koenig/kg-utils"],
+        "development": [],
+        "external": {
+          "dependencies": 5,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 11
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Mobiledoc renderers with precompiled card templates. Check web and email markup and media URLs.",
+        "gaps": ["G03", "G08"],
+        "issues": [24, 34],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-default-nodes",
+      "source": "koenig/kg-default-nodes/package.json",
+      "paths": 197,
+      "tests": 77,
+      "dependencies": {
+        "runtime": ["koenig/kg-clean-basic-html", "koenig/kg-markdown-html-renderer"],
+        "development": [],
+        "external": {
+          "dependencies": 10,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 16
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Lexical nodes with Worker DOM dependencies for export. Compare serialized properties, editable cards and web and email markup.",
+        "gaps": ["G03", "G08"],
+        "issues": [11, 24, 25, 26, 34],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-default-transforms",
+      "source": "koenig/kg-default-transforms/package.json",
+      "paths": 22,
+      "tests": 6,
+      "dependencies": {
+        "runtime": ["koenig/kg-default-nodes"],
+        "development": [],
+        "external": {
+          "dependencies": 4,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Shared Lexical transforms. Check nested paragraphs, adjacent lists and alignment after save and reopen.",
+        "gaps": ["G03"],
+        "issues": [11, 24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-html-to-lexical",
+      "source": "koenig/kg-html-to-lexical/package.json",
+      "paths": 13,
+      "tests": 2,
+      "dependencies": {
+        "runtime": ["koenig/kg-default-nodes", "koenig/kg-default-transforms"],
+        "development": [],
+        "external": {
+          "dependencies": 8,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": null,
+        "target": "HTML input conversion to editable Lexical state on the Worker.",
+        "decisionNeeded": "Does replacing jsdom with a DOM adapter preserve nested HTML and card imports, or must the conversion logic be ported?",
+        "gaps": ["G03"],
+        "issues": [11, 24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-lexical-html-renderer",
+      "source": "koenig/kg-lexical-html-renderer/package.json",
+      "paths": 31,
+      "tests": 9,
+      "dependencies": {
+        "runtime": ["koenig/kg-default-nodes", "koenig/kg-default-transforms", "koenig/kg-utils"],
+        "development": [],
+        "external": {
+          "dependencies": 7,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "LexicalHTMLRenderer with its existing dom option. Check image and paywall output for web and email without loading jsdom.",
+        "gaps": ["G03", "G06", "G08"],
+        "issues": [11, 16, 24, 34],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-markdown-html-renderer",
+      "source": "koenig/kg-markdown-html-renderer/package.json",
+      "paths": 13,
+      "tests": 2,
+      "dependencies": {
+        "runtime": ["koenig/kg-utils"],
+        "development": [],
+        "external": {
+          "dependencies": 8,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 10
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Markdown card rendering with versioned heading IDs, footnotes and image loading behavior.",
+        "gaps": ["G03"],
+        "issues": [24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-simplemde",
+      "source": "koenig/kg-simplemde/package.json",
+      "paths": 16,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 2,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Browser Markdown editor inside Koenig. Verify edits and keyboard shortcuts after reopening a card.",
+        "gaps": ["G03"],
+        "issues": [24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-unsplash-selector",
+      "source": "koenig/kg-unsplash-selector/package.json",
+      "paths": 44,
+      "tests": 4,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 2,
+          "devDependencies": 25
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "React image picker. Check search results, attribution and selected images with a stub provider.",
+        "gaps": ["G03", "G13"],
+        "issues": [24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/kg-utils",
+      "source": "koenig/kg-utils/package.json",
+      "paths": 12,
+      "tests": 2,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Version-aware slug generation. Compare heading anchors for older and current Markdown cards.",
+        "gaps": ["G03"],
+        "issues": [24],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "koenig/koenig-lexical",
+      "source": "koenig/koenig-lexical/package.json",
+      "paths": 607,
+      "tests": 91,
+      "dependencies": {
+        "runtime": [],
+        "development": [
+          "koenig/kg-clean-basic-html",
+          "koenig/kg-default-nodes",
+          "koenig/kg-default-transforms",
+          "koenig/kg-markdown-html-renderer",
+          "koenig/kg-simplemde",
+          "koenig/kg-unsplash-selector"
+        ],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 84
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
+        "gaps": ["G03", "G04"],
+        "issues": [11, 12, 24, 26],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/_template",
+      "source": "packages/_template/package.json",
+      "paths": 8,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "retire",
+        "rationale": "Placeholder package and greeting test exist only to scaffold upstream packages. No publication imports them.",
+        "gaps": [],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/adapters/cache-base",
+      "source": "packages/adapters/cache-base/package.json",
+      "paths": 9,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Separate internal stores from the Cache API for shareable public responses. Check settings, image sizes, theme validation and stats against their sources after changes. Keep staff presence private.",
+        "gaps": ["G04", "G05", "G06", "G10", "G13", "G14"],
+        "issues": [13, 14, 15, 16, 19, 25, 32, 37],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/adapters/jobs-base",
+      "source": "packages/adapters/jobs-base/package.json",
+      "paths": 10,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Job envelopes and settlement contracts on Queues. Check interrupted attempts, duplicate IDs and concurrency limits.",
+        "gaps": ["G08", "G13"],
+        "issues": [35],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/adapters/redirects-base",
+      "source": "packages/adapters/redirects-base/package.json",
+      "paths": 9,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "RedirectsStore contract backed by publication settings. Check replacement, capture groups and 301 versus 302 responses.",
+        "gaps": ["G12"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/adapters/route-settings-base",
+      "source": "packages/adapters/route-settings-base/package.json",
+      "paths": 9,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "RouteSettingsStore contract including verbatim YAML. Verify collection paths, taxonomy links and RSS after replacement.",
+        "gaps": ["G11", "G12"],
+        "issues": [27],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/adapters/scheduling-base",
+      "source": "packages/adapters/scheduling-base/package.json",
+      "paths": 9,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Persisted schedules and Cron Triggers. Check cancel, reschedule, key rotation and duplicate ticks.",
+        "gaps": ["G07"],
+        "issues": [23],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/adapters/sso-base",
+      "source": "packages/adapters/sso-base/package.json",
+      "paths": 9,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 7
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "SSO identity and user lookups on Worker requests. Compare default refusal and a configured staff sign-in with verification.",
+        "gaps": ["G02", "G13"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/adapters/storage-base",
+      "source": "packages/adapters/storage-base/package.json",
+      "paths": 9,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 7
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Keep dated paths, sanitization and suffix rules with R2 lookups and Worker responses. Check colliding uploads.",
+        "gaps": ["G04", "G05"],
+        "issues": [12, 13, 26],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/adapters/upgrade-base",
+      "source": "packages/adapters/upgrade-base/package.json",
+      "paths": 11,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Upgrade status, job and error contracts for Admin and the API. Check unconfigured status and unknown job IDs.",
+        "gaps": ["G13"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/admin-api-schema",
+      "source": "packages/admin-api-schema/package.json",
+      "paths": 46,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 3,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Precompile Admin JSON schema validators at build time. Compare default values, stripped fields and validation errors.",
+        "gaps": [],
+        "issues": [41],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/api-framework",
+      "source": "packages/api-framework/package.json",
+      "paths": 41,
+      "tests": 14,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 7,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Retain the validation, permission and serialization pipeline behind Worker HTTP handlers. Check headers, filters, pagination and denials.",
+        "gaps": ["G01", "G02", "G12"],
+        "issues": [14, 18, 39, 40, 41],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/app-sdk",
+      "source": "packages/app-sdk/package.json",
+      "paths": 58,
+      "tests": 17,
+      "dependencies": {
+        "runtime": [],
+        "development": [
+          "contracts/app-contracts",
+          "tools/configs/eslint",
+          "tools/configs/typescript",
+          "tools/configs/vitest"
+        ],
+        "external": {
+          "dependencies": 4,
+          "optionalDependencies": 0,
+          "peerDependencies": 1,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Unchanged app SDK for external tooling and embedded Admin clients. Compare manifest rejection, origin checks and scoped requests.",
+        "gaps": ["G13"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/checkout",
+      "source": "packages/checkout/package.json",
+      "paths": 14,
+      "tests": 2,
+      "dependencies": {
+        "runtime": ["contracts/metafield-types"],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Stripe Checkout country, branding and field constraints shared by Admin, Portal and the API. Check saved settings against isolated sessions.",
+        "gaps": ["G09", "G13"],
+        "issues": [33],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/domain-events",
+      "source": "packages/domain-events/package.json",
+      "paths": 9,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Request-scoped dispatch and Queues for durable effects. Compare subscriber outcomes after commit, rollback and retry.",
+        "gaps": ["G08", "G09"],
+        "issues": [35, 42],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/i18n",
+      "source": "packages/i18n/package.json",
+      "paths": 340,
+      "tests": 2,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 3,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Keep translations and browser registries. Replace disk reads with bundled locales and R2 theme resources. Check interpolation and English fallback.",
+        "gaps": ["G05"],
+        "issues": [28, 29],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/image-transform",
+      "source": "packages/image-transform/package.json",
+      "paths": 17,
+      "tests": 4,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 2,
+          "optionalDependencies": 1,
+          "peerDependencies": 0,
+          "devDependencies": 8
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Cloudflare Images for sharp resizing and conversion. Compare allowed formats, dimensions, content types and rejected inputs.",
+        "gaps": ["G04"],
+        "issues": [12, 25],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/limit-service",
+      "source": "packages/limit-service/package.json",
+      "paths": 25,
+      "tests": 9,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 4,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Keep limit policies with D1 count queries. Compare invite and staff totals, newsletter caps and upload rejections.",
+        "gaps": ["G13"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/metafield-csv",
+      "source": "packages/metafield-csv/package.json",
+      "paths": 9,
+      "tests": 2,
+      "dependencies": {
+        "runtime": ["contracts/metafield-types"],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Member custom field CSV mapping. Check collisions with built-in headers and filtered export rows.",
+        "gaps": ["G11"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/mw-error-handler",
+      "source": "packages/mw-error-handler/package.json",
+      "paths": 9,
+      "tests": 1,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 5,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Ghost error normalization with Worker responses. Compare status, cache headers and API error bodies, including unknown routes.",
+        "gaps": ["G12"],
+        "issues": [39, 41],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/nql-string",
+      "source": "packages/nql-string/package.json",
+      "paths": 9,
+      "tests": 2,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 7
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "NQL quoting and filter grouping. Compare matches for quotes, backslashes and mixed conjunctions and alternatives.",
+        "gaps": ["G01"],
+        "issues": [39, 41],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/parse-email-address",
+      "source": "packages/parse-email-address/package.json",
+      "paths": 10,
+      "tests": 2,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/typescript", "tools/configs/vitest"],
+        "external": {
+          "dependencies": 2,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 7
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Mailbox parsing, formatting and internationalized domain normalization. Check invalid addresses and rejected groups before delivery.",
+        "gaps": ["G08"],
+        "issues": [34, 35],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "packages/testing/test-data",
+      "source": "packages/testing/test-data/package.json",
+      "paths": 54,
+      "tests": 3,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 4
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Synthetic entity builders for paired browser and API fixtures. Check explicit overrides and response shapes.",
+        "gaps": ["G13"],
+        "issues": [7],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/configs/eslint",
+      "source": "tools/configs/eslint/package.json",
+      "paths": 3,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 4,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Workspace Oxlint checks for TypeScript packages under ADR 0008. Run lint on migrated code.",
+        "gaps": [],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/configs/eslint-react",
+      "source": "tools/configs/eslint-react/package.json",
+      "paths": 2,
+      "tests": 0,
+      "dependencies": {
+        "runtime": ["tools/configs/eslint"],
+        "development": [],
+        "external": {
+          "dependencies": 10,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Oxlint rules for the React client. Check hook violations in a disposable fixture.",
+        "gaps": [],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/configs/oxlint",
+      "source": "tools/configs/oxlint/package.json",
+      "paths": 26,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/typescript"],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 4
+        }
+      },
+      "work": {
+        "classification": "retire",
+        "rationale": "Custom rules cover upstream repository conventions only. The Ghostflare lint command checks its own source with workspace Oxlint.",
+        "gaps": [],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/configs/test-workers",
+      "source": "tools/configs/test-workers/package.json",
+      "paths": 3,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/typescript"],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 2
+        }
+      },
+      "work": {
+        "classification": "reuse",
+        "target": "Host-side test concurrency helper for browser suites. Check explicit overrides and constrained memory.",
+        "gaps": [],
+        "issues": [7],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/configs/typescript",
+      "source": "tools/configs/typescript/package.json",
+      "paths": 3,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 0,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Workspace strict TypeScript configurations for Worker and browser builds. Verify type checks separately.",
+        "gaps": [],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/configs/vite-public-app",
+      "source": "tools/configs/vite-public-app/package.json",
+      "paths": 3,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 4,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Vite browser builds with compatible script names, globals and asset paths. Test loading public widgets through Liquid themes.",
+        "gaps": ["G05"],
+        "issues": [],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/configs/vitest",
+      "source": "tools/configs/vitest/package.json",
+      "paths": 2,
+      "tests": 0,
+      "dependencies": {
+        "runtime": [],
+        "development": [],
+        "external": {
+          "dependencies": 1,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 0
+        }
+      },
+      "work": {
+        "classification": "adapt",
+        "target": "Vitest projects for shared HTTP checks and unit tests. Verify discovery and a deliberate comparison failure.",
+        "gaps": [],
+        "issues": [7],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/gx",
+      "source": "tools/gx/package.json",
+      "paths": 51,
+      "tests": 18,
+      "dependencies": {
+        "runtime": ["tools/configs/oxlint", "tools/scripts"],
+        "development": ["tools/configs/eslint", "tools/configs/typescript"],
+        "external": {
+          "dependencies": 15,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 6
+        }
+      },
+      "work": {
+        "classification": "retire",
+        "rationale": "The contributor CLI has no publication interface. Verify startup and synthetic fixtures in the parity harness and compare email previews for the golden post.",
+        "gaps": ["G08"],
+        "issues": [7, 34],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    },
+    {
+      "id": "tools/scripts",
+      "source": "tools/scripts/package.json",
+      "paths": 101,
+      "tests": 40,
+      "dependencies": {
+        "runtime": [],
+        "development": ["tools/configs/eslint", "tools/configs/oxlint", "tools/configs/typescript"],
+        "external": {
+          "dependencies": 9,
+          "optionalDependencies": 0,
+          "peerDependencies": 0,
+          "devDependencies": 9
+        }
+      },
+      "work": {
+        "classification": "replace",
+        "target": "Workspace build, test and release scripts. Verify packaged Admin assets, the isolated renderer and startup from a clean Worker installation.",
+        "gaps": ["G12"],
+        "issues": [43],
+        "status": "planned",
+        "evidence": [],
+        "review": []
+      }
+    }
+  ]
+}
