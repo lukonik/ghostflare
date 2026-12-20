@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 14 of 26 issues verified · [#32–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 15 of 26 issues verified · [#33–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -485,13 +485,35 @@ Use the [paired commands](../../packages/parity/README.md#compare-member-profile
 
 The client lacked a project role selector and the local CLI prompt lacked project descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the specified instructions, models and efforts for auth_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The independent code review and recheck completed. An automated flag stopped a supplemental reviewer run on the final sender and test edits. The orchestrator checked those changes and ran the tests. The CLI was signed out. Public REST supplied native blockers. The verified owner connector advanced main against the expected parent. All 33 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 15 · Paid tiers and access
+
+**Verified [#32](https://github.com/lukonik/ghostflare/issues/32#issuecomment-7887828302) on [main at 2e551f5](https://github.com/lukonik/ghostflare/commit/2e551f5f4dc7735fd3ca185478f36e6882d922d7).** The clean starting commit was `d73ddaf`. Issues #1–31 had completed closures and evidence on main. The sole prerequisite for #32 was #31. This batch kept the tier directory, grants, post audience and reader checks together. Billing remains under #33.
+
+### Results
+
+- **Publisher.** The [Admin comparison](../../packages/parity/test/tier-admin.test.ts) created a tier priced at $8 monthly and $80 yearly, restricted a draft to it and confirmed the selection after reloading. The unpublished slug returned 404. A paid UUID preview and the chosen tier showed the full body. Free, different and unknown tiers hid it. Worker checks also preserved a multiline benefit during a price edit and kept newsletters unchanged when staff added and removed a complimentary subscription. See the [local steps](../../docs/workspace.md#restrict-a-post-to-a-paid-tier).
+- **Reader.** In the [access comparison](../../packages/parity/test/tier-access.test.ts), anonymous and free readers saw only the public paragraph and the appropriate signup or upgrade action. Matching readers saw both articles in full. The other paid tier unlocked the paid article and kept the selected article locked. Two readers briefly shared the same tier. Revoking one left the other unaffected. Switching, revoking and restoring a grant changed access on the next request with the original cookie. Admin and member responses agreed. Keyed Content API reads retained the public view, even with a member cookie.
+- **Warm reads.** A second local Worker returned anonymous hits and bypassed the shared cache for signed-in HTML. Changing a public post to a selected tier withdrew the private paragraph from the warmed article, metadata, home, RSS and keyed slug and browse responses. The public tier directory and upgrade text reflected a rename. [Migration 0016](../../packages/database/migrations/0016_tiers.sql) keeps existing readers free. [D1 tests](../../packages/database/test/tiers.test.ts) cover rollback and retry, bylines, scheduled dates, pending mail, validation, archive behavior, large bodies and more than 100 tier links.
+- **Reference boundary.** With billing unconfigured, a Ghost probe removed the product while the member still appeared complimentary. The [isolated provider fixture](../../packages/parity/ghost-complimentary-tiers.cjs) reports readiness during product updates only. Ghost still calculates status and serves each request. The Admin browser supplies placeholders on settings reads to reveal **Add tier**. This verifies permanent complimentary grants. Expiry, purchases, provider events and distributed cache behavior remain open. No real mail or payment requests were sent.
+
+### Review and verification
+
+Independent review found an upgrade failure for an empty publication title, an Author edit that could drop a tier by repeating another ID, and a missing upgrade destination. The fixes passed reinspection. Additional checks cover directory pagination, malformed grants, metadata and the price edit. Independent visual review used 28 Source pairs at 1280 × 800 and 390 × 844 plus two desktop Admin pairs under the ignored `packages/parity/test-results/`. Source's “Read more” query omits the tier relationship. Its card stays locked even for a reader who can open that selected-tier article. The corrected Worker excerpt and lock matched on reinspection. [G05](../gaps.md#g05), [G06](../gaps.md#g06), [G09](../gaps.md#g09) and [G16](../gaps.md#g16) record differences in spacing, fixtures, Admin controls and coverage. The [manifest](../manifest.json) records the affected operations. No new exception was approved.
+
+Use the [paired commands](../../packages/parity/README.md#compare-paid-tiers-and-access) and [manifest checks](../manifest/README.md#check-the-baseline). The clean reference and smoke check matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The comparisons used Chrome, disposable Ghost publications, loopback mail and local Workers with Node 26.15.0 and pnpm 11.25.0.
+
+- Ghost passed four shared checks in 68.71 s with one Worker-only skip. With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 55/55 in 240.28 s. Storage is Ghost-only. After the benefit preservation change the rebuilt Worker passed 5/5 targeted checks in 20.76 s.
+- Both changed runs detected the deliberately stale paragraph at the revoked reader's raw HTML check. Restored runs passed on Ghost in 20.24 s and the Worker in 8.94 s.
+- Frozen install, typecheck, lint, formatting, production build, 60 D1 tests, 11 Worker tests, manifest regeneration and verification, 17 inventory and graph checks and Git diff checks passed. Vite still warns about chunk size. The manifest covers 10,202 paths and 69 groups with seven pending decisions, no cycles, no missing providers and no complete groups.
+
+The client lacked a project role selector and the local CLI prompt lacked project descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the specified instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer, visual_reviewer and complex_migrator. After repeated timeouts on Ghost's settings screen, complex_migrator traced the wait to a blocked font preload. The browser fixture now serves empty CSS locally. The signed-out CLI could not read dependencies. Public REST supplied native blockers. The verified owner connector advanced main against the expected parent. The fetched tree matched all 52 staged files. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#32, manage paid tiers and access](https://github.com/lukonik/ghostflare/issues/32)** is the earliest eligible issue. Its prerequisite #31 is complete. Issues #34, #36, #37, #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#33, reflect billing changes in membership](https://github.com/lukonik/ghostflare/issues/33)** is the earliest eligible issue. Its prerequisite #32 is complete. Issues #34, #36, #37, #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #33 | #32 |
 | #35 | #34 |
 | #38 | #35, #37 |
 | #41 and #42 | #40 |
