@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { and, asc, count, desc, eq, exists, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, inArray, ne, sql, type SQL } from "drizzle-orm";
 import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
@@ -417,6 +417,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       page,
       limit,
       authorId,
+      excludeId,
       reader,
       slug,
       ...filters
@@ -425,6 +426,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         page: number;
         limit: number;
         authorId?: string;
+        excludeId?: string;
         reader?: Reader;
         slug?: string;
       }) {
@@ -441,6 +443,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       const filter = and(
         scope,
         published(reader),
+        excludeId === undefined ? undefined : ne(posts.id, excludeId),
         tagFilter(filters),
         await authorFilter(db, filters, authorId),
         slug === undefined ? undefined : eq(posts.slug, slug),

@@ -35,9 +35,9 @@ export async function cachedPublic(
   const revision = await publicRevision(env.DB);
   url.pathname = "/" + variant + "/" + revision + url.pathname;
   const key = new Request(url.href);
-  // Do not mix pages cached under the old updated_at tie-break with the
-  // public ID order, even if there has been no intervening publication.
-  const cache = await caches.open("ghostflare-public-v2").catch(() => null);
+  // Invalidate articles previously rendered without the related feed, even
+  // if an active R2 Source package still has the same ETag after an upgrade.
+  const cache = await caches.open("ghostflare-public-v3").catch(() => null);
   const hit = await cache?.match(key).catch(() => undefined);
   if (hit) return deliver(hit, "HIT");
   const response = await render();

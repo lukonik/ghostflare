@@ -62,7 +62,7 @@ export function ThemePanel() {
           </label>
           <p className="text-sm text-gray-600 mb-4">
             Include package.json, index.liquid and post.liquid at the top level. You can also
-            include page.liquid.
+            include page.liquid and put shared templates in layouts/ and partials/.
           </p>
           <input
             id="theme-upload"

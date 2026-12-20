@@ -1,44 +1,9 @@
 import { unzipSync } from "fflate";
-import { Liquid, Output } from "liquidjs";
 import { z } from "zod";
 import { matchesSource } from "../source";
+import { compileTheme, type Templates } from "./liquid";
 
-export type View = "index" | "post" | "page";
-export interface ThemeContext {
-  site: { title: string };
-  post?: { title: string; html: string };
-}
-export interface Templates {
-  index: string;
-  post: string;
-  page?: string;
-}
-
-// This minimal format has no includes, filesystem or dynamic code. Only scalar
-// public fields and bounded filters are exposed, even in unused templates.
-const engine = new Liquid({
-  templates: Object.create(null),
-  strictFilters: true,
-  ownPropertyOnly: true,
-  outputEscape: "escape",
-  parseLimit: 128 * 1024,
-  memoryLimit: 1024 * 1024,
-});
-const output =
-  /^(?:site\.title|post\.(?:title|html))(?:\s*\|\s*(?:upcase|downcase|capitalize|strip)){0,3}$/;
-
-export function render(template: string, context: ThemeContext) {
-  if (!template.trim() || template.includes("{%") || template.split("{{", 258).length > 257) {
-    throw new Error("Invalid template");
-  }
-  const parts = engine.parse(template);
-  for (const part of parts) {
-    if (part instanceof Output && !output.test(part.token.content.trim())) {
-      throw new Error("Unsupported Liquid output");
-    }
-  }
-  return engine.renderSync(parts, context, { templateLimit: 256 }) as string;
-}
+const templatePath = /^(layouts|partials)\/([a-z][a-z0-9_-]{0,63})\.liquid$/;
 
 const manifest = z.looseObject({
   name: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
@@ -54,13 +19,25 @@ export function validate(bytes: Uint8Array) {
     "default.liquid",
     "signup.liquid",
   ]);
+  const seen = new Set<string>();
+  let expanded = 0;
   // Validate directory entries before decompression, including stored files
   // whose declared uncompressed size might disagree with their stored length.
   const files = unzipSync(bytes, {
     filter({ name, originalSize, size, compression, attrs }) {
       const type = attrs >>> 28;
+      if (seen.has(name) || seen.size >= 32) throw new Error("Invalid theme file list");
+      seen.add(name);
       if (
-        !allowed.delete(name) ||
+        (name === "layouts/" || name === "partials/") &&
+        !originalSize &&
+        (type === 0 || type === 4)
+      )
+        return false;
+      expanded += originalSize;
+      if (
+        (!allowed.has(name) && !templatePath.test(name)) ||
+        expanded > 512 * 1024 ||
         (type !== 0 && type !== 8) ||
         !originalSize ||
         originalSize > 128 * 1024 ||
@@ -84,16 +61,27 @@ export function validate(bytes: Uint8Array) {
       page: decoder.decode(files["page.liquid"]),
       signup: decoder.decode(files["signup.liquid"]),
     };
-    if (!matchesSource(source)) throw new Error("Invalid Source package");
+    if (Object.keys(files).length !== allowed.size || !matchesSource(source))
+      throw new Error("Invalid Source package");
     return { metadata, templates: source };
   }
 
-  function read(view: View) {
-    const text = decoder.decode(files[view + ".liquid"]);
-    render(text, { site: { title: "Title" }, post: { title: "Post", html: "Body" } });
-    return text;
+  const layouts: Record<string, string> = {};
+  const partials: Record<string, string> = {};
+  const templates: Templates = {
+    index: decoder.decode(files["index.liquid"]),
+    post: decoder.decode(files["post.liquid"]),
+    layouts,
+    partials,
+  };
+  if (files["page.liquid"]) templates.page = decoder.decode(files["page.liquid"]);
+  for (const [path, data] of Object.entries(files)) {
+    const match = templatePath.exec(path);
+    if (match) {
+      const group = match[1] === "layouts" ? layouts : partials;
+      group[match[2]] = decoder.decode(data);
+    }
   }
-  const templates: Templates = { index: read("index"), post: read("post") };
-  if (files["page.liquid"]) templates.page = read("page");
+  compileTheme(templates);
   return { metadata, templates };
 }

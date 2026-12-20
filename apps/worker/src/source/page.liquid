@@ -8,7 +8,7 @@
     {% endif %}
     <section class="gh-content gh-canvas is-body">
       {{ post.html | raw }}
-      {% if post.restricted and member == false %}
+      {% if post.access == false %}
         <aside class="gh-post-upgrade-cta">
           <h2>This page is for subscribers only</h2>
           <a class="gh-button" href="#/portal/signup">Subscribe now</a>

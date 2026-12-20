@@ -109,11 +109,41 @@ test("Owners upload, switch and replace themes while anonymous readers see only 
       const file = archive("port", "Broken");
       expect((await upload({ ...file, buffer: Buffer.from("Not an archive") })).status()).toBe(422);
       expect((await upload({ ...file, buffer: Buffer.alloc(512 * 1024) })).status()).toBe(413);
+      const repeatedCard =
+        "{% get posts, limit: 12 %}{% for item in posts %}{% render 'card', post: item %}{% endfor %}";
       const badFiles: Record<string, string>[] = [
+        { "post.liquid": repeatedCard, "partials/card.liquid": "{{ post.title }}".repeat(400) },
+        { "post.liquid": repeatedCard, "partials/card.liquid": "x".repeat(96 * 1024) },
         { "index.liquid": "{% include 'secret' %}" },
         { "index.liquid": "{{ site.title | nosuchfilter }}" },
         { "index.liquid": "{{ site.title | raw }}" },
         { "page.liquid": "{{ request.headers }}" },
+        { "post.liquid": "{% layout 'absent' %}Article" },
+        { "post.liquid": "{% render 'missing', post: post %}" },
+        { "post.liquid": "{% layout post.slug %}Article" },
+        { "post.liquid": "{% render '../card' %}" },
+        { "layouts/shell.liquid": "{% layout 'shell' %}{% block %}{% endblock %}" },
+        { "layouts/shell.liquid": "No slot for content" },
+        { "partials/card.liquid": "{% render 'card' %}" },
+        { "partials/unused.liquid": "{{ post.html | raw }}" },
+        { "partials/extra.liquid": "{{ post.uuid }}" },
+        { "partials/../card.liquid": "Hidden" },
+        {
+          "partials/title.liquid": "Heading",
+          "layouts/title.liquid": "{% block %}{% endblock %}",
+        },
+        { "post.liquid": "{% get posts, limit: 13 %}" },
+        { "post.liquid": "{% get posts, limit: 1 %}{% get posts, limit: 2 %}" },
+        { "post.liquid": "{% get posts, tag: post.title, limit: 4 %}" },
+        { "post.liquid": "{% get posts, status: 'draft', limit: 1 %}" },
+        {
+          "post.liquid":
+            "{% get posts, limit: 4 %}{% for item in posts %}{{ item.lexical }}{% endfor %}",
+        },
+        {
+          "post.liquid":
+            "{% get posts, limit: 4 %}{% for item in posts %}{% for item in posts %}{{ item.title }}{% endfor %}{% endfor %}",
+        },
         { "post.liquid": "{{ broken" },
         { "../index.liquid": "unsafe" },
         { "index.hbs": "{{@site.title}}" },
@@ -121,7 +151,10 @@ test("Owners upload, switch and replace themes while anonymous readers see only 
         { "index.liquid": "x".repeat(512 * 1024) },
       ];
       for (const extra of badFiles) {
-        expect((await upload(archive("port", "Broken", true, extra))).status()).toBe(422);
+        expect(
+          (await upload(archive("port", "Broken", true, extra))).status(),
+          JSON.stringify(extra).slice(0, 120),
+        ).toBe(422);
       }
     }
     await read("Noon");

@@ -28,7 +28,7 @@
     </header>
     <section class="gh-content gh-canvas is-body">
       {{ post.html | raw }}
-      {% if post.restricted and member == false %}
+      {% if post.access == false %}
         <aside class="gh-post-upgrade-cta">
           <h2>This post is for subscribers only</h2>
           <a class="gh-button" href="#/portal/signup">Subscribe now</a>
@@ -38,3 +38,15 @@
     </section>
   </article>
 </main>
+{% if related.size > 0 %}
+  <section class="gh-container is-grid gh-outer" data-nosnippet>
+    <div class="gh-container-inner gh-inner">
+      <h2 class="gh-container-title">Read more</h2>
+      <div class="gh-feed">
+        {% for item in related %}
+          {% include 'postCard' %}
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+{% endif %}

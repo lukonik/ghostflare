@@ -282,6 +282,55 @@ test("filters before counting and paginates tied dates with a stable ID order", 
   await expect(page(0)).rejects.toThrow(RangeError);
 });
 
+test("related posts exclude the current ID before counting and filling each reader's page", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
+  const port = { name: "Port" };
+  const publish = (id: string, changes: Partial<Draft> = {}) =>
+    repository.create({ ...draft, id, slug: id.toLowerCase(), tags: [port], ...changes }, "owner");
+  await publish("Z");
+  vi.advanceTimersByTime(1000);
+  const byline = await publish("B", { authorIds: ["writer", "owner"] });
+  await publish("C");
+  await publish("D", { tags: [{ name: "News" }, port] });
+  const restricted = await publish("E", {
+    title: "Member dispatch",
+    visibility: "members",
+    ...content("Members board at six."),
+  });
+  const current = await publish("F");
+  await publish("G", { tags: [] });
+
+  const options = { page: 1, limit: 4, excludeId: current.id };
+  expect(await repository.listPublic({ ...options, reader: "anonymous" })).toMatchObject({
+    total: 6,
+    posts: [{ id: "G" }, { id: "E" }, { id: "D" }, { id: "C" }],
+  });
+  const tagged = { ...options, tag: current.primaryTag!.slug };
+  for (const reader of ["anonymous", "member"] as const) {
+    const result = await repository.listPublic({ ...tagged, reader });
+    expect(result).toMatchObject({
+      total: 5,
+      posts: [
+        { id: "E", title: restricted.title, html: reader === "member" ? restricted.html : "" },
+        {
+          id: "D",
+          title: draft.title,
+          html: draft.html,
+          tags: [{ slug: "news" }, { slug: "port" }],
+        },
+        { id: "C" },
+        { id: "B", authors: byline.authors },
+      ],
+    });
+    expect(result.posts[0]).not.toHaveProperty("lexical");
+    expect(result.posts[0]).not.toHaveProperty("uuid");
+    expect(await repository.listPublic({ ...tagged, reader, page: 2 })).toMatchObject({
+      total: 5,
+      posts: [{ id: "Z" }],
+    });
+  }
+});
+
 test("editing a tied post keeps its place across tag and coauthor archive pages", async () => {
   vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
   const tagged = {

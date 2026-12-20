@@ -1,4 +1,4 @@
-/* Source 1.7.7, default navigation, classic header and list feed. */
+/* Source 1.7.7, default navigation, classic header, list feed and related posts. */
 :root {
   --gutter: 32px;
   --line: 1px solid rgb(0 0 0 / 8%);
@@ -357,7 +357,8 @@ img {
 .gh-card {
   position: relative;
 }
-.gh-card + .gh-card::before {
+.is-list .gh-card + .gh-card::before,
+.is-grid .gh-card::before {
   content: "";
   position: absolute;
   inset: -21px 0 auto;
@@ -368,7 +369,7 @@ img {
   align-items: center;
   gap: 24px;
 }
-.no-image .gh-card-link {
+.is-list .no-image .gh-card-link {
   padding-block: 20px;
 }
 .gh-card-image {
@@ -384,10 +385,10 @@ img {
   height: 100%;
   object-fit: cover;
 }
-.gh-card:not(.no-image) .gh-card-wrapper {
+.is-list .gh-card:not(.no-image) .gh-card-wrapper {
   max-width: 600px;
 }
-.gh-card:not(.no-image) .gh-card-title {
+.is-list .gh-card:not(.no-image) .gh-card-title {
   font-size: 19.95px;
 }
 .gh-card-wrapper {
@@ -445,6 +446,56 @@ img {
   content: "—";
   margin-right: 4px;
 }
+
+/* Source post.hbs keeps four columns until the feed stacks on small screens. */
+.gh-main:has(+ .is-grid) .gh-article {
+  padding-bottom: 0;
+}
+.gh-container.is-grid {
+  width: 100%;
+  padding-inline: max(4vmin, 20px);
+  margin-top: 120px;
+}
+.is-grid .gh-container-inner {
+  max-width: 1320px;
+  margin-inline: auto;
+}
+.is-grid .gh-feed {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  row-gap: 63px;
+  overflow: hidden;
+}
+.is-grid .gh-card::before {
+  inset-inline: -21px;
+}
+.is-grid .gh-card::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -21px;
+  border-left: var(--line);
+}
+.is-grid .gh-card-link {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+}
+.is-grid .gh-card-image {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+.is-grid .gh-card-title {
+  font-size: 19px;
+}
+.is-grid .gh-card-excerpt {
+  margin-top: 8px;
+}
+@media (max-width: 576px) {
+  .is-grid .gh-feed {
+    display: flex;
+  }
+}
+
 .pagination {
   display: flex;
   justify-content: space-between;

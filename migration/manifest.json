@@ -2142,6 +2142,38 @@
             "target": "apps/worker/src/posts/admin.ts calls the same bson-objectid 2.0.4 generator as Ghost. Existing IDs and the independent shareable preview UUIDs are preserved.",
             "gaps": ["G06", "G12"],
             "issues": [27]
+          },
+          {
+            "path": "ghost/core/frontend/services/theme-engine/active.js",
+            "operation": "Resolve shared layouts and partials for the active theme",
+            "classification": "replace",
+            "target": "apps/worker/src/themes/bundle.ts, liquid.ts and index.ts validate every file and reference before replacing an R2 object. LiquidJS resolves named layouts and isolated partials in the selected bundle with escaped outputs and bounded expansion.",
+            "gaps": ["G05", "X01"],
+            "issues": [28]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/get.js",
+            "operation": "Resolve the related posts query with the current reader",
+            "classification": "port",
+            "target": "apps/worker/src/themes/liquid.ts accepts one posts query per view. apps/worker/src/posts/public.ts resolves the current ID and optional tag. packages/database/src/index.ts applies exclusion before limiting with the existing reader projection and publication order. Query metadata and general filter syntax remain open.",
+            "gaps": ["G05", "G06", "X01"],
+            "issues": [28]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/controllers/previews.js",
+            "operation": "Limit simulated preview membership to the requested draft",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts passes the authenticated viewer to the related query. apps/worker/src/source/index.ts applies simulated membership only to the draft, preserving the related cards’ access and locks.",
+            "gaps": ["G05", "G06"],
+            "issues": [28]
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Render the default Read more section and reusable post card",
+            "classification": "port",
+            "target": "apps/worker/src/source/post.liquid and post-card.liquid display four other posts with authors or omit the section when empty. The index and archives share the card. Compared the packaged Source 1.7.7 theme. Its external gitlink tree remains unaudited.",
+            "gaps": ["G05", "G13", "X01"],
+            "issues": [28]
           }
         ],
         "status": "in-progress",
@@ -2162,7 +2194,8 @@
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts compare Admin, Source and keyed API HTML, outbound links, visibility changes and warm anonymous reads.",
           "#25 · migration/sessions/phase-7.md · packages/parity/test/feature-images.test.ts and authors.test.ts compare Source 1.7.7 feed, article, page and portrait URLs on Ghost and the Worker. Migration 0012 rollback and scheduling checks pass.",
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts covers errors, uploads, thumbnail replacement, fresh and partial reads, Source, Content API, RSS and access changes. packages/parity/test/media-cards.test.ts checks actual downloads and playback.",
-          "#27 · migration/sessions/phase-7.md · packages/parity/test/archives.test.ts compares 12/12/1 cards, direct and scrolled links, Tab and 404 navigation in Source on Ghost and the Worker. archive-pages.test.ts verifies empty feeds, aliases, ties, access changes, theme switching on the Worker and withdrawal. D1 tests cover secondary relations and same-second publication."
+          "#27 · migration/sessions/phase-7.md · packages/parity/test/archives.test.ts compares 12/12/1 cards, direct and scrolled links, Tab and 404 navigation in Source on Ghost and the Worker. archive-pages.test.ts verifies empty feeds, aliases, ties, access changes, theme switching on the Worker and withdrawal. D1 tests cover secondary relations and same-second publication.",
+          "#28 · migration/sessions/phase-7.md · packages/parity/test/related-posts.test.ts and related-helpers.ts activate equivalent layouts and filtered partials. Ghost and Worker agreed on ordered links, escaped HTML, excerpts, access and locks in both viewer orders, including preview links, retagging, restriction, withdrawal and empty results. Both changed-order checks failed as intended. packages/database/test/posts.test.ts covers D1 ties and secondary matches."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -2181,7 +2214,8 @@
           "#24 · Independent review identified a query parameter parsed as an HTML entity. The Worker preserves copy-id. G03 tracks the baseline result, unknown node handling and incomplete formatting coverage.",
           "#25 · Independent code and visual review covered the image flow. The mobile page footer now aligns. G04 and G05 track custom sizes, other decoders, the blocked site cover and the missing Admin picker.",
           "#26 · Independent review led to native RSS controls and posters and stricter validation of incomplete cards. The paired Source review confirmed card sizing and spacing at two widths. G04 limits apply.",
-          "#27 · Independent review caught random IDs reversing tied titles. Both publications now put the later-created post first after editing the earlier one. Visual review confirmed the 42 px list gap correction and matching 404 views at both widths. G05 and G12 record the limits."
+          "#27 · Independent review caught random IDs reversing tied titles. Both publications now put the later-created post first after editing the earlier one. Visual review confirmed the 42 px list gap correction and matching 404 views at both widths. G05 and G12 record the limits.",
+          "#28 · Independent review found a simulated preview granting related access and a LiquidJS limit ignored at runtime. Regression checks now cover both readers in all four preview modes and reject excessive expansion before activation. Eight screenshot pairs matched visually. See G05 and G06."
         ]
       }
     },
@@ -3100,19 +3134,21 @@
         "classification": "replace",
         "target": "Separate internal stores from the Cache API for shareable public responses. Check settings, image sizes, theme validation and stats against their sources after changes. Keep staff presence private.",
         "gaps": ["G04", "G05", "G06", "G10", "G13", "G14"],
-        "issues": [13, 14, 15, 16, 17, 19, 25, 32, 37],
+        "issues": [13, 14, 15, 16, 17, 19, 25, 28, 32, 37],
         "status": "in-progress",
         "evidence": [
           "Phase 5 #15, #16 • apps/worker/src/posts/cache.ts uses revisioned Cache API entries. packages/parity/test/cache.test.ts changes visibility and withdraws posts with a second reader Worker sharing D1.",
           "Phase 6 #17 · migration/sessions/phase-6.md · The activated R2 Source version isolates anonymous HTML. Repeated public and restricted requests hit the Worker cache, member requests bypassed it, and withdrawal removed content from all four reads.",
           "#19 · packages/parity/test/settings-api.test.ts warmed the home page, article and Content API settings, then read the new values at the same URLs after an Administrator edit and after a partially accepted owner edit. Repeated anonymous Worker reads were hits.",
-          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts checked repeated GET, HEAD and conditional 304. feature-images.test.ts checked cover removal on warm Source and Content API reads."
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts checked repeated GET, HEAD and conditional 304. feature-images.test.ts checked cover removal on warm Source and Content API reads.",
+          "#28 · migration/sessions/phase-7.md · packages/parity/test/related-posts.test.ts alternated which local Worker filled the shared cache. Source changed revisions after edits, member and custom reads bypassed it and old rendered articles were isolated by a new cache name."
         ],
         "review": [
           "Independent review found no pilot leak. Local cache hits checked on listing, slug, keyed browse and read. In-flight and geographic cases remain open under G06. See migration/sessions/phase-5.md.",
           "#17 · Independent review covered theme transitions and both viewer orders. A second local Worker passed the text case. Distributed caches remain G06.",
           "#19 · Independent review found no cache blocker. The two-Worker settings check in migration/sessions/phase-7.md used local D1 and R2. Distributed invalidation remains open in G06.",
-          "#25 · Public revision rotation invalidates previous markup. Review verified access checks precede the legacy image upgrade. Distributed behavior remains open in G06."
+          "#25 · Public revision rotation invalidates previous markup. Review verified access checks precede the legacy image upgrade. Distributed behavior remains open in G06.",
+          "#28 · Review confirmed cross-reader hits and verified that preview audience changes cannot grant related access. G06 retains distributed invalidation."
         ]
       }
     },
@@ -3278,21 +3314,23 @@
         "classification": "adapt",
         "target": "Keep dated paths, sanitization and suffix rules with R2 lookups and Worker responses. Check colliding uploads.",
         "gaps": ["G04", "G05"],
-        "issues": [12, 13, 17, 25, 26],
+        "issues": [12, 13, 17, 25, 26, 28],
         "status": "in-progress",
         "evidence": [
           "#13 → apps/worker/src/themes/index.ts. Local R2 stores individual validated bundles and an active key. See packages/parity/test/themes.test.ts.",
           "Phase 5 #12 • packages/parity/test/image.test.ts verifies duplicate PNG naming, original bytes and fresh reads through local R2. See migration/sessions/phase-5.md.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Fresh reads preserved the optimized 1,622-byte PNG. Exact Source templates in R2 rendered the public and restricted article. Invalid replacements preserved the active theme.",
           "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts verified duplicate and reserved suffix names, exact originals and fresh reads. The variant larger than the processed upload came from the original.",
-          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts compares names, independent duplicate uploads, original bytes and ranges on Ghost and a second Worker reader."
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts compares names, independent duplicate uploads, original bytes and ranges on Ghost and a second Worker reader.",
+          "#28 · migration/sessions/phase-7.md · packages/parity/test/themes.test.ts and related-posts.test.ts verified the active R2 bundle, invalid overwrites and switching back to Source. The previous seven reviewed Source sets passed in-memory upgrade checks."
         ],
         "review": [
           "Independent #13 review checked failed replacement leaves the active theme intact. G05 retains the full upload format and assets.",
           "Independent review prompted wrong MIME and missing file comparisons. G04 remains open for other formats and transforms.",
           "#17 · Review checked package validation and sandbox limits. G04 tracks recompression of the larger encoding. G05 tracks other templates and upgrade compatibility.",
           "#25 · The Worker links each processed object to its original and supports older single-key objects. Independent review found no permissions change. Hosted R2 failures remain untested.",
-          "#26 · Conditional creates prevent replacement. G04 records the name attempt limit, public URL lifetime, SVG subset and hosted checks."
+          "#26 · Conditional creates prevent replacement. G04 records the name attempt limit, public URL lifetime, SVG subset and hosted checks.",
+          "#28 · Independent review confirmed preflight rejection of repeated markup and excessive output tokens. G05 retains assets and general theme packages."
         ],
         "operations": [
           {

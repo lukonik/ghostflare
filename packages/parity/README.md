@@ -186,6 +186,27 @@ Only the changed runs should fail. They replace the first observed card on page 
 - Compare the 16 pairs in ignored `packages/parity/test-results/archives/`. Match anonymous tag or author, first page, card 13, last page or page-four error and width. Check the 42-pixel gap across the first boundary and the link back to the front page on a 404. The viewports are 1280 × 800 and 390 × 844. Keep these images local. Source 1.7.7 hides the homepage **See all** link on archives and follows the head’s next link on scroll.
 - [Boundary and access comparison](test/archive-pages.test.ts) checks empty feeds with only a published page, exact multiples, redirects, padded page numbers and edits to tied posts. Warm the second page, restrict its post, alternate free members and guests in both orders, then withdraw it during browsing. Expect no protected excerpt for guests and a 404 for the vanished page. A separate Worker reads the same database. Switching to a sandboxed theme during a scroll must leave the existing Source feed unchanged.
 
+## Compare related posts and uploaded layouts
+
+Use Chrome and the pinned Ghost image with ports 2415–2416 free for the disposable publication and mail sink. Start with both target variables unset. From the repository root in PowerShell, run each command separately. Only the changed runs should fail. They swap the first two observed cards before comparing the uploaded theme's HTML.
+
+```powershell
+pnpm parity related-posts.test.ts
+pnpm parity related-posts.test.ts --mode changed
+pnpm parity related-posts.test.ts
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity related-posts.test.ts --mode changed
+  pnpm parity related-posts.test.ts themes.test.ts --reporter=verbose
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+- [Read more](test/related-posts.test.ts) starts with one published post and no related section. Add public and members-only posts, a draft and a standalone page. Source 1.7.7 shows the four newest other posts, including a post with an unrelated tag. A preview link can simulate access to the draft. Only a real member session unlocks other articles' excerpts, including on the default redirect and in the anonymous, free and paid preview modes.
+- [Paired ZIP files](related-helpers.ts) use one layout for the index and article. The article calls a card partial for four other posts sharing its primary tag, including secondary matches. Compare the title, URL, slug, author, access, excerpt and escaped HTML in both the raw response and the DOM. Alternate anonymous and member reads. Restrict a post, remove a tag, withdraw a post and give the article a unique tag. Check the shorter and empty results, then restore Source. The two local Workers share one named cache and take turns filling it. Sandboxed uploads bypass the cache.
+- Compare the eight pairs in ignored `packages/parity/test-results/related/` by theme, audience and viewport (1280 × 800 or 390 × 844). These captures cover the related section only. The harness resolves relative links against each publication's own origin and uses separate IDs and sessions.
+- [Theme validation](test/themes.test.ts) checks that a rejected replacement leaves the active theme intact. Worker cases include missing or recursive references, private outputs, unsupported queries, nested loops and excessive expansion. See the [Liquid authoring example](../../docs/workspace.md#upload-a-liquid-theme-with-related-posts).
+
 ## Compare scheduled publication
 
 Use Chrome, Docker and the pinned reference image. Leave both target variables unset and ports 2372–2373, 2392–2393 and 2396 free. Run these PowerShell commands from the workspace root. Only the two changed runs should fail. One comparison substitutes the original schedule for the second one on reopen. The other moves a copy of the observed Content API date one minute forward.
@@ -246,7 +267,7 @@ try { pnpm parity draft.test.ts member.test.ts themes.test.ts } finally { Remove
 
 - [Member](test/member.test.ts) signs up and signs in through same-origin browser requests and captured mail links, verifies a free member identity and tests the same email with separate and simultaneous staff cookies. With member cookies alone, draft creation, reading, editing, publishing, withdrawal, image and theme upload and theme activation must return 403 without changing the owner's data. Ghost's external Portal bundle is blocked. The Worker also exercises the local Portal form. The pilot supports isolated delivery only.
 - [Draft](test/draft.test.ts) reopens a Koenig paragraph from the Admin API and in Chrome. It checks the UUID preview, anonymous denials, invalid JSON in Lexical, rejected stale edits, wrong media type, list navigation, keyboard save and immediate Back. The preview link is shareable. Keep it private. On the Worker, revoking the session before focus and reconnect must preserve the unsaved title and deny the next write.
-- [Themes](test/themes.test.ts) exercises upload, activation, invalid replacement and switching back through Admin and the API. The Handlebars reference includes Ghost's head, foot and card styling requirements. The Liquid ZIP has a root `package.json` with name and version, `index.liquid`, `post.liquid` and optionally `page.liquid`. The [validator](../../apps/worker/src/themes/bundle.ts) accepts escaped title and post variables with a small filter set. The sandboxed minimal themes have no Portal script, data queries, settings, assets or partials. The owner can also restore bundled Source 1.7.7. The [integrated check](#review-the-image-post) exercises the Liquid Source upload separately.
+- [Themes](test/themes.test.ts) exercises upload, activation, invalid replacement and switching back through Admin and the API. The Handlebars reference includes Ghost's head, foot and card styling requirements. The Liquid ZIP has a root `package.json` with name and version, `index.liquid`, `post.liquid` and optionally `page.liquid`. The [validator](../../apps/worker/src/themes/bundle.ts) also accepts [shared templates and a bounded posts query](#compare-related-posts-and-uploaded-layouts). Sandboxed themes use escaped output with a small filter set and have no Portal script, custom settings or uploaded assets. The owner can also restore bundled Source 1.7.7. The [integrated check](#review-the-image-post) exercises the Liquid Source upload separately.
 
 ## Compare responsive images
 

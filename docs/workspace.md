@@ -44,3 +44,47 @@ For an unconfigured Worker, run `pnpm dev` and open `http://127.0.0.1:3000/`. Th
 The port's workspace discovers packages under `apps/` and `packages/`. The Ghost checkout under `upstream/ghost` uses its own toolchain. Building, checking, and serving the Worker requires no Ghost checkout, database, or Cloudflare account.
 
 Vite regenerates `apps/worker/src/routeTree.gen.ts` when starting development or building. Commit route-tree changes when adding or changing file routes so a fresh checkout can type-check immediately. See the [TanStack Router FAQ](https://tanstack.com/router/latest/docs/faq#should-i-commit-my-routetreegents-file-into-git).
+
+## Upload a Liquid theme with related posts
+
+In Admin, select **Change theme** in the sidebar as Owner or Administrator. Choose **Upload theme**, select a ZIP and activate it. Give the ZIP a name such as `journal.zip`. Keep `package.json`, `index.liquid`, `post.liquid` and an optional `page.liquid` at its root. The page view falls back to the post template. Use `{"name":"journal","version":"1.0.0"}` for the manifest.
+
+Use this shell in `layouts/default.liquid` and start `index.liquid` with `{% layout 'default' %}<h1>Journal</h1>`.
+
+```liquid
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><title>{{ site.title }}</title></head>
+  <body><header>{{ site.title }}</header><main>{% block %}{% endblock %}</main></body>
+</html>
+```
+
+In `post.liquid`, ask for the newest four other posts tagged with the current article's primary tag. A matching tag can appear anywhere on another post. Omit the `tag` argument to get Source's default selection.
+
+```liquid
+{% layout 'default' %}
+<h1>{{ post.title }}</h1>
+<p>{{ post.excerpt }}</p>
+{% get posts, exclude: post.id, tag: post.primary_tag.slug, limit: 4 %}
+{% for item in posts %}
+  {% render 'card', post: item %}
+{% else %}
+  <p>No related posts.</p>
+{% endfor %}
+```
+
+Save the card in `partials/card.liquid`. Each render has its own scope.
+
+```liquid
+<article>
+  <h2><a href="{{ post.url }}">{{ post.title }}</a></h2>
+  <p>{{ post.author }}</p>
+  <p>{{ post.excerpt }}</p>
+</article>
+```
+
+A view can declare one posts query. Keep the arguments in the order shown. The required integer limit is 1–12. Both filters are optional. A literal slug such as `tag: 'harbor'` also works on the index. Current-post filters require a detail view. Without a public tag in first position, a primary-tag query returns no cards.
+
+Use literal file names starting with a lowercase letter and containing up to 64 lowercase letters, digits, underscores or hyphens. Give each layout and partial a distinct name within the ZIP. A layout has one unnamed block. Partials can output values and cannot load other files. A render can pass `post: item`, `post: post` or `site: site`. The available values are `site.title` and the post or item's `title`, `slug`, `url`, `author`, `access`, `excerpt` and `html`. The renderer escapes all values, including HTML. It supports up to three filters from `upcase`, `downcase`, `capitalize` and `strip`. Readers without access receive the title and other public details with an empty body and excerpt.
+
+Keep the multipart upload and total expanded files within 512 KiB, each file within 128 KiB and the ZIP within 32 entries. The [validator](../apps/worker/src/themes/liquid.ts) bounds loop expansion and rejects unrecognized tags and outputs, even in unused files. The [paired examples](../packages/parity/related-helpers.ts) and [browser checks](../packages/parity/README.md#compare-related-posts-and-uploaded-layouts) exercise activation, reader access and switching back to Source.

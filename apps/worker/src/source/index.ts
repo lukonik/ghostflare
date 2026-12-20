@@ -11,6 +11,7 @@ import article from "./post.liquid?raw";
 import standalone from "./page.liquid?raw";
 import signup from "./signup.liquid?raw";
 import featureImage from "./feature-image.liquid?raw";
+import postCard from "./post-card.liquid?raw";
 import screen from "./screen.css?raw";
 import script from "./source.js?raw";
 import mediaStyles from "./media.css?raw";
@@ -44,16 +45,17 @@ interface SourceOptions {
   tag?: Tag;
   author?: Author;
   posts: SourcePost[];
+  related?: SourcePost[];
   page?: number;
   pages?: number;
   archivePath?: string;
   member?: boolean;
   theme?: string;
-  preview?: boolean;
+  preview?: { member: boolean };
 }
 
-// Only the reviewed Source files may use raw HTML and partials. Check every
-// template again on retrieval, independent of the ZIP name or its manifest.
+// Only reviewed Source files may use raw HTML and bundled partials. Sandboxed
+// uploads resolve their own partials separately. Recheck Source on retrieval.
 const sourceFiles = { default: layout, index: listing, post: article, page: standalone, signup };
 export type SourceFiles = typeof sourceFiles;
 export function matchesSource(files: SourceFiles) {
@@ -81,7 +83,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "131d8fa66b0273a3952ab4e76abad085c5dbf4c59dab8a4415e996b0f9351dd9" || // 9dfdc7d
     hex === "0edd4d2efef53f7166bc0647cb75efbb3c3f1e1d17d696f9867b7633db36e055" || // f0cc0b0
     hex === "f359bd217bfdc89fbf04bb76750c74cff590d88cde8a370ee990baf04f62e9ff" || // 72a6dec
-    hex === "21581b6de5090e4894b6fd74300ceffa7c368b23c5f9b20fa4c3f9af13062501" // 970f650
+    hex === "21581b6de5090e4894b6fd74300ceffa7c368b23c5f9b20fa4c3f9af13062501" || // 970f650
+    hex === "ae779886eb1ac3fd0b54c00c4809cb45db4da39d15f0101eb1b119e007d39eb0" // 615d35d
     ? sourceFiles
     : null;
 }
@@ -94,6 +97,7 @@ function compile(files: SourceFiles) {
       page: files.page,
       signup: files.signup,
       featureImage,
+      postCard,
     },
     outputEscape: "escape",
     ownPropertyOnly: true,
@@ -176,7 +180,7 @@ function cover(post: SourcePost, origin: string, listing: boolean) {
   };
 }
 
-function present(post: SourcePost, origin: string, listing = false) {
+function present(post: SourcePost, origin: string, member: boolean, listing = false) {
   const published = new Date(post.publishedAt ?? post.updatedAt);
   const text = paragraphText(post.html);
   return {
@@ -188,7 +192,7 @@ function present(post: SourcePost, origin: string, listing = false) {
       : null,
     showTitle: post.showTitleAndFeatureImage !== false,
     html: post.html,
-    restricted: post.visibility !== "public",
+    access: post.visibility === "public" || (post.visibility === "members" && member),
     url: "/" + encodeURIComponent(post.slug) + "/",
     author: post.authors.map(({ name }) => name).join(", "),
     authors: post.authors.map((author) => ({
@@ -245,7 +249,10 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const { title, description } = site;
   const { tag, author } = options;
   const archive = tag ?? author;
-  const post = options.view !== "index" && options.post ? present(options.post, origin) : null;
+  const post =
+    options.view !== "index" && options.post
+      ? present(options.post, origin, options.preview?.member ?? member)
+      : null;
   const media = post && /class="kg-card kg-(file|audio|video)-card/.test(post.html);
   // Previews stay script-free. Use native playback inside the sandbox and
   // leave the stored HTML and public players untouched.
@@ -257,7 +264,7 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const path = post?.url ?? options.archivePath ?? pagePath(page);
   return engine.renderSync(shell, {
     theme: options.theme,
-    preview: options.preview,
+    preview: !!options.preview,
     isPage: options.view === "page",
     font,
     css: media ? css + "\n" + mediaStyles : css,
@@ -292,6 +299,10 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     next: !post && page < pages ? origin + pagePath(page + 1) : null,
     previous: !post && page > 1 ? origin + pagePath(page - 1) : null,
     allPosts: origin + "/page/2/",
-    posts: options.posts.map((item) => present(item, origin, true)),
+    posts: options.posts.map((item) => present(item, origin, member, true)),
+    // Source's post.hbs requests authors only, so these cards have no tags.
+    related: options.related?.map((item) =>
+      present({ ...item, tags: [], primaryTag: null }, origin, member, true),
+    ),
   });
 }

@@ -9,6 +9,7 @@ import { publicationSettings } from "@ghostflare/database/staff";
 import { postAuthorFilter, publicAuthor, readAuthors } from "./authors";
 import { currentMember } from "../members";
 import { activeTheme, renderTheme, type ThemeEnv } from "../themes";
+import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
 import { renderMissingPage, renderSource, paragraphText } from "../source";
 import type { StaffEnv } from "../auth";
@@ -136,6 +137,20 @@ function contentFields(post: PublicPost, url: URL, reader: Reader) {
         (formats.includes(name) && url.searchParams.has("formats")),
     ),
   );
+}
+
+// Construct a narrow Liquid scope from the same reader-filtered D1 rows as
+// Source. In particular, never pass a staff record, session or preview UUID.
+function themePost(post: PublicPost, reader: Reader) {
+  return {
+    title: post.title,
+    slug: post.slug,
+    url: "/" + encodeURIComponent(post.slug) + "/",
+    author: post.authors.map(({ name }) => name).join(", "),
+    access: post.visibility === "public" || (post.visibility === "members" && reader === "member"),
+    html: post.html,
+    excerpt: paragraphText(post.html).split(" ", 50).join(" "),
+  };
 }
 
 export async function contentPosts(request: Request, env: StaffEnv) {
@@ -280,8 +295,9 @@ async function renderPage(
       : undefined;
   if (archive && !tag && !author) return missingPage();
   if (archive?.[4]) return renderFeed(request, env, tag ?? undefined, author ?? undefined);
-  const member =
-    preview?.member ?? (request.headers.has("cookie") && !!(await currentMember(request, env)));
+  // A preview UUID grants access to one draft. A related query must use the
+  // authenticated reader even when the preview simulates another audience.
+  const member = request.headers.has("cookie") && !!(await currentMember(request, env));
   const reader: Reader = member ? "member" : "anonymous";
   const repo = createPostRepository(env.DB);
   const slug = /^\/([^/]+)\/$/.exec(pathname)?.[1];
@@ -302,11 +318,32 @@ async function renderPage(
   const view = detail ? detail.type : "index";
   if (detail) detail.html = readerHtml(detail.html, origin);
   const site = await publicationSettings(env.DB);
-  if (active?.templates)
-    return renderTheme(request, active.templates, view, {
-      site: { title: site.title },
-      post: detail ? { title: detail.title, html: detail.html } : undefined,
+  async function queryPosts(query: PostQuery) {
+    const current = detail || undefined;
+    const byPrimaryTag = query.tag === "post.primary_tag.slug";
+    const tag = byPrimaryTag ? current?.primaryTag?.slug : query.tag;
+    if (byPrimaryTag && !tag) return [];
+    const { posts } = await repo.listPublic({
+      page: 1,
+      limit: query.limit,
+      reader,
+      tag,
+      excludeId: query.excludeCurrent ? current?.id : undefined,
     });
+    return posts;
+  }
+
+  if (active?.templates) {
+    const template = active.templates[view] ?? active.templates.post;
+    const posts = template.query ? await queryPosts(template.query) : [];
+    return renderTheme(request, template, {
+      site: { title: site.title },
+      post: detail ? themePost(detail, reader) : undefined,
+      posts: posts.map((post) =>
+        themePost({ ...post, html: readerHtml(post.html, origin) }, reader),
+      ),
+    });
+  }
   const key = await contentKey(env.DB);
   const listing = detail
     ? null
@@ -320,6 +357,7 @@ async function renderPage(
       origin,
       key,
       posts: listing?.posts ?? [],
+      related: view === "post" ? await queryPosts({ excludeCurrent: true, limit: 4 }) : [],
       author: author ?? undefined,
       tag: tag ?? undefined,
       page: detail ? 1 : page,
@@ -327,7 +365,7 @@ async function renderPage(
       archivePath: archive ? pathname : undefined,
       post: detail || undefined,
       member,
-      preview: !!preview,
+      preview: preview && { member: preview.member },
       theme: active?.name,
     },
     active?.source,

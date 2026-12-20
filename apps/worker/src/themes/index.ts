@@ -2,7 +2,8 @@ import type { R2Bucket, R2Object } from "@cloudflare/workers-types";
 import { installedSource, type SourceFiles } from "../source";
 import { currentStaff, type StaffEnv } from "../auth";
 import { authorizationError, denied, failure, originError, respond } from "../auth/http";
-import { render, validate, type Templates, type ThemeContext, type View } from "./bundle";
+import { validate } from "./bundle";
+import { compileTheme, type Templates, type ThemeContext } from "./liquid";
 
 export interface ThemeEnv extends StaffEnv {
   THEMES: R2Bucket;
@@ -165,16 +166,25 @@ export async function activeTheme(env: ThemeEnv) {
     if (!source) return null;
     return { name, source, version: object.etag };
   }
-  return { name, templates: files };
+  try {
+    return { name, templates: compileTheme(files) };
+  } catch {
+    return null;
+  }
 }
 
 export function renderTheme(
   request: Request,
-  templates: Templates,
-  view: View,
+  template: ReturnType<typeof compileTheme>["post"],
   context: ThemeContext,
 ) {
-  const html = render(templates[view] ?? templates.post, context);
+  let html;
+  try {
+    html = template.render(context);
+  } catch {
+    // A large post repeated in a template can exhaust its render budget.
+    return new Response("Theme unavailable", { status: 503 });
+  }
   return new Response(request.method === "HEAD" ? null : html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
