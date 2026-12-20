@@ -2,11 +2,11 @@ import { createServer } from "node:http";
 import { createServer as createSmtpServer, type Server } from "node:net";
 import { createInterface } from "node:readline";
 
-type Message = { to: string; subject: string; memberLink?: string };
+type Message = { to: string; subject: string; memberLink?: string; invitationLink?: string };
 
-// Only retain the member action link from the disposable publication. SMTP
-// may split a quoted-printable URL across lines or encode a text part in base64.
-function memberLink(body: string) {
+// Retain only action links from the disposable publication. SMTP may split
+// a quoted-printable URL across lines or encode a text part in base64.
+function actionLinks(body: string) {
   const decoded = body
     .replace(
       /content-transfer-encoding: base64\r?\n(?:[^\n]+\n)*?\r?\n([a-z0-9+/=\r\n]+)/gi,
@@ -15,7 +15,10 @@ function memberLink(body: string) {
     .replace(/=\r?\n/g, "")
     .replace(/=3D/g, "=")
     .replaceAll("&amp;", "&");
-  return decoded.match(/http:\/\/127\.0\.0\.1:\d+\/members\/\?token=[^\s"'<>]+/)?.[0];
+  return {
+    memberLink: decoded.match(/http:\/\/127\.0\.0\.1:\d+\/members\/\?token=[^\s"'<>]+/)?.[0],
+    invitationLink: decoded.match(/http:\/\/127\.0\.0\.1:\d+\/ghost\/signup\/[\w%-]+\//)?.[0],
+  };
 }
 
 function listen(server: Server, port: number, host: string) {
@@ -48,7 +51,7 @@ function startSmtpMailbox(messages: Message[]) {
             .find((header) => /^subject:/i.test(header))
             ?.slice(8)
             .trim();
-          if (to && subject) messages.push({ to, subject, memberLink: memberLink(body) });
+          if (to && subject) messages.push({ to, subject, ...actionLinks(body) });
           body = "";
           headers = undefined;
           to = undefined;
@@ -123,7 +126,7 @@ export async function startMailCapture(options: { port?: number; smtp?: boolean 
       messages.push({
         to,
         subject,
-        memberLink: typeof text === "string" ? memberLink(text) : undefined,
+        ...(typeof text === "string" ? actionLinks(text) : {}),
       });
       response.writeHead(204).end();
     } catch {

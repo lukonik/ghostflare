@@ -23,7 +23,7 @@ export function failure(
   status: number,
   type: string,
   message: string,
-  fields: { code?: string; context?: string; help?: string } = {},
+  fields: { code?: string; context?: string; help?: string; property?: string } = {},
   sessionHeaders?: Headers,
 ) {
   return respond(
@@ -53,6 +53,23 @@ export const denied = () =>
     context:
       "Unable to determine the authenticated user or integration. Check that cookies are being passed through if using session authentication.",
   });
+
+// The Admin API wraps model errors and keeps the failed permission as context.
+export function forbidden(action: string, resource: string) {
+  const context = `You do not have permission to ${action} ${resource}`;
+  const verb =
+    action === "add"
+      ? "save"
+      : action === "destroy"
+        ? "delete"
+        : action === "browse"
+          ? "list"
+          : action;
+  const target = action === "browse" ? resource : resource.slice(0, -1);
+  return failure(403, "NoPermissionError", `Permission error, cannot ${verb} ${target}.`, {
+    context,
+  });
+}
 
 export function originError(request: Request, expected: string) {
   const referrer = request.headers.get("referrer") || request.headers.get("referer");
@@ -95,6 +112,32 @@ export function authorizationError(request: Request) {
 }
 
 const anonymousLimit = 100 * 1024;
+
+export function staffPage(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const positive = (value: string | null, fallback: number) =>
+    Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : fallback;
+  const page = positive(params.get("page"), 1);
+  const limit =
+    params.get("limit") === "all" ? 100 : Math.min(100, positive(params.get("limit"), 15));
+  return {
+    limit,
+    offset: (page - 1) * limit,
+    meta(total: number) {
+      const pages = Math.max(1, Math.ceil(total / limit));
+      return {
+        pagination: {
+          page,
+          limit,
+          total,
+          pages,
+          prev: page > 1 ? page - 1 : null,
+          next: page < pages ? page + 1 : null,
+        },
+      };
+    },
+  };
+}
 
 // Like parseAnonymousBody, check both declared length and streamed bytes
 // before credential lookup or consuming the verification budget.

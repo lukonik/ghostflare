@@ -1,26 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
-import { LogOut, Newspaper } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { LogOut, Newspaper, UsersRound } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminError, adminRequest, getAdmin } from "./api";
 import { SignIn, Verify } from "./sign-in";
 import { Editor, Posts } from "./editor";
 import { ThemePanel } from "../themes/panel";
-
-interface Owner {
-  id: string;
-  name: string;
-  email: string;
-}
+import { Signup } from "./signup";
+import { StaffPanel } from "./staff";
+import { staffAccess, type StaffUser } from "./staff-access";
 
 async function loadSession() {
   const { setup } = await getAdmin<{ setup: [{ status: boolean }] }>("authentication/setup/");
   if (!setup[0].status) return { setup: true };
   const { site } = await getAdmin<{ site: { title: string } }>("site/");
   try {
-    const { users } = await getAdmin<{ users: [Owner] }>("users/me/");
-    return { owner: users[0], site };
+    const { users } = await getAdmin<{ users: [StaffUser] }>("users/me/?include=roles");
+    return { staff: users[0], site };
   } catch (error) {
-    if (error instanceof AdminError && error.status === 403) return { site };
+    if (error instanceof AdminError && [401, 403].includes(error.status)) return { site };
     throw error;
   }
 }
@@ -34,8 +31,13 @@ export function Admin() {
   const beforeLeave = useRef<(() => Promise<unknown>) | null>(null);
   const [destination, setDestination] = useState("/posts/");
   const [failedLogout, setFailedLogout] = useState(false);
+  const [signinError, setSigninError] = useState("");
   const screen = path.split("?")[0].replace(/\/$/, "");
   const post = /^\/editor\/post(?:\/([a-z0-9_-]+))?$/i.exec(screen);
+  const signup = /^\/signup(?:\/(.*))?$/.exec(screen);
+  const signupScreen = Boolean(signup);
+  const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
+  const themeScreen = screen === "/settings/design/change-theme";
   const { data, isError, refetch } = useQuery({
     queryKey: ["session"],
     queryFn: loadSession,
@@ -57,11 +59,12 @@ export function Admin() {
           return;
         }
       }
+      if (next.startsWith("/editor/") || next.startsWith("/settings/")) await refetch();
       if (currentPath() === next) setPath(next);
     };
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
-  }, []);
+  }, [refetch]);
 
   useEffect(() => {
     if (screen === "/signout") {
@@ -76,19 +79,30 @@ export function Admin() {
     if (!data || screen === "/signout") return;
     if (data.setup) {
       if (screen !== "/setup") location.replace("#/setup");
-    } else if (!data.owner && !["/signin", "/signin/verify"].includes(screen)) {
-      if (screen.startsWith("/posts") || screen.startsWith("/editor/")) setDestination(path);
+    } else if (!data.staff && !signupScreen && !["/signin", "/signin/verify"].includes(screen)) {
+      if (
+        screen.startsWith("/posts") ||
+        screen.startsWith("/editor/") ||
+        staffScreen ||
+        themeScreen
+      )
+        setDestination(path);
       location.replace("#/signin");
     }
-  }, [data, path, screen]);
+  }, [data, path, screen, signupScreen, staffScreen, themeScreen]);
 
   async function signedIn(created: boolean) {
     const result = await refetch();
-    if (!result.data?.owner) throw new Error("Unable to load the staff session.");
+    if (!result.data?.staff) throw new Error("Unable to load the staff session.");
     location.replace(created ? "#/setup/onboarding" : "#" + destination);
   }
 
-  if (isError || failedLogout)
+  const returnToSignin = useCallback((message: string) => {
+    setSigninError(message);
+    location.replace("#/signin");
+  }, []);
+
+  if ((!data && isError) || failedLogout)
     return (
       <main role="alert" className="p-8">
         Admin could not complete this request.{" "}
@@ -98,27 +112,55 @@ export function Admin() {
       </main>
     );
   if (!data || screen === "/signout") return null;
-  if (!data.owner) {
+  if (signup && !data.setup)
+    return <Signup token={signup[1] ?? ""} signedIn={signedIn} returnToSignin={returnToSignin} />;
+  if (!data.staff) {
     if (screen === "/signin/verify") return <Verify signedIn={signedIn} />;
-    return <SignIn setup={!!data.setup} title={data.site?.title} signedIn={signedIn} />;
+    return (
+      <SignIn
+        setup={!!data.setup}
+        title={data.site?.title}
+        signedIn={signedIn}
+        initialError={signinError}
+      />
+    );
   }
 
-  if (post) return <Editor postId={post[1]} beforeLeave={beforeLeave} />;
+  const staff = data.staff;
+  const access = staffAccess(staff);
+  if (post)
+    return <Editor key={staff.id} staff={staff} postId={post[1]} beforeLeave={beforeLeave} />;
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex flex-col gap-8 w-64 bg-[#f9fafb] p-5">
+    <div className="flex min-h-screen flex-col sm:flex-row">
+      <aside className="flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64">
         <strong className="truncate text-lg">{data.site?.title}</strong>
         <a
-          className="flex items-center gap-3 bg-black/5 rounded-md p-2 font-medium"
+          className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
           href="#/posts/"
+          aria-current={!staffScreen && !themeScreen ? "page" : undefined}
         >
-          <Newspaper size={17} /> Posts
+          <Newspaper size={17} aria-hidden /> Posts
         </a>
-        <a className="px-2 font-medium" href="#/settings/design/change-theme">
-          Change theme
-        </a>
+        {access.staffSettings && (
+          <a
+            className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
+            href="#/settings/staff"
+            aria-current={staffScreen ? "page" : undefined}
+          >
+            <UsersRound size={17} aria-hidden /> Staff
+          </a>
+        )}
+        {access.administrator && (
+          <a
+            className="px-2 font-medium"
+            href="#/settings/design/change-theme"
+            aria-current={themeScreen ? "page" : undefined}
+          >
+            Change theme
+          </a>
+        )}
         <div className="mt-auto">
-          <div className="font-semibold truncate">{data.owner.name}</div>
+          <div className="font-semibold truncate">{staff.name}</div>
           <a
             href="#/signout"
             className="flex gap-2 items-center text-sm text-gray-600 mt-2 hover:text-black"
@@ -128,7 +170,23 @@ export function Admin() {
           </a>
         </div>
       </aside>
-      {screen === "/settings/design/change-theme" ? <ThemePanel /> : <Posts />}
+      {staffScreen && access.staffSettings ? (
+        <StaffPanel key={staff.id} staff={staff} path={path} />
+      ) : themeScreen && access.administrator ? (
+        <ThemePanel />
+      ) : staffScreen || themeScreen ? (
+        <main className="p-8">
+          <h1 className="mb-2 text-xl font-semibold">Access denied</h1>
+          <p role="alert" className="mb-4">
+            You don’t have permission to open these settings.
+          </p>
+          <a className="underline" href="#/posts/">
+            Go to Posts
+          </a>
+        </main>
+      ) : (
+        <Posts key={staff.id + ":" + access.ownPostsOnly} staff={staff} />
+      )}
     </div>
   );
 }

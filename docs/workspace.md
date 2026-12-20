@@ -15,6 +15,8 @@ pnpm test
 
 Use the [staff comparison](../packages/parity/README.md#compare-owner-sessions) for a fresh, fully configured Admin on every run. For manual testing, apply `pnpm --filter @ghostflare/worker exec wrangler d1 migrations apply DB --local` only on a disposable local publication. In the ignored `apps/worker/.dev.vars`, set `ADMIN_ORIGIN` to `http://127.0.0.1:3000` and `BETTER_AUTH_SECRET` to a fresh random 32-byte secret. Open `/ghost/` on that origin with `pnpm dev`. Use a fictitious owner. Returning on a new device requires a loopback mail sink configured as `STAFF_MAIL_URL`. The automated scenario supplies one. Admin fails closed without the origin and secret.
 
+For [staff invitations and role changes](../packages/parity/README.md#compare-editorial-roles), use the disposable fixtures or apply the local migrations through `0006_staff_invites.sql` before signing in. As the owner, open **Staff** and choose **Invite people**. The same loopback mailbox receives invitation links. Keep those links private. Use a separate browser context for the invitee. The Admin API checks current roles on each request. Reopening an editor refreshes the available controls.
+
 Run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
 
 The port's workspace discovers packages under `apps/` and `packages/`. The Ghost checkout under `upstream/ghost` uses its own toolchain. Building, checking, and serving the Worker requires no Ghost checkout, database, or Cloudflare account.

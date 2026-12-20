@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -17,21 +18,119 @@ export async function siteTitle(db: D1Database) {
 }
 
 export async function bylines(db: D1Database) {
-  const authors = await drizzle(db).select({ id: user.id, name: user.name }).from(user);
-  return new Map(authors.map((author) => [author.id, author.name]));
+  const authors = await drizzle(db)
+    .select({ id: user.id, name: user.name, slug: user.slug })
+    .from(user);
+  return new Map(authors.map((author) => [author.id, author]));
 }
+
+export type Bylines = Awaited<ReturnType<typeof bylines>>;
 
 export const user = sqliteTable("staff_user", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   name: text("name").notNull(),
+  slug: text("slug").unique(),
   image: text("image"),
   ...timestamps,
   lastSeen: integer("last_seen", { mode: "timestamp_ms" }),
   status: text("status").notNull(),
   role: text("role").notNull(),
 });
+
+export const role = sqliteTable("staff_role", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  description: text("description").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
+export function listRoles(db: D1Database) {
+  // Preserve fixture order, including integration roles, across requests.
+  return drizzle(db)
+    .select({
+      id: role.id,
+      name: role.name,
+      description: role.description,
+      created_at: role.createdAt,
+      updated_at: role.createdAt,
+    })
+    .from(role)
+    .orderBy(sql`rowid`);
+}
+
+export const invite = sqliteTable("staff_invite", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  role: text("role")
+    .notNull()
+    .references(() => role.name),
+  digest: text("digest").notNull().unique(),
+  status: text("status", { enum: ["pending", "sent"] }).notNull(),
+  expires: integer("expires").notNull(),
+  ...timestamps,
+});
+
+// Never replace a link after its recipient has already joined or its sender
+// has lost the role used to authorize the request.
+export async function reserveStaffInvite(
+  db: D1Database,
+  sender: { id: string; role: string },
+  pending: Pick<typeof invite.$inferSelect, "id" | "email" | "role" | "digest" | "expires">,
+) {
+  const result = await db
+    .prepare(`INSERT INTO staff_invite
+    (id, email, role, digest, expires, status, created_at, updated_at)
+    SELECT ?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?6
+    WHERE NOT EXISTS (SELECT 1 FROM staff_user WHERE email = ?2)
+      AND EXISTS (SELECT 1 FROM staff_user WHERE id = ?7 AND role = ?8 AND status = 'active')
+    ON CONFLICT(email) DO UPDATE SET id = excluded.id, role = excluded.role,
+      digest = excluded.digest, expires = excluded.expires, status = 'pending',
+      created_at = excluded.created_at, updated_at = excluded.updated_at`)
+    .bind(
+      pending.id,
+      pending.email,
+      pending.role,
+      pending.digest,
+      pending.expires,
+      Date.now(),
+      sender.id,
+      sender.role,
+    )
+    .run();
+  return result.meta.changes === 1;
+}
+
+// Recheck the token in the same D1 batch as both Better Auth inserts. If a
+// replacement, revocation or another acceptance won during password hashing,
+// the SELECTs insert nothing. A failed credential insert rolls everything back.
+export async function acceptStaffInvite(
+  db: D1Database,
+  digest: string,
+  person: { name: string; slug: string; passwordHash: string },
+) {
+  const id = crypto.randomUUID().replaceAll("-", "").slice(0, 24);
+  const now = Date.now();
+  const [created] = await db.batch([
+    db
+      .prepare(`INSERT INTO staff_user
+      (id, name, slug, email, email_verified, created_at, updated_at, status, role)
+      SELECT ?1, ?2, ?3, email, 1, ?4, ?4, 'active', role FROM staff_invite
+      WHERE digest = ?5 AND status = 'sent' AND expires >= ?4`)
+      .bind(id, person.name, person.slug, now, digest),
+    db
+      .prepare(`INSERT INTO staff_account
+      (id, user_id, account_id, provider_id, created_at, updated_at, password)
+      SELECT ?1, id, id, 'credential', ?2, ?2, ?3 FROM staff_user WHERE id = ?4`)
+      .bind(crypto.randomUUID(), now, person.passwordHash, id),
+    db
+      .prepare(`DELETE FROM staff_invite WHERE digest = ?1
+      AND EXISTS (SELECT 1 FROM staff_user WHERE id = ?2)`)
+      .bind(digest, id),
+  ]);
+  return created.meta.changes === 1;
+}
 
 export const account = sqliteTable("staff_account", {
   id: text("id").primaryKey(),

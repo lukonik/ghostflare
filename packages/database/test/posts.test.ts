@@ -53,7 +53,7 @@ const draft: Draft = {
 };
 
 test("reopens and edits a private draft, publishes to the web only, then withdraws", async () => {
-  const created = await repository.createDraft(draft);
+  const created = await repository.create(draft);
   expect(created).toMatchObject({ ...draft, status: "draft", publishedAt: null });
   expect(await repository.findById(draft.id)).toEqual(created);
   expect(await repository.findPublicBySlug(draft.slug)).toBeNull();
@@ -92,12 +92,37 @@ test("reopens and edits a private draft, publishes to the web only, then withdra
   expect(await repository.findPublicBySlug(draft.slug)).toBeNull();
 });
 
+test("author filters count only matching posts and stale deletes cannot remove reassigned work", async () => {
+  const own = await repository.create(draft);
+  const other = await repository.create(
+    { ...draft, id: "2", authorId: "writer", slug: "monday" },
+    "editor",
+  );
+  expect(other).toMatchObject({
+    status: "published",
+    publishedBy: "editor",
+    publishedAt: other.createdAt,
+  });
+  const reassigned = await repository.edit(own.id, own.updatedAt, { authorId: "writer" });
+  expect(reassigned?.authorId).toBe("writer");
+  expect(await repository.remove(own.id, own.updatedAt)).toBeUndefined();
+  expect(await repository.listAdmin(1, 1, undefined, "owner")).toEqual({ rows: [], total: 0 });
+  expect(await repository.listAdmin(1, 1, "draft", "writer")).toMatchObject({
+    rows: [{ id: own.id }],
+    total: 1,
+  });
+  expect((await repository.listAdmin(2, 1, undefined, "writer")).total).toBe(2);
+  expect(await repository.remove(own.id, reassigned!.updatedAt)).toEqual({ id: own.id });
+  expect(await repository.findById(own.id)).toBeNull();
+  expect(await repository.findById(other.id)).toEqual(other);
+});
+
 test("round-trips a large UTF-8 post exactly and rejects an oversized replacement", async () => {
   const large = content("Šibenik ⛴ ".repeat(60), 1140);
   const bytes = (value: string) => Buffer.byteLength(value, "utf8");
   expect(bytes(large.lexical)).toBe(1_097_910);
   expect(bytes(large.html)).toBe(897_180);
-  const saved = await repository.createDraft({ ...draft, ...large });
+  const saved = await repository.create({ ...draft, ...large });
   const reopened = await repository.findById(draft.id);
   expect(reopened?.lexical === large.lexical).toBe(true);
   expect(reopened?.html === large.html).toBe(true);
@@ -116,7 +141,7 @@ test("round-trips a large UTF-8 post exactly and rejects an oversized replacemen
 
 test("only one concurrent edit wins, even within one clock tick", async () => {
   vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
-  const created = await repository.createDraft(draft);
+  const created = await repository.create(draft);
   const results = await Promise.all(
     ["Pier one", "Pier two"].map((title) =>
       repository.edit(draft.id, created.updatedAt, { title }),
@@ -136,7 +161,7 @@ test("only one concurrent edit wins, even within one clock tick", async () => {
 });
 
 test("rolls back a failed email insert, then accepts one retry", async () => {
-  const created = await repository.createDraft(draft);
+  const created = await repository.create(draft);
   const publish = () =>
     repository.edit(created.id, created.updatedAt, { status: "published", newsletterId: "ferry" });
   await binding
@@ -172,7 +197,7 @@ test("rolls back a failed email insert, then accepts one retry", async () => {
 test("filters before counting and paginates tied dates with a stable ID order", async () => {
   vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
   for (const id of ["3", "1", "2", "4", "5", "6"]) {
-    const post = await repository.createDraft({
+    const post = await repository.create({
       ...draft,
       id,
       slug: `ferry-${id}`,

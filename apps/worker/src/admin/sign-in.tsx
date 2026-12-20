@@ -6,9 +6,19 @@ import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { AdminError, adminRequest } from "./api";
 
-type SignedIn = (created: boolean) => Promise<void>;
+export type SignedIn = (created: boolean) => Promise<void>;
 
-function Frame({ title, children, error }: { title: string; children: ReactNode; error: string }) {
+export function AuthFrame({
+  title,
+  children,
+  error = "",
+  signup = false,
+}: {
+  title: string;
+  children: ReactNode;
+  error?: string;
+  signup?: boolean;
+}) {
   return (
     <main className="min-h-screen grid place-items-center px-6 bg-[#f9fafb]">
       <div className="max-w-[400px] w-full py-12">
@@ -17,10 +27,21 @@ function Frame({ title, children, error }: { title: string; children: ReactNode;
             aria-hidden
             className="size-15 rounded-full bg-[radial-gradient(circle_at_30%_20%,#4c5156,#161719_60%,#060709)]"
           />
-          <h1 className="text-4xl font-bold tracking-tighter leading-tight">{title}</h1>
+          <h1
+            className={
+              signup
+                ? "text-[2rem] font-bold tracking-tight leading-tight [font-family:Arial,sans-serif]"
+                : "text-4xl font-bold tracking-tighter leading-tight"
+            }
+          >
+            {title}
+          </h1>
         </header>
         {children}
-        <p role="alert" className="text-red-600 mt-6 min-h-6 text-center">
+        <p
+          role="alert"
+          className={signup && !error ? "sr-only" : "text-red-600 mt-6 min-h-6 text-center"}
+        >
           {error}
         </p>
       </div>
@@ -51,12 +72,14 @@ export function SignIn({
   setup,
   title,
   signedIn,
+  initialError = "",
 }: {
   setup: boolean;
   title?: string;
   signedIn: SignedIn;
+  initialError?: string;
 }) {
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const form = useForm({
     defaultValues: { blogTitle: "", name: "", email: "", password: "" },
     onSubmit: async ({ value }) => {
@@ -91,7 +114,7 @@ export function SignIn({
     },
   });
   return (
-    <Frame title={setup ? "Welcome to Ghost." : (title ?? "Ghost")} error={error}>
+    <AuthFrame title={setup ? "Welcome to Ghost." : (title ?? "Ghost")} error={error}>
       <form
         className="grid gap-6"
         noValidate
@@ -131,7 +154,7 @@ export function SignIn({
           )}
         </form.Subscribe>
       </form>
-    </Frame>
+    </AuthFrame>
   );
 }
 
@@ -164,7 +187,7 @@ export function Verify({ signedIn }: { signedIn: SignedIn }) {
   });
   const busy = verify.isPending || resend.isPending;
   return (
-    <Frame title="Verify it’s really you" error={error}>
+    <AuthFrame title="Verify it’s really you" error={error}>
       <p className="text-lg text-center text-gray-600 mb-7">
         It looks like you’re signing in from a new device. A 6-digit sign-in verification code has
         been sent to your email to keep your account safe.
@@ -205,6 +228,6 @@ export function Verify({ signedIn }: { signedIn: SignedIn }) {
         </div>
         <Submit disabled={busy} label="Verify" retry={!!error} />
       </form>
-    </Frame>
+    </AuthFrame>
   );
 }

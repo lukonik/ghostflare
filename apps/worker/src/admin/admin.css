@@ -20,3 +20,28 @@ button:not(:disabled) {
   background-clip: text;
   -webkit-text-fill-color: currentColor;
 }
+
+.staff-input {
+  @apply min-h-8 rounded-lg border border-black/15 px-3 text-sm font-normal outline-none focus-visible:border-black/60 focus-visible:ring-3 focus-visible:ring-black/5 disabled:opacity-60;
+}
+
+.staff-button-outline,
+.staff-button-primary {
+  @apply inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-full px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-55;
+}
+
+.staff-button-outline {
+  @apply border border-black/15 bg-white hover:bg-gray-50;
+}
+
+.staff-button-primary {
+  @apply bg-[#0b0c0d] px-4 text-white hover:bg-black;
+}
+
+.staff-tab {
+  @apply shrink-0 border-b-2 border-transparent py-2 text-sm font-medium text-gray-600 focus-visible:outline-2 data-selected:border-[#15171a] data-selected:text-[#15171a];
+}
+
+.koenig-react-editor.koenig-lexical .kg-prose > p {
+  font-size: 20px;
+}

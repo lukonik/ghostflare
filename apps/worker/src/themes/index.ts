@@ -103,10 +103,22 @@ export async function handleThemes(request: Request, env: ThemeEnv) {
   const refused =
     authorizationError(request) ?? originError(request, env.ADMIN_ORIGIN ?? url.origin);
   if (refused) return refused;
-  if (!(await currentStaff(request, env))) return denied();
+  const staff = await currentStaff(request, env);
+  if (!staff) return denied();
 
   const bucket = env.THEMES;
   const [, action, name] = match;
+  // All editorial roles may browse. Reading the active theme is a distinct
+  // permission, and only administrators may replace or activate a theme.
+  if (staff.role !== "Owner" && staff.role !== "Administrator") {
+    const permission = name ? "activate" : action === "upload" ? "add" : "read_active";
+    if (name || action === "upload" || (action === "active" && staff.role === "Contributor"))
+      return failure(
+        403,
+        "NoPermissionError",
+        `You do not have permission to ${permission} themes`,
+      );
+  }
   if (request.method === "POST" && action === "upload") {
     if (url.searchParams.has("copy_settings_from"))
       return failure(422, "ValidationError", "Custom theme settings cannot be copied.");

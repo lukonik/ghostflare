@@ -10,7 +10,11 @@ export const worker = process.env.PARITY_WORKER === "1";
 
 // Run the same browser requests on both sites. The isolated Ghost fixture
 // cannot load Portal's external bundle, so also exercise the Worker UI below.
-export async function requestLink(page: Page, action: "signup" | "signin") {
+export async function requestLink(
+  page: Page,
+  action: "signup" | "signin",
+  email: string = fixture.email,
+) {
   const sent = await page.evaluate(
     async ({ email, action }) => {
       const integrity = await fetch("/members/api/integrity-token/");
@@ -21,7 +25,7 @@ export async function requestLink(page: Page, action: "signup" | "signin") {
       });
       return [integrity.status, response.status, (await response.text()) === "{}"];
     },
-    { email: fixture.email, action },
+    { email, action },
   );
   expect(sent, "Request a magic link").toEqual([200, 201, true]);
 }
@@ -31,6 +35,7 @@ export async function followLink(
   mailUrl: string,
   action: string,
   expectedCount: number,
+  email: string = fixture.email,
 ) {
   let href: string | undefined;
   await expect
@@ -40,13 +45,13 @@ export async function followLink(
         const messages: { to: string; memberLink?: string }[] = await mail.json();
         const links = messages.filter((message) => message.memberLink);
         const last = links.at(-1);
-        if (last?.to === fixture.email) href = last.memberLink;
+        if (last?.to === email) href = last.memberLink;
         return links.length;
       },
       { timeout: 5000 },
     )
     .toBe(expectedCount);
-  assert(href, "Expected one magic link for the synthetic owner email");
+  assert(href, "Expected a magic link for the synthetic member email");
   const url = new URL(href);
   assert(url.origin === new URL(page.url()).origin && url.pathname === "/members/");
   assert(!!url.searchParams.get("token") && url.searchParams.get("action") === action);
@@ -73,14 +78,14 @@ export async function followLink(
   }
 }
 
-export async function identity(page: Page, signedIn: boolean) {
+export async function identity(page: Page, signedIn: boolean, email: string = fixture.email) {
   const account = await page.request.get("/members/api/member/");
   const session = await page.request.get("/members/api/session/");
   expect([account.status(), session.status()]).toEqual(signedIn ? [200, 200] : [204, 204]);
   if (!signedIn) return;
   const member = await account.json();
-  const { email, status, paid } = member;
-  expect({ email, status, paid }).toEqual({ email: fixture.email, status: "free", paid: false });
+  const { status, paid } = member;
+  expect({ email: member.email, status, paid }).toEqual({ email, status: "free", paid: false });
   let claims;
   try {
     const [header, payload, signature] = (await session.text()).split(".");
@@ -104,7 +109,7 @@ export async function identity(page: Page, signedIn: boolean) {
   }
   expect(claims).toEqual({
     algorithm: "RS512",
-    sub: fixture.email,
+    sub: email,
     scope: "members:identity",
     lifetime: 600,
     valid: true,

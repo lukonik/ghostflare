@@ -3,7 +3,10 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { authorizationError, denied, failure, originError, readBody, respond } from "./http";
 import { clearLimit, clearVerificationEmailLimit, limit } from "./limits";
-import { profile, setup } from "./owner";
+import { directory } from "./directory";
+import { invitation } from "./invites";
+import { setup } from "./owner";
+import { isStaffRole, type StaffIdentity } from "./roles";
 import { session, user } from "@ghostflare/database/staff";
 import {
   cookieName,
@@ -17,6 +20,7 @@ import {
 import { consumeCode, sendCode, verification } from "./verification";
 
 export type { StaffEnv } from "./staff";
+export type { StaffRole, StaffIdentity } from "./roles";
 
 const credentials = z.object({
   username: z.string().min(1),
@@ -130,27 +134,36 @@ async function signOut(ctx: StaffContext, current: Login) {
   return response;
 }
 
-function authorized(login: Login | null): login is Login {
-  return login?.session.state === "verified" && login.user.role === "Owner";
+function authorized(login: Login | null): login is Login & { user: StaffIdentity } {
+  return login?.session.state === "verified" && isStaffRole(login.user.role);
 }
 
-export async function currentStaff(request: Request, env: StaffEnv) {
+export async function currentStaff(request: Request, env: StaffEnv): Promise<StaffIdentity | null> {
   if (authorizationError(request)) return null;
   const ctx = staffContext(request, env);
   if (originError(request, ctx.origin)) return null;
   const current = await readSession(ctx);
   if (!authorized(current)) return null;
-  const { id, name, email } = current.user;
-  return { id, name, email, role: "Owner" as const };
+  const { id, name, email, role } = current.user;
+  return { id, name, email, role };
 }
 
 export async function handleStaff(request: Request, env: StaffEnv): Promise<Response | undefined> {
   const path = new URL(request.url).pathname.replace(/\/$/, "");
+  if (request.method === "GET" && /^\/ghost\/signup\/[\w-]+$/.test(path)) {
+    const response = respond(302, null);
+    response.headers.set("Location", "/ghost/#" + path.slice("/ghost".length));
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
   const action = request.method + " " + path;
   const ctx = staffContext(request, env);
   if (action === "GET /ghost/api/admin/site") return setup(ctx, true);
   if (action === "GET /ghost/api/admin/authentication/setup") return setup(ctx);
   switch (action) {
+    case "GET /ghost/api/admin/authentication/invitation":
+    case "POST /ghost/api/admin/authentication/invitation":
+      return invitation(ctx);
     case "POST /ghost/api/admin/authentication/setup":
     case "POST /ghost/api/admin/session":
     case "POST /ghost/api/admin/session/verify":
@@ -163,14 +176,16 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
       if (path.endsWith("/verify")) return verification(ctx, input);
       return signIn(ctx, input);
     }
-    case "DELETE /ghost/api/admin/session":
-    case "GET /ghost/api/admin/users/me": {
-      const refused = authorizationError(request) ?? originError(request, ctx.origin);
-      if (refused) return refused;
-      const current = await readSession(ctx);
-      if (!authorized(current)) return denied();
-      if (request.method === "DELETE") return signOut(ctx, current);
-      return respond(200, { users: [profile(current.user, ctx.origin)] });
-    }
+  }
+  if (
+    action === "DELETE /ghost/api/admin/session" ||
+    /^\/ghost\/api\/admin\/(users|roles|invites)(?:\/|$)/.test(path)
+  ) {
+    const refused = authorizationError(request) ?? originError(request, ctx.origin);
+    if (refused) return refused;
+    const current = await readSession(ctx);
+    if (!authorized(current)) return denied();
+    if (action === "DELETE /ghost/api/admin/session") return signOut(ctx, current);
+    return directory(ctx, current.user, path);
   }
 }

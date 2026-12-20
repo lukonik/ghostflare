@@ -5,11 +5,13 @@ import type { PostVisibility } from "./posts";
 
 export function PostSettings({
   close,
+  canManageAccess,
   disabled,
   visibility,
   onVisibility,
 }: {
   close: () => void;
+  canManageAccess: boolean;
   disabled: boolean;
   visibility: PostVisibility;
   onVisibility: (visibility: PostVisibility) => void;
@@ -43,24 +45,26 @@ export function PostSettings({
           <X size={18} aria-hidden />
         </Button>
       </header>
-      <div>
-        <label htmlFor="post-access" className="mb-2 block text-sm font-semibold">
-          Post access
-        </label>
-        <select
-          id="post-access"
-          data-testid="settings-visibility-select"
-          value={visibility}
-          disabled={disabled}
-          onChange={(event) =>
-            onVisibility(event.target.value === "members" ? "members" : "public")
-          }
-          className="w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm disabled:opacity-50"
-        >
-          <option value="public">Public</option>
-          <option value="members">Members only</option>
-        </select>
-      </div>
+      {canManageAccess && (
+        <div>
+          <label htmlFor="post-access" className="mb-2 block text-sm font-semibold">
+            Post access
+          </label>
+          <select
+            id="post-access"
+            data-testid="settings-visibility-select"
+            value={visibility}
+            disabled={disabled}
+            onChange={(event) =>
+              onVisibility(event.target.value === "members" ? "members" : "public")
+            }
+            className="w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm disabled:opacity-50"
+          >
+            <option value="public">Public</option>
+            <option value="members">Members only</option>
+          </select>
+        </div>
+      )}
     </aside>
   );
 }

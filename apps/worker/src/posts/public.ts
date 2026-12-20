@@ -1,5 +1,6 @@
 import { contentKey, createPostRepository, type Reader } from "@ghostflare/database";
-import { bylines, siteTitle } from "@ghostflare/database/staff";
+import { bylines, siteTitle, type Bylines } from "@ghostflare/database/staff";
+import { staffSlug } from "../auth/owner";
 import { currentMember } from "../members";
 import { activeTheme, renderTheme, type ThemeEnv } from "../themes";
 import { cachedPublic } from "./cache";
@@ -62,16 +63,10 @@ export async function preview(request: Request, env: ThemeEnv) {
 type PublicPost = NonNullable<
   Awaited<ReturnType<ReturnType<typeof createPostRepository>["findPublicBySlug"]>>
 >;
-const withAuthor = (post: PublicPost, authors: Map<string, string>) => {
-  const author = authors.get(post.authorId) ?? "Ghost";
-  const authorSlug =
-    author
-      .split(" ")[0]
-      .normalize("NFKD")
-      .toLowerCase()
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") || "user";
+const withAuthor = (post: PublicPost, authors: Bylines) => {
+  const writer = authors.get(post.authorId);
+  const author = writer?.name ?? "Ghost";
+  const authorSlug = writer?.slug ?? staffSlug(author);
   return { ...post, author, authorSlug };
 };
 const utc = (date: string | null) => date?.replace(/\.\d{3}Z$/, "+00:00") ?? null;

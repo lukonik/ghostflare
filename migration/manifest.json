@@ -579,6 +579,54 @@
             "operation": "Publish confirmation",
             "classification": "adapt",
             "target": "React confirmation flow. Flush dirty drafts first and check web-only publication sends no newsletter."
+          },
+          {
+            "path": "clients/admin/src/settings/general/invite-user-modal.tsx",
+            "operation": "Invite and check for duplicates",
+            "classification": "port",
+            "target": "apps/worker/src/admin/staff.tsx loads the assignable roles and checks staff and invitation pages. Verify the requested role and captured signup link.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "clients/admin/src/settings/general/users.tsx",
+            "operation": "Staff tabs, invitation controls and role edit entry",
+            "classification": "port",
+            "target": "apps/worker/src/admin/staff.tsx follows directory pagination and deletes the original invitation before resending. The full settings shell remains under #30.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "clients/admin/src/settings/general/users/role-selector.tsx",
+            "operation": "Select a new staff role",
+            "classification": "port",
+            "target": "RoleDialog uses the Admin roles and users endpoints with the publication’s role IDs.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "clients/admin/src/auth/signup.tsx",
+            "operation": "Accept an invitation and open the staff session",
+            "classification": "port",
+            "target": "apps/worker/src/admin/signup.tsx validates the invitation, presents the bound email and signs in through the staff session API.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "clients/admin/src/posts/list/posts-list-screen.tsx",
+            "operation": "Contributor and Author list restriction",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/posts.tsx filters by the signed-in writer ID. The API separately permits staff reads.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-header-actions.tsx",
+            "operation": "Contributor save and author publish controls",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/index.tsx checks the role and saved authorship on entry. Keep the API as the write authority.",
+            "gaps": ["G02"],
+            "issues": [18]
           }
         ],
         "status": "in-progress",
@@ -587,14 +635,16 @@
           "#11 and #13 → apps/worker/src/admin/editor and themes/panel.tsx. Reopen, save by shortcut, preview and change a Liquid theme. See migration/sessions/phase-5.md.",
           "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts cover upload, retry, preview, publish and Posts confirmation. See migration/sessions/phase-5.md.",
           "Phase 5 #15, #16 • packages/parity/test/withdrawal.test.ts confirms withdrawal and reopening on both sides. restricted.test.ts checks the Worker Post access selector and anonymous responses after each change.",
-          "Phase 6 #17 · migration/sessions/phase-6.md · Owner publication, theme activation, withdrawal and further edits passed on both targets. The expired Worker session retained the unsaved title after a refused write."
+          "Phase 6 #17 · migration/sessions/phase-6.md · Owner publication, theme activation, withdrawal and further edits passed on both targets. The expired Worker session retained the unsaved title after a refused write.",
+          "#18 · migration/sessions/phase-7.md · packages/parity/test/staff-invites.test.ts compares invitation, signup, Contributor save and refused publication, owner promotion, publication and unchanged free member access. Both targets caught the changed denial."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
           "Independent review caught Back losing unsaved edits. Flushing before hash navigation passed both browser tests. Visual and recovery coverage remains open.",
           "Independent review found navigation could discard an in-flight image. Worker test delays upload through attempted publication and navigation.",
           "Independent review found risk of normalizing unchanged Lexical during withdrawal. Only changed fields accompany status transitions. See migration/sessions/phase-5.md.",
-          "#17 · Review found automatic refresh could discard edits. Focus and reconnect regression covered in packages/parity/test/draft.test.ts. Full recovery remains G02."
+          "#17 · Review found automatic refresh could discard edits. Focus and reconnect regression covered in packages/parity/test/draft.test.ts. Full recovery remains G02.",
+          "#18 · Independent code review and five paired desktop captures. Corrected dialog positioning, signup spacing, incomplete directory pages, duplicate invitation checks and stale resend. Rechecked enabled Author publication and Contributor Save. Settings, profile and editor layout differences remain under #30."
         ]
       }
     },
@@ -1324,6 +1374,54 @@
             "decisionNeeded": "Can the existing presence service use an adapted D1 store or must its lease rules be ported to conditional writes?",
             "gaps": ["G14"],
             "issues": []
+          },
+          {
+            "path": "ghost/core/server/models/role.js",
+            "operation": "Role.permissible for assignable staff roles",
+            "classification": "port",
+            "target": "apps/worker/src/auth/roles.ts and directory.ts check actor, target and requested role against the publication role directory.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "ghost/core/server/models/user.js",
+            "operation": "User.permissible for role changes",
+            "classification": "port",
+            "target": "apps/worker/src/auth/directory.ts checks self edits and owner protection. Recheck both roles on the D1 update and read the current role on subsequent requests.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "ghost/core/server/models/invite.js",
+            "operation": "Invite.permissible, expiry and status",
+            "classification": "port",
+            "target": "apps/worker/src/auth/invites.ts guards invitation creation, delivery, listing and revocation. Validate the sent invitation on acceptance.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "ghost/core/server/services/invites/accept.ts",
+            "operation": "Transactional staff signup",
+            "classification": "replace",
+            "target": "packages/database/src/staff.ts and migration 0006 use a one-use digest, Better Auth password service and a conditional D1 batch. Verify rollback, competing requests and earlier owner data.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "ghost/core/server/models/relations/authors.js",
+            "operation": "Primary writer check before Post.permissible",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts checks persisted authorship and requested authors before add, edit and delete. Multiple authors remain under #22.",
+            "gaps": ["G02"],
+            "issues": [18]
+          },
+          {
+            "path": "ghost/core/server/auth/permissions/permissions-data.ts",
+            "operation": "Post and theme permissions for browser staff sessions",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts and themes/index.ts distinguish browse, active theme, upload and activation. Images remain available to Contributors.",
+            "gaps": ["G02"],
+            "issues": [18]
           }
         ],
         "status": "in-progress",
@@ -1334,7 +1432,8 @@
           "#10, #11, #13 → apps/worker/src/members, posts and themes. See migration/sessions/phase-5.md. Shared checks cover same-email free sessions, private drafts, GET and failed edit behavior, rendered preview, R2 upload and Liquid activation. G02, G03 and G05 retain broader gaps.",
           "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts exercise R2 originals, web publication, author, canonical, pagination, Liquid Source and an existing Content API client. See migration/sessions/phase-5.md and G04–G06.",
           "Phase 5 #15, #16 • packages/parity/test/{withdrawal,restricted,cache,image}.test.ts cover article withdrawal, authorized HTML, member-only images, empty keyed API projections and a second local reader Worker. See migration/sessions/phase-5.md and G06.",
-          "Phase 6 #17 · migration/sessions/phase-6.md · Paired browser and HTTP checks passed for owner actions, R2 Source activation against Source 1.7.7, public and restricted reads, withdrawal and anonymous and free previews. The published UUID field differs under G06."
+          "Phase 6 #17 · migration/sessions/phase-6.md · Paired browser and HTTP checks passed for owner actions, R2 Source activation against Source 1.7.7, public and restricted reads, withdrawal and anonymous and free previews. The published UUID field differs under G06.",
+          "#18 · migration/sessions/phase-7.md · packages/parity/test/editorial-permissions.test.ts compares six roles on disposable Ghost and workerd, including failed writes, direct reads, theme management and demotion. packages/database/test/staff.test.ts covers D1 acceptance, rollback and races. G02 records the Author visibility failure and integration-role difference."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -1343,7 +1442,8 @@
           "Independent #10/#11/#13 review confirmed separate member storage, bounded authenticated JSON, 301 guard on published previews and theme validation before R2 writes.",
           "Independent review found MIME, protected slug, email-only, paging and member route gaps. Added regression checks. Paired visual review covered 1280 and 390 px with external images blocked.",
           "Independent review led to checks for untouched Lexical and field selections omitting access. Raw HTML, DOM, API and repeated access changes checked locally.",
-          "#17 · Review found incomplete Source activation and preview audience handling. New checks cover reactivation, unchanged warm pages until activation, image gating and removal of the preview referrer. G05 and G06 remain open."
+          "#17 · Review found incomplete Source activation and preview audience handling. New checks cover reactivation, unchanged warm pages until activation, image gating and removal of the preview referrer. G05 and G06 remain open.",
+          "#18 · Independent review found silent status changes and divergent byline slugs. Mixed suspension writes now fail with 422. Two writers sharing a first name kept distinct slugs in Admin, the article and the Content API. Expanded permissions remain open."
         ]
       }
     },

@@ -21,7 +21,7 @@ const setupSchema = z.object({
 });
 
 // ghost/core/server/lib/validate-password.ts
-function passwordError(password: string, email: string, title: string, host: string) {
+export function passwordError(password: string, email: string, title: string, host: string) {
   if (password.length > 256) return "Your password is too long.";
   if (Array.from(password).length < 10) return "Your password must be at least 10 characters long.";
   const insecure = "Sorry, you cannot use an insecure password.";
@@ -49,28 +49,63 @@ function passwordError(password: string, email: string, title: string, host: str
   }
 }
 
-type Profile = Pick<
-  typeof user.$inferSelect,
-  "id" | "name" | "email" | "role" | "status" | "createdAt" | "updatedAt"
-> & { lastSeen?: Date | null };
-
-export function profile(person: Profile, origin: string) {
-  const { id, name, email, status } = person;
-  const slug =
+export function staffSlug(name: string, taken = new Set<string>()) {
+  const full =
     name
-      .split(" ")[0]
       .normalize("NFKD")
       .toLowerCase()
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") || "user";
+      .replace(/^-|-$/g, "")
+      .slice(0, 185) || "user";
+  const short = full === "ghost-owner" ? full : full.split("-")[0];
+  if (!taken.has(short)) return short;
+  let slug = full;
+  for (let i = 2; taken.has(slug); i++) slug = `${full}-${i}`;
+  return slug;
+}
+
+type Profile = Pick<
+  typeof user.$inferSelect,
+  "id" | "name" | "email" | "status" | "createdAt" | "updatedAt"
+> & { lastSeen?: Date | null; slug?: string | null };
+
+export function profile(person: Profile, origin: string) {
+  const { id, name, email, status } = person;
+  const slug = person.slug ?? staffSlug(name);
   return {
     id,
     name,
     slug,
     email,
     status,
-    roles: [{ name: person.role }],
+    profile_image: null,
+    cover_image: null,
+    bio: null,
+    website: null,
+    location: null,
+    facebook: null,
+    twitter: null,
+    threads: null,
+    bluesky: null,
+    mastodon: null,
+    tiktok: null,
+    youtube: null,
+    instagram: null,
+    linkedin: null,
+    accessibility: '{"nightShift":"system"}',
+    meta_title: null,
+    meta_description: null,
+    tour: null,
+    comment_notifications: true,
+    free_member_signup_notification: true,
+    paid_subscription_started_notification: true,
+    paid_subscription_canceled_notification: false,
+    mention_notifications: true,
+    recommendation_notifications: true,
+    milestone_notifications: true,
+    donation_notifications: true,
+    gift_subscription_notifications: true,
     created_at: person.createdAt,
     updated_at: person.updatedAt,
     last_seen: person.lastSeen || null,
@@ -101,6 +136,7 @@ export async function setup(ctx: StaffContext, site = false, input?: object) {
   const owner = {
     id,
     name,
+    slug: staffSlug(name),
     email,
     role: "Owner",
     status: "active",

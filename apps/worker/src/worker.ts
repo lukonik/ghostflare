@@ -10,7 +10,7 @@ import { contentPosts, preview, publicPage } from "./posts/public";
 export default {
   async fetch(request: Request, env: ThemeEnv & { MEDIA: R2Bucket }) {
     const { pathname, searchParams } = new URL(request.url);
-    if (pathname.startsWith("/ghost/api/admin/")) {
+    if (pathname.startsWith("/ghost/api/admin/") || pathname.startsWith("/ghost/signup/")) {
       if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN) {
         return new Response("Admin is not configured", { status: 503 });
       }

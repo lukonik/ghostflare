@@ -3,6 +3,7 @@ import { Button } from "@ui-sdk/react/button";
 import { ChevronRight, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { adminRequest, getAdmin } from "../api";
+import { staffAccess, type StaffUser } from "../staff-access";
 import { PublishedDialog, publicationKey } from "./publish";
 
 export type PostVisibility = "public" | "members";
@@ -16,6 +17,8 @@ export interface Post {
   status: "draft" | "published";
   visibility: PostVisibility;
   url: string;
+  authors?: { id: string; name: string }[];
+  primary_author?: { id: string; name: string };
 }
 
 interface PostList {
@@ -37,7 +40,9 @@ export const postEditorUrl = (id?: string) =>
   "#/editor/post/" + (id ? encodeURIComponent(id) + "/" : "");
 
 export async function loadPost(id: string) {
-  const { posts } = await getAdmin<{ posts: Post[] }>(postEndpoint(id) + "?formats=lexical");
+  const { posts } = await getAdmin<{ posts: Post[] }>(
+    postEndpoint(id) + "?formats=lexical&include=authors",
+  );
   const post = posts[0];
   if (!post) throw new Error("Post not found.");
   return post;
@@ -47,6 +52,7 @@ export async function writePost(
   canvas: Partial<Canvas>,
   previous?: Post,
   status = previous?.status ?? "draft",
+  authorId?: string,
 ): Promise<Post> {
   const endpoint = previous ? postEndpoint(previous.id) : postsEndpoint;
   const body = {
@@ -57,30 +63,44 @@ export async function writePost(
         visibility: canvas.visibility,
         status,
         updated_at: previous?.updated_at,
+        authors: !previous && authorId ? [{ id: authorId }] : undefined,
       },
     ],
   };
   const data: { posts: Post[] } = JSON.parse(
-    await adminRequest(endpoint + "?formats=lexical", previous ? "PUT" : "POST", body),
+    await adminRequest(
+      endpoint + "?formats=lexical&include=authors",
+      previous ? "PUT" : "POST",
+      body,
+    ),
   );
   const post = data.posts[0];
   if (!post || post.status !== status) throw new Error("The post could not be saved.");
   return post;
 }
 
-export function Posts() {
+export function canEditPost(staff: StaffUser, post?: Post) {
+  if (!post) return true;
+  const access = staffAccess(staff);
+  if (!access.ownPostsOnly) return true;
+  const authored =
+    post.authors?.some((author) => author.id === staff.id) ?? post.primary_author?.id === staff.id;
+  return authored && (!access.contributor || post.status === "draft");
+}
+
+export function Posts({ staff }: { staff: StaffUser }) {
   const queryClient = useQueryClient();
   const heading = useRef<HTMLHeadingElement>(null);
   const [publication, setPublication] = useState(() =>
     queryClient.getQueryData<Pick<Post, "title" | "url">>(publicationKey),
   );
   const [page, setPage] = useState(1);
+  const access = staffAccess(staff);
+  const filters = new URLSearchParams({ limit: "30", page: String(page), include: "authors" });
+  if (access.ownPostsOnly) filters.set("filter", "authors.id:" + staff.id);
   const { data, isPending, error, refetch } = useQuery({
-    queryKey: [...postListKey, page],
-    queryFn: () =>
-      getAdmin<PostList>(
-        postsEndpoint + "?" + new URLSearchParams({ limit: "30", page: String(page) }),
-      ),
+    queryKey: [...postListKey, staff.id, filters.toString()],
+    queryFn: () => getAdmin<PostList>(postsEndpoint + "?" + filters),
   });
   const next = data?.meta?.pagination.next;
 
@@ -120,7 +140,11 @@ export function Posts() {
           {data?.posts.map((post) => (
             <li key={post.id}>
               <a
-                href={postEditorUrl(post.id)}
+                href={
+                  access.contributor && post.status === "published"
+                    ? post.url
+                    : postEditorUrl(post.id)
+                }
                 data-testid="post-list-item-link"
                 className="flex items-center gap-4 rounded-lg py-4 hover:bg-gray-50 focus-visible:outline-2"
               >

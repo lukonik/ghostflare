@@ -51,6 +51,31 @@ The [Worker target](worker-target.ts) runs Vite's built modules and assets in wo
 - [Browser session](test/staff-session.test.ts) follows Ghost's `e2e/tests/admin/signin.test.ts`, `two-factor-auth.test.ts` and `ghost/test/e2e-api/admin/session.test.js`. Check denial, sign-in, the protected Posts deep link, device challenge, rotated cookie, logout and revoked access. Only the verification mail subject is compared. Welcome mail and the rest of onboarding are outside this fixture.
 - [API guards](test/staff-guards.test.ts) cover anonymous body limits, header precedence, cross-origin refusal, resend invalidation and overlapping submissions. Two clients start with the same pending cookie. Exactly one can read the owner afterward.
 
+## Compare editorial roles
+
+Use the owner-session prerequisites and leave both target variables unset. The tests create disposable publications on loopback, accept staff invitations through the isolated mailbox and discard all credentials. Neither test accepts a supplied publication.
+
+```powershell
+pnpm parity staff-invites editorial-permissions
+pnpm parity staff-invites editorial-permissions --mode changed
+pnpm parity staff-invites editorial-permissions
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity staff-invites editorial-permissions --mode changed
+  pnpm parity staff-invites editorial-permissions
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+Only the two changed runs should fail. Each substitutes 200 for a 403 in memory. Expect failures at `Contributor publishes a draft` and `Demoted writer cannot withdraw`. Check the normal runs again to verify the denials and unchanged posts.
+
+- [Staff in Chrome](test/staff-invites.test.ts) starts with a free member. The owner opens Staff, invites a Contributor with the same address and promotes them to Author after signup. Verify a keyboard save, the missing Publish action, denied writes, the unchanged session cookie and the new role on the next API request. Reopen the draft and publish in Admin. The writers share a first name. The byline and keyed Content API must identify the invited writer. The member keeps their identity and free access with no staff privileges.
+- [Editorial API](test/editorial-permissions.test.ts) uses one writer session through promotions and demotions. Compare the permission errors, draft ownership, direct reads, author filtering, publication, deletion, visibility, uploads, theme activation, invitation replay, restricted role assignments and logout. Ghost 6.85.0 returns 500 when an Author explicitly sets visibility on creation. Check that result separately from a refused edit. [G02](../../migration/gaps.md#g02) records the limits of this comparison.
+- On the Worker, the same test requests one row per directory page. Both pages must be usable. An Editor cannot replace an Administrator invitation through the duplicate-email form. After the owner revokes a second-page invitation and another request revokes the remaining one, Resend on the stale row must stop at 404 without issuing another invitation.
+- [Local D1](../database/test/staff.test.ts) covers an existing owner, concurrent acceptance, credential rollback, expiry, replacement, revocation and a sender whose role changed. Run `pnpm --filter @ghostflare/database test` for these and the post version checks.
+
+Compare the five pairs under ignored `packages/parity/test-results/staff-invites/` at 1280 × 720. Match the invite form, signup, role selection and both editor states. The harness blocks external resources and fulfills Ghost's preloaded font stylesheet with empty CSS. Captures use fallback fonts. Keep mail links and browser state private.
+
 ## Compare drafts, members and theme activation
 
 Run the same command on Ghost first, then with `PARITY_WORKER=1` after a fresh build. Leave ports 2372–2375 free. No supplied target is used for these checks.

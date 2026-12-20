@@ -22,6 +22,13 @@ All G entries below are **open**. They identify missing evidence or design decis
 
 ### G02
 
+**Editorial roles · [#18](sessions/phase-7.md).** The [shared checks](../packages/parity/README.md#compare-editorial-roles) cover invitation acceptance and role changes on active browser sessions. Two observations need separate treatment.
+
+- **Baseline failure.** On the pinned SQLite publication, an Author adding their own post with an explicit `visibility` gets 500. In `ghost/core/server/models/post.js`, `Post.permissible` checks the incoming value against a model that does not yet exist. The Worker returns the same error without writing a post. Omitting the field succeeds. Changing the visibility on a later Author edit returns 403.
+- **Open difference for #40.** On a disposable publication, the Owner could use `PUT /ghost/api/admin/users/{id}/` to assign an existing staff user the ID of the Admin Integration role. Ghost omits that role from `GET /ghost/api/admin/roles/?permissions=assign`. The Worker refuses the write with 403 and preserves the staff role. Before accepting any mapping, compare the credential scopes under [ADR 0010](../docs/adr/0010-use-better-auth-for-staff-and-members.md). No exception has been approved.
+
+Expanded permission arrays, profile and account lifecycle changes, ownership transfer, configured seat limits and external mail delivery remain unverified. A role update that also requests suspension receives 422 on the Worker and leaves the account unchanged. Multi-author records and archives remain under #22. The settings shell, profile controls, focus and editor layout still need the broader [Admin comparison](https://github.com/lukonik/ghostflare/issues/30).
+
 **Identity and permissions** · #9, #10, #18, #40. Compare legacy sessions, device challenges, invalid credentials, contributor publish denials, role changes and revocation with controlled mail. Check staff and member isolation at the same email, including concurrent cookies. Exercise integration and staff tokens separately. Keep the optional Ghost Better Auth configuration distinct from the SQLite [sign-in example](examples.md#sign-in-as-staff).
 
 **Session expiry · #17.** A failed background session refresh can close the editor and discard unsaved text. The [Worker regression](../packages/parity/test/draft.test.ts) revokes the session, simulates focus and reconnect, and checks that the title survives a 403 on save. Full recovery remains open. Follow `clients/admin/src/editor/editor-session-expiry.acceptance.test.tsx` to compare in-place sign-in, challenge, resuming a pending write once and retaining unsaved edits on cancellation.

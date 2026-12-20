@@ -44,7 +44,9 @@ export async function publicRevision(binding: D1Database) {
 export type Post = typeof posts.$inferSelect;
 export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
   Partial<Pick<Post, "visibility">>;
-export type PostEdit = Partial<Pick<Post, "title" | "slug" | "visibility" | "status">> &
+export type PostEdit = Partial<
+  Pick<Post, "title" | "slug" | "authorId" | "visibility" | "status">
+> &
   ({ lexical: string; html: string } | { lexical?: never; html?: never }) & {
     publisherId?: string;
     newsletterId?: string;
@@ -79,7 +81,7 @@ const publicFields = {
 export function createPostRepository(binding: D1Database) {
   const db = drizzle(binding);
   return {
-    async createDraft(input: Draft) {
+    async create(input: Draft, publishBy?: string) {
       const now = new Date().toISOString();
       return db
         .insert(posts)
@@ -92,7 +94,9 @@ export function createPostRepository(binding: D1Database) {
           lexical: input.lexical,
           html: input.html,
           visibility: input.visibility ?? "public",
-          status: "draft",
+          status: publishBy ? "published" : "draft",
+          publishedAt: publishBy ? now : null,
+          publishedBy: publishBy ?? null,
           createdAt: now,
           updatedAt: now,
         })
@@ -112,8 +116,11 @@ export function createPostRepository(binding: D1Database) {
       return (await db.select({ id: posts.id }).from(posts).where(eq(posts.slug, slug)).get())?.id;
     },
 
-    async listAdmin(page: number, limit: number, status?: Post["status"]) {
-      const filter = status ? eq(posts.status, status) : undefined;
+    async listAdmin(page: number, limit: number, status?: Post["status"], authorId?: string) {
+      const filter = and(
+        status ? eq(posts.status, status) : undefined,
+        authorId ? eq(posts.authorId, authorId) : undefined,
+      );
       const [rows, [summary]] = await db.batch([
         db
           .select({ ...publicFields, uuid: posts.uuid, status: posts.status })
@@ -125,6 +132,16 @@ export function createPostRepository(binding: D1Database) {
         db.select({ total: count() }).from(posts).where(filter),
       ]);
       return { rows, total: summary.total };
+    },
+
+    // Never delete a newly published or reassigned post after checking an
+    // older draft. The same version guard protects edits below.
+    async remove(id: string, expectedUpdatedAt: string) {
+      return db
+        .delete(posts)
+        .where(and(eq(posts.id, id), eq(posts.updatedAt, expectedUpdatedAt)))
+        .returning({ id: posts.id })
+        .get();
     },
 
     async edit(id: string, expectedUpdatedAt: string, patch: PostEdit) {
@@ -140,6 +157,7 @@ export function createPostRepository(binding: D1Database) {
         .update(posts)
         .set({
           title: patch.title,
+          authorId: patch.authorId,
           slug: patch.slug,
           visibility: patch.visibility,
           status: patch.status,

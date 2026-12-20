@@ -21,7 +21,11 @@ function sameCanvas(before: Canvas, after: Canvas) {
   );
 }
 
-export function usePostEditor(initial: Post | undefined, title: string) {
+export function usePostEditor(
+  initial: Post | undefined,
+  title: string,
+  authorId: string | undefined,
+) {
   const queryClient = useQueryClient();
   const savedPost = useRef(initial);
   const [post, setPost] = useState(initial);
@@ -51,7 +55,8 @@ export function usePostEditor(initial: Post | undefined, title: string) {
 
   const [dirty, setDirty] = useState(false);
   const save = useMutation({
-    mutationFn: (canvas: Partial<Canvas>) => writePost(canvas, savedPost.current),
+    mutationFn: (canvas: Partial<Canvas>) =>
+      writePost(canvas, savedPost.current, savedPost.current?.status, authorId),
   });
   const changeStatus = useMutation({
     mutationFn: ({
@@ -144,7 +149,11 @@ export function usePostEditor(initial: Post | undefined, title: string) {
   async function saveChanges() {
     while (!images.current.size && !sameCanvas(liveCanvas.current, savedCanvas.current)) {
       const snapshot = liveCanvas.current;
-      const post = await save.mutateAsync(snapshot);
+      const post = await save.mutateAsync({
+        ...snapshot,
+        visibility:
+          snapshot.visibility !== savedCanvas.current.visibility ? snapshot.visibility : undefined,
+      });
       if (!savedPost.current && location.hash === postEditorUrl()) {
         history.replaceState(history.state, "", postEditorUrl(post.id));
       }

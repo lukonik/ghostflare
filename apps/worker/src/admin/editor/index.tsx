@@ -20,8 +20,9 @@ import {
 } from "react";
 import type { KoenigAPI } from "@tryghost/koenig-lexical";
 import { AdminError } from "../api";
+import { staffAccess, type StaffUser } from "../staff-access";
 import { PostSettings } from "./post-settings";
-import { loadPost, postKey, type Post } from "./posts";
+import { canEditPost, loadPost, postKey, type Post } from "./posts";
 import { publicationKey, PublishDialog, UnpublishDialog } from "./publish";
 import { usePostEditor } from "./use-draft";
 
@@ -57,7 +58,15 @@ class EditorErrorBoundary extends Component<
 }
 
 type LeaveGuard = React.RefObject<(() => Promise<unknown>) | null>;
-export function Editor({ postId, beforeLeave }: { postId?: string; beforeLeave: LeaveGuard }) {
+export function Editor({
+  staff,
+  postId,
+  beforeLeave,
+}: {
+  staff: StaffUser;
+  postId?: string;
+  beforeLeave: LeaveGuard;
+}) {
   const { data, error, refetch } = useQuery({
     queryKey: postKey(postId),
     queryFn: () => loadPost(postId!),
@@ -86,10 +95,35 @@ export function Editor({ postId, beforeLeave }: { postId?: string; beforeLeave: 
       </main>
     );
   }
-  return <PostEditor key={postId} initial={data} beforeLeave={beforeLeave} />;
+  return <EditorAccess key={postId} staff={staff} initial={data} beforeLeave={beforeLeave} />;
 }
 
-function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: LeaveGuard }) {
+function EditorAccess(props: { initial?: Post; beforeLeave: LeaveGuard; staff: StaffUser }) {
+  const [allowedOnEntry] = useState(() => canEditPost(props.staff, props.initial));
+  if (!allowedOnEntry) return <DeniedEditor />;
+  return <PostEditor {...props} />;
+}
+
+function DeniedEditor() {
+  useEffect(() => {
+    location.replace("#/posts/");
+  }, []);
+  return (
+    <p role="status" className="p-8">
+      Returning to Posts…
+    </p>
+  );
+}
+
+function PostEditor({
+  initial,
+  beforeLeave,
+  staff,
+}: {
+  initial?: Post;
+  beforeLeave: LeaveGuard;
+  staff: StaffUser;
+}) {
   const queryClient = useQueryClient();
   const [initialPost] = useState(initial);
   const [title, setTitle] = useState(
@@ -108,12 +142,16 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const publishButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const unpublishButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
-  const editor = usePostEditor(initialPost, title);
+  const access = staffAccess(staff);
+  const editor = usePostEditor(initialPost, title, access.ownPostsOnly ? staff.id : undefined);
   const editorRef = useRef(editor);
   editorRef.current = editor;
   const published = editor.post?.status === "published";
+  const canEdit = canEditPost(staff, editor.post);
+  const canPublish = canEdit && access.canPublish;
   useEffect(() => {
     beforeLeave.current = () => editorRef.current.beforeNavigation();
     return () => {
@@ -139,7 +177,7 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
   }, []);
 
   function save() {
-    if (ready && !failed) void editor.flush().catch(() => {});
+    if (ready && !failed && canEdit) void editor.flush().catch(() => {});
   }
 
   async function publish() {
@@ -173,13 +211,14 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
       const key = event.key.toLowerCase();
       if (key === "s") {
         event.preventDefault();
-        if (!event.repeat && ready && !failed && !publishOpen && !unpublishOpen) {
+        if (!event.repeat && ready && !failed && canEdit && !publishOpen && !unpublishOpen) {
           void editorRef.current.flush().catch(() => {});
         }
       }
       if (
         key === "p" &&
         event.shiftKey &&
+        canPublish &&
         ready &&
         !failed &&
         !published &&
@@ -192,7 +231,17 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [ready, failed, publishOpen, unpublishOpen, published, preview, openingPreview]);
+  }, [
+    ready,
+    failed,
+    canEdit,
+    canPublish,
+    publishOpen,
+    unpublishOpen,
+    published,
+    preview,
+    openingPreview,
+  ]);
 
   useEffect(() => {
     if (!reverted) return;
@@ -268,42 +317,57 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
                 >
                   View post
                 </a>
-                <Button
-                  ref={unpublishButton}
-                  type="button"
-                  disabled={!ready || failed || editor.uploading}
-                  onClick={() => setUnpublishOpen(true)}
-                  className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
-                >
-                  Unpublish
-                </Button>
+                {canPublish && (
+                  <Button
+                    ref={unpublishButton}
+                    type="button"
+                    disabled={!ready || failed || editor.uploading}
+                    onClick={() => setUnpublishOpen(true)}
+                    className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
+                  >
+                    Unpublish
+                  </Button>
+                )}
               </>
             ) : (
               <Button
                 ref={previewButton}
                 type="button"
-                disabled={!ready || failed || openingPreview || editor.uploading}
+                disabled={!ready || failed || !canEdit || openingPreview || editor.uploading}
                 onClick={() => void openPreview()}
                 className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
               >
                 Preview
               </Button>
             )}
-            <Button
-              ref={publishButton}
-              type="button"
-              disabled={
-                !ready ||
-                failed ||
-                openingPreview ||
-                editor.uploading ||
-                (published && (!editor.dirty || editor.saving))
-              }
-              onClick={published ? save : () => setPublishOpen(true)}
-              className="rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
-            >
-              {published ? "Update" : "Publish"}
-            </Button>
+            {canPublish && (
+              <Button
+                ref={publishButton}
+                type="button"
+                disabled={
+                  !ready ||
+                  failed ||
+                  openingPreview ||
+                  editor.uploading ||
+                  (published && (!editor.dirty || editor.saving))
+                }
+                onClick={published ? save : () => setPublishOpen(true)}
+                className="rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+              >
+                {published ? "Update" : "Publish"}
+              </Button>
+            )}
+            {access.contributor && canEdit && (
+              <Button
+                type="button"
+                ref={saveButton}
+                disabled={!ready || failed || editor.saving || editor.uploading}
+                onClick={save}
+                className="min-h-8 rounded-full bg-[#0b0c0d] px-4 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+              >
+                {editor.saving ? "Saving" : "Save"}
+              </Button>
+            )}
             <Button
               ref={settingsButton}
               type="button"
@@ -311,7 +375,7 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
               aria-expanded={settingsOpen}
               aria-controls="post-settings"
               data-testid="settings-menu-toggle"
-              disabled={!ready || failed}
+              disabled={!ready || failed || !canEdit}
               onClick={() => setSettingsOpen((open) => !open)}
               className="rounded-md p-2.5 text-gray-600 hover:bg-gray-100 disabled:opacity-50"
             >
@@ -319,6 +383,14 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
             </Button>
           </div>
         </header>
+        {!canEdit && (
+          <p
+            role="alert"
+            className="mx-auto max-w-[740px] bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            You no longer have permission to edit this post.
+          </p>
+        )}
         {saveMessage && (
           <p
             role="alert"
@@ -351,7 +423,7 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
             placeholder="Post title"
             value={title}
             autoFocus={!initialPost}
-            readOnly={failed}
+            readOnly={failed || !canEdit}
             rows={1}
             onChange={(event) => {
               setTitle(event.target.value);
@@ -375,7 +447,7 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
             <Suspense fallback={<EditorLoading />}>
               <Body
                 lexical={initialPost?.lexical ?? null}
-                readOnly={failed}
+                readOnly={failed || !canEdit}
                 startImage={editor.startImage}
                 onChange={onBodyChange}
                 onError={failEditor}
@@ -446,17 +518,18 @@ function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: Lea
           visibility={editor.visibility}
           onVisibility={editor.editVisibility}
           disabled={editor.uploading || editor.saving}
+          canManageAccess={access.canManagePostAccess && canEdit}
         />
       )}
       <PublishDialog
-        open={publishOpen}
+        open={canPublish && publishOpen}
         onClose={() => setPublishOpen(false)}
         onPublish={publish}
-        finalFocus={() => publishButton.current}
+        finalFocus={() => publishButton.current ?? saveButton.current}
         title={title.trim()}
       />
       <UnpublishDialog
-        open={unpublishOpen}
+        open={canPublish && unpublishOpen}
         onClose={() => setUnpublishOpen(false)}
         onUnpublish={unpublish}
         finalFocus={() => unpublishButton.current ?? publishButton.current}

@@ -3,6 +3,7 @@ import { and, eq, exists, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { failure, respond } from "./http";
 import { clearVerificationEmailLimit, limit } from "./limits";
+import { sendStaffMail } from "./mail";
 import { challenge, session } from "@ghostflare/database/staff";
 import { readSession, type Login, type StaffContext } from "./staff";
 
@@ -29,25 +30,12 @@ export async function sendCode(
     .values({ sessionId, ...values })
     .onConflictDoUpdate({ target: challenge.sessionId, set: values });
 
-  // The pilot accepts only an explicitly configured, isolated sink. Neither
-  // the code nor the mail body is returned in HTTP responses or logs.
-  try {
-    const sink = new URL(ctx.env.STAFF_MAIL_URL || "");
-    if (sink.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(sink.hostname)) {
-      throw new Error("No isolated mail sink");
-    }
-    const receipt = await fetch(sink, {
-      method: "POST",
-      redirect: "manual",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        to: person.email,
-        subject: `${code} is your Ghost sign in verification code`,
-        text: `Your Ghost sign in verification code is ${code}. It expires in 5 minutes.`,
-      }),
-    });
-    if (!receipt.ok) throw new Error("Delivery failed");
-  } catch {
+  const sent = await sendStaffMail(ctx, {
+    to: person.email,
+    subject: `${code} is your Ghost sign in verification code`,
+    text: `Your Ghost sign in verification code is ${code}. It expires in 5 minutes.`,
+  });
+  if (!sent) {
     return failure(
       500,
       "EmailError",
