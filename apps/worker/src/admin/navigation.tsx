@@ -5,11 +5,13 @@ import {
   DialogContent,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
+import { useQuery } from "@tanstack/react-query";
 import {
   Ellipsis,
   File,
   Globe,
   LogOut,
+  MessagesSquare,
   PenLine,
   Plus,
   Settings,
@@ -19,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { getAdmin } from "./api";
 import { editorUrl, type Post } from "./editor/content";
 import { staffAccess, type StaffUser } from "./staff-access";
 
@@ -58,6 +61,10 @@ interface NavigationProps {
   settingsActive: boolean;
 }
 
+interface SidebarProps extends NavigationProps {
+  showComments: boolean;
+}
+
 function SidebarLinks({
   staff,
   site,
@@ -65,7 +72,8 @@ function SidebarLinks({
   postsActive,
   activeView,
   settingsActive,
-}: NavigationProps) {
+  showComments,
+}: SidebarProps) {
   const access = staffAccess(staff);
   const iconSize = 16;
   return (
@@ -134,6 +142,11 @@ function SidebarLinks({
             <UsersRound size={iconSize} strokeWidth={1.5} aria-hidden /> Members
           </NavLink>
         )}
+        {showComments && (
+          <NavLink href="#/comments/" current={screen === "/comments"}>
+            <MessagesSquare size={iconSize} strokeWidth={1.5} aria-hidden /> Comments
+          </NavLink>
+        )}
       </div>
       <div className="mt-auto pt-6">
         {access.staffSettings && (
@@ -174,7 +187,18 @@ export function AdminNavigation(props: NavigationProps) {
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const { path, screen, staff, postsActive, settingsActive } = props;
-  const { administrator } = staffAccess(staff);
+  const { administrator, members } = staffAccess(staff);
+  const { data: commentsMode } = useQuery({
+    queryKey: ["admin", "comments-mode", staff.id],
+    queryFn: async () => {
+      const { settings } = await getAdmin<{ settings: { key: string; value: string }[] }>(
+        "settings/?group=comments",
+      );
+      return settings.find(({ key }) => key === "comments_enabled")?.value;
+    },
+    enabled: members,
+  });
+  const showComments = members && commentsMode !== "off";
 
   useEffect(() => setOpen(false), [path]);
 
@@ -230,7 +254,7 @@ export function AdminNavigation(props: NavigationProps) {
   return (
     <>
       <aside className="sticky top-2 m-2 hidden h-[calc(100dvh-1rem)] w-60 shrink-0 self-start overflow-y-auto rounded-xl border border-black/[.07] bg-[#f8f9f9] p-5 md:block lg:w-[300px]">
-        <SidebarLinks {...props} />
+        <SidebarLinks {...props} showComments={showComments} />
       </aside>
       <nav
         aria-label="Admin shortcuts"
@@ -283,7 +307,7 @@ export function AdminNavigation(props: NavigationProps) {
               >
                 <X size={17} strokeWidth={1.5} aria-hidden />
               </DialogClose>
-              <SidebarLinks {...props} />
+              <SidebarLinks {...props} showComments={showComments} />
             </DialogContent>
           </Dialog>
         </div>

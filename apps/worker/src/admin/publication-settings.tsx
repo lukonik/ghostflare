@@ -28,7 +28,8 @@ interface SettingsResponse {
 }
 
 type PublicationDetails = { title: string; description: string };
-type PublicationValues = PublicationDetails & Record<NavigationKey, NavigationItem[]>;
+type PublicationValues = PublicationDetails &
+  Record<NavigationKey, NavigationItem[]> & { comments_enabled: string };
 type SettingsEdit = { key: keyof PublicationValues; value: string };
 
 const navigationPath = "/settings/navigation";
@@ -56,6 +57,7 @@ function readPublication({ settings }: SettingsResponse): PublicationValues {
     description: readText("description"),
     navigation: readMenu("navigation"),
     secondary_navigation: readMenu("secondary_navigation"),
+    comments_enabled: readText("comments_enabled") || "off",
   };
 }
 
@@ -78,6 +80,7 @@ export function PublicationSettings({
     select: readPublication,
   });
   const [draft, setDraft] = useState<Partial<PublicationDetails>>();
+  const [commentsDraft, setCommentsDraft] = useState<string>();
   const [error, setError] = useState("");
   const [menuDirty, setMenuDirty] = useState(false);
   const [destination, setDestination] = useState<string>();
@@ -86,7 +89,8 @@ export function PublicationSettings({
   const editButton = useRef<HTMLButtonElement>(null);
   const values = query.data;
   const showNavigation = screen === navigationPath + "/edit";
-  const dirty = Boolean(menuDirty || Object.keys(draft ?? {}).length);
+  const commentsDirty = commentsDraft !== undefined && commentsDraft !== values?.comments_enabled;
+  const dirty = Boolean(menuDirty || commentsDirty || Object.keys(draft ?? {}).length);
 
   const save = useMutation({
     mutationFn: async (settings: SettingsEdit[]) => {
@@ -103,6 +107,9 @@ export function PublicationSettings({
         return { settings: [...merged.values()] };
       });
       void queryClient.invalidateQueries({ queryKey: ["session"] });
+      if (submitted.some(({ key }) => key === "comments_enabled")) {
+        void queryClient.invalidateQueries({ queryKey: ["admin", "comments-mode", staffId] });
+      }
     },
   });
 
@@ -163,7 +170,17 @@ export function PublicationSettings({
     );
   }
 
-  useSettingsSaveShortcut(Boolean(draft) && !showNavigation && !destination, saveTitle);
+  function saveComments() {
+    if (!commentsDirty || !commentsDraft || save.isPending) return;
+    save.mutate([{ key: "comments_enabled", value: commentsDraft }], {
+      onSuccess: () => setCommentsDraft(undefined),
+    });
+  }
+
+  useSettingsSaveShortcut(
+    (Boolean(draft) || commentsDirty) && !showNavigation && !destination,
+    draft ? saveTitle : saveComments,
+  );
 
   return (
     <main className="min-w-0 flex-1 px-6 py-8 sm:px-10 lg:pt-14">
@@ -219,6 +236,7 @@ export function PublicationSettings({
                     type="button"
                     className="publication-action"
                     ref={editButton}
+                    disabled={commentsDirty || save.isPending}
                     onClick={() => setDraft({})}
                   >
                     Edit
@@ -319,6 +337,69 @@ export function PublicationSettings({
               </header>
             </section>
             <h2 className="mt-12 mb-5 text-2xl font-bold tracking-tight">Membership</h2>
+            <form
+              className="publication-card mb-4"
+              data-testid="access"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveComments();
+              }}
+            >
+              <header className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold">Access</h3>
+                  <p className="mt-1 text-sm">Set up who can comment on posts</p>
+                </div>
+                {commentsDirty && (
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      className="publication-action"
+                      disabled={save.isPending}
+                      onClick={() => {
+                        setCommentsDraft(undefined);
+                        save.reset();
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      className="staff-button-primary publication-save"
+                      disabled={save.isPending}
+                    >
+                      {save.isPending ? "Saving..." : "Save"}
+                    </Button>
+                  </div>
+                )}
+              </header>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2 sm:items-center">
+                <label className="text-sm font-medium" htmlFor="publication-comments-mode">
+                  Who can comment on posts?
+                </label>
+                <select
+                  id="publication-comments-mode"
+                  data-testid="commenting-select"
+                  className="publication-input"
+                  value={commentsDraft ?? values.comments_enabled}
+                  disabled={Boolean(draft) || save.isPending}
+                  onChange={(event) => {
+                    save.reset();
+                    const value = event.currentTarget.value;
+                    setCommentsDraft(value === values.comments_enabled ? undefined : value);
+                  }}
+                >
+                  <option value="all">All members</option>
+                  <option value="paid">Paid-members only</option>
+                  <option value="off">Nobody</option>
+                </select>
+              </div>
+              {commentsDirty && save.error && (
+                <p role="alert" className="mt-3 text-sm text-red-700">
+                  {save.error.message}
+                </p>
+              )}
+            </form>
             <section className="publication-card flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold">Tiers</h3>
@@ -382,6 +463,7 @@ export function PublicationSettings({
                 className="staff-button-primary bg-red-700"
                 onClick={() => {
                   cancelTitle();
+                  setCommentsDraft(undefined);
                   setMenuDirty(false);
                   setDestination(undefined);
                   if (destination) navigate(destination, true);

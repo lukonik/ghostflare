@@ -42,6 +42,7 @@ export async function migrateLegacyPosts(db: TestDatabase) {
   await migrate(db, "0003_members.sql");
   await migrate(db, "0005_public_cache.sql");
   await migrate(db, "0006_staff_invites.sql");
+  await migrate(db, "0007_publication_settings.sql");
   await db
     .prepare(`INSERT INTO staff_user
     (id, name, slug, email, created_at, updated_at, status, role)
@@ -72,6 +73,7 @@ export async function migrateAfterAuthors(db: TestDatabase) {
   await migrate(db, "0017_paid_subscriptions.sql");
   await migrate(db, "0018_newsletter_audience.sql");
   await migrate(db, "0019_newsletter_delivery.sql");
+  await migrate(db, "0020_comments.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

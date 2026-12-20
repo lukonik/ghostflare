@@ -91,6 +91,17 @@ Apply [0019](../packages/database/migrations/0019_newsletter_delivery.sql) after
 
 The [outbox](../packages/database/README.md#newsletter-delivery) keeps recipients and the published content in D1. The queue carries the email ID. The minute trigger checks for missed work. Keep captured messages, links and the disposable database private. See [G08](../migration/gaps.md#g08) for limits.
 
+## Moderate post comments
+
+Apply [0020](../packages/database/migrations/0020_comments.sql) after 0019 on a disposable local publication. Existing publications start with commenting enabled for all members. The [discussion comparisons](../packages/parity/README.md#compare-post-discussion-and-moderation) supply a post, separate reader and staff sessions, a local mailbox and complimentary access.
+
+1. As Owner or Administrator, open **Settings → Access**. Set **Who can comment on posts?** to **All members**, **Paid-members only** or **Nobody** and save. Turning comments off hides the discussion and stops reader access without erasing previous posts or resetting counts.
+2. Open the article in a separate browser as a member. Post a comment, reply, vote and edit or delete your own text. Another member can report the comment. A staff session alone cannot post as a member, even with the same email address.
+3. As Owner, Administrator or Super Editor, open **Comments**. Filter by **Reported**, hide a comment and reload the public page. A hidden parent keeps its visible replies. Choose **Show** to restore the parent. Pinning is available on top-level comments.
+4. Choose **Disable commenting** from the comment menu. You can also hide all previous comments by that member. A suspended reader can still report another member's comment. **Enable commenting** restores participation. Use **Show** separately for hidden comments. The dialog records the originating comment as the reason. The Admin API also supports a reason and an expiry time.
+
+The discussion on a published post can be read through the comments API even when the article requires payment. Source only embeds it for readers with article access. Keep subscriber-only text out of comments. The reader API withholds the article excerpt and preview key. See [G06](../migration/gaps.md#g06) and [G15](../migration/gaps.md#g15) for access and editor differences. This build does not send comment notifications.
+
 ## Customize Source
 
 Apply [0013_featured_posts.sql](../packages/database/migrations/0013_featured_posts.sql) and [0014_sharing_metadata.sql](../packages/database/migrations/0014_sharing_metadata.sql) after 0012. Apply each migration in one D1 batch. Use the existing `THEMES` R2 bucket. Leave the active theme set to the built-in Source.

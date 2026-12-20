@@ -24,6 +24,8 @@ import screen from "./screen.css?raw";
 import script from "./source.js?raw";
 import mediaStyles from "./media.css?raw";
 import mediaScript from "./media.js?raw";
+import commentStyles from "./comments.css?raw";
+import commentScript from "./comments.js?raw";
 
 const css = `@font-face{font-family:Inter;src:url("${italic}") format("woff2");font-style:italic;font-weight:100 900;font-display:optional}
 ${screen}`;
@@ -64,6 +66,7 @@ export interface SourceOptions {
   pages?: number;
   archivePath?: string;
   member?: boolean;
+  discussion?: { postId: string; member?: string; paid: boolean; disabled: boolean };
   theme?: string;
   preview?: { member: boolean };
 }
@@ -100,7 +103,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "21581b6de5090e4894b6fd74300ceffa7c368b23c5f9b20fa4c3f9af13062501" || // 970f650
     hex === "ae779886eb1ac3fd0b54c00c4809cb45db4da39d15f0101eb1b119e007d39eb0" || // 615d35d
     hex === "8ed337b608f4210764cec814264a93d394fd24437517cb8bf9d4213ec5ab0b1a" || // 3966065
-    hex === "a30d1a42bb5b6a5f933795a475704e2ca257647d6ef3b220bee43096f20de879" // d73ddaf
+    hex === "a30d1a42bb5b6a5f933795a475704e2ca257647d6ef3b220bee43096f20de879" || // d73ddaf
+    hex === "e7bb5a2f8c14c22ff2a9f4f6669de362ee26d0d4d04bdf9462c2329b829842c9" // 46fad3f
     ? sourceFiles
     : null;
 }
@@ -320,8 +324,17 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     preview: !!options.preview,
     isPage: options.view === "page",
     font,
-    css: media ? css + "\n" + mediaStyles : css,
-    script: media ? script + "\n" + mediaScript : script,
+    css: [css, media && mediaStyles, options.discussion && commentStyles]
+      .filter(Boolean)
+      .join("\n"),
+    script: [script, media && mediaScript, options.discussion && commentScript]
+      .filter(Boolean)
+      .join("\n"),
+    commentPostId: options.discussion?.postId,
+    commentsMode: site.comments_enabled,
+    commentsMember: options.discussion?.member ?? "",
+    commentsPaidMember: options.discussion?.paid ?? false,
+    commentsDisabled: options.discussion?.disabled ?? false,
     title,
     key,
     post,

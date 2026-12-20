@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { and, count, desc, eq, exists, getTableColumns, gt, or, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { commentingState, type CommentingState } from "./member-commenting";
 import {
   canEditMembers,
   grants,
@@ -117,6 +118,8 @@ const profile = sqliteTable("member_profile", {
   id: text().primaryKey(),
   uuid: text().notNull(),
   expertise: text(),
+  commentingReason: text("commenting_reason"),
+  commentingUntil: text("commenting_until"),
   enable_comment_notifications: integer({ mode: "boolean" }).notNull(),
   enable_updates_and_announcements: integer({ mode: "boolean" }),
 });
@@ -141,20 +144,24 @@ const links = sqliteTable("member_newsletters", {
 });
 
 export type Newsletter = typeof newsletters.$inferSelect;
-export type MemberProfile = typeof profile.$inferSelect & {
-  name: string | null;
-  email: string;
-  avatar_image: string | null;
-  created_at: string;
-  updated_at: string;
-  subscribed: boolean;
-  newsletters: Newsletter[];
-  tiers: Tier[];
-  status: "free" | "comped" | "paid";
-  complimentaryTier: Tier | null;
-  paidSubscriptions: PaidSubscription[];
-  granted_at: string | null;
-};
+export type MemberProfile = Omit<
+  typeof profile.$inferSelect,
+  "commentingReason" | "commentingUntil"
+> &
+  CommentingState & {
+    name: string | null;
+    email: string;
+    avatar_image: string | null;
+    created_at: string;
+    updated_at: string;
+    subscribed: boolean;
+    newsletters: Newsletter[];
+    tiers: Tier[];
+    status: "free" | "comped" | "paid";
+    complimentaryTier: Tier | null;
+    paidSubscriptions: PaidSubscription[];
+    granted_at: string | null;
+  };
 
 export function listNewsletters(binding: D1Database, includeArchived = false) {
   return drizzle(binding)
@@ -326,9 +333,10 @@ async function readProfiles(
       .where(filter),
   ]);
   const members = new Map<string, MemberProfile>();
-  for (const person of people) {
+  for (const { commentingReason, commentingUntil, ...person } of people) {
     members.set(person.uuid, {
       ...person,
+      ...commentingState(commentingReason, commentingUntil),
       name: person.name || null,
       created_at: person.created_at.toISOString(),
       updated_at: person.updated_at.toISOString(),
@@ -390,6 +398,51 @@ export async function getMember(binding: D1Database, id: string) {
 export async function getMemberByUuid(binding: D1Database, uuid: string) {
   const result = await readProfiles(binding, eq(profile.uuid, uuid), { limit: 1, offset: 0 }, true);
   return result.members[0] ?? null;
+}
+
+const memberComments = sqliteTable("comments", {
+  memberId: text("member_id"),
+  status: text().notNull(),
+});
+
+// Disable and optionally hide only the member's published comments. A role
+// change or a failure while hiding must not leave a partial restriction.
+export async function setMemberCommenting(
+  binding: D1Database,
+  staffId: string,
+  memberId: string,
+  restriction: { reason: string; expires_at?: string | null; hide_comments?: boolean } | null,
+) {
+  const db = drizzle(binding);
+  const [saved] = await db.batch([
+    db
+      .update(profile)
+      .set({
+        commentingReason: restriction?.reason ?? null,
+        commentingUntil: restriction?.expires_at ?? null,
+      })
+      .where(and(eq(profile.id, memberId), canEditMembers(staffId)))
+      .returning({ id: profile.id }),
+    db
+      .update(user)
+      .set({ updatedAt: sql`max(updated_at + 1, ${Date.now()})` })
+      .where(sql`changes() = 1 and id = (select uuid from member_profile where id = ${memberId})`),
+    ...(restriction?.hide_comments
+      ? [
+          db
+            .update(memberComments)
+            .set({ status: "hidden" })
+            .where(
+              and(
+                sql`changes() = 1`,
+                eq(memberComments.memberId, memberId),
+                eq(memberComments.status, "published"),
+              ),
+            ),
+        ]
+      : []),
+  ]);
+  return saved.length ? getMember(binding, memberId) : null;
 }
 
 const defaults = sql`status = 'active' and subscribe_on_signup = 1 and visibility = 'members'`;

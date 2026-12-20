@@ -261,6 +261,7 @@
       "G15": [
         "clients/admin",
         "clients/admin-x-framework",
+        "clients/comments-ui",
         "clients/shade",
         "koenig/koenig-lexical"
       ],
@@ -1041,6 +1042,30 @@
             "target": "apps/worker/src/admin/editor/newsletter-delivery.tsx keeps the result and retry dialog in the editor. Post analytics remains separate.",
             "gaps": ["G08", "G15"],
             "issues": [35]
+          },
+          {
+            "path": "clients/admin/src/settings/membership/access.tsx",
+            "operation": "Choose who can participate in post discussions",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/publication-settings.tsx saves the all, paid or off choice with the Owner or Administrator session.",
+            "gaps": ["G02", "G15"],
+            "issues": [36]
+          },
+          {
+            "path": "clients/admin/src/comments/components/comments-list.tsx",
+            "operation": "Filter the moderation queue, hide, show and pin comments",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comments.tsx loads paginated staff rows and links back to the reader thread.",
+            "gaps": ["G02", "G15"],
+            "issues": [36]
+          },
+          {
+            "path": "clients/admin/src/comments/components/disable-commenting-dialog.tsx",
+            "operation": "Disable a member's comments and optionally hide earlier contributions",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/comments.tsx confirms the action and restores posting rights separately from showing hidden comments.",
+            "gaps": ["G02", "G15"],
+            "issues": [36]
           }
         ],
         "status": "in-progress",
@@ -1064,7 +1089,8 @@
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-admin.test.ts saves a priced tier and reopens a selected-tier draft in both browsers. Worker controls add and remove a grant without affecting newsletters. editorial-permissions.test.ts exercises live role changes.",
           "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares the desktop member record for active, pending cancellation and ended subscriptions. Both targets retained the canceled annual plan in history.",
           "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts follows e2e/tests/admin/posts/publishing-to-segments.test.ts through final review. Both editors showed one Channel Pass subscriber on Dockside Dispatch and rendered the matching tier on desktop and a locked Channel Pass preview on mobile. newsletter-roles.test.ts exercised the picker without recipient reads.",
-          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts follows confirmation, a held submission, partial failure and retry on Ghost and the Worker. See clients/admin/src/posts/analytics/post-analytics.acceptance.test.tsx."
+          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts follows confirmation, a held submission, partial failure and retry on Ghost and the Worker. See clients/admin/src/posts/analytics/post-analytics.acceptance.test.tsx.",
+          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows clients/admin/src/comments/comments.acceptance.test.tsx. Compare settings, the moderation queue, hiding, restoration and suspended member access."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1086,7 +1112,8 @@
           "#32 · Independent comparison found consistent saved selections in distinct dialogs. G16 records the simpler editor and missing controls. A Worker price-edit check preserves API-created multiline benefits.",
           "#33 · The paired review confirmed matching plan values and the generic Subscription label after cancellation. G16 records missing menu actions and differences in layout and activity history.",
           "#34 · Independent review found computed tiers on public posts could select every tier. Only tier-restricted posts now seed the specific list. Paired review confirmed Continue, Close and the mobile Upgrade action fit after layout fixes. G15 records the read-only subject and differences in controls. Delivery remains off.",
-          "#35 · Four desktop pairs showed the selected list, partial refusal and final submission. Independent visual review confirmed the action and subject fit. Ghost opens Post analytics after publication. G15 records layout and navigation differences."
+          "#35 · Four desktop pairs showed the selected list, partial refusal and final submission. Independent visual review confirmed the action and subject fit. Ghost opens Post analytics after publication. G15 records layout and navigation differences.",
+          "#36 · Independent review identified missing individual suspension controls. The revised browser check disables and restores participation from the queue. G15 records differences in navigation and controls."
         ]
       }
     },
@@ -1269,13 +1296,43 @@
         }
       },
       "work": {
-        "classification": "reuse",
-        "target": "Embedded comments client. Check replies, votes, edits and staff moderation before and after access changes.",
-        "gaps": ["G02", "G06"],
+        "classification": "port",
+        "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
+        "gaps": ["G02", "G06", "G15"],
         "issues": [36],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs."
+        ],
+        "review": [
+          "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked."
+        ],
+        "operations": [
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Render membership prompts, a composer and a paginated discussion",
+            "classification": "port",
+            "target": "apps/worker/src/source/post.liquid and comments.js mount on accessible posts and adapt the controls to the current member.",
+            "gaps": ["G06", "G15"],
+            "issues": [36]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Show replies, moderation placeholders, votes, edits and reports",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js reconstructs each thread and shows read-only vote counts during suspension.",
+            "gaps": ["G02", "G06", "G15"],
+            "issues": [36]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Read and mutate comments for the signed-in reader",
+            "classification": "adapt",
+            "target": "apps/worker/src/source/comments.js uses same-origin member requests and rejects unexpected identity changes. packages/parity/test/comments-browser.test.ts loads @tryghost/comments-ui 1.6.0 for Ghost.",
+            "gaps": ["G02", "G06"],
+            "issues": [36]
+          }
+        ]
       }
     },
     {
@@ -2874,6 +2931,62 @@
             "target": "apps/worker/src/posts/admin.ts and newsletter.ts expose status to staff and require Editor or higher for a conditional retry.",
             "gaps": ["G02", "G08"],
             "issues": [35]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/comments.js",
+            "operation": "Embed the discussion for readers with article access",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts and source/index.ts supply publication settings and member state to the bundled Source post template.",
+            "gaps": ["G06"],
+            "issues": [36]
+          },
+          {
+            "path": "ghost/core/server/web/comments/routes.js",
+            "operation": "Route reader and staff requests using independent sessions",
+            "classification": "adapt",
+            "target": "apps/worker/src/comments/index.ts checks member identity, origin and current staff role on the respective routes.",
+            "gaps": ["G02", "G06"],
+            "issues": [36]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Authorize posting, replying, editing, removal, voting, reporting and moderation",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts and packages/database/src/comments.ts check current publication policy, authorship, article access and moderation rights.",
+            "gaps": ["G02", "G06"],
+            "issues": [36]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Clean comment markup and normalize links and empty paragraphs on save",
+            "classification": "reuse",
+            "target": "apps/worker/src/comments/content.ts uses the pinned sanitize-html 2.18.2 with the comment allowlist and ports the paragraph trimming rules.",
+            "gaps": ["G06"],
+            "issues": [36]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Read displayable ancestors and descendants and serialize concurrent writes",
+            "classification": "replace",
+            "target": "packages/database/migrations/0020_comments.sql and packages/database/src/comments.ts use recursive SQLite queries and guarded D1 batches for comments, votes and reports.",
+            "gaps": ["G02", "G06"],
+            "issues": [36]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Redact hidden text, snippets and restricted post metadata",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts projects public and staff fields. Reader post relations also omit the preview UUID.",
+            "gaps": ["G06"],
+            "issues": [36]
+          },
+          {
+            "path": "ghost/core/server/services/members/commenting/member-commenting.ts",
+            "operation": "Disable and re-enable a member, with optional expiry and bulk hiding",
+            "classification": "port",
+            "target": "apps/worker/src/auth/audience.ts and packages/database/src/members.ts validate and atomically update restrictions. packages/database/src/member-commenting.ts computes the effective permission.",
+            "gaps": ["G02"],
+            "issues": [36]
           }
         ],
         "status": "in-progress",
@@ -2901,7 +3014,8 @@
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts and tier-admin.test.ts compare tier creation, paid and selected audiences, public dividers, UUID previews, grants, revocation and warm API reads. See ghost/test/e2e-api/admin/tiers.test.js, admin/members.test.js and content/posts.test.js. packages/database/test/tiers.test.ts covers 0016, rollback and existing grants.",
           "#33 · migration/sessions/phase-7.md · packages/parity/test/billing-access.test.ts translates ghost/test/e2e-api/members/webhooks.test.js and stripe-webhook-outcomes.test.ts into signed HTTP checks. Ghost and Worker agreed on rejection, activation, renewal, product and price changes, delayed retries, pending and final cancellation, account fields and raw paid and selected-tier Source pages. packages/database/test/subscriptions.test.ts checks rollback, contention and histories.",
           "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{preview,roles,cards}.test.ts compare Ghost and Worker using the cases in ghost/test/e2e-api/admin/{email-previews.test.js,member-filter-agreement.test.ts}. Two lists returned 3 and 4 subscribers. Opt-outs stayed excluded. HTML and plaintext agreed on links, tier gates, example values and CTAs. No mail was sent. packages/database/test/{members,subscriptions,tiers,posts}.test.ts exercise suppressions, pagination, overlapping access and subject limits.",
-          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts compares Ghost and Worker recipient sets, refusal, retry, one-click opt-out and gated HTML and text. See ghost/test/e2e-api/admin/email-retry.test.ts, ghost/test/e2e-api/admin/emails.test.js, ghost/test/integration/services/email-service/atomic-publish.test.ts and ghost/test/unit/server/services/email-service/send-eligibility.test.ts."
+          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts compares Ghost and Worker recipient sets, refusal, retry, one-click opt-out and gated HTML and text. See ghost/test/e2e-api/admin/email-retry.test.ts, ghost/test/e2e-api/admin/emails.test.js, ghost/test/integration/services/email-service/atomic-publish.test.ts and ghost/test/unit/server/services/email-service/send-eligibility.test.ts.",
+          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-api.test.ts and comment-access.test.ts compare ghost/test/e2e-api/members-comments/comments.test.js, post-access.test.js and ghost/test/e2e-api/admin/comments.test.js on the pinned release and Worker. See packages/database/test/comments.test.ts for rollback, size and role checks."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -2927,7 +3041,8 @@
           "#32 · Independent review found a blank-title migration failure and a duplicated tier ID that could change an Author's selection. Regression checks cover both. Source related cards now keep Ghost's lock. G06, G09 and G16 record local cache limits, provider readiness and missing billing.",
           "#33 · Independent review led to product-based lookup, default tier discovery, weekly and nullable prices, legacy comp status, removal of stale staff grants and version rotation even on unchanged reads. G09 records the separate legacy subscription cancellation difference and unverified provider writes.",
           "#34 · Review confirmed restricted roles can preview without browsing members. Personalized links that become invalid return 422 without exposing the member. Oversized documents fail before parsing nested HTML. G08 records rendering limits and the remaining delivery work.",
-          "#35 · Independent review covered the stale cutoff, deletion, legacy rows, the synthetic address restriction and replay after settlement. G08 records the earlier audience snapshot, retained outcomes, local provider and outstanding hosted checks. No exception was approved."
+          "#35 · Independent review covered the stale cutoff, deletion, legacy rows, the synthetic address restriction and replay after settlement. G08 records the earlier audience snapshot, retained outcomes, local provider and outstanding hosted checks. No exception was approved.",
+          "#36 · Independent review checked suspension and report permissions, redacted parent and reply projections, staff excerpts and vote ordering. G02 and G06 retain API, hosted scale, preview key and notification differences. No exception was approved."
         ]
       }
     },

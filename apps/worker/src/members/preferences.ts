@@ -8,7 +8,7 @@ import {
   type MemberProfile,
   type Newsletter,
 } from "@ghostflare/database/members";
-import { siteTitle } from "@ghostflare/database/staff";
+import { publicationSettings } from "@ghostflare/database/staff";
 import { memberSubscriptions } from "./subscriptions";
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
@@ -29,11 +29,14 @@ function newsletterFields({ id, uuid, name, description, sort_order }: Newslette
 }
 
 export async function portalNewsletters(env: StaffEnv) {
-  const [title, newsletters] = await Promise.all([siteTitle(env.DB), listNewsletters(env.DB)]);
+  const [site, newsletters] = await Promise.all([
+    publicationSettings(env.DB),
+    listNewsletters(env.DB),
+  ]);
   return json({
-    title,
+    title: site.title,
     default_email_address: z.email().safeParse(env.DEFAULT_EMAIL_ADDRESS).data,
-    comments_enabled: "all",
+    comments_enabled: site.comments_enabled,
     accent_color: "#ff1a75",
     newsletters: newsletters.map((item) => ({
       ...newsletterFields(item),
@@ -125,8 +128,8 @@ function account(env: StaffEnv, member: MemberProfile) {
     subscriptions: memberSubscriptions(member, false).subscriptions,
     paid: member.status !== "free",
     created_at: member.created_at,
-    can_comment: true,
-    commenting: { disabled: false, disabled_reason: null, disabled_until: null },
+    can_comment: member.can_comment,
+    commenting: member.commenting,
     email_suppression: { suppressed: false, info: null },
   };
 }

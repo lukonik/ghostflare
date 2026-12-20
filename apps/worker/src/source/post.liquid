@@ -37,6 +37,19 @@
       {{ post.html | raw }}
       {% include 'upgrade' %}
     </section>
+    {% if commentPostId %}
+      <div class="gh-canvas">
+        <section id="comments" class="gh-comments" aria-labelledby="comments-title"
+          data-post-id="{{ commentPostId }}" data-comments-mode="{{ commentsMode }}"
+          data-member="{{ commentsMember }}" data-paid="{{ commentsPaidMember }}"
+          data-disabled="{{ commentsDisabled }}"
+          data-publication="{{ title }}">
+          <header class="gh-comments-heading">
+            <h2 id="comments-title"><span>Member discussion</span><span>Discussion</span></h2>
+          </header>
+        </section>
+      </div>
+    {% endif %}
   </article>
 </main>
 {% if related.size > 0 %}

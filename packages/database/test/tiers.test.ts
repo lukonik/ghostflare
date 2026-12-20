@@ -49,6 +49,8 @@ async function upgrade() {
   await migrate(db, "0016_tiers.sql");
   await migrate(db, "0017_paid_subscriptions.sql");
   await migrate(db, "0018_newsletter_audience.sql");
+  await migrate(db, "0019_newsletter_delivery.sql");
+  await migrate(db, "0020_comments.sql");
 }
 
 beforeEach(async () => {
@@ -83,8 +85,12 @@ test("failed upgrade rolls back, retry keeps published metadata, schedule, relat
   const snapshot = async () =>
     (
       await db.batch<Record<string, unknown>>(
-        ["posts", "posts_authors", "posts_tags", "post_emails", "member_newsletters"].map((table) =>
-          db.prepare("SELECT * FROM " + table + " ORDER BY 1"),
+        ["posts", "posts_authors", "posts_tags", "post_emails", "member_newsletters"].map(
+          (table) => {
+            // Migration 0019 adds delivery fields to the original intent.
+            const fields = table === "post_emails" ? "post_id,newsletter_id,status" : "*";
+            return db.prepare("SELECT " + fields + " FROM " + table + " ORDER BY 1");
+          },
         ),
       )
     ).map((r) => r.results);
@@ -303,7 +309,6 @@ test.each(["post", "page"] as const)(
 
 test("a failed tier assignment rolls back content, tags, bylines, email and public revision", async () => {
   await upgrade();
-  await migrate(db, "0019_newsletter_delivery.sql");
   const newsletter = await newsletterFixture(db);
   const posts = createPostRepository(db);
   const [, paid] = await listTiers(db);

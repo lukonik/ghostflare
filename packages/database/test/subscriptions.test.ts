@@ -59,6 +59,8 @@ async function setup(comp = false) {
       .run();
   await migrate(db, "0017_paid_subscriptions.sql");
   await migrate(db, "0018_newsletter_audience.sql");
+  await migrate(db, "0019_newsletter_delivery.sql");
+  await migrate(db, "0020_comments.sql");
   const member = (await getMemberByUuid(db, "reader"))!;
   expect(member).toMatchObject({
     status: comp ? "comped" : "free",

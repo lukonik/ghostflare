@@ -13,6 +13,7 @@ let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
 
 const initial = {
+  comments_enabled: "all",
   title: "Harbor notes",
   description: "Thoughts, stories and ideas.",
   navigation: [
@@ -27,6 +28,7 @@ beforeEach(async () => {
   db = await runtime.getD1Database("DB");
   await migrate(db, "0001_posts.sql");
   await migrate(db, "0002_staff.sql");
+  await migrate(db, "0003_members.sql");
   await migrate(db, "0005_public_cache.sql");
   await migrate(db, "0006_staff_invites.sql");
   await db
@@ -37,6 +39,8 @@ beforeEach(async () => {
     .run();
   await db.prepare("INSERT INTO publication (id, title) VALUES (1, ?)").bind(initial.title).run();
   await migrate(db, "0007_publication_settings.sql");
+  await migrate(db, "0015_member_preferences.sql");
+  await migrate(db, "0020_comments.sql");
 });
 
 afterEach(async () => runtime.dispose());
@@ -69,11 +73,12 @@ test("overlapping partial updates preserve both menus in order and refresh publi
   expect(renamed).toMatchObject(details);
   expect(reordered).toMatchObject(menus);
   expect(await siteTitle(db)).toBe(details.title);
-  expect(await publicationSettings(db)).toEqual({ ...details, ...menus });
+  expect(await publicationSettings(db)).toEqual({ ...initial, ...details, ...menus });
   const revised = await publicRevision(db);
   expect(revised).not.toBe(before);
   const reversed = { navigation: menus.navigation.slice(0, 2).reverse() };
   expect(await updatePublicationSettings(db, "admin", reversed)).toEqual({
+    ...initial,
     ...details,
     ...menus,
     ...reversed,
@@ -95,7 +100,13 @@ test("a failed multi-field save leaves the previous settings and public revision
   });
   expect(await publicRevision(db)).toBe(before);
   expect(await publicationSettings(db)).toEqual({ ...initial, navigation });
-  const cleared = { title: "", description: "", navigation: [], secondary_navigation: [] };
+  const cleared = {
+    title: "",
+    description: "",
+    navigation: [],
+    secondary_navigation: [],
+    comments_enabled: "off" as const,
+  };
   expect(await updatePublicationSettings(db, "owner", cleared)).toEqual(cleared);
   expect(await publicationSettings(db)).toEqual(cleared);
 });

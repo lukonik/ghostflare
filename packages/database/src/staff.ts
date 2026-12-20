@@ -17,6 +17,7 @@ export type NavigationItem = {
 
 const defaults = {
   title: "Ghost",
+  comments_enabled: "all" as const,
   description: "Thoughts, stories and ideas.",
   navigation: [
     { label: "Home", url: "/" },
@@ -27,6 +28,9 @@ const defaults = {
 
 export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
+  comments_enabled: text({ enum: ["all", "paid", "off"] })
+    .notNull()
+    .default(defaults.comments_enabled),
   title: text("title").notNull(),
   description: text("description").notNull().default(defaults.description),
   navigation: text("navigation", { mode: "json" })
@@ -47,6 +51,7 @@ export async function siteTitle(db: D1Database) {
 export type PublicationSettings = Omit<typeof publication.$inferSelect, "id">;
 const settingsFields = {
   title: publication.title,
+  comments_enabled: publication.comments_enabled,
   description: publication.description,
   navigation: publication.navigation,
   secondary_navigation: publication.secondary_navigation,

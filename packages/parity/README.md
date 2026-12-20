@@ -337,6 +337,32 @@ try {
 
 Changed mode must fail at the stale default newsletter and both incorrect Admin switch values. It changes only the compared result. Restore ordinary mode before relying on the captures under the ignored `packages/parity/test-results/member-portal/`. Compare the selected controls and member fields. The Admin details have different page heights and scroll positions. [G16](../../migration/gaps.md#g16) records the remaining differences.
 
+## Compare post discussion and moderation
+
+Use the owner-session prerequisites and leave ports 2422–2423 and 2528–2529 free. The tests create fresh loopback publications, use separate staff, member and anonymous sessions, and capture mail locally. The browser serves the pinned Comments UI 1.6.0 bundle and empty Ghost Admin font CSS from the test harness. Browser requests otherwise stay on the local publication. The complimentary tier fixture uses local member records and requires no Stripe account. Each changed run below should fail three assertions. Restore the comparison by dropping `--mode changed`.
+
+```powershell
+node reference/checkout.mjs
+Remove-Item Env:PARITY_WORKER, Env:PARITY_TARGET -ErrorAction SilentlyContinue
+pnpm parity comments-api comments-browser comment-access --mode changed --reporter=verbose
+$env:PARITY_COMMENT_SCREENSHOTS = '1'
+pnpm parity comments-api comments-browser comment-access --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = '1'
+try {
+  pnpm parity comments-api comments-browser comment-access --mode changed --reporter=verbose
+  pnpm parity comments-api comments-browser comment-access --reporter=verbose
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENT_SCREENSHOTS
+}
+```
+
+- [HTTP comparison](test/comments-api.test.ts) follows `ghost/test/e2e-api/members-comments/comments.test.js` and `ghost/test/e2e-api/admin/comments.test.js`. Check off, paid-only and all-member settings, top-level comments, replies, editing, voting, reporting and filtered moderation. Owner and member share an email and use different sessions. A separate Editor has no access to moderation. Repeated public and member reads keep anonymous vote state separate and withhold hidden comment text. A hidden parent with a visible reply stays in the thread, and a hidden leaf is omitted. The changed run inserts the original text into a copy of the API comparison value and should fail at `Public response redacts the hidden parent`.
+- [Browser comparison](test/comments-browser.test.ts) follows `e2e/tests/public/comments-permissions.test.ts`, `e2e/tests/public/comment-replies.test.ts` and `clients/admin/src/comments/comments.acceptance.test.tsx`. Change visibility of the discussion through Settings, submit a comment and reply, then hide and restore the thread from Comments. Check each fresh reader view after moderation. The changed run substitutes the hidden text for the moderation placeholder in the comparison and should fail at `Hidden comment is replaced by a moderation placeholder`.
+- The same checks cover staff imports, pinning, nested replies, disabling and restoring participation, and hiding earlier comments. Verify that the suspended reader sees a read-only like count, has no composer and can still report another member. The Worker browser also follows a link to a reply beyond the first 20 roots and checks for duplicates after pagination.
+- [Access comparison](test/comment-access.test.ts) follows `ghost/test/e2e-api/members-comments/post-access.test.js`. Revoke complimentary access without signing out. The API keeps the discussion public and omits the protected excerpt. Source withholds the article and discussion mount. The former subscriber can remove a vote, edit or delete a previous comment, and receives 403 on a new vote or comment. The changed check adds the paid paragraph to the inspected value and should fail at `Discussion must omit the paid paragraph`.
+- With screenshots enabled, compare matching `ghost-` and `worker-` captures under ignored `packages/parity/test-results/comments/`. Five pairs at 1280 × 800 cover Settings, the live thread, its hidden parent, the moderation queue and the suspended reader. Fonts use local fallbacks. Captures may show different generated times and avatar treatments.
+
 ## Compare paid tiers and access
 
 Run from the workspace root with Chrome, Docker and frozen dependencies. Leave loopback ports 2372–2373, 2396–2397 and 2490–2491 free. Use disposable publications and the loopback mailbox. No external payment account or keys are needed.

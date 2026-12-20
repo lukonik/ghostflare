@@ -9,6 +9,7 @@ import {
   type Tier,
 } from "@ghostflare/database";
 import { publicationSettings } from "@ghostflare/database/staff";
+import { getMemberByUuid } from "@ghostflare/database/members";
 import { postAuthorFilter, publicAuthor, readAuthors } from "./authors";
 import { currentMember } from "../members";
 import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../themes";
@@ -219,9 +220,8 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
   if (pathname.startsWith("/ghost/api/content/authors/")) return readAuthors(url, env);
   if (pathname.startsWith("/ghost/api/content/tags/")) return readTags(url, env, false);
   if (pathname === "/ghost/api/content/settings/") {
-    const { title, description, navigation, secondary_navigation } = await publicationSettings(
-      env.DB,
-    );
+    const { title, description, navigation, secondary_navigation, comments_enabled } =
+      await publicationSettings(env.DB);
     return respond(200, {
       settings: {
         title: title || null,
@@ -229,6 +229,7 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
         url: url.origin + "/",
         navigation,
         secondary_navigation,
+        comments_enabled,
       },
       meta: {},
     });
@@ -441,6 +442,9 @@ async function renderPage(
       });
   const pages = Math.max(1, Math.ceil((listing?.total ?? 0) / limit));
   if (!detail && page > pages) return missingPage({ invalidPage: true });
+  const comments =
+    detail && view === "post" && detail.access && !preview && site.comments_enabled !== "off";
+  const commenter = comments && account ? await getMemberByUuid(env.DB, account.id) : null;
   const html = renderSource(
     {
       view,
@@ -473,6 +477,14 @@ async function renderPage(
       pages,
       archivePath: !detail ? pathname : undefined,
       post: detail || undefined,
+      discussion: comments
+        ? {
+            postId: detail.id,
+            member: commenter?.uuid,
+            paid: !!commenter && commenter.status !== "free",
+            disabled: commenter?.can_comment === false,
+          }
+        : undefined,
       member,
       preview: preview && { member: preview.member },
       theme: active?.name,

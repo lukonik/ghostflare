@@ -7,6 +7,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@tryghost/comments-ui": "1.6.0",
     "@tryghost/content-api": "1.12.16",
     "@tryghost/portal": "2.72.0",
     "@types/node": "24.19.5",

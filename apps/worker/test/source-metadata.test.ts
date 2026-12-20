@@ -71,6 +71,7 @@ function head(overrides: Partial<SourceOptions>) {
       description: "Daily dispatches",
       navigation: [],
       secondary_navigation: [],
+      comments_enabled: "all",
     },
     ...overrides,
   });

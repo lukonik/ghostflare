@@ -7,6 +7,7 @@ import {
   browseMembers,
   getMember,
   listNewsletters,
+  setMemberCommenting,
   type MemberProfile,
 } from "@ghostflare/database/members";
 import { unsubscribeUrl } from "../members";
@@ -39,8 +40,8 @@ function serializeMember(env: StaffEnv, member: MemberProfile) {
     last_seen_at: null,
     enable_comment_notifications: member.enable_comment_notifications,
     enable_updates_and_announcements: member.enable_updates_and_announcements,
-    can_comment: true,
-    commenting: { disabled: false, disabled_reason: null, disabled_until: null },
+    can_comment: member.can_comment,
+    commenting: member.commenting,
     email_suppression: { suppressed: false, info: null },
     subscribed: member.subscribed,
     newsletters: member.newsletters.map(({ id, name, description, status }) => ({
@@ -208,6 +209,48 @@ async function writeMember(ctx: StaffContext, staff: StaffIdentity, id?: string)
   }
 }
 
+const disableCommenting = z.object({
+  reason: z.string().min(1).max(2000),
+  expires_at: z
+    .string()
+    .refine((date) => Number.isFinite(Date.parse(date)))
+    .nullish(),
+  hide_comments: z.boolean().optional(),
+});
+
+async function commenting(ctx: StaffContext, staff: StaffIdentity, id: string, disable: boolean) {
+  const input = await readBody(ctx.request);
+  if (input instanceof Response) return input;
+  let restriction = null;
+  if (disable) {
+    const parsed = disableCommenting.safeParse(input);
+    if (!parsed.success) {
+      const problem = parsed.error.issues[0];
+      const property = String(problem.path[0]);
+      const message =
+        property === "expires_at"
+          ? "expires_at must be a valid ISO 8601 date string"
+          : property === "hide_comments"
+            ? "hide_comments must be a boolean"
+            : problem.code === "too_big"
+              ? "Reason must be 2000 characters or less"
+              : "A reason is required when disabling commenting for a member";
+      return failure(422, "ValidationError", message, { property });
+    }
+    const { reason, hide_comments, expires_at } = parsed.data;
+    restriction = {
+      reason,
+      hide_comments,
+      expires_at: expires_at ? new Date(expires_at).toISOString() : null,
+    };
+  }
+  const member = await setMemberCommenting(ctx.env.DB, staff.id, id, restriction);
+  if (!member) return failure(404, "NotFoundError", "Member not found.");
+  const response = respond(200, { members: [serializeMember(ctx.env, member)] });
+  response.headers.set("X-Cache-Invalidate", "/members/");
+  return response;
+}
+
 export async function audience(ctx: StaffContext, staff: StaffIdentity, path: string) {
   const canRead = ["Owner", "Administrator", "Super Editor"].includes(staff.role);
   if (path === "/ghost/api/admin/newsletters") {
@@ -216,6 +259,13 @@ export async function audience(ctx: StaffContext, staff: StaffIdentity, path: st
     return directory(ctx, staff);
   }
 
+  const permission = /^\/ghost\/api\/admin\/members\/([\w-]+)\/commenting\/(enable|disable)$/.exec(
+    path,
+  );
+  if (permission && ctx.request.method === "POST") {
+    if (!canRead) return forbidden("edit", "members");
+    return commenting(ctx, staff, permission[1], permission[2] === "disable");
+  }
   const match = /^\/ghost\/api\/admin\/members(?:\/([\w-]+))?$/.exec(path);
   if (!match) return;
   const id = match[1];

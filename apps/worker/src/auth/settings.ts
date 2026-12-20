@@ -77,17 +77,23 @@ function navigation(key: string, value: unknown, origin: string) {
 }
 
 function browse(site: PublicationSettings, group?: string | null, sender?: string) {
-  const settings = [
-    { key: "title", value: site.title || null },
-    { key: "description", value: site.description || null },
-    { key: "navigation", value: JSON.stringify(site.navigation) },
-    { key: "secondary_navigation", value: JSON.stringify(site.secondary_navigation) },
-  ];
+  const groups = group?.split(",");
+  const settings =
+    !groups || groups.includes("site")
+      ? [
+          { key: "title", value: site.title || null },
+          { key: "description", value: site.description || null },
+          { key: "navigation", value: JSON.stringify(site.navigation) },
+          { key: "secondary_navigation", value: JSON.stringify(site.secondary_navigation) },
+        ]
+      : [];
+  if (!groups || groups.includes("comments"))
+    settings.push({ key: "comments_enabled", value: site.comments_enabled });
   const address = z.email().safeParse(sender);
   if (!group && address.success)
     settings.push({ key: "default_email_address", value: address.data });
   return respond(200, {
-    settings: !group || group.split(",").includes("site") ? settings : [],
+    settings,
     meta: group ? { filters: { group } } : {},
   });
 }
@@ -112,7 +118,11 @@ export async function settings(ctx: StaffContext, actor: StaffIdentity) {
   const patch: Partial<PublicationSettings> = {};
   let modelError: Response | undefined;
   for (const { key, value } of parsed.data.settings) {
-    if (key === "navigation" || key === "secondary_navigation") {
+    if (key === "comments_enabled") {
+      if (value !== "all" && value !== "paid" && value !== "off")
+        return invalid("Please select who can comment.", key);
+      patch.comments_enabled = value;
+    } else if (key === "navigation" || key === "secondary_navigation") {
       const links = navigation(key, value, ctx.origin);
       if (links instanceof Response) return links;
       if (Array.from(JSON.stringify(links)).length > 65535) {

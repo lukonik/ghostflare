@@ -14,6 +14,7 @@ import { consumeBudget, resetLimit, siteTitle } from "@ghostflare/database/staff
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
 import { memberAccount, portalNewsletters, signupNewsletters } from "./preferences";
+import { memberComments } from "../comments";
 import { stripeWebhook, type BillingEnv } from "./stripe";
 import {
   empty,
@@ -204,6 +205,7 @@ export async function handleMembers(
   const action = request.method + " " + url.pathname.replace(/\/$/, "");
   if (action === "POST /members/webhooks/stripe") return stripeWebhook(request, env);
   const ctx = members(request, env);
+  if (/^\/members\/api\/comments(?:\/|$)/.test(url.pathname)) return memberComments(ctx);
   if (action === "GET /members" && url.searchParams.has("token")) return exchange(ctx, url);
   switch (action) {
     case "GET /members/.well-known/jwks.json":

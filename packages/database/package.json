@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./staff": "./src/staff.ts",
     "./members": "./src/members.ts",
+    "./comments": "./src/comments.ts",
     "./newsletters": "./src/newsletters.ts"
   },
   "scripts": {
