@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 2 of 26 issues verified · [#20–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 3 of 26 issues verified · [#21–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -87,16 +87,51 @@ Use [the workspace prerequisites](../../docs/workspace.md) and [the two settings
 
 Repeat the Batch 1 commands above with `settings` added to the Worker parity filter. Both new scenarios are included in the default Ghost suite. All 15 Ghost tests passed in 236.55 s and all 14 Worker comparisons passed in 65.45 s. The separate 14 D1 tests, Worker build and smoke test, frozen install, typecheck, lint, formatting and diff checks passed. Vite still warns about bundle size. Manifest regeneration and 17 inventory and graph tests passed with 10,202 paths, 69 groups, no cycles or missing providers, seven pending classifications and zero fully complete groups.
 
+## Batch 3 · Standalone pages
+
+2026-12-20 · **Verified [#20](https://github.com/lukonik/ghostflare/issues/20#issuecomment-7883443855) on [main at dedc0b8](https://github.com/lukonik/ghostflare/commit/dedc0b856933c859e4431b22a1945506ed6466db).** The clean base was `9876b03`. Issues #1–19 were closed as completed with evidence on main. The sole prerequisite for #20 was #17. This batch stayed with one ticket because the page and post paths share the editor, storage, URLs and cache.
+
+The GitHub CLI was signed out. The verified owner connector read the issues, comments and native dependencies, published the reviewed tree against the expected parent and confirmed a single evidence comment and closure as completed. The fetched tree matched the index. The client lacked a named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the configured instructions, models and efforts for analyzer, database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The orchestrator integrated the APIs, previews, RSS, Liquid templates and additional comparisons and handled GitHub updates.
+
+### Results
+
+Apply [0008_pages.sql](../../packages/database/migrations/0008_pages.sql) before using this Worker with existing local data. Existing rows remain posts. The [manifest](../manifest.json) records the Admin and server ports, D1 write replacement, Koenig reuse, limited paragraph conversion and conditional theme heading. Those package groups remain open.
+
+| Check | Expected on Ghost and observed on both publications |
+| --- | --- |
+| [Authoring in Chrome](../../packages/parity/test/pages.test.ts) | The owner opened Pages, created a draft with 201, inserted a 288 × 112 image and saved by keyboard. Reopening and editing the alt text preserved the rest of the image node. After reload both editors showed ten words and the saved card. The shareable UUID redirected with 302 to the free preview. The public URL and keyed slug returned 404. |
+| Publication and withdrawal | Publish and Unpublish returned 200 and wildcard invalidation. The published preview redirected with 301 to `/ferry-dock-directions/`. The public page showed the heading, paragraph and image without a post byline. Its canonical URL, exact HTML and keyed Pages browse and slug results agreed. Withdrawal retained the publication date and Lexical document for staff. Public reads returned 404, browse omitted the page and the editor reopened the image. |
+| Feed and listing isolation | A control post remained on the homepage, in RSS and in both Posts APIs. The standalone page was absent while published and after withdrawal. Both targets failed at `RSS feed leaks the standalone page title` when a copy of the feed included a page item. Normal reruns passed. |
+| [Page API and themes](../../packages/parity/test/pages-api.test.ts) | A post requesting a page's slug received a `-2` suffix. Wrong-resource IDs returned 404 and a stale write returned 409. The Admin list put drafts first with Lexical. The Content list sorted by title and both APIs filtered by slug before counting. The unchanged Ghost client read the page and its writer. Distinct uploaded page and post templates rendered the right titles. Hiding the heading retained the document title and body. |
+| [Access](../../packages/parity/test/editorial-permissions.test.ts) | Anonymous and same-email free member requests received 403 on the Pages Admin API. Contributor and Author could edit an assigned draft but could neither create a page nor edit the owner's page. Editor creation succeeded. After restricting a published page, only the signed-in member saw the paragraph on Source. The keyed API omitted it for both viewers. |
+| [Warm reads and title switch](../../packages/parity/test/pages-source.test.ts) | A plain HTML paragraph reopened as editable Lexical. Clicking the page title switch hid the heading. A second local Worker sharing D1 saw a miss then a hit on successful pairs for the page, browse, slug and ID. Restriction removed the body and withdrawal removed the page. Ghost passed the same repeated reads. |
+
+### Review and limits
+
+Independent code review found that an HTML input could be lost on save. Plain paragraph conversion now passes on both targets. Unsupported markup returns 422 on the Worker before creation or mutation. Review also led to exact slug filters, a lightweight Pages list and the second-reader comparison. [D1 tests](../../packages/database/test/pages.test.ts) covered upgrades with a pending email, shared slugs, type isolation on writes and deletes, large draft rollback, retry, ordering and filtered counts.
+
+Independent visual review compared seven pairs in ignored `packages/parity/test-results/pages/`. The public page matched visually at 1280 × 800 and 390 × 844. After corrections the mobile sidebar collapsed, the list showed writer and time, mobile actions moved to the bottom, the publication dialog was centered and Koenig displayed ten words. Feature-image controls, full list filters and sharing actions remain absent. The editor starts higher and the surrounding Admin shell differs. External assets were blocked and Ghost's preloaded Admin font stylesheet received empty CSS.
+
+The Liquid Source upload now includes the reviewed fifth template, [page.liquid](../../apps/worker/src/source/page.liquid). A separate local probe put the four-file versions from `e3da19c` and `9876b03` in active R2 storage. A second Worker rendered the page with a miss then a hit. The stored objects were unchanged. A modified layout and an injected page template each produced 503.
+
+[G03](../gaps.md#g03), [G05](../gaps.md#g05) and [G06](../gaps.md#g06) cover remaining differences. General HTML import, richer cards, wider metadata, Admin parity and full API projections including the public UUID remain open under #24, #29, #30, #39 and #41. RSS evidence covers page exclusion and a control post. Other feed variants, assigned-page privilege changes beyond the checked edits, distributed caching and hosted D1 remain unverified. No new exception was approved.
+
+### Reproduction
+
+Use [workspace prerequisites](../../docs/workspace.md) and [standalone page comparisons](../../packages/parity/README.md#compare-standalone-pages). The read-only checkout matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Only smoke ran on the persistent publication. All writes used disposable SQLite Ghost with Source 1.7.7, isolated mail and local workerd with D1 and R2. The runs used Chrome, Node 26.15.0 and pnpm 11.25.0.
+
+Repeat Batch 1's commands with `settings pages` added to the Worker parity filter. Ghost passed 17/17 in 264.92 s before the HTML comparison was added to the running suite. All three final page comparisons passed separately in 44.60 s. The Worker passed 17/17 in 78.16 s. The frozen install, typecheck, lint, formatting, 20 D1 tests, Worker build and smoke, manifest regeneration, 17 inventory and graph tests and diff checks passed. Vite still warns about chunk size. The manifest covers 10,202 paths in 69 groups with no cycles or missing providers, seven pending decisions and zero fully complete groups.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#20, publish a standalone page](https://github.com/lukonik/ghostflare/issues/20)** is the earliest eligible issue. After #19 closed, #20–25, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#21, organize posts by tag](https://github.com/lukonik/ghostflare/issues/21)** is the earliest eligible issue. After #20 closed, #21–25, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
 | #26 | #24 |
 | #27 | #21, #22 |
-| #29 | #20, #27, #28 |
-| #30 | #20–23, #26 |
+| #29 | #27, #28 |
+| #30 | #21–23, #26 |
 | #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
