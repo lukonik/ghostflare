@@ -51,6 +51,21 @@ The [Worker target](worker-target.ts) runs Vite's built modules and assets in wo
 - [Browser session](test/staff-session.test.ts) follows Ghost's `e2e/tests/admin/signin.test.ts`, `two-factor-auth.test.ts` and `ghost/test/e2e-api/admin/session.test.js`. Check denial, sign-in, the protected Posts deep link, device challenge, rotated cookie, logout and revoked access. Only the verification mail subject is compared. Welcome mail and the rest of onboarding are outside this fixture.
 - [API guards](test/staff-guards.test.ts) cover anonymous body limits, header precedence, cross-origin refusal, resend invalidation and overlapping submissions. Two clients start with the same pending cookie. Exactly one can read the owner afterward.
 
+## Compare drafts, members and theme activation
+
+Run the same command on Ghost first, then with `PARITY_WORKER=1` after a fresh build. Leave ports 2372–2375 free. No supplied target is used for these checks.
+
+```powershell
+pnpm parity draft.test.ts member.test.ts themes.test.ts
+pnpm build
+$env:PARITY_WORKER = "1"
+try { pnpm parity draft.test.ts member.test.ts themes.test.ts } finally { Remove-Item Env:PARITY_WORKER }
+```
+
+- [Member](test/member.test.ts) signs up and signs in through same-origin browser requests and captured mail links, verifies a free member identity and tests the same email with staff cookies. Ghost's external Portal bundle is blocked. The Worker also exercises the local Portal form. The pilot supports isolated delivery only.
+- [Draft](test/draft.test.ts) reopens a Koenig paragraph from the Admin API and in Chrome. It checks the UUID preview, anonymous denials, invalid JSON in Lexical, rejected stale edits, wrong media type, list navigation, keyboard save and immediate Back. The preview link is shareable. Keep it private.
+- [Themes](test/themes.test.ts) exercises upload, activation, invalid replacement and switching back through Admin and the API. The Handlebars reference includes Ghost's head, foot and card styling requirements. The Liquid ZIP has a root `package.json` with name and version, `index.liquid`, `post.liquid` and optionally `page.liquid`. The [validator](../../apps/worker/src/themes/bundle.ts) accepts escaped title and post variables with a small filter set. The sandboxed minimal themes have no Portal script, data queries, settings, assets or partials. This verifies the switch independently of the default Source workflow.
+
 ## What must match
 
 The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5) as follows.

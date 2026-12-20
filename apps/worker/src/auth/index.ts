@@ -164,17 +164,13 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
       return signIn(ctx, input);
     }
     case "DELETE /ghost/api/admin/session":
-    case "GET /ghost/api/admin/users/me":
-    case "POST /ghost/api/admin/posts": {
+    case "GET /ghost/api/admin/users/me": {
       const refused = authorizationError(request) ?? originError(request, ctx.origin);
       if (refused) return refused;
       const current = await readSession(ctx);
       if (!authorized(current)) return denied();
       if (request.method === "DELETE") return signOut(ctx, current);
-      if (request.method === "GET")
-        return respond(200, { users: [profile(current.user, ctx.origin)] });
-      // Only an authenticated owner may reach the post handler.
-      return;
+      return respond(200, { users: [profile(current.user, ctx.origin)] });
     }
   }
 }

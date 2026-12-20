@@ -32,6 +32,9 @@ importers:
       '@tanstack/react-start':
         specifier: 1.170.1
         version: 1.170.1(@types/react@19.3.4)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(supports-color@10.2.2)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+      '@tryghost/koenig-lexical':
+        specifier: 2.5.5
+        version: 2.5.5
       '@ui-sdk/react':
         specifier: 0.1.0-beta.26
         version: 0.1.0-beta.26(@types/react@19.3.4)(@ui-sdk/core@0.1.0-beta.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -41,9 +44,18 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261216.1)(kysely@0.29.10)
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       ipaddr.js:
         specifier: 2.5.0
         version: 2.5.0
+      jose:
+        specifier: 6.3.1
+        version: 6.3.1
+      liquidjs:
+        specifier: 10.31.0
+        version: 10.31.0
       lucide-react:
         specifier: 1.94.0
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
@@ -121,6 +133,9 @@ importers:
       '@types/node':
         specifier: 24.19.5
         version: 24.19.5
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       miniflare:
         specifier: 5.20261216.0
         version: 5.20261216.0(@types/node@24.19.5)
@@ -1383,6 +1398,9 @@ packages:
     resolution: {integrity: sha512-uhOeFyxLcU41HzvrxsGpiWdcMbScY1EDgbZ5K7DVRMYInbLYWAC0EA/kx9wXAoSM8q82bUG2hRl8+EAjE6XAbA==}
     engines: {node: '>=20.19'}
 
+  '@tryghost/koenig-lexical@2.5.5':
+    resolution: {integrity: sha512-zlHidtBxKMdMaQUNWP2NLn97H5WM91GVMJ4+vzrt70tjRiYjv7BM7T9X5NJVAZ4v5bLJWDlEw6n066+NV8s8vw==}
+
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
@@ -1589,6 +1607,10 @@ packages:
   combined-stream@1.0.8:
     resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==}
     engines: {node: '>= 0.8'}
+
+  commander@10.0.1:
+    resolution: {integrity: sha512-y4Mg2tXshplEbSGzx7amzPwKKOCGuoSRP/CjEdwwk0FOGlUbq6lKuoyDZTNZkmxHdJtp54hdfY/JUrdL7Xfdug==}
+    engines: {node: '>=14'}
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
@@ -1797,6 +1819,9 @@ packages:
   fetchdts@0.2.2:
     resolution: {integrity: sha512-K1uYQ9JMv2/r7gCMC+J8uX1YfRqakhgq0/38nvlDNgJf0DUif/Qhu+Za8j+cH2JMauziN0YO2QfcoVvSdfzgzQ==}
 
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
+
   form-data-encoder@1.7.2:
     resolution: {integrity: sha512-qfqtYan3rxrnCk1VYaA4H+Ms9xdpPqvLZa6xmMgFvhO32x7/3J/ExcTd6qpxM0vH2GdMI+poehyBZvqfMTto8A==}
 
@@ -1963,6 +1988,11 @@ packages:
   lightningcss@1.33.0:
     resolution: {integrity: sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==}
     engines: {node: '>= 12.0.0'}
+
+  liquidjs@10.31.0:
+    resolution: {integrity: sha512-6yfvjC3XjxwKDeT/nrHXNlz2bO62RM+bHtbadf4f3o1nGkCQbBfWKh8rg1WIPfc59Te4BJOpY337GvmfaizeHA==}
+    engines: {node: '>=16'}
+    hasBin: true
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
@@ -3408,6 +3438,8 @@ snapshots:
 
   '@tanstack/virtual-file-routes@1.162.0': {}
 
+  '@tryghost/koenig-lexical@2.5.5': {}
+
   '@types/chai@5.2.3':
     dependencies:
       '@types/deep-eql': 4.0.2
@@ -3577,6 +3609,8 @@ snapshots:
     dependencies:
       delayed-stream: 1.0.0
 
+  commander@10.0.1: {}
+
   convert-source-map@2.0.0: {}
 
   cookie-es@3.1.1: {}
@@ -3686,6 +3720,8 @@ snapshots:
       picomatch: 4.0.7
 
   fetchdts@0.2.2: {}
+
+  fflate@0.8.4: {}
 
   form-data-encoder@1.7.2: {}
 
@@ -3815,6 +3851,10 @@ snapshots:
       lightningcss-linux-x64-musl: 1.33.0
       lightningcss-win32-arm64-msvc: 1.33.0
       lightningcss-win32-x64-msvc: 1.33.0
+
+  liquidjs@10.31.0:
+    dependencies:
+      commander: 10.0.1
 
   lru-cache@5.1.1:
     dependencies:

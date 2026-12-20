@@ -25,6 +25,14 @@ const emails = sqliteTable("post_emails", {
   status: text().notNull(),
 });
 
+export async function contentKey(binding: D1Database) {
+  const key = await binding
+    .prepare("SELECT value FROM content_key WHERE id=1")
+    .first<string>("value");
+  if (!key) throw new Error("Missing publication key");
+  return key;
+}
+
 export type Post = typeof posts.$inferSelect;
 export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
   Partial<Pick<Post, "visibility">>;
@@ -72,6 +80,29 @@ export function createPostRepository(binding: D1Database) {
 
     async findById(id: string) {
       return (await db.select().from(posts).where(eq(posts.id, id)).get()) ?? null;
+    },
+
+    async findByUuid(uuid: string) {
+      return (await db.select().from(posts).where(eq(posts.uuid, uuid)).get()) ?? null;
+    },
+
+    async slugOwner(slug: string) {
+      return (await db.select({ id: posts.id }).from(posts).where(eq(posts.slug, slug)).get())?.id;
+    },
+
+    async listAdmin(page: number, limit: number, status?: Post["status"]) {
+      const filter = status ? eq(posts.status, status) : undefined;
+      const [rows, [summary]] = await db.batch([
+        db
+          .select({ ...publicFields, uuid: posts.uuid, status: posts.status })
+          .from(posts)
+          .where(filter)
+          .orderBy(desc(posts.updatedAt), desc(posts.id))
+          .limit(limit)
+          .offset((page - 1) * limit),
+        db.select({ total: count() }).from(posts).where(filter),
+      ]);
+      return { rows, total: summary.total };
     },
 
     async edit(id: string, expectedUpdatedAt: string, patch: PostEdit) {

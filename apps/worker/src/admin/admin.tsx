@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { LogOut, Newspaper } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AdminError, adminRequest, getAdmin } from "./api";
 import { SignIn, Verify } from "./sign-in";
+import { Editor, Posts } from "./editor";
+import { ThemePanel } from "../themes/panel";
 
 interface Owner {
   id: string;
@@ -29,13 +31,26 @@ function currentPath() {
 
 export function Admin() {
   const [path, setPath] = useState(currentPath);
+  const beforeLeave = useRef<(() => Promise<unknown>) | null>(null);
   const [destination, setDestination] = useState("/posts/");
   const [failedLogout, setFailedLogout] = useState(false);
   const { data, isError, refetch } = useQuery({ queryKey: ["session"], queryFn: loadSession });
   const screen = path.split("?")[0].replace(/\/$/, "");
 
   useEffect(() => {
-    const navigate = () => setPath(currentPath());
+    const navigate = async (event: HashChangeEvent) => {
+      const next = currentPath();
+      try {
+        await beforeLeave.current?.();
+      } catch {
+        if (currentPath() !== next) return;
+        if (!window.confirm("Saving failed. Leave the editor and discard your unsaved changes?")) {
+          history.replaceState(history.state, "", event.oldURL);
+          return;
+        }
+      }
+      if (currentPath() === next) setPath(next);
+    };
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
@@ -80,6 +95,8 @@ export function Admin() {
     return <SignIn setup={!!data.setup} title={data.site?.title} signedIn={signedIn} />;
   }
 
+  const post = /^\/editor\/post(?:\/([a-z0-9_-]+))?$/i.exec(screen);
+  if (post) return <Editor postId={post[1]} beforeLeave={beforeLeave} />;
   return (
     <div className="flex min-h-screen">
       <aside className="flex flex-col gap-8 w-64 bg-[#f9fafb] p-5">
@@ -89,6 +106,9 @@ export function Admin() {
           href="#/posts/"
         >
           <Newspaper size={17} /> Posts
+        </a>
+        <a className="px-2 font-medium" href="#/settings/design/change-theme">
+          Change theme
         </a>
         <div className="mt-auto">
           <div className="font-semibold truncate">{data.owner.name}</div>
@@ -101,9 +121,7 @@ export function Admin() {
           </a>
         </div>
       </aside>
-      <main className="flex-1 p-10">
-        <h1 className="font-bold text-4xl tracking-tight">Posts</h1>
-      </main>
+      {screen === "/settings/design/change-theme" ? <ThemePanel /> : <Posts />}
     </div>
   );
 }

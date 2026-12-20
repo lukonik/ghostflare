@@ -10,10 +10,12 @@ export class AdminError extends Error {
 
 // Keep session cookies in the browser. Even authenticated screens go through the public API.
 export async function adminRequest(path: string, method = "GET", body?: unknown) {
+  const headers = new Headers({ "Accept-Version": "v6.0" });
+  if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
   const response = await fetch("/ghost/api/admin/" + path, {
     method,
-    headers: { "Content-Type": "application/json", "Accept-Version": "v6.0" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers,
+    body: body instanceof FormData ? body : JSON.stringify(body),
     cache: "no-store",
     redirect: "error",
   });

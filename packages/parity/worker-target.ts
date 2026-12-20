@@ -54,6 +54,7 @@ export async function workerPublication(settings: Record<string, string> = {}) {
           assets: { directory: join(server, config.assets.directory), hasUserWorker: true },
           env: {
             DB: { type: "d1", id: "publication" },
+            THEMES: { type: "r2", name: "themes" },
             ...Object.fromEntries(
               Object.entries(bindings).map(([name, value]) => [name, { type: "text", value }]),
             ),

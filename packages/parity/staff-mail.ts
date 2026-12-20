@@ -2,7 +2,21 @@ import { createServer } from "node:http";
 import { createServer as createSmtpServer, type Server } from "node:net";
 import { createInterface } from "node:readline";
 
-type Message = { to: string; subject: string };
+type Message = { to: string; subject: string; memberLink?: string };
+
+// Only retain the member action link from the disposable publication. SMTP
+// may split a quoted-printable URL across lines or encode a text part in base64.
+function memberLink(body: string) {
+  const decoded = body
+    .replace(
+      /content-transfer-encoding: base64\r?\n(?:[^\n]+\n)*?\r?\n([a-z0-9+/=\r\n]+)/gi,
+      (_, value: string) => Buffer.from(value, "base64").toString("utf8"),
+    )
+    .replace(/=\r?\n/g, "")
+    .replace(/=3D/g, "=")
+    .replaceAll("&amp;", "&");
+  return decoded.match(/http:\/\/127\.0\.0\.1:\d+\/members\/\?token=[^\s"'<>]+/)?.[0];
+}
 
 function listen(server: Server, port: number, host: string) {
   return new Promise<void>((resolve, reject) => {
@@ -15,13 +29,14 @@ function listen(server: Server, port: number, host: string) {
 }
 
 // The SMTP endpoint is only reachable by the disposable Ghost container. It
-// accepts the Nodemailer envelope, extracts the subject and discards the body.
+// accepts the Nodemailer envelope and discards the body after extracting a link.
 function startSmtpMailbox(messages: Message[]) {
   const server = createSmtpServer((socket) => {
     const input = createInterface({ input: socket, crlfDelay: Infinity });
     const reply = (line: string) => socket.write(`${line}\r\n`);
     let to: string | undefined;
     let headers: string[] | undefined;
+    let body = "";
     let inHeaders = false;
 
     socket.on("error", () => socket.destroy());
@@ -33,13 +48,16 @@ function startSmtpMailbox(messages: Message[]) {
             .find((header) => /^subject:/i.test(header))
             ?.slice(8)
             .trim();
-          if (to && subject) messages.push({ to, subject });
+          if (to && subject) messages.push({ to, subject, memberLink: memberLink(body) });
+          body = "";
           headers = undefined;
           to = undefined;
           reply("250 Accepted");
         } else if (inHeaders) {
           inHeaders = line !== "";
           if (inHeaders) headers.push(line);
+        } else if (body.length < 64_000) {
+          body += line + "\n";
         }
         return;
       }
@@ -98,11 +116,15 @@ export async function startMailCapture(options: { port?: number; smtp?: boolean 
         if (bytes > 64_000) throw new Error("Message too long");
         chunks.push(chunk);
       }
-      const { to, subject } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      const { to, subject, text } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       if (typeof to !== "string" || !to.endsWith("@example.test") || typeof subject !== "string") {
         throw new Error("Invalid mailbox message");
       }
-      messages.push({ to, subject });
+      messages.push({
+        to,
+        subject,
+        memberLink: typeof text === "string" ? memberLink(text) : undefined,
+      });
       response.writeHead(204).end();
     } catch {
       response.writeHead(400).end();

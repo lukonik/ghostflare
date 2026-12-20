@@ -583,10 +583,12 @@
         ],
         "status": "in-progress",
         "evidence": [
-          "#9 Sign-in and protected Posts deep link → apps/worker/src/admin. packages/parity/test/staff-session.test.ts passed on Ghost and Worker at 1280 × 800, including invalid credentials, auto-submitted challenge and sign-out. See migration/sessions/phase-5.md."
+          "#9 Sign-in and protected Posts deep link → apps/worker/src/admin. packages/parity/test/staff-session.test.ts passed on Ghost and Worker at 1280 × 800, including invalid credentials, auto-submitted challenge and sign-out. See migration/sessions/phase-5.md.",
+          "#11 and #13 → apps/worker/src/admin/editor and themes/panel.tsx. Reopen, save by shortcut, preview and change a Liquid theme. See migration/sessions/phase-5.md."
         ],
         "review": [
-          "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison."
+          "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
+          "Independent review caught Back losing unsaved edits. Flushing before hash navigation passed both browser tests. Visual and recovery coverage remains open."
         ]
       }
     },
@@ -744,9 +746,13 @@
         "target": "Portal membership script. Compare sign-in, profile updates, newsletter choices, tier changes and billing redirects.",
         "gaps": ["G02", "G06", "G09", "G13"],
         "issues": [10, 16, 31, 32, 33],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts."
+        ],
+        "review": [
+          "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran."
+        ]
       }
     },
     {
@@ -1310,12 +1316,14 @@
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/test/publishing.test.ts verified Ghost staff and anonymous draft reads, publication and full and projected Content API responses. Reference only. Worker behavior is still planned.",
           "#8 Database setup and editPost persistence → packages/database/README.md, migration/sessions/phase-5.md. Ghost reopened both UTF-8 fixtures and refused a stale publish (409). Drizzle on local D1 passed 6 tests including rollback, concurrent retry, query boundaries and pagination. G01 tracks rejected oversized writes.",
-          "#9 Staff sign-in, credential storage, verification and logout → apps/worker/src/auth, packages/database/src/staff.ts and migration/sessions/phase-5.md. Shared browser and guards passed on legacy Ghost and workerd with isolated mail. Same-origin, invalid credentials, cookies, concurrent verification, resend and denial covered. G02 remains for other identities."
+          "#9 Staff sign-in, credential storage, verification and logout → apps/worker/src/auth, packages/database/src/staff.ts and migration/sessions/phase-5.md. Shared browser and guards passed on legacy Ghost and workerd with isolated mail. Same-origin, invalid credentials, cookies, concurrent verification, resend and denial covered. G02 remains for other identities.",
+          "#10, #11, #13 → apps/worker/src/members, posts and themes. See migration/sessions/phase-5.md. Shared checks cover same-email free sessions, private drafts, GET and failed edit behavior, rendered preview, R2 upload and Liquid activation. G02, G03 and G05 retain broader gaps."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
           "#8 Independent review verified the stale timestamp guard and the pending email check on republication. Hosted D1 and full newsletter handling remain open.",
-          "#9 Independent review confirmed parser, identity precedence, limiter and database corrections. API keys, full profiles and roles remain open."
+          "#9 Independent review confirmed parser, identity precedence, limiter and database corrections. API keys, full profiles and roles remain open.",
+          "Independent #10/#11/#13 review confirmed separate member storage, bounded authenticated JSON, 301 guard on published previews and theme validation before R2 writes."
         ]
       }
     },
@@ -1665,9 +1673,13 @@
         "target": "LexicalHTMLRenderer with its existing dom option. Check image and paywall output for web and email without loading jsdom.",
         "gaps": ["G03", "G06", "G08"],
         "issues": [11, 16, 24, 34],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#11 Paragraph and extended-text rendering only → apps/worker/src/posts/lexical.ts. Shared preview compared in packages/parity/test/draft.test.ts. G03 retains other nodes and transforms."
+        ],
+        "review": [
+          "Independent review checked the pilot scope. Unhandled nodes are refused before persistence."
+        ]
       }
     },
     {
@@ -1797,9 +1809,13 @@
         "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
         "gaps": ["G03", "G04"],
         "issues": [11, 12, 24, 26],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen."
+        ],
+        "review": [
+          "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open."
+        ]
       }
     },
     {
@@ -1997,9 +2013,13 @@
         "target": "Keep dated paths, sanitization and suffix rules with R2 lookups and Worker responses. Check colliding uploads.",
         "gaps": ["G04", "G05"],
         "issues": [12, 13, 26],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#13 → apps/worker/src/themes/index.ts. Local R2 stores individual validated bundles and an active key. See packages/parity/test/themes.test.ts."
+        ],
+        "review": [
+          "Independent #13 review checked failed replacement leaves the active theme intact. G05 retains the full upload format and assets."
+        ]
       }
     },
     {

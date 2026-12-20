@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 // Only the default target belongs to the harness. Never stop or reset a supplied publication.
-export function publication(target: string | undefined) {
+export function publication(target: string | undefined, port = 2370) {
   if (target !== undefined) {
     // Setup writes an owner. Reject remote hosts, credentials, paths and the persistent reference.
     const port = /^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/?$/.exec(target)?.[1];
@@ -16,13 +16,13 @@ export function publication(target: string | undefined) {
   }
 
   const project = "ghostflare-parity-" + randomUUID();
-  const origin = "http://127.0.0.1:2370";
+  const origin = "http://127.0.0.1:" + port;
   function compose(...args: string[]) {
     execFileSync("docker", ["compose", "-p", project, "-f", "compose.yaml", "-f", "-", ...args], {
       cwd: fileURLToPath(new URL("../../reference/", import.meta.url)),
       input: `services:
   ghost:
-    ports: !override ["127.0.0.1:2370:2368"]
+    ports: !override ["127.0.0.1:${port}:2368"]
     environment:
       url: ${origin}
 `,

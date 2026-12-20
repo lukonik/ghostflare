@@ -2,6 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "ghostflare",
   "main": "src/worker.ts",
+  "r2_buckets": [{ "binding": "THEMES", "bucket_name": "ghostflare-themes" }],
   "d1_databases": [
     {
       "binding": "DB",

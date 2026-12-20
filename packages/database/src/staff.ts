@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
@@ -10,6 +11,10 @@ export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
   title: text("title").notNull(),
 });
+
+export async function siteTitle(db: D1Database) {
+  return (await drizzle(db).select().from(publication).get())?.title ?? "Ghost";
+}
 
 export const user = sqliteTable("staff_user", {
   id: text("id").primaryKey(),

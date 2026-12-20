@@ -98,7 +98,10 @@ const anonymousLimit = 100 * 1024;
 
 // Like parseAnonymousBody, check both declared length and streamed bytes
 // before credential lookup or consuming the verification budget.
-export async function readBody(request: Request): Promise<object | Response> {
+export async function readBody(
+  request: Request,
+  limit = anonymousLimit,
+): Promise<object | Response> {
   if (!request.body) return {};
   const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   const reader = request.body.getReader();
@@ -118,7 +121,7 @@ export async function readBody(request: Request): Promise<object | Response> {
         "Request body must be JSON, sent with a Content-Type of application/json.",
       );
     }
-    if (length > anonymousLimit || received > anonymousLimit) {
+    if (length > limit || received > limit) {
       await reader.cancel();
       return failure(413, "InternalServerError", "An unexpected error occurred, please try again.");
     }
