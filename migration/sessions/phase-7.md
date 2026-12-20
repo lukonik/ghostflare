@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 10 of 26 issues verified · [#28–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 11 of 26 issues verified · [#29–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -380,13 +380,44 @@ Use the [workspace](../../docs/workspace.md), [manifest](../manifest/README.md#c
 
 The active client lacked a project role selector and the CLI prompt did not list the project descriptions. The 14 checked-in roles matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, model and effort for analyzer, database_migrator, test_writer, reviewer and visual_reviewer. The orchestrator handled routing, rendering, Admin IDs, additional comparisons, integration and GitHub. The CLI was signed out. Public REST and the verified owner connector supplied the native dependencies. The connector advanced main against its expected parent. All 22 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 11 · Liquid layouts, partials and related posts
+
+2026-12-20 · **Verified [#28](https://github.com/lukonik/ghostflare/issues/28#issuecomment-7885987673) on [main at e0eee30](https://github.com/lukonik/ghostflare/commit/e0eee306026f19906e7de0a4d91295a5a3531e65).** The clean base was `615d35d`. Issues #1–27 were closed as completed, including the native prerequisite #17. Their evidence linked to commits on main. This batch covered #28 alone. The next Source changes depend on this rendering path.
+
+### Results
+
+| Check | Expected and observed on Ghost 6.85.0 and the Worker |
+| --- | --- |
+| [Source 1.7.7](../../apps/worker/src/source/post.liquid) | A lone article had no related section. With other posts available, **Read more** listed the four newest other posts in publication order, including the differently tagged post. The draft and standalone page stayed out. The index, archives and related section now share a [Liquid card](../../apps/worker/src/source/post-card.liquid). |
+| [Uploaded themes](../../packages/parity/related-helpers.ts) | The Owner uploaded and activated paired ZIPs without a rebuild. The index and article used the same shell. The article queried four other posts matching its primary tag. A secondary match filled the last slot. The card partial displayed the same titles, links, slugs, bylines, access, excerpts and escaped HTML. Removing a tag brought in the next eligible post. Withdrawal left three cards. A unique tag returned none. |
+| [Reader access](../../packages/parity/test/related-posts.test.ts) | Anonymous responses omitted restricted bodies and excerpts from raw HTML and the DOM, including after a public post became members-only. A free member saw the text. Both reader orders passed. Source returned actual cache hits between local Workers, including after switching back and filling a new revision in reverse order. Member and custom theme reads bypassed the cache. The initial test expected two separate caches. Miniflare shares the named cache. |
+| Draft previews | The default redirect and anonymous, free and paid preview settings showed the draft. Only the actual member saw the related members-only excerpt. The anonymous visitor saw a lock in each mode. These simulations do not verify paid subscriptions. |
+| [Visual review](../../packages/parity/README.md#compare-related-posts-and-uploaded-layouts) | Eight pairs matched by theme, audience and viewport at 1280 × 800 and 390 × 844. The four fixture pairs were byte-identical. Small pixel differences in Source did not change visible layout or content. The captures cover the related section, excluding focus and hover. Keep them under ignored `packages/parity/test-results/related/`. |
+
+### Review and limits
+
+Independent review found that opening the shared draft preview as a simulated free member could disclose another article's restricted excerpt. The new comparison passed on Ghost and failed on the first Worker build. The simulated status now affects only the draft. The related query and card locks use the actual reader. The reviewer cleared the fix and the regression passed on both targets.
+
+Review also reproduced 4,800 outputs despite the installed LiquidJS render-count option. The [validator](../../apps/worker/src/themes/liquid.ts) now checks the maximum expansion of views, layouts and partials before installation. [Invalid overwrites](../../packages/parity/test/themes.test.ts) returned 422 and left the active theme intact, including excessive repeated markup, missing and recursive references, private fields and invalid queries. The [authoring example](../../docs/workspace.md#upload-a-liquid-theme-with-related-posts) and a literal tag query passed locally. The previous seven reviewed Source sets through `615d35d` upgraded in memory and a changed post template in each was rejected.
+
+The [manifest](../manifest.json) maps the active theme, query, preview, Source, cache and storage changes. Ghost's `core/frontend/helpers/get.js` can fetch an extra row, remove the current ID and leave the original total. The [D1 query](../../packages/database/src/index.ts) excludes the ID before counting and limiting. The tested templates expose the items only. [G05](../gaps.md#g05) and [G06](../gaps.md#g06) retain the query subset, general theme packages, paid and paywall behavior, custom settings and distributed cache checks. The external gitlink trees remain unaudited. No exception was approved.
+
+### Reproduction
+
+Use the [workspace checks](../../docs/workspace.md), [manifest checks](../manifest/README.md#check-the-baseline) and [related posts comparison](../../packages/parity/README.md#compare-related-posts-and-uploaded-layouts). The clean reference matched `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Persistent Admin, Source and Content API smoke passed. Writes used disposable SQLite Ghost, loopback mail and local workerd with D1 and R2 under Node 26.15.0, pnpm 11.25.0 and Chrome.
+
+- Ghost passed 36 existing checks in 550.81 s with the Worker-only cancellation check skipped. The restored related scenario passed in 16.79 s. Swapping the first two observed cards failed the ordering assertion on both targets.
+- The final Worker build passed 37/37 in 170.36 s with `PARITY_WORKER=1 pnpm parity --exclude test/storage.test.ts --reporter=verbose`. The storage check applies only to Ghost. The two focused Worker theme tests passed in 10.77 s.
+- Frozen install, typecheck, lint, formatting, 44 D1 tests, build, Worker smoke, two image HTML tests, manifest regeneration and verification, 17 inventory and graph tests and Git diff checks passed. Vite still warns about chunk size. The manifest retains 10,202 paths, 69 groups, seven pending decisions, zero cycles, zero missing providers and no complete groups.
+
+The active client lacked a project role selector. The local CLI prompt exposed the parameter without project descriptions. The 14 checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions, models and efforts for analyzer, database_migrator, complex_migrator, test_writer, reviewer and visual_reviewer. The orchestrator integrated the changes, implemented uploaded templates and queries, fixed the review findings and handled verification and GitHub. The CLI was signed out. Public REST supplied native dependencies and the verified owner connector advanced main against its expected parent. All 21 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#28, use Liquid data queries and reusable layouts](https://github.com/lukonik/ghostflare/issues/28)** is the earliest eligible issue. After #27 closed, #28, #30, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#29, complete Source settings and metadata](https://github.com/lukonik/ghostflare/issues/29)** is the earliest eligible issue. Its prerequisites #19, #20, #27 and #28 are complete. Issues #30, #31, #37, #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #29 | #28 |
 | #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
