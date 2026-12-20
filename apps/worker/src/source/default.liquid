@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if theme %} data-theme="{{ theme }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,8 +8,13 @@
   {% unless post %}<meta name="description" content="{{ description }}">{% endunless %}
   {% if previous %}<link rel="prev" href="{{ previous }}">{% endif %}
   {% if next %}<link rel="next" href="{{ next }}">{% endif %}
-  <meta name="robots" content="max-image-preview:large">
-  <meta name="referrer" content="no-referrer-when-downgrade">
+  {% if preview %}
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="referrer" content="no-referrer">
+  {% else %}
+    <meta name="robots" content="max-image-preview:large">
+    <meta name="referrer" content="no-referrer-when-downgrade">
+  {% endif %}
   <meta name="ghost-content-api" data-key="{{ key }}">
   <link rel="preload" as="font" href="{{ font }}" type="font/woff2" crossorigin>
   <style>
@@ -32,7 +37,7 @@
         <div class="gh-navigation-menu"><a href="/">Home</a><a href="/about/">About</a></div>
         <div class="gh-navigation-members">
           {% if member %}
-            <a class="gh-button" href="/members/portal/#/portal/account">Account</a>
+            <a class="gh-button gh-account" href="/members/portal/#/portal/account">Account</a>
           {% else %}
             <a href="/members/portal/#/portal/signin">Sign in</a>
             <a class="gh-button" href="/members/portal/#/portal/signup">Subscribe</a>
@@ -68,6 +73,6 @@
     </div>
   </footer>
 </div>
-<script>{{ script | raw }}</script>
+{% unless preview %}<script>{{ script | raw }}</script>{% endunless %}
 </body>
 </html>

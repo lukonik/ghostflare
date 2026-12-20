@@ -5,7 +5,7 @@
   </section>
 {% endunless %}
 <section class="gh-container is-list">
-  {% if posts.size > 0 and previous == nil %}<h2 class="gh-container-title">Latest</h2>{% endif %}
+  {% if posts.size > 0 and previous == nil and member == false %}<h2 class="gh-container-title">Latest</h2>{% endif %}
   <main class="gh-main">
     <div class="gh-feed">
       {% for item in posts %}
@@ -16,6 +16,9 @@
               <h3 class="gh-card-title"><a class="gh-card-title-link" href="{{ item.url }}">{{ item.title }}</a></h3>
               {% unless item.excerpt == empty %}<p class="gh-card-excerpt">{{ item.excerpt }}</p>{% endunless %}
               <footer class="gh-card-meta">
+                {% if item.restricted and member == false %}
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" aria-label="Members only"><rect x="2" y="5" width="8" height="6.5" rx=".5"/><path d="M3.5 5V3a2.5 2.5 0 0 1 5 0v2M6 7v2.5"/></svg>
+                {% endif %}
                 <span class="gh-card-author">By {{ item.author }}</span>
                 <time class="gh-card-date" datetime="{{ item.day }}">{{ item.date }}</time>
               </footer>

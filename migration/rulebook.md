@@ -1,6 +1,6 @@
 # Porting rulebook
 
-See the [worked examples for publishing, staff sign-in and `{{content}}`](examples.md). Report missing rules, exceptions and observable differences in the [gap inventory](gaps.md). Follow its status and approval procedure.
+See the [worked examples](examples.md) for publishing, staff sign-in, rendering and pilot regressions. Report missing rules, exceptions and observable differences in the [gap inventory](gaps.md). Follow its status and approval procedure.
 
 ## Trace the behavior
 
@@ -47,7 +47,21 @@ Follow [ADR 0005](../docs/adr/0005-verify-against-a-fixed-ghost-release.md) and 
 
 1. Reuse upstream tests of observable behavior. Translate internal assertions into Vitest HTTP checks or Playwright workflows with matching fixtures, identities and viewports. Run unchanged clients with each publication's own credentials. Compare paths, parameters, filters, pagination, headers, status, bodies and errors. Check layout, interactions and subsequent reads.
 2. Run on Ghost first. Explain any normalization of environment-specific values. [Alter a disposable result](../prompts/phase-4.md), confirm the intended failure, restore and rerun. Run the same check against Ghostflare.
-3. Record expected and actual results on both sides without secrets. Separate baseline and environment failures from regressions and approved differences. Link evidence and independent review to source, dependencies, classification and target or retirement rationale in the [manifest](../docs/adr/0014-track-and-verify-the-port.md) once available. Claim [feature parity](../GLOSSARY.md#migration) only when applicable checks pass and every exception has documented approval.
+3. Record expected and actual results on both sides without secrets. Separate baseline and environment failures from regressions and approved differences. Link evidence and independent review to source, dependencies, classification and target or retirement rationale in the [manifest](manifest.json). Claim [feature parity](../GLOSSARY.md#migration) only when applicable checks pass and every exception has documented approval.
+
+### Preserve edits across transitions
+
+Track the last Admin response, Koenig's initial serialization and the writer's edits separately. Loading a card can normalize its fields. On a status-only change, preserve the saved document. On a published post, save access changes independently and leave pending text for Update.
+
+Before leaving a draft, previewing or publishing, wait for Koenig to put each uploaded URL in its card and save outstanding edits. After each wait, recheck for newer edits and use the latest acknowledged `updated_at`. Preserve local edits on collision, session expiry or failed background refresh. Keep checking permissions on every write. Exercise Back, links and shortcuts during pending work, then compare a fresh Admin read, reopened cards and rendered output. See the [editor regressions](examples.md#keep-the-last-edit-and-image).
+
+Identify what each media URL serves before comparing bytes. Ghost can [optimize an upload](gaps.md#g04) without changing its dimensions. Test originals and processed variants separately.
+
+### Recheck access after a write
+
+Resolve access for each caller before deriving excerpts, metadata or API fields. Apply the same restrictions when the client omits `access`. Test shareable UUID previews separately from public slugs. Keep previews and personalized responses out of shared caches. Make old public entries unreachable when the post or active theme changes.
+
+Before changing visibility or withdrawing a post, prove the old content is present on repeated reads. Revisit the same listing, permalink, Content API browse and slug URLs without clearing caches. Alternate anonymous and member sessions in both orders. Inspect raw bodies and the DOM for protected text and media URLs. Check another instance and distinguish confirmed hits from repeated requests. See the [access regressions](examples.md#change-access-with-warm-caches).
 
 ## Change a rule
 

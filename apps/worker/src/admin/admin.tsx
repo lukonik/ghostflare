@@ -34,8 +34,16 @@ export function Admin() {
   const beforeLeave = useRef<(() => Promise<unknown>) | null>(null);
   const [destination, setDestination] = useState("/posts/");
   const [failedLogout, setFailedLogout] = useState(false);
-  const { data, isError, refetch } = useQuery({ queryKey: ["session"], queryFn: loadSession });
   const screen = path.split("?")[0].replace(/\/$/, "");
+  const post = /^\/editor\/post(?:\/([a-z0-9_-]+))?$/i.exec(screen);
+  const { data, isError, refetch } = useQuery({
+    queryKey: ["session"],
+    queryFn: loadSession,
+    // A failed background check would unmount the editor and discard local
+    // edits. Initial entry and every API action still require a staff session.
+    refetchOnWindowFocus: !post,
+    refetchOnReconnect: !post,
+  });
 
   useEffect(() => {
     const navigate = async (event: HashChangeEvent) => {
@@ -95,7 +103,6 @@ export function Admin() {
     return <SignIn setup={!!data.setup} title={data.site?.title} signedIn={signedIn} />;
   }
 
-  const post = /^\/editor\/post(?:\/([a-z0-9_-]+))?$/i.exec(screen);
   if (post) return <Editor postId={post[1]} beforeLeave={beforeLeave} />;
   return (
     <div className="flex min-h-screen">

@@ -102,6 +102,35 @@ async function checkPrivate(page: Page, origin: string, id: string) {
     .waitFor();
 }
 
+async function checkExpiredEditor(page: Page, id: string) {
+  const input = page.getByTestId("editor-title-input");
+  const unsaved = fixture.title + " still editing";
+  await input.fill(unsaved);
+  // Sign out independently of this tab, then simulate returning to it.
+  expect((await page.request.delete("/ghost/api/admin/session/")).status()).toBe(204);
+  const path = "/ghost/api/admin/posts/" + id + "/";
+  expect((await page.request.get(path)).status()).toBe(403);
+  let checks = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/ghost/api/admin/authentication/setup/") checks++;
+  });
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+  const [denied] = await Promise.all([
+    page.waitForResponse(
+      (r) => new URL(r.url()).pathname === path && r.request().method() === "PUT",
+    ),
+    page.keyboard.press("ControlOrMeta+s"),
+  ]);
+  expect(denied.status()).toBe(403);
+  expect(checks).toBe(0);
+  await page.getByTestId("editor-save-error").filter({ hasText: "Authorization failed" }).waitFor();
+  expect(await input.inputValue()).toBe(unsaved);
+}
+
 test("Reopen a Koenig draft, preview by UUID and withhold it from public reads", async () => {
   const target =
     process.env.PARITY_WORKER === "1"
@@ -126,6 +155,7 @@ test("Reopen a Koenig draft, preview by UUID and withhold it from public reads",
         );
       const id = await createDraft(page, target.origin);
       await checkPrivate(page, target.origin, id);
+      if (process.env.PARITY_WORKER === "1") await checkExpiredEditor(page, id);
     } finally {
       await browser.close();
     }

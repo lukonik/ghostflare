@@ -1,6 +1,6 @@
 import { chromium, type APIRequestContext, type Browser, type Page } from "playwright";
 import { mkdir } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { singlePostFixture, clientRead } from "../publication";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createDraft, publish, readArticle } from "../browser";
 import { fixture } from "../fixture";
@@ -22,19 +22,6 @@ beforeAll(async () => {
   origin = target.origin;
 });
 afterAll(() => stop?.());
-
-async function singlePostFixture(staff: APIRequestContext) {
-  if (worker || process.env.PARITY_TARGET !== undefined) return;
-  const result = await staff.get("/ghost/api/admin/posts/?filter=slug:coming-soon");
-  expect(result.status()).toBe(200);
-  const { posts } = await result.json();
-  expect(posts).toHaveLength(1);
-  expect(posts[0].slug).toBe("coming-soon");
-  const removed = await staff.delete("/ghost/api/admin/posts/" + posts[0].id + "/", {
-    headers: { Origin: origin },
-  });
-  expect(removed.status()).toBe(204);
-}
 
 async function checkPagination(staff: APIRequestContext) {
   if (process.env.PARITY_TARGET !== undefined) return;
@@ -75,24 +62,6 @@ async function checkPagination(staff: APIRequestContext) {
   const second = await (await read("/page/2/", 200)).text();
   expect(second.includes(fixture.title)).toBe(true);
   await read("/page/3/", 404);
-}
-
-async function clientRead(key: string, id: string) {
-  const GhostContentAPI = createRequire(import.meta.url)("@tryghost/content-api");
-  const api = new GhostContentAPI({ url: origin, key, version: "v6.0" });
-  const [post, listing] = await Promise.all([
-    api.posts.read({ slug: fixture.slug }, { include: "authors" }),
-    api.posts.browse({ include: "authors" }),
-  ]).catch(() => {
-    throw new Error("Ghost Content API client could not read the article and listing");
-  });
-  for (const item of [post, listing[0]]) {
-    expect(item.id).toBe(id);
-    expect(item.primary_author.name).toBe(fixture.name);
-    expect(item.authors.map((a: { name: string }) => a.name)).toEqual([fixture.name]);
-    expect(item.url).toBe(origin + permalink);
-    expect(item.html).toBe(fixture.html);
-  }
 }
 
 async function comparePages(reader: Page) {
@@ -255,13 +224,13 @@ test("Staff publish a private draft for an anonymous reader and a Content API cl
     await expect
       .poll(() => staffRead(staff.request, id, null), { interval: 500, timeout: 15_000 })
       .toMatchObject(paragraph);
-    await singlePostFixture(staff.request);
+    await singlePostFixture(staff.request, origin);
     const key = await checkDraft(id);
     const publishedAt = await publish(staff, id);
     expect(await staffRead(staff.request, id, publishedAt)).toMatchObject(paragraph);
     await readArticle(reader, origin);
     await contentRead(key, id, publishedAt);
-    await clientRead(key, id);
+    await clientRead(origin, key, id, fixture.slug, fixture.html);
     await comparePages(reader);
     await checkPagination(staff.request);
   } finally {

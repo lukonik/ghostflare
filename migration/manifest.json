@@ -546,8 +546,8 @@
           "G14"
         ],
         "issues": [
-          9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34, 35,
-          36, 37, 38, 40, 42
+          9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
+          35, 36, 37, 38, 40, 42
         ],
         "operations": [
           {
@@ -586,13 +586,15 @@
           "#9 Sign-in and protected Posts deep link → apps/worker/src/admin. packages/parity/test/staff-session.test.ts passed on Ghost and Worker at 1280 × 800, including invalid credentials, auto-submitted challenge and sign-out. See migration/sessions/phase-5.md.",
           "#11 and #13 → apps/worker/src/admin/editor and themes/panel.tsx. Reopen, save by shortcut, preview and change a Liquid theme. See migration/sessions/phase-5.md.",
           "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts cover upload, retry, preview, publish and Posts confirmation. See migration/sessions/phase-5.md.",
-          "Phase 5 #15, #16 • packages/parity/test/withdrawal.test.ts confirms withdrawal and reopening on both sides. restricted.test.ts checks the Worker Post access selector and anonymous responses after each change."
+          "Phase 5 #15, #16 • packages/parity/test/withdrawal.test.ts confirms withdrawal and reopening on both sides. restricted.test.ts checks the Worker Post access selector and anonymous responses after each change.",
+          "Phase 6 #17 · migration/sessions/phase-6.md · Owner publication, theme activation, withdrawal and further edits passed on both targets. The expired Worker session retained the unsaved title after a refused write."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
           "Independent review caught Back losing unsaved edits. Flushing before hash navigation passed both browser tests. Visual and recovery coverage remains open.",
           "Independent review found navigation could discard an in-flight image. Worker test delays upload through attempted publication and navigation.",
-          "Independent review found risk of normalizing unchanged Lexical during withdrawal. Only changed fields accompany status transitions. See migration/sessions/phase-5.md."
+          "Independent review found risk of normalizing unchanged Lexical during withdrawal. Only changed fields accompany status transitions. See migration/sessions/phase-5.md.",
+          "#17 · Review found automatic refresh could discard edits. Focus and reconnect regression covered in packages/parity/test/draft.test.ts. Full recovery remains G02."
         ]
       }
     },
@@ -749,15 +751,17 @@
         "classification": "reuse",
         "target": "Portal membership script. Compare sign-in, profile updates, newsletter choices, tier changes and billing redirects.",
         "gaps": ["G02", "G06", "G09", "G13"],
-        "issues": [10, 16, 31, 32, 33],
+        "issues": [10, 16, 17, 31, 32, 33],
         "status": "in-progress",
         "evidence": [
           "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts.",
-          "Phase 5 #16 • packages/parity/test/restricted.test.ts alternates anonymous and free members using local mail and checks post visibility after sign-out."
+          "Phase 5 #16 • packages/parity/test/restricted.test.ts alternates anonymous and free members using local mail and checks post visibility after sign-out.",
+          "Phase 6 #17 · migration/sessions/phase-6.md · packages/parity/test/member.test.ts verifies 403 for a same-email member attempting staff reads, post writes, media upload and theme changes. Owner readback and member logout passed."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
-          "Independent review of browser and cookie boundaries. No paid or tiered fixture. See migration/sessions/phase-5.md."
+          "Independent review of browser and cookie boundaries. No paid or tiered fixture. See migration/sessions/phase-5.md.",
+          "#17 · Independent review expanded member isolation to side effects and unchanged state. External Portal bundle and paid accounts remain outside this fixture."
         ]
       }
     },
@@ -946,15 +950,17 @@
         "classification": "adapt",
         "target": "Shared Playwright journeys with isolated fixtures and per-publication URLs and credentials. Check that a deliberate mismatch fails.",
         "gaps": ["G13"],
-        "issues": [7],
+        "issues": [7, 17],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/browser.ts adapts editor and publishing journeys. Playwright verified setup, a web-only publish and an anonymous Source read on two isolated Ghost origins. Worker and remaining journeys unverified.",
-          "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts run against isolated Ghost and workerd with local Chrome."
+          "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts run against isolated Ghost and workerd with local Chrome.",
+          "Phase 6 #17 · migration/sessions/phase-6.md · packages/parity/test/image.test.ts follows one 288 × 112 image through both publications, themes, alternating viewers and three withdrawals. Injecting its URL into a denied API response failed both runs as intended."
         ],
         "review": [
           "#7 · Independent review found that a failed publish dialog could match. The browser now requires the Posts success message and fixture title. Ghost passed the stronger assertion.",
-          "Independent review of four anonymous Source pairs at 1280 × 800 and 390 × 844. External cover failed on Ghost. See migration/sessions/phase-5.md."
+          "Independent review of four anonymous Source pairs at 1280 × 800 and 390 × 844. External cover failed on Ghost. See migration/sessions/phase-5.md.",
+          "#17 · Independent review checked 12 paired initial views and corrections to image placement, subscription prompt and listing. Loaded covers and full interactions remain open."
         ]
       }
     },
@@ -1083,8 +1089,8 @@
           "X01"
         ],
         "issues": [
-          7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
-          31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43
+          7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43
         ],
         "operations": [
           {
@@ -1327,7 +1333,8 @@
           "#9 Staff sign-in, credential storage, verification and logout → apps/worker/src/auth, packages/database/src/staff.ts and migration/sessions/phase-5.md. Shared browser and guards passed on legacy Ghost and workerd with isolated mail. Same-origin, invalid credentials, cookies, concurrent verification, resend and denial covered. G02 remains for other identities.",
           "#10, #11, #13 → apps/worker/src/members, posts and themes. See migration/sessions/phase-5.md. Shared checks cover same-email free sessions, private drafts, GET and failed edit behavior, rendered preview, R2 upload and Liquid activation. G02, G03 and G05 retain broader gaps.",
           "Phase 5 #12, #14 • packages/parity/test/image.test.ts and publishing.test.ts exercise R2 originals, web publication, author, canonical, pagination, Liquid Source and an existing Content API client. See migration/sessions/phase-5.md and G04–G06.",
-          "Phase 5 #15, #16 • packages/parity/test/{withdrawal,restricted,cache,image}.test.ts cover article withdrawal, authorized HTML, member-only images, empty keyed API projections and a second local reader Worker. See migration/sessions/phase-5.md and G06."
+          "Phase 5 #15, #16 • packages/parity/test/{withdrawal,restricted,cache,image}.test.ts cover article withdrawal, authorized HTML, member-only images, empty keyed API projections and a second local reader Worker. See migration/sessions/phase-5.md and G06.",
+          "Phase 6 #17 · migration/sessions/phase-6.md · Paired browser and HTTP checks passed for owner actions, R2 Source activation against Source 1.7.7, public and restricted reads, withdrawal and anonymous and free previews. The published UUID field differs under G06."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -1335,7 +1342,8 @@
           "#9 Independent review confirmed parser, identity precedence, limiter and database corrections. API keys, full profiles and roles remain open.",
           "Independent #10/#11/#13 review confirmed separate member storage, bounded authenticated JSON, 301 guard on published previews and theme validation before R2 writes.",
           "Independent review found MIME, protected slug, email-only, paging and member route gaps. Added regression checks. Paired visual review covered 1280 and 390 px with external images blocked.",
-          "Independent review led to checks for untouched Lexical and field selections omitting access. Raw HTML, DOM, API and repeated access changes checked locally."
+          "Independent review led to checks for untouched Lexical and field selections omitting access. Raw HTML, DOM, API and repeated access changes checked locally.",
+          "#17 · Review found incomplete Source activation and preview audience handling. New checks cover reactivation, unchanged warm pages until activation, image gating and removal of the preview referrer. G05 and G06 remain open."
         ]
       }
     },
@@ -1684,15 +1692,17 @@
         "classification": "reuse",
         "target": "LexicalHTMLRenderer with its existing dom option. Check image and paywall output for web and email without loading jsdom.",
         "gaps": ["G03", "G06", "G08"],
-        "issues": [11, 16, 24, 34],
+        "issues": [11, 16, 17, 24, 34],
         "status": "in-progress",
         "evidence": [
           "#11 Paragraph and extended-text rendering only → apps/worker/src/posts/lexical.ts. Shared preview compared in packages/parity/test/draft.test.ts. G03 retains other nodes and transforms.",
-          "Phase 5 #12 • packages/parity/test/image.test.ts compares rendered paragraph and original image in preview, public HTML and Content API."
+          "Phase 5 #12 • packages/parity/test/image.test.ts compares rendered paragraph and original image in preview, public HTML and Content API.",
+          "Phase 6 #17 · migration/sessions/phase-6.md · Paired HTML, client reads, decoded 288 × 112 PNG and denied article and preview checks passed in packages/parity/test/image.test.ts."
         ],
         "review": [
           "Independent review checked the pilot scope. Unhandled nodes are refused before persistence.",
-          "Independent pilot review of rendering and persisted URLs. Full card coverage remains open in G03."
+          "Independent pilot review of rendering and persisted URLs. Full card coverage remains open in G03.",
+          "#17 · Independent review found the single-pixel fixture hid alignment problems. Desktop and mobile bounds now match Source for the regular card. Other cards remain G03."
         ]
       }
     },
@@ -1822,15 +1832,17 @@
         "classification": "reuse",
         "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
         "gaps": ["G03", "G04"],
-        "issues": [11, 12, 24, 26],
+        "issues": [11, 12, 17, 24, 26],
         "status": "in-progress",
         "evidence": [
           "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen.",
-          "Phase 5 #12 • packages/parity/test/image.test.ts compares image card state before and after typing in the reopened draft."
+          "Phase 5 #12 • packages/parity/test/image.test.ts compares image card state before and after typing in the reopened draft.",
+          "Phase 6 #17 · migration/sessions/phase-6.md · Reopened and edited the same card after withdrawal. Title-only save of an imported plain text node normalized it to extended-text on both targets with other fields preserved."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
-          "Independent review prompted delayed upload guard and a regression check. See migration/sessions/phase-5.md."
+          "Independent review prompted delayed upload guard and a regression check. See migration/sessions/phase-5.md.",
+          "#17 · Reviewer requested post-withdrawal document checks. See packages/parity/test/withdrawal.test.ts and image.test.ts. Imported formats remain open."
         ]
       }
     },
@@ -1878,13 +1890,15 @@
         "classification": "replace",
         "target": "Separate internal stores from the Cache API for shareable public responses. Check settings, image sizes, theme validation and stats against their sources after changes. Keep staff presence private.",
         "gaps": ["G04", "G05", "G06", "G10", "G13", "G14"],
-        "issues": [13, 14, 15, 16, 19, 25, 32, 37],
+        "issues": [13, 14, 15, 16, 17, 19, 25, 32, 37],
         "status": "in-progress",
         "evidence": [
-          "Phase 5 #15, #16 • apps/worker/src/posts/cache.ts uses revisioned Cache API entries. packages/parity/test/cache.test.ts changes visibility and withdraws posts with a second reader Worker sharing D1."
+          "Phase 5 #15, #16 • apps/worker/src/posts/cache.ts uses revisioned Cache API entries. packages/parity/test/cache.test.ts changes visibility and withdraws posts with a second reader Worker sharing D1.",
+          "Phase 6 #17 · migration/sessions/phase-6.md · The activated R2 Source version isolates anonymous HTML. Repeated public and restricted requests hit the Worker cache, member requests bypassed it, and withdrawal removed content from all four reads."
         ],
         "review": [
-          "Independent review found no pilot leak. Local cache hits checked on listing, slug, keyed browse and read. In-flight and geographic cases remain open under G06. See migration/sessions/phase-5.md."
+          "Independent review found no pilot leak. Local cache hits checked on listing, slug, keyed browse and read. In-flight and geographic cases remain open under G06. See migration/sessions/phase-5.md.",
+          "#17 · Independent review covered theme transitions and both viewer orders. A second local Worker passed the text case. Distributed caches remain G06."
         ]
       }
     },
@@ -2032,15 +2046,17 @@
         "classification": "adapt",
         "target": "Keep dated paths, sanitization and suffix rules with R2 lookups and Worker responses. Check colliding uploads.",
         "gaps": ["G04", "G05"],
-        "issues": [12, 13, 26],
+        "issues": [12, 13, 17, 26],
         "status": "in-progress",
         "evidence": [
           "#13 → apps/worker/src/themes/index.ts. Local R2 stores individual validated bundles and an active key. See packages/parity/test/themes.test.ts.",
-          "Phase 5 #12 • packages/parity/test/image.test.ts verifies duplicate PNG naming, original bytes and fresh reads through local R2. See migration/sessions/phase-5.md."
+          "Phase 5 #12 • packages/parity/test/image.test.ts verifies duplicate PNG naming, original bytes and fresh reads through local R2. See migration/sessions/phase-5.md.",
+          "Phase 6 #17 · migration/sessions/phase-6.md · Fresh reads preserved the optimized 1,622-byte PNG. Exact Source templates in R2 rendered the public and restricted article. Invalid replacements preserved the active theme."
         ],
         "review": [
           "Independent #13 review checked failed replacement leaves the active theme intact. G05 retains the full upload format and assets.",
-          "Independent review prompted wrong MIME and missing file comparisons. G04 remains open for other formats and transforms."
+          "Independent review prompted wrong MIME and missing file comparisons. G04 remains open for other formats and transforms.",
+          "#17 · Review checked package validation and sandbox limits. G04 tracks recompression of the larger encoding. G05 tracks other templates and upgrade compatibility."
         ]
       }
     },

@@ -61,6 +61,15 @@ img {
   letter-spacing: -0.004em;
   border-radius: 999px;
 }
+.gh-viewport {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.gh-viewport > .gh-main,
+.gh-viewport > .gh-container {
+  flex: 1 1 auto;
+}
 .gh-navigation,
 .gh-footer {
   font-size: 15px;
@@ -121,6 +130,9 @@ img {
   grid-row: 1;
   justify-self: end;
   margin-right: 210px;
+}
+.gh-search:has(~ #navigation .gh-account) {
+  margin-right: 130px;
 }
 .gh-burger {
   display: none;
@@ -278,6 +290,11 @@ img {
   letter-spacing: -0.004em;
   color: var(--muted);
 }
+.gh-card-meta svg {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 2px;
+}
 .gh-card-date::before {
   content: "—";
   margin-right: 4px;
@@ -356,7 +373,15 @@ img {
   margin-top: 40px;
   font-size: 17px;
   letter-spacing: -0.01em;
-  row-gap: 1.5em;
+}
+.gh-content > * + * {
+  margin-top: 1.5em;
+}
+.gh-content > * + .kg-image-card {
+  margin-top: 48px;
+}
+.kg-image {
+  margin-inline: auto;
 }
 .gh-content a {
   text-decoration: underline;
@@ -366,29 +391,45 @@ img {
   background: var(--accent);
   color: white;
   text-align: center;
-  padding: 40px 20px;
-  border-radius: 4px;
+  padding: 40px 4vw;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   font:
-    16px/1.5 Inter,
+    16px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
     sans-serif;
 }
 .gh-post-upgrade-cta h2 {
-  margin: 0 0 20px;
+  font-family: Inter, sans-serif;
   font-size: 28px;
   line-height: 1.2;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.2px;
+}
+.gh-article:has(.gh-post-upgrade-cta:last-child) {
+  padding-bottom: 0;
 }
 .gh-post-upgrade-cta a {
+  font-weight: 500;
   color: inherit;
 }
 .gh-post-upgrade-cta .gh-button {
   background: white;
   color: var(--accent);
-  display: inline-flex;
+  margin-top: 28px;
+  padding: 8px 18px;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: inherit;
   text-decoration: none;
 }
 .gh-post-upgrade-cta p {
-  margin: 18px 0 0;
+  letter-spacing: -0.2px;
+  margin-top: 20px;
 }
 .gh-content img {
   height: auto;
@@ -428,6 +469,9 @@ img {
   padding-block: 28px;
   border-block: var(--line);
 }
+.gh-footer-bar span:last-child a {
+  text-decoration: underline;
+}
 .gh-footer-bar span:last-child {
   justify-self: end;
 }
@@ -448,7 +492,8 @@ img {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .gh-search {
+  .gh-search,
+  .gh-search:has(~ #navigation .gh-account) {
     margin-right: 0;
   }
   .gh-burger {

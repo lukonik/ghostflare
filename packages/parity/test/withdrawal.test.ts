@@ -3,6 +3,7 @@ import { assert, expect, test } from "vitest";
 import { createDraft, publish, readArticle } from "../browser";
 import { fixture } from "../fixture";
 import { publication } from "../target";
+import { unpublish } from "../withdrawal";
 
 const worker = process.env.PARITY_WORKER === "1";
 const adminPosts = "/ghost/api/admin/posts/";
@@ -128,46 +129,6 @@ async function publicReads(
   }
 }
 
-async function unpublish(page: Page, id: string, publishedAt: string, updatedAt: string) {
-  await page.goto(`/ghost/#/editor/post/${id}/`);
-  await page.getByTestId("editor-status").filter({ hasText: "Published" }).waitFor();
-  await page.mouse.move(890, 33);
-  await page.getByRole("button", { name: "Unpublish", exact: true }).click();
-  const confirm = page.getByTestId("publish-revert-to-draft");
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === `${adminPosts}${id}/` &&
-        response.request().method() === "PUT" &&
-        response.request().postDataJSON()?.posts?.[0]?.status === "draft",
-    ),
-    confirm.click(),
-  ]);
-  expect(response.request().postDataJSON().posts[0].updated_at, "Unpublish revision").toBe(
-    updatedAt,
-  );
-  expect(response.status(), "Unpublish PUT").toBe(200);
-  if (worker) {
-    // Status-only withdrawal must not overwrite an imported document with
-    // Koenig's normalized representation from the editor's initial render.
-    const [patch] = response.request().postDataJSON().posts;
-    expect(patch).not.toHaveProperty("lexical");
-    expect(patch).not.toHaveProperty("title");
-  }
-  expect(await response.headerValue("x-cache-invalidate"), "Unpublish invalidation header").toBe(
-    "/*",
-  );
-  const { posts } = await response.json();
-  expect(posts).toHaveLength(1);
-  expect(posts[0]).toMatchObject({
-    id,
-    slug: fixture.slug,
-    status: "draft",
-    published_at: publishedAt,
-  });
-  await page.getByTestId("editor-status").filter({ hasText: "Draft" }).waitFor();
-}
-
 test("Withdraw a warm public post and keep editing it as a private draft", async () => {
   const target = worker
     ? await (await import("../worker-target")).workerPublication()
@@ -229,13 +190,36 @@ test("Withdraw a warm public post and keep editing it as a private draft", async
       });
       expect(JSON.parse(draft.lexical)).toEqual(JSON.parse(published.lexical));
 
+      // Import a plain Lexical text node that Koenig normalizes on opening.
+      const imported = JSON.parse(draft.lexical);
+      expect(imported.root.children[0].children[0].type).toBe("extended-text");
+      imported.root.children[0].children[0].type = "text";
+      const updated = await staff.request.put(`${adminPosts}${id}/`, {
+        data: { posts: [{ lexical: JSON.stringify(imported), updated_at: draft.updated_at }] },
+      });
+      expect(updated.status()).toBe(200);
+      const before = await readPost(staff, id);
+      expect(JSON.parse(before.lexical)).toEqual(imported);
+      await staff.reload();
+      const body = staff.getByTestId("editor-body");
+      await body.getByText(fixture.body, { exact: true }).waitFor();
+      const waitForSave = () =>
+        staff.waitForResponse(
+          (res) =>
+            new URL(res.url()).pathname === `${adminPosts}${id}/` &&
+            res.request().method() === "PUT",
+        );
       const revised = fixture.title + " revised";
       await title.fill(revised);
-      await title.press("ControlOrMeta+s");
+      const [rename] = await Promise.all([waitForSave(), title.press("ControlOrMeta+s")]);
+      expect(rename.status()).toBe(200);
       await expect
         .poll(async () => (await readPost(staff, id)).title, { timeout: 10_000 })
         .toBe(revised);
       const saved = await readPost(staff, id);
+      // A title save persists Koenig's extended-text representation on Ghost.
+      // Check the entire original document so no other field can change.
+      expect(JSON.parse(saved.lexical)).toEqual(JSON.parse(draft.lexical));
       expect(saved).toMatchObject({
         id,
         title: revised,
@@ -246,6 +230,16 @@ test("Withdraw a warm public post and keep editing it as a private draft", async
       await staff.reload();
       await title.waitFor();
       expect(await title.inputValue()).toBe(revised);
+      await body.getByText(fixture.body, { exact: true }).click();
+      await staff.keyboard.press("End");
+      await staff.keyboard.type(" New crossing.");
+      const [edit] = await Promise.all([waitForSave(), staff.keyboard.press("ControlOrMeta+s")]);
+      expect(edit.status()).toBe(200);
+      expect(await readPost(staff, id)).toMatchObject({
+        title: revised,
+        html: fixture.html.replace("</p>", " New crossing.</p>"),
+        status: "draft",
+      });
       await publicReads(origin, key, "withdrawn", id);
     } finally {
       await browser.close();

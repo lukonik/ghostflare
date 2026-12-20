@@ -12,7 +12,7 @@ Use this register when the [rulebook](rulebook.md) cannot settle a decision or a
 
 ## Open questions from the inventory
 
-All G entries below are **open**. They identify missing evidence or design decisions for the indicated behavior. They inherit [the pinned source, tests and proposed fixtures](inventory/worker-risks.md) and [runtime measurements](inventory/README.md#local-worker-measurements). The [examples](examples.md) identify observed Ghost results. Other comparisons here are unrun. These entries block claims about the affected behavior. They do not assign new work to existing tickets.
+All G entries below are **open**. They identify missing evidence or design decisions for the indicated behavior. They inherit [the pinned source, tests and proposed fixtures](inventory/worker-risks.md) and [runtime measurements](inventory/README.md#local-worker-measurements). See the [examples](examples.md) and [session reports](sessions/) for completed checks and their limits. These entries block claims about the affected behavior. They do not assign new work to existing tickets.
 
 ### G01
 
@@ -24,21 +24,35 @@ All G entries below are **open**. They identify missing evidence or design decis
 
 **Identity and permissions** · #9, #10, #18, #40. Compare legacy sessions, device challenges, invalid credentials, contributor publish denials, role changes and revocation with controlled mail. Check staff and member isolation at the same email, including concurrent cookies. Exercise integration and staff tokens separately. Keep the optional Ghost Better Auth configuration distinct from the SQLite [sign-in example](examples.md#sign-in-as-staff).
 
+**Session expiry · #17.** A failed background session refresh can close the editor and discard unsaved text. The [Worker regression](../packages/parity/test/draft.test.ts) revokes the session, simulates focus and reconnect, and checks that the title survives a 403 on save. Full recovery remains open. Follow `clients/admin/src/editor/editor-session-expiry.acceptance.test.tsx` to compare in-place sign-in, challenge, resuming a pending write once and retaining unsaved edits on cancellation.
+
 ### G03
 
 **Editor and rendering** · #11, #24. Which DOM operations can the Koenig renderer obtain through injection? Exercise HTML import separately. Compare saved Lexical, rendered image and paywall cards, invalid input errors and reopen after autosave. A read-only rendering pass cannot establish editability.
+
+The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph and an image. For older documents that Koenig normalizes on load, compare saved Lexical after changing only the title or access. Check that pending edits to a published body remain private until Update.
 
 ### G04
 
 **Uploads and transformations** · #12, #25, #26. Establish which decoders and variants need adaptation. Compare duplicate names, sanitized SVG, rejected formats, redirects, content types and dimensions on fresh R2 and Images reads. Check original files independently of resized versions.
 
+**Open difference · #17.** Ghost returned a smaller file for the browser-encoded 288 × 112 PNG. The [Worker upload](../apps/worker/src/media/index.ts) stores and serves the input bytes. With optimization enabled, `ghost/core/server/api/endpoints/images.js` returns the processed URL and saves a separate `_o` original. For a static PNG, `packages/image-transform/src/index.ts` keeps the smaller encoding even when dimensions stay the same.
+
+The [publishing fixture](../packages/parity/test/image.test.ts) uses a fixed, losslessly optimized PNG. For a second input, draw [that image](../packages/parity/ferry.png) on a 288 × 112 canvas and export a larger PNG in Chrome. Follow `packages/image-transform/test/unit/transform.test.ts` and exercise both size outcomes. Compare original bytes separately from each served variant's URL, size, type, dimensions and decoded pixels.
+
 ### G05
 
 **Themes** · #13, #14, #28, #29. Determine how to validate an upload and keep one active version of R2 templates, partials and assets. Switch themes without a build, reject an invalid upload and reread the previous site. Check helper limits, overrides, localization and restricted queries against bundled Source and paired fixtures. See [X01](#x01).
 
+**Source activation · #17.** The [paired check](../packages/parity/README.md#review-the-image-post) uses bundled Ghost Source 1.7.7 and the four reviewed Liquid templates uploaded to R2. Only an exact match can use trusted partials and raw output. Worker assets stay bundled. If a later build changes those templates, an incompatible active upload returns 503. Activate bundled Source in Admin or replace the ZIP with the matching set. Verify version transitions before relying on uploads across upgrades. Generic uploaded themes retain the escaped sandbox and private previews use reviewed Source to protect the UUID. Full theme preview support, loaded covers and arbitrary partials are open.
+
 ### G06
 
 **Access and cache invalidation** · #14–16, #32, #36. How do other instances see publication, withdrawal, tier and theme changes? Start with anonymous public responses only. Bypass personalized reads until proven safe. Warm listings, slugs and API responses, then alternate viewers, including two members of one tier. Check embeds, excerpts and raw bodies. Separate UUID previews and gift links from slug access. Compare comment reads, votes and edits after tier loss.
+
+The [cache comparison](../packages/parity/test/cache.test.ts) uses two local Workers sharing D1. Recheck distributed caches and a fill that starts before withdrawal and completes afterward. A new request must still exclude the withdrawn post.
+
+**Open Content API difference · #17, #39.** Ghost includes `uuid` on published posts, including members-only rows. See `ghost/core/server/api/endpoints/utils/serializers/output/schemas/api-contracts/content/posts.ts`. The [Worker](../apps/worker/src/posts/public.ts) omits it, affecting clients that use this field. A reader who saved the UUID can open the shareable draft preview after withdrawal. Compare [browse and slug responses](../packages/parity/image-views.ts) and [preview access](examples.md#change-access-with-warm-caches) together. Resolve both under #39 before claiming parity. The omission has no approved exception.
 
 ### G07
 
@@ -96,4 +110,4 @@ Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/serv
 
 **Theme format** · approved by [ADR 0009](../docs/adr/0009-render-themes-with-liquidjs.md), #13, #28. Ghost's `ghost/core/frontend/services/theme-engine/engine.js` compiles Handlebars. Ghostflare will accept LiquidJS themes from R2. Theme authors must port templates and helpers. Running existing Handlebars themes unchanged and automatic conversion are outside [the agreed scope](../docs/specs/ghostflare-migration.md#out-of-scope).
 
-This changes the input format only. Admin activation without redeployment, routing, metadata, layout, query restrictions, pagination and reader access still need comparison. See [the content helper](examples.md#render-the-content-helper) and [G05](#g05). Worker verification remains open.
+This changes the input format only. Admin activation without redeployment, routing, metadata, layout, query restrictions, pagination and reader access still need comparison. See [the content helper](examples.md#render-the-content-helper) and [G05](#g05). The [pilot activation](#g05) covers only the checked templates and views.

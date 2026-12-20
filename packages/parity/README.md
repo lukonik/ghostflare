@@ -62,9 +62,9 @@ $env:PARITY_WORKER = "1"
 try { pnpm parity draft.test.ts member.test.ts themes.test.ts } finally { Remove-Item Env:PARITY_WORKER }
 ```
 
-- [Member](test/member.test.ts) signs up and signs in through same-origin browser requests and captured mail links, verifies a free member identity and tests the same email with staff cookies. Ghost's external Portal bundle is blocked. The Worker also exercises the local Portal form. The pilot supports isolated delivery only.
-- [Draft](test/draft.test.ts) reopens a Koenig paragraph from the Admin API and in Chrome. It checks the UUID preview, anonymous denials, invalid JSON in Lexical, rejected stale edits, wrong media type, list navigation, keyboard save and immediate Back. The preview link is shareable. Keep it private.
-- [Themes](test/themes.test.ts) exercises upload, activation, invalid replacement and switching back through Admin and the API. The Handlebars reference includes Ghost's head, foot and card styling requirements. The Liquid ZIP has a root `package.json` with name and version, `index.liquid`, `post.liquid` and optionally `page.liquid`. The [validator](../../apps/worker/src/themes/bundle.ts) accepts escaped title and post variables with a small filter set. The sandboxed minimal themes have no Portal script, data queries, settings, assets or partials. This verifies the switch independently of the default Source workflow.
+- [Member](test/member.test.ts) signs up and signs in through same-origin browser requests and captured mail links, verifies a free member identity and tests the same email with separate and simultaneous staff cookies. With member cookies alone, draft creation, reading, editing, publishing, withdrawal, image and theme upload and theme activation must return 403 without changing the owner's data. Ghost's external Portal bundle is blocked. The Worker also exercises the local Portal form. The pilot supports isolated delivery only.
+- [Draft](test/draft.test.ts) reopens a Koenig paragraph from the Admin API and in Chrome. It checks the UUID preview, anonymous denials, invalid JSON in Lexical, rejected stale edits, wrong media type, list navigation, keyboard save and immediate Back. The preview link is shareable. Keep it private. On the Worker, revoking the session before focus and reconnect must preserve the unsaved title and deny the next write.
+- [Themes](test/themes.test.ts) exercises upload, activation, invalid replacement and switching back through Admin and the API. The Handlebars reference includes Ghost's head, foot and card styling requirements. The Liquid ZIP has a root `package.json` with name and version, `index.liquid`, `post.liquid` and optionally `page.liquid`. The [validator](../../apps/worker/src/themes/bundle.ts) accepts escaped title and post variables with a small filter set. The sandboxed minimal themes have no Portal script, data queries, settings, assets or partials. The owner can also restore bundled Source 1.7.7. The [integrated check](#review-the-image-post) exercises the Liquid Source upload separately.
 
 ## Compare images and web publishing
 
@@ -77,7 +77,7 @@ $env:PARITY_WORKER = "1"
 try { pnpm parity image.test.ts publishing.test.ts } finally { Remove-Item Env:PARITY_WORKER }
 ```
 
-- [Image](test/image.test.ts) checks duplicate naming, invalid media, typing after failure and retry on the same card. Reopen the editor, edit the paragraph, compare the entire persisted image node, decode both preview and public images and compare original PNG bytes. The fixture covers an original 1 × 1 PNG. The pilot accepts PNG, JPEG, GIF and WebP with at most 10 MiB per request and 100 megapixels per image. Resizing, SVG and rich captions remain open.
+- [Image](test/image.test.ts) checks duplicate naming, invalid media, typing after failure and retry on the same card. Reopen the editor, edit the paragraph, compare the entire persisted image node, decode both preview and public images and compare original PNG bytes. The [fixed PNG](ferry.png) is a 288 × 112 losslessly optimized image. Both publications must return all 1,622 bytes. See [G04](../../migration/gaps.md#g04) for different behavior with larger encodings. The pilot accepts PNG, JPEG, GIF and WebP with at most 10 MiB per request and 100 megapixels per image. Resizing, SVG and rich captions remain open.
 - [Publishing](test/publishing.test.ts) removes the seeded Coming soon article only from its own disposable Ghost. It compares one published article through Admin, the public site, raw Content API reads and unmodified `@tryghost/content-api` read and browse calls with authors. For visual review, compare each pair in ignored `packages/parity/test-results/source/` at 1280 × 800 and 390 × 844. Both viewers block external requests. The Worker uses locally served Inter and a neutral background when the reference cover is unavailable. Keep the images local.
 
 ## Compare withdrawal and restricted reads
@@ -95,6 +95,28 @@ try { pnpm parity withdrawal.test.ts restricted.test.ts cache.test.ts } finally 
 - [Restricted](test/restricted.test.ts) publishes two posts without a public preview divider. Anonymous readers see the title and subscription prompt. A verified free member sees the paragraph and listing excerpt. The keyed API returns no protected text even with member cookies or projections omitting `access`. The Members identity token is rejected by the reference Content API. The test alternates both orders, checks raw responses, DOM and logout, and exercises the Worker access selector. Changed mode injects protected text into a copy of the response.
 - [Cache](test/cache.test.ts) follows a public article through restriction and withdrawal. Ghost uses repeated reads on its standard local configuration. A second local Worker reads from the same D1 as the writer. On successful anonymous reads expect `X-Ghostflare-Cache` to change from `MISS` to `HIT`. Cookie and authorization requests bypass this cache. Responses delivered to clients carry `private, no-store`. No distributed cache is required.
 - The image scenario also withdraws and republishes the same card for members, decodes it as a free member and checks that anonymous responses omit its URL. A known original media URL remains public after withdrawal.
+
+## Review the image post
+
+[image.test.ts](test/image.test.ts) runs the six pilot steps on one disposable publication per target. Leave ports 2372 and 2373 free. The two changed runs below should exit 1 with `Protected image or text in /ghost/api/content/posts/ JSON`. They append the image URL to a copy of a warm restricted response. The stored post stays unchanged.
+
+```powershell
+pnpm parity image.test.ts --mode changed
+pnpm parity image.test.ts
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity image.test.ts --mode changed
+  pnpm parity image.test.ts
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+1. Set up the owner, reject an upload, retry and edit the reopened image post. Compare the preview with fresh media reads. Check the hidden draft, publish in Chrome and [switch themes](theme-helpers.ts) on the article. Both sides activate the minimal Sunrise fixture and return to Source. Only the disposable Ghost loses its seed article.
+2. In Worker Admin, upload and activate the Liquid port without rebuilding. The ZIP contains a manifest and the exact four [Source templates](../../apps/worker/src/source/). CSS, font and script ship with the Worker. Upload alone leaves a cache hit on bundled Source. Activation changes the HTML theme marker and starts with a cache miss. Replacing any template with arbitrary raw output or adding a page must fail with 422. Keep [G05](../../migration/gaps.md#g05) open for other packages and upgrades.
+3. [Compare all reader surfaces](image-views.ts) with the same image, title, paragraph, author, canonical link and unmodified Content API client. Warm listing, article, API browse and slug reads before withdrawing. Republish for members twice, alternating the first viewer. The same-email member can read the article and image. Neither a member cookie at the keyed API nor an anonymous browser may see the protected paragraph or image URL. The [published UUID field](../../migration/gaps.md#g06) remains an open difference.
+4. Withdraw in Admin after each publication. Both lists omit the post and both direct reads return 404. Compare the anonymous, free and invalid UUID preview audiences separately. In the Worker preview, following the publication link must send no referrer. Reopen and edit the draft, compare the whole Lexical document and verify that a previously saved media URL still works.
+
+Compare the 12 pairs in ignored `packages/parity/test-results/pilot/`. Match `ghost` and `worker` by viewer (public, denied or member), page (home or post) and viewport width (1280 or 390). The corresponding heights are 800 and 844. Check the image or subscription prompt, listing order, controls, byline, wrapping and footer. Bounding boxes use CSS pixels measured on pinned Ghost with a tolerance below two pixels. External resources are blocked.
 
 ## What must match
 

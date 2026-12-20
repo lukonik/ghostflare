@@ -14,11 +14,11 @@ export async function cachedPublic(
   request: Request,
   env: StaffEnv,
   render: () => Promise<Response>,
-  enabled = true,
+  variant: string | null = "default",
 ) {
   const url = new URL(request.url);
   if (
-    !enabled ||
+    variant === null ||
     request.method !== "GET" ||
     request.headers.has("cookie") ||
     request.headers.has("authorization") ||
@@ -33,7 +33,7 @@ export async function cachedPublic(
   // Read the committed revision before rendering. Even a slow fill finishing
   // after withdrawal can only write into the old revision's namespace.
   const revision = await publicRevision(env.DB);
-  url.pathname = "/" + revision + url.pathname;
+  url.pathname = "/" + variant + "/" + revision + url.pathname;
   const key = new Request(url.href);
   const cache = await caches.open("ghostflare-public-v1").catch(() => null);
   const hit = await cache?.match(key).catch(() => undefined);

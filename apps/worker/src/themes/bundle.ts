@@ -1,6 +1,7 @@
 import { unzipSync } from "fflate";
 import { Liquid, Output } from "liquidjs";
 import { z } from "zod";
+import { matchesSource } from "../source";
 
 export type View = "index" | "post" | "page";
 export interface ThemeContext {
@@ -45,7 +46,14 @@ const manifest = z.looseObject({
 });
 
 export function validate(bytes: Uint8Array) {
-  const allowed = new Set(["package.json", "index.liquid", "post.liquid", "page.liquid"]);
+  const allowed = new Set([
+    "package.json",
+    "index.liquid",
+    "post.liquid",
+    "page.liquid",
+    "default.liquid",
+    "signup.liquid",
+  ]);
   // Validate directory entries before decompression, including stored files
   // whose declared uncompressed size might disagree with their stored length.
   const files = unzipSync(bytes, {
@@ -67,6 +75,17 @@ export function validate(bytes: Uint8Array) {
   const pkg = manifest.parse(JSON.parse(decoder.decode(files["package.json"])));
   const metadata = encodeURIComponent(JSON.stringify(pkg));
   if (metadata.length > 1536) throw new Error("Manifest too large");
+
+  if (files["default.liquid"] || files["signup.liquid"]) {
+    const source = {
+      default: decoder.decode(files["default.liquid"]),
+      index: decoder.decode(files["index.liquid"]),
+      post: decoder.decode(files["post.liquid"]),
+      signup: decoder.decode(files["signup.liquid"]),
+    };
+    if (files["page.liquid"] || !matchesSource(source)) throw new Error("Invalid Source package");
+    return { metadata, templates: source };
+  }
 
   function read(view: View) {
     const text = decoder.decode(files[view + ".liquid"]);

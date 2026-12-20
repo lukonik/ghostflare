@@ -30,17 +30,31 @@ interface SourceOptions {
   page?: number;
   pages?: number;
   member?: boolean;
+  theme?: string;
+  preview?: boolean;
 }
 
-// Only build-time Source templates can access these partials and raw output.
-// Uploaded templates use their own, restricted Liquid instance.
-const engine = new Liquid({
-  templates: { listing, article, signup },
-  outputEscape: "escape",
-  ownPropertyOnly: true,
-  strictFilters: true,
-});
-const shell = engine.parse(layout);
+// Only the reviewed Source files may use raw HTML and partials. Check every
+// template again on retrieval, independent of the ZIP name or its manifest.
+const sourceFiles = { default: layout, index: listing, post: article, signup };
+export type SourceFiles = typeof sourceFiles;
+export function matchesSource(files: SourceFiles) {
+  return (Object.keys(sourceFiles) as (keyof SourceFiles)[]).every(
+    (name) => files[name] === sourceFiles[name],
+  );
+}
+
+function compile(files: SourceFiles) {
+  const engine = new Liquid({
+    templates: { listing: files.index, article: files.post, signup: files.signup },
+    outputEscape: "escape",
+    ownPropertyOnly: true,
+    strictFilters: true,
+  });
+  const shell = engine.parse(files.default);
+  return { engine, shell };
+}
+const bundled = compile(sourceFiles);
 const date = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "short",
@@ -79,11 +93,15 @@ function present(post: SourcePost) {
   };
 }
 
-export function renderSource(options: SourceOptions): string {
+export function renderSource(options: SourceOptions, files?: SourceFiles): string {
+  if (files && !matchesSource(files)) throw new Error("Unrecognized Source templates");
+  const { engine, shell } = files ? compile(files) : bundled;
   const { origin, title, key, member = false, page = 1, pages = 1 } = options;
   const post = options.view === "post" && options.post ? present(options.post) : null;
   const pagePath = (n: number) => (n === 1 ? "/" : "/page/" + n + "/");
   return engine.renderSync(shell, {
+    theme: options.theme,
+    preview: options.preview,
     font,
     css,
     script,

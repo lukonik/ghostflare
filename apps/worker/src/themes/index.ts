@@ -1,4 +1,5 @@
 import type { R2Bucket, R2Object } from "@cloudflare/workers-types";
+import { matchesSource, type SourceFiles } from "../source";
 import { currentStaff, type StaffEnv } from "../auth";
 import { authorizationError, denied, failure, originError, respond } from "../auth/http";
 import { render, validate, type Templates, type ThemeContext, type View } from "./bundle";
@@ -10,19 +11,29 @@ export interface ThemeEnv extends StaffEnv {
 const prefix = "installed/";
 const activeKey = "active";
 const maxRequest = 512 * 1024;
+const source = { name: "source", version: "1.7.7" };
 
-function describe(object: R2Object, active?: string) {
-  const name = object.key.slice(prefix.length);
+function describe(name: string, manifest: unknown, active?: string) {
   return {
     name,
-    package: JSON.parse(decodeURIComponent(object.customMetadata!.manifest)),
+    package: manifest,
     active: name === active,
     ...(name === active ? { templates: [] } : {}),
   };
 }
 
-function installed(object: R2Object, active?: string) {
-  const theme = describe(object, active);
+function uploaded(object: R2Object, active?: string) {
+  const name = object.key.slice(prefix.length);
+  return describe(name, JSON.parse(decodeURIComponent(object.customMetadata!.manifest)), active);
+}
+
+async function lookup(bucket: R2Bucket, name: string) {
+  if (name === source.name) return describe(name, source, name);
+  const object = await bucket.head(prefix + name);
+  return object && uploaded(object, name);
+}
+
+function installed(theme: ReturnType<typeof describe>) {
   const response = respond(200, { themes: [theme] });
   if (theme.active) response.headers.set("X-Cache-Invalidate", "/*");
   return response;
@@ -79,7 +90,7 @@ async function upload(request: Request, bucket: R2Bucket) {
   const object = await bucket.put(prefix + name, JSON.stringify(bundle.templates), {
     customMetadata: { manifest: bundle.metadata },
   });
-  return installed(object, await (await bucket.get(activeKey))?.text());
+  return installed(uploaded(object, await (await bucket.get(activeKey))?.text()));
 }
 
 export async function handleThemes(request: Request, env: ThemeEnv) {
@@ -102,27 +113,29 @@ export async function handleThemes(request: Request, env: ThemeEnv) {
     return upload(request, bucket);
   }
   if (request.method === "PUT" && name) {
-    const object = await bucket.head(prefix + name);
-    if (!object)
+    const theme = await lookup(bucket, name);
+    if (!theme)
       return failure(
         422,
         "ValidationError",
         name + " cannot be activated because it was not found in the theme directory.",
       );
-    await bucket.put(activeKey, name);
-    return installed(object, name);
+    // The public renderer selects bundled Source when no R2 override exists.
+    if (name === source.name) await bucket.delete(activeKey);
+    else await bucket.put(activeKey, name);
+    return installed(theme);
   }
   if (request.method === "GET" && (!action || action === "active")) {
-    const active = await (await bucket.get(activeKey))?.text();
+    const active = (await (await bucket.get(activeKey))?.text()) ?? source.name;
     if (action === "active") {
-      const object = active && (await bucket.head(prefix + active));
-      return respond(200, { themes: object ? [describe(object, active)] : [] });
+      const theme = await lookup(bucket, active);
+      return respond(200, { themes: theme ? [theme] : [] });
     }
-    const themes = [];
+    const themes = [describe(source.name, source, active)];
     let cursor: string | undefined;
     do {
       const page = await bucket.list({ prefix, cursor, include: ["customMetadata"] });
-      themes.push(...page.objects.map((object) => describe(object, active)));
+      themes.push(...page.objects.map((object) => uploaded(object, active)));
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
     return respond(200, { themes });
@@ -130,19 +143,24 @@ export async function handleThemes(request: Request, env: ThemeEnv) {
 }
 
 export async function activeTheme(env: ThemeEnv) {
-  return (await env.THEMES.get(activeKey))?.text();
+  const name = await (await env.THEMES.get(activeKey))?.text();
+  if (!name) return;
+  const object = await env.THEMES.get(prefix + name);
+  if (!object) return null;
+  const files = await object.json<Templates | SourceFiles>();
+  if ("default" in files) {
+    if (!matchesSource(files)) return null;
+    return { name, source: files, version: object.etag };
+  }
+  return { name, templates: files };
 }
 
-export async function renderTheme(
+export function renderTheme(
   request: Request,
-  env: ThemeEnv,
-  active: string,
+  templates: Templates,
   view: View,
   context: ThemeContext,
 ) {
-  const bundle = await env.THEMES.get(prefix + active);
-  if (!bundle) return new Response("Theme unavailable", { status: 503 });
-  const templates = await bundle.json<Templates>();
   const html = render(templates[view] ?? templates.post, context);
   return new Response(request.method === "HEAD" ? null : html, {
     headers: {
