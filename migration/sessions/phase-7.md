@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 4 of 26 issues verified · [#22–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 5 of 26 issues verified · [#23–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -159,16 +159,51 @@ Ghost passed 21/21 in 314.25 s and the Worker passed 20/20 in 94.09 s. The Ghost
 
 This client lacked a named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the prescribed instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The orchestrator traced Ghost behavior, integrated the APIs, Source and additional tests and handled the tracker and commits.
 
+## Batch 5 · Author profiles and bylines
+
+**Verified [#22](https://github.com/lukonik/ghostflare/issues/22#issuecomment-7884128248) on [main at 2097cc5](https://github.com/lukonik/ghostflare/commit/2097cc5950fb81b03916e56704d48c8f7b8503c6).** At `f0cc0b0`, #1–21 were completed with evidence on main. The sole prerequisite, #18, was complete. This batch kept #22 together across the editor, post storage, public rendering and shared publication fixtures. Scheduling and the wider archive checks have separate acceptance criteria.
+
+The CLI was signed out and local Git lacked owner write access. The verified owner connector read the issues, comments and native dependencies, then advanced main against its expected parent. The fetched tree matched the reviewed index. GitHub confirmed one evidence comment and closure as completed.
+
+### Results
+
+Apply [0010_authors.sql](../../packages/database/migrations/0010_authors.sql) after tags. It gives the original writer position zero on existing posts and pages. The [manifest](../manifest.json) records the Admin and Ghost ports and the replacement of relation locks with conditional D1 batches. Both groups remain in progress.
+
+| Check | Expected on Ghost and observed on both publications |
+| --- | --- |
+| [Assign and publish](../../packages/parity/test/authors.test.ts) | An invited Author had no picker on their own draft. The Owner added that writer, dragged them first, reopened the draft and published. Names and portrait links retained the saved order. Removing the first writer with Enter left the Owner on the published byline. |
+| Navigate the byline | At 1280 × 800 and 390 × 844 each name opened the corresponding canonical archive. Each showed the shared article and that writer’s older article dated 1 January. Neither showed the draft or the other writer’s separate post. After removal, only the writer’s own post remained on their archive. The portrait decoded and the biography, location, website and X link matched. |
+| [Edit a profile](../../packages/parity/test/authors-profile.test.ts) | The Owner saved a name, slug, portrait, location, biography and social links. The new slug appeared in the settings URL. Reloading preserved the profile and normalized LinkedIn and Mastodon links. A blank name, 251-character bio and invalid website returned 422 in the API cases. |
+| [Authorship rules](../../packages/parity/test/authors-api.test.ts) | Author and Contributor coauthors could edit a draft. Replacing the primary author, clearing authors or deleting as a coauthor returned 403. With the first writer unchanged, a request to remove a secondary writer succeeded but kept the original authors. Contributor publication returned 403. Author publication succeeded. An Editor reordered and removed writers. The primary Author could delete the withdrawn post. |
+| API order and privacy | IDs, slugs and emails resolved in order, duplicates dropped and an unknown ID fell back to the Owner. An empty assignment by the Owner returned 422. A stale write returned 409. Keyed reads returned only public profile fields, including images and metadata. All nine social links matched. The unmodified Ghost client read a writer by ID and filtered by primary author. An author feed included the shared article with the first writer as creator. |
+| Visibility and cache | A draft alone left the author at 404. A published page exposed the profile with a post count of zero and no page card. A conflicting slug became `test-2`, the old profile and archive returned 404 and the revised bio appeared on the new URL. Removing the assignment or withdrawing the last publication removed the corresponding results. A second Worker recorded hits before changes. [Restricted reads](../../packages/parity/test/restricted.test.ts) alternated guest and member requests on the author archive in both orders. |
+| Dates and sensitivity | Creating explicitly published posts dated 2099 and 2020 exposed both immediately in descending date order. Scheduling remains under #23. Substituting the wrong primary writer in the API and swapping links in the browser each failed the intended assertion on both targets. Normal runs passed again. |
+
+### Review and limits
+
+Independent code review cleared fixes for malformed website handling, relative cover URLs, legacy slugs, unnecessary invalidation, missing counts, paged metadata and lost profile edits. The Worker kept dirty fields after a failed directory refresh and a canceled close. Independent visual review covered seven local pairs in ignored `packages/parity/test-results/authors/`. The archive date, mobile Share button, cover label and active social tab were corrected. External assets were blocked, Ghost Admin received an empty font stylesheet and the token was masked.
+
+The [D1 tests](../../packages/database/test/authors.test.ts) reopened a large article with 110 ordered writers, rolled back a failed relation write with tags, mail and public revision intact, and let one concurrent update win. A [missing staff row](../../packages/database/test/author-migration.test.ts) stopped the upgrade. After restoring the row, the migration succeeded. A separate local probe preserved a legacy owner’s slug during a rename and checked page two with 13 articles. The installed Source sets from `e3da19c`, `9876b03`, `9dfdc7d` and `f0cc0b0` served the author archive with a cache miss and a hit without changing R2 bytes. A modified index returned 503.
+
+See [G02](../gaps.md#g02), [G05](../gaps.md#g05) and [G06](../gaps.md#g06). The Worker lacks the related articles section and Email Notifications tab. The editor layout, portrait placement, Save appearance, pre-save Threads formatting and validation hints differ. Different scroll positions limit the profile comparison. Broader navigation, metadata and Admin workflows remain under #27–30. Wider filters, projections, transliteration and URL normalization remain under #39 and #41. Hosted bindings and mobile Admin were not checked. No exception was approved.
+
+### Reproduction
+
+Follow the [workspace checks](../../docs/workspace.md) and [author comparisons](../../packages/parity/README.md#compare-authors-and-bylines). Repeat Batch 1’s commands with `settings pages tags authors` added to the Worker filter. The clean reference matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Only smoke ran on the persistent publication. Writes used disposable SQLite Ghost with Source 1.7.7, isolated mail and local workerd with D1 and R2. Runs used Chrome, Node 26.15.0 and pnpm 11.25.0.
+
+Ghost passed 22/22 in 344.31 s and the final focused run passed 4/4 in 63.36 s. Two cases overlapped, giving 24 distinct checks including Ghost storage. The Worker passed 23/23 in 103.28 s. Frozen installation, typecheck, lint, formatting, 33 D1 tests, build, Worker smoke, manifest regeneration, 17 inventory and graph tests and diff checks passed. Vite still warns about chunk size. The manifest covers 10,202 paths in 69 groups with no cycles or missing providers, seven pending decisions and no fully complete groups.
+
+This client lacked a named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions and configured models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The orchestrator traced Ghost behavior, integrated the APIs, Source and additional tests, and handled GitHub and the handoff.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#22, publish author profiles and bylines](https://github.com/lukonik/ghostflare/issues/22)** is the earliest eligible issue. After #21 closed, #22–25, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#23, schedule and cancel a publication](https://github.com/lukonik/ghostflare/issues/23)** is the earliest eligible issue. After #22 closed, #23–25, #27, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
 | #26 | #24 |
-| #27 | #22 |
 | #29 | #27, #28 |
-| #30 | #22, #23, #26 |
+| #30 | #23, #26 |
 | #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
