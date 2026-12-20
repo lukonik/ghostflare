@@ -35,6 +35,8 @@ Apply [0012_feature_images.sql](../packages/database/migrations/0012_feature_ima
 
 For a post or page cover, pass the local upload URL as `feature_image` and the description as `feature_image_alt` through the Admin API. Send `null` to clear each field. The editor does not yet have a cover picker. A cover is public metadata even for a members-only post. A known media URL, including the original with the `_o` suffix, remains public after withdrawal.
 
+To try [file, audio and video cards](../packages/parity/README.md#compare-file-audio-and-video-cards), type `/file`, `/audio` or `/video` on a blank line. Select the card and choose a text file, playable WAV or MP4. Wait for the video thumbnail before saving. Reopen the draft and publish it, then download the file or play the recording in a fresh browser. Retry a failed upload on the same card. These uploads use the existing `MEDIA` bucket with no new migration. Keep the whole multipart request under 10 MiB. Anyone with the asset URL can retrieve it, including after you restrict the post or remove the card.
+
 For an unconfigured Worker, run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
 
 The port's workspace discovers packages under `apps/` and `packages/`. The Ghost checkout under `upstream/ghost` uses its own toolchain. Building, checking, and serving the Worker requires no Ghost checkout, database, or Cloudflare account.

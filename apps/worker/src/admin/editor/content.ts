@@ -1,9 +1,40 @@
+import type { SerializedBody } from "@tryghost/koenig-lexical";
 import { adminRequest, getAdmin } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
 import type { SelectedTag } from "../tags/api";
 
 export type EditorialType = "post" | "page";
 export type PostVisibility = "public" | "members";
+
+const uploadCards = new Set(["image", "file", "audio", "video"]);
+
+export function serializeBody(state: SerializedBody, uploadedVideos?: ReadonlySet<string>) {
+  // Koenig stages a new video's source and generated thumbnail separately.
+  // A newly uploaded video without a thumbnail still shows the retry card.
+  const children = state.root.children.filter((node) => {
+    if (!uploadCards.has(node.type)) return true;
+    if (!node.src) return false;
+    return (
+      node.type !== "video" ||
+      !uploadedVideos?.has(node.src) ||
+      Boolean(node.thumbnailSrc || node.customThumbnailSrc)
+    );
+  });
+  // The source upload can finish while a new video still awaits its thumbnail.
+  const sources = new Set(
+    state.root.children
+      .flatMap(({ src, thumbnailSrc, customThumbnailSrc }) => [
+        src,
+        thumbnailSrc,
+        customThumbnailSrc,
+      ])
+      .filter((src): src is string => !!src),
+  );
+  return {
+    lexical: JSON.stringify({ ...state, root: { ...state.root, children } }),
+    sources,
+  };
+}
 
 export interface PostAuthor {
   id: string;

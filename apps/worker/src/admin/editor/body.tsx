@@ -4,100 +4,37 @@ import {
   SelectionWordCountPlugin,
   WordCountPlugin,
   type KoenigAPI,
-  type SerializedBody,
 } from "@tryghost/koenig-lexical";
 import "@tryghost/koenig-lexical/style.css";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import type { EditorialType } from "./content";
-import type { PendingImage } from "./use-draft";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
+} from "react";
+import { serializeBody, type EditorialType } from "./content";
+import {
+  fileUploader,
+  mediaMetadataTimeout,
+  StartUpload,
+  videoMetadataError,
+  type PendingUpload,
+  type UploadLabel,
+} from "./upload";
 
-const StartImage = createContext<(() => PendingImage) | null>(null);
-
-const disabledFileType = { mimeTypes: [] };
-const fileUploader = {
-  fileTypes: {
-    audio: disabledFileType,
-    file: disabledFileType,
-    image: {
-      mimeTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
-      extensions: ["png", "jpg", "jpeg", "gif", "webp"],
-    },
-    mediaThumbnail: disabledFileType,
-    video: disabledFileType,
-  },
-  useFileUpload(type: string) {
-    const startImage = useContext(StartImage);
-    const active = useRef<PendingImage | null>(null);
-    // A card can be removed while its request is still in flight.
-    useEffect(() => () => active.current?.done(), []);
-    const [isLoading, setLoading] = useState(false);
-    const [errors, setErrors] = useState<{ fileName: string; message: string }[]>([]);
-    const upload = useCallback(
-      async (files: FileList | File[]) => {
-        const file = files[0];
-        if (type !== "image" || !file || files.length !== 1 || !startImage) return null;
-        active.current?.done();
-        const pending = startImage();
-        active.current = pending;
-        setLoading(true);
-        setErrors([]);
-        let message = "Could not upload the image. Please try again.";
-        try {
-          const body = new FormData();
-          body.append("file", file);
-          const response = await fetch("/ghost/api/admin/images/upload/", {
-            method: "POST",
-            body,
-            redirect: "error",
-          });
-          const result = await response.json();
-          const url = result?.images?.[0]?.url;
-          if (!response.ok || typeof url !== "string") {
-            message =
-              response.status === 415
-                ? "Request contains an unknown or unsupported file type."
-                : result?.errors?.[0]?.message || message;
-          } else {
-            pending.src = url;
-            return [{ url, fileName: file.name }];
-          }
-        } catch {
-          // A failed transport leaves the same card ready for a retry.
-        } finally {
-          setLoading(false);
-        }
-        pending.done();
-        setErrors([{ fileName: file.name, message }]);
-        return null;
-      },
-      [type, startImage],
-    );
-    return {
-      isLoading,
-      upload,
-      progress: isLoading ? 0 : 100,
-      errors,
-      filesNumber: isLoading ? 1 : 0,
-    };
-  },
-};
-
-// Koenig creates a provisional node before the upload and keeps its retry UI
-// on failure. Only committed URLs belong in a saved draft.
-function serializeBody(state: SerializedBody) {
-  const children = state.root.children.filter((node) => node.type !== "image" || !!node.src);
-  return {
-    lexical: JSON.stringify({ ...state, root: { ...state.root, children } }),
-    sources: new Set(
-      children.flatMap((node) => (node.type === "image" && node.src ? [node.src] : [])),
-    ),
-  };
+interface VideoPreparation {
+  card: Element | null;
+  finish: (abandon?: boolean) => void;
 }
+
 export function Body({
   type,
   lexical,
   readOnly,
-  startImage,
+  startUpload,
   onChange,
   onError,
   focusTitle,
@@ -108,7 +45,7 @@ export function Body({
   type: EditorialType;
   lexical: string | null;
   readOnly: boolean;
-  startImage: () => PendingImage;
+  startUpload: (label: UploadLabel) => PendingUpload;
   onChange: (lexical: string, sources: Set<string>) => void;
   onError: (error: Error) => void;
   focusTitle: () => void;
@@ -116,9 +53,127 @@ export function Body({
   onWordCount?: (count: number) => void;
   onSelectionWordCount?: (count: number | null) => void;
 }) {
+  const preparingVideos = useRef(new Map<File, VideoPreparation>());
+  const abandonedVideos = useRef(new WeakSet<File>());
+  const uploadedVideos = useRef(new Set<string>());
+  const [videoError, setVideoError] = useState("");
+  useEffect(() => {
+    const pending = preparingVideos.current;
+    return () => {
+      for (const preparation of pending.values()) preparation.finish(true);
+    };
+  }, []);
+
+  // Koenig reads metadata and seeks a thumbnail frame before invoking upload.
+  function guardVideoSelection(
+    event: ChangeEvent<HTMLDivElement> | DragEvent<HTMLDivElement> | ClipboardEvent<HTMLDivElement>,
+  ) {
+    const { target, currentTarget } = event;
+    if (readOnly || !(target instanceof Element)) return;
+    const card = target.closest('[data-kg-card="video"]');
+    if ("dataTransfer" in event || "clipboardData" in event) {
+      const files = "dataTransfer" in event ? event.dataTransfer.files : event.clipboardData.files;
+      if ("dataTransfer" in event && target.closest('[data-testid="media-placeholder"]')) {
+        if (files[0] && card?.querySelector('input[accept*="video/"]')) {
+          prepareVideo(currentTarget, card, files[0]);
+        }
+        return;
+      }
+      if (
+        !target.closest('[contenteditable="true"]') ||
+        target.closest('[contenteditable="false"]')
+      )
+        return;
+      for (const file of files) {
+        if (fileUploader.fileTypes.video.mimeTypes.includes(file.type))
+          prepareVideo(currentTarget, null, file);
+      }
+      return;
+    }
+    if (
+      card &&
+      target instanceof HTMLInputElement &&
+      target.type === "file" &&
+      target.name === "image-input" &&
+      target.accept.includes("video/") &&
+      target.files?.[0]
+    ) {
+      prepareVideo(currentTarget, card, target.files[0]);
+    }
+  }
+
+  function prepareVideo(editor: Element, card: Element | null, file: File) {
+    setVideoError("");
+    const pending = startUpload("video");
+    for (const preparation of preparingVideos.current.values()) {
+      if (card && preparation.card === card) preparation.finish(true);
+    }
+    const selector = '[data-kg-card="video"]';
+    const existing = card ? null : new Set(editor.querySelectorAll(selector));
+    const observer = new MutationObserver((changes) => {
+      // Koenig creates a card per accepted clipboard or drop file, in order.
+      if (!preparation.card) {
+        const claimed = new Set(Array.from(preparingVideos.current.values(), (p) => p.card));
+        preparation.card =
+          Array.from(editor.querySelectorAll(selector)).find(
+            (node) => !existing?.has(node) && !claimed.has(node),
+          ) ?? null;
+      }
+      const current = preparation.card;
+      if (!current) return;
+      if (!editor.contains(current)) return finish(true);
+      // A drag retry remounts the old button with its errors. Only a fresh
+      // error inserted into the button signals that frame extraction failed.
+      for (const change of changes) {
+        if (!current.contains(change.target)) continue;
+        for (const node of change.addedNodes) {
+          if (node instanceof Element && node.matches('[data-testid="media-placeholder-errors"]'))
+            return finish(true);
+        }
+      }
+    });
+    const timeout = window.setTimeout(() => {
+      finish(true);
+      setVideoError(videoMetadataError);
+    }, mediaMetadataTimeout);
+    const finish = (abandon = false) => {
+      observer.disconnect();
+      window.clearTimeout(timeout);
+      preparingVideos.current.delete(file);
+      if (abandon) abandonedVideos.current.add(file);
+      pending.done();
+    };
+    const preparation = { card, finish };
+    preparingVideos.current.set(file, preparation);
+    observer.observe(editor, { childList: true, subtree: true });
+  }
+
+  const startCardUpload = useCallback(
+    (label: UploadLabel, file: File) => {
+      if (label === "video" && abandonedVideos.current.has(file)) return null;
+      const upload = startUpload(label);
+      if (label === "video") preparingVideos.current.get(file)?.finish();
+      return {
+        setSource(src: string, onTimeout: () => void) {
+          if (label === "video") uploadedVideos.current.add(src);
+          upload.stage(src, onTimeout);
+        },
+        done: upload.done,
+      };
+    },
+    [startUpload],
+  );
+
   return (
-    <div className="koenig-react-editor koenig-lexical" data-testid="editor-body">
-      <StartImage.Provider value={startImage}>
+    <div
+      className="koenig-react-editor koenig-lexical"
+      data-testid="editor-body"
+      onChangeCapture={guardVideoSelection}
+      onDropCapture={guardVideoSelection}
+      onPasteCapture={guardVideoSelection}
+    >
+      {videoError && <p role="alert">{videoError}</p>}
+      <StartUpload.Provider value={startCardUpload}>
         <KoenigComposer
           cardConfig={{ siteUrl: location.origin, snippets: [] }}
           fileUploader={fileUploader}
@@ -129,7 +184,7 @@ export function Body({
             cursorDidExitAtTop={focusTitle}
             isSnippetsEnabled={false}
             onChange={(state) => {
-              const { lexical, sources } = serializeBody(state);
+              const { lexical, sources } = serializeBody(state, uploadedVideos.current);
               onChange(lexical, sources);
             }}
             placeholderText={`Begin writing your ${type}...`}
@@ -139,7 +194,7 @@ export function Body({
           {onWordCount && <WordCountPlugin onChange={onWordCount} />}
           {onSelectionWordCount && <SelectionWordCountPlugin onChange={onSelectionWordCount} />}
         </KoenigComposer>
-      </StartImage.Provider>
+      </StartUpload.Provider>
     </div>
   );
 }

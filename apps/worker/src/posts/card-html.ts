@@ -1,5 +1,23 @@
 import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
 
+export const escapeHtml = (text: string) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+
+// Match textContent serialization in Koenig's web renderers. Quotes in
+// code samples remain literal. Attribute values use escapeHtml instead.
+export function textContent(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\u00a0", "&nbsp;");
+}
+
 // The nested Koenig editors save HTML fragments in calloutText and caption.
 // Validate the decoded nodes, including links, before emitting any markup.
 const inline = new Set([

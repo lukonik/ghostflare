@@ -34,6 +34,7 @@ import {
   canEditPost,
   editorialResources,
   loadPost,
+  serializeBody,
   usesManualUpdates,
   type EditorialType,
   type Post,
@@ -224,7 +225,7 @@ function PostEditor({
     api.current = instance;
     if (!instance || initialized.current) return;
     initialized.current = true;
-    editorRef.current.initializeBody(instance.serialize());
+    editorRef.current.initializeBody(serializeBody(JSON.parse(instance.serialize())).lexical);
     setReady(true);
   }, []);
   const onBodyChange = useCallback((lexical: string, sources: Set<string>) => {
@@ -274,8 +275,7 @@ function PostEditor({
   const openPreview = useCallback(async () => {
     setOpeningPreview(true);
     try {
-      const current = editorRef.current;
-      const post = await (isPage ? current.beforeNavigation() : current.flush());
+      const post = await editorRef.current.beforeNavigation();
       if (post) setPreview("/p/" + encodeURIComponent(post.uuid) + "/");
       else setPreview("");
     } catch {
@@ -283,7 +283,7 @@ function PostEditor({
     } finally {
       setOpeningPreview(false);
     }
-  }, [isPage]);
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -404,7 +404,7 @@ function PostEditor({
               className={`text-sm ${scheduled ? "text-[#00834b]" : "text-gray-500"}`}
             >
               {editor.uploading
-                ? "Uploading image…"
+                ? `Uploading ${editor.uploadLabel}…`
                 : editor.saving
                   ? "Saving…"
                   : scheduled
@@ -606,7 +606,7 @@ function PostEditor({
                 type={type}
                 lexical={initialPost?.lexical ?? null}
                 readOnly={failed || !canEdit}
-                startImage={editor.startImage}
+                startUpload={editor.startUpload}
                 onChange={onBodyChange}
                 onError={failEditor}
                 focusTitle={focusTitle}

@@ -12,6 +12,8 @@ import signup from "./signup.liquid?raw";
 import featureImage from "./feature-image.liquid?raw";
 import screen from "./screen.css?raw";
 import script from "./source.js?raw";
+import mediaStyles from "./media.css?raw";
+import mediaScript from "./media.js?raw";
 
 const css = `@font-face{font-family:Inter;src:url("${italic}") format("woff2");font-style:italic;font-weight:100 900;font-display:optional}
 ${screen}`;
@@ -233,6 +235,12 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const { tag, author } = options;
   const archive = tag ?? author;
   const post = options.view !== "index" && options.post ? present(options.post, origin) : null;
+  const media = post && /class="kg-card kg-(file|audio|video)-card/.test(post.html);
+  // Previews stay script-free. Use native playback inside the sandbox and
+  // leave the stored HTML and public players untouched.
+  if (post && media && options.preview) {
+    post.html = post.html.replace(/<(audio|video) src=/g, "<$1 controls src=");
+  }
   const root = tag ? tagPath(tag) : author ? authorPath(author) : "/";
   const pagePath = (n: number) => root + (n === 1 ? "" : "page/" + n + "/");
   const path = post?.url ?? pagePath(page);
@@ -241,8 +249,8 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     preview: options.preview,
     isPage: options.view === "page",
     font,
-    css,
-    script,
+    css: media ? css + "\n" + mediaStyles : css,
+    script: media ? script + "\n" + mediaScript : script,
     title,
     key,
     post,

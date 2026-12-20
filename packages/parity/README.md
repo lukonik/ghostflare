@@ -248,6 +248,26 @@ try {
 - [Source feature images](test/feature-images.test.ts) set the uploaded URL and alt text through the Admin API. Check paths, sizes, WebP responses and layout on the feed, article and standalone page. Verify the page display flag, restricted metadata and clearing a cover. [Author bylines and archives](test/authors.test.ts) use the 160 and 320 pixel WebP paths.
 - Pair the ignored captures under `test-results/responsive-images/` and `test-results/responsive/` by surface and width. The feed uses a full-page capture. The remote site cover is blocked. Compare the uploaded images independently of that placeholder. Local Miniflare supplies R2 and Images. [G04](../../migration/gaps.md#g04) records format and hosting limits.
 
+## Compare file, audio and video cards
+
+Use Chrome and the [local workspace](../../docs/workspace.md). Clear `PARITY_TARGET` and `PARITY_WORKER` and leave ports 2411, 2440 and 2450 free for the disposable Ghost publications. Each changed run removes the generated thumbnail URL from a copy of the Source response. Expect exit 1 at **Source retains the saved file, audio, video and thumbnail markup** and a passing run after restoring the observation.
+
+```powershell
+$cases = @("media-cards.test.ts", "media-api.test.ts", "media-recovery.test.ts")
+pnpm parity media-cards.test.ts --mode changed
+pnpm parity @cases
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity media-cards.test.ts --mode changed
+  pnpm parity @cases
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+- [Koenig and Source](test/media-cards.test.ts) use the [local fixtures](media-fixture.ts) and a synthetic [160 × 90 video](fixtures/harbor-crossing.mp4). Reject an executable, retry with a text file, add a WAV and MP4, reopen the draft and publish. Check the card order, fields, thumbnail, downloaded bytes and playback. Pair ignored `test-results/media-cards/` captures by surface and width at 1280 × 800 and 390 × 844.
+- [HTTP comparisons](test/media-api.test.ts) exercise authenticated multipart requests, invalid requests, duplicate names, artwork and thumbnails, public downloads, ranges and cache validators. The Worker uses a second reader on the same local R2 bucket. Compare warm Source, Content API and RSS reads before and after restricting the post. A known asset URL stays public.
+- [Recovery](test/media-recovery.test.ts) supplies a truncated WAV and intercepts one thumbnail PUT with a 415 response. Check the draft after each failure, replace the upload and reload. The Worker also checks pending frame extraction and playback metadata in a scriptless preview. See [G03](../../migration/gaps.md#g03) and [G04](../../migration/gaps.md#g04) for differences and limits.
+
 ## Compare images and web publishing
 
 Leave ports 2370, 2372 and 2373 free. The local Worker uses disposable D1 and R2 bindings. Run these commands from the repository root.

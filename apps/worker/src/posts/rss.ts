@@ -1,11 +1,54 @@
 import { createPostRepository, type Tag, type Author } from "@ghostflare/database";
+import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
 import { publicationSettings } from "@ghostflare/database/staff";
 import type { StaffEnv } from "../auth";
-import { escapeHtml } from "./lexical";
+import { escapeHtml } from "./card-html";
 
 // Titles and HTML can contain both XML delimiters and a literal CDATA end.
 function cdata(value: string) {
   return "<![CDATA[" + value.replaceAll("]]>", "]]]]><![CDATA[>") + "]]>";
+}
+
+type Element = DefaultTreeAdapterTypes.Element;
+function child(parent: Element, tag: string) {
+  return parent.childNodes.find(
+    (node): node is Element => "tagName" in node && node.tagName === tag,
+  );
+}
+
+// RSS readers don't run the Source player scripts. As in generateItem, leave
+// captions and downloads in place and give the media element native controls.
+function feedHtml(html: string) {
+  if (!/class="kg-card kg-(audio|video)-card/.test(html)) return html;
+  const fragment = parseFragment(html);
+  for (const card of fragment.childNodes) {
+    if (!("tagName" in card)) continue;
+    const attributes = Object.fromEntries(card.attrs.map(({ name, value }) => [name, value]));
+    const classes = attributes.class?.split(" ");
+    if (classes?.includes("kg-audio-card")) {
+      const container = card.childNodes.find(
+        (node): node is Element =>
+          "tagName" in node &&
+          node.attrs.some((attr) => attr.value === "kg-audio-player-container"),
+      );
+      const audio = container && child(container, "audio");
+      if (!audio) continue;
+      audio.attrs.push({ name: "controls", value: "" });
+      audio.parentNode = card;
+      card.childNodes = [audio];
+    }
+    if (classes?.includes("kg-video-card")) {
+      const container = child(card, "div");
+      const video = container && child(container, "video");
+      if (!container || !video) continue;
+      const poster = attributes["data-kg-custom-thumbnail"] || attributes["data-kg-thumbnail"];
+      video.attrs = video.attrs.filter(({ name }) => name !== "style" && name !== "poster");
+      if (poster) video.attrs.push({ name: "poster", value: poster });
+      video.attrs.push({ name: "controls", value: "" });
+      container.childNodes = [video];
+    }
+  }
+  return serialize(fragment);
 }
 
 // Ghost's default collection requests the first page of posts. Resolve
@@ -24,6 +67,7 @@ export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag, wri
   ]);
   const items = posts.map((post) => {
     const author = post.primaryAuthor;
+    const html = feedHtml(post.html);
     const link = origin + "/" + encodeURIComponent(post.slug) + "/";
     const date = new Date(post.publishedAt ?? post.updatedAt).toUTCString();
     const categories = post.tags
@@ -31,10 +75,10 @@ export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag, wri
       .map((tag) => "<category>" + cdata(tag.name) + "</category>")
       .join("");
     return `<item><title>${cdata(post.title)}</title>
-      <description>${cdata(post.html)}</description>${categories}
+      <description>${cdata(html)}</description>${categories}
       <link>${escapeHtml(link)}</link><guid isPermaLink="false">${escapeHtml(post.id)}</guid>
       <dc:creator>${cdata(author?.name ?? "Ghost")}</dc:creator><pubDate>${date}</pubDate>
-      <content:encoded>${cdata(post.html)}</content:encoded></item>`;
+      <content:encoded>${cdata(html)}</content:encoded></item>`;
   });
   const home = escapeHtml(origin + "/");
   const feed = escapeHtml(origin + pathname);

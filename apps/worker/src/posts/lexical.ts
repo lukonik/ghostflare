@@ -1,14 +1,7 @@
 import { z } from "zod";
 import { contentImageWidths, defaultMaxWidth, isUploadedImage, resizedUrl } from "../media/path";
-import { cardHtml, checkLink } from "./card-html";
-
-export const escapeHtml = (text: string) =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+import { cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
+import { mediaCards, renderMediaCard } from "./media-cards";
 
 const text = z.object({
   type: z.enum(["extended-text", "text"]),
@@ -118,16 +111,6 @@ const callout = z.object({
 });
 const divider = z.object({ type: z.literal("horizontalrule"), visibility });
 
-// Match textContent serialization in Koenig's web renderers. Quotes in
-// code samples remain literal. Attribute values use escapeHtml instead.
-function textContent(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll("\u00a0", "&nbsp;");
-}
-
 function renderCode(node: z.infer<typeof codeblock>, origin: string) {
   const caption = node.caption && cardHtml(node.caption, origin, "caption");
   if (!node.code.trim()) return "";
@@ -160,7 +143,15 @@ const document = z.object({
   root: z.object({
     type: z.literal("root"),
     children: z.array(
-      z.discriminatedUnion("type", [paragraph, image, codeblock, divider, button, callout]),
+      z.discriminatedUnion("type", [
+        paragraph,
+        image,
+        codeblock,
+        divider,
+        button,
+        callout,
+        ...mediaCards.map((card) => card.extend({ visibility })),
+      ]),
     ),
   }),
 });
@@ -205,6 +196,7 @@ export function renderLexical(serialized: string, origin: string) {
       if (block.type === "horizontalrule") return "<hr>";
       if (block.type === "button") return renderButton(block, origin);
       if (block.type === "callout") return renderCallout(block, origin);
+      if (block.type !== "paragraph") return renderMediaCard(block, origin);
       if (!block.children.length && index === root.children.length - 1) return "";
       const inner = block.children
         .map((leaf) => {

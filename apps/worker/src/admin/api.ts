@@ -3,6 +3,7 @@ export class AdminError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly context?: string,
   ) {
     super(message);
   }
@@ -26,6 +27,7 @@ export async function adminRequest(path: string, method = "GET", body?: unknown)
       error?.message ?? "There was a problem on the server.",
       response.status,
       error?.code,
+      typeof error?.context === "string" ? error.context : undefined,
     );
   }
   // Drain even the plain-text session response before advancing to the next screen.

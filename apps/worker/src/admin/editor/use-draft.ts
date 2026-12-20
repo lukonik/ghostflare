@@ -14,8 +14,7 @@ import {
   type PostVisibility,
 } from "./content";
 import { canScheduleAt, schedulePassed } from "./schedule";
-
-export type PendingImage = { src?: string; done: () => void };
+import { mediaMetadataTimeout, type PendingUpload, type UploadLabel } from "./upload";
 
 const autosaveDelay = 3000;
 const noTags: readonly SelectedTag[] = [];
@@ -75,21 +74,31 @@ export function usePostEditor(
   const pending = useRef<Promise<Post | undefined> | undefined>(undefined);
   const savingSettings = useRef(false);
   const transition = useRef<Promise<Post> | undefined>(undefined);
-  const images = useRef(new Set<PendingImage>());
+  const uploads = useRef(new Set<PendingUpload>());
   const idle = useRef(new Set<() => void>());
-  const [uploading, setUploading] = useState(false);
-  const startImage = useCallback(() => {
-    const image: PendingImage = {
+  const [uploadLabel, setUploadLabel] = useState<UploadLabel>();
+  const startUpload = useCallback((label: UploadLabel) => {
+    let stagingTimer: number | undefined;
+    const upload: PendingUpload = {
+      label,
+      stage(url, onTimeout) {
+        // Koenig may need a second read (for instance, custom artwork
+        // dimensions) before the URL reaches the node. Bound that wait.
+        upload.src = url;
+        stagingTimer = window.setTimeout(onTimeout, mediaMetadataTimeout);
+      },
       done() {
-        if (!images.current.delete(image) || images.current.size) return;
-        setUploading(false);
+        window.clearTimeout(stagingTimer);
+        if (!uploads.current.delete(upload)) return;
+        setUploadLabel(uploads.current.values().next().value?.label);
+        if (uploads.current.size) return;
         for (const resume of idle.current) resume();
         idle.current.clear();
       },
     };
-    images.current.add(image);
-    setUploading(true);
-    return image;
+    uploads.current.add(upload);
+    setUploadLabel((current) => current ?? label);
+    return upload;
   }, []);
 
   const [dirty, setDirty] = useState(false);
@@ -203,8 +212,8 @@ export function usePostEditor(
     stage({ ...liveCanvas.current, lexical });
     // The upload promise resolves before Koenig updates the node. Only release
     // the guard once this exact URL has entered the staged document.
-    for (const image of images.current) {
-      if (image.src && sources.has(image.src)) image.done();
+    for (const upload of uploads.current) {
+      if (upload.src && sources.has(upload.src)) upload.done();
     }
     if (!usesManualUpdates(savedPost.current)) schedule(autosaveDelay);
   }
@@ -219,7 +228,7 @@ export function usePostEditor(
   function flush(): Promise<Post | undefined> {
     window.clearTimeout(timer.current);
     if (liveCanvas.current.authors?.length === 0) return Promise.reject(new Error(authorsRequired));
-    if (images.current.size)
+    if (uploads.current.size)
       return new Promise<void>((resolve) => idle.current.add(resolve)).then(flush);
     if (transition.current) return transition.current;
     if (pending.current && savingSettings.current) return pending.current.then(flush);
@@ -277,7 +286,7 @@ export function usePostEditor(
   }
 
   async function saveChanges() {
-    while (!images.current.size && !sameCanvas(liveCanvas.current, savedCanvas.current)) {
+    while (!uploads.current.size && !sameCanvas(liveCanvas.current, savedCanvas.current)) {
       validateAuthors();
       const snapshot = liveCanvas.current;
       const tags = sameTags(snapshot.tags, savedCanvas.current.tags) ? undefined : snapshot.tags;
@@ -338,15 +347,14 @@ export function usePostEditor(
   function transitionTo(status: "published" | "draft"): Promise<Post>;
   function transitionTo(status: "scheduled", publishedAt: string): Promise<Post>;
   function transitionTo(status: Post["status"], publishedAt?: string) {
-    if (images.current.size)
-      return Promise.reject(new Error("Wait for the image upload to finish."));
+    if (uploads.current.size) return Promise.reject(new Error("Wait for the upload to finish."));
     if (publishedAt && !canScheduleAt(publishedAt))
       return Promise.reject(new Error(schedulePassed));
     if (!transition.current) {
       const previousSave = status === "draft" ? Promise.resolve(pending.current) : flush();
       transition.current = previousSave
         .then(async () => {
-          if (images.current.size) throw new Error("Wait for the image upload to finish.");
+          if (uploads.current.size) throw new Error("Wait for the upload to finish.");
           validateAuthors();
           const post = savedPost.current;
           if (!post) throw new Error("Add a title or body before publishing.");
@@ -385,13 +393,14 @@ export function usePostEditor(
   }
 
   async function beforeNavigation(): Promise<Post | undefined> {
-    while (images.current.size) await new Promise<void>((resolve) => idle.current.add(resolve));
+    while (uploads.current.size) await new Promise<void>((resolve) => idle.current.add(resolve));
     if (!usesManualUpdates(savedPost.current) && !transition.current) {
       const post = await flush();
-      if (images.current.size) return beforeNavigation();
+      if (uploads.current.size) return beforeNavigation();
       return post;
     }
     while (transition.current || pending.current) await (transition.current ?? pending.current);
+    if (uploads.current.size) return beforeNavigation();
     validateAuthors();
     if (!sameCanvas(liveCanvas.current, savedCanvas.current)) {
       throw new Error(`This ${type} has unsaved changes.`);
@@ -401,7 +410,7 @@ export function usePostEditor(
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (images.current.size || !sameCanvas(liveCanvas.current, savedCanvas.current))
+      if (uploads.current.size || !sameCanvas(liveCanvas.current, savedCanvas.current))
         event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
@@ -414,8 +423,9 @@ export function usePostEditor(
   return {
     authors,
     beforeNavigation,
-    startImage,
-    uploading,
+    startUpload,
+    uploading: uploadLabel !== undefined,
+    uploadLabel,
     dirty,
     editAuthors,
     editShowTitle,

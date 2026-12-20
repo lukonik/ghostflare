@@ -4,8 +4,10 @@ import { currentStaff, type StaffEnv } from "../auth";
 import { authorizationError, denied, failure, originError, respond } from "../auth/http";
 
 import { cacheControl, deliverImage } from "./delivery";
+import { download } from "./downloads";
 import { defaultMaxWidth } from "./path";
 import { transformImage } from "./transform";
+import { uploadAsset } from "./uploads";
 
 export interface MediaEnv extends StaffEnv {
   MEDIA: R2Bucket;
@@ -17,8 +19,8 @@ const invalidImage = () =>
 const maxRequest = 10 * 1024 * 1024;
 
 // Bound the multipart envelope even when the client doesn't send Content-Length.
-async function multipart(request: Request) {
-  if (!request.body) return invalidImage();
+async function multipart(request: Request, image: boolean) {
+  if (!request.body) return image ? invalidImage() : new FormData();
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   const reader = request.body.getReader();
   let bytes = 0;
@@ -29,7 +31,11 @@ async function multipart(request: Request) {
       bytes += chunk.value.byteLength;
       if (bytes > maxRequest) {
         await reader.cancel();
-        return failure(413, "RequestEntityTooLargeError", "Image upload too large.");
+        return failure(
+          413,
+          "RequestEntityTooLargeError",
+          image ? "Image upload too large." : "File upload too large.",
+        );
       }
       chunks.push(chunk.value);
     }
@@ -37,13 +43,15 @@ async function multipart(request: Request) {
       headers: { "Content-Type": request.headers.get("Content-Type") ?? "" },
     }).formData();
   } catch {
-    return failure(400, "BadRequestError", "Invalid multipart upload.");
+    return failure(
+      400,
+      "BadRequestError",
+      image ? "Invalid multipart upload." : "The request could not be understood.",
+    );
   }
 }
 
-async function upload(request: Request, env: MediaEnv, origin: string) {
-  const form = await multipart(request);
-  if (form instanceof Response) return form;
+async function uploadImage(form: FormData, env: MediaEnv, origin: string) {
   const files = form.getAll("file");
   const [file] = files;
   const ref = form.get("ref");
@@ -119,20 +127,33 @@ async function upload(request: Request, env: MediaEnv, origin: string) {
 
 export async function handleMedia(request: Request, env: MediaEnv) {
   const { pathname, origin } = new URL(request.url);
-  if (/^\/ghost\/api\/admin\/images\/upload\/?$/.test(pathname) && request.method === "POST") {
+  const route = /^\/ghost\/api\/admin\/(images|files|media|media\/thumbnail)\/upload\/?$/.exec(
+    pathname,
+  )?.[1];
+  if (route && request.method === (route === "media/thumbnail" ? "PUT" : "POST")) {
     const site = env.ADMIN_ORIGIN ?? origin;
     const refused = authorizationError(request) ?? originError(request, site);
     if (refused) return refused;
     if (!(await currentStaff(request, env))) return denied();
     try {
-      return await upload(request, env, site);
+      const form = await multipart(request, route === "images");
+      if (form instanceof Response) return form;
+      if (route === "files" || route === "media" || route === "media/thumbnail")
+        return await uploadAsset(route, form, env.MEDIA, site);
+      return await uploadImage(form, env, site);
     } catch {
-      return failure(500, "InternalServerError", "Could not store the image.");
+      return route === "images"
+        ? failure(500, "InternalServerError", "Could not store the image.")
+        : failure(500, "InternalServerError", "An unexpected error occurred, please try again.", {
+            code: "UNEXPECTED_ERROR",
+          });
     }
   }
-  if (!pathname.startsWith("/content/images/")) return;
   try {
-    return await deliverImage(request, env.MEDIA, env.IMAGES);
+    if (pathname.startsWith("/content/images/"))
+      return await deliverImage(request, env.MEDIA, env.IMAGES);
+    if (pathname.startsWith("/content/files/") || pathname.startsWith("/content/media/"))
+      return await download(request, env.MEDIA);
   } catch {
     return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
   }

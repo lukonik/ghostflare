@@ -10,10 +10,13 @@ declare module "@tryghost/koenig-lexical" {
     cardConfig: { siteUrl: string; snippets: [] };
     children: ReactNode;
     fileUploader: {
-      fileTypes: Record<string, { mimeTypes: string[] }>;
+      fileTypes: Record<string, { mimeTypes: string[]; extensions?: string[] }>;
       useFileUpload: (type: string) => {
         isLoading: boolean;
-        upload: (files: FileList | File[]) => Promise<{ url: string; fileName: string }[] | null>;
+        upload: (
+          files: FileList | File[],
+          options?: { formData?: Record<string, string | Blob> },
+        ) => Promise<{ url: string; fileName: string }[] | null>;
         progress: number;
         errors: { fileName: string; message: string }[];
         filesNumber: number;
@@ -24,7 +27,14 @@ declare module "@tryghost/koenig-lexical" {
   }>;
 
   export interface SerializedBody {
-    root: { children: Array<{ type: string; src?: string }> };
+    root: {
+      children: Array<{
+        type: string;
+        src?: string;
+        thumbnailSrc?: string;
+        customThumbnailSrc?: string;
+      }>;
+    };
   }
 
   export const WordCountPlugin: ComponentType<{ onChange: (count: number) => void }>;

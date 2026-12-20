@@ -72,7 +72,7 @@ export async function preview(request: Request, env: ThemeEnv) {
   headers.forEach((value, key) => response.headers.set(key, value));
   response.headers.set(
     "content-security-policy",
-    "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'self'",
+    "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'self'",
   );
   return response;
 }

@@ -110,3 +110,12 @@ button.publication-handle[aria-pressed="true"]:not(:disabled) {
   padding-inline: 0.5rem;
   font-size: 1rem;
 }
+
+/* Match the overlay stops supplied by Ghost Admin's Koenig theme. */
+.koenig-react-editor [data-testid="video-card-populated"] > .absolute.inset-0 {
+  background-image: linear-gradient(to top, transparent, rgb(21 23 26 / 5%), transparent);
+}
+
+.koenig-react-editor [data-testid="video-card-populated"] > .absolute.bottom-0 {
+  background-image: none;
+}

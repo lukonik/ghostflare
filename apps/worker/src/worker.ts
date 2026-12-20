@@ -27,7 +27,7 @@ export default {
       if (!response) return new Response(null, { status: 404 });
       return response;
     }
-    if (pathname.startsWith("/content/images/"))
+    if (/^\/content\/(images|files|media)\//.test(pathname))
       return (await handleMedia(request, env)) ?? new Response(null, { status: 404 });
     if (pathname === "/members/portal/") return start.fetch(request);
     if (

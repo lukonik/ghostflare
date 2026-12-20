@@ -340,6 +340,16 @@
       },
       {
         "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/embed/EmbedNode.ts",
+        "operation": "Follow up after #24 · embed"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/transistor/TransistorNode.ts",
+        "operation": "Follow up after #24 · transistor"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
         "path": "koenig/kg-default-nodes/src/nodes/gallery/GalleryNode.ts",
         "operation": "Follow up after #24 · gallery"
       },
@@ -845,6 +855,14 @@
             "target": "apps/worker/src/admin/editor/body.tsx with scoped sizing in apps/worker/vite.config.ts and admin/admin.css. Compare saved values and card dimensions.",
             "gaps": ["G03"],
             "issues": [24]
+          },
+          {
+            "path": "clients/admin/src/editor/koenig-file-uploader.ts",
+            "operation": "Route editor uploads and coordinate draft saves",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/{body.tsx,upload.ts,use-draft.ts} tracks preparation, upload, card updates and cancellation.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
           }
         ],
         "status": "in-progress",
@@ -860,7 +878,8 @@
           "#21 · migration/sessions/phase-7.md · packages/parity/test/tags.test.ts and tags-management.test.ts checked creation, draft reopening, publication, keyboard removal, filtered posts, rename and deletion in both Admin interfaces. Both caught a simulated internal archive link.",
           "#22 · migration/sessions/phase-7.md · packages/parity/test/authors.test.ts and authors-profile.test.ts compared a role-limited picker, ordered saves, removal, portraits, social links and profile navigation on both targets.",
           "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-admin.test.ts and scheduling-api.test.ts checked scheduling, updates, the preview link, cancellation, a second date and the deadline with a pending title on Ghost and the Worker.",
-          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts compares the reopened draft, card edits, save, publication and ordered Lexical children."
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts compares the reopened draft, card edits, save, publication and ordered Lexical children.",
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts compares File, Audio and Video insertion, retry, reopening, publication and retrieval on Ghost and the Worker."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -874,7 +893,8 @@
           "#21 · Independent code review and 11 paired screenshots. Corrected saved panel state, stale counts, list tabs, filter label and deletion warning. Ghost needed a reload after an external assignment. The Worker refreshes on entry. Broader Admin controls remain under #30.",
           "#22 · Independent code review and seven paired views. Fixed lost profile edits on refresh, tab indication and cover label. Portrait placement, surrounding controls and validation hints remain under #30.",
           "#23 · Independent review of code and six desktop pairs led to a full-page picker, centered confirmation, corrected Copy link and a deadline check. Both targets caught a stale time on reopen. Calendar, sharing and editor shell differences remain under #30.",
-          "#24 · Paired editor review exposed oversized card text and controls. Scope the root scale conversion to Koenig. Wider Admin shell comparisons remain under #30."
+          "#24 · Paired editor review exposed oversized card text and controls. Scope the root scale conversion to Koenig. Wider Admin shell comparisons remain under #30.",
+          "#26 · Independent visual review matched the video overlay after correction. The feature-image row, mobile width and surrounding controls remain under #30."
         ]
       }
     },
@@ -944,11 +964,23 @@
             "operation": "Router integration",
             "classification": "replace",
             "target": "TanStack navigation with equivalent back, forward and deep-link behavior."
+          },
+          {
+            "path": "clients/admin-x-framework/src/hooks/use-koenig-file-upload.ts",
+            "operation": "Submit a file, recording, video or thumbnail to Admin",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/upload.ts uses the shared Admin request helper for multipart POST and PUT, including error context.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
           }
         ],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-recovery.test.ts compares unreadable audio and a failed thumbnail PUT, a valid replacement and a reopened draft."
+        ],
+        "review": [
+          "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior."
+        ]
       }
     },
     {
@@ -1966,6 +1998,94 @@
             "target": "apps/worker/src/posts/admin.ts and public.ts share the fields with Source. Only local canonical upload URLs are accepted.",
             "gaps": ["G04", "G05"],
             "issues": [25]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/files.js",
+            "operation": "Accept authenticated files uploads",
+            "classification": "port",
+            "target": "apps/worker/src/media/{index,uploads}.ts validates multipart fields, preserves ref and returns the public URL and Ghost errors.",
+            "gaps": ["G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/media.js",
+            "operation": "Accept authenticated media uploads",
+            "classification": "port",
+            "target": "apps/worker/src/media/{index,uploads}.ts validates multipart fields, preserves ref and returns the public URL and Ghost errors.",
+            "gaps": ["G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/server/adapters/storage/LocalFilesStorage.ts",
+            "operation": "Store and retrieve files by dated path",
+            "classification": "replace",
+            "target": "apps/worker/src/media/{uploads,downloads,assets}.ts uses conditional R2 writes, canonical keys, byte ranges and cache validators.",
+            "gaps": ["G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/server/adapters/storage/LocalMediaStorage.ts",
+            "operation": "Store and retrieve media by dated path",
+            "classification": "replace",
+            "target": "apps/worker/src/media/{uploads,downloads,assets}.ts uses conditional R2 writes, canonical keys, byte ranges and cache validators.",
+            "gaps": ["G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/server/web/api/middleware/upload.js",
+            "operation": "Parse file, media and thumbnail multipart requests",
+            "classification": "adapt",
+            "target": "apps/worker/src/media/{index,uploads,thumbnail}.ts enforces the local upload limit and validates standalone and attached thumbnails.",
+            "gaps": ["G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Prepare uploaded media for feed readers",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts supplies native controls and restores the chosen poster on accessible items.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/css/file.css",
+            "operation": "Style the public file card",
+            "classification": "port",
+            "target": "apps/worker/src/source/media.css adapts the card to Source article widths.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/css/audio.css",
+            "operation": "Style the public audio card",
+            "classification": "port",
+            "target": "apps/worker/src/source/media.css adapts the card to Source article widths.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/js/audio.js",
+            "operation": "Control audio playback",
+            "classification": "port",
+            "target": "apps/worker/src/source/media.js binds controls to each player on Source.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/css/video.css",
+            "operation": "Style the public video card",
+            "classification": "port",
+            "target": "apps/worker/src/source/media.css adapts the card to Source article widths.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/js/video.js",
+            "operation": "Control video playback",
+            "classification": "port",
+            "target": "apps/worker/src/source/media.js binds controls to each player on Source.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
           }
         ],
         "status": "in-progress",
@@ -1984,7 +2104,8 @@
           "#22 · migration/sessions/phase-7.md · packages/parity/test/authors-api.test.ts, authors.test.ts and restricted.test.ts compared permissions, bylines, public profiles, archive membership, feed creators, unchanged client reads and warm caches. Both targets caught a swapped author and wrong primary writer. packages/database/test/authors.test.ts and author-migration.test.ts covered concurrency, large documents and rollback.",
           "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-api.test.ts and editorial-permissions.test.ts compared privacy, errors, permissions, both public surfaces and overlapping, canceled, rescheduled, deleted and late jobs. Both targets caught a shifted public date. packages/database/test/scheduling.test.ts checked upgrade, rollback and replay.",
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts compare Admin, Source and keyed API HTML, outbound links, visibility changes and warm anonymous reads.",
-          "#25 · migration/sessions/phase-7.md · packages/parity/test/feature-images.test.ts and authors.test.ts compare Source 1.7.7 feed, article, page and portrait URLs on Ghost and the Worker. Migration 0012 rollback and scheduling checks pass."
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/feature-images.test.ts and authors.test.ts compare Source 1.7.7 feed, article, page and portrait URLs on Ghost and the Worker. Migration 0012 rollback and scheduling checks pass.",
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts covers errors, uploads, thumbnail replacement, fresh and partial reads, Source, Content API, RSS and access changes. packages/parity/test/media-cards.test.ts checks actual downloads and playback."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -2001,7 +2122,8 @@
           "#22 · Independent code and visual reviews. Fixed URL handling, profile invalidation, counts, legacy slugs, archive metadata, mobile sharing and publication dates. Four earlier Source sets served archives without R2 writes. G02, G05 and G06 remain open.",
           "#23 · Independent review corrected publisher attribution and confirmed version and cache guards. The withdrawal regression also caught a changed title-only save. Web-only publication passed locally. G07 tracks timing and hosted limits.",
           "#24 · Independent review identified a query parameter parsed as an HTML entity. The Worker preserves copy-id. G03 tracks the baseline result, unknown node handling and incomplete formatting coverage.",
-          "#25 · Independent code and visual review covered the image flow. The mobile page footer now aligns. G04 and G05 track custom sizes, other decoders, the blocked site cover and the missing Admin picker."
+          "#25 · Independent code and visual review covered the image flow. The mobile page footer now aligns. G04 and G05 track custom sizes, other decoders, the blocked site cover and the missing Admin picker.",
+          "#26 · Independent review led to native RSS controls and posters and stricter validation of incomplete cards. The paired Source review confirmed card sizing and spacing at two widths. G04 limits apply."
         ]
       }
     },
@@ -2296,11 +2418,13 @@
         "status": "in-progress",
         "evidence": [
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata.",
-          "#25 · migration/sessions/phase-7.md · packages/parity/test/responsive-images.test.ts compared the same 1800 × 700 PNG at two viewport sizes. Chrome selected w1000 and w600. A change to the desktop URL failed on both targets."
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/responsive-images.test.ts compared the same 1800 × 700 PNG at two viewport sizes. Chrome selected w1000 and w600. A change to the desktop URL failed on both targets.",
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts verifies stored media fields, ordering, public markup and behavior. packages/parity/test/media-api.test.ts covers artwork, caption, loop and thumbnail replacement."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
-          "#25 · Paired captures agreed on the card. apps/worker/test/image-html.test.ts checks natural-width and maximum-width boundaries. G04 and G08 track remaining formats and email."
+          "#25 · Paired captures agreed on the card. apps/worker/test/image-html.test.ts checks natural-width and maximum-width boundaries. G04 and G08 track remaining formats and email.",
+          "#26 · Only three uploaded families were exercised. Embed and Transistor remain unassigned. G03 covers serialization, caption and local URL limits."
         ],
         "operations": [
           {
@@ -2337,43 +2461,43 @@
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/audio/AudioNode.ts",
-            "operation": "Follow up after #24 · audio",
-            "classification": "adapt",
-            "target": "Pending in the Admin editor and Worker renderer. Check R2 audio, artwork, playback and download.",
-            "gaps": ["G03"],
+            "operation": "Edit and serialize the audio card",
+            "classification": "reuse",
+            "target": "Installed Koenig supplies the browser AudioNode. apps/worker/src/admin/editor/content.ts filters pending uploads before saving.",
+            "gaps": ["G03", "G04"],
             "issues": [26]
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/file/FileNode.ts",
-            "operation": "Follow up after #24 · file",
-            "classification": "adapt",
-            "target": "Pending in the Admin editor and Worker renderer. Reopen an upload, compare filename and size and retrieve the original.",
-            "gaps": ["G03"],
+            "operation": "Edit and serialize the file card",
+            "classification": "reuse",
+            "target": "Installed Koenig supplies the browser FileNode. apps/worker/src/admin/editor/content.ts filters pending uploads before saving.",
+            "gaps": ["G03", "G04"],
             "issues": [26]
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/video/VideoNode.ts",
-            "operation": "Follow up after #24 · video",
-            "classification": "adapt",
-            "target": "Pending in the Admin editor and Worker renderer. Check upload failures, thumbnails, dimensions and playback.",
-            "gaps": ["G03"],
+            "operation": "Edit and serialize the video card",
+            "classification": "reuse",
+            "target": "Installed Koenig supplies the browser VideoNode. apps/worker/src/admin/editor/content.ts filters pending uploads before saving.",
+            "gaps": ["G03", "G04"],
             "issues": [26]
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/embed/EmbedNode.ts",
             "operation": "Follow up after #24 · embed",
             "classification": "adapt",
-            "target": "Pending in the Admin editor and Worker renderer. Check provider lookup, fallback, caption and framed playback on an isolated provider.",
+            "target": "Pending in the Admin editor and Worker renderer. Check provider lookup, fallback, caption and framed playback on an isolated provider. Provider embeds were outside #26 and still need an issue.",
             "gaps": ["G03"],
-            "issues": [26]
+            "issues": []
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/transistor/TransistorNode.ts",
             "operation": "Follow up after #24 · transistor",
             "classification": "adapt",
-            "target": "Pending in the Admin editor and Worker renderer. Exercise podcast episode lookup, player rendering and provider failure.",
+            "target": "Pending in the Admin editor and Worker renderer. Exercise podcast episode lookup, player rendering and provider failure. Provider embeds were outside #26 and still need an issue.",
             "gaps": ["G03"],
-            "issues": [26]
+            "issues": []
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/gallery/GalleryNode.ts",
@@ -2502,6 +2626,30 @@
             "target": "apps/worker/src/posts/lexical.ts selects configured widths, preserving the natural URL at an exact or intermediate width. Email and private picture formats are separate.",
             "gaps": ["G03", "G04", "G08"],
             "issues": [25]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/file/file-renderer.ts",
+            "operation": "Render the uploaded file card for the web",
+            "classification": "port",
+            "target": "apps/worker/src/posts/media-cards.ts validates the local source and renders the card for Source and API reads.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/audio/audio-renderer.ts",
+            "operation": "Render the uploaded audio card for the web",
+            "classification": "port",
+            "target": "apps/worker/src/posts/media-cards.ts validates the local source and renders the card for Source and API reads.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/video/video-renderer.ts",
+            "operation": "Render the uploaded video card for the web",
+            "classification": "port",
+            "target": "apps/worker/src/posts/media-cards.ts validates the local source and renders the card for Source and API reads.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
           }
         ]
       }
@@ -2590,21 +2738,23 @@
         "classification": "reuse",
         "target": "LexicalHTMLRenderer with its existing dom option. Check image and paywall output for web and email without loading jsdom.",
         "gaps": ["G03", "G04", "G06", "G08"],
-        "issues": [11, 16, 17, 24, 25, 34],
+        "issues": [11, 16, 17, 24, 25, 26, 34],
         "status": "in-progress",
         "evidence": [
           "#11 Paragraph and extended-text rendering only → apps/worker/src/posts/lexical.ts. Shared preview compared in packages/parity/test/draft.test.ts. G03 retains other nodes and transforms.",
           "Phase 5 #12 • packages/parity/test/image.test.ts compares rendered paragraph and original image in preview, public HTML and Content API.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Paired HTML, client reads, decoded 288 × 112 PNG and denied article and preview checks passed in packages/parity/test/image.test.ts.",
           "#24 · packages/parity/test/rich-card-api.test.ts and migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts check the complete ordered HTML on both publications, including nested formatting and omitted empty cards.",
-          "#25 · migration/sessions/phase-7.md · The shared responsive-images comparison checked raw attributes, DOM and network requests. apps/worker/test/image-html.test.ts covers old, linked and already upgraded cards."
+          "#25 · migration/sessions/phase-7.md · The shared responsive-images comparison checked raw attributes, DOM and network requests. apps/worker/test/image-html.test.ts covers old, linked and already upgraded cards.",
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts compares public and restricted reads. Removing the observed poster URL in media-cards.test.ts failed the Source assertion on both targets."
         ],
         "review": [
           "Independent review checked the pilot scope. Unhandled nodes are refused before persistence.",
           "Independent pilot review of rendering and persisted URLs. Full card coverage remains open in G03.",
           "#17 · Independent review found the single-pixel fixture hid alignment problems. Desktop and mobile bounds now match Source for the regular card. Other cards remain G03.",
           "#24 · The web subset uses parse5 and explicit renderers. No general DOM adapter, email rendering or per-card audience support is claimed.",
-          "#25 · Independent review identified pre-0012 HTML. Theme and Content API reads now upgrade it. RSS and Admin retain stored HTML until resave."
+          "#25 · Independent review identified pre-0012 HTML. Theme and Content API reads now upgrade it. RSS and Admin retain stored HTML until resave.",
+          "#26 · Independent review found partial card input could bypass validation. Reject unsafe or incomplete media before writing. Native controls also support the scriptless preview."
         ],
         "operations": [
           {
@@ -2622,6 +2772,14 @@
             "target": "apps/worker/src/posts/lexical.ts emits responsive image attributes. The access-checked readerHtml pass upgrades earlier cards without changing their stored Lexical document.",
             "gaps": ["G03", "G04"],
             "issues": [25]
+          },
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/convert-to-html-string.ts",
+            "operation": "Dispatch uploaded cards to validated web renderers",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/{lexical,media-cards,card-html}.ts retains the submitted Lexical string and converts supported content without a browser DOM.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
           }
         ]
       }
@@ -2759,14 +2917,16 @@
           "Phase 5 #12 • packages/parity/test/image.test.ts compares image card state before and after typing in the reopened draft.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Reopened and edited the same card after withdrawal. Title-only save of an imported plain text node normalized it to extended-text on both targets with other fields preserved.",
           "#20 · packages/parity/test/pages.test.ts reopened the same Koenig image node, changed only its alt text and verified ten words, exact HTML and unchanged Lexical through publication and withdrawal.",
-          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts uses installed Koenig for editing, a keyboard save, reopen and publication on both targets."
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts uses installed Koenig for editing, a keyboard save, reopen and publication on both targets.",
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts and media-recovery.test.ts use the installed Koenig editor against both targets. A text download, WAV, MP4 and generated JPEG survive reopening."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
           "Independent review prompted delayed upload guard and a regression check. See migration/sessions/phase-5.md.",
           "#17 · Reviewer requested post-withdrawal document checks. See packages/parity/test/withdrawal.test.ts and image.test.ts. Imported formats remain open.",
           "#20 · Paired captures confirmed the count after mounting the Koenig word-count plugins. Non-image card families remain under #24.",
-          "#24 · The desktop comparison covers four cards, with divider selection and edits to the other three. Insertion menus, deletion, mobile Admin and snippets still need comparison."
+          "#24 · The desktop comparison covers four cards, with divider selection and edits to the other three. Insertion menus, deletion, mobile Admin and snippets still need comparison.",
+          "#26 · Review identified pending video frames and delayed callbacks after removal. Worker regressions hold frame extraction across a drop retry and cancellation of a paste. Wider interactions remain under #30."
         ],
         "operations": [
           {
@@ -2800,6 +2960,30 @@
             "target": "@tryghost/koenig-lexical 2.5.5 in apps/worker/src/admin/editor/body.tsx. Reopen the saved document and compare with web output.",
             "gaps": ["G03"],
             "issues": [24]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/nodes/FileNodeComponent.tsx",
+            "operation": "Insert and reopen the file card",
+            "classification": "reuse",
+            "target": "Installed Koenig component with the Worker file uploader and draft coordinator in apps/worker/src/admin/editor/.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/nodes/AudioNodeComponent.tsx",
+            "operation": "Insert and reopen the audio card",
+            "classification": "reuse",
+            "target": "Installed Koenig component with the Worker file uploader and draft coordinator in apps/worker/src/admin/editor/.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/nodes/VideoNodeComponent.tsx",
+            "operation": "Insert and reopen the video card",
+            "classification": "reuse",
+            "target": "Installed Koenig component with the Worker file uploader and draft coordinator in apps/worker/src/admin/editor/.",
+            "gaps": ["G03", "G04"],
+            "issues": [26]
           }
         ]
       }
@@ -3028,13 +3212,25 @@
           "#13 → apps/worker/src/themes/index.ts. Local R2 stores individual validated bundles and an active key. See packages/parity/test/themes.test.ts.",
           "Phase 5 #12 • packages/parity/test/image.test.ts verifies duplicate PNG naming, original bytes and fresh reads through local R2. See migration/sessions/phase-5.md.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Fresh reads preserved the optimized 1,622-byte PNG. Exact Source templates in R2 rendered the public and restricted article. Invalid replacements preserved the active theme.",
-          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts verified duplicate and reserved suffix names, exact originals and fresh reads. The variant larger than the processed upload came from the original."
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts verified duplicate and reserved suffix names, exact originals and fresh reads. The variant larger than the processed upload came from the original.",
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts compares names, independent duplicate uploads, original bytes and ranges on Ghost and a second Worker reader."
         ],
         "review": [
           "Independent #13 review checked failed replacement leaves the active theme intact. G05 retains the full upload format and assets.",
           "Independent review prompted wrong MIME and missing file comparisons. G04 remains open for other formats and transforms.",
           "#17 · Review checked package validation and sandbox limits. G04 tracks recompression of the larger encoding. G05 tracks other templates and upgrade compatibility.",
-          "#25 · The Worker links each processed object to its original and supports older single-key objects. Independent review found no permissions change. Hosted R2 failures remain untested."
+          "#25 · The Worker links each processed object to its original and supports older single-key objects. Independent review found no permissions change. Hosted R2 failures remain untested.",
+          "#26 · Conditional creates prevent replacement. G04 records the name attempt limit, public URL lifetime, SVG subset and hosted checks."
+        ],
+        "operations": [
+          {
+            "path": "packages/adapters/storage-base/src/base.ts",
+            "operation": "Generate non-overwriting file and media keys",
+            "classification": "adapt",
+            "target": "apps/worker/src/media/uploads.ts preserves sanitized dated paths and numbered collisions with conditional R2 creates.",
+            "gaps": ["G04"],
+            "issues": [26]
+          }
         ]
       }
     },
