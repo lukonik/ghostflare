@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 17 of 26 issues verified · [#35–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 18 of 26 issues verified · [#36–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -568,13 +568,42 @@ Review found that public posts could preselect all computed tiers. Only tier-res
 
 The client had no named role selector and the CLI prompt lacked the project descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions, models and efforts for database_migrator, ui_migrator, test_writer, complex_migrator, reviewer and visual_reviewer. The GitHub CLI was signed out. The verified owner connector handled native blocker checks and publication. Main advanced from the expected parent and the fetched tree matched all 37 staged files. GitHub confirmed one evidence comment and completed closure.
 
+## Batch 18 · Controlled newsletter delivery
+
+**Verified [#35](https://github.com/lukonik/ghostflare/issues/35#issuecomment-7890517272) on [main at a2e7bcc](https://github.com/lukonik/ghostflare/commit/a2e7bcc29d9c759d19fa2c33433c53eeb0c9fa50).** This batch covers immediate publication to the site and a selected newsletter. Ghost used the pinned SQLite fixture and single-recipient Mailgun forms in test mode. The Worker used local D1, Miniflare Queues and a JSON receiver. Both sent only to a disposable loopback service. No reader received mail.
+
+| [Delivery comparison](../../packages/parity/test/newsletter-delivery.test.ts) | Expected and observed on both targets |
+| --- | --- |
+| Select and confirm | The Owner reviewed two subscribers on Dockside Dispatch. The receiver saw nothing before confirmation. The post became public while the receiver held a submission. |
+| Partial failure and retry | After one refusal, staff saw one of two processed. Anonymous requests to read status or retry returned 403. An Author could read status but retry returned 403. The Owner retried only the refused address. Staff saw two of two submitted. |
+| Prevent duplicates | A concurrent retry and a retry after completion returned 400. Withdrawal and republication preserved the edition. The receiver accepted each address once. |
+| Remove a subscriber | The signed one-click request returned 201 and preserved the other list. The free-only follow-up reached just the remaining eligible free reader. The new opt-out, original opt-out, other list and complimentary member were excluded. |
+| Gate the content | Both remaining subscribers received the opening. Only the Harbor Pass member received the protected paragraph in both HTML and plaintext. |
+
+### Implementation and review
+
+The [manifest](../manifest.json) traces the publish and retry controls, Admin requests, Ghost email service and job handoff. [Migration 0019](../../packages/database/migrations/0019_newsletter_delivery.sql) and the [outbox](../../packages/database/src/newsletters.ts) commit the edition and intended recipients with publication. The [Worker](../../apps/worker/src/posts/delivery.ts) queues the email ID and sweeps for missed work every minute. Each attempt checks current consent, suppression, address and access. A stable recipient key and a fresh claim token protect against overlapping consumers and late responses.
+
+The Worker-only comparison confirmed that a 429 retries with the same key. A lost response blocked manual retry and Queue replay. The editor warned about a possible duplicate. [Worker checks](../../apps/worker/test/delivery.test.ts) recovered a failed enqueue with overlapping consumers. [D1 checks](../../packages/database/test/newsletters.test.ts) covered rollback, a 1,995,090-byte document, 105 opt-outs, withdrawal, three throttled attempts and interruption after acceptance. Independent review verified the 24-hour recovery cutoff, preserved outcomes after deletion, legacy rows without an audience, the address restriction and safe replay.
+
+Four screenshot pairs at 1280 × 800 showed the selection, sending status, partial failure and completion. Visual review confirmed that the subject and actions fit. Ghost opens Post analytics after confirmation. The Worker defaults to site only and shows progress and retry in the editor. [G08](../gaps.md#g08) and [G15](../gaps.md#g15) record the differences, including the earlier audience snapshot, retained addresses, missing estimates and layout. Mobile and keyboard-only delivery checks, hosted infrastructure, real transport, scheduled or email-only sends and engagement metrics remain unverified. No exception was approved.
+
+### Checks
+
+- Ghost v6.85.0 checkout and smoke passed at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The reference stayed clean. Checks used Node 26.15.0, pnpm 11.25.0, Docker, Chrome and local Workers.
+- `pnpm parity newsletter-delivery --mode changed` failed at the intended follow-up recipient assertion on each target when the compared result included an unsubscribed reader. Restored Ghost passed the shared scenario in 23.47 s and skipped the Worker-only check. Both restored Worker scenarios passed in the full run and again in the focused rerun.
+- With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 60/61 in 447.98 s. The Image slash menu timed out. On the unchanged build the image comparison passed alone in 11.59 s. A combined rerun of `test/newsletter-delivery.test.ts`, `test/image.test.ts` and `test/authors.test.ts` passed 4/4 in 35.02 s. The author editor had timed out in an earlier run during a build and passed in the full run and focused rerun. All 61 Worker scenarios passed across runs. Storage is Ghost-only.
+- Frozen install, typecheck, lint, formatting, production build, 89 database tests, 18 Worker tests and Git diff checks passed. Vite retained its chunk-size warning. Manifest regeneration and verification and 17 inventory, manifest and graph tests passed. The 10,202 paths in 69 groups now have six pending decisions, no missing providers, no cycles and no complete groups.
+
+The client lacked a named role selector and the CLI prompt lacked the project descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The GitHub CLI was signed out. The verified owner connector checked native blockers and advanced main from the expected parent. The fetched tree matched all 42 staged files. GitHub confirmed one evidence comment and completed closure.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#35, deliver a newsletter through a controlled provider](https://github.com/lukonik/ghostflare/issues/35)** is the earliest eligible issue. Its sole prerequisite #34 is complete. Issues #36, #37, #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#36, participate in and moderate comments](https://github.com/lukonik/ghostflare/issues/36)** is the earliest eligible issue. Its sole prerequisite #31 is complete. Issues #37, #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #38 | #35, #37 |
+| #38 | #37 |
 | #41 and #42 | #40 |
 
 Append the next batch to this report and preserve the earlier evidence. No deployment or release was performed.
