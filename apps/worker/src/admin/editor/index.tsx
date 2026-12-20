@@ -34,10 +34,11 @@ import {
   canEditPost,
   editorialResources,
   loadPost,
+  usesManualUpdates,
   type EditorialType,
   type Post,
 } from "./content";
-import { publicationKey, PublishDialog, UnpublishDialog } from "./publish";
+import { publicationKey, PublishDialog, UnpublishDialog, type Publication } from "./publish";
 import { authorsRequired, usePostEditor } from "./use-draft";
 
 export { Posts } from "./posts";
@@ -201,10 +202,13 @@ function PostEditor({
   const unpublishButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const access = staffAccess(staff);
-  const editor = usePostEditor(type, initialPost, title, staff);
+  const editor = usePostEditor(type, initialPost, title, staff, unpublishOpen);
   const editorRef = useRef(editor);
   editorRef.current = editor;
   const published = editor.post?.status === "published";
+  const scheduled = editor.post?.status === "scheduled";
+  const manualUpdate = usesManualUpdates(editor.post);
+  const scheduledAt = scheduled ? editor.post?.published_at : undefined;
   const canEdit = canEditPost(staff, editor.post);
   const canPublish = canEdit && access.canPublish;
   const canCreditOthers = canEdit && !access.ownPostsOnly;
@@ -246,9 +250,19 @@ function PostEditor({
     if (ready && !failed && canEdit) void editor.flush().catch(() => {});
   }
 
-  async function publish() {
-    const { title, url } = await editor.transitionTo("published");
-    queryClient.setQueryData(publicationKey(type), { title, url });
+  async function publish(publishedAt?: string) {
+    const result = publishedAt
+      ? await editor.transitionTo("scheduled", publishedAt)
+      : await editor.transitionTo("published");
+    const { title, url, status, published_at, html, authors } = result;
+    queryClient.setQueryData<Publication>(publicationKey(type), {
+      title,
+      url,
+      status,
+      published_at,
+      html,
+      authors,
+    });
     location.hash = listPath;
   }
 
@@ -283,7 +297,7 @@ function PostEditor({
         }
       }
       if (!event.shiftKey && ready && !failed && canEdit && !publishOpen && !unpublishOpen) {
-        if (isPage && key === "p" && !published) {
+        if (isPage && key === "p" && !manualUpdate) {
           event.preventDefault();
           if (!event.repeat && !openingPreview && !editorRef.current.uploading) {
             if (preview === null) void openPreview();
@@ -301,7 +315,7 @@ function PostEditor({
         canPublish &&
         ready &&
         !failed &&
-        !published &&
+        !manualUpdate &&
         preview === null &&
         !openingPreview
       ) {
@@ -319,7 +333,7 @@ function PostEditor({
     canPublish,
     publishOpen,
     unpublishOpen,
-    published,
+    manualUpdate,
     preview,
     openingPreview,
     openPreview,
@@ -367,7 +381,7 @@ function PostEditor({
                   event.metaKey ||
                   event.shiftKey ||
                   event.altKey ||
-                  published ||
+                  manualUpdate ||
                   !ready ||
                   failed
                 )
@@ -384,20 +398,26 @@ function PostEditor({
               {isPage ? <ArrowLeft size={17} aria-hidden /> : <ChevronLeft size={17} aria-hidden />}
               {!isPage && listTitle}
             </a>
-            <span role="status" data-testid="editor-status" className="text-sm text-gray-500">
+            <span
+              role="status"
+              data-testid="editor-status"
+              className={`text-sm ${scheduled ? "text-[#00834b]" : "text-gray-500"}`}
+            >
               {editor.uploading
                 ? "Uploading image…"
                 : editor.saving
                   ? "Saving…"
-                  : published
-                    ? "Published"
-                    : editor.post
-                      ? isPage && !editor.dirty
-                        ? "Draft - Saved"
-                        : "Draft"
-                      : isPage
-                        ? null
-                        : "New post"}
+                  : scheduled
+                    ? "Scheduled"
+                    : published
+                      ? "Published"
+                      : editor.post
+                        ? isPage && !editor.dirty
+                          ? "Draft - Saved"
+                          : "Draft"
+                        : isPage
+                          ? null
+                          : "New post"}
             </span>
           </div>
           <div data-testid="editor-header-actions" className="flex items-center gap-2">
@@ -417,20 +437,22 @@ function PostEditor({
                   {words.toLocaleString()} {words === 1 ? "word" : "words"}
                 </span>
               )}
-              {published ? (
+              {manualUpdate ? (
                 <>
-                  <a
-                    href={editor.post?.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={
-                      isPage
-                        ? "rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100"
-                        : "hidden px-3 py-2 text-sm font-semibold sm:inline"
-                    }
-                  >
-                    View {type}
-                  </a>
+                  {published && (
+                    <a
+                      href={editor.post?.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={
+                        isPage
+                          ? "rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100"
+                          : "hidden px-3 py-2 text-sm font-semibold sm:inline"
+                      }
+                    >
+                      View {type}
+                    </a>
+                  )}
                   {canPublish && (
                     <Button
                       ref={unpublishButton}
@@ -439,7 +461,7 @@ function PostEditor({
                       onClick={() => requireAuthors() && setUnpublishOpen(true)}
                       className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
                     >
-                      Unpublish
+                      {scheduled ? "Unschedule" : "Unpublish"}
                     </Button>
                   )}
                 </>
@@ -463,11 +485,11 @@ function PostEditor({
                     failed ||
                     openingPreview ||
                     editor.uploading ||
-                    (published && (!editor.dirty || editor.saving))
+                    (manualUpdate && (!editor.dirty || editor.saving))
                   }
                   onClick={() => {
                     if (!requireAuthors()) return;
-                    if (published) save();
+                    if (manualUpdate) save();
                     else setPublishOpen(true);
                   }}
                   className={
@@ -476,7 +498,7 @@ function PostEditor({
                       : "rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
                   }
                 >
-                  {published ? "Update" : "Publish"}
+                  {manualUpdate ? "Update" : "Publish"}
                 </Button>
               )}
               {access.contributor && canEdit && (
@@ -564,7 +586,7 @@ function PostEditor({
               setTitle(event.target.value);
               editor.stageTitle(event.target.value);
             }}
-            onBlur={published ? undefined : save}
+            onBlur={manualUpdate ? undefined : save}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -599,7 +621,7 @@ function PostEditor({
         <DialogContent
           data-testid="post-preview-modal"
           finalFocus={() => previewButton.current}
-          className={`m-auto h-[calc(100%-2rem)] max-h-none w-[calc(100%-2rem)] max-w-[1120px] overflow-hidden rounded-xl bg-[#f5f5f5] p-0 shadow-2xl ${isPage ? "fixed inset-0 z-40" : ""}`}
+          className={`m-auto h-[calc(100%-2rem)] max-h-none w-[calc(100%-2rem)] max-w-[1120px] overflow-hidden rounded-xl bg-[#f5f5f5] p-0 shadow-2xl ${isPage || publishOpen ? "fixed inset-0 z-40" : ""}`}
         >
           <div className="flex h-full flex-col">
             <div className="flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-4">
@@ -622,7 +644,7 @@ function PostEditor({
                 >
                   <X aria-hidden size={20} />
                 </DialogClose>
-                {isPage && canPublish && (
+                {(isPage || publishOpen) && canPublish && !manualUpdate && (
                   <Button
                     type="button"
                     className="rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
@@ -632,7 +654,7 @@ function PostEditor({
                       setPublishOpen(true);
                     }}
                   >
-                    Publish
+                    {publishOpen ? "Back to publishing" : "Publish"}
                   </Button>
                 )}
               </div>
@@ -680,6 +702,7 @@ function PostEditor({
             tagsDisabled={editor.uploading}
             authors={editor.authors}
             onAuthors={canCreditOthers ? editor.editAuthors : undefined}
+            scheduledAt={scheduledAt}
             disabled={editor.uploading || editor.saving}
             canManageAccess={access.canManagePostAccess && canEdit}
             showTitle={editor.showTitle}
@@ -688,10 +711,12 @@ function PostEditor({
         )}
       <PublishDialog
         type={type}
-        open={canPublish && publishOpen}
+        open={canPublish && publishOpen && preview === null}
         onClose={() => setPublishOpen(false)}
         onPublish={publish}
-        finalFocus={() => publishButton.current ?? saveButton.current}
+        onPreview={() => void openPreview()}
+        openingPreview={openingPreview}
+        finalFocus={() => (preview === null ? (publishButton.current ?? saveButton.current) : null)}
         title={title.trim()}
       />
       <UnpublishDialog
@@ -700,6 +725,7 @@ function PostEditor({
         onClose={() => setUnpublishOpen(false)}
         onUnpublish={unpublish}
         finalFocus={() => unpublishButton.current ?? publishButton.current}
+        post={editor.post}
       />
     </main>
   );

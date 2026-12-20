@@ -83,7 +83,11 @@ The [cache comparison](../packages/parity/test/cache.test.ts) uses two local Wor
 
 ### G07
 
-**Scheduling** · #23. Replay missed, early, late and overlapping Cron ticks against the baseline's tolerance with a controlled clock. Recheck status and time after cancellation or rescheduling. Count publications and newsletter emails.
+**Scheduling** · #23. The [controlled comparisons](../packages/parity/README.md#compare-scheduled-publication) and [D1 tests](../packages/database/test/scheduling.test.ts) cover web-only posts and pages. Seven minutes early, the original callbacks and the Worker tick published nothing. At the deadline two concurrent deliveries published one post and one page. A canceled draft, a deleted post and the original time of a moved post all stayed private. After a missed delivery, a tick nine minutes late published the moved post with its chosen date. Replays left the revisions unchanged. Both mailboxes recorded zero additional messages.
+
+**Open timing and coverage differences** · #30, #34–35, #43. Ghost's `ghost/core/server/adapters/scheduling/scheduling-default.ts` uses per-item timers. Its signed callback in `services/posts/post-scheduling.js` accepts a five-minute tolerance measured in whole minutes and requires force for older jobs. Its default adapter sets force on late delivery. The [Worker handler](../apps/worker/src/worker.ts) uses the event timestamp and an inclusive deadline on every minute tick. It does not run a signed callback endpoint. It never publishes early, and a time between ticks waits for the next tick. The local comparison advanced Ghost's clock without firing its timer at one minute early. Hosted timing, extended outages, large backlogs and other consumers of the scheduler remain unchecked. Newsletter scheduling still needs recipient, retry and duplicate checks under G08.
+
+The Worker uses the current UTC publication setting. Its native date field follows the browser's locale. Ghost displays an ISO date. The Worker confirms publication with Admin before changing the open editor's status. It checks for up to 90 seconds after the deadline and retains pending edits. Reopen after a longer delay. Ghost derives the display from the clock. Other publication timezones, mobile Admin, the editor shell and the confirmation card's social sharing actions remain under #30. The card and Copy link share the preview address in both implementations. No exception was approved.
 
 ### G08
 

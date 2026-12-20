@@ -49,9 +49,14 @@ export async function migrateLegacyPosts(db: TestDatabase) {
     .run();
 }
 
-export async function migratePosts(db: TestDatabase) {
+export async function migrateThroughAuthors(db: TestDatabase) {
   await migrateLegacyPosts(db);
   await migrate(db, "0008_pages.sql");
   await migrate(db, "0009_tags.sql");
   await migrate(db, "0010_authors.sql");
+}
+
+export async function migratePosts(db: TestDatabase) {
+  await migrateThroughAuthors(db);
+  await migrate(db, "0011_scheduling.sql");
 }

@@ -23,6 +23,7 @@ async function localPort() {
 export async function workerPublication(
   settings: Record<string, string> = {},
   secondReader = false,
+  controlClock = false,
 ) {
   const port = await localPort();
   const origin = "http://127.0.0.1:" + port;
@@ -38,6 +39,7 @@ export async function workerPublication(
   };
   const worker = new Miniflare({
     host: "127.0.0.1",
+    unsafeTriggerHandlers: controlClock,
     port,
     workers: (secondReader ? [config.name, "reader"] : [config.name]).map((name) => ({
       config: {
@@ -76,7 +78,19 @@ export async function workerPublication(
       await db.batch(unstable_splitSqlQuery(sql).map((statement) => db.prepare(statement)));
     }
     const reader = secondReader ? await worker.getWorker("reader") : undefined;
-    return { origin, reader, stop: () => worker.dispose() };
+    async function tick(time: number, _slot: number, copies: number) {
+      const [cron] = config.triggers.crons;
+      if (cron !== "* * * * *") throw new Error("Expected a one-minute Cron Trigger");
+      const params = new URLSearchParams({ cron, time: String(time) });
+      await Promise.all(
+        Array.from({ length: copies }, async () => {
+          const response = await fetch(origin + "/cdn-cgi/local/scheduled?" + params);
+          if (!response.ok || (await response.text()) !== "ok")
+            throw new Error("Worker Cron failed");
+        }),
+      );
+    }
+    return { origin, reader, tick, stop: () => worker.dispose() };
   } catch (error) {
     await worker.dispose();
     throw error;

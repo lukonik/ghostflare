@@ -19,6 +19,7 @@ import {
 import { pageFromHtml, renderLexical } from "./lexical";
 import { adminTags, assignments, postTagFilter, postTags, segment } from "./tags";
 
+const postStatus = z.enum(["draft", "scheduled", "published"]);
 const records = z
   .array(
     z.object({
@@ -26,7 +27,7 @@ const records = z
       slug: z.string().max(191).optional(),
       tags: assignments,
       authors: authorAssignments,
-      status: z.enum(["draft", "published"]).optional(),
+      status: postStatus.optional(),
       visibility: z.enum(["public", "members"]).optional(),
       show_title_and_feature_image: z.boolean().optional(),
       newsletter: z.null().optional(),
@@ -37,7 +38,7 @@ const records = z
       html: z.string().nullish(),
       mobiledoc: z.string().nullish(),
       updated_at: z.string().optional(),
-      published_at: z.iso.datetime({ offset: true }).nullish(),
+      published_at: z.string().nullish(),
     }),
   )
   .length(1);
@@ -89,6 +90,38 @@ function serialize(
 
 type PostInput = z.infer<typeof records>[number];
 
+// Ghost stores second precision. A future timestamp alone does not schedule
+// a post and the status can stay scheduled during an ordinary text update.
+function publicationDate(input: PostInput, existing: Post | null, type: Post["type"]) {
+  const invalid = (context: string) =>
+    failure(
+      422,
+      "ValidationError",
+      "Validation error, cannot " + (existing ? "edit " : "save ") + type + ".",
+      { context },
+    );
+  let date = input.published_at;
+  if (date != null) {
+    if (
+      !z.iso.datetime({ offset: true }).safeParse(date).success ||
+      !Number.isFinite(Date.parse(date))
+    )
+      return invalid("Validation failed for published_at.");
+    date = new Date(date).toISOString().replace(/\.\d{3}Z$/, ".000Z");
+  }
+  if ((input.status ?? existing?.status) === "scheduled") {
+    if (existing?.status === "published")
+      return invalid("Your post is already published, please reload your page.");
+    const due = date === undefined ? existing?.publishedAt : date;
+    if (!due) return invalid("Value in published_at cannot be blank.");
+    // v6.85.0 sets cannotScheduleAPostBeforeInMinutes to -2, allowing
+    // slight clock skew. Only a changed date is subject to that cutoff.
+    if (due !== existing?.publishedAt && Date.parse(due) < Date.now() - 120_000)
+      return invalid("Date must be at least -2 minutes in the future.");
+  }
+  return date;
+}
+
 // Ghost checks the saved authors relation before Post.permissible. An
 // attacker cannot become the author by submitting their own ID on an edit.
 function postPermission(
@@ -115,7 +148,8 @@ function postPermission(
   }
 
   if (staff.role === "Contributor") {
-    if ((post && post.status !== "draft") || input?.status === "published") return refuse();
+    if ((post && post.status !== "draft") || (input?.status && input.status !== "draft"))
+      return refuse();
   } else if (input?.visibility !== undefined) {
     // v6.85.0's Author visibility check dereferences the missing model on
     // create. Match its public error without throwing or inserting a post.
@@ -188,6 +222,9 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     const limit =
       searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
     const filter = searchParams.get("filter");
+    const status = filter?.startsWith("status:")
+      ? postStatus.safeParse(filter.slice(7))
+      : undefined;
     const tags = postTagFilter(filter);
     const authors = postAuthorFilter(filter);
     const slug = filter?.match(/^slug:([\p{L}\p{N}_-]+)$/u)?.[1];
@@ -198,18 +235,13 @@ export async function adminPosts(request: Request, env: StaffEnv) {
       page < 1 ||
       limit < 1 ||
       limit > 100 ||
-      (filter &&
-        !authors &&
-        !slug &&
-        !tags &&
-        filter !== "status:draft" &&
-        filter !== "status:published")
+      (filter && !authors && !slug && !tags && !status?.success)
     )
       return failure(400, "BadRequestError", "Invalid post query.");
     const { rows, total } = await repo.listAdmin(
       page,
       limit,
-      filter === "status:draft" ? "draft" : filter === "status:published" ? "published" : undefined,
+      status?.data,
       authors?.authorId,
       formats,
       slug,
@@ -233,6 +265,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     return failure(422, "ValidationError", "Only web publication is supported.");
   }
   if (existing && input.updated_at !== existing.updatedAt) return collision();
+  const publishedAt = publicationDate(input, existing, type);
+  if (publishedAt instanceof Response) return publishedAt;
   if (type === "page") {
     if (input.mobiledoc || (input.html && !input.lexical && !searchParams.has("source")))
       return failure(
@@ -287,6 +321,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   }
   const fields = {
     title,
+    status: input.status,
+    publishedAt,
     authorIds,
     // Post.permissible excludes this relation from Contributor writes.
     tags: staff.role === "Contributor" ? undefined : input.tags,
@@ -300,18 +336,12 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     const saved = existing
       ? await repo.edit(id, existing.updatedAt, {
           ...fields,
-          status: input.status,
           publisherId: staff.id,
         })
       : await repo.create(
           {
             ...fields,
             authorId: authorIds?.[0] ?? staff.id,
-            // Ghost orders explicit publications by their supplied timestamp,
-            // even for a future date. Scheduling has its own status.
-            publishedAt: input.published_at
-              ? new Date(input.published_at).toISOString()
-              : undefined,
             id: crypto.randomUUID().replaceAll("-", "").slice(0, 24),
           },
           input.status === "published" ? staff.id : undefined,

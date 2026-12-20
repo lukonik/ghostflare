@@ -28,9 +28,11 @@ export interface Canvas {
 export interface Post extends Canvas {
   id: string;
   uuid: string;
+  slug?: string;
+  html?: string;
   updated_at: string;
   published_at?: string | null;
-  status: "draft" | "published";
+  status: "draft" | "scheduled" | "published";
   url: string;
   primary_author?: PostAuthor;
 }
@@ -56,6 +58,7 @@ export async function writePost(
   canvas: Partial<Canvas>,
   previous?: Post,
   status = previous?.status ?? "draft",
+  publishedAt?: string | null,
 ): Promise<Post> {
   const { plural } = editorialResources[type];
   const body = {
@@ -68,6 +71,7 @@ export async function writePost(
         show_title_and_feature_image:
           type === "page" ? canvas.show_title_and_feature_image : undefined,
         status,
+        published_at: publishedAt,
         updated_at: previous?.updated_at,
         authors: canvas.authors?.map(({ id }) => ({ id })),
       },
@@ -83,6 +87,10 @@ export async function writePost(
   const post = data[plural]?.[0];
   if (!post || post.status !== status) throw new Error(`The ${type} could not be saved.`);
   return post;
+}
+
+export function usesManualUpdates(post?: Post) {
+  return post?.status === "published" || post?.status === "scheduled";
 }
 
 export function canEditPost(staff: StaffUser, post?: Post) {

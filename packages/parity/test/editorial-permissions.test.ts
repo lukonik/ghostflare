@@ -255,7 +255,13 @@ test("The same staff session gains and loses editorial privileges as the owner c
     await denied(await add({}), "add", "posts");
     await denied(await add(another), "add", "posts");
     await denied(await add({ ...own, status: "published" }), "add", "posts");
+    const schedule = {
+      status: "scheduled",
+      published_at: new Date(Date.now() + 3_600_000).toISOString(),
+    };
+    await denied(await add({ ...own, ...schedule }), "add", "posts");
     const draft = await saved(await add({ ...own, tags: [{ id: topic.id }] }), 201);
+    await denied(await edit(draft, schedule), "edit", "posts");
     expect(draft).toMatchObject({ tags: [], primary_tag: null });
     const filtered = await checked(
       await writer.get(posts + "?filter=authors.id:" + person.id),
@@ -288,6 +294,14 @@ test("The same staff session gains and loses editorial privileges as the owner c
 
     await change("Author");
     await checkPageAccess("Author");
+    const scheduled = await saved(await add({ ...own, ...schedule }), 201);
+    expect(scheduled.status).toBe("scheduled");
+    await change("Contributor");
+    await denied(await edit(scheduled, { status: "draft" }), "edit", "posts");
+    await denied(await writer.delete(path(scheduled)), "destroy", "posts");
+    expect((await read(scheduled)).updated_at).toBe(scheduled.updated_at);
+    await change("Author");
+    expect((await writer.delete(path(scheduled))).status()).toBe(204);
     const crew = (await checked(await createTag("Crew"), 201)).tags[0];
     await denied(await renameTag(), "edit", "tags");
     await denied(await writer.delete(topicPath), "destroy", "tags");
@@ -328,11 +342,15 @@ test("The same staff session gains and loses editorial privileges as the owner c
     expect(revised).toMatchObject({ title: "Revised", primary_author: { id: owner.id } });
     await denied(await activate(), "activate", "themes");
     await change("Editor");
+    const planned = await saved(await edit(revised, schedule));
+    expect(planned.status).toBe("scheduled");
+    const canceled = await saved(await edit(planned, { status: "draft", published_at: null }));
+    expect(canceled).toMatchObject({ status: "draft", published_at: null });
     expect((await writer.delete(topicPath)).status()).toBe(204);
     expect((await manager.get(topicPath)).status()).toBe(404);
     const addedPage = await checked(await writer.post(pages, createPage("Editorial page")), 201);
     expect(addedPage.pages[0].status).toBe("draft");
-    const reassigned = await saved(await edit(revised, { ...own, visibility: "members" }));
+    const reassigned = await saved(await edit(canceled, { ...own, visibility: "members" }));
     expect(reassigned).toMatchObject({ visibility: "members", primary_author: { id: person.id } });
     await denied(
       await writer.post(invites, invite("Administrator", "deck@example.test")),

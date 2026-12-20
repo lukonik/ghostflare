@@ -571,14 +571,18 @@
           {
             "path": "clients/admin/src/editor/session/publish-dispatch.ts",
             "operation": "createPublishDispatcher",
-            "classification": "reuse",
-            "target": "Editor command dispatch for publish, schedule and revert. Check the resulting Admin requests."
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/use-draft.ts waits for the latest draft and dispatches publish, schedule and revert with the acknowledged revision through content.ts.",
+            "gaps": ["G07"],
+            "issues": [23]
           },
           {
             "path": "clients/admin/src/editor/publish/use-publish-flow.ts",
             "operation": "Publish confirmation",
-            "classification": "adapt",
-            "target": "React confirmation flow. Flush dirty drafts first and check web-only publication sends no newsletter."
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/publish.tsx confirms web publication or scheduling and handles expired times and failed writes.",
+            "gaps": ["G07"],
+            "issues": [23]
           },
           {
             "path": "clients/admin/src/settings/general/invite-user-modal.tsx",
@@ -731,6 +735,46 @@
             "target": "apps/worker/src/admin/staff.tsx and staff-profile-fields.tsx preserve edits during failed refreshes, upload images and reopen the saved profile by slug.",
             "gaps": ["G02", "G05"],
             "issues": [22]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/components/publish-at-options.tsx",
+            "operation": "Select a publication date and time",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/schedule-fields.tsx and schedule.ts accept a UTC day and time and check the minimum lead before confirmation.",
+            "gaps": ["G07"],
+            "issues": [23]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/update-flow-modal.tsx",
+            "operation": "Unschedule an item",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/publish.tsx returns the item to draft with an explicit null publication time.",
+            "gaps": ["G07"],
+            "issues": [23]
+          },
+          {
+            "path": "clients/admin/src/editor/post-status.ts",
+            "operation": "Update an open editor at the deadline",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/use-draft.ts confirms a status change against the saved document and preserves pending edits. Reopen after delays longer than the polling window.",
+            "gaps": ["G07"],
+            "issues": [23]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/publish-date-section.tsx",
+            "operation": "Direct scheduled edits to the publication flow",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/post-settings.tsx shows the disabled publication date and time.",
+            "gaps": ["G07"],
+            "issues": [23]
+          },
+          {
+            "path": "clients/admin/src/posts/list/components/post-celebration-modal.tsx",
+            "operation": "Show the scheduled confirmation",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/posts.tsx and publish.tsx use the saved preview URL for the card and Copy link. Social actions remain under #30.",
+            "gaps": ["G07"],
+            "issues": [23]
           }
         ],
         "status": "in-progress",
@@ -744,7 +788,8 @@
           "#19 · migration/sessions/phase-7.md · packages/parity/test/settings.test.ts saved the title, description and both menus, reordered links by keyboard and checked reopened controls and Source at two widths. Reversing the returned secondary order failed on both targets.",
           "#20 · migration/sessions/phase-7.md · packages/parity/test/pages.test.ts edited image alt text after reopening, previewed, published, withdrew and reopened the same page. pages-source.test.ts changed the title switch in Chrome. Both targets caught a simulated RSS leak.",
           "#21 · migration/sessions/phase-7.md · packages/parity/test/tags.test.ts and tags-management.test.ts checked creation, draft reopening, publication, keyboard removal, filtered posts, rename and deletion in both Admin interfaces. Both caught a simulated internal archive link.",
-          "#22 · migration/sessions/phase-7.md · packages/parity/test/authors.test.ts and authors-profile.test.ts compared a role-limited picker, ordered saves, removal, portraits, social links and profile navigation on both targets."
+          "#22 · migration/sessions/phase-7.md · packages/parity/test/authors.test.ts and authors-profile.test.ts compared a role-limited picker, ordered saves, removal, portraits, social links and profile navigation on both targets.",
+          "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-admin.test.ts and scheduling-api.test.ts checked scheduling, updates, the preview link, cancellation, a second date and the deadline with a pending title on Ghost and the Worker."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -756,7 +801,8 @@
           "#19 · Six paired captures and independent review. Fixed scheme-like relative paths, the free signup fragment, an empty shortcut save and the session refresh that could discard pending edits. Worker regression covers the refused save after logout. The broader settings shell remains under #30.",
           "#20 · Seven paired screenshots and independent code review. Corrected mobile navigation, byline and time, editor action placement, word count and confirmation position. List filters, feature-image controls and sharing still differ under #30. The Pages list skips full Lexical bodies.",
           "#21 · Independent code review and 11 paired screenshots. Corrected saved panel state, stale counts, list tabs, filter label and deletion warning. Ghost needed a reload after an external assignment. The Worker refreshes on entry. Broader Admin controls remain under #30.",
-          "#22 · Independent code review and seven paired views. Fixed lost profile edits on refresh, tab indication and cover label. Portrait placement, surrounding controls and validation hints remain under #30."
+          "#22 · Independent code review and seven paired views. Fixed lost profile edits on refresh, tab indication and cover label. Portrait placement, surrounding controls and validation hints remain under #30.",
+          "#23 · Independent review of code and six desktop pairs led to a full-page picker, centered confirmation, corrected Copy link and a deadline check. Both targets caught a stale time on reopen. Calendar, sharing and editor shell differences remain under #30."
         ]
       }
     },
@@ -1178,12 +1224,18 @@
             "path": "framework/support/src/async/fire-and-forget.ts",
             "operation": "Unawaited work",
             "classification": "replace",
-            "target": "Persist schedule changes and enqueue durable jobs. Test cancellation before the next Cron tick."
+            "target": "Await the Admin save and the scheduled D1 transition in apps/worker/src/worker.ts. Other asynchronous jobs and dispatch remain open under G08.",
+            "gaps": ["G07", "G08"],
+            "issues": [23]
           }
         ],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-api.test.ts replayed old jobs after cancellation and rescheduling. packages/database/test/scheduling.test.ts verified rollback and successful retry."
+        ],
+        "review": [
+          "#23 · Independent review found no duplicate web publication. Other uses of fireAndForget remain unchecked."
+        ]
       }
     },
     {
@@ -1427,7 +1479,9 @@
             "path": "ghost/core/server/adapters/scheduling/scheduling-default.ts",
             "operation": "Scheduled callbacks",
             "classification": "replace",
-            "target": "Cron Triggers with conditional D1 transitions. Check early, late, overlapping and cancelled publications."
+            "target": "apps/worker/wrangler.jsonc invokes the scheduled handler in src/worker.ts every minute. Conditional D1 writes replace the timer, retry and callback URL.",
+            "gaps": ["G07"],
+            "issues": [23]
           },
           {
             "path": "ghost/core/server/services/jobs-service/index.ts",
@@ -1744,6 +1798,38 @@
             "target": "apps/worker/src/posts/rss.ts serves the author archive feed and emits the first writer as creator.",
             "gaps": ["G05", "G06"],
             "issues": [22]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Schedule posts and pages and restrict changes by role",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts checks Post.onSaving dates and Post.permissible. packages/database/src/index.ts preserves scheduled order, the prior publisher and the publication time.",
+            "gaps": ["G02", "G07"],
+            "issues": [23]
+          },
+          {
+            "path": "ghost/core/server/services/post-scheduling/post-scheduling.ts",
+            "operation": "Persist a web schedule and supersede pending work",
+            "classification": "replace",
+            "target": "packages/database/migrations/0011_scheduling.sql and src/index.ts keep the latest status and normalized deadline in the indexed post row. Replacing or canceling it needs no callback cancellation.",
+            "gaps": ["G07"],
+            "issues": [23]
+          },
+          {
+            "path": "ghost/core/server/services/posts/post-scheduling.js",
+            "operation": "Recheck a deadline and publish at most once",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts publishDue updates due scheduled posts and pages in one write, preserving the chosen instant and advancing the editor version. Overdue work runs on the next tick.",
+            "gaps": ["G01", "G07"],
+            "issues": [23]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/schedules.js",
+            "operation": "Deliver an internal publication and invalidate readers",
+            "classification": "replace",
+            "target": "apps/worker/src/worker.ts awaits the D1 transition. It selects the Owner and rotates the public revision atomically. No public trigger route is needed.",
+            "gaps": ["G06", "G07"],
+            "issues": [23]
           }
         ],
         "status": "in-progress",
@@ -1759,7 +1845,8 @@
           "#19 · migration/sessions/phase-7.md · packages/parity/test/settings-api.test.ts compared six roles, same-email member and anonymous denials, mixed validation errors, public and Admin reads and cleared menus. Both targets caught a simulated successful Editor write. packages/database/test/publication.test.ts checked migration 0007 and the D1 write guard.",
           "#20 · migration/sessions/phase-7.md · packages/parity/test/pages*.test.ts and editorial-permissions.test.ts checked separate APIs, slug collisions, stale saves, assigned drafts, title visibility, Liquid template choice, warm access changes, withdrawal and a control post in RSS. packages/database/test/pages.test.ts covers upgrades, filtering, rollback and type isolation.",
           "#21 · migration/sessions/phase-7.md · packages/parity/test/tags-api.test.ts, restricted.test.ts and editorial-permissions.test.ts compared roles, ordered writes, keyed queries, RSS, access and warm reads across mutations. Both targets caught an incorrect primary tag. packages/database/test/tags.test.ts checked large documents, concurrency and rollback.",
-          "#22 · migration/sessions/phase-7.md · packages/parity/test/authors-api.test.ts, authors.test.ts and restricted.test.ts compared permissions, bylines, public profiles, archive membership, feed creators, unchanged client reads and warm caches. Both targets caught a swapped author and wrong primary writer. packages/database/test/authors.test.ts and author-migration.test.ts covered concurrency, large documents and rollback."
+          "#22 · migration/sessions/phase-7.md · packages/parity/test/authors-api.test.ts, authors.test.ts and restricted.test.ts compared permissions, bylines, public profiles, archive membership, feed creators, unchanged client reads and warm caches. Both targets caught a swapped author and wrong primary writer. packages/database/test/authors.test.ts and author-migration.test.ts covered concurrency, large documents and rollback.",
+          "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-api.test.ts and editorial-permissions.test.ts compared privacy, errors, permissions, both public surfaces and overlapping, canceled, rescheduled, deleted and late jobs. Both targets caught a shifted public date. packages/database/test/scheduling.test.ts checked upgrade, rollback and replay."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -1773,7 +1860,8 @@
           "#19 · Independent review verified the fixes including whitespace metadata. A second local Worker rendered the previous reviewed R2 layout with current menus and rejected a modified layout. G05 covers unverified settings and theme behavior.",
           "#20 · Independent review found silent HTML loss, incomplete slug filtering and missing cross-Worker evidence. Checked conversion and rejection, filtered totals and a second reader after restriction and withdrawal. Two previous reviewed Source uploads rendered in memory. G03, G05 and G06 remain open.",
           "#21 · Independent review covered roles, ordering and caches. Fixed null slugs, missing deletes, slug lists and RSS links. Three prior Source uploads served the archive without an R2 rewrite. Modified templates returned 503. G05 and G06 remain open.",
-          "#22 · Independent code and visual reviews. Fixed URL handling, profile invalidation, counts, legacy slugs, archive metadata, mobile sharing and publication dates. Four earlier Source sets served archives without R2 writes. G02, G05 and G06 remain open."
+          "#22 · Independent code and visual reviews. Fixed URL handling, profile invalidation, counts, legacy slugs, archive metadata, mobile sharing and publication dates. Four earlier Source sets served archives without R2 writes. G02, G05 and G06 remain open.",
+          "#23 · Independent review corrected publisher attribution and confirmed version and cache guards. The withdrawal regression also caught a changed title-only save. Web-only publication passed locally. G07 tracks timing and hosted limits."
         ]
       }
     },
@@ -2459,9 +2547,23 @@
         "target": "Persisted schedules and Cron Triggers. Check cancel, reschedule, key rotation and duplicate ticks.",
         "gaps": ["G07"],
         "issues": [23],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-api.test.ts used the real Ghost callbacks and local workerd events. Concurrent and repeated deliveries published each due item once. A missed time was recovered nine minutes late."
+        ],
+        "review": [
+          "#23 · Independent code review covered cancellation, stale deliveries and replay. Hosted Cron, non-editorial consumers and their key rotation paths remain unverified."
+        ],
+        "operations": [
+          {
+            "path": "packages/adapters/scheduling-base/src/base.ts",
+            "operation": "Run, cancel and rebuild the editorial schedule",
+            "classification": "replace",
+            "target": "apps/worker/src/worker.ts reads due work from D1 each minute. No signing key or in-process queue survives between runs. Other scheduler consumers still require review.",
+            "gaps": ["G07"],
+            "issues": [23]
+          }
+        ]
       }
     },
     {

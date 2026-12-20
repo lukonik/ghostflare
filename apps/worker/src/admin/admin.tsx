@@ -347,6 +347,7 @@ export function Admin() {
           staff={staff}
           type={type}
           tag={postsTag}
+          siteTitle={data?.site?.title ?? ""}
           navigationToggle={navigationToggle}
         />
       )}

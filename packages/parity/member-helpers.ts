@@ -146,9 +146,11 @@ export async function openPage(browser: Browser, origin: string) {
 interface MailOptions {
   port?: number;
   secondReader?: boolean;
+  controlClock?: boolean;
 }
 
 interface MailPublication {
+  tick?: (time: number, slot: number, copies: number) => Promise<void> | number[];
   read: (path: string) => Promise<{
     status: number;
     headers: { get: (key: string) => string | null };
@@ -173,6 +175,7 @@ export async function withMailPublication(
   let mail: Awaited<ReturnType<typeof startMailCapture>> | undefined;
   let mailUrl: string;
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
+  let tick: MailPublication["tick"];
   let browser: Browser | undefined;
   try {
     if (worker) {
@@ -182,12 +185,15 @@ export async function withMailPublication(
       const publication = await workerPublication(
         { STAFF_MAIL_URL: mailUrl },
         options.secondReader,
+        options.controlClock,
       );
+      if (options.controlClock) tick = publication.tick;
       reader = publication.reader;
       if (options.secondReader) assert(reader, "A second reader Worker must be running");
       target = publication;
     } else {
-      const ghost = staffGhostPublication(options.port);
+      const ghost = staffGhostPublication(options.port, options.controlClock);
+      if (options.controlClock) tick = ghost.tick;
       target = ghost;
       mailUrl = ghost.mailUrl;
       ghost.start();
@@ -200,7 +206,7 @@ export async function withMailPublication(
       reader
         ? reader.fetch(origin + path, { redirect: "manual" })
         : fetch(origin + path, { redirect: "manual" });
-    await run({ origin, read, page, openViewer: () => openPage(active, origin), mailUrl });
+    await run({ origin, read, page, openViewer: () => openPage(active, origin), mailUrl, tick });
   } finally {
     try {
       await browser?.close();

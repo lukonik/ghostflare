@@ -6,7 +6,8 @@ import { getAdmin } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
 import { readTag, tagsKey } from "../tags/api";
 import { editorUrl, editorialResources, type EditorialType, type Post } from "./content";
-import { PublishedDialog, publicationKey } from "./publish";
+import { PublishedDialog, publicationKey, type Publication } from "./publish";
+import { formatSchedule } from "./schedule";
 
 type EditorialList = Partial<Record<"posts" | "pages", Post[]>> & {
   meta?: { pagination: { next: number | null } };
@@ -20,7 +21,7 @@ function PageByline({ post }: { post: Post }) {
     ?.map((author) => author.name)
     .filter(Boolean)
     .join(", ");
-  const timestamp = post.status === "published" ? post.published_at : post.updated_at;
+  const timestamp = post.status === "draft" ? post.updated_at : post.published_at;
   const date = timestamp ? Date.parse(timestamp) : NaN;
   const minutes = Math.round((date - Date.now()) / 60000);
   const when = Number.isNaN(date)
@@ -47,11 +48,13 @@ export function Posts({
   type,
   navigationToggle,
   tag,
+  siteTitle,
 }: {
   staff: StaffUser;
   type: EditorialType;
   navigationToggle?: ReactNode;
   tag?: string | null;
+  siteTitle: string;
 }) {
   const { plural, title } = editorialResources[type];
   const isPage = type === "page";
@@ -59,7 +62,7 @@ export function Posts({
   const heading = useRef<HTMLHeadingElement>(null);
   const publishedKey = publicationKey(type);
   const [publication, setPublication] = useState(() =>
-    queryClient.getQueryData<Pick<Post, "title" | "url">>(publishedKey),
+    queryClient.getQueryData<Publication>(publishedKey),
   );
   const [page, setPage] = useState(1);
   const access = staffAccess(staff);
@@ -74,7 +77,7 @@ export function Posts({
   if (isPage) filters.set("formats", "mobiledoc");
   if (access.ownPostsOnly) filters.set("filter", "authors.id:" + staff.id);
   else if (tag) filters.set("filter", "tag:" + tag);
-  const { data, isPending, error, refetch } = useQuery({
+  const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ["admin", plural, staff.id, filters.toString()],
     queryFn: () => getAdmin<EditorialList>(plural + "/?" + filters),
   });
@@ -140,7 +143,7 @@ export function Posts({
         </div>
       )}
       <div data-testid={isPage ? "posts-list" : "post-list"} className="border-t border-black/10">
-        {isPending && (
+        {(isPending || (isFetching && !entries?.length)) && (
           <p role="status" className="py-6 text-sm text-gray-500">
             Loading {plural}…
           </p>
@@ -153,7 +156,8 @@ export function Posts({
             </Button>
           </p>
         )}
-        {entries?.length === 0 &&
+        {!isFetching &&
+          entries?.length === 0 &&
           (isPage && page === 1 ? (
             <div className="grid justify-items-center gap-4 py-20">
               <h2 className="text-xl font-semibold">Tell the world about yourself.</h2>
@@ -166,7 +170,7 @@ export function Posts({
           ))}
         <ul className="divide-y divide-black/10">
           {entries?.map((post) => (
-            <li key={post.id} data-testid={isPage ? "posts-list-item" : undefined}>
+            <li key={post.id} data-testid="posts-list-item">
               <a
                 href={
                   access.contributor && post.status === "published"
@@ -203,8 +207,17 @@ export function Posts({
                         : "text-sm text-gray-500"
                     }
                   >
-                    {post.status === "published" ? "Published" : "Draft"}
+                    {post.status === "published"
+                      ? "Published"
+                      : post.status === "scheduled"
+                        ? "Scheduled"
+                        : "Draft"}
                   </span>
+                  {post.status === "scheduled" && post.published_at && (
+                    <time dateTime={post.published_at} className="ml-2 text-xs text-gray-500">
+                      {formatSchedule(post.published_at)}
+                    </time>
+                  )}
                 </span>
                 {isPage ? (
                   <Pen className="mr-2 shrink-0 text-gray-400" size={15} aria-hidden />
@@ -231,6 +244,7 @@ export function Posts({
       )}
       <PublishedDialog
         type={type}
+        siteTitle={siteTitle}
         post={publication}
         onClose={() => setPublication(undefined)}
         finalFocus={() => heading.current}

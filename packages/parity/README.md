@@ -164,6 +164,29 @@ Each changed run must fail twice. One check substitutes the second author for th
 - [API and cache](test/authors-api.test.ts) checks role changes, ordered assignment, stale edits, draft and page visibility, profile privacy, primary author filters, RSS and the unchanged Ghost client. Warm a second Worker before changing the profile, assignment and publication state. Explicitly published articles with past and future dates must appear in publication order.
 - [Restricted reads](test/restricted.test.ts) reads a protected author archive as a member and a guest in both orders. Check the response after withdrawal as well.
 
+## Compare scheduled publication
+
+Use Chrome, Docker and the pinned reference image. Leave both target variables unset and ports 2372–2373, 2392–2393 and 2396 free. Run these PowerShell commands from the workspace root. Only the two changed runs should fail. One comparison substitutes the original schedule for the second one on reopen. The other moves a copy of the observed Content API date one minute forward.
+
+```powershell
+pnpm parity scheduling editorial-permissions
+pnpm parity scheduling --mode changed
+pnpm parity scheduling
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity scheduling --mode changed
+  pnpm parity scheduling editorial-permissions withdrawal
+} finally { Remove-Item Env:PARITY_WORKER }
+pnpm --filter @ghostflare/database test
+```
+
+- [Editor](test/scheduling-admin.test.ts) follows `e2e/tests/admin/posts/publishing.test.ts` and `scheduled-post-editing.test.ts`. Choose tomorrow at 16:20 UTC, reopen, update the paragraph, unschedule, choose 18:45 and cancel. Check the saved minute, the unchanged document, the cleared date and the rejection of anonymous writes. The confirmation card and simulated clipboard must use the same shareable preview as Admin. Match six 1280 × 800 pairs in ignored `packages/parity/test-results/scheduling/`. The browser blocks external assets and supplies an empty font stylesheet.
+- [Clock and readers](test/scheduling-api.test.ts) follows `ghost/test/legacy/api/admin/schedules.test.js`. Create two deadlines fifteen minutes apart. Cancel one item, delete another and move a third. Compare the home page, direct URLs and keyed Content API before publication, after simultaneous deliveries and after replay. The web post and page become public once. The moved post waits for the second deadline and keeps its date even when delivery is nine minutes late. Check an open editor with a pending title, the revision collision, the isolated mailbox and warm reads from a second Worker.
+- [Staff](test/editorial-permissions.test.ts) covers an Editor scheduling and canceling another writer's draft, an Author scheduling their own and an immediate demotion to Contributor. The [D1 tests](../database/test/scheduling.test.ts) check the atomic upgrade and the number of transitions on concurrent, repeated and failed writes.
+
+The [reference clock](ghost-clock.cjs) runs only inside the disposable container. It controls Node's Date and replays Ghost's queued signed callbacks on loopback, returning only result counts through a local socket. The first deadline is twenty minutes ahead so the default scheduler retains those jobs. The harness deliberately delivers stale jobs seven minutes early, outside the callback tolerance, then advances the clock to one minute before publication without firing another Ghost callback. The [Worker target](worker-target.ts) enables Miniflare's local scheduled-event handler only for this fixture. Each tick carries a controlled timestamp. No clock or trigger route is added to application HTTP handlers. The Playwright clock advances separately. No host clock, actual clipboard or persistent publication is changed.
+
 ## Compare drafts, members and theme activation
 
 Run the same command on Ghost first, then with `PARITY_WORKER=1` after a fresh build. Leave ports 2372–2375 free. No supplied target is used for these checks.

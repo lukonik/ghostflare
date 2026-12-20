@@ -4,6 +4,8 @@ import { tagKey, tagsKey, type SelectedTag } from "../tags/api";
 import {
   editorialResources,
   editorUrl,
+  loadPost,
+  usesManualUpdates,
   writePost,
   type Canvas,
   type EditorialType,
@@ -11,6 +13,7 @@ import {
   type PostAuthor,
   type PostVisibility,
 } from "./content";
+import { canScheduleAt, schedulePassed } from "./schedule";
 
 export type PendingImage = { src?: string; done: () => void };
 
@@ -46,6 +49,7 @@ export function usePostEditor(
   initial: Post | undefined,
   title: string,
   writer: PostAuthor,
+  revertOpen: boolean,
 ) {
   const queryClient = useQueryClient();
   const savedPost = useRef(initial);
@@ -89,6 +93,52 @@ export function usePostEditor(
   }, []);
 
   const [dirty, setDirty] = useState(false);
+
+  // Ghost refreshes the status at the deadline. A Cron delivery may arrive
+  // later, so confirm the transition before offering Unpublish. Never change
+  // the action under an open confirmation or rebase over another staff edit.
+  useEffect(() => {
+    if (revertOpen || post?.status !== "scheduled" || !post.published_at) return;
+    const deadline = Date.parse(post.published_at);
+    let canceled = false;
+    let timeout: number;
+    let attempts = 0;
+    async function check(scheduled: Post) {
+      if (canceled || savedPost.current !== scheduled) return;
+      const remaining = deadline - Date.now();
+      if (remaining > 0) {
+        timeout = window.setTimeout(
+          () => void check(scheduled),
+          Math.min(remaining, 2_147_483_647),
+        );
+        return;
+      }
+      const current = await loadPost(type, scheduled.id).catch(() => undefined);
+      if (canceled || savedPost.current !== scheduled) return;
+      if (!current || current.status === "scheduled" || pending.current || transition.current) {
+        if (++attempts < 7) timeout = window.setTimeout(() => void check(scheduled), 15_000);
+        return;
+      }
+      if (
+        current.status === "published" &&
+        current.published_at === scheduled.published_at &&
+        current.slug === scheduled.slug &&
+        sameCanvas(scheduled, current)
+      ) {
+        savedPost.current = current;
+        setPost(current);
+        void queryClient.invalidateQueries({
+          queryKey: ["admin", editorialResources[type].plural],
+        });
+      }
+    }
+    void check(post);
+    return () => {
+      canceled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [post, queryClient, revertOpen, type]);
+
   const save = useMutation({
     mutationFn: (canvas: Partial<Canvas>) => writePost(type, canvas, savedPost.current),
   });
@@ -97,11 +147,13 @@ export function usePostEditor(
       canvas,
       post,
       status,
+      publishedAt,
     }: {
       canvas: Partial<Canvas>;
       post: Post;
       status: Post["status"];
-    }) => writePost(type, canvas, post, status),
+      publishedAt?: string | null;
+    }) => writePost(type, canvas, post, status, publishedAt),
   });
 
   function stage(canvas: Canvas) {
@@ -154,7 +206,7 @@ export function usePostEditor(
     for (const image of images.current) {
       if (image.src && sources.has(image.src)) image.done();
     }
-    if (savedPost.current?.status !== "published") schedule(autosaveDelay);
+    if (!usesManualUpdates(savedPost.current)) schedule(autosaveDelay);
   }
 
   function schedule(delay: number) {
@@ -182,7 +234,7 @@ export function usePostEditor(
   async function flushSettings(): Promise<Post | undefined> {
     validateAuthors();
     if (transition.current) return transition.current;
-    if (savedPost.current?.status !== "published") return flush();
+    if (!usesManualUpdates(savedPost.current)) return flush();
     if (pending.current) {
       await pending.current;
       return flushSettings();
@@ -205,7 +257,7 @@ export function usePostEditor(
       settings.authors === undefined
     )
       return savedPost.current;
-    // Published canvas edits wait for Update while the settings save separately.
+    // Canvas edits wait for Update while the settings save separately.
     savingSettings.current = true;
     pending.current = save
       .mutateAsync(settings)
@@ -251,7 +303,7 @@ export function usePostEditor(
         history.replaceState(history.state, "", editorUrl(type, post.id));
       }
       acknowledge(post, snapshot, tags);
-      if (post.status === "published") break;
+      if (usesManualUpdates(post)) break;
     }
     return savedPost.current;
   }
@@ -283,11 +335,15 @@ export function usePostEditor(
     if (submittedTags) void queryClient.invalidateQueries({ queryKey: tagsKey });
   }
 
-  function transitionTo(status: Post["status"]) {
+  function transitionTo(status: "published" | "draft"): Promise<Post>;
+  function transitionTo(status: "scheduled", publishedAt: string): Promise<Post>;
+  function transitionTo(status: Post["status"], publishedAt?: string) {
     if (images.current.size)
       return Promise.reject(new Error("Wait for the image upload to finish."));
+    if (publishedAt && !canScheduleAt(publishedAt))
+      return Promise.reject(new Error(schedulePassed));
     if (!transition.current) {
-      const previousSave = status === "published" ? flush() : Promise.resolve(pending.current);
+      const previousSave = status === "draft" ? Promise.resolve(pending.current) : flush();
       transition.current = previousSave
         .then(async () => {
           if (images.current.size) throw new Error("Wait for the image upload to finish.");
@@ -295,6 +351,7 @@ export function usePostEditor(
           const post = savedPost.current;
           if (!post) throw new Error("Add a title or body before publishing.");
           if (post.status === status) throw new Error(`This ${type}'s status has already changed.`);
+          if (publishedAt && !canScheduleAt(publishedAt)) throw new Error(schedulePassed);
           const canvas = liveCanvas.current;
           // Koenig can normalize an imported document when opening it. An
           // untouched field must survive withdrawal byte-for-byte.
@@ -314,6 +371,7 @@ export function usePostEditor(
             },
             post,
             status,
+            publishedAt: status === "draft" && post.status === "scheduled" ? null : publishedAt,
           });
           save.reset();
           acknowledge(result, canvas, tags);
@@ -328,7 +386,7 @@ export function usePostEditor(
 
   async function beforeNavigation(): Promise<Post | undefined> {
     while (images.current.size) await new Promise<void>((resolve) => idle.current.add(resolve));
-    if (savedPost.current?.status !== "published" && !transition.current) {
+    if (!usesManualUpdates(savedPost.current) && !transition.current) {
       const post = await flush();
       if (images.current.size) return beforeNavigation();
       return post;

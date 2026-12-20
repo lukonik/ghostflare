@@ -54,7 +54,7 @@ const posts = sqliteTable("posts", {
   lexical: text().notNull(),
   html: text().notNull(),
   visibility: text({ enum: ["public", "members", "paid"] }).notNull(),
-  status: text({ enum: ["draft", "published"] }).notNull(),
+  status: text({ enum: ["draft", "scheduled", "published"] }).notNull(),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
   publishedAt: text("published_at"),
@@ -83,6 +83,26 @@ export async function publicRevision(binding: D1Database) {
   return value;
 }
 
+// A single indexed write checks the current status and deadline for both
+// types. Never preselect IDs that another editor could cancel or reschedule.
+// A delayed tick must still advance the version past any last-minute edit.
+// Ghost's internal publisher is the current Owner. Missing that role makes
+// the published_requires_publisher constraint abort the whole tick.
+export async function publishDue(binding: D1Database, scheduledTime: number) {
+  const tick = new Date(scheduledTime).toISOString();
+  const [, result] = await binding.batch<{ published: number }>([
+    binding
+      .prepare(`UPDATE posts SET status = 'published',
+        published_by = (SELECT id FROM staff_user WHERE role = 'Owner'),
+        updated_at = max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
+        WHERE status = 'scheduled' AND published_at <= ?`)
+      .bind(tick, tick),
+    // Count only posts and pages, excluding the revision trigger's writes.
+    binding.prepare("SELECT changes() AS published"),
+  ]);
+  return result.results[0].published;
+}
+
 export type Post = typeof posts.$inferSelect & {
   tags: Tag[];
   primaryTag: Tag | null;
@@ -91,12 +111,21 @@ export type Post = typeof posts.$inferSelect & {
 };
 export type PostType = Post["type"];
 export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
-  Partial<Pick<Post, "visibility" | "showTitleAndFeatureImage" | "publishedAt">> & {
+  Partial<Pick<Post, "visibility" | "showTitleAndFeatureImage" | "publishedAt" | "status">> & {
     tags?: TagReference[];
     authorIds?: string[];
   };
 export type PostEdit = Partial<
-  Pick<Post, "title" | "slug" | "authorId" | "visibility" | "status" | "showTitleAndFeatureImage">
+  Pick<
+    Post,
+    | "title"
+    | "slug"
+    | "authorId"
+    | "visibility"
+    | "status"
+    | "showTitleAndFeatureImage"
+    | "publishedAt"
+  >
 > &
   ({ lexical: string; html: string } | { lexical?: never; html?: never }) & {
     tags?: TagReference[];
@@ -132,6 +161,23 @@ const publicFields = {
   updatedAt: posts.updatedAt,
   publishedAt: posts.publishedAt,
 };
+
+// Post.onSaving changes the publisher only on transition to published.
+function publicationFields(patch: PostEdit, updatedAt: string) {
+  const date = patch.publishedAt;
+  if (patch.status === "published") {
+    return {
+      publishedAt: sql`coalesce(${date === undefined ? posts.publishedAt : date}, ${updatedAt})`,
+      publishedBy: sql`case when ${posts.status} = 'published' then ${posts.publishedBy}
+        else ${patch.publisherId ?? posts.authorId} end`,
+    };
+  }
+  // Clearing the publication date of a live post selects now.
+  if (patch.status === undefined && date === null) {
+    return { publishedAt: sql`case when ${posts.status} = 'published' then ${updatedAt} end` };
+  }
+  return { publishedAt: date };
+}
 
 export function createPostRepository(binding: D1Database, type: PostType = "post") {
   const db = drizzle(binding);
@@ -175,6 +221,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
   return {
     async create(input: Draft, publishBy?: string) {
       const now = new Date().toISOString();
+      const status = input.status ?? (publishBy ? "published" : "draft");
       const authorIds = input.authorIds ?? [input.authorId];
       const insert = db
         .insert(posts)
@@ -189,9 +236,9 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           lexical: input.lexical,
           html: input.html,
           visibility: input.visibility ?? "public",
-          status: publishBy ? "published" : "draft",
-          publishedAt: publishBy ? (input.publishedAt ?? now) : null,
-          publishedBy: publishBy ?? null,
+          status,
+          publishedAt: input.publishedAt ?? (status === "published" ? now : null),
+          publishedBy: status === "published" ? publishBy : null,
           createdAt: now,
           updatedAt: now,
         })
@@ -249,16 +296,13 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         await authorFilter(db, filters, authorId),
         slug === undefined ? undefined : eq(posts.slug, slug),
       );
-      // A withdrawn draft retains its publication date. Only use that date
-      // for published pages, then break ties by last edit and ID.
-      const order =
-        type === "page"
-          ? [
-              desc(sql`(${posts.status} = 'draft')`),
-              desc(sql`case when ${posts.status} != 'draft' then ${posts.publishedAt} end`),
-            ]
-          : [];
-      order.push(desc(posts.updatedAt), desc(posts.id));
+      // Post.orderDefaultRaw ignores any date retained by a withdrawn draft.
+      const order = [
+        asc(sql`case ${posts.status} when 'scheduled' then 1 when 'draft' then 2 else 3 end`),
+        desc(sql`case when ${posts.status} != 'draft' then ${posts.publishedAt} end`),
+        desc(posts.updatedAt),
+        desc(posts.id),
+      ];
       const offset = (page - 1) * limit;
       const ids = relatedIds(filter, order, limit, offset);
       const [rows, [summary], relations, authors] = await db.batch([
@@ -309,6 +353,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         eq(posts.id, id),
         eq(posts.updatedAt, expectedUpdatedAt),
         patch.newsletterId !== undefined ? eq(posts.status, "draft") : undefined,
+        patch.status === "scheduled" ? inArray(posts.status, ["draft", "scheduled"]) : undefined,
       );
       const authorIds =
         patch.authorIds ?? (patch.authorId !== undefined ? [patch.authorId] : undefined);
@@ -324,11 +369,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           lexical: patch.lexical,
           html: patch.html,
           updatedAt,
-          publishedAt: publishing ? sql`coalesce(${posts.publishedAt}, ${updatedAt})` : undefined,
-          publishedBy: publishing
-            ? sql`case when ${posts.status} = 'draft'
-          then ${patch.publisherId ?? posts.authorId} else ${posts.publishedBy} end`
-            : undefined,
+          ...publicationFields(patch, updatedAt),
         })
         .where(match)
         .returning();

@@ -10,6 +10,8 @@ import {
   type PostAuthor,
   type PostVisibility,
 } from "./content";
+import { utcScheduleFields } from "./schedule";
+import { ScheduleFields } from "./schedule-fields";
 import { TagPicker } from "./tag-picker";
 
 export function PostSettings({
@@ -24,6 +26,7 @@ export function PostSettings({
   tagsDisabled,
   authors,
   onAuthors,
+  scheduledAt,
   showTitle,
   onShowTitle,
 }: {
@@ -38,6 +41,7 @@ export function PostSettings({
   tagsDisabled: boolean;
   authors: readonly PostAuthor[];
   onAuthors?: (authors: readonly PostAuthor[]) => void;
+  scheduledAt?: string | null;
   showTitle: boolean;
   onShowTitle: (showTitle: boolean) => void;
 }) {
@@ -71,6 +75,18 @@ export function PostSettings({
           <X size={18} aria-hidden />
         </Button>
       </header>
+      {scheduledAt && (
+        <div className="space-y-2">
+          <ScheduleFields
+            label="Scheduled date"
+            value={utcScheduleFields(scheduledAt)}
+            prefix="settings-publish"
+          />
+          <p data-testid="settings-publish-date-note" className="text-xs text-gray-600">
+            Use the publish menu to re-schedule
+          </p>
+        </div>
+      )}
       {onTags && <TagPicker selected={tags} onChange={onTags} disabled={tagsDisabled} />}
       {canManageAccess && (
         <div>
