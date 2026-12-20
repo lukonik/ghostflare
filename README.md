@@ -14,7 +14,8 @@ The workspace serves a smoke page on a local Worker. A separate Ghost publicatio
 
 ## Start here
 
-- [Session prompts](prompts/README.md) let contributors start or resume the migration by sending `@prompts/next.md` in a fresh Codex session.
+Start or resume the migration in a fresh Codex session. Select **`xhigh`** by default or **Ultra** for Phase 5 (publishing pilot) and Phase 8 (inventory and parity audit). Then send `@prompts/next.md`. See the [phase table](prompts/README.md) for individual prompts and effort settings.
+
 - [Migration specification](docs/specs/ghostflare-migration.md) covers the user stories, acceptance criteria and delivery sequence.
 - [Architecture decisions](docs/adr/) explain the choices behind the port.
 - [Porting rulebook](migration/rulebook.md) explains how to classify changes, [apply the rules](migration/examples.md) and [record gaps and exceptions](migration/gaps.md).
