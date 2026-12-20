@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 7 of 26 issues verified · [#25–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 8 of 26 issues verified · [#26–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -272,9 +272,46 @@ Use the [workspace checks](../../docs/workspace.md), Batch 1 inventory commands 
 
 The client had no named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions and configured models and efforts for ui_migrator, test_writer, complex_migrator, reviewer and visual_reviewer. The orchestrator implemented rendering and attribution, integrated the changes and API checks and handled GitHub and the handoff.
 
+## Batch 8 · Responsive images
+
+2026-12-20 · **Verified [#25](https://github.com/lukonik/ghostflare/issues/25#issuecomment-7884831450) on [main at c30b2cd](https://github.com/lukonik/ghostflare/commit/c30b2cd57d94dc7ebc1b1c89bcee9494b6d17096).** The fetched base was `72a6dec`. The earlier handoffs, completed issues #1–24 and work on main agreed. The sole blocker for #25 was #17, completed. The same upload and rendering paths served the card, cover and portrait comparisons. No other issue was included.
+
+The CLI was signed out. The verified owner connector read the native blockers, created the commit and advanced main against the expected parent. The fetched tree matched the reviewed index. GitHub confirmed one evidence comment and closure as completed.
+
+### Results
+
+The [manifest](../manifest.json) maps the Ghost upload, size middleware, post metadata and Source templates to the Worker. The Koenig web renderers port the pinned image rules. R2 replaces local storage and the Images binding replaces Sharp. Apply [0012_feature_images.sql](../../packages/database/migrations/0012_feature_images.sql) in one batch before using an existing local publication. It adds nullable cover fields and changes the public cache revision.
+
+| Check | Expected on Ghost and observed on both publications |
+| --- | --- |
+| [Koenig card](../../packages/parity/test/responsive-images.test.ts) | The published 1800 × 700 ferry PNG offered 600, 1000, 1600 and 1800 pixels. Chrome at 1280 × 800 requested `w1000` and decoded 1000 × 389. At 390 × 844 it requested `w600` and decoded 600 × 233. CSS widths were 720 and about 341 pixels. Neither overflowed. A direct `w1600` read decoded to 1600 × 622. The sampled colors matched. |
+| [Originals and variants](../../packages/parity/test/image-variants.test.ts) | The `_o` objects retained exact upload bytes. A 288 × 112 canvas export shrank from 1,987 to 1,622 bytes with the same dimensions and sampled colors. The pre-optimized [editor fixture](../../packages/parity/test/image.test.ts) stayed byte-identical. A second upload using the reserved suffix kept the first pair intact. Its 2700 × 1050 original supplied both the 2000 × 778 fallback and the 2400 × 933 variant. The 64 × 64 WebP crop retained the center of the scene. |
+| Invalid and repeated requests | Missing base and valid size paths each returned 404 twice without redirecting. Unknown sizes and formats redirected to the base image with 302. A repeated GET and HEAD agreed on length, type and ETag. A matching conditional GET returned 304 without a body. A truncated GIF returned 400. A two-frame WebP survived unformatted reads. |
+| [Feature images](../../packages/parity/test/feature-images.test.ts) | The Admin API accepted a local upload and alt text. The keyed API preserved both. Source requested 320-pixel WebP on the desktop feed and 1200 on the post and standalone page. Mobile requested 600 on all three. The feed cropped the image and article headers preserved its ratio. The page display flag hid the cover. A restricted post kept public cover metadata. Clearing the cover removed it from warm article, feed and API reads without deleting the file. |
+| [Portraits](../../packages/parity/test/authors.test.ts) | Byline and author archive images loaded from the respective 160 and 320 pixel WebP paths. |
+| Sensitivity | Substituting the bare image URL for the desktop selection in a copied observation failed the URL comparison on both targets. Mobile was unchanged. Normal runs passed again. |
+
+### Review and limits
+
+Independent code review found three defects and cleared the fixes. The upload now decodes a GIF before accepting it. The transformer keeps an animated WebP when a smaller encoding would drop frames. [Existing card HTML](../../apps/worker/test/image-html.test.ts) gains responsive attributes on access-checked theme and Content API reads without rewriting the saved document. Admin and RSS retain the stored HTML until the next save.
+
+Independent visual review compared eight desktop and mobile pairs under ignored `packages/parity/test-results/responsive-images/` and `responsive/`. The images matched in size, crop and placement. Moving Source's page spacing to the last content element corrected a 23-pixel mobile footer offset for an empty body. Full-page feed captures confirmed the image crop. The external site cover was blocked. Ghost showed a broken image marker and alt text on gray while the Worker showed gray. A faint desktop footer rule is still absent on the Worker.
+
+[G04](../gaps.md#g04) records local encoder limits, unverified hosted behavior and the pending decoder decision. Miniflare cannot encode GIFs and may flatten animations. Unsupported conversions redirect to the base image. Remote covers, captions, the Admin cover picker and custom theme sizes remain open. No exception was approved. The previous five-file Source upload is recognized by its whole-package hash. Arbitrary theme upgrades remain in [G05](../gaps.md#g05).
+
+### Reproduction
+
+Use the [workspace checks](../../docs/workspace.md), [inventory commands](../manifest/README.md#check-the-baseline) and [responsive comparisons](../../packages/parity/README.md#compare-responsive-images). Ghost 6.85.0 matched `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The persistent reference passed the Admin, Source and Content API smoke check. Writes used disposable SQLite Ghost with Source 1.7.7, isolated mail and local workerd with D1, R2 and Images. Checks used Chrome, Node 26.15.0 and pnpm 11.25.0.
+
+- Ghost passed 30/30 in 459.95 s. The additional image-variants check passed in 9.31 s, including the final animation cases. Together these cover all 31 scenarios.
+- After the final build, `PARITY_WORKER=1 pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 30/30 in 138.37 s. The excluded test runs only against Ghost storage.
+- Frozen install, typecheck, lint, formatting, 42 local D1 tests, build, Worker smoke, two image HTML tests, manifest regeneration, 17 inventory and graph tests and diff checks passed. Vite still warns about chunk size. The manifest retains 10,202 paths in 69 groups, seven pending decisions, zero cycles, zero missing providers and no fully complete groups.
+
+The active client lacked a named role selector. The isolated CLI exposed all 14 project roles and the checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the configured instructions, model and effort for complex_migrator, database_migrator, test_writer, reviewer and visual_reviewer. The orchestrator implemented the API and theme integration, card rendering, feature and legacy comparisons, then handled final verification and publishing.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#25, deliver responsive images](https://github.com/lukonik/ghostflare/issues/25)** is the earliest eligible issue. After #24 closed, #25, #26, #27, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#26, publish downloadable files and embedded media](https://github.com/lukonik/ghostflare/issues/26)** is the earliest eligible issue. After #25 closed, #26, #27, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
