@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { setMemberTiers, TierInputError } from "@ghostflare/database";
-import { complimentary } from "../members/subscriptions";
+import { memberSubscriptions } from "../members/subscriptions";
 import {
   addAdminMember,
   addNewsletter,
@@ -29,8 +29,7 @@ function serializeMember(env: StaffEnv, member: MemberProfile) {
     note: null,
     geolocation: null,
     labels: [],
-    ...complimentary(member, true),
-    current_subscription: null,
+    ...memberSubscriptions(member, true),
     comped: member.status === "comped",
     email_count: 0,
     email_opened_count: 0,

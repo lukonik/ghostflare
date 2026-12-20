@@ -4,6 +4,7 @@ import { assert, expect } from "vitest";
 import { fixture } from "./fixture";
 import { staffGhostPublication } from "./staff-ghost-target";
 import { startMailCapture } from "./staff-mail";
+import { startStripeProvider, type StripeLinks } from "./stripe-provider";
 
 export const admin = "/ghost/api/admin/";
 export const worker = process.env.PARITY_WORKER === "1";
@@ -149,6 +150,7 @@ interface MailOptions {
   controlClock?: boolean;
   useStructuredData?: boolean;
   complimentaryTiers?: boolean;
+  stripeSecret?: string;
 }
 
 export interface MailPublication {
@@ -165,6 +167,7 @@ export interface MailPublication {
   page: Page;
   openViewer: () => Promise<Page>;
   mailUrl: string;
+  stripe?: { origin: string; link: (links: StripeLinks) => void | Promise<void> };
 }
 
 interface MemberFixture extends MailPublication {
@@ -178,6 +181,8 @@ export async function withMailPublication(
 ) {
   let target: { origin: string; stop: () => void | Promise<void> } | undefined;
   let mail: Awaited<ReturnType<typeof startMailCapture>> | undefined;
+  let provider: Awaited<ReturnType<typeof startStripeProvider>> | undefined;
+  let stripe: MailPublication["stripe"];
   let mailUrl: string;
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
   let tick: MailPublication["tick"];
@@ -187,12 +192,16 @@ export async function withMailPublication(
       const { workerPublication } = await import("./worker-target");
       mail = await startMailCapture();
       mailUrl = mail.url;
+      if (options.stripeSecret) provider = await startStripeProvider();
       const publication = await workerPublication(
         {
           STAFF_MAIL_URL: mailUrl,
           // Ghost's pinned development config sets mail.from independently of support.
           DEFAULT_EMAIL_ADDRESS: "test@example.com",
           USE_STRUCTURED_DATA: String(!!options.useStructuredData),
+          ...(provider && options.stripeSecret
+            ? { STRIPE_API_URL: provider.origin, STRIPE_WEBHOOK_SECRET: options.stripeSecret }
+            : {}),
         },
         options.secondReader,
         options.controlClock,
@@ -201,16 +210,36 @@ export async function withMailPublication(
       reader = publication.reader;
       if (options.secondReader) assert(reader, "A second reader Worker must be running");
       target = publication;
+      if (provider) {
+        const { db } = publication;
+        stripe = {
+          origin: provider.origin,
+          async link({ customerId, memberId, prices }) {
+            await db.batch([
+              db
+                .prepare("INSERT INTO stripe_customers (customer_id, member_id) VALUES (?, ?)")
+                .bind(customerId, memberId),
+              ...prices.map(({ tierId, productId }) =>
+                db
+                  .prepare("INSERT INTO stripe_products (product_id, tier_id) VALUES (?, ?)")
+                  .bind(productId, tierId),
+              ),
+            ]);
+          },
+        };
+      }
     } else {
       const ghost = staffGhostPublication(
         options.port,
         options.controlClock,
         options.useStructuredData,
         options.complimentaryTiers,
+        options.stripeSecret,
       );
       if (options.controlClock) tick = ghost.tick;
       target = ghost;
       mailUrl = ghost.mailUrl;
+      if (ghost.stripe) stripe = ghost.stripe;
       ghost.start();
     }
     const { origin } = target;
@@ -221,7 +250,15 @@ export async function withMailPublication(
       reader
         ? reader.fetch(origin + path, { redirect: "manual", headers })
         : fetch(origin + path, { redirect: "manual", headers });
-    await run({ origin, read, page, openViewer: () => openPage(active, origin), mailUrl, tick });
+    await run({
+      origin,
+      read,
+      page,
+      openViewer: () => openPage(active, origin),
+      mailUrl,
+      tick,
+      stripe,
+    });
   } finally {
     try {
       await browser?.close();
@@ -229,7 +266,7 @@ export async function withMailPublication(
       try {
         await target?.stop();
       } finally {
-        await mail?.stop();
+        await Promise.all([mail?.stop(), provider?.stop()]);
       }
     }
   }

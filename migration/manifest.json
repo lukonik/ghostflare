@@ -973,6 +973,14 @@
             "target": "apps/worker/src/admin/editor/tier-picker.tsx and use-draft.ts save visibility and tier IDs together.",
             "gaps": ["G06", "G16"],
             "issues": [32]
+          },
+          {
+            "path": "clients/admin/src/members/detail/member-subscriptions-section.tsx",
+            "operation": "Display a renewing, canceling or ended subscription on the member record",
+            "classification": "port",
+            "target": "apps/worker/src/admin/members.tsx and admin/tiers/complimentary.tsx show price, status, remaining access and history separately from staff grant controls.",
+            "gaps": ["G09", "G16"],
+            "issues": [33]
           }
         ],
         "status": "in-progress",
@@ -993,7 +1001,8 @@
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-api.test.ts compares settings, permissions, errors and reactivation. source-design.test.ts checks an isolated Worker preview, hidden values, failed save, retry, reload and reader output.",
           "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts and admin-editor.test.ts compare the Owner at two widths on Ghost and Worker. Back, Drafts, Settings, keyboard focus, tag validation, rejected saves, retry, preview and dismissal of Publish retain the expected state.",
           "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares member identity and both switches before and after unsubscribe at two widths. editorial-permissions.test.ts compares Super Editor, Editor and Administrator access on one live session.",
-          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-admin.test.ts saves a priced tier and reopens a selected-tier draft in both browsers. Worker controls add and remove a grant without affecting newsletters. editorial-permissions.test.ts exercises live role changes."
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-admin.test.ts saves a priced tier and reopens a selected-tier draft in both browsers. Worker controls add and remove a grant without affecting newsletters. editorial-permissions.test.ts exercises live role changes.",
+          "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares the desktop member record for active, pending cancellation and ended subscriptions. Both targets retained the canceled annual plan in history."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1012,7 +1021,8 @@
           "#29 · Review found that disabling pointer events prevented scrolling. The sandboxed preview now uses an inert body. Broader Admin interaction and appearance remain under #30.",
           "#30 · Independent review found the lost list filter, early Saved capture and a blur that could retry before keyboard activation. Added route, focus and write-count checks. G15 classifies the remaining differences.",
           "#31 · Independent review caught a 100-item limit on the directory. The Worker regression now reads the 101st subscription in Admin. G16 records the read-only and visual limits.",
-          "#32 · Independent comparison found consistent saved selections in distinct dialogs. G16 records the simpler editor and missing controls. A Worker price-edit check preserves API-created multiline benefits."
+          "#32 · Independent comparison found consistent saved selections in distinct dialogs. G16 records the simpler editor and missing controls. A Worker price-edit check preserves API-created multiline benefits.",
+          "#33 · The paired review confirmed matching plan values and the generic Subscription label after cancellation. G16 records missing menu actions and differences in layout and activity history."
         ]
       }
     },
@@ -1201,7 +1211,8 @@
           "Phase 6 #17 · migration/sessions/phase-6.md · packages/parity/test/member.test.ts verifies 403 for a same-email member attempting staff reads, post writes, media upload and theme changes. Owner readback and member logout passed.",
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-settings.test.ts checks the Share hash on both targets. source-metadata.test.ts checks the external canonical in Worker share and email links.",
           "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares explicit signup, a name change, help, newsletter choices, sign-out, re-entry and anonymous and wrong-reader links on Ghost and Worker.",
-          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks signed-in upgrade links and the Worker plan route for a restricted reader."
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks signed-in upgrade links and the Worker plan route for a restricted reader.",
+          "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares Account at 1280 x 800 and 390 x 844 after activation, scheduled cancellation and termination with the same cookie."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -1209,7 +1220,8 @@
           "#17 · Independent review expanded member isolation to side effects and unchanged state. External Portal bundle and paid accounts remain outside this fixture.",
           "#29 · Independent review caught a local permalink in the share dialog. Links now use the canonical and Open Graph or document title. The external Portal script was blocked in the isolated browser. See G05.",
           "#31 · Independent comparison found missing contact and delivery help controls. Both were added. A second browser identity exposed the risk of stale controls. The Worker checks the displayed account before changing preferences or signing out. G16 retains the remaining differences.",
-          "#32 · Review found a missing upgrade destination. The Worker now opens a no-plans screen. Provider checkout and billing remain open under #33."
+          "#32 · Review found a missing upgrade destination. The Worker now opens a no-plans screen. Provider checkout and billing remain open under #33.",
+          "#33 · Paired review confirmed the corrected price fits on mobile, the expiry date agrees and the ended plan disappears. G16 records missing billing actions, receipts and backdrop differences."
         ],
         "operations": [
           {
@@ -1267,6 +1279,14 @@
             "target": "apps/worker/src/members/portal.tsx and account.tsx handle the Source upgrade destination without any checkout request.",
             "gaps": ["G09", "G16"],
             "issues": [32]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/paid-account-actions.jsx",
+            "operation": "Show the current plan and explain pending cancellation in Account",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx and portal.css show the active price and expiry date and remove the plan after cancellation. Self-service payment changes remain open.",
+            "gaps": ["G09", "G16"],
+            "issues": [33]
           }
         ]
       }
@@ -2555,6 +2575,70 @@
             "target": "apps/worker/src/source/index.ts requests related cards without tier expansion. The matching member can open the direct article while that card stays locked.",
             "gaps": ["G05", "G06", "X01"],
             "issues": [32]
+          },
+          {
+            "path": "ghost/core/server/web/members/app.js",
+            "operation": "Dispatch the Stripe webhook before parsing other member requests",
+            "classification": "replace",
+            "target": "apps/worker/src/members/index.ts routes POST to the raw request handler before session handling or JSON decoding.",
+            "gaps": ["G09"],
+            "issues": [33]
+          },
+          {
+            "path": "ghost/core/server/services/stripe/webhook-controller.ts",
+            "operation": "Check the original signed bytes and dispatch a subscription event",
+            "classification": "port",
+            "target": "apps/worker/src/members/stripe.ts checks the timestamp and v1 signatures, rejects altered input and ignores unsupported notifications.",
+            "gaps": ["G09"],
+            "issues": [33]
+          },
+          {
+            "path": "ghost/core/server/services/stripe/services/webhook/subscription.ts",
+            "operation": "Synchronize an existing customer after subscription creation, update or deletion",
+            "classification": "port",
+            "target": "apps/worker/src/members/stripe.ts retrieves the current single-item subscription and checks its customer. Older deliveries can discover newer state. Provider writes remain open.",
+            "gaps": ["G09"],
+            "issues": [33]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/product-repository.js",
+            "operation": "Resolve a Stripe product or select the default active paid tier",
+            "classification": "port",
+            "target": "packages/database/src/subscriptions.ts and migration 0017 use product links across price changes and check the cheapest monthly tier again at write time.",
+            "gaps": ["G09"],
+            "issues": [33]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+            "operation": "Persist a linked subscription and reconcile staff grants",
+            "classification": "replace",
+            "target": "packages/database/src/subscriptions.ts and migrations/0017_paid_subscriptions.sql use a version-guarded D1 batch for price links, subscription changes, staff grants and transition history.",
+            "gaps": ["G01", "G09"],
+            "issues": [33]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/linked-subscription.ts",
+            "operation": "Resolve member status and tier access from provider state",
+            "classification": "port",
+            "target": "packages/database/src/members.ts and the member_access view used by src/index.ts include active, trialing, past-due and unpaid subscriptions. An active legacy complimentary price grants comped access.",
+            "gaps": ["G06", "G09"],
+            "issues": [33]
+          },
+          {
+            "path": "ghost/core/server/data/schema/views.ts",
+            "operation": "Select the current subscription for member details",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts reads member profiles and plan history in one D1 batch, preferring entitled subscriptions and then the latest insertion.",
+            "gaps": ["G01", "G09"],
+            "issues": [33]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+            "operation": "Attach subscription details, next payment and canceled history",
+            "classification": "port",
+            "target": "apps/worker/src/members/subscriptions.ts, preferences.ts and auth/audience.ts return reader product links, Admin tier links and the current subscription summary. Offers and discounts remain open.",
+            "gaps": ["G09", "G16"],
+            "issues": [33]
           }
         ],
         "status": "in-progress",
@@ -2579,7 +2663,8 @@
           "#28 · migration/sessions/phase-7.md · packages/parity/test/related-posts.test.ts and related-helpers.ts activate equivalent layouts and filtered partials. Ghost and Worker agreed on ordered links, escaped HTML, excerpts, access and locks in both viewer orders, including preview links, retagging, restriction, withdrawal and empty results. Both changed-order checks failed as intended. packages/database/test/posts.test.ts covers D1 ties and secondary matches.",
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-{settings,layouts,metadata,api}.test.ts compares Source 1.7.7 layouts, menus, reactivation, redirects, missing pages, sharing, structured data and restricted excerpts. packages/database/test/{posts,tags,scheduling}.test.ts covers row limits, edits and upgrades.",
           "#31 · migration/sessions/phase-7.md · packages/parity/test/member-preferences.test.ts compares two identities, Admin state, malformed edits, signed reads and one-click requests against Ghost. packages/database/test/members.test.ts covers upgrade, rollback, archival, stale sessions and transition counts.",
-          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts and tier-admin.test.ts compare tier creation, paid and selected audiences, public dividers, UUID previews, grants, revocation and warm API reads. See ghost/test/e2e-api/admin/tiers.test.js, admin/members.test.js and content/posts.test.js. packages/database/test/tiers.test.ts covers 0016, rollback and existing grants."
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts and tier-admin.test.ts compare tier creation, paid and selected audiences, public dividers, UUID previews, grants, revocation and warm API reads. See ghost/test/e2e-api/admin/tiers.test.js, admin/members.test.js and content/posts.test.js. packages/database/test/tiers.test.ts covers 0016, rollback and existing grants.",
+          "#33 · migration/sessions/phase-7.md · packages/parity/test/billing-access.test.ts translates ghost/test/e2e-api/members/webhooks.test.js and stripe-webhook-outcomes.test.ts into signed HTTP checks. Ghost and Worker agreed on rejection, activation, renewal, product and price changes, delayed retries, pending and final cancellation, account fields and raw paid and selected-tier Source pages. packages/database/test/subscriptions.test.ts checks rollback, contention and histories."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -2602,7 +2687,8 @@
           "#28 · Independent review found a simulated preview granting related access and a LiquidJS limit ignored at runtime. Regression checks now cover both readers in all four preview modes and reject excessive expansion before activation. Eight screenshot pairs matched visually. See G05 and G06.",
           "#29 · Independent review found missing archive aliases and canonical and image overrides. Both targets now agree on those cases. Visual review checked 24 pairs and rechecked mobile spacing and cover rendering after fixes. G05, G06 and G12 retain broader cases.",
           "#31 · Independent review found malformed choices could clear opt-ins. Both targets rejected null items before writing. The Worker rejects ambiguous references and checks the visible reader on Portal writes. See G16.",
-          "#32 · Independent review found a blank-title migration failure and a duplicated tier ID that could change an Author's selection. Regression checks cover both. Source related cards now keep Ghost's lock. G06, G09 and G16 record local cache limits, provider readiness and missing billing."
+          "#32 · Independent review found a blank-title migration failure and a duplicated tier ID that could change an Author's selection. Regression checks cover both. Source related cards now keep Ghost's lock. G06, G09 and G16 record local cache limits, provider readiness and missing billing.",
+          "#33 · Independent review led to product-based lookup, default tier discovery, weekly and nullable prices, legacy comp status, removal of stale staff grants and version rotation even on unchanged reads. G09 records the separate legacy subscription cancellation difference and unverified provider writes."
         ]
       }
     },

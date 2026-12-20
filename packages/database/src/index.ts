@@ -174,7 +174,7 @@ function readerFields(reader?: Reader) {
   // relation (for example, Source's related posts include only authors).
   const granted =
     typeof reader === "object"
-      ? sql`exists (select 1 from member_tiers g
+      ? sql`exists (select 1 from member_access g
     where g.member_uuid = ${reader.uuid} and (${posts.visibility} = 'paid' or
       (${reader.omitTiers ? 0 : 1} and ${posts.visibility} = 'tiers' and exists (select 1 from posts_tiers pt
         where pt.post_id = ${posts.id} and pt.tier_id = g.tier_id))))`

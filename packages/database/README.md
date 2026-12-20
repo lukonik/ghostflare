@@ -11,7 +11,7 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0016_tiers.sql](migrations/0016_tiers.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0017_paid_subscriptions.sql](migrations/0017_paid_subscriptions.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
 
 The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. Explicit readers can see published restricted titles. Pass `"anonymous"` for visitors or `{ uuid }` from a verified member session. The legacy `"member"` reader gives verified members free access only. Public queries omit Lexical and the preview UUID. The listing returns posts, access decisions and the filtered total from the same database snapshot.
 
@@ -38,6 +38,18 @@ Apply [0016](migrations/0016_tiers.sql) after 0015 in one D1 batch. This rebuild
 [Tier operations](src/tiers.ts) port the validation in Ghost’s `services/tiers/tier.js` and the single complimentary product rule in `services/members/members-api/repositories/member-repository.js`. Staff can assign one active paid tier or revoke access with an empty list. Archiving prevents new grants and preserves existing ones. Changing a grant records product transitions in the same batch. These grants have no expiry or billing provider.
 
 [Public queries](src/index.ts) port `checkPostAccess` in `services/members/content-gating.js` and the paywall branch of `forPost` in `api/endpoints/utils/serializers/output/utils/post-gating.js`. A complimentary grant unlocks paid content and posts selecting its tier. Empty selections and queries with `omitTiers` keep selected-tier posts locked. When access is denied, the database returns only HTML before the first `<!--members-only-->` marker or an empty string if no marker exists. Always derive excerpts from that result. The [D1 tests](test/tiers.test.ts) cover upgrades, rollback, repeat writes, role changes and the same reader across grant changes.
+
+## Paid subscription changes
+
+Apply [0017](migrations/0017_paid_subscriptions.sql) in one D1 batch after 0016. Existing grants and newsletter choices stay in place. The controlled provider fixture supplies links from `stripe_customers.customer_id` to the Admin member ID and from `stripe_products.product_id` to a paid tier. The webhook cannot create customer links. It records prices for the retrieved product in the same batch as the subscription. Composite foreign keys prevent a price moving to another product or a product granting a different tier.
+
+Read `stripeSubscriptionVersion` before retrieving the current subscription from the provider. Pass that version and the validated snapshot to [`applySubscriptionEvent`](src/subscriptions.ts). A competing update causes `SubscriptionConflictError` and requires a fresh retrieval. Even an unchanged observation advances the internal version so a slower retrieval cannot overwrite it. Repeating the same state leaves member timestamps and histories unchanged. An old event can reveal a later change on retrieval, so neither the event ID nor the time of the original event determines which subscription state wins.
+
+For an unknown product, `stripeTierId` follows Ghost’s `ProductRepository.getDefaultProduct` and selects the active paid tier with the lowest monthly price. The guarded write checks this choice again and saves the association. Later price edits and archival leave that association intact. If no default exists, an existing subscription that moves to an unknown product loses its old access. The member response omits the unmapped item. Retry after a tier becomes available.
+
+Ghost’s `linked-subscription.ts` grants access for active, trialing, unpaid and past-due subscriptions, including those due to end at period close. A paid subscription replaces a permanent complimentary grant. An inactive subscription removes a grant for its own product, including a grant restored since the last sync. Other active subscriptions keep their tiers. A Stripe price nicknamed “Complimentary” in any case grants comped access. An active paid price takes precedence. Incomplete subscriptions stay out of the API, and canceled ones remain visible in history without granting access.
+
+[Local tests](test/subscriptions.test.ts) exercise rollback, concurrent retrieval, overlapping plans, repeated notifications, default product selection, daily through yearly billing, nullable tiered prices, reader access and large histories. This repository performs no checkout, provider writes, invoicing, mail or automation dispatch.
 
 ## Feature images
 

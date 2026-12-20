@@ -99,6 +99,7 @@ test("a failed upgrade rolls back and retry preserves bylines, tags, pending mai
   await migrate(db, "0014_sharing_metadata.sql");
   await migrate(db, "0015_member_preferences.sql");
   await migrate(db, "0016_tiers.sql");
+  await migrate(db, "0017_paid_subscriptions.sql");
   const migrated = await publicRevision(db);
   expect(migrated).not.toBe(before);
   expect(await posts.findByUuid("one")).toMatchObject({

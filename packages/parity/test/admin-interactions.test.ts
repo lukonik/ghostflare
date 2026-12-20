@@ -203,10 +203,12 @@ async function createTag(page: Page) {
   const { tags } = await created.json();
   expect(tags).toMatchObject([{ ...newTag, visibility: "public" }]);
   expect(attempts, "One rejected save and one keyboard retry").toBe(2);
-  await page.unroute(write);
   await atRoute(page, "/tags/" + newTag.slug);
   await heading.waitFor();
   await page.getByRole("button", { name: "Saved", exact: true }).waitFor();
+  // Removing the last page route can release the in-flight one-shot setup
+  // request. Wait for the saved form to mount after the session refresh.
+  await page.unroute(write);
   if (worker) expect(lockedDuringRefresh, "Departing form cannot accept edits").toBe(true);
   expect(await description.isEditable()).toBe(true);
   await page.getByText(writeError, { exact: true }).waitFor({ state: "hidden" });

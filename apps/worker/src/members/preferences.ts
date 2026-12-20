@@ -9,7 +9,7 @@ import {
   type Newsletter,
 } from "@ghostflare/database/members";
 import { siteTitle } from "@ghostflare/database/staff";
-import { complimentary } from "./subscriptions";
+import { memberSubscriptions } from "./subscriptions";
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
 import { empty, json, mac, privateHeaders, readMemberSession, type Members } from "./session";
@@ -122,7 +122,7 @@ function account(env: StaffEnv, member: MemberProfile) {
     // Ghost's formattedMemberResponse casts the missing legacy column.
     // Admin separately derives subscribed from the active newsletters.
     subscribed: false,
-    subscriptions: complimentary(member, false).subscriptions,
+    subscriptions: memberSubscriptions(member, false).subscriptions,
     paid: member.status !== "free",
     created_at: member.created_at,
     can_comment: true,

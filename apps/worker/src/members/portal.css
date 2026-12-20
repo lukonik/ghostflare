@@ -137,6 +137,7 @@
     display: none;
   }
   & .member-row {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -160,6 +161,23 @@
   & .member-row-label {
     display: block;
     font-weight: 500;
+  }
+  & .member-canceled {
+    display: inline-block;
+    margin-left: 6px;
+    border-radius: 12px;
+    padding: 3px 8px;
+    font-size: 11px;
+    text-transform: uppercase;
+    color: #666;
+    background: #f1f1f1;
+  }
+  & .member-expiry {
+    margin: 0 0 32px;
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    background: color-mix(in srgb, var(--member-accent, #ff1a75) 5%, white);
   }
   & .member-row-description {
     display: block;

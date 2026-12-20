@@ -12,11 +12,83 @@ import { CreditCard, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTiers, type TierReference } from "./api";
 
-export function ComplimentarySubscriptions({
+export interface Subscription {
+  id: string;
+  status: string;
+  start_date: string;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  tier?: TierReference;
+  price: { amount: number | null; currency: string; interval: "day" | "week" | "month" | "year" };
+}
+
+function PaidSubscription({ sub }: { sub: Subscription }) {
+  const { amount, currency, interval } = sub.price;
+  const canceled = sub.status === "canceled" || sub.cancel_at_period_end;
+  const end =
+    sub.current_period_end &&
+    new Date(sub.current_period_end).toLocaleDateString("en-GB", { dateStyle: "medium" });
+  const validity =
+    sub.status === "canceled"
+      ? sub.cancel_at_period_end && end && "Ended " + end
+      : sub.status === "paused"
+        ? null
+        : end && (canceled ? "Has access until " : "Renews ") + end;
+  return (
+    <div className="flex items-start gap-4" data-testid="member-subscription">
+      <div className="flex min-h-20 min-w-20 shrink-0 flex-col items-center justify-center rounded-lg bg-gray-100 px-2">
+        <span className="text-2xl font-semibold tracking-tight">
+          {amount === null
+            ? "—"
+            : new Intl.NumberFormat("en", {
+                style: "currency",
+                currency,
+                minimumFractionDigits: amount % 100 ? 2 : 0,
+              }).format(amount / 100)}
+        </span>
+        <span className="text-xs text-gray-600">
+          {{ day: "daily", week: "weekly", month: "monthly", year: "yearly" }[interval]}
+        </span>
+      </div>
+      <div className="min-w-0 pt-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="wrap-break-word font-semibold" data-testid="member-subscription-tier">
+            {sub.tier?.name ?? "Subscription"}
+          </span>
+          <span
+            data-testid="member-subscription-status"
+            className={
+              canceled || sub.status === "paused"
+                ? "rounded bg-gray-100 px-2 py-0.5 text-xs"
+                : "rounded bg-green-100 px-2 py-0.5 text-xs text-green-800"
+            }
+          >
+            {canceled ? "Canceled" : sub.status === "paused" ? "Paused" : "Active"}
+          </span>
+        </div>
+        {validity && <p className="mt-1 text-sm text-gray-600">{validity}</p>}
+        <details className="mt-1 text-sm">
+          <summary className="cursor-pointer font-medium hover:underline">Details</summary>
+          <p className="mt-2 border-t border-black/10 pt-2">
+            Created —{" "}
+            {new Date(sub.start_date).toLocaleDateString("en-GB", {
+              dateStyle: "medium",
+              timeZone: "UTC",
+            })}
+          </p>
+        </details>
+      </div>
+    </div>
+  );
+}
+
+export function MemberSubscriptions({
+  subscriptions,
   tiers,
   status,
   save,
 }: {
+  subscriptions: Subscription[];
   tiers: readonly TierReference[];
   status: "free" | "comped" | "paid";
   save: (tierId?: string) => Promise<void>;
@@ -29,7 +101,8 @@ export function ComplimentarySubscriptions({
     onSuccess: () => setAction(undefined),
   });
   const activeTiers = (query.data ?? []).filter(({ type, active }) => type === "paid" && active);
-  const comped = status === "comped";
+  const comped = subscriptions.find((sub) => !sub.id);
+  const paid = subscriptions.filter((sub) => sub.id);
   const canAdd =
     status === "free" && tiers.length === 0 && activeTiers.length > 0 && !query.isError;
   const adding = action === "add";
@@ -40,7 +113,8 @@ export function ComplimentarySubscriptions({
     setAction(next);
   }
 
-  if (status === "free" && !activeTiers.length && !query.isError && !action) return null;
+  if (status === "free" && !paid.length && !activeTiers.length && !query.isError && !action)
+    return null;
 
   return (
     <section aria-labelledby="member-subscriptions-heading" className="my-8">
@@ -51,6 +125,9 @@ export function ComplimentarySubscriptions({
         data-testid="member-subscriptions"
         className="space-y-3 rounded-xl border border-black/10 px-6 py-5"
       >
+        {paid.map((sub) => (
+          <PaidSubscription key={sub.id} sub={sub} />
+        ))}
         {comped ? (
           <div
             className="flex flex-wrap items-center justify-between gap-3"
@@ -65,12 +142,7 @@ export function ComplimentarySubscriptions({
               </span>
               <div className="min-w-0">
                 <p className="wrap-break-word font-semibold" data-testid="member-subscription-tier">
-                  {tiers
-                    .map(
-                      (tier) =>
-                        tier.name ?? activeTiers.find(({ id }) => id === tier.id)?.name ?? tier.id,
-                    )
-                    .join(", ") || "Complimentary subscription"}
+                  {comped.tier?.name ?? "Complimentary subscription"}
                 </p>
                 <p className="text-sm text-gray-600">Complimentary</p>
               </div>
@@ -85,8 +157,12 @@ export function ComplimentarySubscriptions({
           </div>
         ) : status === "free" ? (
           <div className="flex flex-col items-center gap-3">
-            <CreditCard size={20} aria-hidden className="text-gray-500" />
-            <p className="text-gray-600">No subscriptions</p>
+            {!paid.length && (
+              <>
+                <CreditCard size={20} aria-hidden className="text-gray-500" />
+                <p className="text-gray-600">No subscriptions</p>
+              </>
+            )}
             {canAdd && (
               <Button
                 className="staff-button-outline flex items-center gap-1.5"
@@ -98,9 +174,7 @@ export function ComplimentarySubscriptions({
               </Button>
             )}
           </div>
-        ) : (
-          <p className="text-gray-600">Paid subscription</p>
-        )}
+        ) : null}
         {query.isPending && <p role="status">Loading tiers…</p>}
         {query.isError && (
           <p role="alert">

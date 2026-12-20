@@ -44,7 +44,10 @@ const draft = {
   ...content("Secret"),
   html: preview + '<!--members-only--><img src="/private.jpg">Secret<!--members-only-->',
 };
-const upgrade = () => migrate(db, "0016_tiers.sql");
+async function upgrade() {
+  await migrate(db, "0016_tiers.sql");
+  await migrate(db, "0017_paid_subscriptions.sql");
+}
 
 beforeEach(async () => {
   runtime = databaseRuntime();

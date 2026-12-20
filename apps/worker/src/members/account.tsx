@@ -24,7 +24,14 @@ export type PortalSite = {
 };
 
 export type Account = {
-  subscriptions: { tier: { name: string } }[];
+  subscriptions: {
+    id: string;
+    status: string;
+    tier?: { name: string };
+    price: { amount: number | null; currency: string; interval: string };
+    cancel_at_period_end: boolean;
+    current_period_end: string | null;
+  }[];
   uuid: string;
   email: string;
   name: string | null;
@@ -59,6 +66,11 @@ export function MemberAccount({
   logout,
 }: MemberAccountProps) {
   const subscribed = member.newsletters.length > 0;
+  // Portal shows the first live subscription. Ended subscriptions remain
+  // available to Admin, including when a later grant uses the same tier.
+  const subscription = member.subscriptions.find((sub) =>
+    ["active", "trialing", "past_due", "unpaid"].includes(sub.status),
+  );
   const commentsEnabled = !!site?.comments_enabled && site.comments_enabled !== "off";
   const newsletters = site?.newsletters ?? [];
   const managePreferences = newsletters.length > 1 || commentsEnabled;
@@ -184,6 +196,17 @@ export function MemberAccount({
       <h2 id="member-title" tabIndex={-1}>
         Your account
       </h2>
+      {subscription?.cancel_at_period_end && subscription.current_period_end && (
+        <p className="member-expiry">
+          Your subscription has been canceled and will expire on{" "}
+          <strong>
+            {new Date(subscription.current_period_end).toLocaleDateString("en-GB", {
+              dateStyle: "medium",
+            })}
+          </strong>
+          .
+        </p>
+      )}
       <div className="member-list">
         <button
           className="member-row"
@@ -203,12 +226,30 @@ export function MemberAccount({
             Edit
           </span>
         </button>
-        {member.subscriptions.map(({ tier }) => (
-          <div className="member-row" key={tier.name}>
-            <span className="member-row-label">{tier.name}</span>
-            <span className="member-row-description">Complimentary</span>
+        {subscription && (
+          <div className="member-row">
+            <span>
+              <span className="member-row-label">
+                {subscription.tier?.name || "Plan"}
+                {subscription.cancel_at_period_end && (
+                  <span className="member-canceled">Canceled</span>
+                )}
+              </span>
+              <span className="member-row-description">
+                {subscription.price.amount === null
+                  ? "Variable price"
+                  : subscription.price.amount > 0
+                    ? new Intl.NumberFormat("en", {
+                        style: "currency",
+                        currency: subscription.price.currency,
+                      }).format(subscription.price.amount / 100) +
+                      "/" +
+                      subscription.price.interval
+                    : "Complimentary"}
+              </span>
+            </span>
           </div>
-        ))}
+        )}
         {managePreferences ? (
           <button
             className="member-row"

@@ -63,7 +63,15 @@ Apply [0016_tiers.sql](../packages/database/migrations/0016_tiers.sql) after 001
 2. Open **Post settings → Post access**. Choose **Paid-members only** for any paid tier or **Specific tier(s)** and select the new tier. Save the draft or choose **Update** on a published post. A public preview divider in the body makes the preceding content visible to everyone. Without a divider, a locked article shows no body. Keep titles, explicit excerpts and sharing fields suitable for public display.
 3. In **Members**, open a free reader and choose **Add complimentary subscription**. Select the tier and confirm. Reload the same article as that reader. **Remove complimentary subscription** locks the article on the next request. These changes preserve newsletter choices.
 
-The Admin API accepts one active paid tier in `PUT /ghost/api/admin/members/{id}/` using `{"members":[{"tiers":[{"id":"TIER_ID"}]}]}`. An empty `tiers` array revokes access. The grant has no expiry and creates no charge. Checkout and billing events remain under #33. A keyed Content API request always gets the public view. Keep UUID preview URLs private. See [G06](../migration/gaps.md#g06) and [G16](../migration/gaps.md#g16) for the tested boundaries.
+The Admin API accepts one active paid tier in `PUT /ghost/api/admin/members/{id}/` using `{"members":[{"tiers":[{"id":"TIER_ID"}]}]}`. An empty `tiers` array removes the staff grant. The grant has no expiry and creates no charge. Provider subscriptions have their own lifecycle. A keyed Content API request always gets the public view. Keep UUID preview URLs private. See [G06](../migration/gaps.md#g06) and [G16](../migration/gaps.md#g16) for the tested boundaries.
+
+## Check billing events
+
+Apply [0017_paid_subscriptions.sql](../packages/database/migrations/0017_paid_subscriptions.sql) after 0016 in one local D1 batch. Use the [subscription comparison](../packages/parity/README.md#compare-subscription-changes) to provision a synthetic customer and tier links, send signed events and inspect the same signed-in account after each change. The harness generates its own `STRIPE_WEBHOOK_SECRET` and uses `STRIPE_API_URL` on a loopback publication. Leave real credentials out of the test.
+
+The Worker receives `POST /members/webhooks/stripe/` and checks the [signature over the original request body](https://docs.stripe.com/webhooks#verify-events-are-sent-from-stripe). For an existing customer it retrieves the current single-item subscription before changing access. A cancellation scheduled for the period end preserves access. A canceled subscription stays in Admin history and no longer unlocks a page. **Account** displays the current plan. These views cannot initiate purchases or change billing.
+
+Outside the loopback fixture, retrieval requires a separate `STRIPE_RESTRICTED_KEY` for subscription reads at the fixed Stripe origin. This path has no live verification. Customer enrollment, product provisioning and checkout remain open. See [G09](../migration/gaps.md#g09) and [G16](../migration/gaps.md#g16).
 
 ## Customize Source
 

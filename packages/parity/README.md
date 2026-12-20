@@ -361,6 +361,31 @@ try {
 
 In Ghost 6.85.0 the member repository can leave status stale on a tier update without a configured provider. The [test preload](ghost-complimentary-tiers.cjs) reports provider readiness only in the async context of a product update when no Stripe client exists. Ghost computes the member status, stores the grant and serves the article. Separately, the Admin browser substitutes local placeholders on settings reads so Ghost offers **Add tier** and serves empty CSS for a blocked font preload. All tier and post writes use the real local APIs. This comparison excludes checkout, actual subscription billing and webhooks. See [G16](../../migration/gaps.md#g16).
 
+## Compare subscription changes
+
+Use Chrome, Docker and frozen dependencies from the workspace root. Leave loopback ports 2372–2374 free. The [comparison](test/billing-access.test.ts) starts a disposable publication, a mailbox and a [local Stripe substitute](stripe-provider.ts). It generates a new signing secret per run. No provider credentials or payment method are needed.
+
+```powershell
+pnpm parity billing-access.test.ts --mode changed --reporter=verbose
+pnpm parity billing-access.test.ts --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity billing-access.test.ts --mode changed --reporter=verbose
+  pnpm parity billing-access.test.ts --reporter=verbose
+} finally {
+  Remove-Item Env:PARITY_WORKER
+}
+```
+
+The [Ghost fixture](ghost-stripe.cjs) and Worker setup link the existing reader and provider products directly in each disposable database. The fixture supplies synthetic settings to Ghost's Stripe client. The harness sets the provider's current subscription separately from each signed delivery. Both publications process the original webhook and fetch the current subscription over HTTP. The substitute has no payment or checkout API.
+
+- Check rejection of missing, incorrect, modified and expired signatures, acceptance of a rotated signature and unchanged access for unlinked customers and multiple items.
+- Follow an incomplete subscription through activation, renewal, a new weekly product, a complimentary price, a tier change, scheduled cancellation, continuation on an annual price and final cancellation. Retry deliveries and send older events after renewal and cancellation. Check member and Admin fields plus the raw paid and Harbor-only pages with the original cookies. Check anonymous reads before and after the reader.
+- Each changed run inserts a stale private paragraph into the compared HTML and must fail at `ended subscriber paid-ferry-dispatch access`. Restore ordinary mode to capture [the views](billing-views.ts) under the ignored `test-results/billing/` directory. Compare active, canceling and ended states in desktop Admin and in Account at 1280 × 800 and 390 × 844.
+
+For browser checks, Ghost serves the matching local Portal bundle, receives empty CSS for a blocked font preload and sees the paid-members flag on Admin settings reads. Member responses stay intact. [G09](../../migration/gaps.md#g09) and [G16](../../migration/gaps.md#g16) describe the remaining limits.
+
 ## Compare responsive images
 
 Use the [workspace prerequisites](../../docs/workspace.md), Chrome and disposable local publications. Leave ports 2372–2373, 2385–2386, 2400 and 2410 free. Clear `PARITY_WORKER` and `PARITY_TARGET` first. Each changed run should exit 1 at **Chrome selects the desktop and mobile responsive URLs**. It replaces the desktop `w1000` URL in a copy of the observations with the bare upload. The stored post, image and mobile selection stay unchanged.

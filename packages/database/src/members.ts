@@ -2,7 +2,25 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { and, count, desc, eq, exists, getTableColumns, gt, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { canEditMembers, grants, memberGrant, tiers, tierWriteError, type Tier } from "./tiers";
+import {
+  canEditMembers,
+  grants,
+  memberGrant,
+  tiers,
+  TierInputError,
+  tierWriteError,
+  type Tier,
+} from "./tiers";
+import { subscriptions, type PaidSubscription } from "./subscriptions";
+export {
+  applySubscriptionEvent,
+  stripeMemberId,
+  stripeTierId,
+  stripeSubscriptionVersion,
+  SubscriptionConflictError,
+  type PaidSubscription,
+  type SubscriptionEvent,
+} from "./subscriptions";
 
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -132,7 +150,9 @@ export type MemberProfile = typeof profile.$inferSelect & {
   subscribed: boolean;
   newsletters: Newsletter[];
   tiers: Tier[];
-  status: "free" | "comped";
+  status: "free" | "comped" | "paid";
+  complimentaryTier: Tier | null;
+  paidSubscriptions: PaidSubscription[];
   granted_at: string | null;
 };
 
@@ -191,7 +211,7 @@ async function readProfiles(
     .as("person");
   // D1 batch returns rows keyed by column name. Read people and newsletters
   // separately so their id, uuid and name columns cannot overwrite each other.
-  const [people, choices, memberships, [summary]] = await db.batch([
+  const [people, choices, memberships, paid, [summary]] = await db.batch([
     db.select().from(page).orderBy(desc(page.created_at), desc(page.id)),
     db
       .select({ member: links.member, ...getTableColumns(newsletters) })
@@ -210,6 +230,26 @@ async function readProfiles(
       .innerJoin(grants, eq(page.uuid, grants.member))
       .innerJoin(tiers, eq(grants.tier, tiers.id)),
     db
+      .select({
+        subscription: {
+          ...getTableColumns(subscriptions),
+          currency: sql<string>`${subscriptions.currency}`.as("plan_currency"),
+          localPriceId:
+            sql<string>`(select id from stripe_prices where price_id = ${subscriptions.priceId})`.as(
+              "local_price_id",
+            ),
+        },
+        tier: getTableColumns(tiers),
+        member: page.uuid,
+      })
+      .from(page)
+      .innerJoin(subscriptions, eq(page.id, subscriptions.memberId))
+      .innerJoin(tiers, eq(subscriptions.tierId, tiers.id))
+      .where(sql`${subscriptions.status} not in ('incomplete', 'incomplete_expired')`)
+      // members_resolved_subscription prioritizes active subscriptions,
+      // then the most recently recorded one, regardless of later updates.
+      .orderBy(desc(subscriptions.entitled), desc(sql`stripe_subscriptions.rowid`)),
+    db
       .select({ total: count() })
       .from(profile)
       .innerJoin(user, eq(profile.uuid, user.id))
@@ -227,13 +267,28 @@ async function readProfiles(
       tiers: [],
       status: "free",
       granted_at: null,
+      complimentaryTier: null,
+      paidSubscriptions: [],
     });
   }
   for (const { member: uuid, tier, granted_at } of memberships) {
     const member = members.get(uuid)!;
     member.status = "comped";
     member.tiers.push(tier);
+    member.complimentaryTier = tier;
     member.granted_at = granted_at;
+  }
+  for (const { member: uuid, subscription, tier } of paid) {
+    const member = members.get(uuid)!;
+    const { memberId: _memberId, tierId, ...details } = subscription;
+    member.paidSubscriptions.push({ ...details, tier });
+    if (details.entitled) {
+      // A legacy Stripe complimentary price is already a subscription.
+      // It must not create a second synthetic plan or mask a paid plan.
+      if (member.status !== "paid")
+        member.status = details.nickname?.toLowerCase() === "complimentary" ? "comped" : "paid";
+      if (!member.tiers.some((item) => item.id === tierId)) member.tiers.push(tier);
+    }
   }
   for (const { member: uuid, ...newsletter } of choices) {
     const member = members.get(uuid)!;
@@ -277,17 +332,27 @@ export async function setMemberTiers(
 ) {
   const db = drizzle(binding);
   const person = sql`select uuid from member_profile where id = ${memberId} and ${canEditMembers(actorId)}`;
+  const eligible = sql`select uuid from (${person}) where not exists (
+    select 1 from stripe_access where member_uuid = uuid)`;
   const [, , people] = await db
     .batch([
-      memberGrant(db, person, ids),
+      memberGrant(db, eligible, ids),
       db
         .update(user)
         .set({ updatedAt: sql`max(updated_at + 1, ${Date.now()})` })
         .where(sql`id = (${person}) and changes() = 1`),
-      db.select({ uuid: sql<string>`uuid` }).from(sql`(${person})`),
+      db
+        .select({ tier: sql<string | null>`tier_id` })
+        .from(sql`(${person}) left join stripe_access on member_uuid = uuid`),
     ])
     .catch(tierWriteError);
-  return people.length === 1;
+  // Echoing the same product is harmless, but editing the complimentary
+  // list must never change or outlive an active paid subscription.
+  if (people.some(({ tier }: { tier: string | null }) => tier && !ids.includes(tier)))
+    throw new TierInputError(
+      "Cannot delete a non-comped Product from a Member, because it has an active Subscription for the same product",
+    );
+  return people.length > 0;
 }
 
 function initialNewsletters(ids?: string[]) {

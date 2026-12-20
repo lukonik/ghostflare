@@ -4,7 +4,7 @@ import { ChevronRight, Search, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
 import { adminRequest, getAdmin } from "./api";
 import type { TierReference } from "./tiers/api";
-import { ComplimentarySubscriptions } from "./tiers/complimentary";
+import { MemberSubscriptions, type Subscription } from "./tiers/complimentary";
 
 type Newsletter = { id: string; name: string; description: string | null };
 type Member = {
@@ -13,6 +13,7 @@ type Member = {
   name: string | null;
   status: "free" | "comped" | "paid";
   tiers?: TierReference[];
+  subscriptions: Subscription[];
   created_at: string;
   newsletters: Newsletter[];
 };
@@ -111,7 +112,8 @@ function MemberDetails({ id }: { id: string }) {
           <input className="staff-input" readOnly value={member.email} />
         </label>
       </div>
-      <ComplimentarySubscriptions
+      <MemberSubscriptions
+        subscriptions={member.subscriptions}
         tiers={member.tiers ?? []}
         status={member.status}
         save={async (tierId) => {

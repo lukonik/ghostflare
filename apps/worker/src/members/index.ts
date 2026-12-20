@@ -14,6 +14,7 @@ import { consumeBudget, resetLimit, siteTitle } from "@ghostflare/database/staff
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
 import { memberAccount, portalNewsletters, signupNewsletters } from "./preferences";
+import { stripeWebhook, type BillingEnv } from "./stripe";
 import {
   empty,
   identityToken,
@@ -194,14 +195,15 @@ async function exchange(ctx: Members, url: URL) {
 
 export async function handleMembers(
   request: Request,
-  env: StaffEnv,
+  env: StaffEnv & BillingEnv,
 ): Promise<Response | undefined> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/members/")) return;
   if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN)
     return new Response("Members are not configured", { status: 503, headers: privateHeaders });
-  const ctx = members(request, env);
   const action = request.method + " " + url.pathname.replace(/\/$/, "");
+  if (action === "POST /members/webhooks/stripe") return stripeWebhook(request, env);
+  const ctx = members(request, env);
   if (action === "GET /members" && url.searchParams.has("token")) return exchange(ctx, url);
   switch (action) {
     case "GET /members/.well-known/jwks.json":

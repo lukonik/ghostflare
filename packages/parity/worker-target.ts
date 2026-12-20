@@ -91,7 +91,7 @@ export async function workerPublication(
         }),
       );
     }
-    return { origin, reader, tick, stop: () => worker.dispose() };
+    return { origin, reader, tick, db, stop: () => worker.dispose() };
   } catch (error) {
     await worker.dispose();
     throw error;
