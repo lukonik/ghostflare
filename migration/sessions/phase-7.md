@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 6 of 26 issues verified · [#24–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 7 of 26 issues verified · [#25–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -235,13 +235,49 @@ Use the [workspace checks](../../docs/workspace.md), Batch 1 commands and [sched
 
 The client lacked a named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions and configured models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The orchestrator integrated the API, Cron handler, controlled clocks and public comparisons, ran the checks and handled GitHub and the handoff.
 
+## Batch 7 · Rich editor cards
+
+2026-12-20 · **Verified [#24](https://github.com/lukonik/ghostflare/issues/24#issuecomment-7884630420) on [main at 3d34a19](https://github.com/lukonik/ghostflare/commit/3d34a196b20f2d5fcb60b3dcf20d6bb9886f7197).** The clean base was `51f2574`. Issues #1–23 had completed closures and evidence on main. The only prerequisite for #24 was #17. The four card families shared one editor, renderer and publication fixture. No other ticket was included.
+
+The GitHub CLI was signed out. The verified owner connector read the native dependencies, created the commit and advanced main against the expected parent. The fetched tree matched the reviewed index. GitHub confirmed one evidence comment and closure as completed.
+
+### Results
+
+The [manifest](../manifest.json) records the Admin integration in `clients/admin`, browser reuse in `koenig/koenig-lexical` and `koenig/kg-clean-basic-html`, web rendering ports in `koenig/kg-default-nodes` and `koenig/kg-lexical-html-renderer`, and the API, link and Source work in `ghost`. The pinned inventory has 22 generated card families. One is the image card from #12. This batch covers four more. All 17 remaining families have explicit follow-up operations, with media work linked to #26 and newsletter cards to #34. Unassigned comparisons remain visible for scoping in the audit.
+
+| Check | Expected on Ghost and observed on both publications |
+| --- | --- |
+| [Reopen and edit in Admin](../../packages/parity/test/rich-cards.test.ts) | The owner created a paragraph, appended four version 1 cards through the Admin API and reloaded. Editing changed a JavaScript example to multiline HTML, underlined the updated caption, selected the divider, changed the button label, link and alignment and revised a blue callout to green. A fresh read preserved the exact ordered children, emphasis, emoji and audience fields. |
+| Reopen and publish | The reopened caption was underlined at 14 px. The left-aligned button was 41 px tall and its settings showed the saved URL. The last callout fit in the desktop viewport. Publishing preserved the full saved Lexical document. |
+| Anonymous web and Content API | Desktop and mobile Source returned the ordered HTML, escaped code as text, caption, rule, button and callout. The unchanged Ghost client returned the expected article and listing. Both public surfaces added the publication hostname as `ref` on eligible external links. Admin retained the original URL. |
+| [API edge cases](../../packages/parity/test/rich-card-api.test.ts) | Blank code and a button without a URL produced no HTML. A missing label became Button Title. The invalid legacy color fell back to white. The empty emoji stayed absent. Existing attribution, same-site links and an excluded domain kept their destinations. Adjacent button labels ran together in both plain text and excerpts. |
+| Access change | Public card HTML was present before restricting the post. Repeated anonymous reads of Source and keyed content then omitted the protected code, text and destinations. The second Worker confirmed cache misses followed by hits. The access change preserved the saved document. |
+| Sensitivity | Replacing only the edited caption with the old value in a copy of the Content API HTML failed on each target. Both normal reruns passed. |
+
+### Review and limits
+
+Independent code review identified two defects. The [fragment validator](../../apps/worker/src/posts/card-html.ts) now accepts Koenig’s underline, strike and combined formatting classes. The [outbound link port](../../apps/worker/src/posts/outbound-links.ts) preserves an ambiguous query key. Ghost’s literal separator made Chrome read `&copy-id` as `©-id`. Ghost also kept an unknown node in Lexical but omitted it from HTML. The Worker returned 422 for an unsupported node, an unported toggle, unsafe links or markup and restricted web cards. Failed edits left the version, HTML and Lexical intact. [G03](../gaps.md#g03) records both differences. Neither has an approved exception.
+
+The underline test initially raced Koenig’s selection handling on both targets. After repeated failures, complex_migrator waited for the formatting toolbar and verified the selection before applying the shortcut. The reopened editor uses computed underline styling. Public HTML uses a `u` element. Independent review cleared the fixes.
+
+Independent visual review compared four pairs in ignored `packages/parity/test-results/rich-cards/`. The [scoped Koenig scale](../../apps/worker/vite.config.ts) and [Admin styles](../../apps/worker/src/admin/admin.css) fixed oversized controls and a clipped callout. Source now loads the optional italic font. The final captures matched caption and button sizing and the mobile callout line break. The surrounding Admin controls and feature-image row still differ. Mobile Admin, insertion menus, deletion, per-card audiences, arbitrary HTML, large nested fragments and email output remain unchecked.
+
+### Reproduction
+
+Use the [workspace checks](../../docs/workspace.md), Batch 1 inventory commands and [rich card comparisons](../../packages/parity/README.md#compare-rich-editor-cards). The clean reference matched Ghost 6.85.0 at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. Smoke verified Admin, Source and the Content API. Writes used disposable SQLite Ghost with Source 1.7.7, loopback mail and local workerd with D1 and R2. The checks used Chrome, Node 26.15.0 and pnpm 11.25.0.
+
+- Ghost passed the 26 earlier comparisons in 416.42 s. Both final card cases passed in 30.62 s. The deliberately changed browser comparison failed only at the stale caption.
+- With `PARITY_WORKER=1`, the 26 cases outside Ghost storage and the browser card case passed in 117.30 s. The final focused run passed 5/5 in 30.16 s, covering both new cases plus draft, image and page regressions after the caption fix. All 27 distinct Worker comparisons passed across the runs.
+- Frozen install, typecheck, lint, formatting, 39 local D1 tests, build, Worker smoke, manifest regeneration, 17 inventory and graph tests and diff checks passed. Vite still warns about chunk size. The manifest covers 10,202 paths in 69 groups with no cycles or missing providers, seven pending decisions and no fully complete groups.
+
+The client had no named role selector. All 14 project definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions and configured models and efforts for ui_migrator, test_writer, complex_migrator, reviewer and visual_reviewer. The orchestrator implemented rendering and attribution, integrated the changes and API checks and handled GitHub and the handoff.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#24, round-trip rich editor cards](https://github.com/lukonik/ghostflare/issues/24)** is the earliest eligible issue. After #23 closed, #24, #25, #27, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#25, deliver responsive images](https://github.com/lukonik/ghostflare/issues/25)** is the earliest eligible issue. After #24 closed, #25, #26, #27, #28, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #26 | #24 |
 | #29 | #27, #28 |
 | #30 | #26 |
 | #32, #34, #36 | #31 |
