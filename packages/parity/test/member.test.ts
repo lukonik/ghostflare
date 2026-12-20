@@ -195,7 +195,7 @@ test("A member sharing a staff email cannot edit, and member logout preserves st
       await page.getByRole("dialog").getByRole("button", { name: "Sign in" }).click();
       await page.getByText("Check your email").waitFor();
       await followLink(page, mailUrl, "signin", 3);
-      await page.getByRole("button", { name: "Account", exact: true }).click();
+      await page.getByRole("link", { name: "Account", exact: true }).click();
       await page.getByText(fixture.email, { exact: true }).waitFor();
       await page.getByRole("button", { name: "Sign out" }).click();
       await page.getByRole("button", { name: "Sign in", exact: true }).waitFor();

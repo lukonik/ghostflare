@@ -80,6 +80,7 @@ async function checkPrivate(page: Page, origin: string, id: string) {
   await input.fill(revised);
   await input.press("ControlOrMeta+s");
   await expect.poll(async () => (await read()).title, { timeout: 10000 }).toBe(revised);
+  expect((await read()).slug).toBe(fixture.slug + "-revisited");
   expect(JSON.parse((await read()).lexical)).toStrictEqual(JSON.parse(draft.lexical));
   const wrongType = await page.request.put(path, {
     headers: { "Content-Type": "text/plain" },

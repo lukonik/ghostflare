@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contentImagePath } from "../media/path";
 
 export const escapeHtml = (text: string) =>
   text
@@ -18,16 +19,79 @@ const paragraph = z.object({
   type: z.literal("paragraph"),
   children: z.array(z.union([text, z.object({ type: z.literal("linebreak") })])),
 });
+const image = z.object({
+  type: z.literal("image"),
+  src: z.url({ protocol: /^https?$/ }),
+  alt: z.string().default(""),
+  title: z.string().default(""),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  cardWidth: z.enum(["regular", "wide", "full"]).default("regular"),
+  caption: z.string().default(""),
+  href: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]).default(""),
+  visibility: z
+    .object({
+      web: z.object({
+        nonMember: z.literal(true),
+        memberSegment: z.literal("status:free,status:-free"),
+      }),
+    })
+    .optional(),
+});
+
+function renderImage(node: z.infer<typeof image>, origin: string) {
+  const src = new URL(node.src);
+  if (
+    src.origin !== origin ||
+    src.href !== node.src ||
+    src.username ||
+    src.password ||
+    !contentImagePath.test(src.pathname) ||
+    src.search ||
+    src.hash
+  )
+    throw new Error("Invalid image URL");
+  const width = node.cardWidth === "regular" ? "" : " kg-width-" + node.cardWidth;
+  const caption = node.caption ? "<figcaption>" + escapeHtml(node.caption) + "</figcaption>" : "";
+  const title = node.title ? ' title="' + escapeHtml(node.title) + '"' : "";
+  const img =
+    '<img src="' +
+    escapeHtml(node.src) +
+    '" class="kg-image" alt="' +
+    escapeHtml(node.alt) +
+    '" loading="lazy"' +
+    title +
+    ' width="' +
+    node.width +
+    '" height="' +
+    node.height +
+    '">';
+  const content = node.href ? '<a href="' + escapeHtml(node.href) + '">' + img + "</a>" : img;
+  return (
+    '<figure class="kg-card kg-image-card' +
+    width +
+    (caption ? " kg-card-hascaption" : "") +
+    '">' +
+    content +
+    caption +
+    "</figure>"
+  );
+}
 const document = z.object({
-  root: z.object({ type: z.literal("root"), children: z.array(paragraph) }),
+  root: z.object({
+    type: z.literal("root"),
+    children: z.array(z.discriminatedUnion("type", [paragraph, image])),
+  }),
 });
 
 // Validate a rendering view. Persist the original JSON, including Koenig's
 // version, direction and editor metadata, without reserializing the view.
-export function renderLexical(serialized: string) {
+export function renderLexical(serialized: string, origin: string) {
   const { root } = document.parse(JSON.parse(serialized));
   return root.children
-    .map((block) => {
+    .map((block, index) => {
+      if (block.type === "image") return renderImage(block, origin);
+      if (!block.children.length && index === root.children.length - 1) return "";
       const inner = block.children
         .map((leaf) => {
           if (leaf.type === "linebreak") return "<br>";

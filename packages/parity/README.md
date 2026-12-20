@@ -31,7 +31,7 @@ Select `pnpm parity publishing.test.ts` to run just the publishing scenario. The
 
 **Use an empty, disposable local publication with outbound mail disabled.** The scenario completes owner setup, saves a draft and publishes it. The harness leaves a supplied target running with that data. Prepare a fresh target for every invocation.
 
-Set `PARITY_TARGET` to its origin, for example `http://127.0.0.1:2371`, and run `pnpm parity`. Configure the target's public URL to match. The runner accepts only HTTP on 127.0.0.1 with an explicit port and rejects the persistent reference on 2368. Clear the variable before repeating the default proof. Use the same UTC, English, web-only fixture and theme behavior on both sides. The current Worker smoke page cannot yet serve this scenario.
+Set `PARITY_TARGET` to its origin, for example `http://127.0.0.1:2371`, and run `pnpm parity publishing.test.ts`. Configure the target's public URL to match. The runner accepts only HTTP on 127.0.0.1 with an explicit port and rejects the persistent reference on 2368. Clear the variable before repeating the default proof. Use the same UTC, English, web-only fixture and theme behavior on both sides. Leave both target variables unset for the default Ghost comparison.
 
 ## Compare owner sessions
 
@@ -65,6 +65,20 @@ try { pnpm parity draft.test.ts member.test.ts themes.test.ts } finally { Remove
 - [Member](test/member.test.ts) signs up and signs in through same-origin browser requests and captured mail links, verifies a free member identity and tests the same email with staff cookies. Ghost's external Portal bundle is blocked. The Worker also exercises the local Portal form. The pilot supports isolated delivery only.
 - [Draft](test/draft.test.ts) reopens a Koenig paragraph from the Admin API and in Chrome. It checks the UUID preview, anonymous denials, invalid JSON in Lexical, rejected stale edits, wrong media type, list navigation, keyboard save and immediate Back. The preview link is shareable. Keep it private.
 - [Themes](test/themes.test.ts) exercises upload, activation, invalid replacement and switching back through Admin and the API. The Handlebars reference includes Ghost's head, foot and card styling requirements. The Liquid ZIP has a root `package.json` with name and version, `index.liquid`, `post.liquid` and optionally `page.liquid`. The [validator](../../apps/worker/src/themes/bundle.ts) accepts escaped title and post variables with a small filter set. The sandboxed minimal themes have no Portal script, data queries, settings, assets or partials. This verifies the switch independently of the default Source workflow.
+
+## Compare images and web publishing
+
+Leave ports 2370 and 2376 free. The local Worker uses disposable D1 and R2 bindings. Run these commands from the repository root.
+
+```powershell
+pnpm parity image.test.ts publishing.test.ts
+pnpm build
+$env:PARITY_WORKER = "1"
+try { pnpm parity image.test.ts publishing.test.ts } finally { Remove-Item Env:PARITY_WORKER }
+```
+
+- [Image](test/image.test.ts) checks duplicate naming, invalid media, typing after failure and retry on the same card. Reopen the editor, edit the paragraph, compare the entire persisted image node, decode both preview and public images and compare original PNG bytes. The fixture covers an original 1 × 1 PNG. The pilot accepts PNG, JPEG, GIF and WebP with at most 10 MiB per request and 100 megapixels per image. Resizing, SVG and rich captions remain open.
+- [Publishing](test/publishing.test.ts) removes the seeded Coming soon article only from its own disposable Ghost. It compares one published article through Admin, the public site, raw Content API reads and unmodified `@tryghost/content-api` read and browse calls with authors. For visual review, compare each pair in ignored `packages/parity/test-results/source/` at 1280 × 800 and 390 × 844. Both viewers block external requests. The Worker uses locally served Inter and a neutral background when the reference cover is unavailable. Keep the images local.
 
 ## What must match
 

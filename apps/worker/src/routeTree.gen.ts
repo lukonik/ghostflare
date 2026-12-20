@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as GhostIndexRouteImport } from './routes/ghost.index'
+import { Route as MembersPortalIndexRouteImport } from './routes/members.portal.index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const GhostIndexRoute = GhostIndexRouteImport.update({
   path: '/ghost/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MembersPortalIndexRoute = MembersPortalIndexRouteImport.update({
+  id: '/members/portal/',
+  path: '/members/portal/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ghost/': typeof GhostIndexRoute
+  '/members/portal/': typeof MembersPortalIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ghost': typeof GhostIndexRoute
+  '/members/portal': typeof MembersPortalIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ghost/': typeof GhostIndexRoute
+  '/members/portal/': typeof MembersPortalIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ghost/'
+  fullPaths: '/' | '/ghost/' | '/members/portal/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ghost'
-  id: '__root__' | '/' | '/ghost/'
+  to: '/' | '/ghost' | '/members/portal'
+  id: '__root__' | '/' | '/ghost/' | '/members/portal/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   GhostIndexRoute: typeof GhostIndexRoute
+  MembersPortalIndexRoute: typeof MembersPortalIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GhostIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/members/portal/': {
+      id: '/members/portal/'
+      path: '/members/portal'
+      fullPath: '/members/portal/'
+      preLoaderRoute: typeof MembersPortalIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   GhostIndexRoute: GhostIndexRoute,
+  MembersPortalIndexRoute: MembersPortalIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

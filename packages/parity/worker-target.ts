@@ -55,6 +55,7 @@ export async function workerPublication(settings: Record<string, string> = {}) {
           env: {
             DB: { type: "d1", id: "publication" },
             THEMES: { type: "r2", name: "themes" },
+            MEDIA: { type: "r2", name: "media" },
             ...Object.fromEntries(
               Object.entries(bindings).map(([name, value]) => [name, { type: "text", value }]),
             ),

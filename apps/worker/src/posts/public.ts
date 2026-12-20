@@ -1,4 +1,8 @@
 import { contentKey, createPostRepository } from "@ghostflare/database";
+import { bylines, siteTitle } from "@ghostflare/database/staff";
+import { currentMember } from "../members";
+import { renderTheme, type ThemeEnv } from "../themes";
+import { renderSource } from "../source";
 import type { StaffEnv } from "../auth";
 import { failure, respond } from "../auth/http";
 import { pagination } from "./admin";
@@ -42,16 +46,139 @@ export async function preview(request: Request, env: StaffEnv) {
   );
 }
 
+type PublicPost = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof createPostRepository>["findPublicBySlug"]>>
+>;
+const withAuthor = (post: PublicPost, authors: Map<string, string>) => {
+  const author = authors.get(post.authorId) ?? "Ghost";
+  const authorSlug =
+    author
+      .split(" ")[0]
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "user";
+  return { ...post, author, authorSlug };
+};
+const utc = (date: string | null) => date?.replace(/\.\d{3}Z$/, "+00:00") ?? null;
+
+function contentFields(post: ReturnType<typeof withAuthor>, url: URL) {
+  const { author, authorSlug } = post;
+  const person = {
+    id: post.authorId,
+    name: author,
+    slug: authorSlug,
+    url: url.origin + "/author/" + authorSlug + "/",
+  };
+  const data = {
+    id: post.id,
+    title: post.title,
+    slug: post.slug,
+    html: post.html,
+    visibility: post.visibility,
+    url: url.origin + "/" + post.slug + "/",
+    created_at: utc(post.createdAt),
+    updated_at: utc(post.updatedAt),
+    published_at: utc(post.publishedAt),
+    access: true,
+    feature_image: null,
+    custom_excerpt: null,
+    canonical_url: null,
+    ...(url.searchParams.get("include")?.split(",").includes("authors")
+      ? { authors: [person], primary_author: person }
+      : {}),
+  };
+  const fields = url.searchParams.get("fields")?.split(",");
+  if (!fields) return data;
+  return Object.fromEntries(
+    Object.entries(data).filter(([name]) => fields.includes(name) || name === "slug"),
+  );
+}
+
+function segment(path: string) {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return "";
+  }
+}
+
 export async function contentPosts(request: Request, env: StaffEnv) {
-  const { pathname, searchParams } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname, searchParams } = url;
   if (searchParams.get("key") !== (await contentKey(env.DB)))
     return failure(401, "UnauthorizedError", "Invalid API key");
   const repo = createPostRepository(env.DB);
+  const authors = await bylines(env.DB);
+  const format = (post: PublicPost) => contentFields(withAuthor(post, authors), url);
   if (pathname === "/ghost/api/content/posts/") {
-    const { posts, total } = await repo.listPublic({ page: 1, limit: 15 });
-    return respond(200, { posts, meta: { pagination: pagination(1, 15, total) } });
+    const page = Number(searchParams.get("page") ?? 1),
+      limit = Number(searchParams.get("limit") ?? 15);
+    if (
+      !Number.isSafeInteger(page) ||
+      !Number.isSafeInteger(limit) ||
+      !Number.isSafeInteger(page * limit) ||
+      page < 1 ||
+      limit < 1 ||
+      limit > 100
+    )
+      return failure(400, "BadRequestError", "Invalid pagination.");
+    const { posts, total } = await repo.listPublic({ page, limit });
+    return respond(200, {
+      posts: posts.map(format),
+      meta: { pagination: pagination(page, limit, total) },
+    });
   }
   const slug = /^\/ghost\/api\/content\/posts\/slug\/([^/]+)\/$/.exec(pathname)?.[1];
-  const post = slug && (await repo.findPublicBySlug(slug));
-  return post ? respond(200, { posts: [post] }) : failure(404, "NotFoundError", "Post not found.");
+  const post = slug && (await repo.findPublicBySlug(segment(slug)));
+  return post
+    ? respond(200, { posts: [format(post)] })
+    : failure(404, "NotFoundError", "Post not found.");
+}
+
+export async function publicPage(request: Request, env: ThemeEnv) {
+  const { origin, pathname } = new URL(request.url);
+  const repo = createPostRepository(env.DB);
+  const slug = /^\/([^/]+)\/$/.exec(pathname)?.[1];
+  const detail = slug && (await repo.findPublicBySlug(segment(slug)));
+  const page = pathname === "/" ? 1 : Number(/^\/page\/([1-9]\d*)\/$/.exec(pathname)?.[1]);
+  const limit = 12;
+  if (!detail && !Number.isSafeInteger(page * limit))
+    return new Response("Page not found", { status: 404 });
+  if (!detail && page === 1 && pathname !== "/") return Response.redirect(origin + "/", 301);
+  const view = detail ? "post" : "index";
+  const title = await siteTitle(env.DB);
+  const custom = await renderTheme(request, env, view, {
+    site: { title },
+    post: detail ? { title: detail.title, html: detail.html } : undefined,
+  });
+  if (custom) return custom;
+  const [key, authors, member] = await Promise.all([
+    contentKey(env.DB),
+    bylines(env.DB),
+    currentMember(request, env),
+  ]);
+  const listing = detail ? null : await repo.listPublic({ page, limit });
+  const pages = Math.max(1, Math.ceil((listing?.total ?? 0) / limit));
+  if (!detail && page > pages) return new Response("Page not found", { status: 404 });
+  const posts = listing?.posts.map((row) => withAuthor(row, authors)) ?? [];
+  const html = renderSource({
+    view,
+    title,
+    origin,
+    key,
+    posts,
+    page: detail ? 1 : page,
+    pages,
+    post: detail ? withAuthor(detail, authors) : undefined,
+    member: !!member,
+  });
+  return new Response(request.method === "HEAD" ? null : html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "private, no-store",
+      Vary: "Cookie",
+    },
+  });
 }

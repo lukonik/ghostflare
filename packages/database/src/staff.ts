@@ -16,6 +16,11 @@ export async function siteTitle(db: D1Database) {
   return (await drizzle(db).select().from(publication).get())?.title ?? "Ghost";
 }
 
+export async function bylines(db: D1Database) {
+  const authors = await drizzle(db).select({ id: user.id, name: user.name }).from(user);
+  return new Map(authors.map((author) => [author.id, author.name]));
+}
+
 export const user = sqliteTable("staff_user", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),

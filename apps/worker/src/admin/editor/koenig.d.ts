@@ -11,11 +11,11 @@ declare module "@tryghost/koenig-lexical" {
     children: ReactNode;
     fileUploader: {
       fileTypes: Record<string, { mimeTypes: string[] }>;
-      useFileUpload: () => {
+      useFileUpload: (type: string) => {
         isLoading: boolean;
-        upload: () => Promise<null>;
+        upload: (files: FileList | File[]) => Promise<{ url: string; fileName: string }[] | null>;
         progress: number;
-        errors: string[];
+        errors: { fileName: string; message: string }[];
         filesNumber: number;
       };
     };
@@ -23,11 +23,15 @@ declare module "@tryghost/koenig-lexical" {
     onError: (error: Error) => void;
   }>;
 
+  export interface SerializedBody {
+    root: { children: Array<{ type: string; src?: string }> };
+  }
+
   export const KoenigEditor: ComponentType<{
     children?: ReactNode;
     cursorDidExitAtTop: () => void;
     isSnippetsEnabled: boolean;
-    onChange: (state: unknown) => void;
+    onChange: (state: SerializedBody) => void;
     placeholderText: string;
     readOnly: boolean;
     registerAPI: (api: KoenigAPI | null) => void;

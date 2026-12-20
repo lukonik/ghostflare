@@ -1,20 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
 import { ChevronRight, FileText } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { adminRequest, getAdmin } from "../api";
+import { PublishedDialog, publicationKey } from "./publish";
 
-export interface Draft {
+export interface Post {
   id: string;
   uuid: string;
   title: string;
   lexical: string | null;
   updated_at: string;
-  status: string;
+  status: "draft" | "published";
+  url: string;
 }
 
-interface DraftList {
-  posts: Draft[];
+interface PostList {
+  posts: Post[];
   meta?: { pagination: { next: number | null } };
 }
 
@@ -23,54 +25,70 @@ export interface Canvas {
   lexical: string | null;
 }
 
-export const draftListKey = ["admin", "drafts"];
-export const draftKey = (id: string | undefined) => ["admin", "post", id];
+export const postListKey = ["admin", "posts"];
+export const postKey = (id: string | undefined) => ["admin", "post", id];
 const postsEndpoint = "posts/";
 const postEndpoint = (id: string) => postsEndpoint + encodeURIComponent(id) + "/";
 export const postEditorUrl = (id?: string) =>
   "#/editor/post/" + (id ? encodeURIComponent(id) + "/" : "");
 
-export async function loadDraft(id: string) {
-  const { posts } = await getAdmin<{ posts: Draft[] }>(postEndpoint(id) + "?formats=lexical");
-  if (posts[0]?.status !== "draft") throw new Error("This post is no longer a draft.");
-  return posts[0];
+export async function loadPost(id: string) {
+  const { posts } = await getAdmin<{ posts: Post[] }>(postEndpoint(id) + "?formats=lexical");
+  const post = posts[0];
+  if (!post) throw new Error("Post not found.");
+  return post;
 }
 
-export async function writeDraft(canvas: Canvas, previous?: Draft): Promise<Draft> {
+export async function writePost(
+  canvas: Canvas,
+  previous?: Post,
+  status = previous?.status ?? "draft",
+): Promise<Post> {
   const endpoint = previous ? postEndpoint(previous.id) : postsEndpoint;
   const body = {
     posts: [
       {
         title: canvas.title || "(Untitled)",
         lexical: canvas.lexical,
-        status: "draft",
+        status,
         updated_at: previous?.updated_at,
       },
     ],
   };
-  const data: { posts: Draft[] } = JSON.parse(
+  const data: { posts: Post[] } = JSON.parse(
     await adminRequest(endpoint + "?formats=lexical", previous ? "PUT" : "POST", body),
   );
-  return data.posts[0];
+  const post = data.posts[0];
+  if (!post || post.status !== status) throw new Error("The post could not be saved.");
+  return post;
 }
 
 export function Posts() {
+  const queryClient = useQueryClient();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [publication, setPublication] = useState(() =>
+    queryClient.getQueryData<Pick<Post, "title" | "url">>(publicationKey),
+  );
   const [page, setPage] = useState(1);
   const { data, isPending, error, refetch } = useQuery({
-    queryKey: [...draftListKey, page],
+    queryKey: [...postListKey, page],
     queryFn: () =>
-      getAdmin<DraftList>(
-        postsEndpoint +
-          "?" +
-          new URLSearchParams({ filter: "status:draft", limit: "30", page: String(page) }),
+      getAdmin<PostList>(
+        postsEndpoint + "?" + new URLSearchParams({ limit: "30", page: String(page) }),
       ),
   });
   const next = data?.meta?.pagination.next;
 
+  useEffect(() => {
+    queryClient.removeQueries({ queryKey: publicationKey, exact: true });
+  }, [queryClient]);
+
   return (
     <main className="min-w-0 flex-1 px-6 py-8 sm:px-10">
       <header className="flex items-center justify-between gap-4 pb-5">
-        <h1 className="text-3xl font-bold tracking-tight">Posts</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold tracking-tight">
+          Posts
+        </h1>
         <a
           href={postEditorUrl()}
           className="rounded-lg bg-[#15171a] px-4 py-2 text-sm font-semibold text-white hover:bg-black"
@@ -106,7 +124,9 @@ export function Posts() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{post.title}</span>
-                  <span className="text-sm text-gray-500">Draft</span>
+                  <span className="text-sm text-gray-500">
+                    {post.status === "published" ? "Published" : "Draft"}
+                  </span>
                 </span>
                 <ChevronRight className="shrink-0 text-gray-400" size={17} aria-hidden />
               </a>
@@ -124,6 +144,11 @@ export function Posts() {
           </Button>
         </nav>
       )}
+      <PublishedDialog
+        post={publication}
+        onClose={() => setPublication(undefined)}
+        finalFocus={() => heading.current}
+      />
     </main>
   );
 }

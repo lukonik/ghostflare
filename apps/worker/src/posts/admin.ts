@@ -10,7 +10,12 @@ const body = z.object({
       z.object({
         title: z.string().max(255).optional(),
         slug: z.string().max(191).optional(),
-        status: z.literal("draft").optional(),
+        status: z.enum(["draft", "published"]).optional(),
+        visibility: z.literal("public").optional(),
+        newsletter: z.null().optional(),
+        email_segment: z.null().optional(),
+        email_only: z.literal(false).optional(),
+        posts_meta: z.object({ email_only: z.literal(false).optional() }).nullish(),
         lexical: z.string().nullish(),
         updated_at: z.string().optional(),
       }),
@@ -45,8 +50,8 @@ function serialize(
     html: post.html,
     created_at: post.createdAt,
     updated_at: post.updatedAt,
-    published_at: post.publishedAt,
-    url: origin + "/p/" + post.uuid + "/",
+    published_at: post.publishedAt?.replace(/\.\d{3}Z$/, ".000Z") ?? null,
+    url: origin + (post.status === "published" ? "/" + post.slug + "/" : "/p/" + post.uuid + "/"),
     email: null,
     newsletter: null,
   };
@@ -57,14 +62,17 @@ const collision = () =>
   failure(409, "UpdateCollisionError", "Saving failed! Someone else is editing this post.", {
     code: "UPDATE_COLLISION",
   });
-const slugify = (value: string) =>
-  value
-    .normalize("NFKD")
-    .toLowerCase()
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .slice(0, 180)
-    .replace(/^-|-$/g, "") || "untitled";
+function slugify(value: string) {
+  const slug =
+    value
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .slice(0, 180)
+      .replace(/^-|-$/g, "") || "untitled";
+  return ["ghost", "amp", "rss"].includes(slug) ? slug + "-post" : slug;
+}
 
 export async function adminPosts(request: Request, env: StaffEnv) {
   const { pathname, searchParams, origin } = new URL(request.url);
@@ -109,19 +117,32 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   const parsed = body.safeParse(payload);
   if (!parsed.success) return failure(422, "ValidationError", "Invalid post.");
   const [input] = parsed.data.posts;
+  if (
+    (!existing && input.status === "published") ||
+    (existing?.status === "published" && input.status === "draft") ||
+    searchParams.has("newsletter") ||
+    searchParams.has("email_segment")
+  ) {
+    return failure(422, "ValidationError", "Only web publication of a saved draft is supported.");
+  }
   if (existing && input.updated_at !== existing.updatedAt) return collision();
   const title = (input.title ?? existing?.title)?.trim() || "(Untitled)";
   const lexical =
     input.lexical ?? existing?.lexical ?? '{"root":{"type":"root","version":1,"children":[]}}';
   let html: string;
   try {
-    html = renderLexical(lexical);
+    html = renderLexical(lexical, origin);
   } catch {
     return failure(422, "ValidationError", "Invalid lexical structure.", {
       help: "https://docs.ghost.org/publishing/",
     });
   }
-  const desired = slugify(input.slug || existing?.slug || title);
+  const automatic =
+    existing &&
+    !existing.publishedAt &&
+    input.status !== "published" &&
+    existing.slug === slugify(existing.title);
+  const desired = slugify(input.slug || (automatic ? title : existing?.slug) || title);
   let slug = desired;
   for (let suffix = 2; ; suffix++) {
     const owner = await repo.slugOwner(slug);
@@ -132,14 +153,20 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   const fields = { title, slug, lexical, html };
   try {
     const saved = existing
-      ? await repo.edit(id, existing.updatedAt, fields)
+      ? await repo.edit(id, existing.updatedAt, {
+          ...fields,
+          status: input.status,
+          publisherId: staff.id,
+        })
       : await repo.createDraft({
           ...fields,
           id: crypto.randomUUID().replaceAll("-", "").slice(0, 24),
           authorId: staff.id,
         });
     if (!saved) return collision();
-    return respond(existing ? 200 : 201, { posts: [serialize(saved, origin)] });
+    const response = respond(existing ? 200 : 201, { posts: [serialize(saved, origin)] });
+    if (saved.status === "published") response.headers.set("X-Cache-Invalidate", "/*");
+    return response;
   } catch (error) {
     const cause = error instanceof Error ? String(error.cause) : "";
     if (cause.includes("post_size"))

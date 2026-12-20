@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
 import {
   Dialog,
@@ -20,8 +20,9 @@ import {
 } from "react";
 import type { KoenigAPI } from "@tryghost/koenig-lexical";
 import { AdminError } from "../api";
-import { draftKey, loadDraft, type Draft } from "./posts";
-import { useDraft } from "./use-draft";
+import { loadPost, postKey, type Post } from "./posts";
+import { publicationKey, PublishDialog } from "./publish";
+import { usePostEditor } from "./use-draft";
 
 export { Posts } from "./posts";
 
@@ -57,8 +58,8 @@ class EditorErrorBoundary extends Component<
 type LeaveGuard = React.RefObject<(() => Promise<unknown>) | null>;
 export function Editor({ postId, beforeLeave }: { postId?: string; beforeLeave: LeaveGuard }) {
   const { data, error, refetch } = useQuery({
-    queryKey: draftKey(postId),
-    queryFn: () => loadDraft(postId!),
+    queryKey: postKey(postId),
+    queryFn: () => loadPost(postId!),
     enabled: Boolean(postId),
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -84,14 +85,16 @@ export function Editor({ postId, beforeLeave }: { postId?: string; beforeLeave: 
       </main>
     );
   }
-  return <DraftEditor key={postId} initial={data} beforeLeave={beforeLeave} />;
+  return <PostEditor key={postId} initial={data} beforeLeave={beforeLeave} />;
 }
 
-function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: LeaveGuard }) {
-  const [initialDraft] = useState(initial);
+function PostEditor({ initial, beforeLeave }: { initial?: Post; beforeLeave: LeaveGuard }) {
+  const queryClient = useQueryClient();
+  const [initialPost] = useState(initial);
   const [title, setTitle] = useState(
-    initialDraft?.title === "(Untitled)" ? "" : (initialDraft?.title ?? ""),
+    initialPost?.title === "(Untitled)" ? "" : (initialPost?.title ?? ""),
   );
+  const [publishOpen, setPublishOpen] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [openingPreview, setOpeningPreview] = useState(false);
   const [ready, setReady] = useState(false);
@@ -100,11 +103,13 @@ function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: L
   const initialized = useRef(false);
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
-  const draft = useDraft(initialDraft, title);
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const publishButton = useRef<HTMLButtonElement>(null);
+  const editor = usePostEditor(initialPost, title);
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+  const published = editor.post?.status === "published";
   useEffect(() => {
-    beforeLeave.current = () => draftRef.current.flush();
+    beforeLeave.current = () => editorRef.current.beforeNavigation();
     return () => {
       beforeLeave.current = null;
     };
@@ -114,23 +119,29 @@ function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: L
     api.current = instance;
     if (!instance || initialized.current) return;
     initialized.current = true;
-    draftRef.current.initializeBody(instance.serialize());
+    editorRef.current.initializeBody(instance.serialize());
     setReady(true);
   }, []);
-  const onBodyChange = useCallback((lexical: string) => {
-    if (initialized.current) draftRef.current.stageBody(lexical);
+  const onBodyChange = useCallback((lexical: string, sources: Set<string>) => {
+    if (initialized.current) editorRef.current.stageBody(lexical, sources);
   }, []);
   const focusTitle = useCallback(() => titleInput.current?.focus(), []);
   const failEditor = useCallback(() => setFailed(true), []);
 
   function save() {
-    if (ready && !failed) void draft.flush().catch(() => {});
+    if (ready && !failed) void editor.flush().catch(() => {});
+  }
+
+  async function publish() {
+    const { title, url } = await editor.publish();
+    queryClient.setQueryData(publicationKey, { title, url });
+    location.hash = "/posts/";
   }
 
   async function openPreview() {
     setOpeningPreview(true);
     try {
-      const post = await draft.flush();
+      const post = await editor.flush();
       if (post) setPreview("/p/" + encodeURIComponent(post.uuid) + "/");
       else setPreview("");
     } catch {
@@ -142,18 +153,36 @@ function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: L
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
-      event.preventDefault();
-      if (ready && !failed) void draftRef.current.flush().catch(() => {});
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || typeof event.key !== "string")
+        return;
+      const key = event.key.toLowerCase();
+      if (key === "s") {
+        event.preventDefault();
+        if (!event.repeat && ready && !failed && !publishOpen) {
+          void editorRef.current.flush().catch(() => {});
+        }
+      }
+      if (
+        key === "p" &&
+        event.shiftKey &&
+        ready &&
+        !failed &&
+        !published &&
+        preview === null &&
+        !openingPreview
+      ) {
+        event.preventDefault();
+        if (!event.repeat && !editorRef.current.uploading) setPublishOpen(true);
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [ready, failed]);
+  }, [ready, failed, publishOpen, published, preview, openingPreview]);
 
   const saveMessage =
-    draft.saveError instanceof AdminError && draft.saveError.status === 409
+    editor.saveError instanceof AdminError && editor.saveError.status === 409
       ? "Saving failed! Someone else is editing this post."
-      : draft.saveError?.message;
+      : editor.saveError?.message;
 
   return (
     <main className="min-h-screen bg-white" data-testid="post-editor">
@@ -169,17 +198,22 @@ function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: L
               href="#/posts/"
               className="flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-black"
               onClick={(event) => {
+                if (editor.uploading) {
+                  event.preventDefault();
+                  return;
+                }
                 if (
                   event.ctrlKey ||
                   event.metaKey ||
                   event.shiftKey ||
                   event.altKey ||
+                  published ||
                   !ready ||
                   failed
                 )
                   return;
                 event.preventDefault();
-                void draft
+                void editor
                   .flush()
                   .then(() => {
                     location.hash = "/posts/";
@@ -191,18 +225,52 @@ function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: L
               Posts
             </a>
             <span role="status" data-testid="editor-status" className="text-sm text-gray-500">
-              {draft.saving ? "Saving…" : draft.hasSaved ? "Draft" : "New post"}
+              {editor.uploading
+                ? "Uploading image…"
+                : editor.saving
+                  ? "Saving…"
+                  : published
+                    ? "Published"
+                    : editor.post
+                      ? "Draft"
+                      : "New post"}
             </span>
           </div>
-          <div data-testid="editor-header-actions">
+          <div data-testid="editor-header-actions" className="flex items-center gap-2">
+            {published ? (
+              <a
+                href={editor.post?.url}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-2 text-sm font-semibold"
+              >
+                View post
+              </a>
+            ) : (
+              <Button
+                ref={previewButton}
+                type="button"
+                disabled={!ready || failed || openingPreview || editor.uploading}
+                onClick={() => void openPreview()}
+                className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
+              >
+                Preview
+              </Button>
+            )}
             <Button
-              ref={previewButton}
+              ref={publishButton}
               type="button"
-              disabled={!ready || failed || openingPreview}
-              onClick={() => void openPreview()}
-              className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
+              disabled={
+                !ready ||
+                failed ||
+                openingPreview ||
+                editor.uploading ||
+                (published && (!editor.dirty || editor.saving))
+              }
+              onClick={published ? save : () => setPublishOpen(true)}
+              className="rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
             >
-              Preview
+              {published ? "Update" : "Publish"}
             </Button>
           </div>
         </header>
@@ -225,14 +293,14 @@ function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: L
             aria-label="Post title"
             placeholder="Post title"
             value={title}
-            autoFocus={!initialDraft}
+            autoFocus={!initialPost}
             readOnly={failed}
             rows={1}
             onChange={(event) => {
               setTitle(event.target.value);
-              draft.stageTitle(event.target.value);
+              editor.stageTitle(event.target.value);
             }}
-            onBlur={save}
+            onBlur={published ? undefined : save}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -249,8 +317,9 @@ function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: L
           <EditorErrorBoundary onError={failEditor}>
             <Suspense fallback={<EditorLoading />}>
               <Body
-                lexical={initialDraft?.lexical ?? null}
+                lexical={initialPost?.lexical ?? null}
                 readOnly={failed}
+                startImage={editor.startImage}
                 onChange={onBodyChange}
                 onError={failEditor}
                 focusTitle={focusTitle}
@@ -314,6 +383,13 @@ function DraftEditor({ initial, beforeLeave }: { initial?: Draft; beforeLeave: L
           </div>
         </DialogContent>
       </Dialog>
+      <PublishDialog
+        open={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        onPublish={publish}
+        finalFocus={() => publishButton.current}
+        title={title.trim()}
+      />
     </main>
   );
 }

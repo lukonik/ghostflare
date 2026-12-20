@@ -184,7 +184,7 @@ export function createPostRepository(binding: D1Database) {
       );
       const [items, [summary]] = await db.batch([
         db
-          .select(publicFields)
+          .select({ ...publicFields, html: posts.html })
           .from(posts)
           .where(filter)
           .orderBy(desc(posts.publishedAt), desc(posts.updatedAt), desc(posts.id))
