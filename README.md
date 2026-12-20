@@ -2,7 +2,13 @@
 
 Ghostflare is an independent effort to port [Ghost](https://github.com/TryGhost/Ghost) to Cloudflare Workers. The goal is to let a publisher run one publication in their own Cloudflare account while keeping Ghost's editorial workflows and API contracts.
 
-**Status — design complete, implementation pending.** This repository contains the migration plan. There is no deployable application yet.
+The workspace serves a smoke page on a local Worker. A separate Ghost publication supplies the reference behavior for the port. Publishing features are still planned.
+
+## Run locally
+
+- [Worker setup and checks](docs/workspace.md) use Node.js and pnpm. Run `pnpm install --frozen-lockfile` and `pnpm test` to build and check the rendered page.
+- [Ghost reference](docs/reference.md) uses Git, Node.js and Docker. Verify the pinned release before starting the publication. The guide covers the bundled Source theme, seed post, HTTP checks and shutdown.
+- [Session reports](migration/sessions/) record progress, evidence and the next task. Start with the [Phase 0 handoff](migration/sessions/phase-0.md) to reproduce both environments.
 
 ## Start here
 
@@ -12,8 +18,8 @@ Ghostflare is an independent effort to port [Ghost](https://github.com/TryGhost/
 - [Glossary](GLOSSARY.md) defines publication and migration terms.
 - [GitHub issues](https://github.com/lukonik/ghostflare/issues) track work and dependencies.
 
-## First milestone
+## Publishing pilot
 
-Reproduce the [Ghost v6.85.0 baseline](docs/adr/0005-verify-against-a-fixed-ghost-release.md) and make its behavior testable. The first publishing pilot will compare drafting, media uploads, publishing, members-only access and unpublishing through the browser and HTTP APIs.
+The first pilot will compare drafting, media uploads, publishing, members-only access and unpublishing against the [Ghost v6.85.0 baseline](docs/adr/0005-verify-against-a-fixed-ghost-release.md) through the browser and HTTP APIs.
 
 The planned Worker combines Admin, the APIs and public rendering. It uses D1 for relational data and R2 for media and themes. The default theme will be a LiquidJS port of Source. Existing Handlebars themes require porting, and importing an existing publication is outside the initial scope.
