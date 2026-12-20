@@ -337,6 +337,30 @@ try {
 
 Changed mode must fail at the stale default newsletter and both incorrect Admin switch values. It changes only the compared result. Restore ordinary mode before relying on the captures under the ignored `packages/parity/test-results/member-portal/`. Compare the selected controls and member fields. The Admin details have different page heights and scroll positions. [G16](../../migration/gaps.md#g16) records the remaining differences.
 
+## Compare paid tiers and access
+
+Run from the workspace root with Chrome, Docker and frozen dependencies. Leave loopback ports 2372–2373, 2396–2397 and 2490–2491 free. Use disposable publications and the loopback mailbox. No external payment account or keys are needed.
+
+```powershell
+pnpm parity tier-access tier-admin editorial-permissions --reporter=verbose
+pnpm parity tier-access -t "Selected and paid" --mode changed --reporter=verbose
+pnpm parity tier-access -t "Selected and paid" --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity tier-access -t "Selected and paid" --mode changed --reporter=verbose
+  pnpm parity tier-access tier-admin editorial-permissions --reporter=verbose
+} finally {
+  Remove-Item Env:PARITY_WORKER
+}
+```
+
+- [Admin](test/tier-admin.test.ts) saves an $8 monthly and $80 yearly tier, restricts a draft, reloads the selection and checks UUID previews as free, paid, matching, different and unknown tiers. The slug stays private. Worker checks also edit a price without changing benefits and add and remove a complimentary subscription without changing newsletters. [Role checks](test/editorial-permissions.test.ts) use one staff cookie across role changes.
+- [Access](test/tier-access.test.ts) compares raw Source HTML, rendered paragraphs, upgrade links, related cards, the member and Admin APIs and keyed Content API projections. Compare anonymous, free, matching and other-tier readers on both paid and selected-tier posts. Two readers share a tier briefly. Switch, revoke and grant without signing in again. On the Worker, check anonymous cache hits and personalized bypasses from a second instance. A separate test warms a public article before restricting it. Check metadata, home, RSS and API output for the withdrawn paragraph and rename the tier.
+- Both changed runs must fail at the revoked reader's raw HTML check. The harness injects a stale paragraph into the comparison. Run ordinary mode again before inspecting the matching captures under the ignored `test-results/tier-access/` and `test-results/tier-admin/` directories. Check the Source article at 1280 × 800 and 390 × 844 and the desktop Admin selections.
+
+In Ghost 6.85.0 the member repository can leave status stale on a tier update without a configured provider. The [test preload](ghost-complimentary-tiers.cjs) reports provider readiness only in the async context of a product update when no Stripe client exists. Ghost computes the member status, stores the grant and serves the article. Separately, the Admin browser substitutes local placeholders on settings reads so Ghost offers **Add tier** and serves empty CSS for a blocked font preload. All tier and post writes use the real local APIs. This comparison excludes checkout, actual subscription billing and webhooks. See [G16](../../migration/gaps.md#g16).
+
 ## Compare responsive images
 
 Use the [workspace prerequisites](../../docs/workspace.md), Chrome and disposable local publications. Leave ports 2372–2373, 2385–2386, 2400 and 2410 free. Clear `PARITY_WORKER` and `PARITY_TARGET` first. Each changed run should exit 1 at **Chrome selects the desktop and mobile responsive URLs**. It replaces the desktop `w1000` URL in a copy of the observations with the bare upload. The stored post, image and mobile selection stay unchanged.

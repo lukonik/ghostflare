@@ -3,8 +3,10 @@ import {
   createAuthorRepository,
   createPostRepository,
   createTagRepository,
+  listTiers,
   sharingFields,
   type Reader,
+  type Tier,
 } from "@ghostflare/database";
 import { publicationSettings } from "@ghostflare/database/staff";
 import { postAuthorFilter, publicAuthor, readAuthors } from "./authors";
@@ -15,6 +17,7 @@ import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
 import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } from "../source";
 import { currentStaff, type StaffEnv } from "../auth";
+import { browseTiers, postTiers } from "../auth/tiers";
 import { denied, failure, respond } from "../auth/http";
 import { previewSettings } from "../themes/settings-api";
 import { missingRecord, pagination } from "./admin";
@@ -65,8 +68,21 @@ export async function preview(request: Request, env: ThemeEnv) {
   const active = await activeTheme(env);
   if (active === null) return new Response("Theme unavailable", { status: 503, headers });
   const member = status !== "anonymous";
-  const visible = post.visibility === "public" || (member && post.visibility === "members");
-  const detail = { ...post, html: visible ? post.html : "" };
+  // createPaidMemberShim includes all active paid tiers by default, or
+  // just the specified slug, even if that tier has since been archived.
+  const access =
+    post.visibility === "public" ||
+    (member && post.visibility === "members") ||
+    (status === "paid" &&
+      (post.visibility === "paid" ||
+        (post.visibility === "tiers" &&
+          post.tiers.some((tier) => (tiers[0] ? tier.slug === tiers[0] : tier.active)))));
+  const boundary = post.html.indexOf("<!--members-only-->");
+  const detail = {
+    ...post,
+    access,
+    html: access ? post.html : post.html.slice(0, Math.max(0, boundary)),
+  };
   // An arbitrary uploaded document can replace the referrer policy. Keep
   // private URLs on reviewed Source templates until G05 covers other themes.
   const custom = active ? sourceDefaults : (await sourceSettings(env.THEMES)).values;
@@ -87,10 +103,9 @@ type PublicPost = NonNullable<
 >;
 const utc = (date: string | null) => date?.replace(/\.\d{3}Z$/, "+00:00") ?? null;
 
-function contentFields(post: PublicPost, url: URL, reader: Reader) {
+function contentFields(post: PublicPost, url: URL, directory?: Tier[]) {
   const text = paragraphText(post.html);
-  const access =
-    post.visibility === "public" || (post.visibility === "members" && reader === "member");
+  const { access } = post;
   const fields = url.searchParams.get("fields")?.split(",");
   const formats = url.searchParams.get("formats")?.split(",") ?? ["html"];
   const include = url.searchParams.get("include")?.split(",");
@@ -108,7 +123,12 @@ function contentFields(post: PublicPost, url: URL, reader: Reader) {
     slug: post.slug,
     ...(formats.includes("html") ? { html: readerHtml(post.html, url.origin) } : {}),
     ...(formats.includes("plaintext") || fields?.includes("plaintext") ? { plaintext: text } : {}),
-    excerpt: access ? post.custom_excerpt || text.split(" ", 50).join(" ") : "",
+    excerpt: access
+      ? post.custom_excerpt || text.split(" ", 50).join(" ")
+      : post.html
+        ? post.custom_excerpt || text.slice(0, 500)
+        : "",
+    tiers: directory && postTiers(post, directory),
     visibility: post.visibility,
     featured: post.featured,
     url: url.origin + "/" + post.slug + "/",
@@ -141,6 +161,7 @@ function contentFields(post: PublicPost, url: URL, reader: Reader) {
         fields.includes(name) ||
         name === identifier ||
         name === "authors" ||
+        name === "tiers" ||
         (formats.includes(name) && url.searchParams.has("formats")),
     ),
   );
@@ -148,9 +169,8 @@ function contentFields(post: PublicPost, url: URL, reader: Reader) {
 
 // Construct a narrow Liquid scope from the same reader-filtered D1 rows as
 // Source. In particular, never pass a staff record, session or preview UUID.
-function themePost(post: PublicPost, reader: Reader) {
-  const access =
-    post.visibility === "public" || (post.visibility === "members" && reader === "member");
+function themePost(post: PublicPost) {
+  const { access } = post;
   return {
     title: post.title,
     slug: post.slug,
@@ -158,7 +178,10 @@ function themePost(post: PublicPost, reader: Reader) {
     author: post.authors.map(({ name }) => name).join(", "),
     access,
     html: post.html,
-    excerpt: access ? post.custom_excerpt || paragraphText(post.html).split(" ", 50).join(" ") : "",
+    excerpt:
+      access || post.html
+        ? post.custom_excerpt || paragraphText(post.html).split(" ", 50).join(" ")
+        : "",
   };
 }
 
@@ -192,6 +215,7 @@ export async function contentPosts(request: Request, env: StaffEnv) {
 
 async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
   const { pathname, searchParams } = url;
+  if (pathname === "/ghost/api/content/tiers/") return browseTiers(url, env, false);
   if (pathname.startsWith("/ghost/api/content/authors/")) return readAuthors(url, env);
   if (pathname.startsWith("/ghost/api/content/tags/")) return readTags(url, env, false);
   if (pathname === "/ghost/api/content/settings/") {
@@ -215,7 +239,10 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
   const [, resource, slug, id] = match;
   const type = resource === "pages" ? "page" : "post";
   const repo = createPostRepository(env.DB, type);
-  const format = (post: PublicPost) => contentFields(post, url, reader);
+  const directory = searchParams.get("include")?.split(",").includes("tiers")
+    ? await listTiers(env.DB, true)
+    : undefined;
+  const format = (post: PublicPost) => contentFields(post, url, directory);
   if (!slug && !id) {
     const page = Number(searchParams.get("page") ?? 1),
       limit = searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
@@ -352,8 +379,9 @@ async function renderPage(
   if (archive?.[4]) return renderFeed(request, env, tag ?? undefined, author ?? undefined);
   // A preview UUID grants access to one draft. A related query must use the
   // authenticated reader even when the preview simulates another audience.
-  const member = request.headers.has("cookie") && !!(await currentMember(request, env));
-  const reader: Reader = member ? "member" : "anonymous";
+  const account = request.headers.has("cookie") && (await currentMember(request, env));
+  const member = !!account;
+  const reader: Reader = account ? { uuid: account.id } : "anonymous";
   const repo = createPostRepository(env.DB);
   const entry = /^\/([^/]+)\/(?:(edit)\/)?$/.exec(pathname);
   const slug = entry?.[1];
@@ -373,7 +401,7 @@ async function renderPage(
   const view = detail ? detail.type : "index";
   if (detail) detail.html = readerHtml(detail.html, origin);
   const site = await publicationSettings(env.DB);
-  async function queryPosts(query: PostQuery) {
+  async function queryPosts(query: PostQuery, omitTiers = false) {
     const current = detail || undefined;
     const byPrimaryTag = query.tag === "post.primary_tag.slug";
     const tag = byPrimaryTag ? current?.primaryTag?.slug : query.tag;
@@ -381,7 +409,7 @@ async function renderPage(
     const { posts } = await repo.listPublic({
       page: 1,
       limit: query.limit,
-      reader,
+      reader: omitTiers && typeof reader === "object" ? { ...reader, omitTiers: true } : reader,
       tag,
       excludeId: query.excludeCurrent ? current?.id : undefined,
     });
@@ -393,10 +421,8 @@ async function renderPage(
     const posts = template.query ? await queryPosts(template.query) : [];
     return renderTheme(request, template, {
       site: { title: site.title },
-      post: detail ? themePost(detail, reader) : undefined,
-      posts: posts.map((post) =>
-        themePost({ ...post, html: readerHtml(post.html, origin) }, reader),
-      ),
+      post: detail ? themePost(detail) : undefined,
+      posts: posts.map((post) => themePost({ ...post, html: readerHtml(post.html, origin) })),
     });
   }
   const key = await contentKey(env.DB);
@@ -437,7 +463,9 @@ async function renderPage(
       posts: listing?.posts ?? [],
       related:
         view === "post" && custom.show_related_articles
-          ? await queryPosts({ excludeCurrent: true, limit: 4 })
+          ? // Source's #get includes authors only. Without the tier relation,
+            // Ghost keeps specific-tier cards locked even for a matching reader.
+            await queryPosts({ excludeCurrent: true, limit: 4 }, true)
           : [],
       author: author ?? undefined,
       tag: tag ?? undefined,

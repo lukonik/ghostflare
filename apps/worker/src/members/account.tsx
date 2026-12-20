@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 export type AccountScreen =
   | "account"
+  | "account/plans"
   | "account/profile"
   | "account/newsletters"
   | "account/newsletters/help";
@@ -23,6 +24,7 @@ export type PortalSite = {
 };
 
 export type Account = {
+  subscriptions: { tier: { name: string } }[];
   uuid: string;
   email: string;
   name: string | null;
@@ -71,6 +73,24 @@ export function MemberAccount({
 
   function changeNewsletters(selection: Newsletter[]) {
     update({ newsletters: selection.map(({ id }) => ({ id })) }, "Email preferences updated.");
+  }
+
+  if (screen === "account/plans") {
+    // Portal's NoPlansAvailableMessage. A complimentary tier grants
+    // access but is not itself a purchasable Stripe plan.
+    return (
+      <>
+        <h2 id="member-title" tabIndex={-1}>
+          Choose a plan
+        </h2>
+        <p data-testid="no-plans-available-notification-text">
+          Sorry, no paid plans are available.
+        </p>
+        <a className="member-secondary member-support" href={`mailto:${supportAddress}`}>
+          Contact support
+        </a>
+      </>
+    );
   }
 
   if (screen === "account/profile") {
@@ -183,6 +203,12 @@ export function MemberAccount({
             Edit
           </span>
         </button>
+        {member.subscriptions.map(({ tier }) => (
+          <div className="member-row" key={tier.name}>
+            <span className="member-row-label">{tier.name}</span>
+            <span className="member-row-description">Complimentary</span>
+          </div>
+        ))}
         {managePreferences ? (
           <button
             className="member-row"

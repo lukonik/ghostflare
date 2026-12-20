@@ -108,10 +108,7 @@ export function sourceMetadata(options: SourceOptions, localUrl: string, text = 
 
   // The serializer receives only access-checked plaintext. Ghost's article
   // schema keeps up to 500 characters, while social cards use 50 words.
-  const excerpt =
-    post && (post.visibility === "public" || (post.visibility === "members" && options.member))
-      ? text.slice(0, 500)
-      : "";
+  const excerpt = post ? text.slice(0, 500) : "";
   const summary = post
     ? post.custom_excerpt || post.meta_description || cardExcerpt(excerpt) || site.description
     : description;

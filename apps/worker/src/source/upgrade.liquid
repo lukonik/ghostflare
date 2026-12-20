@@ -1,0 +1,11 @@
+{% if post.access == false %}
+  <aside class="gh-post-upgrade-cta">
+    <h2>This {% if isPage %}page{% else %}post{% endif %} is for {{ post.audience }} only</h2>
+    {% if post.member %}
+      <a class="gh-button" data-portal="account/plans" href="#/portal/account/plans">Upgrade your account</a>
+    {% else %}
+      <a class="gh-button" data-portal="signup" href="#/portal/signup">Subscribe now</a>
+      <p>Already have an account? <a data-portal="signin" href="#/portal/signin">Sign in</a></p>
+    {% endif %}
+  </aside>
+{% endif %}

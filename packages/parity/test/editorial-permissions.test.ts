@@ -294,6 +294,32 @@ test("The same staff session gains and loses editorial privileges as the owner c
 
     await change("Author");
     await checkPageAccess("Author");
+    if (worker) {
+      const tierPath = admin + "tiers/";
+      await checked(
+        await manager.post(tierPath, {
+          data: { tiers: [{ name: "Crew privileges", currency: "usd", monthly_price: 500 }] },
+        }),
+        201,
+      );
+      const selection = (await checked(await writer.get(tierPath), 200)).tiers
+        .filter((tier: { type: string }) => tier.type === "paid")
+        .map(({ id }: { id: string }) => ({ id }));
+      expect(selection).toHaveLength(2);
+      const restricted = await saved(
+        await manager.post(
+          posts,
+          data({ title: "Crew briefing", ...own, visibility: "tiers", tiers: selection }),
+        ),
+        201,
+      );
+      await denied(
+        await edit(restricted, { tiers: [selection[0], selection[0]] }),
+        "edit",
+        "posts",
+      );
+      expect((await read(restricted)).updated_at).toBe(restricted.updated_at);
+    }
     const scheduled = await saved(await add({ ...own, ...schedule }), 201);
     expect(scheduled.status).toBe("scheduled");
     await change("Contributor");
@@ -338,12 +364,26 @@ test("The same staff session gains and loses editorial privileges as the owner c
 
     await change("Super Editor");
     await checked(await writer.get(admin + "members/"), 200);
+    const tiers = admin + "tiers/";
+    const tierInput = {
+      data: { tiers: [{ name: "Night watch", currency: "usd", monthly_price: 800 }] },
+    };
+    await checked(await writer.get(tiers), 200);
+    await checked(await writer.post(tiers, tierInput), 403);
     expect((await checked(await renameTag(), 200)).tags[0].name).toBe("Tide charts");
     const revised = await saved(await edit(original, { title: "Revised" }));
     expect(revised).toMatchObject({ title: "Revised", primary_author: { id: owner.id } });
     await denied(await activate(), "activate", "themes");
     await change("Editor");
     await denied(await writer.get(admin + "members/"), "browse", "members");
+    await checked(await writer.get(tiers), 200);
+    await checked(await writer.post(tiers, tierInput), 403);
+    await checked(
+      await writer.post(admin + "members/", {
+        data: { members: [{ email: "crew@example.test" }] },
+      }),
+      403,
+    );
     const planned = await saved(await edit(revised, schedule));
     expect(planned.status).toBe("scheduled");
     const canceled = await saved(await edit(planned, { status: "draft", published_at: null }));
@@ -367,6 +407,7 @@ test("The same staff session gains and loses editorial privileges as the owner c
     if (worker) await checkStaffDirectory(page, staff, origin, roleId("Administrator"));
     await change("Administrator");
     await checked(await writer.get(admin + "members/"), 200);
+    await checked(await writer.post(tiers, tierInput), 201);
     expect((await activate()).status()).toBe(200);
     await denied(await writer.put(userPath(owner.id), assignment("Author")), "edit", "users");
     expect((await checked(await manager.get(me), 200)).users[0].roles[0].name).toBe("Owner");

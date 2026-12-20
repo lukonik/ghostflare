@@ -5,6 +5,17 @@ import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { sharingColumns, sharingFields, type SharingFields } from "./sharing";
 export { sharingFields, type SharingFields } from "./sharing";
+import { insertTiers, replaceTiers, tierRows, withTiers, tierWriteError, type Tier } from "./tiers";
+export {
+  addTier,
+  editTier,
+  getTier,
+  listTiers,
+  TierInputError,
+  type Tier,
+  type TierInput,
+} from "./tiers";
+export { setMemberTiers } from "./members";
 
 import {
   authorFilter,
@@ -60,7 +71,7 @@ const posts = sqliteTable("posts", {
   authorId: text("author_id").notNull(),
   lexical: text().notNull(),
   html: text().notNull(),
-  visibility: text({ enum: ["public", "members", "paid"] }).notNull(),
+  visibility: text({ enum: ["public", "members", "paid", "tiers"] }).notNull(),
   status: text({ enum: ["draft", "scheduled", "published"] }).notNull(),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
@@ -111,6 +122,7 @@ export async function publishDue(binding: D1Database, scheduledTime: number) {
 }
 
 export type Post = typeof posts.$inferSelect & {
+  tiers: Tier[];
   tags: Tag[];
   primaryTag: Tag | null;
   authors: Author[];
@@ -132,6 +144,7 @@ type PostOptions = Partial<
     SharingFields
 > & {
   tags?: TagReference[];
+  tiers?: string[];
   authorIds?: string[];
 };
 export type Draft = Pick<Post, "id" | "title" | "slug" | "authorId" | "lexical" | "html"> &
@@ -143,20 +156,34 @@ export type PostEdit = Partial<Pick<Post, "title" | "slug" | "authorId">> &
     newsletterId?: string;
   };
 
-export type Reader = "anonymous" | "member";
+export type Reader = "anonymous" | "member" | { uuid: string; omitTiers?: boolean };
 // Unscoped repository calls only return fully public rows. Explicit readers
-// can discover members-only titles, but only members can select the body.
+// can discover restricted titles, including those with no matching tier.
 function published(reader?: Reader) {
-  return and(
-    eq(posts.status, "published"),
-    reader ? inArray(posts.visibility, ["public", "members"]) : eq(posts.visibility, "public"),
-  );
+  return and(eq(posts.status, "published"), reader ? undefined : eq(posts.visibility, "public"));
 }
 
-function readerHtml(reader?: Reader) {
-  return sql<string>`case when ${posts.visibility} = 'public' or
-    (${posts.visibility} = 'members' and ${reader === "member" ? 1 : 0})
-    then ${posts.html} else '' end`;
+// Resolve the current grant in the same snapshot as the post. An archived
+// tier still grants access, and an empty selection cannot match any reader.
+function readerFields(reader?: Reader) {
+  const member =
+    typeof reader === "object"
+      ? sql`exists (select 1 from member_profile where uuid = ${reader.uuid})`
+      : sql`${reader === "member" ? 1 : 0}`;
+  // Ghost's getPostAccessFilter fails closed when a query omits the tiers
+  // relation (for example, Source's related posts include only authors).
+  const granted =
+    typeof reader === "object"
+      ? sql`exists (select 1 from member_tiers g
+    where g.member_uuid = ${reader.uuid} and (${posts.visibility} = 'paid' or
+      (${reader.omitTiers ? 0 : 1} and ${posts.visibility} = 'tiers' and exists (select 1 from posts_tiers pt
+        where pt.post_id = ${posts.id} and pt.tier_id = g.tier_id))))`
+      : sql`0`;
+  const access = sql`${posts.visibility} = 'public' or
+    (${posts.visibility} = 'members' and ${member}) or ${granted}`;
+  const html = sql<string>`case when ${access} then ${posts.html}
+    else substr(${posts.html}, 1, max(0, instr(${posts.html}, '<!--members-only-->') - 1)) end`;
+  return { ...publicFields, access: access.mapWith(Boolean), html };
 }
 const publicFields = {
   id: posts.id,
@@ -218,26 +245,25 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
   async function findPrivate(identifier: SQL) {
     const filter = and(scope, identifier);
     const ids = relatedIds(filter);
-    const [post, rows, authors] = await db.batch([
+    const [post, rows, authors, tiers] = await db.batch([
       db.select().from(posts).where(filter),
       tagRows(db, ids),
       authorRows(db, ids),
+      tierRows(db, ids),
     ]);
-    return withAuthors(withTags(post, rows), authors).at(0) ?? null;
+    return withTiers(withAuthors(withTags(post, rows), authors), tiers).at(0) ?? null;
   }
 
   async function findPublic(identifier: SQL, reader?: Reader) {
     const filter = and(scope, published(reader), identifier);
     const ids = relatedIds(filter);
-    const [post, rows, authors] = await db.batch([
-      db
-        .select({ ...publicFields, html: readerHtml(reader) })
-        .from(posts)
-        .where(filter),
+    const [post, rows, authors, tiers] = await db.batch([
+      db.select(readerFields(reader)).from(posts).where(filter),
       tagRows(db, ids),
       authorRows(db, ids),
+      tierRows(db, ids),
     ]);
-    return withAuthors(withTags(post, rows), authors).at(0) ?? null;
+    return withTiers(withAuthors(withTags(post, rows), authors), tiers).at(0) ?? null;
   }
 
   return {
@@ -272,21 +298,23 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         .returning();
       const inputs = input.tags;
       const assign = insertAuthors(db, input.id, authorIds, sql`1`);
-      const writers = authorRows(db, input.id);
-      if (!inputs?.length) {
-        const [saved, , authors] = await db.batch([insert, assign, writers]);
-        return withAuthors(withTags(saved, []), authors)[0];
-      }
       return retrySlug(async () => {
-        const assignments = await replaceTags(db, input.id, inputs, sql`1`);
-        const [saved, , authors, , , , rows] = await db.batch([
-          insert,
-          assign,
-          writers,
-          ...assignments,
+        const tags = inputs?.length ? await replaceTags(db, input.id, inputs, sql`1`) : [];
+        const selection = input.tiers?.length
+          ? [insertTiers(db, input.id, input.tiers, sql`1`)]
+          : [];
+        const finish = [
+          authorRows(db, input.id),
           tagRows(db, input.id),
-        ]);
-        return withAuthors(withTags(saved, rows), authors)[0];
+          tierRows(db, input.id),
+        ] as const;
+        const results = await db
+          .batch([insert, assign, ...tags, ...selection, ...finish] as const)
+          .catch(tierWriteError);
+        const [authors, rows, tiers] = results.slice(-finish.length) as BatchResponse<
+          [...typeof finish]
+        >;
+        return withTiers(withAuthors(withTags(results[0], rows), authors), tiers)[0];
       });
     },
 
@@ -332,7 +360,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       ];
       const offset = (page - 1) * limit;
       const ids = relatedIds(filter, order, limit, offset);
-      const [rows, [summary], relations, authors] = await db.batch([
+      const [rows, [summary], relations, authors, tiers] = await db.batch([
         db
           .select({
             ...publicFields,
@@ -349,8 +377,12 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         db.select({ total: count() }).from(posts).where(filter),
         tagRows(db, ids),
         authorRows(db, ids),
+        tierRows(db, ids),
       ]);
-      return { rows: withAuthors(withTags(rows, relations), authors), total: summary.total };
+      return {
+        rows: withTiers(withAuthors(withTags(rows, relations), authors), tiers),
+        total: summary.total,
+      };
     },
 
     // Never delete a newly published or reassigned post after checking an
@@ -418,15 +450,25 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
             ];
       const guard = exists(db.select({ id: posts.id }).from(posts).where(match));
       const writers = authorIds ? replaceAuthors(db, id, authorIds, guard) : ([] as const);
+      const selection = patch.visibility && patch.visibility !== "tiers" ? [] : patch.tiers;
+      const targets = selection ? replaceTiers(db, id, selection, guard) : ([] as const);
       return retrySlug(async () => {
         const tags = patch.tags ? await replaceTags(db, id, patch.tags, guard) : ([] as const);
-        const finish = [authorRows(db, id), tagRows(db, id), update, ...queue] as const;
-        const results = await db.batch([...tags, ...writers, ...finish] as const);
+        const finish = [
+          authorRows(db, id),
+          tagRows(db, id),
+          tierRows(db, id),
+          update,
+          ...queue,
+        ] as const;
+        const results = await db
+          .batch([...tags, ...writers, ...targets, ...finish] as const)
+          .catch(tierWriteError);
         // Skip the optional assignment results. Array.slice loses tuple types.
-        const [authors, rows, saved] = results.slice(tags.length + writers.length) as BatchResponse<
+        const [authors, rows, tiers, saved] = results.slice(-finish.length) as BatchResponse<
           [...typeof finish]
         >;
-        return withAuthors(withTags(saved, rows), authors).at(0) ?? null;
+        return withTiers(withAuthors(withTags(saved, rows), authors), tiers).at(0) ?? null;
       });
     },
 
@@ -483,9 +525,9 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           ? [asc(posts.title), desc(posts.id)]
           : [desc(sql`substr(${posts.publishedAt}, 1, 19)`), desc(posts.id)];
       const ids = relatedIds(filter, order, limit, offset);
-      const [items, [summary], relations, authors] = await db.batch([
+      const [items, [summary], relations, authors, tiers] = await db.batch([
         db
-          .select({ ...publicFields, html: readerHtml(reader) })
+          .select(readerFields(reader))
           .from(posts)
           .where(filter)
           .orderBy(...order)
@@ -494,8 +536,12 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         db.select({ total: count() }).from(posts).where(filter),
         tagRows(db, ids),
         authorRows(db, ids),
+        tierRows(db, ids),
       ]);
-      return { posts: withAuthors(withTags(items, relations), authors), total: summary.total };
+      return {
+        posts: withTiers(withAuthors(withTags(items, relations), authors), tiers),
+        total: summary.total,
+      };
     },
   };
 }

@@ -9,7 +9,12 @@ declare module "@tryghost/koenig-lexical" {
   }
 
   export const KoenigComposer: ComponentType<{
-    cardConfig: { siteUrl: string; snippets: [] };
+    cardConfig: {
+      siteUrl: string;
+      snippets: [];
+      feature?: { paywallImprovements: boolean };
+      post?: { visibility: import("./content").PostVisibility };
+    };
     children: ReactNode;
     fileUploader: {
       fileTypes: Record<string, { mimeTypes: string[]; extensions?: string[] }>;

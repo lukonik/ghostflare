@@ -389,11 +389,6 @@
       },
       {
         "id": "koenig/kg-default-nodes",
-        "path": "koenig/kg-default-nodes/src/nodes/paywall/PaywallNode.ts",
-        "operation": "Follow up after #24 · paywall"
-      },
-      {
-        "id": "koenig/kg-default-nodes",
         "path": "koenig/kg-default-nodes/src/nodes/product/ProductNode.ts",
         "operation": "Follow up after #24 · product"
       },
@@ -954,6 +949,30 @@
             "target": "apps/worker/src/admin/members.tsx compares the member's current subscriptions with the full newsletter directory and shows read-only switch states.",
             "gaps": ["G16"],
             "issues": [31]
+          },
+          {
+            "path": "clients/admin/src/settings/membership/tiers/tier-detail-modal.tsx",
+            "operation": "Define and edit a paid tier",
+            "classification": "port",
+            "target": "apps/worker/src/admin/tiers/settings.tsx edits name, description, currency, prices and benefits.",
+            "gaps": ["G16"],
+            "issues": [32]
+          },
+          {
+            "path": "clients/admin/src/members/detail/member-add-comp-modal.tsx",
+            "operation": "Choose a complimentary tier on member details",
+            "classification": "port",
+            "target": "apps/worker/src/admin/tiers/complimentary.tsx confirms permanent grants and removal.",
+            "gaps": ["G16", "G09"],
+            "issues": [32]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/access-section.tsx",
+            "operation": "Select a paid or tier-specific audience",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/tier-picker.tsx and use-draft.ts save visibility and tier IDs together.",
+            "gaps": ["G06", "G16"],
+            "issues": [32]
           }
         ],
         "status": "in-progress",
@@ -973,7 +992,8 @@
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts compares File, Audio and Video insertion, retry, reopening, publication and retrieval on Ghost and the Worker.",
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-api.test.ts compares settings, permissions, errors and reactivation. source-design.test.ts checks an isolated Worker preview, hidden values, failed save, retry, reload and reader output.",
           "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts and admin-editor.test.ts compare the Owner at two widths on Ghost and Worker. Back, Drafts, Settings, keyboard focus, tag validation, rejected saves, retry, preview and dismissal of Publish retain the expected state.",
-          "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares member identity and both switches before and after unsubscribe at two widths. editorial-permissions.test.ts compares Super Editor, Editor and Administrator access on one live session."
+          "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares member identity and both switches before and after unsubscribe at two widths. editorial-permissions.test.ts compares Super Editor, Editor and Administrator access on one live session.",
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-admin.test.ts saves a priced tier and reopens a selected-tier draft in both browsers. Worker controls add and remove a grant without affecting newsletters. editorial-permissions.test.ts exercises live role changes."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -991,7 +1011,8 @@
           "#26 · Independent visual review matched the video overlay after correction. The feature-image row, mobile width and surrounding controls remain under #30.",
           "#29 · Review found that disabling pointer events prevented scrolling. The sandboxed preview now uses an inert body. Broader Admin interaction and appearance remain under #30.",
           "#30 · Independent review found the lost list filter, early Saved capture and a blur that could retry before keyboard activation. Added route, focus and write-count checks. G15 classifies the remaining differences.",
-          "#31 · Independent review caught a 100-item limit on the directory. The Worker regression now reads the 101st subscription in Admin. G16 records the read-only and visual limits."
+          "#31 · Independent review caught a 100-item limit on the directory. The Worker regression now reads the 101st subscription in Admin. G16 records the read-only and visual limits.",
+          "#32 · Independent comparison found consistent saved selections in distinct dialogs. G16 records the simpler editor and missing controls. A Worker price-edit check preserves API-created multiline benefits."
         ]
       }
     },
@@ -1179,14 +1200,16 @@
           "Phase 5 #16 • packages/parity/test/restricted.test.ts alternates anonymous and free members using local mail and checks post visibility after sign-out.",
           "Phase 6 #17 · migration/sessions/phase-6.md · packages/parity/test/member.test.ts verifies 403 for a same-email member attempting staff reads, post writes, media upload and theme changes. Owner readback and member logout passed.",
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-settings.test.ts checks the Share hash on both targets. source-metadata.test.ts checks the external canonical in Worker share and email links.",
-          "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares explicit signup, a name change, help, newsletter choices, sign-out, re-entry and anonymous and wrong-reader links on Ghost and Worker."
+          "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares explicit signup, a name change, help, newsletter choices, sign-out, re-entry and anonymous and wrong-reader links on Ghost and Worker.",
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks signed-in upgrade links and the Worker plan route for a restricted reader."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
           "Independent review of browser and cookie boundaries. No paid or tiered fixture. See migration/sessions/phase-5.md.",
           "#17 · Independent review expanded member isolation to side effects and unchanged state. External Portal bundle and paid accounts remain outside this fixture.",
           "#29 · Independent review caught a local permalink in the share dialog. Links now use the canonical and Open Graph or document title. The external Portal script was blocked in the isolated browser. See G05.",
-          "#31 · Independent comparison found missing contact and delivery help controls. Both were added. A second browser identity exposed the risk of stale controls. The Worker checks the displayed account before changing preferences or signing out. G16 retains the remaining differences."
+          "#31 · Independent comparison found missing contact and delivery help controls. Both were added. A second browser identity exposed the risk of stale controls. The Worker checks the displayed account before changing preferences or signing out. G16 retains the remaining differences.",
+          "#32 · Review found a missing upgrade destination. The Worker now opens a no-plans screen. Provider checkout and billing remain open under #33."
         ],
         "operations": [
           {
@@ -1236,6 +1259,14 @@
             "target": "packages/parity/test/member-portal.test.ts intercepts the reference script request with the unmodified Portal 2.72.0 build. The Worker ships its own implementation.",
             "gaps": ["G16"],
             "issues": [31]
+          },
+          {
+            "path": "clients/portal/src/components/pages/account-plan-page.jsx",
+            "operation": "Open the account plan page when no plan can be purchased",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx and account.tsx handle the Source upgrade destination without any checkout request.",
+            "gaps": ["G09", "G16"],
+            "issues": [32]
           }
         ]
       }
@@ -1752,7 +1783,7 @@
             "path": "ghost/core/server/services/members/content-gating.js",
             "operation": "checkPostAccess and segment checks",
             "classification": "reuse",
-            "target": "Shared tier policy for public reads, comments and email audiences. Verify access after a tier change."
+            "target": "Direct grants are ported to D1 under #32. Evaluate shared segment checks separately for email audiences and comments."
           },
           {
             "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
@@ -2452,6 +2483,78 @@
             "target": "apps/worker/src/auth/audience.ts projects active newsletters and derives subscribed for authorized staff. Newsletter setup uses the same staff gate.",
             "gaps": ["G16"],
             "issues": [31]
+          },
+          {
+            "path": "ghost/core/server/services/tiers/tiers-api.js",
+            "operation": "Browse, create and edit paid tiers",
+            "classification": "port",
+            "target": "apps/worker/src/auth/tiers.ts implements the Admin directory and keyed active directory, filters, role checks and prices.",
+            "gaps": ["G06", "G16"],
+            "issues": [32]
+          },
+          {
+            "path": "ghost/core/server/services/tiers/tier-repository.js",
+            "operation": "Persist the tier directory and post selections",
+            "classification": "replace",
+            "target": "packages/database/src/tiers.ts and packages/database/migrations/0016_tiers.sql store D1 tier records and ordered links in the versioned post write.",
+            "gaps": ["G06"],
+            "issues": [32]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+            "operation": "Assign, switch or revoke a complimentary product",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts and tiers.ts apply one permanent grant and record transitions atomically with current staff permission checks.",
+            "gaps": ["G16", "G09"],
+            "issues": [32]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+            "operation": "Attach complimentary tiers and subscription details",
+            "classification": "port",
+            "target": "apps/worker/src/members/subscriptions.ts projects local zero-price subscriptions for Admin and the reader without provider identifiers.",
+            "gaps": ["G16", "G09"],
+            "issues": [32]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Resolve direct post access for a complimentary reader",
+            "classification": "port",
+            "target": "packages/database/src/index.ts resolves the current grant and selected tier IDs in the same D1 statement as the public body.",
+            "gaps": ["G06", "G16"],
+            "issues": [32]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Return a public prefix for a locked article",
+            "classification": "port",
+            "target": "packages/database/src/index.ts limits HTML at the first public preview marker. apps/worker/src/posts/public.ts uses the same boundary for a UUID preview and keeps keyed access anonymous.",
+            "gaps": ["G03", "G06"],
+            "issues": [32]
+          },
+          {
+            "path": "ghost/core/server/services/members/create-paid-member-shim.ts",
+            "operation": "Preview a draft with simulated paid membership",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/public.ts scopes the requested tier slug or default paid audience to the UUID resource.",
+            "gaps": ["G06"],
+            "issues": [32]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/tpl/content-cta.hbs",
+            "operation": "Show subscription or upgrade actions on locked entries",
+            "classification": "port",
+            "target": "apps/worker/src/source/upgrade.liquid uses the public prefix, signed-in state and tier names in Source.",
+            "gaps": ["G05", "X01"],
+            "issues": [32]
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Render paid cards and the selected-tier Read more query",
+            "classification": "adapt",
+            "target": "apps/worker/src/source/index.ts requests related cards without tier expansion. The matching member can open the direct article while that card stays locked.",
+            "gaps": ["G05", "G06", "X01"],
+            "issues": [32]
           }
         ],
         "status": "in-progress",
@@ -2475,7 +2578,8 @@
           "#27 · migration/sessions/phase-7.md · packages/parity/test/archives.test.ts compares 12/12/1 cards, direct and scrolled links, Tab and 404 navigation in Source on Ghost and the Worker. archive-pages.test.ts verifies empty feeds, aliases, ties, access changes, theme switching on the Worker and withdrawal. D1 tests cover secondary relations and same-second publication.",
           "#28 · migration/sessions/phase-7.md · packages/parity/test/related-posts.test.ts and related-helpers.ts activate equivalent layouts and filtered partials. Ghost and Worker agreed on ordered links, escaped HTML, excerpts, access and locks in both viewer orders, including preview links, retagging, restriction, withdrawal and empty results. Both changed-order checks failed as intended. packages/database/test/posts.test.ts covers D1 ties and secondary matches.",
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-{settings,layouts,metadata,api}.test.ts compares Source 1.7.7 layouts, menus, reactivation, redirects, missing pages, sharing, structured data and restricted excerpts. packages/database/test/{posts,tags,scheduling}.test.ts covers row limits, edits and upgrades.",
-          "#31 · migration/sessions/phase-7.md · packages/parity/test/member-preferences.test.ts compares two identities, Admin state, malformed edits, signed reads and one-click requests against Ghost. packages/database/test/members.test.ts covers upgrade, rollback, archival, stale sessions and transition counts."
+          "#31 · migration/sessions/phase-7.md · packages/parity/test/member-preferences.test.ts compares two identities, Admin state, malformed edits, signed reads and one-click requests against Ghost. packages/database/test/members.test.ts covers upgrade, rollback, archival, stale sessions and transition counts.",
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts and tier-admin.test.ts compare tier creation, paid and selected audiences, public dividers, UUID previews, grants, revocation and warm API reads. See ghost/test/e2e-api/admin/tiers.test.js, admin/members.test.js and content/posts.test.js. packages/database/test/tiers.test.ts covers 0016, rollback and existing grants."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -2497,7 +2601,8 @@
           "#27 · Independent review caught random IDs reversing tied titles. Both publications now put the later-created post first after editing the earlier one. Visual review confirmed the 42 px list gap correction and matching 404 views at both widths. G05 and G12 record the limits.",
           "#28 · Independent review found a simulated preview granting related access and a LiquidJS limit ignored at runtime. Regression checks now cover both readers in all four preview modes and reject excessive expansion before activation. Eight screenshot pairs matched visually. See G05 and G06.",
           "#29 · Independent review found missing archive aliases and canonical and image overrides. Both targets now agree on those cases. Visual review checked 24 pairs and rechecked mobile spacing and cover rendering after fixes. G05, G06 and G12 retain broader cases.",
-          "#31 · Independent review found malformed choices could clear opt-ins. Both targets rejected null items before writing. The Worker rejects ambiguous references and checks the visible reader on Portal writes. See G16."
+          "#31 · Independent review found malformed choices could clear opt-ins. Both targets rejected null items before writing. The Worker rejects ambiguous references and checks the visible reader on Portal writes. See G16.",
+          "#32 · Independent review found a blank-title migration failure and a duplicated tier ID that could change an Author's selection. Regression checks cover both. Source related cards now keep Ghost's lock. G06, G09 and G16 record local cache limits, provider readiness and missing billing."
         ]
       }
     },
@@ -2798,17 +2903,19 @@
         "classification": "adapt",
         "target": "Reuse Koenig nodes in Admin. Port the supported web renderers to typed Worker functions. Unverified families and email output remain open in G03 and G08.",
         "gaps": ["G03", "G04", "G08"],
-        "issues": [11, 24, 25, 26, 34],
+        "issues": [11, 24, 25, 26, 32, 34],
         "status": "in-progress",
         "evidence": [
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata.",
           "#25 · migration/sessions/phase-7.md · packages/parity/test/responsive-images.test.ts compared the same 1800 × 700 PNG at two viewport sizes. Chrome selected w1000 and w600. A change to the desktop URL failed on both targets.",
-          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts verifies stored media fields, ordering, public markup and behavior. packages/parity/test/media-api.test.ts covers artwork, caption, loop and thumbnail replacement."
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts verifies stored media fields, ordering, public markup and behavior. packages/parity/test/media-api.test.ts covers artwork, caption, loop and thumbnail replacement.",
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks preview and withheld paragraphs in Source and keyed responses. Compare koenig/kg-default-nodes/test/renderers/paywall-renderer.test.ts."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
           "#25 · Paired captures agreed on the card. apps/worker/test/image-html.test.ts checks natural-width and maximum-width boundaries. G04 and G08 track remaining formats and email.",
-          "#26 · Only three uploaded families were exercised. Embed and Transistor remain unassigned. G03 covers serialization, caption and local URL limits."
+          "#26 · Only three uploaded families were exercised. Embed and Transistor remain unassigned. G03 covers serialization, caption and local URL limits.",
+          "#32 · Changed mode exposed a stale paragraph after revocation on both targets. Web coverage leaves multiple dividers and email output open in G03."
         ],
         "operations": [
           {
@@ -2933,11 +3040,11 @@
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/paywall/PaywallNode.ts",
-            "operation": "Follow up after #24 · paywall",
+            "operation": "Recognize the public preview node in a Lexical document",
             "classification": "adapt",
-            "target": "Pending in the Admin editor and Worker renderer. Check preview boundaries and gated body across identities and caches.",
+            "target": "apps/worker/src/posts/lexical.ts accepts the serialized paywall type and preserves the original document. The editor reuses Koenig.",
             "gaps": ["G03"],
-            "issues": []
+            "issues": [32]
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/product/ProductNode.ts",
@@ -3034,6 +3141,14 @@
             "target": "apps/worker/src/posts/media-cards.ts validates the local source and renders the card for Source and API reads.",
             "gaps": ["G03", "G04"],
             "issues": [26]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/paywall/paywall-renderer.ts",
+            "operation": "Render the web paywall marker",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts emits the members-only HTML comment for a paywall block.",
+            "gaps": ["G03"],
+            "issues": [32]
           }
         ]
       }
@@ -3294,7 +3409,7 @@
         "classification": "reuse",
         "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
         "gaps": ["G03", "G04", "G15"],
-        "issues": [11, 12, 17, 20, 24, 26, 30],
+        "issues": [11, 12, 17, 20, 24, 26, 30, 32],
         "status": "in-progress",
         "evidence": [
           "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen.",
@@ -3303,7 +3418,8 @@
           "#20 · packages/parity/test/pages.test.ts reopened the same Koenig image node, changed only its alt text and verified ten words, exact HTML and unchanged Lexical through publication and withdrawal.",
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts uses installed Koenig for editing, a keyboard save, reopen and publication on both targets.",
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts and media-recovery.test.ts use the installed Koenig editor against both targets. A text download, WAV, MP4 and generated JPEG survive reopening.",
-          "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-editor.test.ts checks Arrow Down focus, six words, the preview body and a saved new paragraph before the original on both targets."
+          "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-editor.test.ts checks Arrow Down focus, six words, the preview body and a saved new paragraph before the original on both targets.",
+          "#32 · migration/sessions/phase-7.md · apps/worker/src/admin/editor/body.tsx enables the packaged public preview feature. packages/parity/test/tier-access.test.ts supplies the node shape via Admin on both targets."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
@@ -3312,7 +3428,8 @@
           "#20 · Paired captures confirmed the count after mounting the Koenig word-count plugins. Non-image card families remain under #24.",
           "#24 · The desktop comparison covers four cards, with divider selection and edits to the other three. Insertion menus, deletion, mobile Admin and snippets still need comparison.",
           "#26 · Review identified pending video frames and delayed callbacks after removal. Worker regressions hold frame extraction across a drop retry and cancellation of a paste. Wider interactions remain under #30.",
-          "#30 · Independent review covered the paired draft and settings captures. See G15 and G03 for missing controls and other card cases."
+          "#30 · Independent review covered the paired draft and settings captures. See G15 and G03 for missing controls and other card cases.",
+          "#32 · The comparison verifies stored content and gating. Manual divider insertion and keyboard editing remain open in G03."
         ],
         "operations": [
           {
@@ -3378,6 +3495,14 @@
             "target": "apps/worker/src/admin/editor/index.tsx calls the installed Koenig API described by editor/koenig.d.ts.",
             "gaps": ["G15"],
             "issues": [30]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/nodes/PaywallNode.tsx",
+            "operation": "Use the public preview divider in Admin",
+            "classification": "reuse",
+            "target": "apps/worker/src/admin/editor/body.tsx supplies the current visibility to the packaged Koenig editor.",
+            "gaps": ["G03"],
+            "issues": [32]
           }
         ]
       }
@@ -3434,7 +3559,8 @@
           "#19 · packages/parity/test/settings-api.test.ts warmed the home page, article and Content API settings, then read the new values at the same URLs after an Administrator edit and after a partially accepted owner edit. Repeated anonymous Worker reads were hits.",
           "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts checked repeated GET, HEAD and conditional 304. feature-images.test.ts checked cover removal on warm Source and Content API reads.",
           "#28 · migration/sessions/phase-7.md · packages/parity/test/related-posts.test.ts alternated which local Worker filled the shared cache. Source changed revisions after edits, member and custom reads bypassed it and old rendered articles were isolated by a new cache name.",
-          "#29 · migration/sessions/phase-7.md · packages/parity/test/source-metadata.test.ts verifies cold and warm responses after edits, a rejected write, clearing overrides and applying a custom canonical. source-design.test.ts checks saved versus draft display."
+          "#29 · migration/sessions/phase-7.md · packages/parity/test/source-metadata.test.ts verifies cold and warm responses after edits, a rejected write, clearing overrides and applying a custom canonical. source-design.test.ts checks saved versus draft display.",
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks anonymous hits, personalized bypasses, a warm public-to-selected edit and a renamed tier across local Worker readers."
         ],
         "review": [
           "Independent review found no pilot leak. Local cache hits checked on listing, slug, keyed browse and read. In-flight and geographic cases remain open under G06. See migration/sessions/phase-5.md.",
@@ -3442,7 +3568,8 @@
           "#19 · Independent review found no cache blocker. The two-Worker settings check in migration/sessions/phase-7.md used local D1 and R2. Distributed invalidation remains open in G06.",
           "#25 · Public revision rotation invalidates previous markup. Review verified access checks precede the legacy image upgrade. Distributed behavior remains open in G06.",
           "#28 · Review confirmed cross-reader hits and verified that preview audience changes cannot grant related access. G06 retains distributed invalidation.",
-          "#29 · apps/worker/src/posts/cache.ts replaces the old cache namespace. The key includes the D1 revision and Source settings version and distinguishes structured data modes. Distributed behavior remains in G06."
+          "#29 · apps/worker/src/posts/cache.ts replaces the old cache namespace. The key includes the D1 revision and Source settings version and distinguishes structured data modes. Distributed behavior remains in G06.",
+          "#32 · No stale body survived a switch, revocation or new grant. G06 retains distributed cache and fill-race checks."
         ]
       }
     },

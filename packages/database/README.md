@@ -11,9 +11,9 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0014_sharing_metadata.sql](migrations/0014_sharing_metadata.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0016_tiers.sql](migrations/0016_tiers.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
 
-The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. An explicit `anonymous` or `member` reader also sees published members-only titles. SQL selects an empty body for anonymous readers before deriving excerpts. Only pass `member` after verifying the session. Public queries omit Lexical and the preview UUID. The listing returns rows and the filtered total from the same database snapshot.
+The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. Explicit readers can see published restricted titles. Pass `"anonymous"` for visitors or `{ uuid }` from a verified member session. The legacy `"member"` reader gives verified members free access only. Public queries omit Lexical and the preview UUID. The listing returns posts, access decisions and the filtered total from the same database snapshot.
 
 `listAdmin` follows `Post.orderDefaultRaw` for both types. Scheduled items come first, then drafts, then published items. Each group shows the most recent publication date first, except drafts which sort by last edit. A withdrawn draft's previous publication date does not affect its order. Page rows include Lexical by default. The optional `formats` argument selects Lexical, HTML or both. Post listings omit both bodies.
 
@@ -30,6 +30,14 @@ Apply [0015_member_preferences.sql](migrations/0015_member_preferences.sql) afte
 [The member repository](src/members.ts) registers the verified email and initial choices in one D1 batch. A repeated link cannot replace an existing member's profile or resubscribe them. An omitted selection applies the active defaults. An empty list opts out. Changes to active subscriptions preserve archived associations. Each actual join or removal writes an event in the same transaction. Notification flags are independent of the newsletter list.
 
 For signed-in writes pass the live member session ID to `editMember`. Only the authenticated signed-link paths may omit it. The [D1 tests](test/members.test.ts) cover migration, concurrent registration, revoked or mismatched sessions, pagination with multiple subscriptions, transition counts and rollback after a failed insert. Use the [browser and HTTP checks](../parity/README.md#compare-member-profiles-and-subscriptions) for the two API projections and sign-out.
+
+## Paid tiers and complimentary access
+
+Apply [0016](migrations/0016_tiers.sql) after 0015 in one D1 batch. This rebuilds the posts visibility constraint and preserves bylines, tags, pending mail and scheduled dates. Existing readers start free. The default paid tier takes its name from the publication when available. Tier edits rotate the public cache revision. Only the versioned post write can replace selected tiers.
+
+[Tier operations](src/tiers.ts) port the validation in Ghost’s `services/tiers/tier.js` and the single complimentary product rule in `services/members/members-api/repositories/member-repository.js`. Staff can assign one active paid tier or revoke access with an empty list. Archiving prevents new grants and preserves existing ones. Changing a grant records product transitions in the same batch. These grants have no expiry or billing provider.
+
+[Public queries](src/index.ts) port `checkPostAccess` in `services/members/content-gating.js` and the paywall branch of `forPost` in `api/endpoints/utils/serializers/output/utils/post-gating.js`. A complimentary grant unlocks paid content and posts selecting its tier. Empty selections and queries with `omitTiers` keep selected-tier posts locked. When access is denied, the database returns only HTML before the first `<!--members-only-->` marker or an empty string if no marker exists. Always derive excerpts from that result. The [D1 tests](test/tiers.test.ts) cover upgrades, rollback, repeat writes, role changes and the same reader across grant changes.
 
 ## Feature images
 

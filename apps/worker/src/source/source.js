@@ -3,7 +3,7 @@ function openPortal() {
     const action = document.querySelector(".gh-account") ? "account" : "signup";
     location.replace("/members/portal/#/portal/" + action);
   } else if (
-    /^#\/portal\/(signin|signup(?:\/free)?|account(?:\/(?:profile|newsletters(?:\/help)?))?)\/?$/.test(
+    /^#\/portal\/(signin|signup(?:\/free)?|account(?:\/(?:plans|profile|newsletters(?:\/help)?))?)\/?$/.test(
       location.hash,
     )
   ) {

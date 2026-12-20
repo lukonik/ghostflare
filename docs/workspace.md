@@ -51,9 +51,19 @@ Apply [0015_member_preferences.sql](../packages/database/migrations/0015_member_
 
 Use a [disposable publication and loopback mailbox](../packages/parity/README.md#compare-member-profiles-and-subscriptions). Open **Subscribe** on Source. With multiple newsletters, select the ones to receive and choose **Continue**. Follow the captured link, open **Account** and edit the name. **Emails → Manage** lists each newsletter and comment notifications. **Unsubscribe from all emails** leaves the reader signed in. After **Sign out**, use **Sign in** to verify the choices again.
 
-In Admin, an Owner, Administrator or Super Editor can open **Members**, search by name or email and inspect the reader's active subscriptions. The detail view is read-only. An Owner or Administrator can create another newsletter through `POST /ghost/api/admin/newsletters/` with `{"newsletters":[{"name":"Sunday digest","subscribe_on_signup":false}]}`. Existing readers keep their current choices.
+In Admin, an Owner, Administrator or Super Editor can open **Members**, search by name or email and inspect the reader's active newsletters. These choices are read-only in Admin. An Owner or Administrator can create another newsletter through `POST /ghost/api/admin/newsletters/` with `{"newsletters":[{"name":"Sunday digest","subscribe_on_signup":false}]}`. Existing readers keep their current choices.
 
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
+
+## Restrict a post to a paid tier
+
+Apply [0016_tiers.sql](../packages/database/migrations/0016_tiers.sql) after 0015 as a single local D1 batch. Existing members start free. The default paid tier takes the site's name when available. Use a [disposable publication](../packages/parity/README.md#compare-paid-tiers-and-access) and two separate browsers for staff and readers.
+
+1. As Owner or Administrator, open **Settings → Tiers → Manage**. Choose **Add tier**, name it, set a currency and enter monthly and yearly prices. For USD, enter `8` in Admin or `800` in the Admin API. Save the tier.
+2. Open **Post settings → Post access**. Choose **Paid-members only** for any paid tier or **Specific tier(s)** and select the new tier. Save the draft or choose **Update** on a published post. A public preview divider in the body makes the preceding content visible to everyone. Without a divider, a locked article shows no body. Keep titles, explicit excerpts and sharing fields suitable for public display.
+3. In **Members**, open a free reader and choose **Add complimentary subscription**. Select the tier and confirm. Reload the same article as that reader. **Remove complimentary subscription** locks the article on the next request. These changes preserve newsletter choices.
+
+The Admin API accepts one active paid tier in `PUT /ghost/api/admin/members/{id}/` using `{"members":[{"tiers":[{"id":"TIER_ID"}]}]}`. An empty `tiers` array revokes access. The grant has no expiry and creates no charge. Checkout and billing events remain under #33. A keyed Content API request always gets the public view. Keep UUID preview URLs private. See [G06](../migration/gaps.md#g06) and [G16](../migration/gaps.md#g16) for the tested boundaries.
 
 ## Customize Source
 

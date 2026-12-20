@@ -1,15 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
 import { ChevronRight, Search, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
-import { getAdmin } from "./api";
+import { adminRequest, getAdmin } from "./api";
+import type { TierReference } from "./tiers/api";
+import { ComplimentarySubscriptions } from "./tiers/complimentary";
 
 type Newsletter = { id: string; name: string; description: string | null };
 type Member = {
   id: string;
   email: string;
   name: string | null;
-  status: "free";
+  status: "free" | "comped" | "paid";
+  tiers?: TierReference[];
   created_at: string;
   newsletters: Newsletter[];
 };
@@ -47,9 +50,14 @@ function ReadError({ retry }: { retry: () => void }) {
 // Keep contact details out of the shared query cache after the staff member
 // leaves this screen. Always read the current account before showing choices.
 function MemberDetails({ id }: { id: string }) {
+  const client = useQueryClient();
+  const queryKey = ["member", id];
+  const endpoint = `members/${encodeURIComponent(id)}/?include=tiers`;
   const detail = useQuery({
-    queryKey: ["member", id],
+    queryKey,
     gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: async () => {
       const [
         {
@@ -57,7 +65,7 @@ function MemberDetails({ id }: { id: string }) {
         },
         { newsletters },
       ] = await Promise.all([
-        getAdmin<{ members: Member[] }>(`members/${encodeURIComponent(id)}/`),
+        getAdmin<{ members: Member[] }>(endpoint),
         getAdmin<{ newsletters: Newsletter[] }>("newsletters/?limit=all"),
       ]);
       return { member, newsletters };
@@ -103,6 +111,22 @@ function MemberDetails({ id }: { id: string }) {
           <input className="staff-input" readOnly value={member.email} />
         </label>
       </div>
+      <ComplimentarySubscriptions
+        tiers={member.tiers ?? []}
+        status={member.status}
+        save={async (tierId) => {
+          const {
+            members: [saved],
+          } = JSON.parse(
+            await adminRequest(endpoint, "PUT", {
+              members: [{ tiers: tierId ? [{ id: tierId }] : [] }],
+            }),
+          ) as { members: Member[] };
+          if (!saved) throw new Error("Couldn’t update the member’s subscription.");
+          client.setQueryData(queryKey, { member: saved, newsletters });
+          void client.invalidateQueries({ queryKey: ["members"] });
+        }}
+      />
       <section aria-labelledby="member-newsletters-heading" data-testid="member-newsletters-field">
         <h2 id="member-newsletters-heading" className="mb-3 font-semibold">
           Newsletters
@@ -214,7 +238,13 @@ function MemberList() {
                       </span>
                     </a>
                   </td>
-                  <td className="hidden sm:table-cell">Free</td>
+                  <td className="hidden sm:table-cell">
+                    {member.status === "comped"
+                      ? "Complimentary"
+                      : member.status === "paid"
+                        ? "Paid"
+                        : "Free"}
+                  </td>
                   <td className="hidden text-gray-500 lg:table-cell">N/A</td>
                   <td className="hidden text-gray-500 lg:table-cell">Unknown</td>
                 </tr>
@@ -252,7 +282,7 @@ export function Members({ screen }: { screen: string }) {
   const id = screen.split("/")[2];
   return (
     <main className="min-w-0 flex-1 px-5 py-7 text-[13px] lg:pr-10 lg:pl-8">
-      {id ? <MemberDetails id={id} /> : <MemberList />}
+      {id ? <MemberDetails key={id} id={id} /> : <MemberList />}
     </main>
   );
 }

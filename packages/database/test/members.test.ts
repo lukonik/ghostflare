@@ -8,7 +8,12 @@ import {
   listNewsletters,
   registerMember,
 } from "../src/members";
-import { databaseRuntime, migrate, type TestDatabase } from "./d1";
+import {
+  databaseRuntime,
+  migrateThroughAuthors,
+  migrateAfterAuthors,
+  type TestDatabase,
+} from "./d1";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
@@ -23,18 +28,18 @@ const optional = {
 beforeEach(async () => {
   runtime = databaseRuntime();
   db = await runtime.getD1Database("DB");
-  await migrate(db, "0002_staff.sql");
-  await migrate(db, "0003_members.sql");
+  await migrateThroughAuthors(db);
   await db
-    .prepare(`INSERT INTO staff_user (id, name, email, created_at, updated_at, status, role)
-    VALUES ('owner', 'Publisher', 'reader@example.test', 1, 1, 'active', 'Owner')`)
+    .prepare(
+      "UPDATE staff_user SET name = 'Publisher', email = 'reader@example.test' WHERE id = 'owner'",
+    )
     .run();
 });
 
 afterEach(async () => runtime.dispose());
 
 async function setup() {
-  await migrate(db, "0015_member_preferences.sql");
+  await migrateAfterAuthors(db);
   await db.prepare("INSERT INTO publication (id, title) VALUES (1, 'Harbor')").run();
   await db.prepare("UPDATE publication SET title = 'New title'").run();
   const [daily] = await listNewsletters(db);
@@ -73,7 +78,7 @@ test("upgrading keeps earlier reader identities and records no unverified newsle
     .prepare(`INSERT INTO member_user (id, name, email, created_at, updated_at)
     VALUES ('legacy', 'Reader', 'reader@example.test', 1, 1)`)
     .run();
-  await migrate(db, "0015_member_preferences.sql");
+  await migrateAfterAuthors(db);
   expect((await listNewsletters(db))[0].name).toBe("Existing");
   expect(await getMemberByUuid(db, "legacy")).toMatchObject({
     uuid: "legacy",

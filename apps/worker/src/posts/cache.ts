@@ -35,8 +35,8 @@ export async function cachedPublic(
   const revision = await publicRevision(env.DB);
   url.pathname = "/" + variant + "/" + revision + url.pathname;
   const key = new Request(url.href);
-  // Older entries predate the current Source layouts and sharing metadata.
-  const cache = await caches.open("ghostflare-public-v4").catch(() => null);
+  // Older entries predate tier visibility and public previews.
+  const cache = await caches.open("ghostflare-public-v5").catch(() => null);
   const hit = await cache?.match(key).catch(() => undefined);
   if (hit) return deliver(hit, "HIT");
   const response = await render();

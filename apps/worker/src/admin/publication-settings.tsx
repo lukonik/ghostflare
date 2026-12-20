@@ -318,6 +318,16 @@ export function PublicationSettings({
                 </Button>
               </header>
             </section>
+            <h2 className="mt-12 mb-5 text-2xl font-bold tracking-tight">Membership</h2>
+            <section className="publication-card flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold">Tiers</h3>
+                <p className="mt-1 text-sm">Set prices and manage paid member access</p>
+              </div>
+              <a href="#/settings/tiers" className="publication-action" aria-label="Manage tiers">
+                Manage
+              </a>
+            </section>
             {showNavigation && (
               <NavigationSettings
                 values={values}

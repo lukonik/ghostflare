@@ -1,6 +1,7 @@
 import { isAPIError } from "better-auth/api";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { adminTiers } from "./tiers";
 import { authorizationError, denied, failure, originError, readBody, respond } from "./http";
 import { clearLimit, clearVerificationEmailLimit, limit } from "./limits";
 import { directory } from "./directory";
@@ -182,7 +183,7 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
   if (
     action === "DELETE /ghost/api/admin/session" ||
     path === "/ghost/api/admin/settings" ||
-    /^\/ghost\/api\/admin\/(users|roles|invites|members|newsletters)(?:\/|$)/.test(path)
+    /^\/ghost\/api\/admin\/(users|roles|invites|members|newsletters|tiers)(?:\/|$)/.test(path)
   ) {
     const refused = authorizationError(request) ?? originError(request, ctx.origin);
     if (refused) return refused;
@@ -190,6 +191,8 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
     if (!authorized(current)) return denied();
     if (action === "DELETE /ghost/api/admin/session") return signOut(ctx, current);
     if (path === "/ghost/api/admin/settings") return settings(ctx, current.user);
+    const tierPath = /^\/ghost\/api\/admin\/tiers(?:\/([\w-]+))?$/.exec(path);
+    if (tierPath) return adminTiers(ctx, current.user, tierPath[1]);
     if (/^\/ghost\/api\/admin\/(members|newsletters)(?:\/|$)/.test(path))
       return audience(ctx, current.user, path);
     return directory(ctx, current.user, path);

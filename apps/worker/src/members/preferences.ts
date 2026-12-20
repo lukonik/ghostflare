@@ -9,6 +9,7 @@ import {
   type Newsletter,
 } from "@ghostflare/database/members";
 import { siteTitle } from "@ghostflare/database/staff";
+import { complimentary } from "./subscriptions";
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
 import { empty, json, mac, privateHeaders, readMemberSession, type Members } from "./session";
@@ -107,7 +108,7 @@ function preferences(member: MemberProfile) {
     newsletters: member.newsletters.map(newsletterFields),
     enable_comment_notifications: member.enable_comment_notifications,
     enable_updates_and_announcements: member.enable_updates_and_announcements,
-    status: "free",
+    status: member.status,
   };
 }
 
@@ -121,8 +122,8 @@ function account(env: StaffEnv, member: MemberProfile) {
     // Ghost's formattedMemberResponse casts the missing legacy column.
     // Admin separately derives subscribed from the active newsletters.
     subscribed: false,
-    subscriptions: [],
-    paid: false,
+    subscriptions: complimentary(member, false).subscriptions,
+    paid: member.status !== "free",
     created_at: member.created_at,
     can_comment: true,
     commenting: { disabled: false, disabled_reason: null, disabled_until: null },

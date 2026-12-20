@@ -40,7 +40,7 @@ async function checkPagination(staff: APIRequestContext) {
         for (const flags of [
           { email_only: true },
           { posts_meta: { email_only: true } },
-          { visibility: "paid" },
+          { visibility: "unknown" },
         ]) {
           const blocked = await staff.put(admin + draft.id + "/", {
             data: { posts: [{ ...flags, updated_at: draft.updated_at, status: "published" }] },

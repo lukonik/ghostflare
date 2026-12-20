@@ -6,24 +6,38 @@ export function staffGhostPublication(
   port = 2372,
   controlClock = false,
   useStructuredData = false,
+  complimentaryTiers = false,
 ) {
   const project = `ghostflare-staff-parity-${randomUUID()}`;
   const origin = `http://127.0.0.1:${port}`;
   const mailUrl = `http://127.0.0.1:${port + 1}/mail/`;
   const mailboxScript = fileURLToPath(new URL("./staff-mail.ts", import.meta.url));
-  const clockScript = fileURLToPath(new URL("./ghost-clock.cjs", import.meta.url));
-  const clock = controlClock
-    ? `    command: ["node", "--require=/parity/ghost-clock.cjs", "current/index.js"]
+  const preloads = [
+    ...(controlClock ? ["ghost-clock.cjs"] : []),
+    ...(complimentaryTiers ? ["ghost-complimentary-tiers.cjs"] : []),
+  ];
+  const command = preloads.length
+    ? `    command: ${JSON.stringify([
+        "node",
+        ...preloads.map((file) => "--require=/parity/" + file),
+        "current/index.js",
+      ])}
     volumes:
+${preloads
+  .map(
+    (file) => `\
       - type: bind
-        source: ${JSON.stringify(clockScript)}
-        target: /parity/ghost-clock.cjs
+        source: ${JSON.stringify(fileURLToPath(new URL(file, import.meta.url)))}
+        target: /parity/${file}
         read_only: true
+`,
+  )
+  .join("")}
 `
     : "";
   const override = `services:
   ghost:
-${clock}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"]
+${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"]
     environment:
       url: ${origin}
       privacy__useStructuredData: "${useStructuredData}"
@@ -77,7 +91,12 @@ ${clock}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1
     },
     start() {
       console.log("Temporary Compose project", project);
-      compose("up", "-d", "--wait");
+      try {
+        compose("up", "-d", "--wait");
+      } catch (error) {
+        if (complimentaryTiers) compose("logs", "--tail", "30", "ghost");
+        throw error;
+      }
     },
     stop() {
       compose("down", "--volumes");

@@ -1171,6 +1171,9 @@ button.gh-form-input {
     Roboto,
     sans-serif;
 }
+.gh-content > * + .gh-post-upgrade-cta {
+  margin-top: 28px;
+}
 .gh-post-upgrade-cta h2 {
   font-family: Inter, sans-serif;
   font-size: 28px;

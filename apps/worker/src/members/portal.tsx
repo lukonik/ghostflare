@@ -24,6 +24,8 @@ function portalScreen(hash: string): Screen | undefined {
       return "signin";
     case "#/portal/account":
       return "account";
+    case "#/portal/account/plans":
+      return "account/plans";
     case "#/portal/account/profile":
       return "account/profile";
     case "#/portal/account/newsletters":
@@ -275,6 +277,7 @@ export function MemberPortal() {
   const signup = screen === "signup";
   const action = signup ? "Sign up" : "Sign in";
   const accountScreen =
+    screen === "account/plans" ||
     screen === "account/profile" ||
     screen === "account/newsletters" ||
     screen === "account/newsletters/help"

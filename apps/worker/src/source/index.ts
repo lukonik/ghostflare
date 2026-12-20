@@ -17,6 +17,7 @@ import listing from "./index.liquid?raw";
 import article from "./post.liquid?raw";
 import standalone from "./page.liquid?raw";
 import signup from "./signup.liquid?raw";
+import upgrade from "./upgrade.liquid?raw";
 import featureImage from "./feature-image.liquid?raw";
 import postCard from "./post-card.liquid?raw";
 import screen from "./screen.css?raw";
@@ -33,7 +34,9 @@ export interface SourcePost extends Partial<SharingFields> {
   slug: string;
   /** Only access-checked HTML produced by the post renderer. */
   html: string;
-  visibility: "public" | "members" | "paid";
+  visibility: "public" | "members" | "paid" | "tiers";
+  access?: boolean;
+  tiers?: { name: string }[];
   authors: Author[];
   featureImage?: string | null;
   featureImageAlt?: string | null;
@@ -96,7 +99,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "f359bd217bfdc89fbf04bb76750c74cff590d88cde8a370ee990baf04f62e9ff" || // 72a6dec
     hex === "21581b6de5090e4894b6fd74300ceffa7c368b23c5f9b20fa4c3f9af13062501" || // 970f650
     hex === "ae779886eb1ac3fd0b54c00c4809cb45db4da39d15f0101eb1b119e007d39eb0" || // 615d35d
-    hex === "8ed337b608f4210764cec814264a93d394fd24437517cb8bf9d4213ec5ab0b1a" // 3966065
+    hex === "8ed337b608f4210764cec814264a93d394fd24437517cb8bf9d4213ec5ab0b1a" || // 3966065
+    hex === "a30d1a42bb5b6a5f933795a475704e2ca257647d6ef3b220bee43096f20de879" // d73ddaf
     ? sourceFiles
     : null;
 }
@@ -110,6 +114,7 @@ function compile(files: SourceFiles) {
       article: files.post,
       page: files.page,
       signup: files.signup,
+      upgrade,
       featureImage,
       postCard,
     },
@@ -170,6 +175,17 @@ function cover(post: SourcePost, origin: string, listing: boolean) {
   };
 }
 
+function audience(post: SourcePost) {
+  if (post.visibility === "paid") return "paying subscribers";
+  if (post.visibility !== "tiers" || !post.tiers?.length) return "subscribers";
+  const names = post.tiers.map((tier) => tier.name);
+  const tiers =
+    names.length === 1
+      ? names[0] + " tier"
+      : names.slice(0, -1).join(", ") + " and " + names.at(-1) + " tiers";
+  return "subscribers on the " + tiers;
+}
+
 function present(post: SourcePost, origin: string, member: boolean, listing = false) {
   const published = new Date(post.publishedAt ?? post.updatedAt);
   const text = paragraphText(post.html);
@@ -182,7 +198,10 @@ function present(post: SourcePost, origin: string, member: boolean, listing = fa
       : null,
     showTitle: post.showTitleAndFeatureImage !== false,
     html: post.html,
-    access: post.visibility === "public" || (post.visibility === "members" && member),
+    access:
+      post.access ?? (post.visibility === "public" || (post.visibility === "members" && member)),
+    audience: audience(post),
+    member,
     url: "/" + encodeURIComponent(post.slug) + "/",
     author: post.authors.map(({ name }) => name).join(", "),
     authors: post.authors.map((author) => ({

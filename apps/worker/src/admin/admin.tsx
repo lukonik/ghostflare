@@ -12,6 +12,7 @@ import { PublicationSettings } from "./publication-settings";
 import { TagScreen } from "./tags";
 import { AdminNavigation, postViews } from "./navigation";
 import { Members } from "./members";
+import { TierSettings } from "./tiers/settings";
 
 async function loadSession() {
   const { setup } = await getAdmin<{ setup: [{ status: boolean }] }>("authentication/setup/");
@@ -50,16 +51,28 @@ export function Admin() {
   const myProfile = screen === "/my-profile";
   const designScreen = screen === "/settings/design/edit";
   const themeScreen = screen === "/settings/design/change-theme" || designScreen;
-  const publicationScreen = /^\/settings(?:\/general|\/navigation(?:\/edit)?)?$/.test(screen);
+  const tierScreen = screen === "/settings/tiers";
+  const publicationScreen =
+    tierScreen || /^\/settings(?:\/general|\/navigation(?:\/edit)?)?$/.test(screen);
   const { data, isError, refetch } = useQuery({
     queryKey: ["session"],
     queryFn: loadSession,
     // A failed background check could unmount an editing screen and discard
     // local edits. Initial entry and every write still check the staff session.
     refetchOnWindowFocus:
-      !editor && !publicationScreen && !designScreen && !tagsScreen && !staffProfileScreen,
+      !editor &&
+      !publicationScreen &&
+      !designScreen &&
+      !tagsScreen &&
+      !staffProfileScreen &&
+      !membersScreen,
     refetchOnReconnect:
-      !editor && !publicationScreen && !designScreen && !tagsScreen && !staffProfileScreen,
+      !editor &&
+      !publicationScreen &&
+      !designScreen &&
+      !tagsScreen &&
+      !staffProfileScreen &&
+      !membersScreen,
   });
 
   useEffect(() => {
@@ -253,6 +266,8 @@ export function Admin() {
         />
       ) : themeScreen && access.administrator ? (
         <ThemePanel />
+      ) : tierScreen && access.administrator ? (
+        <TierSettings key={staff.id} beforeLeave={beforeSettingsLeave} />
       ) : publicationScreen && access.administrator ? (
         <PublicationSettings
           key={staff.id}

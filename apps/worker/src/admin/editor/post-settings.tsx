@@ -3,9 +3,11 @@ import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { X } from "lucide-react";
 import { useEffect } from "react";
 import type { SelectedTag } from "../tags/api";
+import type { TierReference } from "../tiers/api";
 import { AuthorPicker } from "./author-picker";
 import {
   editorialResources,
+  visibilityOptions,
   type EditorialType,
   type PostAuthor,
   type PostVisibility,
@@ -13,6 +15,7 @@ import {
 import { utcScheduleFields } from "./schedule";
 import { ScheduleFields } from "./schedule-fields";
 import { TagPicker } from "./tag-picker";
+import { TierPicker } from "./tier-picker";
 
 export function PostSettings({
   type,
@@ -21,6 +24,8 @@ export function PostSettings({
   disabled,
   visibility,
   onVisibility,
+  tiers,
+  onTiers,
   tags,
   onTags,
   tagsDisabled,
@@ -36,6 +41,8 @@ export function PostSettings({
   disabled: boolean;
   visibility: PostVisibility;
   onVisibility: (visibility: PostVisibility) => void;
+  tiers: readonly TierReference[];
+  onTiers: (tiers: readonly TierReference[]) => void;
   tags: readonly SelectedTag[];
   onTags?: (tags: readonly SelectedTag[]) => void;
   tagsDisabled: boolean;
@@ -98,14 +105,18 @@ export function PostSettings({
             data-testid="settings-visibility-select"
             value={visibility}
             disabled={disabled}
-            onChange={(event) =>
-              onVisibility(event.target.value === "members" ? "members" : "public")
-            }
+            onChange={(event) => onVisibility(event.target.value as PostVisibility)}
             className="w-full rounded-md border border-black/15 bg-white px-3 py-2 text-sm disabled:opacity-50"
           >
-            <option value="public">Public</option>
-            <option value="members">Members only</option>
+            {Object.entries(visibilityOptions).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
+          {visibility === "tiers" && (
+            <TierPicker selected={tiers} disabled={disabled} onChange={onTiers} />
+          )}
         </div>
       )}
       {onAuthors && (

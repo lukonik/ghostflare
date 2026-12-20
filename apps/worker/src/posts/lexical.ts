@@ -145,6 +145,7 @@ const document = z.object({
     children: z.array(
       z.discriminatedUnion("type", [
         paragraph,
+        z.object({ type: z.literal("paywall") }),
         image,
         codeblock,
         divider,
@@ -191,6 +192,7 @@ export function renderLexical(serialized: string, origin: string) {
   const { root } = document.parse(JSON.parse(serialized));
   return root.children
     .map((block, index) => {
+      if (block.type === "paywall") return "<!--members-only-->";
       if (block.type === "image") return renderImage(block, origin);
       if (block.type === "codeblock") return renderCode(block, origin);
       if (block.type === "horizontalrule") return "<hr>";

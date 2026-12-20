@@ -32,7 +32,7 @@ import {
   type Post,
 } from "./content";
 import { publicationKey, PublishDialog, UnpublishDialog, type Publication } from "./publish";
-import { authorsRequired, usePostEditor } from "./use-draft";
+import { authorsRequired, tiersRequired, usePostEditor } from "./use-draft";
 
 export { Posts } from "./posts";
 
@@ -218,6 +218,8 @@ function PostEditor({
   const canPublish = canEdit && access.canPublish;
   const canCreditOthers = canEdit && !access.ownPostsOnly;
   const authorsInvalid = canCreditOthers && editor.authors.length === 0;
+  const tiersInvalid =
+    access.canManagePostAccess && editor.visibility === "tiers" && editor.tiers.length === 0;
   useEffect(() => {
     beforeLeave.current = () => editorRef.current.beforeNavigation();
     return () => {
@@ -242,14 +244,15 @@ function PostEditor({
     settingsButton.current?.focus();
   }, [toggleSettings]);
 
-  const requireAuthors = useCallback(() => {
-    if (!authorsInvalid) return true;
+  const requireSettings = useCallback(() => {
+    if (!authorsInvalid && !tiersInvalid) return true;
     toggleSettings(true);
     requestAnimationFrame(() => {
-      document.querySelector<HTMLInputElement>('[data-testid="settings-authors-input"]')?.focus();
+      const field = authorsInvalid ? "settings-authors-input" : "settings-visibility-select";
+      document.querySelector<HTMLElement>(`[data-testid="${field}"]`)?.focus();
     });
     return false;
-  }, [authorsInvalid, toggleSettings]);
+  }, [authorsInvalid, tiersInvalid, toggleSettings]);
 
   function save() {
     if (ready && !failed && canEdit) void editor.flush().catch(() => {});
@@ -305,7 +308,7 @@ function PostEditor({
           event.preventDefault();
           if (!event.repeat && !openingPreview && !editorRef.current.uploading) {
             if (preview !== null) setPreview(null);
-            else if (requireAuthors()) void openPreview();
+            else if (requireSettings()) void openPreview();
           }
         }
         if (key === "." && preview === null) {
@@ -331,7 +334,8 @@ function PostEditor({
         !openingPreview
       ) {
         event.preventDefault();
-        if (!event.repeat && !editorRef.current.uploading && requireAuthors()) setPublishOpen(true);
+        if (!event.repeat && !editorRef.current.uploading && requireSettings())
+          setPublishOpen(true);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -347,7 +351,7 @@ function PostEditor({
     preview,
     openingPreview,
     openPreview,
-    requireAuthors,
+    requireSettings,
     settingsOpen,
     toggleSettings,
   ]);
@@ -360,9 +364,11 @@ function PostEditor({
 
   const saveMessage = authorsInvalid
     ? authorsRequired
-    : editor.saveError instanceof AdminError && editor.saveError.status === 409
-      ? `Saving failed! Someone else is editing this ${type}.`
-      : editor.saveError?.message;
+    : tiersInvalid
+      ? tiersRequired
+      : editor.saveError instanceof AdminError && editor.saveError.status === 409
+        ? `Saving failed! Someone else is editing this ${type}.`
+        : editor.saveError?.message;
 
   return (
     <main
@@ -420,7 +426,7 @@ function PostEditor({
                     className="mr-1.5 inline align-text-bottom"
                   />
                   <span role="alert">{saveMessage}</span>{" "}
-                  {!authorsInvalid && (
+                  {!authorsInvalid && !tiersInvalid && (
                     <Button
                       type="button"
                       className="hover:underline"
@@ -479,7 +485,7 @@ function PostEditor({
                       ref={unpublishButton}
                       type="button"
                       disabled={!ready || failed || editor.uploading}
-                      onClick={() => requireAuthors() && setUnpublishOpen(true)}
+                      onClick={() => requireSettings() && setUnpublishOpen(true)}
                       className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
                     >
                       {scheduled ? "Unschedule" : "Unpublish"}
@@ -491,7 +497,7 @@ function PostEditor({
                   ref={previewButton}
                   type="button"
                   disabled={!ready || failed || !canEdit || openingPreview || editor.uploading}
-                  onClick={() => requireAuthors() && void openPreview()}
+                  onClick={() => requireSettings() && void openPreview()}
                   className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
                 >
                   Preview
@@ -509,7 +515,7 @@ function PostEditor({
                     (manualUpdate && (!editor.dirty || editor.saving))
                   }
                   onClick={() => {
-                    if (!requireAuthors()) return;
+                    if (!requireSettings()) return;
                     if (manualUpdate) save();
                     else setPublishOpen(true);
                   }}
@@ -609,6 +615,7 @@ function PostEditor({
             <Suspense fallback={<EditorLoading />}>
               <Body
                 type={type}
+                visibility={editor.visibility}
                 lexical={initialPost?.lexical ?? null}
                 readOnly={failed || !canEdit}
                 startUpload={editor.startUpload}
@@ -703,6 +710,8 @@ function PostEditor({
             close={closeSettings}
             visibility={editor.visibility}
             onVisibility={editor.editVisibility}
+            tiers={editor.tiers}
+            onTiers={editor.editTiers}
             tags={editor.tags}
             onTags={canEdit && !access.contributor ? editor.editTags : undefined}
             tagsDisabled={editor.uploading}

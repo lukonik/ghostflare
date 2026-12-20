@@ -148,11 +148,15 @@ interface MailOptions {
   secondReader?: boolean;
   controlClock?: boolean;
   useStructuredData?: boolean;
+  complimentaryTiers?: boolean;
 }
 
-interface MailPublication {
+export interface MailPublication {
   tick?: (time: number, slot: number, copies: number) => Promise<void> | number[];
-  read: (path: string) => Promise<{
+  read: (
+    path: string,
+    headers?: Record<string, string>,
+  ) => Promise<{
     status: number;
     headers: { get: (key: string) => string | null };
     text: () => Promise<string>;
@@ -202,6 +206,7 @@ export async function withMailPublication(
         options.port,
         options.controlClock,
         options.useStructuredData,
+        options.complimentaryTiers,
       );
       if (options.controlClock) tick = ghost.tick;
       target = ghost;
@@ -212,10 +217,10 @@ export async function withMailPublication(
     browser = await chromium.launch({ channel: "chrome" });
     const active = browser;
     const page = await openPage(active, origin);
-    const read = async (path: string) =>
+    const read = async (path: string, headers?: Record<string, string>) =>
       reader
-        ? reader.fetch(origin + path, { redirect: "manual" })
-        : fetch(origin + path, { redirect: "manual" });
+        ? reader.fetch(origin + path, { redirect: "manual", headers })
+        : fetch(origin + path, { redirect: "manual", headers });
     await run({ origin, read, page, openViewer: () => openPage(active, origin), mailUrl, tick });
   } finally {
     try {

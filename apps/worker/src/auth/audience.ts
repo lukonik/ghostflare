@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { setMemberTiers, TierInputError } from "@ghostflare/database";
+import { complimentary } from "../members/subscriptions";
 import {
+  addAdminMember,
   addNewsletter,
   browseMembers,
   getMember,
@@ -22,13 +25,13 @@ function serializeMember(env: StaffEnv, member: MemberProfile) {
     avatar_image: member.avatar_image,
     created_at: member.created_at,
     updated_at: member.updated_at,
-    status: "free",
+    status: member.status,
     note: null,
     geolocation: null,
     labels: [],
-    subscriptions: [],
+    ...complimentary(member, true),
     current_subscription: null,
-    comped: false,
+    comped: member.status === "comped",
     email_count: 0,
     email_opened_count: 0,
     email_open_rate: null,
@@ -118,6 +121,91 @@ async function directory(ctx: StaffContext, staff: StaffIdentity) {
   }
 }
 
+// Accept only permanent grants here. Dropping an unfamiliar expiry or
+// billing field during parsing could turn a temporary grant into a permanent one.
+const grants = z.array(z.strictObject({ id: z.string().min(1), expiry_at: z.null().optional() }));
+const add = z.object({
+  members: z.tuple([
+    z.strictObject({
+      email: z.email().toLowerCase(),
+      name: z.string().trim().max(191).nullish(),
+      tiers: grants.default([]),
+      newsletters: z.array(z.object({ id: z.string().min(1) })).optional(),
+    }),
+  ]),
+});
+const edit = z.object({
+  members: z.tuple([
+    z.strictObject({
+      id: z.string().optional(),
+      email: z.email().toLowerCase().optional(),
+      tiers: grants,
+    }),
+  ]),
+});
+
+async function writeMember(ctx: StaffContext, staff: StaffIdentity, id?: string) {
+  const { request, env } = ctx;
+  const input = await readBody(request);
+  if (input instanceof Response) return input;
+  const invalid = (context?: string) =>
+    failure(
+      422,
+      "ValidationError",
+      id ? "Validation error, cannot edit member." : "Validation error, cannot save member.",
+      context ? { context } : {},
+    );
+  try {
+    if (!id) {
+      const parsed = add.safeParse(input);
+      if (!parsed.success) return invalid();
+      const [person] = parsed.data.members;
+      const created = await addAdminMember(
+        env.DB,
+        {
+          email: person.email,
+          name: person.name ?? null,
+          tiers: person.tiers.map((t) => t.id),
+          newsletters: person.newsletters?.map((n) => n.id),
+        },
+        staff.id,
+      );
+      if (!created) return forbidden("add", "members");
+      const response = respond(201, { members: [serializeMember(env, created)] });
+      response.headers.set("Location", ctx.origin + "/ghost/api/admin/members/" + created.id + "/");
+      return response;
+    }
+    const parsed = edit.safeParse(input);
+    if (!parsed.success) return invalid();
+    const [change] = parsed.data.members;
+    const current = await getMember(env.DB, id);
+    if (!current) return failure(404, "NotFoundError", "Member not found.");
+    if (
+      (change.id !== undefined && change.id !== id) ||
+      (change.email !== undefined && change.email !== current.email)
+    )
+      return invalid();
+    if (
+      !(await setMemberTiers(
+        env.DB,
+        id,
+        change.tiers.map((t) => t.id),
+        staff.id,
+      ))
+    )
+      return forbidden("edit", "members");
+    const saved = await getMember(env.DB, id);
+    return saved
+      ? respond(200, { members: [serializeMember(env, saved)] })
+      : failure(404, "NotFoundError", "Member not found.");
+  } catch (error) {
+    if (!(error instanceof TierInputError)) throw error;
+    if (error.message === "Member already exists")
+      return invalid("Attempting to add member with existing email address");
+    return failure(400, "BadRequestError", error.message);
+  }
+}
+
 export async function audience(ctx: StaffContext, staff: StaffIdentity, path: string) {
   const canRead = ["Owner", "Administrator", "Super Editor"].includes(staff.role);
   if (path === "/ghost/api/admin/newsletters") {
@@ -127,8 +215,13 @@ export async function audience(ctx: StaffContext, staff: StaffIdentity, path: st
   }
 
   const match = /^\/ghost\/api\/admin\/members(?:\/([\w-]+))?$/.exec(path);
-  if (!match || ctx.request.method !== "GET") return;
+  if (!match) return;
   const id = match[1];
+  if (ctx.request.method === (id ? "PUT" : "POST")) {
+    if (!canRead) return forbidden(id ? "edit" : "add", "members");
+    return writeMember(ctx, staff, id);
+  }
+  if (ctx.request.method !== "GET") return;
   if (!canRead) return forbidden(id ? "read" : "browse", "members");
   if (id) {
     const member = await getMember(ctx.env.DB, id);

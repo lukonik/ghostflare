@@ -15,7 +15,7 @@ import {
   type ClipboardEvent,
   type DragEvent,
 } from "react";
-import { serializeBody, type EditorialType } from "./content";
+import { serializeBody, type EditorialType, type PostVisibility } from "./content";
 import {
   fileUploader,
   mediaMetadataTimeout,
@@ -32,6 +32,7 @@ interface VideoPreparation {
 
 export function Body({
   type,
+  visibility,
   lexical,
   readOnly,
   startUpload,
@@ -43,6 +44,7 @@ export function Body({
   onSelectionWordCount,
 }: {
   type: EditorialType;
+  visibility: PostVisibility;
   lexical: string | null;
   readOnly: boolean;
   startUpload: (label: UploadLabel) => PendingUpload;
@@ -175,7 +177,12 @@ export function Body({
       {videoError && <p role="alert">{videoError}</p>}
       <StartUpload.Provider value={startCardUpload}>
         <KoenigComposer
-          cardConfig={{ siteUrl: location.origin, snippets: [] }}
+          cardConfig={{
+            siteUrl: location.origin,
+            snippets: [],
+            feature: { paywallImprovements: true },
+            post: { visibility },
+          }}
           fileUploader={fileUploader}
           initialEditorState={lexical ?? undefined}
           onError={onError}

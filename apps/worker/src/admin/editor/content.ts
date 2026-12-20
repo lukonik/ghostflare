@@ -2,9 +2,17 @@ import type { SerializedBody } from "@tryghost/koenig-lexical";
 import { adminRequest, getAdmin } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
 import type { SelectedTag } from "../tags/api";
+import type { TierReference } from "../tiers/api";
 
 export type EditorialType = "post" | "page";
-export type PostVisibility = "public" | "members";
+export type PostVisibility = "public" | "members" | "paid" | "tiers";
+
+export const visibilityOptions = {
+  public: "Public",
+  members: "Members only",
+  paid: "Paid-members only",
+  tiers: "Specific tier(s)",
+} satisfies Record<PostVisibility, string>;
 
 const uploadCards = new Set(["image", "file", "audio", "video"]);
 
@@ -51,6 +59,7 @@ export interface Canvas {
   title: string;
   lexical: string | null;
   visibility: PostVisibility;
+  tiers?: readonly TierReference[];
   tags?: readonly SelectedTag[];
   authors?: readonly PostAuthor[];
   show_title_and_feature_image?: boolean;
@@ -98,6 +107,7 @@ export async function writePost(
         title: canvas.title === undefined ? undefined : canvas.title || "(Untitled)",
         lexical: canvas.lexical,
         visibility: canvas.visibility,
+        tiers: canvas.tiers?.map(({ id }) => ({ id })),
         tags: canvas.tags?.map((tag) => (tag.id ? { id: tag.id } : { name: tag.name })),
         show_title_and_feature_image:
           type === "page" ? canvas.show_title_and_feature_image : undefined,

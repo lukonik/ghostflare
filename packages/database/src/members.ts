@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { and, count, desc, eq, exists, getTableColumns, gt, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { canEditMembers, grants, memberGrant, tiers, tierWriteError, type Tier } from "./tiers";
 
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
@@ -130,6 +131,9 @@ export type MemberProfile = typeof profile.$inferSelect & {
   updated_at: string;
   subscribed: boolean;
   newsletters: Newsletter[];
+  tiers: Tier[];
+  status: "free" | "comped";
+  granted_at: string | null;
 };
 
 export function listNewsletters(binding: D1Database, includeArchived = false) {
@@ -187,7 +191,7 @@ async function readProfiles(
     .as("person");
   // D1 batch returns rows keyed by column name. Read people and newsletters
   // separately so their id, uuid and name columns cannot overwrite each other.
-  const [people, choices, [summary]] = await db.batch([
+  const [people, choices, memberships, [summary]] = await db.batch([
     db.select().from(page).orderBy(desc(page.created_at), desc(page.id)),
     db
       .select({ member: links.member, ...getTableColumns(newsletters) })
@@ -196,6 +200,15 @@ async function readProfiles(
       .innerJoin(newsletters, eq(links.newsletter, newsletters.id))
       .where(includeArchived ? undefined : eq(newsletters.status, "active"))
       .orderBy(newsletters.sort_order, newsletters.id),
+    db
+      .select({
+        member: grants.member,
+        granted_at: grants.granted_at,
+        tier: getTableColumns(tiers),
+      })
+      .from(page)
+      .innerJoin(grants, eq(page.uuid, grants.member))
+      .innerJoin(tiers, eq(grants.tier, tiers.id)),
     db
       .select({ total: count() })
       .from(profile)
@@ -211,7 +224,16 @@ async function readProfiles(
       updated_at: person.updated_at.toISOString(),
       subscribed: false,
       newsletters: [],
+      tiers: [],
+      status: "free",
+      granted_at: null,
     });
+  }
+  for (const { member: uuid, tier, granted_at } of memberships) {
+    const member = members.get(uuid)!;
+    member.status = "comped";
+    member.tiers.push(tier);
+    member.granted_at = granted_at;
   }
   for (const { member: uuid, ...newsletter } of choices) {
     const member = members.get(uuid)!;
@@ -246,6 +268,58 @@ export async function getMemberByUuid(binding: D1Database, uuid: string) {
 
 const defaults = sql`status = 'active' and subscribe_on_signup = 1 and visibility = 'members'`;
 
+// Check the staff role in the same batch as the grant or revocation.
+export async function setMemberTiers(
+  binding: D1Database,
+  memberId: string,
+  ids: string[],
+  actorId: string,
+) {
+  const db = drizzle(binding);
+  const person = sql`select uuid from member_profile where id = ${memberId} and ${canEditMembers(actorId)}`;
+  const [, , people] = await db
+    .batch([
+      memberGrant(db, person, ids),
+      db
+        .update(user)
+        .set({ updatedAt: sql`max(updated_at + 1, ${Date.now()})` })
+        .where(sql`id = (${person}) and changes() = 1`),
+      db.select({ uuid: sql<string>`uuid` }).from(sql`(${person})`),
+    ])
+    .catch(tierWriteError);
+  return people.length === 1;
+}
+
+function initialNewsletters(ids?: string[]) {
+  return ids === undefined
+    ? defaults
+    : sql`status = 'active' and id in (select value from json_each(${JSON.stringify(ids)}))`;
+}
+
+// Keep member creation and the complimentary grant atomic. No login session,
+// payment, email or verification is implied by a staff action.
+export async function addAdminMember(
+  binding: D1Database,
+  input: { email: string; name: string | null; tiers: string[]; newsletters?: string[] },
+  actorId: string,
+) {
+  const db = drizzle(binding);
+  const uuid = crypto.randomUUID();
+  const person = sql`select uuid from member_profile where uuid = ${uuid}`;
+  const now = Date.now();
+  await db
+    .batch([
+      db.insert(user)
+        .select(sql`select ${uuid}, ${input.email}, 0, ${input.name ?? ""}, null, ${now}, ${now}
+        where ${canEditMembers(actorId)}`),
+      memberGrant(db, person, input.tiers),
+      db.insert(links).select(sql`select ${uuid}, id from newsletters
+        where ${initialNewsletters(input.newsletters)} and exists (${person})`),
+    ])
+    .catch(tierWriteError);
+  return getMemberByUuid(binding, uuid);
+}
+
 // Only after verification. A second open or a concurrent signup cannot reset
 // a reader's choices. Only the new user id can receive the initial memberships.
 export async function registerMember(
@@ -255,10 +329,7 @@ export async function registerMember(
   const db = drizzle(binding);
   const id = crypto.randomUUID();
   const now = new Date();
-  const selected =
-    input.newsletters === undefined
-      ? defaults
-      : sql`status = 'active' and id in (select value from json_each(${JSON.stringify(input.newsletters)}))`;
+  const selected = initialNewsletters(input.newsletters);
   await db.batch([
     db
       .insert(user)

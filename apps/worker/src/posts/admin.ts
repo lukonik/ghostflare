@@ -1,14 +1,18 @@
 import {
   createAuthorRepository,
   createPostRepository,
+  listTiers,
   sharingFields,
   TagInputError,
+  TierInputError,
+  type Tier,
   type Post,
 } from "@ghostflare/database";
 import { adminWriters, authorAssignments, postAuthorFilter } from "./authors";
 import ObjectId from "bson-objectid";
 import { z } from "zod";
 import { currentStaff, type StaffEnv, type StaffIdentity } from "../auth";
+import { postTiers } from "../auth/tiers";
 import {
   authorizationError,
   denied,
@@ -32,7 +36,8 @@ const records = z
       tags: assignments,
       authors: authorAssignments,
       status: postStatus.optional(),
-      visibility: z.enum(["public", "members"]).optional(),
+      visibility: z.enum(["public", "members", "paid", "tiers"]).optional(),
+      tiers: z.array(z.object({ id: z.string().min(1) })).optional(),
       featured: z.boolean().optional(),
       ...sharingAttributes,
       custom_excerpt: metadataText(300),
@@ -70,6 +75,7 @@ function serialize(
   origin: string,
   writers: Awaited<ReturnType<typeof adminWriters>>,
   formats: string[],
+  directory: Tier[],
 ) {
   const authors = post.authors.map((author) => writers.get(author.id) ?? author);
   return {
@@ -82,6 +88,7 @@ function serialize(
     slug: post.slug,
     status: post.status,
     visibility: post.visibility,
+    tiers: postTiers(post, directory),
     featured: post.featured,
     ...sharingFields(post),
     custom_excerpt: post.custom_excerpt,
@@ -228,9 +235,12 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     return response;
   }
   if (request.method === "GET") {
+    const directory = await listTiers(env.DB, true);
     if (existing) {
       const writers = await adminWriters(env, origin, [existing]);
-      return respond(200, { [resource]: [serialize(existing, origin, writers, formats)] });
+      return respond(200, {
+        [resource]: [serialize(existing, origin, writers, formats, directory)],
+      });
     }
     const page = Number(searchParams.get("page") ?? 1);
     const limit =
@@ -263,7 +273,7 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     );
     const writers = await adminWriters(env, origin, rows);
     return respond(200, {
-      [resource]: rows.map((row) => serialize(row, origin, writers, formats)),
+      [resource]: rows.map((row) => serialize(row, origin, writers, formats, directory)),
       meta: { pagination: pagination(page, limit, total) },
     });
   }
@@ -337,6 +347,18 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     if (suffix > 32) return failure(422, "ValidationError", "Choose another slug.");
     slug = desired + "-" + suffix;
   }
+  const visibility = input.visibility ?? existing?.visibility ?? "public";
+  const tiers = visibility === "tiers" ? input.tiers?.map((tier) => tier.id) : undefined;
+  // Authors may round-trip the existing audience but cannot change its
+  // membership by repeating an ID or omitting one of the saved tiers.
+  if (staff.role === "Author" && tiers && existing) {
+    const requested = new Set(tiers);
+    if (
+      requested.size !== existing.tiers.length ||
+      existing.tiers.some((tier) => !requested.has(tier.id))
+    )
+      return forbidden("edit", resource, "posts");
+  }
   const fields = {
     title,
     status: input.status,
@@ -347,7 +369,8 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     slug,
     lexical,
     html,
-    visibility: input.visibility ?? existing?.visibility ?? "public",
+    visibility,
+    tiers,
     featured: input.featured,
     ...sharingFields(input),
     custom_excerpt: input.custom_excerpt,
@@ -374,7 +397,7 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     if (!saved) return collision();
     const writers = await adminWriters(env, origin, [saved]);
     const response = respond(existing ? 200 : 201, {
-      [resource]: [serialize(saved, origin, writers, formats)],
+      [resource]: [serialize(saved, origin, writers, formats, await listTiers(env.DB, true))],
     });
     if (!existing)
       response.headers.set(
@@ -395,6 +418,13 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     }
     return response;
   } catch (error) {
+    if (error instanceof TierInputError)
+      return failure(
+        422,
+        "ValidationError",
+        "Validation error, cannot " + (existing ? "edit " : "save ") + type + ".",
+        { context: "Value in [products.name] cannot be blank. products.name" },
+      );
     if (error instanceof TagInputError)
       return failure(422, "ValidationError", "Invalid tag assignment.");
     const cause = error instanceof Error ? String(error.cause) : "";

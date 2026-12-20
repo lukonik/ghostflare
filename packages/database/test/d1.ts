@@ -38,6 +38,7 @@ export async function migrate(db: TestDatabase, file: string) {
 export async function migrateLegacyPosts(db: TestDatabase) {
   await migrate(db, "0001_posts.sql");
   await migrate(db, "0002_staff.sql");
+  await migrate(db, "0003_members.sql");
   await migrate(db, "0005_public_cache.sql");
   await migrate(db, "0006_staff_invites.sql");
   await db
@@ -56,11 +57,17 @@ export async function migrateThroughAuthors(db: TestDatabase) {
   await migrate(db, "0010_authors.sql");
 }
 
-export async function migrateAfterAuthors(db: TestDatabase) {
+export async function migrateThroughPreferences(db: TestDatabase) {
   await migrate(db, "0011_scheduling.sql");
   await migrate(db, "0012_feature_images.sql");
   await migrate(db, "0013_featured_posts.sql");
   await migrate(db, "0014_sharing_metadata.sql");
+  await migrate(db, "0015_member_preferences.sql");
+}
+
+export async function migrateAfterAuthors(db: TestDatabase) {
+  await migrateThroughPreferences(db);
+  await migrate(db, "0016_tiers.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

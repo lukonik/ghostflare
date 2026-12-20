@@ -174,6 +174,12 @@ test("only the access-checked excerpt feeds cards and the schema", () => {
   const restricted = head({ view: "post", post: { ...post, visibility: "members", html: "" } });
   expect(restricted).toContain('property="og:description" content="Daily dispatches"');
   expect(schema(restricted)).not.toHaveProperty("description");
+  const teaser = head({
+    view: "post",
+    post: { ...post, visibility: "tiers", access: false, html: "<p>Open briefing</p>" },
+  });
+  expect(teaser).toContain('property="og:description" content="Open briefing"');
+  expect(schema(teaser).description).toBe("Open briefing");
   const page = head({
     view: "page",
     post: { ...post, custom_excerpt: "Short", meta_description: "Long" },
