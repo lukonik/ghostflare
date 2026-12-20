@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 16 of 26 issues verified · [#34–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 17 of 26 issues verified · [#35–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -536,13 +536,44 @@ Use the [paired commands](../../packages/parity/README.md#compare-subscription-c
 
 The client lacked a named role selector and the local CLI prompt lacked the project descriptions. All 14 role definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the specified instructions, models and efforts for database_migrator, test_writer, reviewer, visual_reviewer and complex_migrator. An automatic flag interrupted the first reviewer after findings arrived. A fresh independent reviewer completed review and rechecked the fixes. The CLI was signed out. The verified owner connector read native blockers and advanced main against the expected parent. The fetched tree matched all 30 staged files. GitHub confirmed one evidence comment and completed closure.
 
+## Batch 17 · Newsletter audiences and previews
+
+2026-12-20 · **Verified [#34](https://github.com/lukonik/ghostflare/issues/34#issuecomment-7889830039) on [main at 236dc05](https://github.com/lukonik/ghostflare/commit/236dc05b26aeed9d58740af7f2b5494121e2a618).** The clean base at `14d1524` matched the previous handoff and main. Issues #1–33 were closed as completed with evidence, including the sole prerequisite #31. This batch covers selection and preview. Delivery stays under #35.
+
+### Expected and observed
+
+The [three comparisons](../../packages/parity/README.md#compare-newsletter-audience-and-email-preview) ran against pinned Ghost 6.85.0 and the built Worker. The disposable publications used separate IDs, cookies, URLs and keys. Comparisons used synthetic addresses and slugs across targets, then each publication’s own post address, newsletter UUID and example unsubscribe metadata. The Ghost fixture enabled paid controls with synthetic Stripe settings and routed requests to loopback. A local mailbox captured transactional mail and a rejecting endpoint counted bulk requests. External font CSS was stubbed.
+
+| Check | Ghost and Worker result |
+| --- | --- |
+| [Subscriber selection](../../packages/parity/test/newsletter-preview.test.ts) | Six members produced exact sets of 3 on the primary list and 4 on Dockside Dispatch. The second list had 2 free, 2 complimentary under the paid option, 1 Harbor Pass, 1 Channel Pass and 3 in the union of free and Harbor. The unsubscribed member never appeared. The editor requested the Channel count and showed 1 subscriber. |
+| Preview and cancellation | Both targets returned the title or custom subject, bold text, inline and button destinations without tracking and the newsletter unsubscribe link. Free and Channel previews withheld the protected paragraph in HTML and plaintext and offered an upgrade. Paid and Harbor previews included it. Canceling review left a private draft with unchanged Lexical, no email and no additional mail. Ghost also recorded zero bulk requests and zero email rows. |
+| [Staff access](../../packages/parity/test/newsletter-roles.test.ts) | Anonymous reads returned 403. Author and Editor could preview, but member queries returned 403. The Editor changed choices without querying members. Italic text and the relative URL, query and fragment survived. Invalid selectors returned 422 and a missing newsletter returned 404. |
+| [Koenig email cards](../../packages/parity/test/newsletter-cards.test.ts) | Both editors reopened the original document. Preview HTML and plaintext showed the example first name, status, formatted link and only the matching CTA and button URL. The UUID web preview, published Source page and keyed Content API omitted both email-only card types. Site publication created no email. |
+
+### Implementation and review
+
+The [manifest](../manifest.json) traces Admin publish options, recipient filters and preview queries through Ghost's email controller, service, renderer and Koenig nodes. The Worker ports status and tier filters and gated content, replaces membership lookup with D1 queries and renders a sandboxed preview with a plaintext alternative. It reuses Koenig’s two email cards. [Migration 0018](../../packages/database/migrations/0018_newsletter_audience.sql) preserves consent, separates suppression from subscription and versions the optional subject with the post. D1 checks covered disabled addresses, overlapping access, 111 tier terms and 105 distinct matches across two pages from a fixture of 210 readers.
+
+Review found that public posts could preselect all computed tiers. Only tier-restricted posts now seed the specific list. The comparison removes the inherited Harbor selection explicitly when switching to Channel. Independent rechecks covered the example status helper, the Editor identity after role change, oversized UTF-8 input, skipped hidden CTAs and a sanitized 422 for a link made invalid by personalization. Three paired captures at 1280 × 800 and 390 × 844 confirmed that Continue, Close and Upgrade fit after the layout fixes.
+
+[G08](../gaps.md#g08) and [G15](../gaps.md#g15) record open differences. Publishing affects only the site. The Worker shows a read-only subject, accepts edits by Admin API and lacks Ghost's Test and share actions. Labels, saved segments, custom branding, additional helpers, email-client rendering and provider suppression updates remain outside the comparison. No exception was approved.
+
+### Checks
+
+- Reference checkout and smoke passed at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The upstream tree stayed clean. Checks used Node 26.15.0, pnpm 11.25.0, Chrome, Docker and local Workers.
+- `pnpm parity newsletter- --mode changed` failed on both targets as intended for a leaked paragraph, a paid CTA in free HTML and an incorrectly successful member lookup. Restored `pnpm parity newsletter-` passed 3/3 on Ghost in 48.47 s and 3/3 on the Worker in 11.10 s.
+- With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 59/59 in 256.28 s with exit 0. Storage is Ghost-only.
+- Frozen install, typecheck, lint, formatting, production build, 77 D1 tests, 15 Worker tests and Git diff checks passed. Vite still warns about chunk size. Regeneration, manifest verification and 17 inventory and graph tests passed. The 10,202 paths in 69 groups still have seven pending decisions, no missing providers, no cycles and no complete groups.
+
+The client had no named role selector and the CLI prompt lacked the project descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions, models and efforts for database_migrator, ui_migrator, test_writer, complex_migrator, reviewer and visual_reviewer. The GitHub CLI was signed out. The verified owner connector handled native blocker checks and publication. Main advanced from the expected parent and the fetched tree matched all 37 staged files. GitHub confirmed one evidence comment and completed closure.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#34, select and preview a newsletter audience](https://github.com/lukonik/ghostflare/issues/34)** is the earliest eligible issue. Its prerequisite #31 is complete. Issues #36, #37, #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck live issues first. **[#35, deliver a newsletter through a controlled provider](https://github.com/lukonik/ghostflare/issues/35)** is the earliest eligible issue. Its sole prerequisite #34 is complete. Issues #36, #37, #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #35 | #34 |
 | #38 | #35, #37 |
 | #41 and #42 | #40 |
 
