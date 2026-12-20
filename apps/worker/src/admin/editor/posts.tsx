@@ -1,27 +1,44 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
-import { ChevronRight, FileText, Image, Pen, Plus, Tag, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Menu,
+  MenuContent,
+  MenuItemIndicator,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@ui-sdk/react/menu";
+import { ArrowUpRight, Check, Image, ListFilter, Pen, Plus, Star, Tag, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { getAdmin } from "../api";
+import { postViews } from "../navigation";
 import { staffAccess, type StaffUser } from "../staff-access";
 import { readTag, tagsKey } from "../tags/api";
 import { editorUrl, editorialResources, type EditorialType, type Post } from "./content";
 import { PublishedDialog, publicationKey, type Publication } from "./publish";
 import { formatSchedule } from "./schedule";
 
-type EditorialList = Partial<Record<"posts" | "pages", Post[]>> & {
+interface ListEntry extends Post {
+  featured?: boolean;
+  feature_image?: string | null;
+  primary_tag?: { name: string } | null;
+}
+
+type EditorialList = Partial<Record<"posts" | "pages", ListEntry[]>> & {
   meta?: { pagination: { next: number | null } };
 };
 
 const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 const calendarDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-function PageByline({ post }: { post: Post }) {
+const statusLabels = { draft: "Draft", scheduled: "Scheduled", published: "Published" };
+
+function PostByline({ post }: { post: ListEntry }) {
   const authors = post.authors
     ?.map((author) => author.name)
     .filter(Boolean)
     .join(", ");
-  const timestamp = post.status === "draft" ? post.updated_at : post.published_at;
+  const timestamp = post.status === "published" ? post.published_at : post.updated_at;
   const date = timestamp ? Date.parse(timestamp) : NaN;
   const minutes = Math.round((date - Date.now()) / 60000);
   const when = Number.isNaN(date)
@@ -34,26 +51,158 @@ function PageByline({ post }: { post: Post }) {
           ? relativeTime.format(Math.round(minutes / 60), "hour")
           : calendarDate.format(date);
 
+  const byline = [authors && `By ${authors}`, post.primary_tag && `in ${post.primary_tag.name}`]
+    .filter(Boolean)
+    .join(" - ");
   return (
-    <span className="block truncate text-[13px] text-gray-500">
-      {authors && `By ${authors}`}
-      {authors && when && " - "}
+    <span className="block truncate text-[13px] text-[#626971]">
+      {byline}
+      {byline && when && " - "}
       {when && <time dateTime={timestamp ?? undefined}>{when}</time>}
     </span>
+  );
+}
+
+function PostRow({
+  post,
+  type,
+  contributor,
+}: {
+  post: ListEntry;
+  type: EditorialType;
+  contributor: boolean;
+}) {
+  const offsite = contributor && post.status === "published";
+  const href = offsite ? post.url : editorUrl(type, post.id);
+  const target = offsite ? "_blank" : undefined;
+  const thumbnail =
+    "grid aspect-[16/10] w-20 shrink-0 place-items-center rounded-sm bg-black/[.07] text-[#797f86] lg:w-[100px]";
+  const tones = {
+    draft: "font-medium text-[#b81261]",
+    scheduled: "font-medium text-[#007143]",
+    published: "text-[#626971]",
+  };
+
+  return (
+    <li
+      data-testid="posts-list-item"
+      className="group flex items-center gap-2 border-b border-black/[.08] lg:gap-4 lg:hover:bg-gray-50"
+    >
+      <a
+        href={href}
+        target={target}
+        rel={offsite ? "noopener noreferrer" : undefined}
+        data-testid="post-list-item-link"
+        className="flex min-w-0 flex-1 items-start gap-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2"
+      >
+        {post.feature_image ? (
+          <img
+            className={thumbnail + " object-cover"}
+            src={post.feature_image}
+            alt=""
+            loading="lazy"
+          />
+        ) : (
+          <span className={thumbnail}>
+            <Image size={16} strokeWidth={1.5} aria-hidden />
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-1 leading-[18px]">
+          <span className="flex min-w-0 items-center gap-1 text-sm font-semibold">
+            {post.featured && (
+              <Star
+                aria-label="Featured"
+                role="img"
+                size={14}
+                className="shrink-0 fill-amber-500 text-amber-500"
+              />
+            )}
+            <span className="truncate">{post.title}</span>
+          </span>
+          <PostByline post={post} />
+          <span className={`truncate text-xs ${tones[post.status]}`}>
+            {statusLabels[post.status]}
+            {post.status === "scheduled" && post.published_at && (
+              <time dateTime={post.published_at} className="ml-2 text-[#626971]">
+                {formatSchedule(post.published_at)}
+              </time>
+            )}
+          </span>
+        </span>
+      </a>
+      <a
+        href={href}
+        target={target}
+        rel={offsite ? "noopener noreferrer" : undefined}
+        aria-label={`${offsite ? "View" : "Edit"} ${post.title}`}
+        data-testid="post-list-item-action"
+        className="grid size-8 shrink-0 place-items-center rounded-full text-[#626971] hover:bg-black/5 hover:text-inherit"
+      >
+        {offsite ? (
+          <ArrowUpRight size={16} strokeWidth={1.5} aria-hidden />
+        ) : (
+          <Pen size={15} strokeWidth={1.5} aria-hidden />
+        )}
+      </a>
+    </li>
+  );
+}
+
+function StatusFilter({ plural, status }: { plural: string; status?: Post["status"] }) {
+  const itemClass =
+    "flex cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 focus:bg-gray-100 focus:outline-hidden";
+  return (
+    <Menu>
+      <MenuTrigger
+        type="button"
+        aria-label={status ? `Filter: ${statusLabels[status]}` : "Filter"}
+        className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-2 text-[13px] hover:bg-black/5 sm:px-3"
+      >
+        <ListFilter size={16} aria-hidden />
+        <span className="hidden sm:inline">Filter</span>
+      </MenuTrigger>
+      <MenuContent
+        align="end"
+        sideOffset={4}
+        className="z-30 min-w-36 rounded-md border border-black/10 bg-white p-1 text-[13px] shadow-lg"
+      >
+        <MenuRadioGroup
+          value={status ?? "all"}
+          onValueChange={(value) => {
+            location.hash = `#/${plural}${value === "all" ? "" : `?type=${value}`}`;
+          }}
+        >
+          <MenuRadioItem value="all" className={itemClass}>
+            All {plural}
+            <MenuItemIndicator>
+              <Check size={14} aria-hidden />
+            </MenuItemIndicator>
+          </MenuRadioItem>
+          {postViews.map((view) => (
+            <MenuRadioItem key={view.status} value={view.status} className={itemClass}>
+              {statusLabels[view.status]}
+              <MenuItemIndicator>
+                <Check size={14} aria-hidden />
+              </MenuItemIndicator>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   );
 }
 
 export function Posts({
   staff,
   type,
-  navigationToggle,
   tag,
+  status,
   siteTitle,
 }: {
   staff: StaffUser;
   type: EditorialType;
-  navigationToggle?: ReactNode;
   tag?: string | null;
+  status?: Post["status"];
   siteTitle: string;
 }) {
   const { plural, title } = editorialResources[type];
@@ -77,6 +226,7 @@ export function Posts({
   if (isPage) filters.set("formats", "mobiledoc");
   if (access.ownPostsOnly) filters.set("filter", "authors.id:" + staff.id);
   else if (tag) filters.set("filter", "tag:" + tag);
+  else if (status) filters.set("filter", "status:" + status);
   const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ["admin", plural, staff.id, filters.toString()],
     queryFn: () => getAdmin<EditorialList>(plural + "/?" + filters),
@@ -89,41 +239,39 @@ export function Posts({
   }, [queryClient, type]);
 
   return (
-    <main
-      className={
-        isPage ? "min-w-0 flex-1 px-4 py-5 sm:px-10 sm:py-7" : "min-w-0 flex-1 px-6 py-8 sm:px-10"
-      }
-    >
+    <main data-testid={`${plural}-page`} className="min-w-0 flex-1 px-4 py-5 sm:px-10 sm:py-7">
       <header className="flex items-center justify-between gap-4 pb-5">
-        <div className="flex items-center gap-2">
-          {navigationToggle}
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className={isPage ? "text-base font-semibold" : "text-3xl font-bold tracking-tight"}
+        <h1 ref={heading} tabIndex={-1} className="text-[15px] font-semibold">
+          {title}
+        </h1>
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          {!access.ownPostsOnly && !tag && <StatusFilter plural={plural} status={status} />}
+          <a
+            href={editorUrl(type)}
+            aria-label={`New ${type}`}
+            className="inline-flex size-8 items-center justify-center gap-2 rounded-full bg-[#15171a] text-sm font-semibold text-white hover:bg-black sm:w-auto sm:px-4"
           >
-            {title}
-          </h1>
+            <Plus size={16} aria-hidden />
+            <span className="hidden sm:inline">New {type}</span>
+          </a>
         </div>
-        <a
-          href={editorUrl(type)}
-          aria-label={isPage ? "New page" : undefined}
-          className={
-            isPage
-              ? "inline-flex h-8 items-center gap-2 rounded-full bg-[#15171a] px-2.5 text-sm font-semibold text-white hover:bg-black sm:px-4"
-              : "rounded-lg bg-[#15171a] px-4 py-2 text-sm font-semibold text-white hover:bg-black"
-          }
-        >
-          {isPage ? (
-            <>
-              <Plus size={14} aria-hidden />
-              <span className="hidden sm:inline">New page</span>
-            </>
-          ) : (
-            "New post"
-          )}
-        </a>
       </header>
+      {status && (
+        <div className="mb-4 flex rounded-lg bg-gray-50 p-2 text-[13px]">
+          <div className="flex items-center divide-x divide-gray-200 rounded-md border border-gray-200 bg-white">
+            <span className="px-2.5">Status</span>
+            <span className="px-2.5 text-gray-500">is</span>
+            <span className="px-2.5">{statusLabels[status]}</span>
+            <a
+              href={`#/${plural}/`}
+              aria-label="Clear status filter"
+              className="p-1.5 text-gray-500 hover:bg-gray-100"
+            >
+              <X size={14} aria-hidden />
+            </a>
+          </div>
+        </div>
+      )}
       {tag && !access.ownPostsOnly && (
         <div className="mb-4 flex rounded-lg bg-gray-50 p-2 text-[13px]">
           <div className="flex min-w-0 items-center divide-x divide-gray-200 rounded-md border border-gray-200 bg-white">
@@ -142,7 +290,7 @@ export function Posts({
           </div>
         </div>
       )}
-      <div data-testid={isPage ? "posts-list" : "post-list"} className="border-t border-black/10">
+      <div data-testid={isPage ? "posts-list" : "post-list"}>
         {(isPending || (isFetching && !entries?.length)) && (
           <p role="status" className="py-6 text-sm text-gray-500">
             Loading {plural}…
@@ -156,76 +304,33 @@ export function Posts({
             </Button>
           </p>
         )}
-        {!isFetching &&
-          entries?.length === 0 &&
-          (isPage && page === 1 ? (
-            <div className="grid justify-items-center gap-4 py-20">
-              <h2 className="text-xl font-semibold">Tell the world about yourself.</h2>
-              <a className="text-sm font-semibold underline" href={editorUrl(type)}>
-                Create a new page
-              </a>
-            </div>
-          ) : (
-            <p className="py-6 text-sm text-gray-500">No {plural} yet.</p>
-          ))}
-        <ul className="divide-y divide-black/10">
+        {!error && !isFetching && entries?.length === 0 && (
+          <div className="grid justify-items-center gap-4 py-20">
+            <h2 className="text-center text-base font-semibold">
+              {tag || status
+                ? `No ${plural} match the current filter`
+                : isPage
+                  ? "Tell the world about yourself."
+                  : "Start creating content."}
+            </h2>
+            <a
+              className="rounded-full border border-black/10 px-3 py-1.5 text-[13px] font-semibold hover:bg-black/5"
+              href={tag || status ? `#/${plural}/` : editorUrl(type)}
+            >
+              {tag || status
+                ? `Show all ${plural}`
+                : isPage
+                  ? "Create a new page"
+                  : "Write a new post"}
+            </a>
+          </div>
+        )}
+        <ul
+          data-testid={isPage ? undefined : "posts-list"}
+          className={entries?.length ? "lg:border-t lg:border-black/10" : undefined}
+        >
           {entries?.map((post) => (
-            <li key={post.id} data-testid="posts-list-item">
-              <a
-                href={
-                  access.contributor && post.status === "published"
-                    ? post.url
-                    : editorUrl(type, post.id)
-                }
-                data-testid="post-list-item-link"
-                className="flex items-center gap-4 rounded-lg py-4 hover:bg-gray-50 focus-visible:outline-2"
-              >
-                <span
-                  className={
-                    isPage
-                      ? "grid h-[50px] w-20 shrink-0 place-items-center rounded-sm bg-black/7 text-gray-400 sm:h-16 sm:w-[100px]"
-                      : "grid size-10 shrink-0 place-items-center rounded-md bg-gray-100 text-gray-500"
-                  }
-                >
-                  {isPage ? <Image size={16} aria-hidden /> : <FileText size={17} aria-hidden />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span
-                    className={
-                      isPage
-                        ? "block truncate text-sm font-semibold"
-                        : "block truncate font-semibold"
-                    }
-                  >
-                    {post.title}
-                  </span>
-                  {isPage && <PageByline post={post} />}
-                  <span
-                    className={
-                      isPage && post.status === "draft"
-                        ? "text-xs text-pink-700"
-                        : "text-sm text-gray-500"
-                    }
-                  >
-                    {post.status === "published"
-                      ? "Published"
-                      : post.status === "scheduled"
-                        ? "Scheduled"
-                        : "Draft"}
-                  </span>
-                  {post.status === "scheduled" && post.published_at && (
-                    <time dateTime={post.published_at} className="ml-2 text-xs text-gray-500">
-                      {formatSchedule(post.published_at)}
-                    </time>
-                  )}
-                </span>
-                {isPage ? (
-                  <Pen className="mr-2 shrink-0 text-gray-400" size={15} aria-hidden />
-                ) : (
-                  <ChevronRight className="shrink-0 text-gray-400" size={17} aria-hidden />
-                )}
-              </a>
-            </li>
+            <PostRow key={post.id} post={post} type={type} contributor={access.contributor} />
           ))}
         </ul>
       </div>

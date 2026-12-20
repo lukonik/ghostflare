@@ -3,6 +3,8 @@ declare module "@tryghost/koenig-lexical" {
 
   export interface KoenigAPI {
     serialize: () => string;
+    editorIsEmpty: () => boolean;
+    insertParagraphAtTop: (options: { focus: boolean }) => void;
     focusEditor: (options?: { position: "top" | "bottom" }) => void;
   }
 

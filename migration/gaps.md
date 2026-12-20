@@ -169,6 +169,19 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
+### G15
+
+**Admin interactions · #30 · open visual and functional differences.** The [paired Owner checks](../packages/parity/README.md#compare-admin-interactions) cover navigation, keyboard control and recovery on the [pinned Ghost release](../docs/reference.md) and local Worker. See [batch 13](sessions/phase-7.md#batch-13--admin-interactions) for revisions and review. The review accounts for the differences below. It grants no exception under [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md).
+
+| Matched scenes | Ghost and Worker observations at 1280 × 800 and 390 × 844 |
+| --- | --- |
+| `posts`, `pages`, mobile `navigation` | Header, thumbnail and rows align closely. The Worker exposes Staff and Change theme directly and omits search, analytics, network, members, comments, help and sorting. Its mobile bar has Posts and the drawer. Ghost also shows Analytics and Members. Escape closes both drawers. The Worker restores focus to the trigger, while Ghost left it elsewhere. Focus outlines, icons and spacing differ. |
+| `tags`, `tag-validation`, `tag-save-error`, `tag-saved` | Both show a stacked mobile row and the same saved fields. The Worker keeps visibility tabs on mobile and names the plus link. Ghost uses a menu and an unlabeled icon. The Worker displays validation and server errors inline. Ghost also uses toasts. The Worker lacks color, image, metadata preview and code injection controls. URL presentation and field spacing differ. |
+| `draft`, `settings`, `save-error` | Both show the word count, bottom actions on mobile, a full-width mobile settings panel and an actionable failed save. The Worker lacks the feature-image picker, presence avatar, URL, draft publication date, excerpt, feature switch and secondary settings sections. Typography, header wrapping and spacing differ. See [G03](#g03), [G04](#g04), [G07](#g07) and [G14](#g14). |
+| `preview`, `publish` | Both show the edited article and preserve the draft after cancellation. The Worker previews web content without Ghost’s email, audience or device controls. The publish heading wraps differently on mobile, shifting the controls upward. The Worker shows a stronger keyboard focus outline on Close. Newsletter actions remain under [G08](#g08). |
+
+Ghost’s `clients/admin/src/layout/app-sidebar/post-sidebar-views.ts` hides the default status views only for Contributors. The Worker also hides them for Authors. The current API accepts one list filter, so those roles retain their author restriction on every list, even with a status in the URL. Compare combined author and status filters, permissions and pagination before exposing those views. The editor remembers the originating list during in-app navigation. Restoring filters across a full reload, saved views, desktop sidebar collapse, bulk actions, sorting and the full shortcut set need separate comparisons. The new flows used Chrome with a keyboard at both viewport sizes. Touch, other browsers and the macOS modifier remain unchecked.
+
 ## Approved differences
 
 ### X01

@@ -76,6 +76,29 @@ Only the two changed runs should fail. Each substitutes 200 for a 403 in memory.
 
 Compare the five pairs under ignored `packages/parity/test-results/staff-invites/` at 1280 × 720. Match the invite form, signup, role selection and both editor states. The harness blocks external resources and fulfills Ghost's preloaded font stylesheet with empty CSS. Captures use fallback fonts. Keep mail links and browser state private.
 
+## Compare Admin interactions
+
+Use the [workspace prerequisites](../../docs/workspace.md), Chrome, Docker and the [pinned checkout](../../docs/reference.md). Leave ports 2405 and 2406 free. The tests create disposable publications and use their own Owner sessions. Browser requests stay local. For the external default site icon the navigation test serves the pinned Admin asset from disk.
+
+Run these commands **separately** in PowerShell. Expect three failures only on the changed run.
+
+```powershell
+node reference/checkout.mjs
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER -ErrorAction SilentlyContinue
+pnpm parity admin-editor admin-interactions --reporter=verbose
+pnpm parity admin-editor admin-interactions --mode changed --reporter=verbose
+pnpm parity admin-editor admin-interactions --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = '1'
+pnpm parity admin-editor admin-interactions --reporter=verbose
+Remove-Item Env:PARITY_WORKER
+```
+
+- [Navigation and forms](test/admin-interactions.test.ts) follows Posts → Pages → Tags, creates a tag, then retraces the route with browser Back. An empty name should produce a linked field error without a POST. A controlled 400 should retain the name, generated slug and description. Ctrl/Cmd+S retries once. Check the 201 response and read the tag back. On the Worker, pause the session refresh to check that the departing form stays locked and the saved form accepts edits. The changed run drops the description from the comparison at each width. Also open Settings with Ctrl/Cmd+comma, return to Posts, choose Drafts and open the editor. Its arrow returns to Drafts. Posts clears the filter. At mobile width check drawer focus, Escape and Ctrl/Cmd+B.
+- [Editor](test/admin-editor.test.ts) moves from the end of the title into Koenig with Arrow Down. Ctrl/Cmd+period opens settings without moving focus. Closing from Tags should focus the settings toggle. Refuse one Ctrl/Cmd+S with a controlled 422. Check that the stored revision stays intact and focusing Retry sends nothing. Press Enter to save. Ctrl/Cmd+P previews a newer edit and closes the preview. Ctrl/Cmd+Shift+P opens Publish. Escape must leave the revised draft intact after reload. The changed run substitutes a published status on a copy. Finally press Enter in the title and verify a new first paragraph before the original body.
+
+Match the ignored PNGs under `test-results/admin-interactions/` and `test-results/admin-editor/` by scene and width. Compare 1280 × 800 with 1280 × 800 and 390 × 844 with 390 × 844. Expect six navigation and form scenes per width plus the mobile drawer, and five editor scenes at each width. Both editors reuse the desktop draft for the mobile revision. Compare the same save state and article within each pair. Ignore publication ports, generated identifiers and clock values. See [G15](../../migration/gaps.md#g15) for the visual review and remaining limits.
+
 ## Compare publication settings and navigation
 
 Use the owner-session prerequisites. Leave both target variables unset initially. The tests create disposable publications and use Chrome, a loopback mailbox and ports 2372, 2373 and 2379. No supplied publication is edited.

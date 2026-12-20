@@ -49,7 +49,7 @@ const secondary =
 const fullscreen = "fixed inset-0 z-40 overflow-y-auto bg-white text-[#0b0c0d]";
 const flowHeader = "absolute inset-x-0 top-0 flex items-center justify-between gap-2 px-4 py-4";
 const flowBody = "mx-auto w-full max-w-[624px] px-6 pt-[max(7rem,18vh)] pb-12";
-const flowHeading = "text-[2rem] leading-[1.22] font-bold tracking-tight sm:text-[2.5rem]";
+const flowHeading = "text-[2.5rem] leading-[1.25] font-bold tracking-tight";
 const pill =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-50";
 const mutedPill = `${pill} bg-[#f1f1f1] hover:bg-black/10`;

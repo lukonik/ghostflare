@@ -7,15 +7,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ExternalLink,
-  EyeOff,
-  PanelRight,
-  Settings,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ExternalLink, EyeOff, PanelRight, TriangleAlert } from "lucide-react";
 import {
   Component,
   lazy,
@@ -78,11 +70,13 @@ export function Editor({
   staff,
   type,
   postId,
+  returnTo,
   beforeLeave,
 }: {
   staff: StaffUser;
   type: EditorialType;
   postId?: string;
+  returnTo?: string;
   beforeLeave: LeaveGuard;
 }) {
   const { plural, title } = editorialResources[type];
@@ -98,7 +92,7 @@ export function Editor({
   if (postId && !data) {
     return (
       <main className="px-8 py-6">
-        <a href={`#/${plural}/`} className="text-sm font-medium">
+        <a href={"#" + (returnTo ?? `/${plural}/`)} className="text-sm font-medium">
           {title}
         </a>
         {error ? (
@@ -115,12 +109,20 @@ export function Editor({
     );
   }
   return (
-    <EditorAccess key={postId} staff={staff} type={type} initial={data} beforeLeave={beforeLeave} />
+    <EditorAccess
+      key={postId}
+      staff={staff}
+      type={type}
+      initial={data}
+      beforeLeave={beforeLeave}
+      returnTo={returnTo}
+    />
   );
 }
 
 function EditorAccess(props: {
   type: EditorialType;
+  returnTo?: string;
   initial?: Post;
   beforeLeave: LeaveGuard;
   staff: StaffUser;
@@ -158,11 +160,13 @@ function initialSettings() {
 
 function PostEditor({
   type,
+  returnTo,
   initial,
   beforeLeave,
   staff,
 }: {
   type: EditorialType;
+  returnTo?: string;
   initial?: Post;
   beforeLeave: LeaveGuard;
   staff: StaffUser;
@@ -297,16 +301,23 @@ function PostEditor({
         }
       }
       if (!event.shiftKey && ready && !failed && canEdit && !publishOpen && !unpublishOpen) {
-        if (isPage && key === "p" && !manualUpdate) {
+        if (key === "p" && editorRef.current.post && !manualUpdate) {
           event.preventDefault();
           if (!event.repeat && !openingPreview && !editorRef.current.uploading) {
-            if (preview === null) void openPreview();
-            else setPreview(null);
+            if (preview !== null) setPreview(null);
+            else if (requireAuthors()) void openPreview();
           }
         }
         if (key === "." && preview === null) {
           event.preventDefault();
-          if (!event.repeat) toggleSettings(!settingsOpen);
+          if (event.repeat) return;
+          if (
+            settingsOpen &&
+            document.getElementById("post-settings")?.contains(document.activeElement)
+          ) {
+            settingsButton.current?.focus();
+          }
+          toggleSettings(!settingsOpen);
         }
       }
       if (
@@ -328,7 +339,6 @@ function PostEditor({
   }, [
     ready,
     failed,
-    isPage,
     canEdit,
     canPublish,
     publishOpen,
@@ -365,12 +375,12 @@ function PostEditor({
           if (!open) setPreview(null);
         }}
       >
-        <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-4 bg-white/95 px-4 sm:px-7">
-          <div className="flex items-center gap-5">
+        <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between gap-4 bg-white/95 px-4 sm:min-h-[72px] sm:px-6">
+          <div className="flex min-w-0 items-center gap-5">
             <a
-              href={`#${listPath}`}
-              aria-label={isPage ? listTitle : undefined}
-              className="flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-black"
+              href={"#" + (returnTo ?? listPath)}
+              aria-label={listTitle}
+              className="-mx-2 flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-gray-100"
               onClick={(event) => {
                 if (editor.uploading) {
                   event.preventDefault();
@@ -390,48 +400,59 @@ function PostEditor({
                 void editor
                   .flush()
                   .then(() => {
-                    location.hash = listPath;
+                    location.hash = returnTo ?? listPath;
                   })
                   .catch(() => {});
               }}
             >
-              {isPage ? <ArrowLeft size={17} aria-hidden /> : <ChevronLeft size={17} aria-hidden />}
-              {!isPage && listTitle}
+              <ArrowLeft size={16} aria-hidden />
             </a>
             <span
               role="status"
               data-testid="editor-status"
-              className={`text-sm ${scheduled ? "text-[#00834b]" : "text-gray-500"}`}
+              className={`py-2 text-[13px] font-medium [overflow-wrap:anywhere] ${scheduled ? "text-[#00834b]" : "text-gray-500"}`}
             >
-              {editor.uploading
-                ? `Uploading ${editor.uploadLabel}…`
-                : editor.saving
-                  ? "Saving…"
-                  : scheduled
-                    ? "Scheduled"
-                    : published
-                      ? "Published"
-                      : editor.post
-                        ? isPage && !editor.dirty
-                          ? "Draft - Saved"
-                          : "Draft"
-                        : isPage
-                          ? null
-                          : "New post"}
+              {saveMessage ? (
+                <span data-testid="editor-save-error" className="text-red-600">
+                  <TriangleAlert
+                    size={15}
+                    aria-hidden
+                    className="mr-1.5 inline align-text-bottom"
+                  />
+                  <span role="alert">{saveMessage}</span>{" "}
+                  {!authorsInvalid && (
+                    <Button
+                      type="button"
+                      className="hover:underline"
+                      onClick={() => void editor.retry().catch(() => {})}
+                    >
+                      Retry
+                    </Button>
+                  )}
+                </span>
+              ) : editor.uploading ? (
+                `Uploading ${editor.uploadLabel}…`
+              ) : editor.saving ? (
+                "Saving…"
+              ) : scheduled ? (
+                "Scheduled"
+              ) : published ? (
+                "Published"
+              ) : editor.post ? (
+                !editor.dirty ? (
+                  "Draft - Saved"
+                ) : (
+                  "Draft"
+                )
+              ) : null}
             </span>
           </div>
           <div data-testid="editor-header-actions" className="flex items-center gap-2">
-            <div
-              className={
-                isPage
-                  ? "fixed inset-x-0 bottom-0 flex items-center justify-end gap-2 border-t border-black/5 bg-white/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static sm:border-0 sm:bg-transparent sm:p-0"
-                  : "contents"
-              }
-            >
-              {isPage && words > 0 && (
+            <div className="fixed inset-x-0 bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-black/5 bg-white/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static sm:border-0 sm:bg-transparent sm:p-0">
+              {words > 0 && (
                 <span
                   data-testid="editor-word-count"
-                  className="mr-auto whitespace-nowrap pl-1 text-xs text-gray-500 sm:fixed sm:right-7 sm:bottom-5 sm:mr-0"
+                  className={`mr-auto whitespace-nowrap pl-1 text-[13px] text-gray-500 sm:fixed sm:right-7 sm:bottom-5 sm:mr-0 ${settingsOpen ? "lg:right-96" : ""}`}
                 >
                   {selectedWords === null ? null : `${selectedWords.toLocaleString()} of `}
                   {words.toLocaleString()} {words === 1 ? "word" : "words"}
@@ -470,7 +491,7 @@ function PostEditor({
                   ref={previewButton}
                   type="button"
                   disabled={!ready || failed || !canEdit || openingPreview || editor.uploading}
-                  onClick={() => void openPreview()}
+                  onClick={() => requireAuthors() && void openPreview()}
                   className="rounded-md px-3 py-2 text-sm font-semibold hover:bg-gray-100 disabled:opacity-50"
                 >
                   Preview
@@ -492,11 +513,7 @@ function PostEditor({
                     if (manualUpdate) save();
                     else setPublishOpen(true);
                   }}
-                  className={
-                    isPage
-                      ? "rounded-full bg-[#15171a] px-4 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50 sm:bg-transparent sm:text-emerald-700 sm:hover:bg-emerald-50"
-                      : "rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
-                  }
+                  className="rounded-full bg-[#15171a] px-4 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50 sm:bg-transparent sm:text-emerald-700 sm:hover:bg-emerald-50"
                 >
                   {manualUpdate ? "Update" : "Publish"}
                 </Button>
@@ -524,7 +541,7 @@ function PostEditor({
               onClick={() => toggleSettings(!settingsOpen)}
               className="rounded-md p-2.5 text-gray-600 hover:bg-gray-100 disabled:opacity-50"
             >
-              {isPage ? <PanelRight size={18} aria-hidden /> : <Settings size={18} aria-hidden />}
+              <PanelRight size={16} aria-hidden />
             </Button>
           </div>
         </header>
@@ -536,33 +553,15 @@ function PostEditor({
             You no longer have permission to edit this {type}.
           </p>
         )}
-        {saveMessage && (
-          <p
-            role="alert"
-            data-testid="editor-save-error"
-            className="mx-auto max-w-[740px] bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {saveMessage}{" "}
-            {!authorsInvalid && (
-              <Button
-                type="button"
-                className="underline"
-                onClick={() => void editor.retry().catch(() => {})}
-              >
-                Retry
-              </Button>
-            )}
-          </p>
-        )}
         {reverted && (
           <p
             role="status"
-            className={`fixed left-5 z-20 rounded-lg bg-[#15171a] px-4 py-3 text-sm text-white shadow ${isPage ? "bottom-16 sm:bottom-5" : "bottom-5"}`}
+            className="fixed bottom-16 left-5 z-20 rounded-lg bg-[#15171a] px-4 py-3 text-sm text-white shadow sm:bottom-5"
           >
             {singular} reverted to a draft.
           </p>
         )}
-        <div className="relative mx-auto mt-12 max-w-[788px] px-6 pb-28 sm:mt-16">
+        <div className="relative mx-auto mt-28 max-w-[788px] px-8 pb-28 sm:px-6">
           {isPage && !editor.showTitle && (
             <span
               aria-label="Page title is hidden on the site"
@@ -586,14 +585,20 @@ function PostEditor({
               setTitle(event.target.value);
               editor.stageTitle(event.target.value);
             }}
-            onBlur={manualUpdate ? undefined : save}
+            onBlur={manualUpdate || editor.saveError ? undefined : save}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                api.current?.focusEditor({ position: "top" });
-              }
+              if (!api.current || event.nativeEvent.isComposing || event.currentTarget.readOnly)
+                return;
+              const { value, selectionStart } = event.currentTarget;
+              const atEnd = selectionStart === value.length;
+              const arrow = event.key === "ArrowDown" || event.key === "ArrowRight";
+              if (event.key !== "Enter" && event.key !== "Tab" && !(arrow && atEnd)) return;
+              event.preventDefault();
+              if (event.key === "Enter" && !api.current.editorIsEmpty()) {
+                api.current.insertParagraphAtTop({ focus: true });
+              } else api.current.focusEditor({ position: "top" });
             }}
-            className={`mb-4 block w-full resize-none [field-sizing:content] p-0 text-[2rem] leading-tight font-bold tracking-tight outline-none placeholder:text-gray-400 sm:text-[3rem] ${isPage && !editor.showTitle ? "opacity-50 focus:opacity-100" : ""}`}
+            className={`mb-4 block w-full resize-none [field-sizing:content] pb-1 text-[1.75rem] leading-[1.18] font-bold tracking-[-0.017em] outline-none placeholder:text-gray-400 min-[502px]:text-[2.25rem] md:text-[3rem] ${isPage && !editor.showTitle ? "opacity-50 focus:opacity-100" : ""}`}
           />
           {failed && (
             <p role="alert" data-testid="editor-load-error" className="py-5 text-sm text-red-700">
@@ -611,43 +616,44 @@ function PostEditor({
                 onError={failEditor}
                 focusTitle={focusTitle}
                 registerAPI={registerAPI}
-                onWordCount={isPage ? setWords : undefined}
-                onSelectionWordCount={isPage ? setSelectedWords : undefined}
+                onWordCount={setWords}
+                onSelectionWordCount={setSelectedWords}
               />
             </Suspense>
           </EditorErrorBoundary>
         </div>
-        <DialogBackdrop className={`fixed inset-0 bg-black/45 ${isPage ? "z-30" : ""}`} />
+        <DialogBackdrop className="fixed inset-0 z-30 bg-black/45" />
         <DialogContent
           data-testid="post-preview-modal"
           finalFocus={() => previewButton.current}
-          className={`m-auto h-[calc(100%-2rem)] max-h-none w-[calc(100%-2rem)] max-w-[1120px] overflow-hidden rounded-xl bg-[#f5f5f5] p-0 shadow-2xl ${isPage || publishOpen ? "fixed inset-0 z-40" : ""}`}
+          className="fixed inset-0 z-40 h-dvh max-h-none w-full max-w-none overflow-hidden bg-white p-0"
         >
           <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-4">
-              <DialogTitle className="text-base font-semibold">Preview</DialogTitle>
+            <div className="flex min-h-16 items-center justify-between gap-3 border-b border-black/10 bg-white px-4">
+              <DialogTitle className="text-[15px] font-semibold">Preview</DialogTitle>
               <div className="flex items-center gap-4">
                 {preview && (
                   <a
                     href={preview}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-2 text-sm font-medium"
+                    className="rounded-full p-2 hover:bg-gray-100"
+                    aria-label="Open preview in new tab"
                   >
-                    Open preview in new tab <ExternalLink aria-hidden size={14} />
+                    <ExternalLink aria-hidden size={16} />
                   </a>
                 )}
                 <DialogClose
                   type="button"
                   aria-label={isPage ? "Close" : "Close preview"}
-                  className="rounded p-1 text-gray-600 hover:bg-gray-100"
+                  className="rounded-full border border-black/10 px-3 py-1.5 text-[13px] font-medium hover:bg-gray-100"
                 >
-                  <X aria-hidden size={20} />
+                  Close
                 </DialogClose>
-                {(isPage || publishOpen) && canPublish && !manualUpdate && (
+                {canPublish && !manualUpdate && (
                   <Button
                     type="button"
-                    className="rounded-md bg-[#15171a] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    className="rounded-full bg-[#15171a] px-4 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50"
                     disabled={!preview || editor.uploading}
                     onClick={() => {
                       setPreview(null);

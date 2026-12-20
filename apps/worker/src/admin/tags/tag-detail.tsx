@@ -11,20 +11,19 @@ import {
 import { Input } from "@ui-sdk/react/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { ChevronRight, Ellipsis, ExternalLink, Trash2 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { adminRequest } from "../api";
 import { tagPath, tagsKey, tagsPath, writeTag, type Tag } from "./api";
 
 const fieldClass =
   "w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm disabled:opacity-60";
+
+function validateName(name: string) {
+  const value = name.trim();
+  if (!value) return "You must specify a name for the tag.";
+  if (value.startsWith(",")) return "Tag names can't start with commas.";
+  return "";
+}
 
 function previewSlug(name: string) {
   const value = name.trim();
@@ -43,13 +42,11 @@ export function TagDetail({
   baseUrl,
   beforeLeave,
   initiallySaved = false,
-  navigationToggle,
 }: {
   current?: Tag;
   baseUrl: string;
   beforeLeave: RefObject<((next: string) => boolean) | null>;
   initiallySaved?: boolean;
-  navigationToggle?: ReactNode;
 }) {
   const client = useQueryClient();
   const [tag, setTag] = useState(current);
@@ -57,7 +54,8 @@ export function TagDetail({
   const [slug, setSlug] = useState(current?.slug);
   const [description, setDescription] = useState(current?.description ?? "");
   const [saved, setSaved] = useState(initiallySaved);
-  const [error, setError] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [working, setWorking] = useState<"save" | "delete">();
@@ -71,7 +69,10 @@ export function TagDetail({
     description.trim() !== (tag?.description ?? "");
   const internal =
     name.trim().startsWith("#") || (name.trim() === tag?.name && tag.visibility === "internal");
-  const archiveUrl = baseUrl.replace(/\/$/, "") + "/tag/" + encodeURIComponent(displaySlug) + "/";
+  const archiveUrl =
+    baseUrl.replace(/\/$/, "") +
+    "/tag/" +
+    (displaySlug ? encodeURIComponent(displaySlug) + "/" : "");
   const count = tag?.count?.posts ?? 0;
 
   useLayoutEffect(() => {
@@ -99,46 +100,54 @@ export function TagDetail({
 
   const save = useCallback(async () => {
     if (operation.current || deleteOpen) return;
-    if (tag && !editing) {
-      setError("");
-      setSaved(true);
+    const validationError = validateName(name);
+    setNameError(validationError);
+    setSaveError("");
+    if (validationError) {
+      setSaved(false);
       return;
     }
-    const trimmed = name.trim();
-    if (!trimmed || trimmed.startsWith(",")) {
-      setError(
-        !trimmed ? "You must specify a name for the tag." : "Tag names can’t start with commas.",
-      );
+    if (tag && !editing) {
+      setSaved(true);
       return;
     }
     operation.current = true;
     setWorking("save");
-    setError("");
+    let redirecting = false;
     try {
-      const result = await writeTag({ name, slug: slug ?? "", description }, tag);
+      const result = await writeTag({ name, slug: displaySlug, description }, tag);
       void client.invalidateQueries({ queryKey: tagsKey, refetchType: "none" });
       setTag(result);
       setName(result.name);
       setSlug(result.slug);
       setDescription(result.description ?? "");
-      setSaved(true);
+      // On a slug change the destination form announces Saved once its
+      // fresh read completes. Don't announce it on the departing form.
+      setSaved(result.slug === tag?.slug);
       if (result.slug !== tag?.slug) {
         const next = tagPath(result.slug);
         skipLeave.current = next;
         location.replace("#" + next);
         history.replaceState({ ...history.state, savedTag: result.slug }, "");
+        redirecting = true;
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn’t save the tag.");
+      setSaveError(
+        cause instanceof Error && cause.message ? cause.message : "Couldn’t save the tag.",
+      );
     } finally {
-      operation.current = false;
-      setWorking(undefined);
+      // Navigation refreshes the session before remounting the form. Edits
+      // made on the old route during that request would be lost.
+      if (!redirecting) {
+        operation.current = false;
+        setWorking(undefined);
+      }
     }
-  }, [client, deleteOpen, description, editing, name, slug, tag]);
+  }, [client, deleteOpen, description, displaySlug, editing, name, tag]);
 
   useEffect(() => {
     function saveShortcut(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "s")
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key?.toLowerCase() !== "s")
         return;
       event.preventDefault();
       if (!event.repeat) void save();
@@ -179,7 +188,6 @@ export function TagDetail({
         <header className="mb-5 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[15px] font-medium text-gray-500">
-              {navigationToggle}
               <a data-test-link="tags-back" className="hover:underline" href="#/tags">
                 Tags
               </a>
@@ -234,11 +242,14 @@ export function TagDetail({
             <Button
               type="submit"
               disabled={Boolean(working) || deleteOpen}
-              className="h-8 rounded-full bg-[#15171a] px-4 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+              className={
+                "h-8 rounded-full px-4 text-sm font-semibold text-white disabled:opacity-50 " +
+                (saveError ? "bg-red-700 hover:bg-red-800" : "bg-[#15171a] hover:bg-black")
+              }
             >
               {working === "save"
                 ? "Saving…"
-                : error
+                : saveError
                   ? "Retry"
                   : saved && !editing
                     ? "Saved"
@@ -246,9 +257,9 @@ export function TagDetail({
             </Button>
           </div>
         </header>
-        {error && (
+        {saveError && (
           <p role="alert" className="mb-4 text-sm text-red-700">
-            {error}
+            {saveError}
           </p>
         )}
         <div
@@ -261,15 +272,23 @@ export function TagDetail({
             </label>
             <Input
               id="tag-name"
+              aria-describedby={nameError ? "tag-name-error" : undefined}
+              aria-invalid={Boolean(nameError)}
               value={name}
               maxLength={191}
               disabled={Boolean(working)}
-              className={fieldClass}
+              className={fieldClass + " aria-invalid:border-red-600"}
+              onBlur={() => setNameError(validateName(name))}
               onChange={(event) => {
                 setName(event.target.value);
-                setError("");
+                setSaveError("");
               }}
             />
+            {nameError && (
+              <p id="tag-name-error" role="alert" className="mt-2 text-sm text-red-700">
+                {nameError}
+              </p>
+            )}
             <p className="mt-2 text-sm text-gray-600">Start with # to create internal tags.</p>
           </div>
           <div>
@@ -284,7 +303,7 @@ export function TagDetail({
               className={fieldClass}
               onChange={(event) => {
                 setSlug(event.target.value);
-                setError("");
+                setSaveError("");
               }}
             />
             {!internal && (
@@ -317,7 +336,7 @@ export function TagDetail({
               aria-describedby="tag-description-limit"
               onChange={(event) => {
                 setDescription(event.target.value);
-                setError("");
+                setSaveError("");
               }}
             />
             <p id="tag-description-limit" className="mt-1 text-xs text-gray-500">

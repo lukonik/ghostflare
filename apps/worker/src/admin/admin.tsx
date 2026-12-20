@@ -1,6 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "@ui-sdk/react/button";
-import { File, LogOut, Menu, Newspaper, Settings, Tags, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminError, adminRequest, getAdmin } from "./api";
 import { SignIn, Verify } from "./sign-in";
@@ -12,6 +10,7 @@ import { isOwnStaffProfile, StaffPanel, staffProfilePath, staffProfileSlug } fro
 import { staffAccess, type StaffUser } from "./staff-access";
 import { PublicationSettings } from "./publication-settings";
 import { TagScreen } from "./tags";
+import { AdminNavigation, postViews } from "./navigation";
 
 async function loadSession() {
   const { setup } = await getAdmin<{ setup: [{ status: boolean }] }>("authentication/setup/");
@@ -32,18 +31,16 @@ function currentPath() {
 
 export function Admin() {
   const [path, setPath] = useState(currentPath);
+  const [editorReturn, setEditorReturn] = useState<string>();
   const beforeLeave = useRef<(() => Promise<unknown>) | null>(null);
   const beforeSettingsLeave = useRef<((next: string) => boolean) | null>(null);
   const [destination, setDestination] = useState("/posts/");
   const [failedLogout, setFailedLogout] = useState(false);
   const [signinError, setSigninError] = useState("");
-  const [pagesMenuOpen, setPagesMenuOpen] = useState(false);
-  const pagesMenuButton = useRef<HTMLButtonElement>(null);
   const screen = path.split("?")[0].replace(/\/$/, "");
   const editor = /^\/editor\/(post|page)(?:\/([a-z0-9_-]+))?$/i.exec(screen);
   const pagesScreen = screen === "/pages";
   const tagsScreen = screen === "/tags" || screen.startsWith("/tags/");
-  const postsTag = screen === "/posts" ? new URLSearchParams(path.split("?")[1]).get("tag") : null;
   const signup = /^\/signup(?:\/(.*))?$/.exec(screen);
   const signupScreen = Boolean(signup);
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
@@ -79,7 +76,8 @@ export function Admin() {
           return;
         }
       }
-      const previous = new URL(event.oldURL).hash.slice(1).split("?")[0];
+      const from = new URL(event.oldURL).hash.slice(1);
+      const previous = from.split("?")[0];
       const previousSlug = staffProfileSlug(previous);
       const sameProfile = previousSlug && previousSlug === staffProfileSlug(next.split("?")[0]);
       if (
@@ -87,10 +85,14 @@ export function Admin() {
         (next.startsWith("/editor/") || /^\/(?:settings|tags)(?:[/?]|$)/.test(next))
       )
         await refetch();
-      if (currentPath() === next) {
-        setPagesMenuOpen(false);
-        setPath(next);
+      if (currentPath() !== next) return;
+      if (next.startsWith("/editor/")) {
+        // Keep the originating list's filter on the editor breadcrumb. A
+        // direct visit or switch to the other content type uses its full list.
+        const list = next.startsWith("/editor/page") ? "/pages" : "/posts";
+        setEditorReturn(previous.replace(/\/$/, "") === list ? from : undefined);
       }
+      setPath(next);
     };
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
@@ -197,119 +199,31 @@ export function Admin() {
         staff={staff}
         type={type}
         postId={editor[2]}
+        returnTo={editorReturn}
         beforeLeave={beforeLeave}
       />
     );
   if (designScreen && access.administrator)
     return <SourceDesign key={staff.id} staffId={staff.id} beforeLeave={beforeSettingsLeave} />;
-  const compactNavigation = pagesScreen || (tagsScreen && access.staffSettings);
-  const navigationToggle = compactNavigation && (
-    <Button
-      ref={pagesMenuButton}
-      type="button"
-      aria-label="Admin navigation"
-      aria-expanded={pagesMenuOpen}
-      aria-controls="admin-navigation"
-      onClick={() => setPagesMenuOpen((open) => !open)}
-      className="rounded p-1.5 hover:bg-gray-100 sm:hidden"
-    >
-      <Menu size={17} aria-hidden />
-    </Button>
-  );
+  const params = new URLSearchParams(path.split("?")[1]);
+  const postsTag = screen === "/posts" && !access.ownPostsOnly ? params.get("tag") : null;
+  const status =
+    !access.ownPostsOnly && !postsTag
+      ? postViews.find((view) => view.status === params.get("type"))?.status
+      : undefined;
+  const postsActive =
+    !pagesScreen && !tagsScreen && !staffScreen && !themeScreen && !publicationScreen;
   return (
-    <div
-      className="relative flex min-h-screen flex-col sm:flex-row"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && pagesMenuOpen) {
-          setPagesMenuOpen(false);
-          pagesMenuButton.current?.focus();
-        }
-      }}
-    >
-      <aside
-        id={compactNavigation ? "admin-navigation" : undefined}
-        className={
-          compactNavigation
-            ? `${pagesMenuOpen ? "flex" : "hidden"} absolute inset-x-3 top-16 z-20 flex-col gap-4 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] p-5 shadow-lg sm:static sm:flex sm:w-64 sm:rounded-none sm:border-0 sm:shadow-none lg:m-2 lg:w-[300px] lg:rounded-xl lg:border`
-            : publicationScreen
-              ? "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64 lg:m-2 lg:w-[300px] lg:rounded-xl lg:border lg:border-[#e5e7eb]"
-              : "flex shrink-0 flex-col gap-4 bg-[#f9fafb] p-5 sm:w-64"
-        }
-      >
-        <strong className="truncate text-lg">{data.site?.title}</strong>
-        <a
-          className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
-          href="#/posts/"
-          aria-current={
-            !pagesScreen && !tagsScreen && !staffScreen && !themeScreen && !publicationScreen
-              ? "page"
-              : undefined
-          }
-        >
-          <Newspaper size={17} aria-hidden /> Posts
-        </a>
-        {!access.contributor && (
-          <a
-            className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
-            href="#/pages/"
-            aria-current={pagesScreen ? "page" : undefined}
-          >
-            <File size={17} aria-hidden /> Pages
-          </a>
-        )}
-        {access.staffSettings && (
-          <a
-            className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
-            href="#/tags"
-            aria-current={tagsScreen ? "page" : undefined}
-          >
-            <Tags size={17} aria-hidden /> Tags
-          </a>
-        )}
-        {access.staffSettings && (
-          <a
-            className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
-            href="#/settings/staff"
-            aria-current={staffScreen ? "page" : undefined}
-          >
-            <UsersRound size={17} aria-hidden /> Staff
-          </a>
-        )}
-        {access.administrator && (
-          <>
-            <a
-              className="flex items-center gap-3 rounded-md p-2 font-medium aria-[current=page]:bg-black/5"
-              href="#/settings"
-              aria-current={publicationScreen ? "page" : undefined}
-            >
-              <Settings size={17} aria-hidden /> Settings
-            </a>
-            <a
-              className="px-2 font-medium"
-              href="#/settings/design/change-theme"
-              aria-current={themeScreen ? "page" : undefined}
-            >
-              Change theme
-            </a>
-          </>
-        )}
-        <div className="mt-auto">
-          <a
-            href="#/my-profile"
-            aria-label="Your profile"
-            className="block truncate font-semibold hover:underline"
-          >
-            {staff.name}
-          </a>
-          <a
-            href="#/signout"
-            className="flex gap-2 items-center text-sm text-gray-600 mt-2 hover:text-black"
-          >
-            <LogOut size={15} />
-            Sign out
-          </a>
-        </div>
-      </aside>
+    <div className="relative flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:flex-row md:pb-0">
+      <AdminNavigation
+        staff={staff}
+        site={data.site}
+        path={path}
+        screen={screen}
+        postsActive={postsActive}
+        activeView={status}
+        settingsActive={publicationScreen}
+      />
       {staffScreen && access.staffSettings ? (
         <StaffPanel
           key={staff.id}
@@ -325,7 +239,6 @@ export function Admin() {
           screen={screen}
           baseUrl={data.site?.url ?? location.origin}
           beforeLeave={beforeSettingsLeave}
-          navigationToggle={navigationToggle}
         />
       ) : themeScreen && access.administrator ? (
         <ThemePanel />
@@ -349,12 +262,12 @@ export function Admin() {
         </main>
       ) : (
         <Posts
-          key={`${staff.id}:${access.ownPostsOnly}:${type}:${postsTag ?? ""}`}
+          key={`${staff.id}:${access.ownPostsOnly}:${type}:${postsTag ?? ""}:${status ?? ""}`}
           staff={staff}
           type={type}
           tag={postsTag}
+          status={status}
           siteTitle={data?.site?.title ?? ""}
-          navigationToggle={navigationToggle}
         />
       )}
     </div>

@@ -60,7 +60,7 @@ export function PostSettings({
       id="post-settings"
       data-testid="post-settings-sidebar"
       aria-labelledby="post-settings-heading"
-      className="fixed inset-y-0 top-16 right-0 z-20 flex w-[min(100vw,22rem)] flex-col gap-7 overflow-y-auto border-l border-black/10 bg-white p-5 shadow-lg lg:inset-y-2 lg:right-2 lg:w-[21.375rem] lg:rounded-xl lg:border lg:border-black/5 lg:bg-[#fafafa] lg:shadow-none"
+      className="fixed inset-y-0 right-0 z-20 flex w-full flex-col gap-7 overflow-y-auto bg-[#fafafa] p-5 sm:w-[22rem] sm:border-l sm:border-black/10 sm:shadow-lg lg:inset-y-2 lg:right-2 lg:w-[21.375rem] lg:rounded-xl lg:border lg:border-black/5 lg:shadow-none"
     >
       <header className="flex items-center justify-between">
         <h2 id="post-settings-heading" className="text-[15px] font-semibold">

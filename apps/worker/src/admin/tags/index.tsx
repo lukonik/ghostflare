@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
 import { Plus, Tags } from "lucide-react";
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { browseTags, readTag, tagPath, tagsKey, tagsPath } from "./api";
 import { TagDetail } from "./tag-detail";
 
@@ -10,44 +10,30 @@ export function TagScreen({
   screen,
   baseUrl,
   beforeLeave,
-  navigationToggle,
 }: {
   path: string;
   screen: string;
   baseUrl: string;
   beforeLeave: RefObject<((next: string) => boolean) | null>;
-  navigationToggle?: ReactNode;
 }) {
   if (screen === tagsPath) {
     return (
-      <TagList
-        internal={new URLSearchParams(path.split("?")[1]).get("type") === "internal"}
-        navigationToggle={navigationToggle}
-      />
+      <TagList internal={new URLSearchParams(path.split("?")[1]).get("type") === "internal"} />
     );
   }
   let slug;
   try {
     slug = decodeURIComponent(screen.slice(tagsPath.length + 1));
   } catch {
-    return <TagLoadError message="Tag not found." navigationToggle={navigationToggle} />;
+    return <TagLoadError message="Tag not found." />;
   }
-  if (slug === "new")
-    return (
-      <TagDetail
-        key="new"
-        baseUrl={baseUrl}
-        beforeLeave={beforeLeave}
-        navigationToggle={navigationToggle}
-      />
-    );
+  if (slug === "new") return <TagDetail key="new" baseUrl={baseUrl} beforeLeave={beforeLeave} />;
   return (
     <ExistingTag
       key={slug}
       slug={slug === "slug/new" ? "new" : slug}
       baseUrl={baseUrl}
       beforeLeave={beforeLeave}
-      navigationToggle={navigationToggle}
     />
   );
 }
@@ -56,12 +42,10 @@ function ExistingTag({
   slug,
   baseUrl,
   beforeLeave,
-  navigationToggle,
 }: {
   slug: string;
   baseUrl: string;
   beforeLeave: RefObject<((next: string) => boolean) | null>;
-  navigationToggle?: ReactNode;
 }) {
   const { data, error, refetch, isFetchedAfterMount } = useQuery({
     queryKey: [...tagsKey, "detail", slug],
@@ -78,14 +62,7 @@ function ExistingTag({
     delete state.savedTag;
     history.replaceState(state, "");
   }, [saved]);
-  if (error)
-    return (
-      <TagLoadError
-        message={error.message}
-        retry={() => void refetch()}
-        navigationToggle={navigationToggle}
-      />
-    );
+  if (error) return <TagLoadError message={error.message} retry={() => void refetch()} />;
   if (!data || !isFetchedAfterMount)
     return (
       <p role="status" className="p-8 text-gray-500">
@@ -99,24 +76,14 @@ function ExistingTag({
       baseUrl={baseUrl}
       beforeLeave={beforeLeave}
       initiallySaved={saved}
-      navigationToggle={navigationToggle}
     />
   );
 }
 
-function TagLoadError({
-  message,
-  retry,
-  navigationToggle,
-}: {
-  message: string;
-  retry?: () => void;
-  navigationToggle?: ReactNode;
-}) {
+function TagLoadError({ message, retry }: { message: string; retry?: () => void }) {
   return (
     <main className="p-8">
       <div className="flex items-center gap-2">
-        {navigationToggle}
         <a className="text-sm underline" href="#/tags">
           Tags
         </a>
@@ -133,13 +100,7 @@ function TagLoadError({
   );
 }
 
-function TagList({
-  internal,
-  navigationToggle,
-}: {
-  internal: boolean;
-  navigationToggle?: ReactNode;
-}) {
+function TagList({ internal }: { internal: boolean }) {
   const visibility = internal ? "internal" : "public";
   const query = useInfiniteQuery({
     queryKey: [...tagsKey, "list", visibility],
@@ -151,10 +112,7 @@ function TagList({
   return (
     <main data-testid="tags-page" className="min-w-0 flex-1 px-4 py-5 sm:px-10 sm:py-7">
       <header className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2">
-          {navigationToggle}
-          <h1 className="text-[15px] leading-5 font-semibold">Tags</h1>
-        </div>
+        <h1 className="text-[15px] leading-5 font-semibold">Tags</h1>
         <div className="flex flex-wrap items-center gap-2 sm:gap-5">
           <nav
             aria-label="Tag visibility"
@@ -180,9 +138,10 @@ function TagList({
           </nav>
           <a
             href="#/tags/new"
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0b0c0d] px-4 text-[13px] font-semibold text-white hover:bg-black"
+            aria-label="New tag"
+            className="inline-flex size-8 items-center justify-center gap-1.5 rounded-full bg-[#0b0c0d] text-[13px] font-semibold text-white hover:bg-black sm:w-auto sm:px-4"
           >
-            <Plus size={15} aria-hidden /> New tag
+            <Plus size={15} aria-hidden /> <span className="hidden sm:inline">New tag</span>
           </a>
         </div>
       </header>
@@ -213,7 +172,7 @@ function TagList({
           data-testid="tags-list"
           className="w-full table-fixed text-left text-[13px] leading-5"
         >
-          <thead className="border-b border-[#e9e9e9] text-[#7c8187]">
+          <thead className="border-b border-[#e9e9e9] text-[#7c8187] max-sm:sr-only">
             <tr>
               <th scope="col" className="py-1.5 font-medium">
                 Tag
@@ -233,9 +192,9 @@ function TagList({
                 <tr
                   key={tag.id}
                   data-testid="tag-list-row"
-                  className="border-b border-[#e9e9e9] hover:bg-gray-50"
+                  className="border-b border-[#e9e9e9] hover:bg-gray-50 max-sm:grid max-sm:grid-cols-1 max-sm:py-4"
                 >
-                  <td className="py-3 pr-2 sm:py-4">
+                  <td className="min-w-0 pr-2 sm:py-4">
                     <a
                       className="block truncate text-sm font-semibold hover:underline"
                       href={"#" + tagPath(tag.slug)}
@@ -246,8 +205,8 @@ function TagList({
                       <p className="truncate text-[#7c8187]">{tag.description}</p>
                     )}
                   </td>
-                  <td className="truncate px-2 py-3 sm:px-4 sm:py-4">{tag.slug}</td>
-                  <td className="px-2 py-3 sm:px-4 sm:py-4">
+                  <td className="truncate sm:px-4 sm:py-4">{tag.slug}</td>
+                  <td className="sm:px-4 sm:py-4">
                     {count > 0 ? (
                       <a
                         className="hover:underline"
