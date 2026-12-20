@@ -95,10 +95,26 @@ function startSmtpMailbox(messages: Message[]) {
 
 // This server never delivers messages. The Worker uses a loopback POST while
 // the test reads the same mailbox shape for both publications.
-export async function startMailCapture(options: { port?: number; smtp?: boolean } = {}) {
+export async function startMailCapture(
+  options: { port?: number; smtp?: boolean; bulk?: boolean } = {},
+) {
   const messages: Message[] = [];
+  let bulkRequests = 0;
   if (options.smtp) await startSmtpMailbox(messages);
   const server = createServer(async (request, response) => {
+    if (options.bulk && request.method === "GET" && request.url === "/bulk-mail/") {
+      response
+        .writeHead(200, { "content-type": "application/json" })
+        .end(JSON.stringify(bulkRequests));
+      return;
+    }
+    if (options.bulk && request.url?.startsWith("/v3/")) {
+      bulkRequests++;
+      // The newsletter parity fixture checks that even attempts to deliver are absent.
+      request.resume();
+      response.writeHead(405).end();
+      return;
+    }
     if (request.url !== "/mail/") {
       response.writeHead(404).end();
       return;
@@ -147,5 +163,5 @@ export async function startMailCapture(options: { port?: number; smtp?: boolean 
 }
 
 if (process.env.PARITY_STAFF_SMTP === "1") {
-  await startMailCapture({ port: 1026, smtp: true });
+  await startMailCapture({ port: 1026, smtp: true, bulk: process.env.PARITY_BULK_MAIL === "1" });
 }

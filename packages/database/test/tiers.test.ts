@@ -47,6 +47,7 @@ const draft = {
 async function upgrade() {
   await migrate(db, "0016_tiers.sql");
   await migrate(db, "0017_paid_subscriptions.sql");
+  await migrate(db, "0018_newsletter_audience.sql");
 }
 
 beforeEach(async () => {
@@ -80,7 +81,7 @@ test("failed upgrade rolls back, retry keeps published metadata, schedule, relat
   const before = await publicRevision(db);
   const snapshot = async () =>
     (
-      await db.batch(
+      await db.batch<Record<string, unknown>>(
         ["posts", "posts_authors", "posts_tags", "post_emails", "member_newsletters"].map((table) =>
           db.prepare("SELECT * FROM " + table + " ORDER BY 1"),
         ),
@@ -97,7 +98,11 @@ test("failed upgrade rolls back, retry keeps published metadata, schedule, relat
   expect(await publicRevision(db)).toBe(before);
   await db.prepare("DROP TRIGGER fail_restore").run();
   await upgrade();
-  expect(await snapshot()).toEqual(saved);
+  const [posts, ...relations] = saved;
+  expect(await snapshot()).toEqual([
+    posts.map((row) => ({ ...row, email_subject: null })),
+    ...relations,
+  ]);
   expect(await db.prepare("PRAGMA foreign_key_check").first()).toBeNull();
   expect(await publicRevision(db)).not.toBe(before);
   const [member] = (await browseMembers(db, { limit: 10, offset: 0 })).members;

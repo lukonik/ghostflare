@@ -187,6 +187,7 @@
       "G08": [
         "(root)",
         "clients/admin",
+        "clients/admin-x-framework",
         "framework/support",
         "ghost",
         "koenig/kg-default-cards",
@@ -981,6 +982,38 @@
             "target": "apps/worker/src/admin/members.tsx and admin/tiers/complimentary.tsx show price, status, remaining access and history separately from staff grant controls.",
             "gaps": ["G09", "G16"],
             "issues": [33]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/publish-options.ts",
+            "operation": "Seed the audience from post access and retain a draft newsletter",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/{newsletter.ts,newsletter-audience.tsx} use the active directory, a bounded draft selection cache and post access defaults.",
+            "gaps": ["G08"],
+            "issues": [34]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/components/recipient-select.tsx",
+            "operation": "Select free, paid and specific subscribers and display counts where permitted",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/{publish,newsletter-audience}.tsx combine the chosen tiers and status choices for review before site publication.",
+            "gaps": ["G08", "G15"],
+            "issues": [34]
+          },
+          {
+            "path": "clients/admin/src/editor/preview/post-preview-modal.tsx",
+            "operation": "Switch a saved post between web and email views, device sizes and example readers",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/{index,post-preview}.tsx save before opening and bind the email view to its post version and audience.",
+            "gaps": ["G08", "G15"],
+            "issues": [34]
+          },
+          {
+            "path": "clients/admin/src/editor/preview/email-preview.tsx",
+            "operation": "Display newsletter sender, subject and preview body",
+            "classification": "replace",
+            "target": "apps/worker/src/admin/editor/post-preview.tsx uses a sandboxed document, a newsletter selector and a read-only subject. Test sending and sharing remain outside the preview.",
+            "gaps": ["G08", "G15"],
+            "issues": [34]
           }
         ],
         "status": "in-progress",
@@ -1002,7 +1035,8 @@
           "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts and admin-editor.test.ts compare the Owner at two widths on Ghost and Worker. Back, Drafts, Settings, keyboard focus, tag validation, rejected saves, retry, preview and dismissal of Publish retain the expected state.",
           "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares member identity and both switches before and after unsubscribe at two widths. editorial-permissions.test.ts compares Super Editor, Editor and Administrator access on one live session.",
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-admin.test.ts saves a priced tier and reopens a selected-tier draft in both browsers. Worker controls add and remove a grant without affecting newsletters. editorial-permissions.test.ts exercises live role changes.",
-          "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares the desktop member record for active, pending cancellation and ended subscriptions. Both targets retained the canceled annual plan in history."
+          "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares the desktop member record for active, pending cancellation and ended subscriptions. Both targets retained the canceled annual plan in history.",
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts follows e2e/tests/admin/posts/publishing-to-segments.test.ts through final review. Both editors showed one Channel Pass subscriber on Dockside Dispatch and rendered the matching tier on desktop and a locked Channel Pass preview on mobile. newsletter-roles.test.ts exercised the picker without recipient reads."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1022,7 +1056,8 @@
           "#30 · Independent review found the lost list filter, early Saved capture and a blur that could retry before keyboard activation. Added route, focus and write-count checks. G15 classifies the remaining differences.",
           "#31 · Independent review caught a 100-item limit on the directory. The Worker regression now reads the 101st subscription in Admin. G16 records the read-only and visual limits.",
           "#32 · Independent comparison found consistent saved selections in distinct dialogs. G16 records the simpler editor and missing controls. A Worker price-edit check preserves API-created multiline benefits.",
-          "#33 · The paired review confirmed matching plan values and the generic Subscription label after cancellation. G16 records missing menu actions and differences in layout and activity history."
+          "#33 · The paired review confirmed matching plan values and the generic Subscription label after cancellation. G16 records missing menu actions and differences in layout and activity history.",
+          "#34 · Independent review found computed tiers on public posts could select every tier. Only tier-restricted posts now seed the specific list. Paired review confirmed Continue, Close and the mobile Upgrade action fit after layout fixes. G15 records the read-only subject and differences in controls. Delivery remains off."
         ]
       }
     },
@@ -1078,8 +1113,8 @@
       "work": {
         "classification": "adapt",
         "target": "Shared Admin API hooks and providers wired to TanStack Start. Compare query invalidation, upload errors, session loss and route changes.",
-        "gaps": ["G01", "G02", "G03", "G04", "G10", "G11", "G12", "G14", "G15"],
-        "issues": [9, 11, 12, 14, 26, 30, 37, 38, 41],
+        "gaps": ["G01", "G02", "G03", "G04", "G08", "G10", "G11", "G12", "G14", "G15"],
+        "issues": [9, 11, 12, 14, 26, 30, 34, 37, 38, 41],
         "operations": [
           {
             "path": "clients/admin-x-framework/src/api/posts.ts",
@@ -1108,16 +1143,42 @@
             "target": "apps/worker/src/admin/tags/api.ts and tags/tag-detail.tsx use the shared Admin API and invalidate TanStack Query results.",
             "gaps": ["G15"],
             "issues": [30]
+          },
+          {
+            "path": "clients/admin-x-framework/src/utils/recipient-filter.ts",
+            "operation": "Build newsletter, delivery eligibility and status or tier filters",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/newsletter.ts formats scoped filters. apps/worker/src/auth/newsletter-filter.ts rejects unsupported terms rather than broadening the audience.",
+            "gaps": ["G08"],
+            "issues": [34]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/members.ts",
+            "operation": "Count distinct recipients using the filtered members page total",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/newsletter.ts requests one row ordered by ID, keyed by the full filter and enabled only for staff with member access.",
+            "gaps": ["G08"],
+            "issues": [34]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/email-previews.ts",
+            "operation": "Fetch the subject and body for the selected example reader",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/newsletter.ts queries by post, version, newsletter, status and optional tier. Closing the email view releases the unused preview.",
+            "gaps": ["G08"],
+            "issues": [34]
           }
         ],
         "status": "in-progress",
         "evidence": [
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-recovery.test.ts compares unreadable audio and a failed thumbnail PUT, a valid replacement and a reopened draft.",
-          "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts checks zero writes for blank Name, a controlled 400, a single keyboard retry returning 201 and a fresh read of the slug and description."
+          "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts checks zero writes for blank Name, a controlled 400, a single keyboard retry returning 201 and a fresh read of the slug and description.",
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts compares the addresses and totals of seven selections on both targets and captures the final scoped browser request. See clients/admin-x-framework/test/unit/utils/recipient-filter.test.ts. newsletter-roles.test.ts checks invalid fields, tiers and legacy segments. newsletter-preview.test.ts rejects an invalid member status."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
-          "#30 · Review identified a window for lost edits during the Worker session refresh. The departing form stays disabled until the new tag screen takes over."
+          "#30 · Review identified a window for lost edits during the Worker session refresh. The departing form stays disabled until the new tag screen takes over.",
+          "#34 · The comparison accounts for the inherited Harbor Pass selection before switching to Channel Pass. The supported union covers status and tiers. G08 leaves saved segments, labels and broader filters open."
         ]
       }
     },
@@ -2639,6 +2700,54 @@
             "target": "apps/worker/src/members/subscriptions.ts, preferences.ts and auth/audience.ts return reader product links, Admin tier links and the current subscription summary. Offers and discounts remain open.",
             "gaps": ["G09", "G16"],
             "issues": [33]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+            "operation": "Filter eligible newsletter recipients before counting and paging people",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts uses D1 membership and consent predicates with bounded tier parameters. 0018_newsletter_audience.sql separates provider suppression from newsletter preferences.",
+            "gaps": ["G08", "G16"],
+            "issues": [34]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/email-previews.js",
+            "operation": "Authorize staff reads and validate the post email preview query",
+            "classification": "port",
+            "target": "apps/worker/src/auth/index.ts and posts/email-preview.ts check the session and origin, validate supported fields and selectors and return the email_previews envelope.",
+            "gaps": ["G08"],
+            "issues": [34]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-controller.js",
+            "operation": "Resolve the preview post, newsletter and audience",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email-preview.ts resolves the requested newsletter or active default. posts/admin.ts and packages/database/src/index.ts persist the optional subject.",
+            "gaps": ["G08"],
+            "issues": [34]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-service.js",
+            "operation": "Personalize previews for an example recipient without dispatch",
+            "classification": "port",
+            "target": "apps/worker/src/posts/{email-preview,email-cards}.ts use a synthetic identity, status and newsletter-specific unsubscribe URL. No queue or delivery call is made.",
+            "gaps": ["G08"],
+            "issues": [34]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Select content before generating the email body and plaintext",
+            "classification": "port",
+            "target": "apps/worker/src/posts/{email,lexical}.ts filter card visibility and explicit paywalls by status and tier. Preview links resolve against the post URL without tracking.",
+            "gaps": ["G08"],
+            "issues": [34]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Prepare the default layout and plaintext alternative",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/email.ts emits a responsive document and walks its parsed markup for plaintext. Custom design, localization and mail client behavior are unverified.",
+            "gaps": ["G08"],
+            "issues": [34]
           }
         ],
         "status": "in-progress",
@@ -2664,7 +2773,8 @@
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-{settings,layouts,metadata,api}.test.ts compares Source 1.7.7 layouts, menus, reactivation, redirects, missing pages, sharing, structured data and restricted excerpts. packages/database/test/{posts,tags,scheduling}.test.ts covers row limits, edits and upgrades.",
           "#31 · migration/sessions/phase-7.md · packages/parity/test/member-preferences.test.ts compares two identities, Admin state, malformed edits, signed reads and one-click requests against Ghost. packages/database/test/members.test.ts covers upgrade, rollback, archival, stale sessions and transition counts.",
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts and tier-admin.test.ts compare tier creation, paid and selected audiences, public dividers, UUID previews, grants, revocation and warm API reads. See ghost/test/e2e-api/admin/tiers.test.js, admin/members.test.js and content/posts.test.js. packages/database/test/tiers.test.ts covers 0016, rollback and existing grants.",
-          "#33 · migration/sessions/phase-7.md · packages/parity/test/billing-access.test.ts translates ghost/test/e2e-api/members/webhooks.test.js and stripe-webhook-outcomes.test.ts into signed HTTP checks. Ghost and Worker agreed on rejection, activation, renewal, product and price changes, delayed retries, pending and final cancellation, account fields and raw paid and selected-tier Source pages. packages/database/test/subscriptions.test.ts checks rollback, contention and histories."
+          "#33 · migration/sessions/phase-7.md · packages/parity/test/billing-access.test.ts translates ghost/test/e2e-api/members/webhooks.test.js and stripe-webhook-outcomes.test.ts into signed HTTP checks. Ghost and Worker agreed on rejection, activation, renewal, product and price changes, delayed retries, pending and final cancellation, account fields and raw paid and selected-tier Source pages. packages/database/test/subscriptions.test.ts checks rollback, contention and histories.",
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{preview,roles,cards}.test.ts compare Ghost and Worker using the cases in ghost/test/e2e-api/admin/{email-previews.test.js,member-filter-agreement.test.ts}. Two lists returned 3 and 4 subscribers. Opt-outs stayed excluded. HTML and plaintext agreed on links, tier gates, example values and CTAs. No mail was sent. packages/database/test/{members,subscriptions,tiers,posts}.test.ts exercise suppressions, pagination, overlapping access and subject limits."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -2688,7 +2798,8 @@
           "#29 · Independent review found missing archive aliases and canonical and image overrides. Both targets now agree on those cases. Visual review checked 24 pairs and rechecked mobile spacing and cover rendering after fixes. G05, G06 and G12 retain broader cases.",
           "#31 · Independent review found malformed choices could clear opt-ins. Both targets rejected null items before writing. The Worker rejects ambiguous references and checks the visible reader on Portal writes. See G16.",
           "#32 · Independent review found a blank-title migration failure and a duplicated tier ID that could change an Author's selection. Regression checks cover both. Source related cards now keep Ghost's lock. G06, G09 and G16 record local cache limits, provider readiness and missing billing.",
-          "#33 · Independent review led to product-based lookup, default tier discovery, weekly and nullable prices, legacy comp status, removal of stale staff grants and version rotation even on unchanged reads. G09 records the separate legacy subscription cancellation difference and unverified provider writes."
+          "#33 · Independent review led to product-based lookup, default tier discovery, weekly and nullable prices, legacy comp status, removal of stale staff grants and version rotation even on unchanged reads. G09 records the separate legacy subscription cancellation difference and unverified provider writes.",
+          "#34 · Review confirmed restricted roles can preview without browsing members. Personalized links that become invalid return 422 without exposing the member. Oversized documents fail before parsing nested HTML. G08 records rendering limits and the remaining delivery work."
         ]
       }
     },
@@ -2995,13 +3106,15 @@
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata.",
           "#25 · migration/sessions/phase-7.md · packages/parity/test/responsive-images.test.ts compared the same 1800 × 700 PNG at two viewport sizes. Chrome selected w1000 and w600. A change to the desktop URL failed on both targets.",
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts verifies stored media fields, ordering, public markup and behavior. packages/parity/test/media-api.test.ts covers artwork, caption, loop and thumbnail replacement.",
-          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks preview and withheld paragraphs in Source and keyed responses. Compare koenig/kg-default-nodes/test/renderers/paywall-renderer.test.ts."
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks preview and withheld paragraphs in Source and keyed responses. Compare koenig/kg-default-nodes/test/renderers/paywall-renderer.test.ts.",
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-cards.test.ts checks both cards in Koenig and the saved document. Ghost and Worker show Jamie, free or paid status, a bold link and just the matching CTA in email. Neither card appears on web previews, published Source or the keyed API. See koenig/kg-default-nodes/test/renderers/email-cta-renderer.test.ts."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
           "#25 · Paired captures agreed on the card. apps/worker/test/image-html.test.ts checks natural-width and maximum-width boundaries. G04 and G08 track remaining formats and email.",
           "#26 · Only three uploaded families were exercised. Embed and Transistor remain unassigned. G03 covers serialization, caption and local URL limits.",
-          "#32 · Changed mode exposed a stale paragraph after revocation on both targets. Web coverage leaves multiple dividers and email output open in G03."
+          "#32 · Changed mode exposed a stale paragraph after revocation on both targets. Web coverage leaves multiple dividers and email output open in G03.",
+          "#34 · The changed free preview exposed the paid CTA on both targets. Review added a status helper comparison, validation after personalization and a check for excluded CTA links. G03 and G08 retain other markup and helper combinations."
         ],
         "operations": [
           {
@@ -3158,17 +3271,17 @@
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/email/EmailNode.ts",
-            "operation": "Follow up after #24 · email",
-            "classification": "adapt",
-            "target": "Pending in the Admin editor and Worker renderer. Check newsletter rendering and omission from the web post.",
+            "operation": "Reopen and preserve the Koenig email-only text card",
+            "classification": "reuse",
+            "target": "The installed @tryghost/koenig-lexical editor mounts the email card. The post repository retains the original serialized node across web publication.",
             "gaps": ["G03", "G08"],
             "issues": [34]
           },
           {
             "path": "koenig/kg-default-nodes/src/nodes/email-cta/EmailCtaNode.ts",
-            "operation": "Follow up after #24 · email-cta",
-            "classification": "adapt",
-            "target": "Pending in the Admin editor and Worker renderer. Check newsletter button, audience and omission from the web post.",
+            "operation": "Reopen and preserve the Koenig email call to action card",
+            "classification": "reuse",
+            "target": "The installed @tryghost/koenig-lexical editor mounts the email-cta card. The post repository retains the original serialized node across web publication.",
             "gaps": ["G03", "G08"],
             "issues": [34]
           },
@@ -3235,6 +3348,30 @@
             "target": "apps/worker/src/posts/lexical.ts emits the members-only HTML comment for a paywall block.",
             "gaps": ["G03"],
             "issues": [32]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/email/email-renderer.ts",
+            "operation": "Render email-only text, helper tokens and inline links",
+            "classification": "port",
+            "target": "apps/worker/src/posts/{email-cards,card-html}.ts validate the supported nested HTML on save, omit it on the web and expand sample fields in the email view.",
+            "gaps": ["G03", "G08"],
+            "issues": [34]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/email-cta/email-cta-renderer.ts",
+            "operation": "Render the matching email CTA and button",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email-cards.ts filters the CTA by status, renders alignment, dividers and a validated optional link, and omits the card on web reads.",
+            "gaps": ["G03", "G08"],
+            "issues": [34]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/paywall/paywall-renderer.ts",
+            "operation": "Apply an explicit email paywall to the chosen reader",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts checks post access and the divider before composing the preheader, HTML and plaintext.",
+            "gaps": ["G03", "G08"],
+            "issues": [34]
           }
         ]
       }
@@ -3331,7 +3468,8 @@
           "Phase 6 #17 · migration/sessions/phase-6.md · Paired HTML, client reads, decoded 288 × 112 PNG and denied article and preview checks passed in packages/parity/test/image.test.ts.",
           "#24 · packages/parity/test/rich-card-api.test.ts and migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts check the complete ordered HTML on both publications, including nested formatting and omitted empty cards.",
           "#25 · migration/sessions/phase-7.md · The shared responsive-images comparison checked raw attributes, DOM and network requests. apps/worker/test/image-html.test.ts covers old, linked and already upgraded cards.",
-          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts compares public and restricted reads. Removing the observed poster URL in media-cards.test.ts failed the Source assertion on both targets."
+          "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts compares public and restricted reads. Removing the observed poster URL in media-cards.test.ts failed the Source assertion on both targets.",
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{cards,preview}.test.ts compare email and public output on both targets. apps/worker/test/newsletter.test.ts covers web-only blocks, filtered cards, inline formatting and invalid nested markup."
         ],
         "review": [
           "Independent review checked the pilot scope. Unhandled nodes are refused before persistence.",
@@ -3339,7 +3477,8 @@
           "#17 · Independent review found the single-pixel fixture hid alignment problems. Desktop and mobile bounds now match Source for the regular card. Other cards remain G03.",
           "#24 · The web subset uses parse5 and explicit renderers. No general DOM adapter, email rendering or per-card audience support is claimed.",
           "#25 · Independent review identified pre-0012 HTML. Theme and Content API reads now upgrade it. RSS and Admin retain stored HTML until resave.",
-          "#26 · Independent review found partial card input could bypass validation. Reject unsafe or incomplete media before writing. Native controls also support the scriptless preview."
+          "#26 · Independent review found partial card input could bypass validation. Reject unsafe or incomplete media before writing. Native controls also support the scriptless preview.",
+          "#34 · The comparison deliberately leaked the protected paragraph into a free HTML response and failed on both targets. G03 and G08 retain the remaining card formats and visibility combinations."
         ],
         "operations": [
           {
@@ -3365,6 +3504,14 @@
             "target": "apps/worker/src/posts/{lexical,media-cards,card-html}.ts retains the submitted Lexical string and converts supported content without a browser DOM.",
             "gaps": ["G03", "G04"],
             "issues": [26]
+          },
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/convert-to-html-string.ts",
+            "operation": "Dispatch supported nodes for the email target separately from web rendering",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/lexical.ts validates a rendering view of the stored document and selects email cards, media links and visible blocks for the preview.",
+            "gaps": ["G03", "G08"],
+            "issues": [34]
           }
         ]
       }

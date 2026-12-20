@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { and, count, desc, eq, exists, getTableColumns, gt, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, exists, getTableColumns, gt, or, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import {
@@ -182,14 +182,79 @@ export async function addNewsletter(
   return row ?? null;
 }
 
-type BrowseMembers = { limit: number; offset: number; email?: string; search?: string };
+export type NewsletterAudience = {
+  newsletterSlug: string;
+  paidOnly?: boolean;
+  // Omitted selects everyone eligible. An empty selection matches nobody.
+  segments?: readonly (
+    | "free"
+    | "nonFree"
+    | "paid"
+    | "comped"
+    | { tierSlug: string }
+    | { tierId: string }
+  )[];
+};
+
+type BrowseMembers = {
+  limit: number;
+  offset: number;
+  order?: "id";
+  email?: string;
+  search?: string;
+  audience?: NewsletterAudience;
+};
+
+// Ghost's paid checkbox is status:-free. Exact status:paid excludes both
+// staff grants and legacy complimentary plans, as in readProfiles below.
+const nonFree = sql`exists (select 1 from member_access where member_uuid = ${profile.uuid})`;
+const paying = sql`exists (select 1 from stripe_subscriptions where member_id = ${profile.id}
+  and entitled and lower(coalesce(nickname, '')) <> 'complimentary')`;
+
+function recipientSegments(segments: NewsletterAudience["segments"]) {
+  if (!segments || (segments.includes("free") && segments.includes("nonFree"))) return;
+  const matches: SQL[] = [];
+  if (segments.includes("free")) matches.push(sql`not ${nonFree}`);
+  if (segments.includes("nonFree")) return nonFree;
+  if (segments.includes("paid")) matches.push(paying);
+  if (segments.includes("comped")) matches.push(sql`(${nonFree} and not ${paying})`);
+
+  // Use a bounded number of D1 parameters even for a large selection.
+  const ids: string[] = [];
+  const slugs: string[] = [];
+  for (const segment of segments) {
+    if (typeof segment !== "object") continue;
+    if ("tierId" in segment) ids.push(segment.tierId);
+    else slugs.push(segment.tierSlug);
+  }
+  if (ids.length || slugs.length) {
+    matches.push(sql`exists (select 1 from member_access a join tiers t on t.id = a.tier_id
+      where a.member_uuid = ${profile.uuid} and
+        (t.id in (select value from json_each(${JSON.stringify(ids)}))
+        or t.slug in (select value from json_each(${JSON.stringify(slugs)}))))`);
+  }
+  return or(...matches) ?? sql`0`;
+}
+
+function newsletterRecipients({ newsletterSlug, paidOnly, segments }: NewsletterAudience) {
+  // Check eligibility in the same snapshot as the count. A match on several
+  // tiers or subscriptions still represents one person before pagination.
+  return and(
+    sql`member_profile.email_disabled = 0`,
+    sql`exists (select 1 from member_newsletters l join newsletters n on n.id = l.newsletter_id
+      where l.member_uuid = ${profile.uuid} and n.slug = ${newsletterSlug} and n.status = 'active'
+        and (n.visibility = 'members' or (n.visibility = 'paid' and ${nonFree})))`,
+    paidOnly ? nonFree : undefined,
+    recipientSegments(segments),
+  );
+}
 
 // Page the people before joining their subscriptions. Both the rows and count
 // come from the same D1 snapshot, even on a page past the last result.
 async function readProfiles(
   binding: D1Database,
   filter: SQL | undefined,
-  { limit, offset }: BrowseMembers,
+  { limit, offset, order }: BrowseMembers,
   includeArchived = false,
 ) {
   const db = drizzle(binding);
@@ -205,14 +270,17 @@ async function readProfiles(
     .from(profile)
     .innerJoin(user, eq(profile.uuid, user.id))
     .where(filter)
-    .orderBy(desc(user.createdAt), desc(profile.id))
+    .orderBy(...(order === "id" ? [profile.id] : [desc(user.createdAt), desc(profile.id)]))
     .limit(limit)
     .offset(offset)
     .as("person");
   // D1 batch returns rows keyed by column name. Read people and newsletters
   // separately so their id, uuid and name columns cannot overwrite each other.
   const [people, choices, memberships, paid, [summary]] = await db.batch([
-    db.select().from(page).orderBy(desc(page.created_at), desc(page.id)),
+    db
+      .select()
+      .from(page)
+      .orderBy(...(order === "id" ? [page.id] : [desc(page.created_at), desc(page.id)])),
     db
       .select({ member: links.member, ...getTableColumns(newsletters) })
       .from(page)
@@ -301,8 +369,9 @@ async function readProfiles(
 }
 
 export function browseMembers(binding: D1Database, options: BrowseMembers) {
-  const { email, search } = options;
+  const { email, search, audience } = options;
   const filter = and(
+    audience && newsletterRecipients(audience),
     email === undefined ? undefined : eq(user.email, email),
     search
       ? sql`(instr(lower(${user.name}), lower(${search})) or instr(lower(${user.email}), lower(${search})))`

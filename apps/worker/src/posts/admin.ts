@@ -40,6 +40,7 @@ const records = z
       tiers: z.array(z.object({ id: z.string().min(1) })).optional(),
       featured: z.boolean().optional(),
       ...sharingAttributes,
+      email_subject: metadataText(300),
       custom_excerpt: metadataText(300),
       show_title_and_feature_image: z.boolean().optional(),
       feature_image: z.string().max(2000).nullish(),
@@ -105,7 +106,13 @@ function serialize(
           html: formats.includes("html") ? post.html : undefined,
           mobiledoc: formats.includes("mobiledoc") ? null : undefined,
         }
-      : { lexical: post.lexical, html: post.html, email: null, newsletter: null }),
+      : {
+          lexical: post.lexical,
+          html: post.html,
+          email_subject: post.email_subject,
+          email: null,
+          newsletter: null,
+        }),
   };
 }
 
@@ -326,6 +333,10 @@ export async function adminPosts(request: Request, env: StaffEnv) {
   const title = (input.title ?? existing?.title)?.trim() || "(Untitled)";
   const lexical =
     input.lexical ?? existing?.lexical ?? '{"root":{"type":"root","version":1,"children":[]}}';
+  // Even email-only cards count toward the D1 row limit. Reject oversized
+  // documents before parsing nested HTML. D1 checks the complete row on write.
+  if (lexical.length > 1_999_900 || new TextEncoder().encode(lexical).length > 1_999_900)
+    return failure(422, "ValidationError", "This post exceeds the current storage limit.");
   let html: string;
   try {
     html = renderLexical(lexical, origin);
@@ -373,6 +384,7 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     tiers,
     featured: input.featured,
     ...sharingFields(input),
+    email_subject: type === "post" ? input.email_subject : undefined,
     custom_excerpt: input.custom_excerpt,
     showTitleAndFeatureImage: type === "page" ? input.show_title_and_feature_image : undefined,
     featureImage: input.feature_image === "" ? null : input.feature_image,

@@ -73,6 +73,14 @@ The Worker receives `POST /members/webhooks/stripe/` and checks the [signature o
 
 Outside the loopback fixture, retrieval requires a separate `STRIPE_RESTRICTED_KEY` for subscription reads at the fixed Stripe origin. This path has no live verification. Customer enrollment, product provisioning and checkout remain open. See [G09](../migration/gaps.md#g09) and [G16](../migration/gaps.md#g16).
 
+## Preview a newsletter
+
+Apply [0018_newsletter_audience.sql](../packages/database/migrations/0018_newsletter_audience.sql) after 0017. The migration preserves newsletter preferences, adds a separate delivery suppression flag and allows posts to store a custom email subject.
+
+In the post editor, open **Publish** and expand the subscriber row. Choose a newsletter, then select free subscribers, paid subscribers or **Specific people** by tier. The count excludes unsubscribed and disabled addresses and counts each member once. Only an Owner, Administrator or Super Editor can see counts. Close the dialog to keep the draft. The editor remembers the newsletter on this device. Reopening Publish resets audience choices from the post's access settings.
+
+Open **Preview → Email** to compare free and paid views or select a tier. Switch between desktop and phone. A public preview divider on a paid or tiered post marks where the email asks ineligible readers to upgrade. Without a divider, the preview includes the full body. Email-only cards stay off the website. The subject defaults to the title and can be set with `email_subject` on the Admin posts API. Publishing still affects only the site. See the [isolated newsletter checks](../packages/parity/README.md#compare-newsletter-audience-and-email-preview).
+
 ## Customize Source
 
 Apply [0013_featured_posts.sql](../packages/database/migrations/0013_featured_posts.sql) and [0014_sharing_metadata.sql](../packages/database/migrations/0014_sharing_metadata.sql) after 0012. Apply each migration in one D1 batch. Use the existing `THEMES` R2 bucket. Leave the active theme set to the built-in Source.

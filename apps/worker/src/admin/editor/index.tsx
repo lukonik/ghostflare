@@ -1,13 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from "@ui-sdk/react/dialog";
-import { ArrowLeft, ExternalLink, EyeOff, PanelRight, TriangleAlert } from "lucide-react";
+import { Dialog } from "@ui-sdk/react/dialog";
+import { ArrowLeft, EyeOff, PanelRight, TriangleAlert } from "lucide-react";
 import {
   Component,
   lazy,
@@ -33,6 +27,8 @@ import {
 } from "./content";
 import { publicationKey, PublishDialog, UnpublishDialog, type Publication } from "./publish";
 import { authorsRequired, tiersRequired, usePostEditor } from "./use-draft";
+import { useNewsletterOptions } from "./newsletter";
+import { PostPreview } from "./post-preview";
 
 export { Posts } from "./posts";
 
@@ -216,6 +212,11 @@ function PostEditor({
   const scheduledAt = scheduled ? editor.post?.published_at : undefined;
   const canEdit = canEditPost(staff, editor.post);
   const canPublish = canEdit && access.canPublish;
+  const audienceAvailable = canPublish && !isPage;
+  const newsletter = useNewsletterOptions(
+    editor.post,
+    audienceAvailable && (publishOpen || preview !== null),
+  );
   const canCreditOthers = canEdit && !access.ownPostsOnly;
   const authorsInvalid = canCreditOthers && editor.authors.length === 0;
   const tiersInvalid =
@@ -262,6 +263,7 @@ function PostEditor({
     const result = publishedAt
       ? await editor.transitionTo("scheduled", publishedAt)
       : await editor.transitionTo("published");
+    if (audienceAvailable) newsletter.forget(result.id);
     const { title, url, status, published_at, html, authors } = result;
     queryClient.setQueryData<Publication>(publicationKey(type), {
       title,
@@ -629,74 +631,26 @@ function PostEditor({
             </Suspense>
           </EditorErrorBoundary>
         </div>
-        <DialogBackdrop className="fixed inset-0 z-30 bg-black/45" />
-        <DialogContent
-          data-testid="post-preview-modal"
+        <PostPreview
+          type={type}
+          url={preview}
+          post={editor.post}
+          newsletter={audienceAvailable ? newsletter : undefined}
           finalFocus={() => previewButton.current}
-          className="fixed inset-0 z-40 h-dvh max-h-none w-full max-w-none overflow-hidden bg-white p-0"
-        >
-          <div className="flex h-full flex-col">
-            <div className="flex min-h-16 items-center justify-between gap-3 border-b border-black/10 bg-white px-4">
-              <DialogTitle className="text-[15px] font-semibold">Preview</DialogTitle>
-              <div className="flex items-center gap-4">
-                {preview && (
-                  <a
-                    href={preview}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-full p-2 hover:bg-gray-100"
-                    aria-label="Open preview in new tab"
-                  >
-                    <ExternalLink aria-hidden size={16} />
-                  </a>
-                )}
-                <DialogClose
-                  type="button"
-                  aria-label={isPage ? "Close" : "Close preview"}
-                  className="rounded-full border border-black/10 px-3 py-1.5 text-[13px] font-medium hover:bg-gray-100"
-                >
-                  Close
-                </DialogClose>
-                {canPublish && !manualUpdate && (
-                  <Button
-                    type="button"
-                    className="rounded-full bg-[#15171a] px-4 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50"
-                    disabled={!preview || editor.uploading}
-                    onClick={() => {
-                      setPreview(null);
-                      setPublishOpen(true);
-                    }}
-                  >
-                    {publishOpen ? "Back to publishing" : "Publish"}
-                  </Button>
-                )}
-              </div>
-            </div>
-            {preview ? (
-              <div data-testid="post-preview-browser" className="min-h-0 flex-1 bg-white">
-                <iframe
-                  data-testid="post-preview-browser-frame"
-                  title={`${singular} preview`}
-                  src={preview}
-                  sandbox="allow-same-origin"
-                  className="h-full w-full border-0"
-                  onLoad={(event) => {
-                    event.currentTarget.contentWindow?.addEventListener("keydown", (key) => {
-                      if (key.key === "Escape") {
-                        setPreview(null);
-                        previewButton.current?.focus();
-                      }
-                    });
-                  }}
-                />
-              </div>
-            ) : (
-              <p data-testid="post-preview-unavailable" className="m-auto text-sm text-gray-600">
-                A {type} gets its preview link the first time it is saved.
-              </p>
-            )}
-          </div>
-        </DialogContent>
+          publishOpen={publishOpen}
+          onClose={() => {
+            setPreview(null);
+            previewButton.current?.focus();
+          }}
+          onPublish={
+            canPublish && !manualUpdate && !editor.uploading
+              ? () => {
+                  setPreview(null);
+                  setPublishOpen(true);
+                }
+              : undefined
+          }
+        />
       </Dialog>
       {settingsOpen &&
         ready &&
@@ -733,6 +687,10 @@ function PostEditor({
         openingPreview={openingPreview}
         finalFocus={() => (preview === null ? (publishButton.current ?? saveButton.current) : null)}
         title={title.trim()}
+        newsletter={audienceAvailable ? newsletter : undefined}
+        canCountRecipients={access.members}
+        visibility={editor.visibility}
+        tierIds={editor.tiers.map(({ id }) => id)}
       />
       <UnpublishDialog
         type={type}

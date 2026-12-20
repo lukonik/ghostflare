@@ -1,0 +1,360 @@
+import { Button } from "@ui-sdk/react/button";
+import { DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
+import { ExternalLink, Laptop, SlidersHorizontal, Smartphone } from "lucide-react";
+import { useState } from "react";
+import type { EditorialType, Post } from "./content";
+import { newsletterSelect } from "./newsletter-audience";
+import { useDefaultEmailAddress, useEmailPreview, type NewsletterOptions } from "./newsletter";
+
+type Audience = "free" | "paid" | "tier";
+type Device = "desktop" | "mobile";
+const segmentControl = "flex shrink-0 gap-0.5 rounded-full bg-[#f0f1f2] p-1";
+const segmentButton =
+  "flex min-h-7 items-center justify-center rounded-full px-3 text-[13px] font-medium text-gray-600 hover:text-black data-selected:bg-white data-selected:text-black data-selected:shadow-xs aria-pressed:bg-white aria-pressed:text-black aria-pressed:shadow-xs";
+const phone = "overflow-hidden rounded-3xl border-8 border-white outline outline-black/10";
+
+export function PostPreview({
+  type,
+  url,
+  post,
+  newsletter,
+  finalFocus,
+  onClose,
+  onPublish,
+  publishOpen,
+}: {
+  type: EditorialType;
+  url: string | null;
+  post: Post | undefined;
+  newsletter?: NewsletterOptions;
+  finalFocus: () => HTMLElement | null;
+  onClose: () => void;
+  onPublish?: () => void;
+  publishOpen: boolean;
+}) {
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [format, setFormat] = useState<"web" | "email">("web");
+  const [device, setDevice] = useState<Device>("desktop");
+  const [audience, setAudience] = useState<Audience>("free");
+  const [pickedTier, setPickedTier] = useState<string>();
+  const showEmail = format === "email" && Boolean(newsletter);
+  const tier = pickedTier
+    ? newsletter?.tiers.find(({ slug }) => slug === pickedTier)
+    : newsletter?.tiers[0];
+  const canShowTier = Boolean(newsletter?.tiers.length);
+  const showPhone = device === "mobile";
+
+  return (
+    <>
+      <DialogBackdrop className="fixed inset-0 z-30 bg-black/45" />
+      <DialogContent
+        data-testid="post-preview-modal"
+        finalFocus={finalFocus}
+        className="fixed inset-0 z-40 h-dvh max-h-none w-full max-w-none overflow-hidden bg-white p-0"
+      >
+        <Tabs
+          value={showEmail ? "email" : "web"}
+          onValueChange={(value) => {
+            if (value === "web" || value === "email") setFormat(value);
+          }}
+          className="flex h-full flex-col"
+        >
+          <header className="relative flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-black/10 bg-white px-4 py-3 sm:gap-x-4">
+            <DialogTitle
+              className={
+                newsletter && url
+                  ? "sr-only text-[15px] font-semibold lg:not-sr-only"
+                  : "text-[15px] font-semibold"
+              }
+            >
+              Preview
+            </DialogTitle>
+            {newsletter && url && (
+              <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2 lg:flex-1 lg:justify-center lg:pl-20">
+                <TabsList aria-label="Preview format" className={segmentControl}>
+                  <TabsTab value="web" className={segmentButton}>
+                    Web
+                  </TabsTab>
+                  <TabsTab value="email" className={segmentButton}>
+                    Email
+                  </TabsTab>
+                </TabsList>
+                <Button
+                  type="button"
+                  className="rounded-full p-2 hover:bg-gray-100 md:hidden"
+                  aria-expanded={controlsOpen}
+                  aria-label="Preview options"
+                  onClick={() => setControlsOpen(!controlsOpen)}
+                >
+                  <SlidersHorizontal aria-hidden size={16} />
+                </Button>
+                <div
+                  className={`${controlsOpen ? "flex" : "hidden"} absolute inset-x-0 top-full z-10 flex-wrap items-center gap-2 border-b border-black/10 bg-white px-4 py-3 shadow-sm md:static md:flex md:flex-nowrap md:border-none md:p-0 md:shadow-none`}
+                >
+                  <div role="group" aria-label="Preview device" className={segmentControl}>
+                    <Button
+                      type="button"
+                      className={segmentButton}
+                      aria-label="Desktop"
+                      aria-pressed={!showPhone}
+                      onClick={() => setDevice("desktop")}
+                    >
+                      <Laptop size={16} aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      className={segmentButton}
+                      aria-label="Mobile"
+                      aria-pressed={showPhone}
+                      onClick={() => setDevice("mobile")}
+                    >
+                      <Smartphone size={16} aria-hidden />
+                    </Button>
+                  </div>
+                  {showEmail && (
+                    <>
+                      <select
+                        aria-label="Preview as"
+                        className={newsletterSelect + " max-w-44"}
+                        value={audience}
+                        onChange={(event) => setAudience(event.currentTarget.value as Audience)}
+                      >
+                        <option value="free">Free member</option>
+                        <option value="paid">Paid member</option>
+                        {(canShowTier || audience === "tier") && (
+                          <option value="tier">Specific tier</option>
+                        )}
+                      </select>
+                      {canShowTier && audience === "tier" && (
+                        <select
+                          aria-label="Tier"
+                          className={newsletterSelect + " max-w-38"}
+                          value={tier?.slug ?? ""}
+                          onChange={(event) => setPickedTier(event.currentTarget.value)}
+                        >
+                          {!tier && (
+                            <option value="" disabled>
+                              Choose a tier
+                            </option>
+                          )}
+                          {[true, false].map((active) => {
+                            const group = newsletter.tiers.filter((item) => item.active === active);
+                            return group.length ? (
+                              <optgroup
+                                key={String(active)}
+                                label={active ? "Active tiers" : "Archived tiers"}
+                              >
+                                {group.map((item) => (
+                                  <option key={item.id} value={item.slug}>
+                                    {item.name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ) : null;
+                          })}
+                        </select>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
+              {url && !showEmail && (
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full p-2 hover:bg-gray-100"
+                  aria-label="Open preview in new tab"
+                >
+                  <ExternalLink aria-hidden size={16} />
+                </a>
+              )}
+              <DialogClose
+                type="button"
+                aria-label={type === "page" ? "Close" : "Close preview"}
+                className="rounded-full px-2 py-1.5 text-[13px] font-medium hover:bg-gray-100"
+              >
+                Close
+              </DialogClose>
+              {onPublish && (
+                <Button
+                  type="button"
+                  className="rounded-full bg-[#15171a] px-4 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50"
+                  disabled={!url}
+                  onClick={onPublish}
+                >
+                  {publishOpen ? "Back to publishing" : "Publish"}
+                </Button>
+              )}
+            </div>
+          </header>
+          {!url ? (
+            <p data-testid="post-preview-unavailable" className="m-auto p-4 text-sm text-gray-600">
+              A {type} gets its preview link the first time it is saved.
+            </p>
+          ) : (
+            <>
+              <TabsPanel value="web" className="min-h-0 flex-1">
+                <div
+                  data-testid="post-preview-browser"
+                  className={
+                    showPhone ? "flex h-full justify-center bg-[#f1f2f3] p-3 sm:p-6" : "h-full"
+                  }
+                >
+                  <iframe
+                    data-testid="post-preview-browser-frame"
+                    title={`${type} preview`}
+                    src={url}
+                    sandbox="allow-same-origin"
+                    className={
+                      showPhone
+                        ? `h-full w-full max-w-[396px] bg-white ${phone}`
+                        : "h-full w-full border-0"
+                    }
+                    onLoad={(event) => {
+                      event.currentTarget.contentWindow?.addEventListener("keydown", (key) => {
+                        if (key.key === "Escape") onClose();
+                      });
+                    }}
+                  />
+                </div>
+              </TabsPanel>
+              {newsletter && (
+                <TabsPanel
+                  value="email"
+                  className="min-h-0 flex-1 bg-[#f7f8f9] p-4 min-[380px]:p-6"
+                >
+                  {showEmail && (
+                    <EmailPreview
+                      post={post}
+                      newsletter={newsletter}
+                      audience={audience}
+                      tier={audience === "tier" ? tier?.slug : undefined}
+                      mobile={showPhone}
+                    />
+                  )}
+                </TabsPanel>
+              )}
+            </>
+          )}
+        </Tabs>
+      </DialogContent>
+    </>
+  );
+}
+
+function EmailPreview({
+  post,
+  newsletter,
+  audience,
+  tier,
+  mobile,
+}: {
+  post: Post | undefined;
+  newsletter: NewsletterOptions;
+  audience: Audience;
+  tier: string | undefined;
+  mobile: boolean;
+}) {
+  const { directory, newsletters, selected, choose, tierDirectory } = newsletter;
+  const { data: defaultSender, isPending: loadingSender } = useDefaultEmailAddress();
+  const sender = selected?.sender_email || defaultSender;
+  const tierError = audience === "tier" && tierDirectory.isError;
+  const pendingTier = audience === "tier" && !tier && tierDirectory.isPending;
+  const preview = useEmailPreview(
+    post,
+    selected,
+    audience,
+    tier,
+    !directory.isFetching && !directory.isError && !tierError,
+  );
+  const previewError = directory.isError
+    ? { message: "Couldn’t load newsletters", retry: directory.refetch }
+    : tierError
+      ? { message: "Couldn’t load tiers", retry: tierDirectory.refetch }
+      : preview.isError
+        ? { message: "Couldn’t load the email preview", retry: preview.refetch }
+        : undefined;
+
+  return (
+    <section
+      style={{ boxShadow: "0 18px 38px -10px rgb(0 0 0 / 25%), 0 5px 12px rgb(0 0 0 / 5%)" }}
+      data-testid="post-preview-email"
+      aria-label="Email preview"
+      className={`mx-auto flex h-full w-full flex-col overflow-hidden bg-white ${mobile ? `max-w-[396px] ${phone}` : "max-w-[720px] rounded-xl"}`}
+    >
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b border-black/10 p-4 text-sm">
+        <span className="text-gray-500">From</span>
+        {selected && newsletters.length > 1 && !loadingSender ? (
+          <select
+            aria-label="Newsletter"
+            className={newsletterSelect + " justify-self-start truncate"}
+            title={sender ? `${selected.name} <${sender}>` : selected.name}
+            value={selected.slug}
+            onChange={(event) => choose(event.currentTarget.value)}
+          >
+            {newsletters.map((item) => {
+              const address = item.sender_email || defaultSender;
+              return (
+                <option value={item.slug} key={item.id}>
+                  {item.name}
+                  {address ? ` <${address}>` : ""}
+                </option>
+              );
+            })}
+          </select>
+        ) : (
+          <p data-testid="post-preview-email-from" className="truncate">
+            {selected?.name} {sender && <span className="text-gray-500">&lt;{sender}&gt;</span>}
+          </p>
+        )}
+        <span className="text-gray-500">Subject</span>
+        <p data-testid="post-preview-email-subject" className="min-h-6 min-w-0 wrap-break-word">
+          {previewError ? null : preview.data?.subject}
+        </p>
+      </div>
+      {directory.isFetching || pendingTier || preview.isFetching ? (
+        <p role="status" className="m-auto p-4 text-sm text-gray-600">
+          Loading email preview…
+        </p>
+      ) : previewError ? (
+        <div
+          role="alert"
+          className="m-auto p-4 text-center text-sm text-gray-700"
+          data-testid={directory.isError ? "post-preview-newsletters-error" : undefined}
+        >
+          <p>{previewError.message}</p>
+          <Button
+            type="button"
+            className="staff-button-outline mt-3"
+            onClick={() => void previewError.retry()}
+          >
+            Retry
+          </Button>
+        </div>
+      ) : !selected ? (
+        <p role="status" className="m-auto p-4 text-sm text-gray-600">
+          No active newsletters.
+        </p>
+      ) : audience === "tier" && !tier ? (
+        <p role="status" className="m-auto p-4 text-sm text-gray-600">
+          Choose a tier to preview its email.
+        </p>
+      ) : (
+        preview.data && (
+          <iframe
+            data-testid="post-preview-email-frame"
+            title="Email preview"
+            srcDoc={preview.data.html}
+            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            referrerPolicy="no-referrer"
+            className="min-h-0 grow border-0"
+          />
+        )
+      )}
+    </section>
+  );
+}

@@ -9,6 +9,7 @@ export function staffGhostPublication(
   useStructuredData = false,
   complimentaryTiers = false,
   stripeSecret?: string,
+  bulkMail = false,
 ) {
   const project = `ghostflare-staff-parity-${randomUUID()}`;
   const origin = `http://127.0.0.1:${port}`;
@@ -66,6 +67,12 @@ ${preloads
 `
     : "";
   const stripePort = stripeSecret ? `, "127.0.0.1:${port + 2}:${ghostStripePort}"` : "";
+  const mailgunSettings = bulkMail
+    ? `      bulkEmail__mailgun__apiKey: "parity-mailgun-key"
+      bulkEmail__mailgun__domain: "parity.example.test"
+      bulkEmail__mailgun__baseUrl: "http://127.0.0.1:1026/v3"
+`
+    : "";
   const override = `services:
   ghost:
 ${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"${stripePort}]
@@ -73,7 +80,7 @@ ${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}
       url: ${origin}
       privacy__useStructuredData: "${useStructuredData}"
       security__staffDeviceVerification: "true"
-${stripeSettings}  mailbox:
+${stripeSettings}${mailgunSettings}  mailbox:
     extends:
       file: compose.yaml
       service: ghost
@@ -86,6 +93,7 @@ ${stripeSettings}  mailbox:
     network_mode: service:ghost
     environment:
       PARITY_STAFF_SMTP: "1"
+      PARITY_BULK_MAIL: "${Number(bulkMail)}"
     entrypoint: ["node", "/parity/staff-mail.ts"]
     command: []
     healthcheck:

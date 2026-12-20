@@ -254,3 +254,82 @@ test("a rejected subscription rolls back the signup or entire profile edit inclu
   expect(await getMember(db, before.id)).toEqual(before);
   expect(await events()).toEqual([]);
 });
+
+test("newsletter count excludes other choices, opt-outs and disabled email without changing consent", async () => {
+  const { daily, weekly } = await setup();
+  const audience = { newsletterSlug: weekly.slug };
+  const page = () => browseMembers(db, { ...all, audience });
+  await registerMember(db, { ...reader, newsletters: [daily.id, weekly.id] });
+  await registerMember(db, { name: "Other", email: "other@example.test" });
+  await registerMember(db, { name: "None", email: "none@example.test", newsletters: [] });
+  const {
+    members: [person],
+    total,
+  } = await page();
+  expect(total).toBe(1);
+  expect(person).toMatchObject({ ...reader, newsletters: [daily, weekly] });
+  expect(await browseMembers(db, { ...all, audience, search: "other" })).toEqual({
+    members: [],
+    total: 0,
+  });
+  expect(await browseMembers(db, { ...all, audience: { newsletterSlug: "unknown" } })).toEqual({
+    members: [],
+    total: 0,
+  });
+  await editMember(db, person.uuid, { removeNewsletterUuid: weekly.uuid });
+  expect(await page()).toEqual({ members: [], total: 0 });
+  await db
+    .prepare("UPDATE member_profile SET email_disabled = 1 WHERE uuid = ?")
+    .bind(person.uuid)
+    .run();
+  await editMember(db, person.uuid, {
+    name: "New",
+    newsletters: [weekly.id],
+    expertise: "Sailing",
+  });
+  const before = await events();
+  expect(await page()).toEqual({ members: [], total: 0 });
+  const saved = await getMemberByUuid(db, person.uuid);
+  expect(saved).toMatchObject({ subscribed: true, newsletters: [weekly] });
+  expect(saved).not.toHaveProperty("email_disabled");
+  expect((await browseMembers(db, all)).total).toBe(3);
+  expect(await events()).toEqual(before);
+  await db.prepare("UPDATE member_profile SET email_disabled = 0").run();
+  expect((await page()).total).toBe(1);
+  await db.prepare("UPDATE newsletters SET status = 'archived' WHERE id = ?").bind(weekly.id).run();
+  expect(await page()).toEqual({ members: [], total: 0 });
+});
+
+test("page and count newsletter recipients before expanding their memberships, beyond 100 matches", async () => {
+  const { weekly } = await setup();
+  await db.batch([
+    db.prepare(`WITH RECURSIVE readers(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM readers WHERE i < 210)
+      INSERT INTO member_user (id, name, email, created_at, updated_at)
+      SELECT i, 'Reader', i || '@example.test', i, i FROM readers`),
+    db.prepare(
+      `INSERT INTO member_newsletters SELECT p.uuid, n.id FROM member_profile p CROSS JOIN newsletters n`,
+    ),
+    db.prepare(`INSERT INTO member_tiers (member_uuid, tier_id)
+      SELECT uuid, (SELECT id FROM tiers WHERE type = 'paid') FROM member_profile WHERE uuid % 2 = 0`),
+  ]);
+  const audience = {
+    newsletterSlug: weekly.slug,
+    segments: [
+      ...Array.from({ length: 110 }, (_, i) => ({ tierId: String(i) })),
+      { tierSlug: "default-product" },
+    ],
+  };
+  const page = (offset: number) => browseMembers(db, { limit: 100, offset, order: "id", audience });
+  const first = await page(0);
+  const last = await page(100);
+  expect(first.total).toBe(105);
+  expect(first.members).toHaveLength(100);
+  expect(last.total).toBe(105);
+  expect(last.members).toHaveLength(5);
+  const members = [...first.members, ...last.members];
+  const ids = members.map((m) => m.id);
+  expect(ids).toEqual([...new Set(ids)].sort());
+  expect(members.every((m) => m.status === "comped" && m.newsletters.length === 2)).toBe(true);
+  expect(await page(100)).toEqual(last);
+  expect(await page(105)).toEqual({ members: [], total: 105 });
+});

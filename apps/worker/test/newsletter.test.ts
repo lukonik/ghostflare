@@ -1,0 +1,156 @@
+import { expect, test } from "vitest";
+import { newsletterFilter } from "../src/auth/newsletter-filter";
+import { renderEmail } from "../src/posts/email";
+import { renderLexical } from "../src/posts/lexical";
+
+const scope = "newsletters.slug:'weekly'+email_disabled:0";
+test("parse the picker counts and recipient unions without dropping unknown constraints", () => {
+  expect(newsletterFilter(scope + "+status:free")).toEqual({
+    newsletterSlug: "weekly",
+    paidOnly: false,
+    segments: ["free"],
+  });
+  expect(newsletterFilter(scope + "+status:-free+(tier:'2025',tier:shore,tier_id:abc)")).toEqual({
+    newsletterSlug: "weekly",
+    paidOnly: true,
+    segments: [{ tierSlug: "2025" }, { tierSlug: "shore" }, { tierId: "abc" }],
+  });
+  for (const extra of [
+    "+()",
+    "+status:free,status:-free",
+    "+(status:free,)",
+    "+(tier:-vip)",
+    "+(label:vip,status:free)",
+    "+(status:paid)+unknown:1",
+  ]) {
+    expect(newsletterFilter(scope + extra), extra).toBeUndefined();
+  }
+  expect(newsletterFilter("newsletters.slug:daily")).toBeUndefined();
+});
+
+const origin = "https://ferry.example.test";
+const options = {
+  origin,
+  site: "Ferry & Pier",
+  newsletter: { name: "Weekly", slug: "weekly" },
+  unsubscribe: origin + "/unsubscribe/?uuid=example-uuid&newsletter=weekly",
+  status: "paid",
+  tier: "harbor",
+} as const;
+const card = (buttonText: string, memberSegment: string) => ({
+  type: "button",
+  buttonText,
+  buttonUrl: "/timetable/?line=1&boat=2#arrivals",
+  visibility: {
+    web: { memberSegment: "status:free,status:-free", nonMember: true },
+    email: { memberSegment },
+  },
+});
+const paragraph = (text: string) => ({
+  type: "paragraph",
+  children: [{ type: "text", text }],
+});
+function post(...children: unknown[]) {
+  return {
+    title: "News <today>",
+    email_subject: null,
+    slug: "news",
+    uuid: "draft-id",
+    status: "draft",
+    visibility: "tiers",
+    tiers: [{ slug: "harbor" }],
+    authors: [{ name: "L. & A." }],
+    publishedAt: null,
+    custom_excerpt: null,
+    featureImage: null,
+    featureImageAlt: null,
+    lexical: JSON.stringify({ root: { type: "root", children } }),
+  } as const;
+}
+
+test("resolve links against the draft and published URL without click tracking or markup injection", () => {
+  const draft = post({
+    type: "paragraph",
+    children: [
+      {
+        type: "link",
+        url: "details?a=1&b=2#pier",
+        children: [{ type: "text", format: 2, text: "<Board>" }],
+      },
+    ],
+  });
+  const preview = renderEmail(draft, options);
+  expect(preview.html).toContain('href="' + origin + '/p/draft-id/details?a=1&amp;b=2#pier"');
+  expect(preview.html).toContain("<em>&lt;Board&gt;</em>");
+  expect(preview.html).not.toContain("<today>");
+  expect(preview.subject).toBe("News <today>");
+  const published = renderEmail(
+    { ...draft, status: "published", email_subject: "New timetable" },
+    options,
+  );
+  expect(published.subject).toBe("New timetable");
+  expect(published.plaintext).toContain("<Board> [" + origin + "/news/details?a=1&b=2#pier]");
+  expect(published.html).not.toContain("draft-id");
+  const unsafe = draft.lexical.replace("details?", "javascript:");
+  expect(() => renderLexical(unsafe, origin)).toThrow("Unsupported card link");
+});
+
+test("post access and email card audiences are separate, including the hidden preheader", () => {
+  const draft = post(
+    card("Open only on web", ""),
+    card("Unrecognized", "future"),
+    card("Free note", "status:free"),
+    card("Paying readers", "status:-free"),
+    { type: "paywall" },
+    paragraph("Private departure"),
+  );
+  expect(renderLexical(draft.lexical, origin)).toContain("Open only on web");
+  for (const [status, tier, access] of [
+    ["free", null, false],
+    ["paid", "other", false],
+    ["paid", "harbor", true],
+    ["paid", null, true],
+    [null, null, true],
+  ] as const) {
+    const preview = renderEmail(draft, { ...options, status, tier });
+    for (const body of [preview.html, preview.plaintext]) {
+      expect(body).not.toContain("Open only on web");
+      expect(body).not.toContain("Unrecognized");
+      expect(body.includes("Free note")).toBe(status === "free");
+      expect(body.includes("Paying readers")).toBe(status === "paid");
+      expect(body.includes("Private departure")).toBe(access);
+      expect(body.includes("Upgrade to continue reading")).toBe(!access);
+    }
+  }
+});
+
+test("email-only cards validate before save and keep example details out of web views", () => {
+  const draft = post(
+    {
+      type: "email",
+      html: '<p>Hello <code><span>{first_name, "friend"}</span></code>. <a href="{manage_account_url}">Account</a></p>',
+    },
+    {
+      type: "email-cta",
+      segment: "status:-free",
+      showButton: true,
+      buttonText: "Manage",
+      buttonUrl: "{unsubscribe_url}",
+      alignment: "center",
+    },
+  );
+  expect(renderLexical(draft.lexical, origin)).toBe("");
+  const paid = renderEmail(draft, options);
+  expect(paid.html).toContain("Hello <span>Jamie</span>");
+  expect(paid.html).toContain('href="https://ferry.example.test/#/portal/account"');
+  expect(paid.plaintext).toContain("Manage [" + options.unsubscribe + "]");
+  expect(renderEmail(draft, { ...options, status: "free" }).html).not.toContain(">Manage<");
+  for (const block of [
+    { type: "email", html: '<a href="javascript:alert(1)">Click</a>' },
+    { type: "email", html: '<span onmouseover="alert(1)">Hello</span>' },
+    { type: "email-cta", buttonUrl: "javascript:alert(1)", showButton: false },
+    { type: "email-cta", html: "<script>bad()</script>", segment: "status:free" },
+  ]) {
+    expect(() => renderLexical(post(block).lexical, origin)).toThrow();
+  }
+});

@@ -1,0 +1,72 @@
+import { z } from "zod";
+import { cardHtml, checkLink, escapeHtml } from "./card-html";
+
+const email = z.object({ type: z.literal("email"), html: z.string().default("") });
+const cta = z.object({
+  type: z.literal("email-cta"),
+  html: z.string().default(""),
+  segment: z.string().default("status:free"),
+  buttonText: z.string().default(""),
+  buttonUrl: z.string().default(""),
+  alignment: z.enum(["left", "center"]).default("left"),
+  showButton: z.boolean().default(false),
+  showDividers: z.boolean().default(true),
+});
+export const emailCards = [email, cta] as const;
+
+type EmailCard = z.infer<typeof email> | z.infer<typeof cta>;
+export type EmailTarget = {
+  status: "free" | "paid" | null;
+  postUrl: string;
+  unsubscribe: string;
+};
+
+// The preview uses Ghost's example identity even if the publication has
+// members. Substitute before validating links, so a replacement cannot
+// turn an otherwise relative URL into a disallowed destination.
+function replacements(target: EmailTarget, origin: string) {
+  const values = new Map([
+    ["first_name", "Jamie"],
+    ["name", "Jamie Larson"],
+    ["email", "jamie@example.com"],
+    ["uuid", "example-uuid"],
+    ["status", target.status ?? "paid"],
+    ["unsubscribe_url", target.unsubscribe],
+    ["manage_account_url", origin + "/#/portal/account"],
+  ]);
+  return (source: string) =>
+    source.replace(
+      /(?:%%)?\{(\w+)(?:,? *"[^"]*")?\}(?:%%)?/g,
+      (token: string, name: string) => values.get(name) ?? token,
+    );
+}
+
+export function renderEmailCard(node: EmailCard, origin: string, target?: EmailTarget) {
+  // Validate on save as well as on preview. Neither the HTML nor the link
+  // should reach a nested Koenig editor unchecked, even on a hidden card.
+  if (target && node.type === "email-cta" && node.segment) {
+    const segment =
+      target.status === "free" ? "status:free" : target.status === "paid" ? "status:-free" : null;
+    if (node.segment !== segment) return "";
+  }
+  const source = node.html.replace(/\s+/g, " ").trim();
+  const personalize = target ? replacements(target, origin) : undefined;
+  const html = cardHtml(source, origin, "email", personalize);
+  if (node.type === "email") return target ? html : "";
+  const href = personalize?.(node.buttonUrl) ?? node.buttonUrl;
+  if (href) checkLink(href, origin);
+  if (!target || !personalize) return "";
+  const button =
+    node.showButton && href && node.buttonText
+      ? '<a class="kg-btn" href="' +
+        escapeHtml(href) +
+        '">' +
+        escapeHtml(personalize(node.buttonText)) +
+        "</a>"
+      : "";
+  if (!html && !button) return "";
+  const divider = node.showDividers ? "<hr>" : "";
+  return (
+    '<div class="kg-align-' + node.alignment + '">' + divider + html + button + divider + "</div>"
+  );
+}

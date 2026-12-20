@@ -76,13 +76,16 @@ function navigation(key: string, value: unknown, origin: string) {
   return links.data;
 }
 
-function browse(site: PublicationSettings, group?: string | null) {
+function browse(site: PublicationSettings, group?: string | null, sender?: string) {
   const settings = [
     { key: "title", value: site.title || null },
     { key: "description", value: site.description || null },
     { key: "navigation", value: JSON.stringify(site.navigation) },
     { key: "secondary_navigation", value: JSON.stringify(site.secondary_navigation) },
   ];
+  const address = z.email().safeParse(sender);
+  if (!group && address.success)
+    settings.push({ key: "default_email_address", value: address.data });
   return respond(200, {
     settings: !group || group.split(",").includes("site") ? settings : [],
     meta: group ? { filters: { group } } : {},
@@ -93,7 +96,7 @@ export async function settings(ctx: StaffContext, actor: StaffIdentity) {
   const { request, env } = ctx;
   if (request.method === "GET") {
     const group = new URL(request.url).searchParams.get("group");
-    return browse(await publicationSettings(env.DB), group);
+    return browse(await publicationSettings(env.DB), group, env.DEFAULT_EMAIL_ADDRESS);
   }
   if (request.method !== "PUT") return new Response(null, { status: 405 });
   const body = await readBody(request, 1024 * 1024);

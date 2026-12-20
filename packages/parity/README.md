@@ -480,6 +480,31 @@ try {
 
 Compare the 12 pairs in ignored `packages/parity/test-results/pilot/`. Match `ghost` and `worker` by viewer (public, denied or member), page (home or post) and viewport width (1280 or 390). The corresponding heights are 800 and 844. Check the image or subscription prompt, listing order, controls, byline, wrapping and footer. Bounding boxes use CSS pixels measured on pinned Ghost with a tolerance below two pixels. External resources are blocked.
 
+## Compare newsletter audience and email preview
+
+Run from the repository root with the [owner-session prerequisites](#compare-owner-sessions). Leave ports 2500–2502, 2510–2511 and 2520–2521 free and unset `PARITY_TARGET` and `PARITY_WORKER` for the reference runs. Each run creates a disposable local publication. The Ghost fixture uses complimentary tiers, synthetic Stripe keys routed to the existing loopback fake and a local Mailgun endpoint that counts and rejects delivery requests.
+
+```powershell
+pnpm parity newsletter-
+pnpm parity newsletter- --mode changed
+pnpm parity newsletter-
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+    pnpm parity newsletter-
+    pnpm parity newsletter- --mode changed
+    pnpm parity newsletter-
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+Each changed run should exit 1 with three failures. The checks insert the protected paragraph and a paid CTA into separate copies of the free HTML and substitute a successful Editor member lookup for the expected denial. Run again without `--mode changed` to verify recovery.
+
+- [Newsletter preview](test/newsletter-preview.test.ts) compares recipient addresses and totals against two newsletters, with free members, complimentary members on different tiers and an unsubscribed member. It uses the same filter shape as Ghost's `getNewsletterRecipientFilter` and `getFullRecipientFilter` in `clients/admin-x-framework/src/utils/recipient-filter.ts`. In the editor, the chosen newsletter and tier must issue the scoped count request and show one subscriber. The audience check draws on `e2e/tests/admin/posts/publishing-to-segments.test.ts` and stops at final review.
+- `EmailController.previewEmail` in `ghost/core/server/services/email-service/email-controller.js` and the tier cases in `ghost/test/e2e-api/admin/email-previews.test.js` cover preview rendering. Check title and custom subject, formatted text, inline and button destinations, newsletter-specific unsubscribe metadata and access to protected HTML and plaintext as free, paid, matching tier and other tier members. Check unauthenticated preview denial, validation, the saved draft and unchanged mailbox count.
+- [Role checks](test/newsletter-roles.test.ts) verify Author and Editor access to preview, member directory denial, invalid parameters and a relative link with query and fragment. The Editor changes the audience without a member lookup. The Worker also checks that a public post starts with no specific tiers selected.
+- [Email cards](test/newsletter-cards.test.ts) reopens saved Koenig cards, checks the sample name, status, formatted link and audience-specific buttons in HTML and plaintext, then checks the UUID preview, published page and keyed API for email-only content. The Worker also checks oversized documents and invalid links after personalization.
+- Compare `ghost` and `worker` screenshots in ignored `packages/parity/test-results/newsletter-preview/`. The audience and desktop email preview are 1280 × 800. The phone frame is captured at 390 × 844. All browser requests stay local. Compare the selected newsletter and tier, subscriber count, subject, formatting, links, and the mobile paywall.
+
 ## What must match
 
 The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5) as follows.

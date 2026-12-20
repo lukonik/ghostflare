@@ -18,6 +18,7 @@ import {
   stripeSubscriptionVersion,
   stripeTierId,
   SubscriptionConflictError,
+  type NewsletterAudience,
   type SubscriptionEvent,
 } from "../src/members";
 import { content } from "./content";
@@ -57,6 +58,7 @@ async function setup(comp = false) {
       .bind(paid.id)
       .run();
   await migrate(db, "0017_paid_subscriptions.sql");
+  await migrate(db, "0018_newsletter_audience.sql");
   const member = (await getMemberByUuid(db, "reader"))!;
   expect(member).toMatchObject({
     status: comp ? "comped" : "free",
@@ -99,6 +101,60 @@ async function setup(comp = false) {
 const changes = async () =>
   (await db.prepare("SELECT tier_id, action FROM member_tier_events ORDER BY id").all()).results;
 const count = () => db.prepare("SELECT COUNT(*) AS total FROM stripe_events").first("total");
+
+test("newsletter groups union overlapping tiers and use current access for paid, complimentary and free", async () => {
+  const { paid, second, send } = await setup(true);
+  const audience = { newsletterSlug: "default-newsletter" };
+  const recipients = async (segments?: NewsletterAudience["segments"], paidOnly = false) => {
+    const { members, total } = await browseMembers(db, {
+      limit: 10,
+      offset: 0,
+      audience: { ...audience, segments, paidOnly },
+    });
+    expect(total).toBe(members.length);
+    return members.map((m) => m.status).sort();
+  };
+  expect(await recipients(["comped"])).toEqual(["comped"]);
+  expect(await recipients(["paid"])).toEqual([]);
+  await addAdminMember(db, { email: "free@example.test", name: null, tiers: [] }, "owner");
+  await addAdminMember(db, { email: "comp@example.test", name: null, tiers: [paid.id] }, "owner");
+  await addAdminMember(
+    db,
+    { email: "other@example.test", name: null, tiers: [paid.id], newsletters: [] },
+    "owner",
+  );
+  await send({ nickname: "Complimentary" });
+  expect(await recipients(["comped"])).toEqual(["comped", "comped"]);
+  expect(await recipients(["paid"])).toEqual([]);
+  const premium = {
+    subscriptionId: "sub2",
+    productId: "prod2",
+    priceId: "yearly",
+    tierId: second.id,
+  };
+  await send(premium);
+  expect(await recipients()).toEqual(["comped", "free", "paid"]);
+  expect(await recipients([])).toEqual([]);
+  expect(await recipients(["free", "nonFree"])).toEqual(["comped", "free", "paid"]);
+  expect(await recipients(["nonFree"])).toEqual(["comped", "paid"]);
+  expect(await recipients(["paid"])).toEqual(["paid"]);
+  expect(await recipients(["comped"])).toEqual(["comped"]);
+  expect(await recipients([{ tierSlug: second.slug }])).toEqual(["paid"]);
+  expect(await recipients([{ tierId: paid.id }, { tierSlug: second.slug }])).toEqual([
+    "comped",
+    "paid",
+  ]);
+  expect(await recipients(["free", { tierId: second.id }])).toEqual(["free", "paid"]);
+  expect(await recipients(["free", { tierId: second.id }], true)).toEqual(["paid"]);
+  await send({ ...premium, status: "canceled" });
+  expect(await recipients([{ tierSlug: second.slug }])).toEqual([]);
+  expect(await recipients(["comped"])).toEqual(["comped", "comped"]);
+  await send({ status: "canceled" });
+  expect(await recipients(["free"])).toEqual(["free", "free"]);
+  await db.prepare("UPDATE newsletters SET visibility = 'paid'").run();
+  expect(await recipients()).toEqual(["comped"]);
+  expect(await recipients(["free"])).toEqual([]);
+});
 
 test("activation, cancellation at period end, renewal and expiry use live snapshots, including on retry", async () => {
   const { member, paid, event, send } = await setup();

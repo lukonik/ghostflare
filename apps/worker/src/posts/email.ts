@@ -1,0 +1,194 @@
+import type { Post } from "@ghostflare/database";
+import type { Newsletter } from "@ghostflare/database/members";
+import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
+import { escapeHtml, checkLink } from "./card-html";
+import { renderLexical } from "./lexical";
+
+type EmailPost = Pick<
+  Post,
+  | "title"
+  | "slug"
+  | "status"
+  | "uuid"
+  | "visibility"
+  | "lexical"
+  | "publishedAt"
+  | "featureImage"
+  | "featureImageAlt"
+  | "custom_excerpt"
+  | "email_subject"
+> & {
+  authors: readonly { name: string }[];
+  tiers: readonly { slug: string }[];
+};
+
+interface Preview {
+  origin: string;
+  site: string;
+  newsletter: Pick<Newsletter, "name" | "slug">;
+  unsubscribe: string;
+  status: "free" | "paid" | null;
+  tier: string | null;
+}
+
+type Node = DefaultTreeAdapterTypes.ChildNode;
+
+// Ghost previews disable click tracking. Resolve against the post (including
+// draft /p/ addresses), never the Admin page or the recipient's mailbox.
+function emailLinks(nodes: Node[], postUrl: string) {
+  for (const node of nodes) {
+    if (!("tagName" in node)) continue;
+    if (node.tagName === "a") {
+      const href = node.attrs.find((attr) => attr.name === "href");
+      if (href && href.value !== "#") {
+        checkLink(href.value, postUrl);
+        href.value = new URL(href.value, postUrl).href;
+        node.attrs = node.attrs.filter((attr) => attr.name !== "target");
+        node.attrs.push({ name: "target", value: "_blank" });
+      }
+    }
+    emailLinks(node.childNodes, postUrl);
+  }
+}
+
+function plaintext(nodes: Node[]): string {
+  return nodes
+    .map((node) => {
+      if ("value" in node) return node.value;
+      if (!("tagName" in node)) return "";
+      const text = plaintext(node.childNodes);
+      if (node.tagName === "a") {
+        const url = node.attrs.find((attr) => attr.name === "href")?.value;
+        return url && url !== "#" && url !== text ? text + " [" + url + "]" : text;
+      }
+      if (node.tagName === "br") return "\n";
+      if (node.tagName === "hr") return "\n----------------------------------------\n";
+      if (["p", "div", "h1", "h3", "pre", "figure", "section", "footer"].includes(node.tagName))
+        return text + "\n\n";
+      return text;
+    })
+    .join("");
+}
+
+// Default newsletter design. The iframe has its own document and cannot
+// depend on the Admin or active theme's styles.
+const styles = `
+body{margin:0;background:#fff;color:#15212a;font:17px/1.5 -apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;overflow-wrap:anywhere}
+main{max-width:560px;margin:auto;padding:32px 20px}
+header,footer,.paywall{text-align:center}
+a{color:#ff1a75}
+header a,footer a{color:inherit}
+.site-title,.site-subtitle,.post-title-link{display:block;text-decoration:none}
+.site-title{font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:-.1px}
+.site-subtitle,.post-meta,footer,figcaption{color:rgba(0,0,0,.6);font-size:13px}
+.site-subtitle{padding-bottom:12px}
+h1{color:#000;margin:32px 0 14px;font-size:36px;line-height:1.1}
+.post-meta{margin-bottom:32px;line-height:20px}
+.view-online-link{display:block}
+p,figure,pre,.kg-card{margin:0 0 1.5em;line-height:1.6}
+img{max-width:100%;height:auto}
+.feature-image{margin-bottom:24px}
+figcaption{text-align:center}
+pre,.kg-callout-card{padding:16px;background:#f4f6f8;border-radius:5px;white-space:pre-wrap}
+.kg-callout-emoji{float:left;margin-right:12px}
+.kg-align-center{text-align:center}
+.kg-button-card{font-size:18px}
+.kg-file-card{padding:16px;border:1px solid #e0e7eb;border-radius:5px}
+.kg-file-card-icon{display:none}
+.kg-btn{background:#ff1a75;color:white;border-radius:6px;text-decoration:none;padding:8px 20px 9px;display:inline-block;font-size:15px;font-weight:600}
+hr{border:0;border-top:1px solid #e0e7eb;margin:32px 0}
+.paywall{max-width:440px;margin:auto;padding-bottom:24px}
+h3{font-size:26px;line-height:1.11;margin:0 0 .5em}
+article{border-bottom:1px solid #e0e7eb;padding-bottom:20px}
+footer{padding:30px 0}
+.comment,.badge{display:block;color:#15212a;text-decoration:none}
+.comment{margin:0 0 40px;padding-bottom:30px;border-bottom:1px solid #e0e7eb}
+.comment svg{display:block;margin:0 auto 10px;padding:10px;border:1px solid #e0e7eb;border-radius:50%}
+.badge{margin-top:18px;font-weight:bold}
+@media(max-width:600px){
+  body{font-size:16px}
+  main{padding:24px}
+  h1{font-size:26px;margin:24px 0 12px}
+  .site-title{font-size:13px}
+  .site-subtitle{padding-bottom:14px}
+  .post-meta{margin-bottom:34px}
+  .paywall{padding:0 20px 16px}
+  h3{font-size:21px;line-height:1.25}
+  hr{margin:40px 0}
+}
+`;
+
+export function renderEmail(post: EmailPost, options: Preview) {
+  const { origin, newsletter, status, tier } = options;
+  const postUrl =
+    origin + (post.status === "published" ? "/" + post.slug + "/" : "/p/" + post.uuid + "/");
+  const raw = renderLexical(post.lexical, origin, {
+    status,
+    postUrl,
+    unsubscribe: options.unsubscribe,
+  });
+
+  // EmailRenderer.getSegmentForAudience uses the post's own tiers for a
+  // general paid preview. The unsegmented preview renders the full article.
+  // Only an explicit public-preview divider starts an email paywall.
+  const restricted = post.visibility === "paid" || post.visibility === "tiers";
+  const hasAccess =
+    status === null ||
+    !restricted ||
+    (status === "paid" &&
+      (post.visibility === "paid" || post.tiers.some((row) => !tier || row.slug === tier)));
+  const boundary = raw.indexOf("<!--members-only-->");
+  const locked = !hasAccess && boundary !== -1;
+  const fragment = parseFragment(locked ? raw.slice(0, boundary) : raw);
+  emailLinks(fragment.childNodes, postUrl);
+  const preheader = post.custom_excerpt || plaintext(fragment.childNodes).trim().slice(0, 500);
+  const site = escapeHtml(options.site);
+  const title = escapeHtml(post.title);
+  const url = escapeHtml(postUrl);
+  const home = escapeHtml(origin + "/");
+  const names = post.authors.map((author) => author.name);
+  const byline =
+    names.length > 2 ? names[0] + " & " + (names.length - 1) + " others" : names.join(" & ");
+  const date = new Date(post.publishedAt ?? Date.now()).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const subtitle =
+    newsletter.slug === "default-newsletter"
+      ? ""
+      : `<a class="site-subtitle" href="${home}" target="_blank">${escapeHtml(newsletter.name)}</a>`;
+  const image = post.featureImage
+    ? `<img class="feature-image" src="${escapeHtml(post.featureImage)}" alt="${escapeHtml(post.featureImageAlt ?? "")}">`
+    : "";
+  const paywall = locked
+    ? `<hr><section class="paywall"><h3>Upgrade to continue reading.</h3>
+    <p>Become a paid member of ${site} to get access to all premium content.</p>
+    <a class="kg-btn" href="${url}#/portal/signup" target="_blank">Upgrade</a></section>`
+    : "";
+  const body = `<main>
+    <header><a class="site-title" href="${home}" target="_blank">${site}</a>
+      ${subtitle}
+      <h1><a class="post-title-link" href="${url}" target="_blank">${title}</a></h1>
+      <div class="post-meta">By ${escapeHtml(byline)} • ${date}
+        <a class="view-online-link" href="${url}" target="_blank">View in browser</a>
+      </div>
+      ${image}
+    </header>
+    <article data-testid="email-preview-content">${serialize(fragment)}${paywall}</article>
+    <footer>
+      <a class="comment" href="${url}#ghost-comments-root" target="_blank"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16a10 10 0 1 1 5 5l-6 1z"/></svg>Comment</a>
+      ${site} © ${new Date().getUTCFullYear()} – <a href="${escapeHtml(options.unsubscribe)}" target="_blank">Unsubscribe</a>
+      <a class="badge" href="https://ghost.org/?via=pbg-newsletter" target="_blank">Powered by Ghost</a>
+    </footer>
+  </main>`;
+  return {
+    subject: post.email_subject || post.title,
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${styles}</style></head><body data-testid="email-preview-body"><span class="preheader" hidden>${escapeHtml(preheader)}</span>${body}</body></html>`,
+    plaintext: plaintext(parseFragment(body).childNodes)
+      .replace(/[ \t]*\n[ \t]*/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  };
+}

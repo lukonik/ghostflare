@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { contentImageWidths, defaultMaxWidth, isUploadedImage, resizedUrl } from "../media/path";
 import { cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
+import { emailCards, renderEmailCard, type EmailTarget } from "./email-cards";
 import { mediaCards, renderMediaCard } from "./media-cards";
 
 const text = z.object({
@@ -9,9 +10,17 @@ const text = z.object({
   format: z.number().int().min(0).max(31).default(0),
   style: z.literal("").optional(),
 });
+const inline = z.union([text, z.object({ type: z.literal("linebreak") })]);
+const link = z.object({
+  type: z.enum(["link", "extended-link"]),
+  url: z.string(),
+  title: z.string().nullish(),
+  target: z.literal("_blank").nullish(),
+  children: z.array(inline),
+});
 const paragraph = z.object({
   type: z.literal("paragraph"),
-  children: z.array(z.union([text, z.object({ type: z.literal("linebreak") })])),
+  children: z.array(z.union([inline, link])),
 });
 // One HTML body is stored per post. Refuse a restricted web audience before
 // saving until individual cards can be gated for each reader.
@@ -23,6 +32,9 @@ const visibility = z
     }),
     emailOnly: z.literal(false).optional(),
     showOnWeb: z.literal(true).optional(),
+    email: z.object({ memberSegment: z.string() }).optional(),
+    showOnEmail: z.boolean().optional(),
+    segment: z.string().optional(),
   })
   .optional();
 const image = z.object({
@@ -151,6 +163,7 @@ const document = z.object({
         divider,
         button,
         callout,
+        ...emailCards,
         ...mediaCards.map((card) => card.extend({ visibility })),
       ]),
     ),
@@ -186,35 +199,74 @@ export function pageFromHtml(html: string) {
   if (children.length) return JSON.stringify({ root: { ...block, type: "root", children } });
 }
 
+function renderInline(leaf: z.infer<typeof inline>) {
+  if (leaf.type === "linebreak") return "<br>";
+  let value = escapeHtml(leaf.text);
+  for (const [flag, tag] of [
+    [16, "code"],
+    [8, "u"],
+    [4, "s"],
+    [2, "em"],
+    [1, "strong"],
+  ] as const) {
+    if (leaf.format & flag) value = "<" + tag + ">" + value + "</" + tag + ">";
+  }
+  return value;
+}
+
+function renderLink(node: z.infer<typeof link>, origin: string) {
+  checkLink(node.url, origin);
+  const title = node.title ? ' title="' + escapeHtml(node.title) + '"' : "";
+  const target = node.target ? ' target="_blank" rel="noopener noreferrer"' : "";
+  return (
+    '<a href="' +
+    escapeHtml(node.url) +
+    '"' +
+    title +
+    target +
+    ">" +
+    node.children.map(renderInline).join("") +
+    "</a>"
+  );
+}
+
+// Email card visibility is independent of access to the post. An
+// unsegmented preview omits cards aimed exclusively at one status.
+function emailCardVisible(rules: z.infer<typeof visibility>, status: string | null) {
+  if (!rules) return true;
+  if (!rules.email && rules.showOnEmail === false) return false;
+  const segment = rules.email?.memberSegment ?? (rules.segment || "status:free,status:-free");
+  if (segment === "status:free,status:-free") return true;
+  if (status === "free") return segment === "status:free";
+  return (
+    status === "paid" && (segment === "status:-free" || (!rules.email && segment === "status:paid"))
+  );
+}
+
 // Validate a rendering view. Persist the original JSON, including Koenig's
 // version, direction and editor metadata, without reserializing the view.
-export function renderLexical(serialized: string, origin: string) {
+export function renderLexical(serialized: string, origin: string, email?: EmailTarget) {
   const { root } = document.parse(JSON.parse(serialized));
   return root.children
     .map((block, index) => {
       if (block.type === "paywall") return "<!--members-only-->";
+      if (email && "visibility" in block && !emailCardVisible(block.visibility, email.status))
+        return "";
+      if (block.type === "email" || block.type === "email-cta")
+        return renderEmailCard(block, origin, email);
       if (block.type === "image") return renderImage(block, origin);
       if (block.type === "codeblock") return renderCode(block, origin);
       if (block.type === "horizontalrule") return "<hr>";
       if (block.type === "button") return renderButton(block, origin);
       if (block.type === "callout") return renderCallout(block, origin);
+      if (email && (block.type === "audio" || block.type === "video")) {
+        const label = block.type === "audio" ? block.title || "Listen to audio" : "Watch video";
+        return '<p><a href="' + escapeHtml(email.postUrl) + '">' + escapeHtml(label) + "</a></p>";
+      }
       if (block.type !== "paragraph") return renderMediaCard(block, origin);
       if (!block.children.length && index === root.children.length - 1) return "";
       const inner = block.children
-        .map((leaf) => {
-          if (leaf.type === "linebreak") return "<br>";
-          let value = escapeHtml(leaf.text);
-          for (const [flag, tag] of [
-            [16, "code"],
-            [8, "u"],
-            [4, "s"],
-            [2, "em"],
-            [1, "strong"],
-          ] as const) {
-            if (leaf.format & flag) value = "<" + tag + ">" + value + "</" + tag + ">";
-          }
-          return value;
-        })
+        .map((leaf) => ("url" in leaf ? renderLink(leaf, origin) : renderInline(leaf)))
         .join("");
       return "<p>" + inner + "</p>";
     })

@@ -15,11 +15,12 @@ import {
   ExternalLink,
   Link,
   Send,
-  UsersRound,
   X,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { EditorialType, Post } from "./content";
+import type { EditorialType, Post, PostVisibility } from "./content";
+import type { NewsletterOptions } from "./newsletter";
+import { NewsletterAudience, type Audience } from "./newsletter-audience";
 import {
   canScheduleAt,
   defaultSchedule,
@@ -209,6 +210,10 @@ export function PublishDialog({
   openingPreview,
   finalFocus,
   title,
+  newsletter,
+  canCountRecipients,
+  visibility,
+  tierIds,
 }: {
   type: EditorialType;
   open: boolean;
@@ -218,11 +223,16 @@ export function PublishDialog({
   openingPreview: boolean;
   finalFocus: () => HTMLElement | null;
   title: string;
+  newsletter?: NewsletterOptions;
+  canCountRecipients: boolean;
+  visibility: PostVisibility;
+  tierIds: readonly string[];
 }) {
   const [reviewing, setReviewing] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const [timingOpen, setTimingOpen] = useState(false);
+  const [audience, setAudience] = useState<Audience>();
   const [scheduled, setScheduled] = useState(false);
   const [fields, setFields] = useState(defaultSchedule);
   const acceptedFields = useRef(fields);
@@ -245,6 +255,7 @@ export function PublishDialog({
     setReviewing(false);
     setError("");
     setTimingOpen(false);
+    setAudience(undefined);
     setScheduled(false);
     acceptedFields.current = defaultSchedule();
     setFields(acceptedFields.current);
@@ -423,12 +434,17 @@ export function PublishDialog({
                   data-testid="publish-setting-publish-type"
                   className="flex min-h-14 items-center gap-3 px-1"
                 >
-                  <Send size={16} aria-hidden /> Publish
+                  <Send size={16} aria-hidden /> {type === "post" ? "Publish on site" : "Publish"}
                 </p>
-                {type === "post" && (
-                  <p className="flex min-h-14 items-center gap-3 px-1 text-gray-500">
-                    <UsersRound size={16} aria-hidden /> Not sent as newsletter
-                  </p>
+                {newsletter && (
+                  <NewsletterAudience
+                    options={newsletter}
+                    canCount={canCountRecipients}
+                    visibility={visibility}
+                    tierIds={tierIds}
+                    choices={audience}
+                    onChange={setAudience}
+                  />
                 )}
                 <div data-testid="publish-setting-publish-at">
                   <Button

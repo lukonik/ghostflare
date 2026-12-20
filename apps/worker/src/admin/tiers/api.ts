@@ -9,6 +9,7 @@ export interface TierReference {
 
 export interface Tier extends TierReference {
   name: string;
+  slug: string;
   type: "paid" | "free";
   active: boolean;
   description: string | null;
@@ -20,14 +21,15 @@ export interface Tier extends TierReference {
 
 export const tiersKey = ["admin", "tiers"];
 
-export function useTiers() {
+export function useTiers({ enabled = true } = {}) {
   return useQuery({
     queryKey: tiersKey,
     queryFn: async () => (await getAdmin<{ tiers: Tier[] }>("tiers/?limit=all")).tiers,
+    enabled,
   });
 }
 
-export async function saveTier(tier: Omit<Tier, "id" | "active">, id?: string) {
+export async function saveTier(tier: Omit<Tier, "id" | "slug" | "active">, id?: string) {
   const path = id ? `tiers/${encodeURIComponent(id)}/` : "tiers/";
   const { tiers } = JSON.parse(
     await adminRequest(path, id ? "PUT" : "POST", { tiers: [tier] }),

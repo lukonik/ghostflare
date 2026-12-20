@@ -11,6 +11,7 @@ import {
 } from "@ghostflare/database/members";
 import { unsubscribeUrl } from "../members";
 import { failure, forbidden, readBody, respond, staffPage } from "./http";
+import { newsletterFilter } from "./newsletter-filter";
 import type { StaffIdentity } from "./roles";
 import type { StaffContext, StaffEnv } from "./staff";
 
@@ -208,7 +209,7 @@ async function writeMember(ctx: StaffContext, staff: StaffIdentity, id?: string)
 export async function audience(ctx: StaffContext, staff: StaffIdentity, path: string) {
   const canRead = ["Owner", "Administrator", "Super Editor"].includes(staff.role);
   if (path === "/ghost/api/admin/newsletters") {
-    if (!canRead && staff.role !== "Editor")
+    if (staff.role === "Contributor")
       return forbidden(ctx.request.method === "GET" ? "browse" : "add", "newsletters");
     return directory(ctx, staff);
   }
@@ -231,11 +232,15 @@ export async function audience(ctx: StaffContext, staff: StaffIdentity, path: st
   const params = new URL(ctx.request.url).searchParams;
   const filter = params.get("filter");
   const address = filter && /^email:(?:'([^']+)'|([^' ,+]+))$/i.exec(filter);
-  if (filter && !address) return failure(400, "BadRequestError", "Invalid filter.");
+  const selection = filter && !address ? newsletterFilter(filter) : undefined;
+  if ((filter && !address && !selection) || params.getAll("filter").length > 1)
+    return failure(400, "BadRequestError", "Invalid filter.");
   const page = staffPage(ctx.request);
   const { members, total } = await browseMembers(ctx.env.DB, {
     limit: page.limit,
     offset: page.offset,
+    order: params.get("order") === "id" ? "id" : undefined,
+    audience: selection,
     email: address ? (address[1] ?? address[2]).toLowerCase() : undefined,
     search: params.get("search") ?? undefined,
   });

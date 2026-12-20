@@ -1,7 +1,7 @@
 import { content } from "./content";
 import { databaseRuntime, migratePosts, type TestDatabase } from "./d1";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createPostRepository, publicRevision, type Draft } from "../src";
+import { createPostRepository, publicRevision, sharingFields, type Draft } from "../src";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let binding: TestDatabase;
@@ -26,6 +26,32 @@ const draft: Draft = {
   slug: "harbor-notes",
   ...content("The morning ferry leaves at seven."),
 };
+
+test("a newsletter subject follows versioned post edits and stays out of public and sharing fields", async () => {
+  const saved = await repository.create({ ...draft, email_subject: "Harbor news" });
+  expect((await repository.findById(saved.id))?.email_subject).toBe("Harbor news");
+  const subject = "船".repeat(300);
+  const changed = (await repository.edit(saved.id, saved.updatedAt, { email_subject: subject }))!;
+  expect(await repository.edit(saved.id, saved.updatedAt, { email_subject: null })).toBeNull();
+  await expect(
+    repository.edit(saved.id, changed.updatedAt, { email_subject: subject + "!" }),
+  ).rejects.toThrow();
+  expect((await repository.listAdmin(1, 1)).rows[0].email_subject).toBe(subject);
+  const live = (await repository.edit(saved.id, changed.updatedAt, { status: "published" }))!;
+  expect(live.email_subject).toBe(subject);
+  expect(sharingFields(live)).not.toHaveProperty("email_subject");
+  expect(await repository.findPublicById(saved.id)).not.toHaveProperty("email_subject");
+  expect((await repository.listPublic({ page: 1, limit: 1 })).posts[0]).not.toHaveProperty(
+    "email_subject",
+  );
+  await repository.edit(saved.id, live.updatedAt, { email_subject: null });
+  expect((await repository.findById(saved.id))?.email_subject).toBeNull();
+  expect(await binding.prepare("SELECT * FROM post_emails").first()).toBeNull();
+  const pages = createPostRepository(binding, "page");
+  await expect(
+    pages.create({ ...draft, id: "page", slug: "page", email_subject: "Page" }),
+  ).rejects.toThrow();
+});
 
 test.each(["post", "page"] as const)(
   "%s feature metadata survives partial saves and stays visible with a gated body",
@@ -191,6 +217,16 @@ test("round-trips a large UTF-8 post exactly and rejects an oversized replacemen
     }),
   ).rejects.toMatchObject({
     cause: { message: expect.stringContaining("post_size_with_metadata") },
+  });
+  await expect(
+    repository.edit(draft.id, saved.updatedAt, {
+      meta_description: "船".repeat(500),
+      og_description: "船".repeat(500),
+      twitter_description: "船".repeat(400),
+      email_subject: "船".repeat(300),
+    }),
+  ).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("post_size_with_subject") },
   });
   expect(await repository.findById(draft.id)).toEqual(saved);
   expect(await binding.prepare("SELECT * FROM tags").first()).toBeNull();

@@ -62,6 +62,7 @@ const posts = sqliteTable("posts", {
   featured: integer({ mode: "boolean" }).notNull().default(false),
   ...sharingColumns(),
   custom_excerpt: text(),
+  email_subject: text(),
   featureImage: text("feature_image"),
   featureImageAlt: text("feature_image_alt"),
   showTitleAndFeatureImage: integer("show_title_and_feature_image", { mode: "boolean" })
@@ -136,6 +137,7 @@ type PostOptions = Partial<
     | "status"
     | "featured"
     | "custom_excerpt"
+    | "email_subject"
     | "showTitleAndFeatureImage"
     | "featureImage"
     | "featureImageAlt"
@@ -281,6 +283,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           featured: input.featured,
           ...sharingFields(input),
           custom_excerpt: input.custom_excerpt,
+          email_subject: input.email_subject,
           featureImage: input.featureImage,
           featureImageAlt: input.featureImageAlt,
           showTitleAndFeatureImage: input.showTitleAndFeatureImage,
@@ -364,6 +367,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         db
           .select({
             ...publicFields,
+            email_subject: posts.email_subject,
             uuid: posts.uuid,
             status: posts.status,
             ...(type === "page" && formats.includes("lexical") ? { lexical: posts.lexical } : {}),
@@ -423,6 +427,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           featured: patch.featured,
           ...sharingFields(patch),
           custom_excerpt: patch.custom_excerpt,
+          email_subject: patch.email_subject,
           featureImage: patch.featureImage,
           featureImageAlt: patch.featureImageAlt,
           showTitleAndFeatureImage: patch.showTitleAndFeatureImage,

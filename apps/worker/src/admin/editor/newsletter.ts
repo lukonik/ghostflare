@@ -1,0 +1,188 @@
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { getAdmin } from "../api";
+import { useTiers } from "../tiers/api";
+import type { Post } from "./content";
+
+interface Newsletter {
+  id: string;
+  slug: string;
+  name: string;
+  status: "active" | "archived";
+  visibility?: string;
+  sender_email?: string | null;
+  sort_order?: number;
+}
+
+const storageKey = "ghost-editor-draft-newsletters";
+type DraftPick = { slug: string; updatedAt: number };
+
+function readPicks(): Map<string, DraftPick> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Record<
+      string,
+      DraftPick
+    >;
+    return new Map(
+      Object.entries(parsed).filter(
+        ([, pick]) => typeof pick?.slug === "string" && Number.isFinite(pick.updatedAt),
+      ),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+function storePick(id: string, slug: string | undefined) {
+  const picks = readPicks();
+  if (picks.get(id)?.slug === slug) return;
+  picks.delete(id);
+  if (slug) picks.set(id, { slug, updatedAt: Date.now() });
+  const recent = [...picks].sort((a, b) => b[1].updatedAt - a[1].updatedAt).slice(0, 100);
+  try {
+    if (recent.length) localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(recent)));
+    else localStorage.removeItem(storageKey);
+  } catch {
+    // Storage can be unavailable. The pick still applies in this editor.
+  }
+}
+
+export function useNewsletterOptions(post: Post | undefined, enabled: boolean) {
+  const draftId = post?.status === "draft" ? post.id : undefined;
+  const [pick, setPick] = useState(() => ({
+    draftId,
+    slug: draftId ? readPicks().get(draftId)?.slug : undefined,
+  }));
+  if (pick.draftId !== draftId) {
+    const unboundPick = !pick.draftId ? pick.slug : undefined;
+    setPick({
+      draftId,
+      slug: draftId ? (readPicks().get(draftId)?.slug ?? unboundPick) : undefined,
+    });
+  }
+  const directory = useQuery({
+    queryKey: ["admin", "editor-newsletters"],
+    queryFn: async () =>
+      (await getAdmin<{ newsletters: Newsletter[] }>("newsletters/?limit=all")).newsletters,
+    enabled,
+  });
+  const tierDirectory = useTiers({ enabled });
+  const newsletters = (directory.data ?? [])
+    .filter(({ status }) => status === "active")
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  const tiers = (tierDirectory.data ?? [])
+    .filter(({ type }) => type === "paid")
+    .sort((a, b) => Number(b.active) - Number(a.active));
+  const defaultSlug = newsletters[0]?.slug;
+  const selected = newsletters.find(({ slug }) => slug === pick.slug) ?? newsletters[0];
+  const selectedSlug = selected?.slug;
+  const directoryReady = enabled && directory.isSuccess && !directory.isFetching;
+
+  useEffect(() => {
+    if (draftId && directoryReady) {
+      storePick(draftId, selectedSlug === defaultSlug ? undefined : selectedSlug);
+    }
+  }, [draftId, directoryReady, selectedSlug, defaultSlug]);
+
+  function choose(slug: string) {
+    const next = slug === defaultSlug ? undefined : slug;
+    setPick({ draftId, slug: next });
+    if (draftId) storePick(draftId, next);
+  }
+
+  return {
+    newsletters,
+    selected,
+    tiers,
+    directory,
+    tierDirectory,
+    choose,
+    forget: (id: string) => storePick(id, undefined),
+  };
+}
+
+export type NewsletterOptions = ReturnType<typeof useNewsletterOptions>;
+
+export function useDefaultEmailAddress() {
+  return useQuery({
+    queryKey: ["admin", "editor-default-email-address"],
+    queryFn: async () => {
+      const { settings } = await getAdmin<{ settings: { key: string; value: unknown }[] }>(
+        "settings/",
+      );
+      const address = settings.find(({ key }) => key === "default_email_address")?.value;
+      return typeof address === "string" ? address : null;
+    },
+  });
+}
+
+export const freeSegment = "status:free";
+export const paidSegment = "status:-free";
+function quoteSlug(slug: string) {
+  return "'" + slug.replace(/['"]/g, "\\$&") + "'";
+}
+
+export function tierSegment(slug: string) {
+  return "tier:" + quoteSlug(slug);
+}
+
+export function useRecipientCount(
+  newsletter: Newsletter | undefined,
+  segment: string,
+  enabled: boolean,
+) {
+  const filter =
+    newsletter && segment
+      ? [
+          "newsletters.slug:" + quoteSlug(newsletter.slug),
+          "email_disabled:0",
+          ...(newsletter.visibility === "paid" ? [paidSegment] : []),
+          "(" + segment + ")",
+        ].join("+")
+      : undefined;
+  return useQuery({
+    queryKey: ["admin", "newsletter-recipient-count", filter],
+    queryFn: async () => {
+      const query = new URLSearchParams({ filter: filter!, order: "id", limit: "1", page: "1" });
+      const { meta } = await getAdmin<{ meta: { pagination: { total: number } } }>(
+        "members/?" + query,
+      );
+      return meta.pagination.total;
+    },
+    enabled: enabled && Boolean(filter),
+  });
+}
+
+export function useEmailPreview(
+  post: Post | undefined,
+  newsletter: Newsletter | undefined,
+  audience: "free" | "paid" | "tier",
+  tier: string | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: [
+      "admin",
+      "email-preview",
+      post?.id,
+      post?.updated_at,
+      newsletter?.slug,
+      audience,
+      tier,
+    ],
+    queryFn: async () => {
+      const query = new URLSearchParams({
+        newsletter: newsletter!.slug,
+        member_status: audience === "free" ? "free" : "paid",
+      });
+      if (audience === "tier" && tier) query.set("member_tier", tier);
+      const { email_previews } = await getAdmin<{
+        email_previews: { html: string; subject: string }[];
+      }>("email_previews/posts/" + encodeURIComponent(post!.id) + "/?" + query);
+      if (!email_previews[0]) throw new Error("The email preview could not be loaded.");
+      return email_previews[0];
+    },
+    enabled: enabled && Boolean(post && newsletter && (audience !== "tier" || tier)),
+    gcTime: 0,
+  });
+}

@@ -11,7 +11,7 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0017_paid_subscriptions.sql](migrations/0017_paid_subscriptions.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0018_newsletter_audience.sql](migrations/0018_newsletter_audience.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
 
 The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. Explicit readers can see published restricted titles. Pass `"anonymous"` for visitors or `{ uuid }` from a verified member session. The legacy `"member"` reader gives verified members free access only. Public queries omit Lexical and the preview UUID. The listing returns posts, access decisions and the filtered total from the same database snapshot.
 
@@ -51,6 +51,12 @@ Ghost’s `linked-subscription.ts` grants access for active, trialing, unpaid an
 
 [Local tests](test/subscriptions.test.ts) exercise rollback, concurrent retrieval, overlapping plans, repeated notifications, default product selection, daily through yearly billing, nullable tiered prices, reader access and large histories. This repository performs no checkout, provider writes, invoicing, mail or automation dispatch.
 
+## Newsletter audiences
+
+Apply [0018](migrations/0018_newsletter_audience.sql) in one D1 batch after 0017. Existing preferences and posts keep their values. The new suppression flag defaults to off. The optional post subject is limited to 300 characters and counts toward the existing row size limit. Setting it creates no email record.
+
+Pass `audience` to `browseMembers` with an active newsletter slug. Omit `segments` to include all eligible subscribers or pass an empty list to match nobody. Matching several terms still counts each member once. The paid checkbox includes complimentary access. Use `order: "id"` for stable pages. See the [member](test/members.test.ts), [subscription](test/subscriptions.test.ts) and [preview](../parity/README.md#compare-newsletter-audience-and-email-preview) checks.
+
 ## Feature images
 
 Apply migration 0012 in one D1 batch. It adds two nullable columns and rotates the public cache revision. Existing posts and pages keep their publication dates and edit versions. Pass `featureImage` (up to 2,000 characters) and `featureImageAlt` (up to 191) independently. Omit a field to preserve it or send `null` to clear it. The caller handles URL normalization. Both fields are public metadata, including on members-only previews. The display flag controls rendering separately.
@@ -70,7 +76,7 @@ Apply migration 0011 in **one D1 batch**. Rebuilding the status constraint requi
 
 - **Port** `Post.onSaving` and `Post.permissible` in `ghost/core/server/models/post.js`. Only a scheduled status makes a date a deadline. Pass a canonical UTC ISO timestamp. A date-only write changes an existing schedule. Changing status to draft cancels it. Omitting the date retains the previous value and an explicit null clears it. The previous publisher survives scheduling and cancellation.
 - **Replace** the post scheduler's in-memory callbacks and lock with `publishDue(env.DB, controller.scheduledTime)`. The Worker awaits this operation on every tick. A single indexed update matches scheduled rows due at or before the supplied epoch milliseconds. The write keeps the chosen date, selects the current Owner as Ghost's internal publisher and advances the version. The public revision changes in the same transaction. The result counts published items, excluding cache trigger writes. Concurrent ticks and retries skip rows that already changed status.
-- **Check** cancellation, rescheduling, a missed tick, a missing Owner, a failed cache trigger and a large document in the [D1 suite](test/scheduling.test.ts). The write fails atomically if the publication has no Owner. Restore the Owner before retrying. [HTTP comparisons](../parity/README.md#compare-scheduled-publication) exercise the built handler. These are web-only schedules. Newsletter delivery remains under #34 and #35.
+- **Check** cancellation, rescheduling, a missed tick, a missing Owner, a failed cache trigger and a large document in the [D1 suite](test/scheduling.test.ts). The write fails atomically if the publication has no Owner. Restore the Owner before retrying. [HTTP comparisons](../parity/README.md#compare-scheduled-publication) exercise the built handler. These are web-only schedules. See #34 for preview and #35 for delivery.
 
 ## Authors and profiles
 

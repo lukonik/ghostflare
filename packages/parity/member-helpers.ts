@@ -151,6 +151,7 @@ interface MailOptions {
   useStructuredData?: boolean;
   complimentaryTiers?: boolean;
   stripeSecret?: string;
+  bulkMail?: boolean;
 }
 
 export interface MailPublication {
@@ -235,6 +236,7 @@ export async function withMailPublication(
         options.useStructuredData,
         options.complimentaryTiers,
         options.stripeSecret,
+        options.bulkMail,
       );
       if (options.controlClock) tick = ghost.tick;
       target = ghost;

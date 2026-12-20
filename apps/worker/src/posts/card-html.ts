@@ -62,14 +62,28 @@ function validate(node: DefaultTreeAdapterTypes.Element, origin: string) {
   }
 }
 
-export function cardHtml(value: string, origin: string, field: "callout" | "caption") {
+export function cardHtml(
+  value: string,
+  origin: string,
+  field: "callout" | "caption" | "email",
+  replace?: (value: string) => string,
+) {
   const fragment = parseFragment(value);
   function clean(nodes: DefaultTreeAdapterTypes.ChildNode[]): DefaultTreeAdapterTypes.ChildNode[] {
     return nodes.flatMap((node): DefaultTreeAdapterTypes.ChildNode[] => {
-      if (node.nodeName === "#text") return [node];
+      if ("value" in node) {
+        if (replace) node.value = replace(node.value);
+        return [node];
+      }
       if (!("tagName" in node)) throw new Error("Unsupported card content");
+      const href = node.attrs.find((attr) => attr.name === "href");
+      if (replace && href) href.value = replace(href.value);
       validate(node, origin);
+      // Koenig wraps email personalization helpers in inline code while editing.
+      const helper =
+        field === "email" && node.tagName === "code" && /\{[^}]*\}/.test(serialize(node));
       node.childNodes = clean(node.childNodes);
+      if (helper) return node.childNodes;
       // Callout's cleanDOM unwraps the nested editor's paragraph and span.
       if (field === "callout" && !inline.has(node.tagName)) return node.childNodes;
       return [node];
