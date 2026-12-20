@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 9 of 26 issues verified · [#27–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-20 · **in progress** · 10 of 26 issues verified · [#28–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -348,13 +348,45 @@ Use the [workspace checks](../../docs/workspace.md), [manifest checks](../manife
 
 The active client lacked a project role selector. The local CLI prompt exposed an agent-type parameter without the project descriptions. All 14 checked-in definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the role instructions, model and effort for complex_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. Repeated slash-menu failures were escalated to complex_migrator. Both browser checks now select a whole paragraph and wait for the menu. The orchestrator integrated rendering, access checks, API and recovery comparisons, editor fixes, verification and publishing.
 
+## Batch 10 · Paginated Source archives
+
+2026-12-20 · **Verified [#27](https://github.com/lukonik/ghostflare/issues/27#issuecomment-7885427125) on [main at ea88420](https://github.com/lukonik/ghostflare/commit/ea884208fbbf430bc1d8fa38eda08b7cbdf2ab8a).** The clean base was `970f650`. GitHub marked #1–26 completed, and each evidence comment linked to work on main. Both native prerequisites, #21 and #22, were complete. This batch covered #27 alone. The next issue also changes the Liquid rendering path.
+
+### Results
+
+| Check | Expected and observed on Ghost 6.85.0 and the Worker |
+| --- | --- |
+| [Feed order and entry links](../../packages/parity/test/archives.test.ts) | Follow the article's primary tag and byline. Each archive listed its 24 shared posts and one distinct post in descending publication order. The draft and unrelated article stayed out. Direct reads returned 12, 12 and one card with matching dates, title links, canonicals and adjacent links. Page two linked back to the archive root. |
+| Scrolling | The hidden **See all** pointed to the site index. Reaching the footer fetched the scoped next URL and appended cards without changing the address. Tab moved from card 12 to 13. The final card opened its article. Replacing observed report 13 with report 14 in a copy of the browser result failed the intended ordering assertion on both targets. Restored runs passed. |
+| [Empty states and routes](../../packages/parity/test/archive-pages.test.ts) | Unused tags, draft-only authors and page four returned 404 with a front-page link. A published standalone page alone produced a 200 empty feed for its tag and author, zero counted posts and 404 on page two. Slash and case redirects and the page-one alias kept the query. Padded page two preserved its canonical path and used the numeric title. Zero, negative, nonnumeric and oversized page numbers returned 404. |
+| Edits and access | At 12 posts there was no next page. The thirteenth post tied the oldest publication date. Editing the earlier post left it on page two. After restricting that post, only a signed-in free member saw its excerpt on direct reads and scroll. Both read orders passed. The second Worker saw anonymous cache hits and member requests bypassed the cache. Withdrawal during browsing returned 404 on the next fetch, preserved the original 12 cards and removed the next link. |
+| [Layouts](../../packages/parity/README.md#compare-source-archives) | Independent review compared 16 pairs at 1280 × 800 and 390 × 844. The first page, boundary, last page and out-of-range views matched after moving the divider into the 42-pixel gap. The browser comparison measures the gap. Screenshots remain in ignored `packages/parity/test-results/archives/`. |
+
+### Review and limits
+
+The [manifest](../manifest.json) records the route, metadata, error view, tag eligibility, public ordering and Source ports. Independent code review caught a difference masked by sorting each fixture's random IDs. New posts and pages use Ghost's pinned `bson-objectid` generator. The shared check now requires the second-created tied post on page one. The [D1 regression](../../packages/database/test/posts.test.ts) covers a secondary tag, a coauthor, edits and republication in the same second. Existing IDs and preview UUIDs are unchanged. No schema migration is needed.
+
+A Worker-only check activated a sandboxed template between requests. Its imitation card stayed out of the open Source document. An initial Worker run timed out with a check that read the discarded response body. A separate GET now verifies the template and the browser checks the unchanged feed. A local upgrade check accepted all six previously reviewed template sets through `970f650` and rejected each altered index. The reviewer cleared the changes.
+
+[G05](../gaps.md#g05) and [G12](../gaps.md#g12) retain custom routing and YAML storage, alternate Source settings, uploaded error templates, existing random IDs and cross-isolate ordering. The upstream fixture theme was not activated. The external gitlink trees remain unaudited. The tests used the packaged Source 1.7.7 default routes. No exception was approved.
+
+### Reproduction
+
+Use the [workspace](../../docs/workspace.md), [manifest](../manifest/README.md#check-the-baseline) and [archive comparisons](../../packages/parity/README.md#compare-source-archives). The clean checkout matched Ghost `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The persistent Admin, Source and Content API smoke passed. Writes used disposable SQLite Ghost, loopback mail and local workerd with D1 and R2 under Node 26.15.0, pnpm 11.25.0 and Chrome.
+
+- Ghost passed 34 existing checks in 516.65 s with one Worker-only cancellation check skipped. The two shared archive checks passed in 33.61 s.
+- On the final build, `PARITY_WORKER=1 pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 36/36 in 160.71 s. Only the Ghost-specific storage test was excluded. The two archive checks also passed separately in 10.73 s.
+- Frozen install, typecheck, lint, formatting, 43 D1 tests, production build, Worker smoke, two image HTML tests, manifest regeneration and verification, 17 inventory and graph tests and Git diff checks passed. Vite still warns about chunk size. The manifest retains 10,202 paths in 69 groups, seven pending decisions, zero cycles, zero missing providers and no fully complete groups.
+
+The active client lacked a project role selector and the CLI prompt did not list the project descriptions. The 14 checked-in roles matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, model and effort for analyzer, database_migrator, test_writer, reviewer and visual_reviewer. The orchestrator handled routing, rendering, Admin IDs, additional comparisons, integration and GitHub. The CLI was signed out. Public REST and the verified owner connector supplied the native dependencies. The connector advanced main against its expected parent. All 22 blobs and the fetched tree matched the index. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#27, browse paginated Source archives](https://github.com/lukonik/ghostflare/issues/27)** is the earliest eligible issue. After #26 closed, #27, #28, #30, #31, #37, #39, #40 and #43 had no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live issues first. **[#28, use Liquid data queries and reusable layouts](https://github.com/lukonik/ghostflare/issues/28)** is the earliest eligible issue. After #27 closed, #28, #30, #31, #37, #39, #40 and #43 had no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #29 | #27, #28 |
+| #29 | #28 |
 | #32, #34, #36 | #31 |
 | #33 | #32 |
 | #35 | #34 |
