@@ -7,6 +7,16 @@
   --canvas-gap: clamp(24px, 17.032px + 1.9355vw, 48px);
   font:
     16px/1.6 Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    Oxygen,
+    Ubuntu,
+    Cantarell,
+    "Fira Sans",
+    "Droid Sans",
+    "Helvetica Neue",
     sans-serif;
   color: #15171a;
 }
@@ -528,6 +538,146 @@ img {
   text-decoration: underline;
   color: var(--accent);
 }
+
+/* Ghost v6.85.0 card assets with the Source 1.7.7 article styles. */
+.gh-content > * + :is(.kg-callout-card, .kg-button-card, .kg-code-card, pre),
+.gh-content > :is(.kg-callout-card, .kg-button-card, .kg-code-card, pre) + * {
+  margin-top: 28px;
+}
+.gh-content > :not(.kg-card, table, [id]) + :is(.kg-callout-card, .kg-button-card, .kg-code-card),
+.gh-content > :is(.kg-callout-card, .kg-button-card, .kg-code-card) + :not(.kg-card, table, [id]),
+.gh-content > .kg-card + pre,
+.gh-content > pre + .kg-card {
+  margin-top: 48px;
+}
+.gh-content > .kg-callout-card + .kg-callout-card {
+  margin-top: 1em;
+}
+
+.gh-content .kg-callout-card {
+  display: flex;
+  padding: 1.2em 1.6em;
+  border-radius: 0.25em;
+}
+.gh-content .kg-callout-card-grey {
+  background: rgb(124 139 154 / 13%);
+}
+.gh-content .kg-callout-card-white {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgb(124 139 154 / 20%);
+}
+.gh-content .kg-callout-card-blue {
+  background: rgb(33 172 232 / 12%);
+}
+.gh-content .kg-callout-card-green {
+  background: rgb(52 183 67 / 12%);
+}
+.gh-content .kg-callout-card-yellow {
+  background: rgb(240 165 15 / 13%);
+}
+.gh-content .kg-callout-card-red {
+  background: rgb(209 46 46 / 11%);
+}
+.gh-content .kg-callout-card-pink {
+  background: rgb(225 71 174 / 11%);
+}
+.gh-content .kg-callout-card-purple {
+  background: rgb(135 85 236 / 12%);
+}
+.gh-content .kg-callout-card-accent {
+  background: var(--accent);
+  color: #fff;
+}
+.gh-content .kg-callout-card-accent a {
+  color: #fff;
+}
+.gh-content .kg-callout-emoji {
+  padding-right: 0.8em;
+  line-height: 1.25em;
+  font-size: 1.15em;
+}
+.gh-content .kg-callout-text {
+  font-size: 0.95em;
+  line-height: 1.5em;
+}
+.gh-content .kg-callout-text :is(sub, sup) {
+  line-height: 1;
+}
+
+.gh-content .kg-button-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.gh-content .kg-button-card.kg-align-left {
+  justify-content: flex-start;
+}
+.gh-content .kg-button-card a.kg-btn {
+  display: flex;
+  align-items: center;
+  padding: 0.6em 1.2em;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans",
+    "Droid Sans", "Helvetica Neue", sans-serif;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.2em;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 5px;
+  transition: opacity 0.2s ease-in-out;
+}
+.gh-content .kg-button-card a.kg-btn-accent {
+  background-color: var(--accent);
+  color: #fff;
+}
+.gh-content .kg-button-card a.kg-btn:hover {
+  opacity: 0.85;
+}
+
+.gh-content :is(pre, .kg-callout-text :not(pre) > code, .kg-code-card figcaption :not(pre) > code) {
+  background: rgb(0 0 0 / 5%);
+  font-family:
+    "JetBrains Mono", Menlo, Consolas, Monaco, "Liberation Mono", "Lucida Console", monospace;
+}
+.gh-content :is(.kg-callout-text, .kg-code-card figcaption) code {
+  vertical-align: baseline;
+  padding: 0.15em 0.4em;
+  font-weight: 400;
+  font-size: 0.95em;
+  line-height: 1em;
+  border-radius: 0.25em;
+}
+.gh-content pre {
+  margin: 0;
+  overflow: auto;
+  padding: 16px;
+  font-size: 15px;
+  line-height: 1.5em;
+  border-radius: 6px;
+}
+.gh-content .kg-code-card > figcaption {
+  margin-top: 12px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.gh-content hr {
+  width: 100%;
+  height: 1px;
+  margin: 0;
+  background-color: rgb(0 0 0 / 8%);
+  border: 0;
+}
+.gh-content > hr {
+  position: relative;
+}
+.gh-content > hr,
+.gh-content > hr + * {
+  margin-top: 48px !important;
+}
+
 .gh-post-upgrade-cta {
   background: var(--accent);
   color: white;

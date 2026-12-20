@@ -187,6 +187,30 @@ pnpm --filter @ghostflare/database test
 
 The [reference clock](ghost-clock.cjs) runs only inside the disposable container. It controls Node's Date and replays Ghost's queued signed callbacks on loopback, returning only result counts through a local socket. The first deadline is twenty minutes ahead so the default scheduler retains those jobs. The harness deliberately delivers stale jobs seven minutes early, outside the callback tolerance, then advances the clock to one minute before publication without firing another Ghost callback. The [Worker target](worker-target.ts) enables Miniflare's local scheduled-event handler only for this fixture. Each tick carries a controlled timestamp. No clock or trigger route is added to application HTTP handlers. The Playwright clock advances separately. No host clock, actual clipboard or persistent publication is changed.
 
+## Compare rich editor cards
+
+Use Chrome and the disposable publications above. Leave ports 2397–2399 free and both target variables unset. Run the Ghost cases before building the Worker.
+
+```powershell
+pnpm parity rich-card
+pnpm parity rich-cards --mode changed
+pnpm parity rich-cards
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity rich-cards --mode changed
+  pnpm parity rich-card
+} finally { Remove-Item Env:PARITY_WORKER }
+```
+
+Only the two changed runs should fail. Both substitute the old caption in a copy of the Content API HTML. Expect the assertion about the edited code caption to show `Terminal example` in place of `Terminal example for the harbor`.
+
+- The [browser workflow](test/rich-cards.test.ts) creates a paragraph in Admin and appends four version 1 nodes through the authenticated API. Reload, edit the code, language and caption, underline the caption, select the divider, change the button and revise the callout. Wait for Koenig’s formatting toolbar before applying the shortcut. Compare all saved children, reopen, publish and compare the exact HTML and reader DOM. The unchanged Ghost client checks the article and listing.
+- Compare the four pairs in ignored `packages/parity/test-results/rich-cards/`. Match the reopened editor and button settings at 1280 × 800, then anonymous Source at 1280 × 800 and 390 × 844. Check the caption, divider, alignment, emoji, emphasis and wrapping. The browser blocks off-site requests.
+- The [API workflow](test/rich-card-api.test.ts) checks empty cards, fallback values, link destinations, access changes after warm reads and rejected writes. Admin retains the original links. The site and Content API add the publication hostname to eligible external links. The comparison checks both the saved and reader representations with each publication’s origin.
+
+See [G03](../../migration/gaps.md#g03) for differences and the [manifest](../../migration/manifest.json) for unverified families. The baseline cases come from `koenig/kg-default-nodes/test/renderers/`, `koenig/kg-lexical-html-renderer/test/cards.test.ts` and `ghost/test/unit/server/services/member-attribution/outbound-link-tagger.test.ts`.
+
 ## Compare drafts, members and theme activation
 
 Run the same command on Ghost first, then with `PARITY_WORKER=1` after a fresh build. Leave ports 2372–2375 free. No supplied target is used for these checks.

@@ -1,4 +1,5 @@
 import font from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import italic from "@fontsource-variable/inter/files/inter-latin-wght-italic.woff2?url";
 import { Liquid } from "liquidjs";
 import type { Author, Tag } from "@ghostflare/database";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
@@ -7,8 +8,11 @@ import listing from "./index.liquid?raw";
 import article from "./post.liquid?raw";
 import standalone from "./page.liquid?raw";
 import signup from "./signup.liquid?raw";
-import css from "./screen.css?raw";
+import screen from "./screen.css?raw";
 import script from "./source.js?raw";
+
+const css = `@font-face{font-family:Inter;src:url("${italic}") format("woff2");font-style:italic;font-weight:100 900;font-display:optional}
+${screen}`;
 
 export interface SourcePost {
   title: string;

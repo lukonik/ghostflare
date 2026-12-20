@@ -16,6 +16,7 @@ import { failure, respond } from "../auth/http";
 import { missingRecord, pagination } from "./admin";
 import { postTagFilter, postTags, readTags, segment } from "./tags";
 import { renderFeed } from "./rss";
+import { readerHtml } from "./outbound-links";
 
 // Ghost's previews controller treats the UUID as a shareable capability.
 // Never resolve this route by slug or include the UUID in public responses.
@@ -98,7 +99,7 @@ function contentFields(post: PublicPost, url: URL, reader: Reader) {
     id: post.id,
     title: post.title,
     slug: post.slug,
-    ...(formats.includes("html") ? { html: post.html } : {}),
+    ...(formats.includes("html") ? { html: readerHtml(post.html, url.origin) } : {}),
     ...(formats.includes("plaintext") || fields?.includes("plaintext") ? { plaintext: text } : {}),
     excerpt: text.split(" ", 50).join(" "),
     visibility: post.visibility,
@@ -292,6 +293,7 @@ async function renderPage(
   if (!detail && !archive && page === 1 && pathname !== "/")
     return Response.redirect(origin + "/", 301);
   const view = detail ? detail.type : "index";
+  if (detail) detail.html = readerHtml(detail.html, origin);
   const site = await publicationSettings(env.DB);
   if (active?.templates)
     return renderTheme(request, active.templates, view, {

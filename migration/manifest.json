@@ -335,6 +335,66 @@
         "id": "ghost",
         "path": "ghost/core/server/services/editor-presence/index.ts",
         "operation": "Private staff presence and advisory editing leases"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/gallery/GalleryNode.ts",
+        "operation": "Follow up after #24 · gallery"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/bookmark/BookmarkNode.ts",
+        "operation": "Follow up after #24 · bookmark"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/toggle/ToggleNode.ts",
+        "operation": "Follow up after #24 · toggle"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/header/HeaderNode.ts",
+        "operation": "Follow up after #24 · header"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/html/HtmlNode.ts",
+        "operation": "Follow up after #24 · html"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/markdown/MarkdownNode.ts",
+        "operation": "Follow up after #24 · markdown"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/paywall/PaywallNode.ts",
+        "operation": "Follow up after #24 · paywall"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/product/ProductNode.ts",
+        "operation": "Follow up after #24 · product"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/signup/SignupNode.ts",
+        "operation": "Follow up after #24 · signup"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/nodes/call-to-action/CallToActionNode.ts",
+        "operation": "Follow up after #24 · call-to-action"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "operation": "Follow up after #24 · per-card audiences"
+      },
+      {
+        "id": "koenig/kg-default-nodes",
+        "path": "koenig/kg-default-nodes/src/kg-default-nodes.ts",
+        "operation": "Follow up after #24 · non-card nodes"
       }
     ],
     "noTestPaths": [
@@ -775,6 +835,14 @@
             "target": "apps/worker/src/admin/editor/posts.tsx and publish.tsx use the saved preview URL for the card and Copy link. Social actions remain under #30.",
             "gaps": ["G07"],
             "issues": [23]
+          },
+          {
+            "path": "clients/admin/src/editor/koenig-post-editor.tsx",
+            "operation": "Mount Koenig for rich card edits",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/body.tsx with scoped sizing in apps/worker/vite.config.ts and admin/admin.css. Compare saved values and card dimensions.",
+            "gaps": ["G03"],
+            "issues": [24]
           }
         ],
         "status": "in-progress",
@@ -789,7 +857,8 @@
           "#20 · migration/sessions/phase-7.md · packages/parity/test/pages.test.ts edited image alt text after reopening, previewed, published, withdrew and reopened the same page. pages-source.test.ts changed the title switch in Chrome. Both targets caught a simulated RSS leak.",
           "#21 · migration/sessions/phase-7.md · packages/parity/test/tags.test.ts and tags-management.test.ts checked creation, draft reopening, publication, keyboard removal, filtered posts, rename and deletion in both Admin interfaces. Both caught a simulated internal archive link.",
           "#22 · migration/sessions/phase-7.md · packages/parity/test/authors.test.ts and authors-profile.test.ts compared a role-limited picker, ordered saves, removal, portraits, social links and profile navigation on both targets.",
-          "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-admin.test.ts and scheduling-api.test.ts checked scheduling, updates, the preview link, cancellation, a second date and the deadline with a pending title on Ghost and the Worker."
+          "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-admin.test.ts and scheduling-api.test.ts checked scheduling, updates, the preview link, cancellation, a second date and the deadline with a pending title on Ghost and the Worker.",
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts compares the reopened draft, card edits, save, publication and ordered Lexical children."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -802,7 +871,8 @@
           "#20 · Seven paired screenshots and independent code review. Corrected mobile navigation, byline and time, editor action placement, word count and confirmation position. List filters, feature-image controls and sharing still differ under #30. The Pages list skips full Lexical bodies.",
           "#21 · Independent code review and 11 paired screenshots. Corrected saved panel state, stale counts, list tabs, filter label and deletion warning. Ghost needed a reload after an external assignment. The Worker refreshes on entry. Broader Admin controls remain under #30.",
           "#22 · Independent code review and seven paired views. Fixed lost profile edits on refresh, tab indication and cover label. Portrait placement, surrounding controls and validation hints remain under #30.",
-          "#23 · Independent review of code and six desktop pairs led to a full-page picker, centered confirmation, corrected Copy link and a deadline check. Both targets caught a stale time on reopen. Calendar, sharing and editor shell differences remain under #30."
+          "#23 · Independent review of code and six desktop pairs led to a full-page picker, centered confirmation, corrected Copy link and a deadline check. Both targets caught a stale time on reopen. Calendar, sharing and editor shell differences remain under #30.",
+          "#24 · Paired editor review exposed oversized card text and controls. Scope the root scale conversion to Koenig. Wider Admin shell comparisons remain under #30."
         ]
       }
     },
@@ -1426,7 +1496,7 @@
             "classification": "port",
             "target": "Default Liquid Source in R2. Compare bundled Source 1.7.7 for anonymous readers and members at desktop and mobile sizes.",
             "gaps": ["G05", "G13", "X01"],
-            "issues": [13, 14, 19, 20, 27, 28, 29]
+            "issues": [13, 14, 19, 20, 24, 27, 28, 29]
           },
           {
             "path": "ghost/content/themes/casper",
@@ -1830,6 +1900,38 @@
             "target": "apps/worker/src/worker.ts awaits the D1 transition. It selects the Owner and rotates the public revision atomically. No public trigger route is needed.",
             "gaps": ["G06", "G07"],
             "issues": [23]
+          },
+          {
+            "path": "ghost/core/server/lib/lexical.js",
+            "operation": "Validate and render web code blocks, buttons, dividers and callouts",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts applies the lexical.ts rendering view before writing. card-html.ts parses nested fragments without a browser DOM.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "ghost/core/server/services/member-attribution/outbound-link-tagger.js",
+            "operation": "Apply default outbound link attribution to public card destinations",
+            "classification": "port",
+            "target": "apps/worker/src/posts/outbound-links.ts and public.ts process access-checked HTML for the theme and Content API. Preserve Admin destinations and existing source attribution.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/css/button.css",
+            "operation": "Lay out left and centered buttons in Source",
+            "classification": "adapt",
+            "target": "apps/worker/src/source/screen.css scopes Koenig button styles and Source overrides to article content.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/css/callout.css",
+            "operation": "Apply the Source callout palette and layout",
+            "classification": "adapt",
+            "target": "apps/worker/src/source/screen.css and index.ts supply the card, emoji, text and italic styles.",
+            "gaps": ["G03"],
+            "issues": [24]
           }
         ],
         "status": "in-progress",
@@ -1846,7 +1948,8 @@
           "#20 · migration/sessions/phase-7.md · packages/parity/test/pages*.test.ts and editorial-permissions.test.ts checked separate APIs, slug collisions, stale saves, assigned drafts, title visibility, Liquid template choice, warm access changes, withdrawal and a control post in RSS. packages/database/test/pages.test.ts covers upgrades, filtering, rollback and type isolation.",
           "#21 · migration/sessions/phase-7.md · packages/parity/test/tags-api.test.ts, restricted.test.ts and editorial-permissions.test.ts compared roles, ordered writes, keyed queries, RSS, access and warm reads across mutations. Both targets caught an incorrect primary tag. packages/database/test/tags.test.ts checked large documents, concurrency and rollback.",
           "#22 · migration/sessions/phase-7.md · packages/parity/test/authors-api.test.ts, authors.test.ts and restricted.test.ts compared permissions, bylines, public profiles, archive membership, feed creators, unchanged client reads and warm caches. Both targets caught a swapped author and wrong primary writer. packages/database/test/authors.test.ts and author-migration.test.ts covered concurrency, large documents and rollback.",
-          "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-api.test.ts and editorial-permissions.test.ts compared privacy, errors, permissions, both public surfaces and overlapping, canceled, rescheduled, deleted and late jobs. Both targets caught a shifted public date. packages/database/test/scheduling.test.ts checked upgrade, rollback and replay."
+          "#23 · migration/sessions/phase-7.md · packages/parity/test/scheduling-api.test.ts and editorial-permissions.test.ts compared privacy, errors, permissions, both public surfaces and overlapping, canceled, rescheduled, deleted and late jobs. Both targets caught a shifted public date. packages/database/test/scheduling.test.ts checked upgrade, rollback and replay.",
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts compare Admin, Source and keyed API HTML, outbound links, visibility changes and warm anonymous reads."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -1861,7 +1964,8 @@
           "#20 · Independent review found silent HTML loss, incomplete slug filtering and missing cross-Worker evidence. Checked conversion and rejection, filtered totals and a second reader after restriction and withdrawal. Two previous reviewed Source uploads rendered in memory. G03, G05 and G06 remain open.",
           "#21 · Independent review covered roles, ordering and caches. Fixed null slugs, missing deletes, slug lists and RSS links. Three prior Source uploads served the archive without an R2 rewrite. Modified templates returned 503. G05 and G06 remain open.",
           "#22 · Independent code and visual reviews. Fixed URL handling, profile invalidation, counts, legacy slugs, archive metadata, mobile sharing and publication dates. Four earlier Source sets served archives without R2 writes. G02, G05 and G06 remain open.",
-          "#23 · Independent review corrected publisher attribution and confirmed version and cache guards. The withdrawal regression also caught a changed title-only save. Web-only publication passed locally. G07 tracks timing and hosted limits."
+          "#23 · Independent review corrected publisher attribution and confirmed version and cache guards. The withdrawal regression also caught a changed title-only save. Web-only publication passed locally. G07 tracks timing and hosted limits.",
+          "#24 · Independent review identified a query parameter parsed as an HTML entity. The Worker preserves copy-id. G03 tracks the baseline result, unknown node handling and incomplete formatting coverage."
         ]
       }
     },
@@ -2074,9 +2178,13 @@
         "target": "Card HTML cleanup with a supplied document factory. Check disallowed tags and whitespace normalization.",
         "gaps": ["G03"],
         "issues": [24],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts exercises Koenig’s nested caption and callout editors in Chrome."
+        ],
+        "review": [
+          "#24 · Browser cleanup and Worker validation are separate. Independent review led to checking underline and combined formatting tokens. Other markup is unverified."
+        ]
       }
     },
     {
@@ -2146,12 +2254,202 @@
       },
       "work": {
         "classification": "adapt",
-        "target": "Lexical nodes with Worker DOM dependencies for export. Compare serialized properties, editable cards and web and email markup.",
+        "target": "Reuse Koenig nodes in Admin. Port the supported web renderers to typed Worker functions. Unverified families and email output remain open in G03 and G08.",
         "gaps": ["G03", "G08"],
         "issues": [11, 24, 25, 26, 34],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata."
+        ],
+        "review": [
+          "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25."
+        ],
+        "operations": [
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/codeblock/codeblock-renderer.ts",
+            "operation": "renderCodeBlockNode for web",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and card-html.ts. Escape the code as text, retain language and formatted caption and omit empty samples.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/horizontalrule/horizontalrule-renderer.ts",
+            "operation": "renderHorizontalRuleNode for web",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and card-html.ts. Preserve the editor divider and its position as an hr.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+            "operation": "renderButtonNode for web",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and card-html.ts. Preserve alignment, destination and text, including empty URL and default label handling.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/callout/callout-renderer.ts",
+            "operation": "renderCalloutNode for web",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and card-html.ts. Retain inline formatting, emoji and color with the legacy background fallback.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/audio/AudioNode.ts",
+            "operation": "Follow up after #24 · audio",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Check R2 audio, artwork, playback and download.",
+            "gaps": ["G03"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/file/FileNode.ts",
+            "operation": "Follow up after #24 · file",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Reopen an upload, compare filename and size and retrieve the original.",
+            "gaps": ["G03"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/video/VideoNode.ts",
+            "operation": "Follow up after #24 · video",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Check upload failures, thumbnails, dimensions and playback.",
+            "gaps": ["G03"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/embed/EmbedNode.ts",
+            "operation": "Follow up after #24 · embed",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Check provider lookup, fallback, caption and framed playback on an isolated provider.",
+            "gaps": ["G03"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/transistor/TransistorNode.ts",
+            "operation": "Follow up after #24 · transistor",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Exercise podcast episode lookup, player rendering and provider failure.",
+            "gaps": ["G03"],
+            "issues": [26]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/gallery/GalleryNode.ts",
+            "operation": "Follow up after #24 · gallery",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Check image order, rows, captions, links and responsive layout.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/bookmark/BookmarkNode.ts",
+            "operation": "Follow up after #24 · bookmark",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Compare metadata, thumbnail, icon, caption and lookup failure.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/toggle/ToggleNode.ts",
+            "operation": "Follow up after #24 · toggle",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Reopen heading and body and exercise expansion with keyboard and pointer.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/header/HeaderNode.ts",
+            "operation": "Follow up after #24 · header",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Compare both header versions, layout, background and button.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/html/HtmlNode.ts",
+            "operation": "Follow up after #24 · html",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Verify raw HTML preservation, safe preview and allowed author roles.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/markdown/MarkdownNode.ts",
+            "operation": "Follow up after #24 · markdown",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Compare source edits, heading IDs, footnotes and rendered links.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/paywall/PaywallNode.ts",
+            "operation": "Follow up after #24 · paywall",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Check preview boundaries and gated body across identities and caches.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/product/ProductNode.ts",
+            "operation": "Follow up after #24 · product",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Compare image, description, rating and destination.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/signup/SignupNode.ts",
+            "operation": "Follow up after #24 · signup",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Compare form options and signup against isolated membership and mail fixtures.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/call-to-action/CallToActionNode.ts",
+            "operation": "Follow up after #24 · call-to-action",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Verify text, styling, destinations and visibility on web and email.",
+            "gaps": ["G03"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/email/EmailNode.ts",
+            "operation": "Follow up after #24 · email",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Check newsletter rendering and omission from the web post.",
+            "gaps": ["G03", "G08"],
+            "issues": [34]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/email-cta/EmailCtaNode.ts",
+            "operation": "Follow up after #24 · email-cta",
+            "classification": "adapt",
+            "target": "Pending in the Admin editor and Worker renderer. Check newsletter button, audience and omission from the web post.",
+            "gaps": ["G03", "G08"],
+            "issues": [34]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Follow up after #24 · per-card audiences",
+            "classification": "port",
+            "target": "Gate web and email fragments by individual reader and segment before caching. Until then reject restricted web cards before writing.",
+            "gaps": ["G03", "G08"],
+            "issues": []
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/kg-default-nodes.ts",
+            "operation": "Follow up after #24 · non-card nodes",
+            "classification": "adapt",
+            "target": "Verify aside, at-link, at-link-search, zwnj, TK, headings, quotes, links and lists separately from the card inventory.",
+            "gaps": ["G03"],
+            "issues": []
+          }
+        ]
       }
     },
     {
@@ -2243,12 +2541,24 @@
         "evidence": [
           "#11 Paragraph and extended-text rendering only → apps/worker/src/posts/lexical.ts. Shared preview compared in packages/parity/test/draft.test.ts. G03 retains other nodes and transforms.",
           "Phase 5 #12 • packages/parity/test/image.test.ts compares rendered paragraph and original image in preview, public HTML and Content API.",
-          "Phase 6 #17 · migration/sessions/phase-6.md · Paired HTML, client reads, decoded 288 × 112 PNG and denied article and preview checks passed in packages/parity/test/image.test.ts."
+          "Phase 6 #17 · migration/sessions/phase-6.md · Paired HTML, client reads, decoded 288 × 112 PNG and denied article and preview checks passed in packages/parity/test/image.test.ts.",
+          "#24 · packages/parity/test/rich-card-api.test.ts and migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts check the complete ordered HTML on both publications, including nested formatting and omitted empty cards."
         ],
         "review": [
           "Independent review checked the pilot scope. Unhandled nodes are refused before persistence.",
           "Independent pilot review of rendering and persisted URLs. Full card coverage remains open in G03.",
-          "#17 · Independent review found the single-pixel fixture hid alignment problems. Desktop and mobile bounds now match Source for the regular card. Other cards remain G03."
+          "#17 · Independent review found the single-pixel fixture hid alignment problems. Desktop and mobile bounds now match Source for the regular card. Other cards remain G03.",
+          "#24 · The web subset uses parse5 and explicit renderers. No general DOM adapter, email rendering or per-card audience support is claimed."
+        ],
+        "operations": [
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/convert-to-html-string.ts",
+            "operation": "Assemble web output for four non-image cards",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts preserves order and validates a separate rendering view. Retain the original Lexical document for Admin.",
+            "gaps": ["G03"],
+            "issues": [24]
+          }
         ]
       }
     },
@@ -2384,13 +2694,49 @@
           "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen.",
           "Phase 5 #12 • packages/parity/test/image.test.ts compares image card state before and after typing in the reopened draft.",
           "Phase 6 #17 · migration/sessions/phase-6.md · Reopened and edited the same card after withdrawal. Title-only save of an imported plain text node normalized it to extended-text on both targets with other fields preserved.",
-          "#20 · packages/parity/test/pages.test.ts reopened the same Koenig image node, changed only its alt text and verified ten words, exact HTML and unchanged Lexical through publication and withdrawal."
+          "#20 · packages/parity/test/pages.test.ts reopened the same Koenig image node, changed only its alt text and verified ten words, exact HTML and unchanged Lexical through publication and withdrawal.",
+          "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts uses installed Koenig for editing, a keyboard save, reopen and publication on both targets."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
           "Independent review prompted delayed upload guard and a regression check. See migration/sessions/phase-5.md.",
           "#17 · Reviewer requested post-withdrawal document checks. See packages/parity/test/withdrawal.test.ts and image.test.ts. Imported formats remain open.",
-          "#20 · Paired captures confirmed the count after mounting the Koenig word-count plugins. Non-image card families remain under #24."
+          "#20 · Paired captures confirmed the count after mounting the Koenig word-count plugins. Non-image card families remain under #24.",
+          "#24 · The desktop comparison covers four cards, with divider selection and edits to the other three. Insertion menus, deletion, mobile Admin and snippets still need comparison."
+        ],
+        "operations": [
+          {
+            "path": "koenig/koenig-lexical/src/nodes/CodeBlockNode.tsx",
+            "operation": "Edit and serialize codeblock in Koenig",
+            "classification": "reuse",
+            "target": "@tryghost/koenig-lexical 2.5.5 in apps/worker/src/admin/editor/body.tsx. Reopen the saved document and compare with web output.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/nodes/HorizontalRuleNode.tsx",
+            "operation": "Edit and serialize horizontalrule in Koenig",
+            "classification": "reuse",
+            "target": "@tryghost/koenig-lexical 2.5.5 in apps/worker/src/admin/editor/body.tsx. Reopen the saved document and compare with web output.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/nodes/ButtonNode.tsx",
+            "operation": "Edit and serialize button in Koenig",
+            "classification": "reuse",
+            "target": "@tryghost/koenig-lexical 2.5.5 in apps/worker/src/admin/editor/body.tsx. Reopen the saved document and compare with web output.",
+            "gaps": ["G03"],
+            "issues": [24]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/nodes/CalloutNode.tsx",
+            "operation": "Edit and serialize callout in Koenig",
+            "classification": "reuse",
+            "target": "@tryghost/koenig-lexical 2.5.5 in apps/worker/src/admin/editor/body.tsx. Reopen the saved document and compare with web output.",
+            "gaps": ["G03"],
+            "issues": [24]
+          }
         ]
       }
     },

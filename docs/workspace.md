@@ -29,6 +29,8 @@ Apply [0011_scheduling.sql](../packages/database/migrations/0011_scheduling.sql)
 
 Open a draft and choose **Publish → Right now → Schedule for later**. Pick the publication date and time in UTC, continue to final review and confirm. A scheduled post or page stays private at its public address. **Copy link** shares the preview, so give it only to intended reviewers. Reopen the item to **Update** its content or choose **Unschedule** to return to draft. To change the date in Admin, unschedule and schedule again. The [one-minute Cron Trigger](../apps/worker/wrangler.jsonc) checks for all due items. Use the [controlled scheduling comparisons](../packages/parity/README.md#compare-scheduled-publication) to deliver local ticks.
 
+Use the [rich card comparisons](../packages/parity/README.md#compare-rich-editor-cards) to reopen an Admin draft with a code block, divider, button and callout. Edit and save the cards, reopen the draft and publish it to inspect Source. Use the default card audience. Other card types and restricted card audiences can prevent saving. [G03](../migration/gaps.md#g03) lists the limits.
+
 For an unconfigured Worker, run `pnpm dev` and open `http://127.0.0.1:3000/`. The page should display **Ghostflare Worker is running**. To serve the production build locally, run `pnpm build` followed by `pnpm preview` and open `http://127.0.0.1:4173/`. Press Ctrl+C to stop either server.
 
 The port's workspace discovers packages under `apps/` and `packages/`. The Ghost checkout under `upstream/ghost` uses its own toolchain. Building, checking, and serving the Worker requires no Ghost checkout, database, or Cloudflare account.

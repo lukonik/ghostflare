@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { contentImagePath } from "../media/path";
+import { cardHtml, checkLink } from "./card-html";
 
 export const escapeHtml = (text: string) =>
   text
@@ -19,6 +20,18 @@ const paragraph = z.object({
   type: z.literal("paragraph"),
   children: z.array(z.union([text, z.object({ type: z.literal("linebreak") })])),
 });
+// One HTML body is stored per post. Refuse a restricted web audience before
+// saving until individual cards can be gated for each reader.
+const visibility = z
+  .object({
+    web: z.object({
+      nonMember: z.literal(true),
+      memberSegment: z.literal("status:free,status:-free"),
+    }),
+    emailOnly: z.literal(false).optional(),
+    showOnWeb: z.literal(true).optional(),
+  })
+  .optional();
 const image = z.object({
   type: z.literal("image"),
   src: z.url({ protocol: /^https?$/ }),
@@ -29,14 +42,7 @@ const image = z.object({
   cardWidth: z.enum(["regular", "wide", "full"]).default("regular"),
   caption: z.string().default(""),
   href: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]).default(""),
-  visibility: z
-    .object({
-      web: z.object({
-        nonMember: z.literal(true),
-        memberSegment: z.literal("status:free,status:-free"),
-      }),
-    })
-    .optional(),
+  visibility,
 });
 
 function renderImage(node: z.infer<typeof image>, origin: string) {
@@ -77,10 +83,73 @@ function renderImage(node: z.infer<typeof image>, origin: string) {
     "</figure>"
   );
 }
+const codeblock = z.object({
+  type: z.literal("codeblock"),
+  code: z.string().default(""),
+  language: z.string().default(""),
+  caption: z.string().default(""),
+  visibility,
+});
+const button = z.object({
+  type: z.literal("button"),
+  buttonText: z.string().default(""),
+  buttonUrl: z.string().default(""),
+  alignment: z.enum(["left", "center", ""]).default("center"),
+  visibility,
+});
+const callout = z.object({
+  type: z.literal("callout"),
+  calloutText: z.string().default(""),
+  calloutEmoji: z.string().default("💡"),
+  backgroundColor: z.string().default("blue"),
+  visibility,
+});
+const divider = z.object({ type: z.literal("horizontalrule"), visibility });
+
+// Match textContent serialization in Koenig's web renderers. Quotes in
+// code samples remain literal. Attribute values use escapeHtml instead.
+function textContent(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\u00a0", "&nbsp;");
+}
+
+function renderCode(node: z.infer<typeof codeblock>, origin: string) {
+  const caption = node.caption && cardHtml(node.caption, origin, "caption");
+  if (!node.code.trim()) return "";
+  const language = node.language ? ' class="language-' + escapeHtml(node.language) + '"' : "";
+  const pre = `<pre><code${language}>${textContent(node.code)}</code></pre>`;
+  return caption
+    ? `<figure class="kg-card kg-code-card">${pre}<figcaption>${caption}</figcaption></figure>`
+    : pre;
+}
+
+function renderButton(node: z.infer<typeof button>, origin: string) {
+  if (!node.buttonUrl.trim()) return "";
+  checkLink(node.buttonUrl, origin);
+  const label = textContent(node.buttonText || "Button Title");
+  const link = `<a href="${escapeHtml(node.buttonUrl)}" class="kg-btn kg-btn-accent">${label}</a>`;
+  return `<div class="kg-card kg-button-card kg-align-${node.alignment || "center"}">${link}</div>`;
+}
+
+function renderCallout(node: z.infer<typeof callout>, origin: string) {
+  const background = node.backgroundColor || "blue";
+  const color = /^[a-zA-Z\d-]+$/.test(background) ? background : "white";
+  const emoji = node.calloutEmoji
+    ? `<div class="kg-callout-emoji">${textContent(node.calloutEmoji)}</div>`
+    : "";
+  const body = cardHtml(node.calloutText, origin, "callout");
+  return `<div class="kg-card kg-callout-card kg-callout-card-${color}">${emoji}<div class="kg-callout-text">${body}</div></div>`;
+}
+
 const document = z.object({
   root: z.object({
     type: z.literal("root"),
-    children: z.array(z.discriminatedUnion("type", [paragraph, image])),
+    children: z.array(
+      z.discriminatedUnion("type", [paragraph, image, codeblock, divider, button, callout]),
+    ),
   }),
 });
 
@@ -120,6 +189,10 @@ export function renderLexical(serialized: string, origin: string) {
   return root.children
     .map((block, index) => {
       if (block.type === "image") return renderImage(block, origin);
+      if (block.type === "codeblock") return renderCode(block, origin);
+      if (block.type === "horizontalrule") return "<hr>";
+      if (block.type === "button") return renderButton(block, origin);
+      if (block.type === "callout") return renderCallout(block, origin);
       if (!block.children.length && index === root.children.length - 1) return "";
       const inner = block.children
         .map((leaf) => {
