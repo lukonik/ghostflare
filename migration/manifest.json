@@ -931,9 +931,13 @@
         "target": "Shared Playwright journeys with isolated fixtures and per-publication URLs and credentials. Check that a deliberate mismatch fails.",
         "gaps": ["G13"],
         "issues": [7],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#7 · migration/sessions/phase-4.md · packages/parity/browser.ts adapts editor and publishing journeys. Playwright verified setup, a web-only publish and an anonymous Source read on two isolated Ghost origins. Worker and remaining journeys unverified."
+        ],
+        "review": [
+          "#7 · Independent review found that a failed publish dialog could match. The browser now requires the Posts success message and fixture title. Ghost passed the stronger assertion."
+        ]
       }
     },
     {
@@ -1299,8 +1303,12 @@
           }
         ],
         "status": "planned",
-        "evidence": [],
-        "review": []
+        "evidence": [
+          "#7 · migration/sessions/phase-4.md · packages/parity/test/publishing.test.ts verified Ghost staff and anonymous draft reads, publication and full and projected Content API responses. Reference only. Worker behavior is still planned."
+        ],
+        "review": [
+          "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified."
+        ]
       }
     },
     {
@@ -2337,8 +2345,12 @@
         "gaps": ["G13"],
         "issues": [7],
         "status": "planned",
-        "evidence": [],
-        "review": []
+        "evidence": [
+          "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested."
+        ],
+        "review": [
+          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open."
+        ]
       }
     },
     {
@@ -2437,8 +2449,12 @@
         "gaps": [],
         "issues": [7],
         "status": "planned",
-        "evidence": [],
-        "review": []
+        "evidence": [
+          "#7 · migration/sessions/phase-4.md · The single publishing journey did not use the upstream concurrency helper. Worker-count overrides and constrained memory remain untested."
+        ],
+        "review": [
+          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open."
+        ]
       }
     },
     {
@@ -2511,9 +2527,13 @@
         "target": "Vitest projects for shared HTTP checks and unit tests. Verify discovery and a deliberate comparison failure.",
         "gaps": [],
         "issues": [7],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#7 · migration/sessions/phase-4.md · packages/parity/vitest.config.ts discovered the shared HTTP and browser test. Changing a copied Content API URL to /404/ failed the exact fields comparison. The restored run passed. Other test projects remain open."
+        ],
+        "review": [
+          "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified."
+        ]
       }
     },
     {
@@ -2536,9 +2556,13 @@
         "rationale": "The contributor CLI has no publication interface. Verify startup and synthetic fixtures in the parity harness and compare email previews for the golden post.",
         "gaps": ["G08"],
         "issues": [7, 34],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#7 · migration/sessions/phase-4.md · The isolated Compose startup and synthetic owner and post worked without the contributor CLI. The staff API returned a null email after web-only publication. Golden email preview comparison remains open."
+        ],
+        "review": [
+          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open."
+        ]
       }
     },
     {

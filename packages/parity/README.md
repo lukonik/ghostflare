@@ -1,0 +1,47 @@
+# Check a publication against Ghost
+
+Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
+
+## Prove the comparison
+
+Use the [workspace prerequisites](../../docs/workspace.md), Git, Chrome, Linux containers and Docker Compose with `!override` support (tested with 5.8.1). Leave port 2370 free and `PARITY_TARGET` unset. Run each command separately. The fourth command should fail.
+
+```sh
+pnpm install --frozen-lockfile
+node reference/checkout.mjs
+pnpm parity
+pnpm parity --mode changed
+pnpm parity
+```
+
+1. Expect one passing test on a fresh Ghost 6.85.0 publication. [The runner](target.ts) starts the [pinned image](../../reference/compose.yaml) with SQLite, Source 1.7.7, no subscribers and an unused SMTP endpoint. It creates a unique Compose project and volume for each run.
+2. In changed mode the last check replaces only the URL in a copy of the projected Content API result. The request, stored post, expected result and comparison stay the same. Expect exit 1 and the following difference. A different failure, such as Chrome failing to launch, does not prove detection.
+
+```diff
+ GET /ghost/api/content/posts/slug/harbor-notes/?fields=title,url · Content API permalink
+-  "url": "http://127.0.0.1:2370/harbor-notes/"
++  "url": "http://127.0.0.1:2370/404/"
+```
+
+3. Running without the flag restores the original comparison input. Expect one pass. The harness closes Chrome and removes its project and volume on success or failure. After a forced interruption, verify the temporary project name in the Compose output before running `docker compose -p PROJECT -f reference/compose.yaml down --volumes` for that project only.
+
+## Use another publication
+
+**Use an empty, disposable local publication with outbound mail disabled.** The scenario completes owner setup, saves a draft and publishes it. The harness leaves a supplied target running with that data. Prepare a fresh target for every invocation.
+
+Set `PARITY_TARGET` to its origin, for example `http://127.0.0.1:2371`, and run `pnpm parity`. Configure the target's public URL to match. The runner accepts only HTTP on 127.0.0.1 with an explicit port and rejects the persistent reference on 2368. Clear the variable before repeating the default proof. Use the same UTC, English, web-only fixture and theme behavior on both sides. The current Worker smoke page cannot yet serve this scenario.
+
+## What must match
+
+The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5) as follows.
+
+| Upstream test                                                                                     | Shared assertion                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ghost/test/e2e-api/admin/session.test.js` and `ghost/test/e2e-api/admin/posts.test.ts`           | Owner setup and session creation return 201. A draft POST returns 201. The staff session reads the post. Anonymous Admin access returns 403 with `NoPermissionError`.                                                                                                                                                            |
+| `e2e/tests/admin/posts/editor.test.ts`                                                            | Wait for the staff API to return the saved title and complete Lexical paragraph before checking draft privacy. The public page and keyed slug read return 404. Neither the title nor the body appears in the three denial responses.                                                                                             |
+| `e2e/tests/admin/posts/publishing.test.ts`                                                        | Confirm immediate publication, a 200 PUT with wildcard invalidation, the Posts confirmation and a published staff read with the original paragraph and null email. A separate anonymous browser sees the heading, paragraph and canonical URL. The fixture exercises web-only publishing without the upstream newsletter choice. |
+| `ghost/test/e2e-frontend/rendered-content.test.js` and `ghost/test/e2e-api/content/posts.test.js` | Compare the complete paragraph HTML in the response and the full Content API read. Exclude editor formats. With `fields=title,url` require exactly `slug`, `title` and `url`. This covers the upstream case where losing the ID during field selection could yield a `/404/` URL.                                                |
+
+Each run creates a random owner password and uses the publication's own staff cookies and homepage Content API key. Keep these values and raw documents out of reports. The two browser contexts use 1280 × 800 viewports. Anonymous HTTP reads carry no cookies. Compare the exact URL built from the supplied origin and fixed slug. Check the generated ID across writes and reads within each run. Require the same publication instant with Admin's `Z` and Content's `+00:00` encodings. No IDs or wall-clock values are shared across publications.
+
+See the [Phase 4 results](../../migration/sessions/phase-4.md) for reference evidence and remaining checks.
