@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-21 · **in progress** · 22 of 26 issues verified · [#40–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-21 · **in progress** · 23 of 26 issues verified · [#41–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -729,13 +729,46 @@ Independent review led to checks for relative dates, nullable metadata, field na
 
 The client lacked a named role selector. All 14 local definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for analyzer, database_migrator, test_writer and independent reviewer. The GitHub CLI was signed out. The verified owner connector read native dependencies and published against the expected parent. The fetched tree matched all 20 staged files. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 23 · Admin API credentials
+
+2026-12-21 · [#40 verified](https://github.com/lukonik/ghostflare/issues/40#issuecomment-7915104418) · [work commit `3b772bd`](https://github.com/lukonik/ghostflare/commit/3b772bd8f1d0e6914d39b76578baf0955f8d611e)
+
+Started from [`7f24889`](https://github.com/lukonik/ghostflare/commit/7f248890f9b13fa024a168ff210845d626512fbe) on a clean `main`. All 39 earlier completed issues had evidence on the branch. GitHub showed #40 ready after #18 and #43 ready after #17. This batch covered #40 alone.
+
+### Acceptance results
+
+The [two scenarios](../../packages/parity/test/admin-tokens.test.ts) ran on disposable Ghost 6.85.0 at `a52d8d3` with SQLite and on the built Worker with local D1. Each publication issued its own credentials. We used separate browser sessions for setup, captured invitations locally and made token requests without a cookie jar. IDs, credentials and timestamps came from each fixture.
+
+| Check | Expected on Ghost and observed on the Worker |
+| --- | --- |
+| Create drafts with unchanged `@tryghost/admin-api` 1.14.17 | The integration draft used the Owner byline. The Author's personal key created a draft with the writer's byline. |
+| Check integration scope | Reading staff succeeded. Reading `users/me/` returned 404 and requesting a personal key reproduced Ghost's 500 `UNEXPECTED_ERROR` without exposing a key. The role list included Administrator. An Author invitation produced 201 and one message, while an Administrator invitation, listing invites, settings writes and key administration returned 403. |
+| Reuse the same staff token across role changes | The Author gained access to settings writes, integration secrets and the member directory on promotion to Administrator. Demotion to Editor immediately removed access. Only the permitted settings change persisted. Even an Owner token received 403 for database deletion, ownership transfer and password reset. |
+| Check credential isolation and failures | Two explicit controls added an Owner cookie to a writer token or a malformed header. Neither acquired Owner privileges. Missing, malformed, expired, incorrectly signed, wrong-type and wrong-audience credentials failed. The v2, v3, v4 and canary routes accepted matching audiences, returned deprecation and successor headers and rejected an unversioned audience with 401. |
+| Rotate, sign out and delete | Rotation retained the key ID and rejected old signatures with 401. Browser logout left the replacement personal key valid. Deleting the integration revoked its Admin and Content keys without deleting the draft. |
+
+### Implementation and review
+
+Apply [migration 0023](../../packages/database/migrations/0023_api_keys.sql) to existing D1 databases. The [key repository](../../packages/database/src/api-keys.ts) stores publication credentials and checks ownership. [Admin authentication](../../apps/worker/src/auth/admin-token.ts) verifies the signature and request scope before browser authentication, reads the current staff role on each request and keeps custom integrations separate from staff. The [API guide](../../docs/workspace.md) covers issuing, refreshing and removing keys.
+
+Independent review identified a profile with the slug `token` being mistaken for a credential request and ambiguous or mistyped Content API keys. Both have regression checks. Follow-up checks covered staff activity, secret handling, legacy audiences and access to integration keys after demotion. The second review found no material issue outstanding.
+
+[G02](../gaps.md#g02) records the remaining differences. Refresh on D1 requires a matching integration and key where Ghost looks up the key ID alone. The Worker continues to refuse assigning an integration role to browser staff. No exception was approved. Admin key management screens, built-in integration scopes, scheduler URL authentication, action log attribution, mixed-case version prefixes, hosted D1, successful export and the optional upstream Better Auth engine remain outside the verified scenarios.
+
+### Verification
+
+- The pinned checkout and reference smoke passed. Both [credential comparisons](../../packages/parity/README.md#compare-admin-api-credentials) passed on each target. Substituting 200 for the demoted writer's 403 in a response copy failed the intended member-directory assertion on both. Both restored runs passed. Five related Ghost comparisons passed for staff guards, sessions, invitations, editorial permissions and the Content client.
+- With `PARITY_WORKER=1`, the final `pnpm parity --exclude test/storage.test.ts --fileParallelism --maxWorkers=2 --reporter=verbose` passed 72/72 across 59 files in 179.54 s. Storage is Ghost-only.
+- Frozen install, build, typecheck, lint, formatting, 128 database tests, 34 Worker tests and staged diff checks passed. Vite retained its chunk-size warning. Manifest regeneration and verification passed along with all 17 inventory, manifest and graph tests. The 10,202 paths in 69 groups retain six pending decisions, no missing providers, no cycles and no complete groups.
+
+The client lacked a named role selector. All 14 local definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for database_migrator, auth_migrator, test_writer and independent reviewer. The GitHub CLI was signed out. The verified owner connector read native dependencies and published against the expected parent. The fetched tree matched all 37 staged files. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#40, authenticate integrations and staff tokens](https://github.com/lukonik/ghostflare/issues/40)** is the earliest eligible issue. Its prerequisite #18 is complete. [#43, rehearse a self-hosted installation](https://github.com/lukonik/ghostflare/issues/43), is also ready after #17.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#41, edit posts with an unchanged Admin API client](https://github.com/lukonik/ghostflare/issues/41)** is the earliest eligible issue. Completing #40 also unblocked [#42, deliver publication webhooks](https://github.com/lukonik/ghostflare/issues/42). The [self-hosted installation rehearsal (#43)](https://github.com/lukonik/ghostflare/issues/43) remains ready after #17.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #41 and #42 | #40 |
 | #44 | #41, #42 and #43 |
 | #45 | #44 |
 
