@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-21 · **in progress** · 24 of 26 issues verified · [#42 and #43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-21 · **in progress** · 25 of 26 issues verified · [#43 remains open](https://github.com/lukonik/ghostflare/issues/43)
 
 ## Batch 1 · Editorial roles
 
@@ -798,13 +798,46 @@ Open differences remain in [G01](../gaps.md#g01), [G03](../gaps.md#g03) and [G12
 
 The client lacked named role selection. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the prescribed instructions, models and efforts for analyzer, two test writers and independent reviewer. The GitHub CLI was signed out and the local Git credential could not push. The verified owner connector read native blockers and published against the expected parent. The fetched tree matched all 19 staged files. GitHub confirmed one evidence comment and completion of #41.
 
+## Batch 25 · Publication webhooks
+
+**Verified [#42](https://github.com/lukonik/ghostflare/issues/42#issuecomment-7917468970) on [main at 925f28a](https://github.com/lukonik/ghostflare/commit/925f28aa651ebd4161ea7d16b895c23e2f0cc819) on 2026-12-21.** The clean base at `87c53c1` matched batch 24. All 41 prior issues were completed with evidence on main. The native blocker for #42 was #40. The separate installation rehearsal needs independent deployment fixtures and was left for the next batch.
+
+### Observations
+
+The [four comparisons](../../packages/parity/README.md#compare-publication-webhooks) ran on isolated Ghost 6.85.0 at `a52d8d3` with SQLite and the built Worker with local D1. Both used synthetic staff, separately issued credentials and a loopback HTTP receiver. Compare each post ID, URL, timestamp and revision to the publication that issued it. No raw receiver data was saved.
+
+| Expected behavior | Observed on both publications |
+| --- | --- |
+| Notify only the relevant destinations | Creating a draft sent no publication event. Publishing produced `post.published`. A live title edit and a body change each produced `post.published.edited`. Withdrawal sent `post.unpublished` with the new preview URL and the old status. The public article changed from 200 to 404. |
+| Preserve the payload and signature | The receiver checked the event, current field names, HTML, plain text, excerpt, byline, previous values and ordered Lexical snapshots through withdrawal. All targets for one edit got identical JSON. Signed requests matched HMAC-SHA256 over the raw UTF-8 body and decimal millisecond timestamp. Unsigned requests omitted the signature. Neither carried browser cookies or an authorization header. |
+| Report full edits and deletion | Sending back a complete Admin post with a changed title and canonical URL included the previous title, timestamp, tiers and null canonical URL. Deleting the live article sent identical last-live values and an empty current object for both withdrawal and deletion. |
+| Isolate failures | A 503 produced one failed attempt and left the post live. Changing the URL let the next edit reach the receiver and clear the error. A two-second timeout recorded no status before headers and 200 when the body stalled after headers in the alternate transport. |
+| Disable destinations | A deleted webhook and an integration cleared with an empty list received no subsequent events. In Ghost's alternate transport, 410 removed the hook. Its default transport kept the hook with an error and null status and sent again on republication. The Worker matched both modes. |
+| Respect ownership | Integration keys created hooks only for themselves. Cross-integration edits and deletes returned 403. Duplicate destinations for one event and a session create without an integration ID returned 422. Renaming an integration retained its keys and webhook. Deleting the parent removed its hook. |
+
+### Implementation and review
+
+The [manifest](../manifest.json) traces the model events, signed HTTP delivery, serialization and management routes. The [Worker](../../apps/worker/src/webhooks/delivery.ts) uses the committed version and checks each registration before sending. The [D1 migration](../../packages/database/migrations/0024_webhooks.sql) adds destinations, receipts and up to 25 private revisions per post. Apply it after 0023 and configure [trusted receiver origins](../../docs/workspace.md#deliver-post-webhooks). Receivers can see private revisions and staff data.
+
+The first Worker delivery lacked revision history. Adding the snapshots exposed the need to distinguish the newest revision from earlier ones with nested author profiles. Independent review found excess deletion fields, missing prior tiers and canonical URL, a rejected populated integration rename and a timeout that stopped at response headers. Added paired cases for each. The reviewer rechecked the changes and found no remaining blocker for #42.
+
+[G09](../gaps.md#g09) remains open. The Worker requires exact origins, refuses redirects and rejects duplicates on edit. Delivery is best effort. Scheduled delivery was exercised locally on the Worker only. Hosted behavior, large histories, forced draft revisions, nested registration changes, other resources and the Admin settings screen remain outside the verified cases. No exception was approved.
+
+### Verification
+
+- The pin and persistent reference smoke passed. The four webhook comparisons passed on both targets. In changed mode the wrong withdrawal event and owning integration each failed the intended assertion on both. The restored checks passed. Three related Ghost checks passed for the Admin client, newsletter delivery and scheduling. The throttled newsletter retry case runs only on the Worker and passed there.
+- With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --fileParallelism --maxWorkers=2 --reporter=verbose` passed 79 tests in 64 files in 200.99 s. Storage is Ghost-only. The Worker tests covered redirect refusal, destination removal during another delivery, overlapping ticks and protection against a later edit.
+- Frozen install, build, typecheck, lint, formatting, 137 database tests, 37 Worker tests and staged diff checks passed. Vite retained its chunk-size warning. The three focused Worker tests passed again after the timeout adjustment. Manifest regeneration and verification and all 17 inventory, manifest and graph tests passed. The 10,202 paths in 69 groups retain six pending decisions, no missing providers, no cycles and no complete groups.
+
+All 14 role definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). This client lacked named role selection. Fresh contexts used the prescribed instructions, models and efforts for analyzer, database migrator, two test writers and independent reviewer. The GitHub CLI was signed out and a Git push dry run was denied. The verified owner connector read native dependencies and published against the expected parent. The fetched tree matched all 32 staged files. GitHub confirmed a single evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#42, deliver publication webhooks](https://github.com/lukonik/ghostflare/issues/42)** is the earliest eligible issue after #40. The [self-hosted installation rehearsal (#43)](https://github.com/lukonik/ghostflare/issues/43) remains ready after #17.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. The **[self-hosted installation rehearsal (#43)](https://github.com/lukonik/ghostflare/issues/43)** is the only remaining Phase 7 issue. Its native dependency #17 is complete.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #44 | #42 and #43 |
+| #44 | #43 |
 | #45 | #44 |
 
 Append the next batch to this report and preserve the earlier evidence. No deployment or release was performed.
