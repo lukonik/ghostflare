@@ -18,6 +18,8 @@ The [Phase 8 audit](audit/README.md) reconciles these historical findings agains
 
 ### G01
 
+**Large edits through Admin · #45.** The [release comparison](release/large-post.mjs) repeated the two [storage fixtures](../packages/parity/test/storage.test.ts) through both Admin APIs. On Ghost 6.85.0 and Ghostflare `4b3891a`, the 1,995,090-byte edit reopened exactly. At 2,030,090 combined Lexical and HTML bytes, Ghost returned 200 and reopened the new revision. The Worker returned 422 and retained the previous revision. Both rejected a stale publish with 409 and kept the last successful draft. Run `node migration/release/large-post.mjs` after the [build](release/README.md#reproduce). The equality check fails on the larger edit. G01a remains open.
+
 **Admin post revisions · #41.** The [competing clients](../packages/parity/test/admin-client-errors.test.ts) read the same draft. After one saves, repeating its title leaves the new revision intact. A different title or first publication from the stale copy returns 409 with the changed fields and both timestamps. Ghost 6.85.0 uses whole-second revisions. The Worker advances the D1 revision even for rapid saves. Hosted contention, same-second Ghost writes and collision telemetry remain unverified.
 
 The pinned Bookshelf collision plugin checks changes to the main post record. A separate SQLite probe accepted a stale `feature_image_alt` change without advancing the timestamp. The Worker keeps the revision guard on metadata changes and rejects a null revision. Ghost accepted a null `updated_at` on a title edit. Porting these behaviors could overwrite a newer edit. A decision and broader tests for metadata, relationships and partial retries are still needed. No exception was approved.
