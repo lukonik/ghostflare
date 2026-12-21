@@ -63,7 +63,7 @@ type Browse = {
 // An owner from before 0006 has no stored slug. Only that row needs the JS
 // normalization also used by the staff directory. Keep indexed lookups for
 // all publications without a legacy owner.
-async function slugColumn(db: DrizzleD1Database) {
+export async function slugColumn(db: DrizzleD1Database) {
   const legacy = await db.select({ name: user.name }).from(user).where(isNull(user.slug)).get();
   return legacy ? sql`coalesce(staff_user.slug, ${staffSlug(legacy.name)})` : sql`staff_user.slug`;
 }

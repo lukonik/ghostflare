@@ -4,7 +4,6 @@ import {
   createPostRepository,
   createTagRepository,
   listTiers,
-  sharingFields,
   type Reader,
   type Tier,
 } from "@ghostflare/database";
@@ -16,6 +15,7 @@ import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../them
 import { sourceDefaults, type SourceSettings } from "../themes/settings";
 import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
+import { entryFields, readContentPosts } from "./content";
 import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } from "../source";
 import { currentStaff, type StaffEnv } from "../auth";
 import { analyticsConfig } from "../analytics/provider";
@@ -29,7 +29,7 @@ import { renderFeed } from "./rss";
 import { readerHtml } from "./outbound-links";
 
 // Ghost's previews controller treats the UUID as a shareable capability.
-// Never resolve this route by slug or include the UUID in public responses.
+// Resolve by UUID only. Previously published posts retain that identifier.
 export async function preview(request: Request, env: ThemeEnv) {
   const url = new URL(request.url);
   const match = /^\/p\/([a-f0-9-]{36})\/(?:(edit)\/)?$/i.exec(url.pathname);
@@ -104,9 +104,7 @@ export async function preview(request: Request, env: ThemeEnv) {
 type PublicPost = NonNullable<
   Awaited<ReturnType<ReturnType<typeof createPostRepository>["findPublicBySlug"]>>
 >;
-const utc = (date: string | null) => date?.replace(/\.\d{3}Z$/, "+00:00") ?? null;
-
-function contentFields(post: PublicPost, url: URL, directory?: Tier[]) {
+function pageFields(post: PublicPost, url: URL, directory?: Tier[]) {
   const text = paragraphText(post.html);
   const { access } = post;
   const fields = url.searchParams.get("fields")?.split(",");
@@ -121,9 +119,7 @@ function contentFields(post: PublicPost, url: URL, directory?: Tier[]) {
       })
     : undefined;
   const data = {
-    id: post.id,
-    title: post.title,
-    slug: post.slug,
+    ...entryFields(post, url.origin),
     ...(formats.includes("html") ? { html: readerHtml(post.html, url.origin) } : {}),
     ...(formats.includes("plaintext") || fields?.includes("plaintext") ? { plaintext: text } : {}),
     excerpt: access
@@ -132,32 +128,18 @@ function contentFields(post: PublicPost, url: URL, directory?: Tier[]) {
         ? post.custom_excerpt || text.slice(0, 500)
         : "",
     tiers: directory && postTiers(post, directory),
-    visibility: post.visibility,
-    featured: post.featured,
-    url: url.origin + "/" + post.slug + "/",
-    created_at: utc(post.createdAt),
-    updated_at: utc(post.updatedAt),
-    published_at: utc(post.publishedAt),
-    access,
-    feature_image: post.featureImage,
-    feature_image_alt: post.featureImageAlt,
-    ...sharingFields(post),
-    custom_excerpt: post.custom_excerpt,
-    ...(post.type === "page"
-      ? { show_title_and_feature_image: post.showTitleAndFeatureImage }
-      : {}),
+    show_title_and_feature_image: post.showTitleAndFeatureImage,
     ...(include?.includes("tags") ? postTags(post, url.origin, false) : {}),
     ...(authors ? { authors, primary_author: authors[0] ?? null } : {}),
   };
   if (!fields) return data;
   // Page reads retain the identifier used to resolve the URL. A pages
   // browse does not force the slug into a client-selected projection.
-  const identifier =
-    post.type === "post" || url.pathname.includes("/slug/")
-      ? "slug"
-      : url.pathname.endsWith("/pages/")
-        ? undefined
-        : "id";
+  const identifier = url.pathname.includes("/slug/")
+    ? "slug"
+    : url.pathname.endsWith("/pages/")
+      ? undefined
+      : "id";
   return Object.fromEntries(
     Object.entries(data).filter(
       ([name]) =>
@@ -190,7 +172,27 @@ function themePost(post: PublicPost) {
 
 export async function contentPosts(request: Request, env: StaffEnv) {
   const url = new URL(request.url);
-  if (request.method !== "GET") return new Response(null, { status: 405 });
+  const posts = /^\/ghost\/api\/content\/posts(?:\/|$)/.test(url.pathname);
+  if (posts && request.method === "OPTIONS") {
+    const headers = new Headers({
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
+      "Access-Control-Max-Age": "86400",
+      "Content-Version": "v6.85",
+      Vary: "Access-Control-Request-Headers",
+    });
+    const requested = request.headers.get("Access-Control-Request-Headers");
+    if (requested) headers.set("Access-Control-Allow-Headers", requested);
+    return new Response(null, { status: 204, headers });
+  }
+  if (request.method !== "GET" && !(posts && request.method === "HEAD"))
+    return new Response(null, { status: 405 });
+  const response = await keyedResponse(request, env, url);
+  if (posts) response.headers.set("Access-Control-Allow-Origin", "*");
+  return request.method === "HEAD" ? new Response(null, response) : response;
+}
+
+async function keyedResponse(request: Request, env: StaffEnv, url: URL) {
   // A member cookie authorizes the publication, not the keyed Content API.
   // The pilot identity token is scoped to the Members API.
   if (request.headers.get("authorization")?.startsWith("GhostMembers ")) {
@@ -213,11 +215,12 @@ export async function contentPosts(request: Request, env: StaffEnv) {
     return failure(401, "UnauthorizedError", "Unknown Content API Key", {
       code: "UNKNOWN_CONTENT_API_KEY",
     });
-  return cachedPublic(request, env, () => contentResponse(url, env, "anonymous"));
+  return cachedPublic(request, env, () => contentResponse(url, env));
 }
 
-async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
+async function contentResponse(url: URL, env: StaffEnv) {
   const { pathname, searchParams } = url;
+  if (/^\/ghost\/api\/content\/posts(?:\/|$)/.test(pathname)) return readContentPosts(url, env);
   if (pathname === "/ghost/api/content/tiers/") return browseTiers(url, env, false);
   if (pathname.startsWith("/ghost/api/content/authors/")) return readAuthors(url, env);
   if (pathname.startsWith("/ghost/api/content/tags/")) return readTags(url, env, false);
@@ -236,16 +239,16 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
       meta: {},
     });
   }
-  const match =
-    /^\/ghost\/api\/content\/(posts|pages)\/(?:(?:slug\/([^/]+)|([a-z0-9_-]+))\/)?$/.exec(pathname);
+  const match = /^\/ghost\/api\/content\/pages\/(?:(?:slug\/([^/]+)|([a-z0-9_-]+))\/)?$/.exec(
+    pathname,
+  );
   if (!match) return missingRecord("post");
-  const [, resource, slug, id] = match;
-  const type = resource === "pages" ? "page" : "post";
-  const repo = createPostRepository(env.DB, type);
+  const [, slug, id] = match;
+  const repo = createPostRepository(env.DB, "page");
   const directory = searchParams.get("include")?.split(",").includes("tiers")
     ? await listTiers(env.DB, true)
     : undefined;
-  const format = (post: PublicPost) => contentFields(post, url, directory);
+  const format = (post: PublicPost) => pageFields(post, url, directory);
   if (!slug && !id) {
     const page = Number(searchParams.get("page") ?? 1),
       limit = searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
@@ -263,24 +266,24 @@ async function contentResponse(url: URL, env: StaffEnv, reader: Reader) {
     const tags = postTagFilter(filter);
     const authors = postAuthorFilter(filter);
     if (filter && !slug && !tags && !authors)
-      return failure(400, "BadRequestError", "Unsupported " + type + " filter.");
+      return failure(400, "BadRequestError", "Unsupported page filter.");
     const { posts, total } = await repo.listPublic({
       page,
       limit,
-      reader,
+      reader: "anonymous",
       slug,
       ...tags,
       ...authors,
     });
     return respond(200, {
-      [resource]: posts.map(format),
+      pages: posts.map(format),
       meta: { pagination: pagination(page, limit, total) },
     });
   }
   const post = slug
-    ? await repo.findPublicBySlug(segment(slug), reader)
-    : await repo.findPublicById(id, reader);
-  return post ? respond(200, { [resource]: [format(post)] }) : missingRecord(type);
+    ? await repo.findPublicBySlug(segment(slug), "anonymous")
+    : await repo.findPublicById(id, "anonymous");
+  return post ? respond(200, { pages: [format(post)] }) : missingRecord("page");
 }
 
 function missingPage({ headers = new Headers(), invalidPage = false } = {}) {

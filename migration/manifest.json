@@ -3197,6 +3197,54 @@
             "target": "apps/worker/src/analytics/newsletters.ts limits link reads to Owners and Administrators and supports filtering by post ID.",
             "gaps": ["G02", "G10"],
             "issues": [38]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/posts-public.js",
+            "operation": "Read and browse published posts by key",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts and content.ts enforce the public key, return only published posts and preserve ID, slug and browse response shapes. A saved UUID still opens a shareable preview after withdrawal.",
+            "gaps": ["G06", "G12"],
+            "issues": [39]
+          },
+          {
+            "path": "ghost/core/server/lib/filters/parse.ts",
+            "operation": "Parse Content API filter text",
+            "classification": "reuse",
+            "target": "packages/database/src/content-query.ts calls the pinned @tryghost/nql-lang 0.8.2 parser unchanged. Syntax errors become FILTER_SYNTAX.",
+            "gaps": ["G01"],
+            "issues": [39]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/api-filter-utils.ts",
+            "operation": "Drop restricted Content API predicates and sorts before execution",
+            "classification": "port",
+            "target": "packages/database/src/content-query.ts drops private author, tag and body predicates, bounds expression size and restricts SQL identifiers to known fields.",
+            "gaps": ["G01", "G06"],
+            "issues": [39]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/posts.js",
+            "operation": "Order, count and page a filtered publication",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts and content-query.ts use a D1 batch with the same published scope, conditions and order for rows and relationships. Narrow requests omit body reads.",
+            "gaps": ["G01", "G06"],
+            "issues": [39]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+            "operation": "Apply projections, includes, formats and anonymous access to posts",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts uses only visible HTML to produce the requested body and excerpt. packages/database/src/reading-time.ts computes minutes before the anonymous cut.",
+            "gaps": ["G06", "G08"],
+            "issues": [39]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/public-cache-keys.ts",
+            "operation": "Separate queries and bypass relative dates",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/cache.ts keys static results by URL and publication revision. Time-dependent filters bypass it.",
+            "gaps": ["G06", "G12"],
+            "issues": [39]
           }
         ],
         "status": "in-progress",
@@ -3227,7 +3275,8 @@
           "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts compares Ghost and Worker recipient sets, refusal, retry, one-click opt-out and gated HTML and text. See ghost/test/e2e-api/admin/email-retry.test.ts, ghost/test/e2e-api/admin/emails.test.js, ghost/test/integration/services/email-service/atomic-publish.test.ts and ghost/test/unit/server/services/email-service/send-eligibility.test.ts.",
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-api.test.ts and comment-access.test.ts compare ghost/test/e2e-api/members-comments/comments.test.js, post-access.test.js and ghost/test/e2e-api/admin/comments.test.js on the pinned release and Worker. See packages/database/test/comments.test.ts for rollback, size and role checks.",
           "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts replays eight browser visits in UTC and compares date filters, post metadata, empty rankings, roles, missing credentials, outage and recovery. See apps/worker/test/analytics.test.ts and packages/database/test/analytics.test.ts for provider and D1 checks.",
-          "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts replays twelve events and real redirects on both targets. Four submissions give three deliveries, two opens, one permanent failure and two distinct clickers. The split reports return 0.5 and the legacy SQLite report returns 0 for both rates. See also packages/database/test/newsletter-performance.test.ts and apps/worker/test/newsletter-events.test.ts."
+          "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts replays twelve events and real redirects on both targets. Four submissions give three deliveries, two opens, one permanent failure and two distinct clickers. The split reports return 0.5 and the legacy SQLite report returns 0 for both rates. See also packages/database/test/newsletter-performance.test.ts and apps/worker/test/newsletter-events.test.ts.",
+          "#39 · migration/sessions/phase-7.md · packages/parity/test/content-client.test.ts uses @tryghost/content-api 1.12.16 on Ghost 6.85.0 and the Worker. Four matching posts, two date ties, no draft or page, restricted previews, projected reads, ordered pages, typed errors and saved UUID previews after withdrawal. See packages/database/test/content-query.test.ts and reading-time.test.ts."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3256,7 +3305,8 @@
           "#35 · Independent review covered the stale cutoff, deletion, legacy rows, the synthetic address restriction and replay after settlement. G08 records the earlier audience snapshot, retained outcomes, local provider and outstanding hosted checks. No exception was approved.",
           "#36 · Independent review checked suspension and report permissions, redacted parent and reply projections, staff excerpts and vote ordering. G02 and G06 retain API, hosted scale, preview key and notification differences. No exception was approved.",
           "#37 · Review added the single-post endpoint and a missing-post check. G10 retains historical UUID mapping, hosted ingestion, provider SQL, session assignment, timezones and attribution.",
-          "#38 · Review separated duplicate placements and kept delivery and redirects working on failed tracking writes. G08 and G10 retain provider polling, diagnostic history, pre-confirmation clicks, personalized links and hosted scale. No new exception was approved."
+          "#38 · Review separated duplicate placements and kept delivery and redirects working on failed tracking writes. G08 and G10 retain provider polling, diagnostic history, pre-confirmation clicks, personalized links and hosted scale. No new exception was approved.",
+          "#39 · Independent review led to relative-date cache bypass, nullable metadata comparisons, narrower body reads, identifier-specific projections and a redirect check. G01, G06 and G12 cover bounds, shareable previews, remaining joins, other audiences and downstream cache headers."
         ]
       }
     },
@@ -4543,9 +4593,31 @@
         "target": "Retain the validation, permission and serialization pipeline behind Worker HTTP handlers. Check headers, filters, pagination and denials.",
         "gaps": ["G01", "G02", "G12"],
         "issues": [14, 18, 39, 40, 41],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#39 · packages/parity/test/content-client.test.ts compares field selection, include and format combinations, CORS, version, capped limits and 422 errors on both targets. See batch 22 in migration/sessions/phase-7.md."
+        ],
+        "review": [
+          "#39 · Checked the distinction between a projected slug lookup with missing relations and an ID lookup with empty relation arrays. Browser preflights use real HTTP listeners on both targets."
+        ],
+        "operations": [
+          {
+            "path": "packages/api-framework/src/validators/input/all.ts",
+            "operation": "Validate post reads and browse parameters after the limit cap",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts validates order, page, limit, formats and identifiers and drops unknown includes.",
+            "gaps": ["G12"],
+            "issues": [39]
+          },
+          {
+            "path": "packages/api-framework/src/serializers/input/all.ts",
+            "operation": "Resolve field and format selection for keyed post requests",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts retains the lookup identifier on single reads, normalizes fields and includes, and strips source formats.",
+            "gaps": ["G12"],
+            "issues": [39]
+          }
+        ]
       }
     },
     {
@@ -4762,9 +4834,23 @@
         "target": "Ghost error normalization with Worker responses. Compare status, cache headers and API error bodies, including unknown routes.",
         "gaps": ["G12"],
         "issues": [39, 41],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#39 · packages/parity/test/content-client.test.ts checks the error response and the unmodified client exception on bad filters, page, limit, order, formats, key and unavailable records. See migration/sessions/phase-7.md."
+        ],
+        "review": [
+          "#39 · Confirmed syntax and unknown column failures stay distinct. No raw SQL or key appears in the returned context. Downstream cache headers remain a difference under G12."
+        ],
+        "operations": [
+          {
+            "path": "packages/mw-error-handler/lib/mw-error-handler.js",
+            "operation": "Present typed Content API query errors to existing clients",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and auth/http.ts return action-specific messages, contexts, codes and complete error envelopes.",
+            "gaps": ["G12"],
+            "issues": [39]
+          }
+        ]
       }
     },
     {
@@ -4788,7 +4874,9 @@
         "gaps": ["G01"],
         "issues": [39, 41],
         "status": "planned",
-        "evidence": [],
+        "evidence": [
+          "#39 · packages/database/test/content-query.test.ts accepts escaped quotes. packages/parity/test/content-client.test.ts compares grouped conjunctions and alternatives. The post endpoint consumes filter text with nql-lang. This does not migrate the separate client-side string builder."
+        ],
         "review": []
       }
     },

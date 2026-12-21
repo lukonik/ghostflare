@@ -114,6 +114,25 @@ The Worker expects an HTTPS reporting origin in `TINYBIRD_ENDPOINT`, a public pa
 
 With the bindings present, the publication's `web_analytics` setting defaults to true. To stop collection, an Owner or Administrator can PUT `{"settings":[{"key":"web_analytics","value":false}]}` to `/ghost/api/admin/settings/`. This invalidates cached pages. It does not erase prior reports or invalidate already issued reporting credentials. Page hits can include the member UUID and status, page address, campaign parameters, browser information and country inferred from the browser timezone. Preview pages omit the tracker. See [G10](../migration/gaps.md#g10) for differences and the limits of local verification.
 
+## Query published posts
+
+Use the publication origin and its public Content API key from the homepage's `data-key` attribute. The [comparison](../packages/parity/README.md#compare-published-post-queries) runs this client against disposable publications. No new binding or migration is needed.
+
+```js
+const client = new GhostContentAPI({ url: origin, key, version: "v6.0" });
+const posts = await client.posts.browse({
+  filter: "tag:query-fleet+(featured:true,visibility:members)",
+  include: "tags,authors",
+  fields: "title,slug,url,access",
+  order: "featured desc,title asc",
+  limit: 10,
+  page: 1,
+});
+console.log(posts.map((post) => post.title), posts.meta.pagination);
+```
+
+The key grants the anonymous view, even with a member cookie. Keep titles, custom excerpts, email subjects and sharing fields suitable for public display. **Withdrawal does not revoke a saved preview link.** Ghost exposes each published post's UUID. Anyone who retained it can open `/p/{uuid}/` after withdrawal and see later draft edits using the preview audience controls. Start a separate, never-published draft for private revisions. See [G06](../migration/gaps.md#g06) and the [query limits](../packages/database/README.md#published-post-queries).
+
 ## Review newsletter performance
 
 Apply [0022](../packages/database/migrations/0022_newsletter_performance.sql) in one local D1 batch after 0021. Earlier editions keep their submission status and have no historical open or click tracking. Use the [controlled comparison](../packages/parity/README.md#compare-newsletter-performance) to send an edition and replay events. It creates a disposable provider, publication and secret. The newsletter reports work without a web analytics account.

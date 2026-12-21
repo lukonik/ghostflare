@@ -135,6 +135,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@tryghost/nql-lang':
+        specifier: 0.8.2
+        version: 0.8.2
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261216.1)(kysely@0.29.10)
@@ -1553,6 +1556,10 @@ packages:
   '@tryghost/koenig-lexical@2.5.5':
     resolution: {integrity: sha512-zlHidtBxKMdMaQUNWP2NLn97H5WM91GVMJ4+vzrt70tjRiYjv7BM7T9X5NJVAZ4v5bLJWDlEw6n066+NV8s8vw==}
 
+  '@tryghost/nql-lang@0.8.2':
+    resolution: {integrity: sha512-8oMRGtLvjJveSUXmL2wLskvZ78puZOlS6Vdqu7CokuzjkCDyNECcEJSKOseAz9wWV5C8UOxucjrhBEfi/Z57rw==}
+    engines: {node: ^22.13.0 || ^24.0.0 || ^26.0.0}
+
   '@tryghost/portal@2.72.0':
     resolution: {integrity: sha512-pwxnkGiPm2ZHDsLFIkb321V17PLz1WUgwkVTtqzFRFa3ik1C6/jnBtnV2yZtLoMGHpZMFL+DY9NS21pBSGMrgg==}
 
@@ -2278,6 +2285,10 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  luxon@3.7.2:
+    resolution: {integrity: sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew==}
+    engines: {node: '>=12'}
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -3986,6 +3997,10 @@ snapshots:
 
   '@tryghost/koenig-lexical@2.5.5': {}
 
+  '@tryghost/nql-lang@0.8.2':
+    dependencies:
+      luxon: 3.7.2
+
   '@tryghost/portal@2.72.0(supports-color@10.2.2)':
     dependencies:
       '@tryghost/debug': 2.3.16(supports-color@10.2.2)
@@ -4528,6 +4543,8 @@ snapshots:
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
+
+  luxon@3.7.2: {}
 
   magic-string@0.30.21:
     dependencies:

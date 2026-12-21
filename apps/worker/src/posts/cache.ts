@@ -1,6 +1,8 @@
 import { publicRevision } from "@ghostflare/database";
 import type { StaffEnv } from "../auth";
 
+const publicParams = new Set(["key", "page", "limit", "fields", "include", "formats", "filter"]);
+
 function deliver(response: Response, state: "BYPASS" | "HIT" | "MISS") {
   const headers = new Headers(response.headers);
   // Only our revision-aware internal cache may reuse the representation.
@@ -17,14 +19,18 @@ export async function cachedPublic(
   variant: string | null = "default",
 ) {
   const url = new URL(request.url);
+  const posts = url.pathname === "/ghost/api/content/posts/";
   if (
     variant === null ||
     request.method !== "GET" ||
     request.headers.has("cookie") ||
     request.headers.has("authorization") ||
     request.headers.has("range") ||
+    // The clock can move a post across a relative date boundary even
+    // when no write advances the publication revision.
+    (posts && /now[-+]\d+[dwMyhms]/.test(url.searchParams.get("filter") ?? "")) ||
     [...url.searchParams.keys()].some(
-      (k) => !["key", "page", "limit", "fields", "include", "formats", "filter"].includes(k),
+      (k) => !publicParams.has(k) && !(posts && (k === "order" || k === "skipPagination")),
     )
   ) {
     return deliver(await render(), "BYPASS");
@@ -35,8 +41,8 @@ export async function cachedPublic(
   const revision = await publicRevision(env.DB);
   url.pathname = "/" + variant + "/" + revision + url.pathname;
   const key = new Request(url.href);
-  // Older entries predate the discussion mount and comments setting.
-  const cache = await caches.open("ghostflare-public-v6").catch(() => null);
+  // Older entries predate published post projections and query ordering.
+  const cache = await caches.open("ghostflare-public-v7").catch(() => null);
   const hit = await cache?.match(key).catch(() => undefined);
   if (hit) return deliver(hit, "HIT");
   const response = await render();

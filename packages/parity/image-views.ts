@@ -43,9 +43,8 @@ export function imageViews(post: ImagePost, id: string, key: string) {
       const response = await viewer.request.get(url, { params: { key }, maxRedirects: 0 });
       check(response.status(), response.headers(), url, url !== api);
       const raw = await response.text();
-      // Ghost serializes the UUID on published rows. The pilot keeps this
-      // shareable draft capability private pending G06 and API field review.
-      if (draft || worker) expect(raw.includes(post.uuid)).toBe(false);
+      // A saved published UUID remains a shareable preview after withdrawal.
+      if (draft) expect(raw.includes(post.uuid)).toBe(false);
       else expect(JSON.parse(raw).posts[0].uuid === post.uuid).toBe(true);
       if (view !== "public") {
         const sample =

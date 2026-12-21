@@ -533,7 +533,7 @@ try {
 
 1. Set up the owner, reject an upload, retry and edit the reopened image post. Compare the preview with fresh media reads. Check the hidden draft, publish in Chrome and [switch themes](theme-helpers.ts) on the article. Both sides activate the minimal Sunrise fixture and return to Source. Only the disposable Ghost loses its seed article.
 2. In Worker Admin, upload and activate the Liquid port without rebuilding. The ZIP contains a manifest and the five exact [Source templates](../../apps/worker/src/source/) including `page.liquid`. CSS, font and script ship with the Worker. Upload alone leaves a cache hit on bundled Source. Activation changes the HTML theme marker and starts with a cache miss. Replacing any template with arbitrary raw output or omitting the page must fail with 422. Keep [G05](../../migration/gaps.md#g05) open for other packages and upgrades.
-3. [Compare all reader surfaces](image-views.ts) with the same image, title, paragraph, author, canonical link and unmodified Content API client. Warm listing, article, API browse and slug reads before withdrawing. Republish for members twice, alternating the first viewer. The same-email member can read the article and image. Neither a member cookie at the keyed API nor an anonymous browser may see the protected paragraph or image URL. The [published UUID field](../../migration/gaps.md#g06) remains an open difference.
+3. [Compare all reader surfaces](image-views.ts) with the same image, title, paragraph, author, canonical link and unmodified Content API client. Warm listing, article, API browse and slug reads before withdrawing. Republish for members twice, alternating the first viewer. The same-email member can read the article and image. Neither a member cookie at the keyed API nor an anonymous browser may see the protected paragraph or image URL. Check the [published UUID](../../migration/gaps.md#g06) against the Admin post and keep the saved preview link out of reports.
 4. Withdraw in Admin after each publication. Both lists omit the post and both direct reads return 404. Compare the anonymous, free and invalid UUID preview audiences separately. In the Worker preview, following the publication link must send no referrer. Reopen and edit the draft, compare the whole Lexical document and verify that a previously saved media URL still works.
 
 Compare the 12 pairs in ignored `packages/parity/test-results/pilot/`. Match `ghost` and `worker` by viewer (public, denied or member), page (home or post) and viewport width (1280 or 390). The corresponding heights are 800 and 844. Check the image or subscription prompt, listing order, controls, byline, wrapping and footer. Bounding boxes use CSS pixels measured on pinned Ghost with a tolerance below two pixels. External resources are blocked.
@@ -614,6 +614,34 @@ try {
 - On the Worker, reopen the post from the ranking and check that the two timetable rows combine to three in the display. End the staff session and wait for the next poll. The post title, report and destination list must disappear. Keep session cookies and captured messages out of published evidence.
 - Run `pnpm parity publication-analytics` on each target to compare permissions. Each of the six staff roles can read newsletter statistics. Only Owners and Administrators can browse link destinations. Anonymous requests return 403.
 - The comparison follows Ghost's recipient aggregation and failure recovery in `ghost/test/integration/services/email-analytics/jobs.test.ts`, link counts and filters in `ghost/test/e2e-api/admin/links.test.js`, and newsletter Admin assertions in `clients/admin/src/posts/analytics/post-analytics.acceptance.test.tsx` and `clients/admin/src/analytics/analytics.acceptance.test.tsx`.
+
+## Compare published post queries
+
+Use the installed `@tryghost/content-api` 1.12.16 with `version: "v6.0"`. Leave port 2398 free and start with both target variables unset. The [shared client test](test/content-client.test.ts) changes the origin and publication key. It checks IDs, UUIDs and times against the same publication's Admin responses. Keep all three credentials (owner password, session cookie and saved preview link) out of logs and reports.
+
+```powershell
+pnpm parity content-client
+pnpm parity content-client --mode changed
+pnpm parity content-client
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+    pnpm parity content-client
+    pnpm parity content-client --mode changed
+    pnpm parity content-client
+} finally {
+    Remove-Item Env:PARITY_WORKER
+}
+```
+
+Only the two changed runs should fail. Each removes the UUID from a copy of the published response. Expect `Default published shape includes the saved UUID`. A transport error or setup failure does not prove detection.
+
+- Query four published posts sharing a tag. Two pairs have tied publication dates. A draft and a page carry the same tag. Check the filtered total and exact page boundaries under default, explicit and slug-list ordering. Exercise grouped alternatives, negation, primary relations, nullable metadata and date comparisons. Repeated relative dates bypass the Worker cache.
+- Compare browse, ID and slug projections, HTML and plaintext, authors and tags, tiers and the zero-feedback score. Test a custom excerpt with a preview divider. Check for hidden text on members-only and paid posts even when `access` is absent. A slug projection without `id` or `url` can omit relations that the same browse returns.
+- Check 400, 401, 403, 404 and 422 error bodies, including the client error name and message. Use the publication HTTP listener for cross-origin OPTIONS, GET and HEAD. Miniflare's internal worker proxy rejects foreign origins before dispatch.
+- Warm the permalink and the two projected API URLs, then restrict and withdraw the article. A second local Worker reads the same D1 database. Require fresh visibility on each transition and cache hits on repeated successful static reads. A saved UUID still opens an uncached draft preview with simulated access. The public posts endpoint no longer returns that draft.
+
+The cases follow `ghost/test/e2e-api/content/posts.test.js`, `ghost/test/legacy/api/content/posts.test.js` and `ghost/test/e2e-frontend/preview-routes.test.js`. Run `pnpm --filter @ghostflare/database test content-query reading-time` for the [D1 boundaries](../database/README.md#published-post-queries).
 
 ## What must match
 

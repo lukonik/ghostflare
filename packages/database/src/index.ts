@@ -4,6 +4,9 @@ import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { queueNewsletter, type NewsletterSend } from "./newsletters";
+import { contentQuery, type ContentBrowse } from "./content-query";
+import { readingTime } from "./reading-time";
+export { ContentQueryError } from "./content-query";
 import { sharingColumns, sharingFields, type SharingFields } from "./sharing";
 export { sharingFields, type SharingFields } from "./sharing";
 import { insertTiers, replaceTiers, tierRows, withTiers, tierWriteError, type Tier } from "./tiers";
@@ -264,6 +267,55 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
     return withTiers(withAuthors(withTags(post, rows), authors), tiers).at(0) ?? null;
   }
 
+  // Only the keyed posts API includes the UUID and email subject. Its reader
+  // is always anonymous, even when the request also carries a member cookie.
+  async function contentRows(
+    condition: SQL | undefined,
+    order: SQL[],
+    limit: number,
+    offset: number,
+    body = true,
+  ) {
+    if (type !== "post") throw new TypeError("Content queries require a post repository");
+    const filter = and(scope, published("anonymous"), condition);
+    const ids = relatedIds(filter, order, limit, offset);
+    const fields = {
+      ...publicFields,
+      // Avoid fetching large HTML values for narrow field selections.
+      html: body ? posts.html : sql<string>`''`,
+      uuid: posts.uuid,
+      email_subject: posts.email_subject,
+    };
+    const [items, [summary], relations, authors, tiers] = await db.batch([
+      db
+        .select(fields)
+        .from(posts)
+        .where(filter)
+        .orderBy(...order)
+        .limit(limit)
+        .offset(offset),
+      db.select({ total: count() }).from(posts).where(filter),
+      tagRows(db, ids),
+      authorRows(db, ids),
+      tierRows(db, ids),
+    ]);
+    // Ghost computes reading time before applying the paywall. Return only the
+    // aggregate and the anonymous preview, never the hidden suffix.
+    const visible = items.map(({ html, ...post }) => {
+      const access = post.visibility === "public";
+      return {
+        ...post,
+        access,
+        readingTime: body ? readingTime(html, !!post.featureImage) : undefined,
+        html: access ? html : html.slice(0, Math.max(0, html.indexOf("<!--members-only-->"))),
+      };
+    });
+    return {
+      posts: withTiers(withAuthors(withTags(visible, relations), authors), tiers),
+      total: summary.total,
+    };
+  }
+
   return {
     async create(input: Draft, publishBy?: string) {
       const now = new Date().toISOString();
@@ -478,6 +530,19 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
 
     findPublicById(id: string, reader?: Reader) {
       return findPublic(eq(posts.id, id), reader);
+    },
+
+    async findContentById(id: string, body = true) {
+      return (await contentRows(eq(posts.id, id), [], 1, 0, body)).posts.at(0) ?? null;
+    },
+
+    async findContentBySlug(slug: string, body = true) {
+      return (await contentRows(eq(posts.slug, slug), [], 1, 0, body)).posts.at(0) ?? null;
+    },
+
+    async listContent(options: ContentBrowse) {
+      const { condition, order, limit, offset } = await contentQuery(db, options);
+      return contentRows(condition, order, limit, offset, options.body);
     },
 
     async listPublic({

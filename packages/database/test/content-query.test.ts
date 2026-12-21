@@ -1,0 +1,295 @@
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { createPostRepository, publicRevision, type Draft } from "../src";
+import { content } from "./content";
+import { databaseRuntime, migratePosts, type TestDatabase } from "./d1";
+
+let runtime: ReturnType<typeof databaseRuntime>;
+let db: TestDatabase;
+let repo: ReturnType<typeof createPostRepository>;
+
+const base: Draft = {
+  id: "a",
+  slug: "harbor",
+  title: "Harbor's Log",
+  authorId: "owner",
+  publishedAt: "2022-06-11T12:00:00.991Z",
+  tags: [{ name: "Fleet" }, { name: "Weather" }],
+  ...content("Open"),
+};
+
+beforeEach(async () => {
+  runtime = databaseRuntime();
+  db = await runtime.getD1Database("DB");
+  await migratePosts(db);
+  repo = createPostRepository(db);
+  await repo.create({ ...base, featured: true, authorIds: ["owner", "writer"] }, "owner");
+  await repo.create(
+    {
+      ...base,
+      id: "b",
+      slug: "channel",
+      title: "Channel",
+      visibility: "members",
+      publishedAt: "2022-06-11T12:00:00.001Z",
+      authorId: "writer",
+      tags: [{ name: "#Proof" }, { name: "Fleet" }],
+      html: "<p>Lead</p><!--members-only--><p>Members timetable</p>",
+      email_subject: "Crossing",
+    },
+    "writer",
+  );
+  await repo.create(
+    {
+      ...base,
+      id: "c",
+      slug: "tide",
+      title: "Tide",
+      visibility: "paid",
+      publishedAt: "2022-05-10T12:30:00.000Z",
+      html: "<p>Paid body</p>",
+      tags: [],
+    },
+    "owner",
+  );
+  await repo.create({ ...base, id: "d", slug: "draft", publishedAt: null });
+  await createPostRepository(db, "page").create({ ...base, id: "e", slug: "page" }, "owner");
+});
+
+afterEach(() => runtime.dispose());
+
+async function ids(filter?: string, order?: string) {
+  const page = await repo.listContent({ filter, order, page: 1, limit: 100 });
+  expect(page.total).toBe(page.posts.length);
+  return page.posts.map((post) => post.id);
+}
+
+test("enforces post and publication scope before anonymous projection and withdrawal", async () => {
+  const saved = (await repo.findById("b"))!;
+  const row = await repo.findContentBySlug("channel");
+  expect(row).toMatchObject({
+    access: false,
+    uuid: saved.uuid,
+    html: "<p>Lead</p>",
+    readingTime: 0,
+    email_subject: "Crossing",
+  });
+  expect(await repo.findContentById("b")).toEqual(row);
+  expect(await repo.findContentById("c")).toMatchObject({ access: false, html: "" });
+  expect(await repo.findContentById("d")).toBeNull();
+  expect(await repo.findContentBySlug("page")).toBeNull();
+  const reader = await repo.findPublicById("b", "anonymous");
+  for (const field of ["uuid", "email_subject", "readingTime"])
+    expect(reader).not.toHaveProperty(field);
+  const page = await repo.listContent({ filter: "status:draft,type:post", page: 1, limit: 100 });
+  expect(page.posts.map((post) => post.id)).toEqual(["b", "a", "c"]);
+  expect(JSON.stringify(page)).not.toMatch(/Members timetable|Paid body|lexical|@example\.test/);
+  await repo.edit(saved.id, saved.updatedAt, { status: "draft" });
+  expect(await repo.findContentBySlug("channel")).toBeNull();
+  expect(await ids("uuid:" + saved.uuid)).toEqual([]);
+  expect(await ids("email_subject:Crossing")).toEqual([]);
+  expect(await ids("type:page")).toEqual([]);
+});
+
+test("keeps related rows, totals and page boundaries in sync with compound NQL", async () => {
+  const filter = "tag:fleet+(featured:true,visibility:members)";
+  expect(await ids(filter)).toEqual(["b", "a"]);
+  for (const page of [1, 2, 3]) {
+    const result = await repo.listContent({ filter, limit: 1, page });
+    expect(result.total).toBe(2);
+    expect(result.posts).toMatchObject(
+      page === 1
+        ? [
+            {
+              id: "b",
+              primaryTag: null,
+              tags: [{ slug: "hash-proof" }, { slug: "fleet" }],
+              authors: [{ slug: "writer" }],
+            },
+          ]
+        : page === 2
+          ? [
+              {
+                id: "a",
+                primaryTag: { slug: "fleet" },
+                tags: [{ slug: "fleet" }, { slug: "weather" }],
+                authors: [{ slug: "owner" }, { slug: "writer" }],
+              },
+            ]
+          : [],
+    );
+  }
+  expect(await ids("tag:fleet+-(primary_tag:fleet,visibility:paid)")).toEqual(["b"]);
+  expect(await ids("visibility:paid,visibility:members+featured:true")).toEqual(["c"]);
+  expect(await ids("visibility:-[public,members]")).toEqual(["c"]);
+  expect(await ids("visibility:[members,public]+featured:false")).toEqual(["b"]);
+});
+
+test("uses whole-second dates, literal text, explicit order and bounded list bindings", async () => {
+  expect(await ids("published_at:'2022-06-11 12:00:00'")).toEqual(["b", "a"]);
+  expect(await ids("published_at:>2022-05-31+published_at:<='2022-06-11 12:00:00'")).toEqual([
+    "b",
+    "a",
+  ]);
+  expect(await ids("published_at:<now-1d")).toEqual(["b", "a", "c"]);
+  expect(await ids("title:~^'har'+title:~$'Log'")).toEqual(["a"]);
+  expect(await ids("title:'Harbor\\'s Log'")).toEqual(["a"]);
+  expect(await ids("title:-~'ar'")).toEqual(["b", "c"]);
+  expect(await ids("email_subject:-null")).toEqual(["b"]);
+  expect(await ids("email_subject:-[Crossing,Other]")).toEqual(["a", "c"]);
+  expect(await ids("posts_meta.meta_title:-missing")).toEqual(["b", "a", "c"]);
+  expect(await ids("custom_excerpt:-missing")).toEqual([]);
+  expect(await ids("-(email_subject:Crossing)")).toEqual(["a", "c"]);
+  expect(await ids("featured:false", "published_at asc")).toEqual(["c", "b"]);
+  expect(await ids(undefined, "featured desc,title ASC")).toEqual(["a", "b", "c"]);
+  expect(await ids(undefined, "published_at desc")).toEqual(["a", "b", "c"]);
+  expect(await ids(undefined, "unknown asc")).toEqual(["a", "b", "c"]);
+  const many = Array.from({ length: 240 }, (_, i) => "missing" + i);
+  const filter = "slug:[tide,harbor," + many.join(",") + ",channel]";
+  expect(await ids(filter)).toEqual(["c", "a", "b"]);
+  expect(await ids(filter, "slug asc")).toEqual(["b", "a", "c"]);
+});
+
+test("matches primary and additional tags and authors without duplicating posts", async () => {
+  const fleetId = (await repo.findById("a"))!.primaryTag!.id;
+  expect(await ids("tags.id:" + fleetId + "+tags.slug:weather")).toEqual([]);
+  expect(await ids("tags.id:" + fleetId + "+tags.slug:fleet")).toEqual(["b", "a"]);
+  expect(await ids("tag:fleet+tag:weather")).toEqual(["a"]);
+  expect(await ids("tag:fleet+tags.visibility:internal")).toEqual([]);
+  expect(await ids("tag:-null")).toEqual(["c"]);
+  expect(await ids("primary_tag:-weather")).toEqual(["a"]);
+  expect(await ids("tag:hash-proof")).toEqual(["b"]);
+  expect(await ids("primary_tag:hash-proof")).toEqual([]);
+  expect(await ids("tags:[weather+fleet]")).toEqual(["a"]);
+  expect(await ids("tags:-weather")).toEqual(["b", "c"]);
+  expect(await ids("tags:-[weather,hash-proof]")).toEqual(["c"]);
+  expect(await ids("authors.id:writer+author:owner")).toEqual([]);
+  expect(await ids("authors.id:writer+author:writer")).toEqual(["b", "a"]);
+  expect(await ids("author:writer+author:owner")).toEqual(["a"]);
+  expect(await ids("authors.slug:writer+primary_author:writer")).toEqual(["b"]);
+  expect(await ids("authors:[writer,guest]")).toEqual(["b", "a"]);
+  expect(await ids("author:-writer")).toEqual(["c"]);
+});
+
+test("a large gated post returns reading minutes without the protected suffix", async () => {
+  const hidden = "Private ".repeat(110000);
+  const saved = await repo.create(
+    {
+      ...base,
+      id: "large",
+      slug: "large",
+      visibility: "paid",
+      html: "<p>Lead</p><!--members-only--><p>" + hidden + "</p>",
+    },
+    "owner",
+  );
+  const result = await repo.listContent({ filter: "uuid:" + saved.uuid, page: 1, limit: 1 });
+  expect(result.posts).toMatchObject([{ html: "<p>Lead</p>", readingTime: 400, access: false }]);
+  expect(JSON.stringify(result)).not.toContain("Private");
+});
+
+test("narrow projections skip HTML in the D1 selection and omit computed reading time", async () => {
+  const queries: string[] = [];
+  const projected = createPostRepository(
+    new Proxy(db, {
+      get(target, key) {
+        if (key === "prepare")
+          return (query: string) => {
+            queries.push(query);
+            return target.prepare(query);
+          };
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }),
+  );
+  const { posts } = await projected.listContent({ page: 1, limit: 100, body: false });
+  expect(posts).toMatchObject([
+    { slug: "channel", access: false, html: "", readingTime: undefined },
+    { slug: "harbor", access: true, html: "", readingTime: undefined },
+    { slug: "tide", access: false, html: "", readingTime: undefined },
+  ]);
+  expect(await projected.findContentById("a", false)).toEqual(posts[1]);
+  expect(await projected.findContentBySlug("channel", false)).toEqual(posts[0]);
+  expect(queries.join(" ")).toMatch(/select/i);
+  expect(queries.join(" ")).not.toMatch(/\bhtml\b/i);
+  expect(await projected.findContentById("a")).toMatchObject({ html: base.html, readingTime: 0 });
+  expect(queries.join(" ")).toMatch(/\bhtml\b/i);
+});
+
+test("matches stored values and distinguishes post columns from metadata", async () => {
+  expect(await ids("comment_id:b")).toEqual(["b"]);
+  expect(await ids("posts.comment_id:b+posts_meta.email_subject:Crossing")).toEqual(["b"]);
+  expect(await ids("posts.canonical_url:null+posts_meta.meta_title:null")).toEqual(["b", "a", "c"]);
+  for (const key of [
+    "reading_time",
+    "auto_excerpt",
+    "custom_template",
+    "codeinjection_head",
+    "codeinjection_foot",
+    "frontmatter",
+    "feature_image_caption",
+    "posts_meta.frontmatter",
+    "posts.reading_time",
+  ])
+    expect(await ids(key + ":null"), key).toEqual(["b", "a", "c"]);
+  expect(await ids("reading_time:0")).toEqual([]);
+  for (const key of ["feature_image", "accent_color", "codeinjection_head", "codeinjection_foot"]) {
+    expect(await ids("tags." + key + ":null"), key).toEqual(["b", "a"]);
+  }
+  for (const key of [
+    "posts.meta_title",
+    "posts_meta.canonical_url",
+    "posts.frontmatter",
+    "posts_meta.reading_time",
+  ]) {
+    await expect(ids(key + ":null")).rejects.toMatchObject({ code: "SQLITE_ERROR" });
+  }
+});
+
+test("drops restricted filters, negated groups and order suffixes without using hidden bytes", async () => {
+  for (const filter of [
+    "authors.email:~'@'",
+    "authors.password.x:guess",
+    "primary_author.status:active",
+    "authors.roles.name:Owner",
+    "tags.created_at:null",
+    "show_title_and_feature_image:false",
+    "published_by:owner",
+    "post_revisions.author_id:owner",
+    "-(authors.email:~'@')",
+    "posts.html:~'Paid body'",
+    "lexical:~'Paid body'",
+    "plaintext:~'Paid body'",
+  ]) {
+    expect(await ids(filter), filter).toEqual(["b", "a", "c"]);
+    expect(await ids("featured:true+(" + filter + ")")).toEqual(["a"]);
+  }
+  for (const order of [
+    "email_only asc",
+    "recipient_filter asc",
+    "by asc",
+    "show_title_and_feature_image desc",
+    "html asc",
+  ])
+    expect(await ids(undefined, order), order).toEqual(["b", "a", "c"]);
+});
+
+test("rejects unsupported keys and excessive queries without changing publication data", async () => {
+  const revision = await publicRevision(db);
+  for (const [filter, code] of [
+    ["featured:", "FILTER_SYNTAX"],
+    ["tag:(", "FILTER_SYNTAX"],
+    ["not_a_column:x", "SQLITE_ERROR"],
+    ["access:true", "SQLITE_ERROR"],
+    ["tag.slug:fleet", "SQLITE_ERROR"],
+    ["__proto__:x", "SQLITE_ERROR"],
+    [Array(33).fill("tag:fleet").join("+"), "FILTER_UNSUPPORTED"],
+    ["-(".repeat(11) + "tag:fleet" + ")".repeat(11), "FILTER_UNSUPPORTED"],
+    ["slug:" + "a".repeat(8192), "FILTER_UNSUPPORTED"],
+  ])
+    await expect(ids(filter)).rejects.toMatchObject({ code });
+  expect(await ids("title:'x\\' OR 1=1 --'")).toEqual([]);
+  await expect(repo.listContent({ page: 1, limit: 101 })).rejects.toThrow(RangeError);
+  expect(await publicRevision(db)).toBe(revision);
+  expect(await ids()).toEqual(["b", "a", "c"]);
+});
