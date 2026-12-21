@@ -4,6 +4,7 @@ import {
   type PublicationSettings,
 } from "@ghostflare/database/staff";
 import { z } from "zod";
+import { analyticsConfig } from "../analytics/provider";
 import { failure, forbidden, readBody, respond } from "./http";
 import type { StaffIdentity } from "./roles";
 import type { StaffContext } from "./staff";
@@ -76,9 +77,9 @@ function navigation(key: string, value: unknown, origin: string) {
   return links.data;
 }
 
-function browse(site: PublicationSettings, group?: string | null, sender?: string) {
+function browse(site: PublicationSettings, env: StaffContext["env"], group?: string | null) {
   const groups = group?.split(",");
-  const settings =
+  const settings: { key: string; value: string | boolean | null }[] =
     !groups || groups.includes("site")
       ? [
           { key: "title", value: site.title || null },
@@ -89,7 +90,15 @@ function browse(site: PublicationSettings, group?: string | null, sender?: strin
       : [];
   if (!groups || groups.includes("comments"))
     settings.push({ key: "comments_enabled", value: site.comments_enabled });
-  const address = z.email().safeParse(sender);
+  if (!groups || groups.includes("analytics")) {
+    const configured = !!analyticsConfig(env);
+    settings.push(
+      { key: "web_analytics", value: site.web_analytics },
+      { key: "web_analytics_enabled", value: site.web_analytics && configured },
+      { key: "web_analytics_configured", value: configured },
+    );
+  }
+  const address = z.email().safeParse(env.DEFAULT_EMAIL_ADDRESS);
   if (!group && address.success)
     settings.push({ key: "default_email_address", value: address.data });
   return respond(200, {
@@ -102,7 +111,7 @@ export async function settings(ctx: StaffContext, actor: StaffIdentity) {
   const { request, env } = ctx;
   if (request.method === "GET") {
     const group = new URL(request.url).searchParams.get("group");
-    return browse(await publicationSettings(env.DB), group, env.DEFAULT_EMAIL_ADDRESS);
+    return browse(await publicationSettings(env.DB), env, group);
   }
   if (request.method !== "PUT") return new Response(null, { status: 405 });
   const body = await readBody(request, 1024 * 1024);
@@ -118,7 +127,11 @@ export async function settings(ctx: StaffContext, actor: StaffIdentity) {
   const patch: Partial<PublicationSettings> = {};
   let modelError: Response | undefined;
   for (const { key, value } of parsed.data.settings) {
-    if (key === "comments_enabled") {
+    if (key === "web_analytics") {
+      if (typeof value !== "boolean" && value !== "true" && value !== "false")
+        return invalid("Please select whether to track web analytics.", key);
+      patch.web_analytics = value === true || value === "true";
+    } else if (key === "comments_enabled") {
       if (value !== "all" && value !== "paid" && value !== "off")
         return invalid("Please select who can comment.", key);
       patch.comments_enabled = value;
@@ -152,7 +165,7 @@ export async function settings(ctx: StaffContext, actor: StaffIdentity) {
     : await publicationSettings(env.DB);
   if (!site) return forbidden("edit", "settings");
   if (modelError) return modelError;
-  const response = browse(site);
+  const response = browse(site, env);
   if (write) response.headers.set("X-Cache-Invalidate", "/*");
   return response;
 }

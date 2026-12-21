@@ -1,0 +1,38 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import type { Post } from "./index";
+import { emailCountSql } from "./newsletters";
+
+// Server only. The UUID also grants access to the unpublished preview.
+export type AnalyticsPost = Pick<
+  Post,
+  "id" | "uuid" | "slug" | "type" | "title" | "status" | "publishedAt" | "featureImage"
+> & { authors: string; sentCount: number | null };
+
+type Lookup = { ids?: string[]; uuids?: string[]; slugs?: string[]; latest?: number };
+
+export async function analyticsPosts(
+  db: D1Database,
+  { ids = [], uuids = [], slugs = [], latest = 0 }: Lookup,
+): Promise<AnalyticsPost[]> {
+  // Historical IDs may refer to withdrawn posts. Only live URLs resolve
+  // by slug. Bind each list once to stay below D1's parameter limit.
+  const limit = Number.isSafeInteger(latest) && latest > 0 ? latest : 0;
+  if (!ids.length && !uuids.length && !slugs.length && !limit) return [];
+  const { results } = await db
+    .prepare(`select p.id, p.uuid, p.slug, p.type, p.title, p.status,
+        p.published_at as publishedAt, p.feature_image as featureImage,
+        coalesce((select group_concat(u.name, ', ' order by a.sort_order)
+          from posts_authors a join staff_user u on u.id = a.author_id
+          where a.post_id = p.id), '') as authors,
+        nullif(${emailCountSql}, 0) as sentCount
+      from posts p left join post_emails e on e.post_id = p.id and e.id is not null
+      where p.id in (select value from json_each(?))
+        or p.uuid in (select value from json_each(?))
+        or (p.status = 'published' and p.slug in (select value from json_each(?)))
+        or p.id in (select id from posts where type = 'post' and status = 'published'
+          order by published_at desc, id desc limit ?)
+      order by p.published_at desc, p.id desc`)
+    .bind(JSON.stringify(ids), JSON.stringify(uuids), JSON.stringify(slugs), limit)
+    .all<AnalyticsPost>();
+  return results;
+}

@@ -72,6 +72,7 @@ function head(overrides: Partial<SourceOptions>) {
       navigation: [],
       secondary_navigation: [],
       comments_enabled: "all",
+      web_analytics: true,
     },
     ...overrides,
   });

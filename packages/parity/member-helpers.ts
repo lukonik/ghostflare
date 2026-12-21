@@ -1,10 +1,16 @@
 import { createPublicKey, randomUUID, verify, type JsonWebKey } from "node:crypto";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContextOptions, type Page } from "playwright";
 import { assert, expect } from "vitest";
 import { fixture } from "./fixture";
 import { staffGhostPublication } from "./staff-ghost-target";
 import { startMailCapture } from "./staff-mail";
 import { startStripeProvider, type StripeLinks } from "./stripe-provider";
+import {
+  analyticsSecret,
+  analyticsSite,
+  analyticsWorkspace,
+  startAnalyticsProvider,
+} from "./analytics-provider";
 
 export const admin = "/ghost/api/admin/";
 export const worker = process.env.PARITY_WORKER === "1";
@@ -128,18 +134,25 @@ export async function signOut(page: Page) {
   await identity(page, false);
 }
 
-export async function openPage(browser: Browser, origin: string) {
+export async function openPage(
+  browser: Browser,
+  origin: string,
+  analyticsOrigin?: string,
+  options?: Pick<BrowserContextOptions, "userAgent" | "timezoneId">,
+) {
   const page = await browser.newPage({
     baseURL: origin,
     serviceWorkers: "block",
     extraHTTPHeaders: { Origin: origin },
+    ...options,
   });
   page.setDefaultTimeout(10_000);
-  await page
-    .context()
-    .route("**/*", (route) =>
-      new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
-    );
+  await page.context().route("**/*", (route) => {
+    const requestOrigin = new URL(route.request().url()).origin;
+    return requestOrigin === origin || requestOrigin === analyticsOrigin
+      ? route.continue()
+      : route.abort();
+  });
 
   return page;
 }
@@ -153,6 +166,7 @@ interface MailOptions {
   stripeSecret?: string;
   bulkMail?: boolean;
   acceptBulk?: boolean;
+  analytics?: boolean;
 }
 
 export interface MailPublication {
@@ -167,10 +181,11 @@ export interface MailPublication {
   }>;
   origin: string;
   page: Page;
-  openViewer: () => Promise<Page>;
+  openViewer: (options?: Pick<BrowserContextOptions, "userAgent" | "timezoneId">) => Promise<Page>;
   mailUrl: string;
   replayNewsletter?: (emailId: string) => Promise<void>;
   stripe?: { origin: string; link: (links: StripeLinks) => void | Promise<void> };
+  analyticsOrigin?: string;
 }
 
 interface MemberFixture extends MailPublication {
@@ -185,6 +200,8 @@ export async function withMailPublication(
   let target: { origin: string; stop: () => void | Promise<void> } | undefined;
   let mail: Awaited<ReturnType<typeof startMailCapture>> | undefined;
   let provider: Awaited<ReturnType<typeof startStripeProvider>> | undefined;
+  let analyticsProvider: Awaited<ReturnType<typeof startAnalyticsProvider>> | undefined;
+  let analyticsOrigin: string | undefined;
   let stripe: MailPublication["stripe"];
   let mailUrl: string;
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
@@ -197,6 +214,10 @@ export async function withMailPublication(
       mail = await startMailCapture({ acceptBulk: options.acceptBulk });
       mailUrl = mail.url;
       if (options.stripeSecret) provider = await startStripeProvider();
+      if (options.analytics) {
+        analyticsProvider = await startAnalyticsProvider();
+        analyticsOrigin = analyticsProvider.origin;
+      }
       const publication = await workerPublication(
         {
           STAFF_MAIL_URL: mailUrl,
@@ -206,6 +227,15 @@ export async function withMailPublication(
           ...(options.acceptBulk ? { BULK_MAIL_URL: new URL("/bulk-mail/", mailUrl).href } : {}),
           ...(provider && options.stripeSecret
             ? { STRIPE_API_URL: provider.origin, STRIPE_WEBHOOK_SECRET: options.stripeSecret }
+            : {}),
+          ...(analyticsOrigin
+            ? {
+                TINYBIRD_ENDPOINT: analyticsOrigin,
+                TINYBIRD_TRACKER_ENDPOINT: analyticsOrigin + "/v0/events",
+                TINYBIRD_WORKSPACE_ID: analyticsWorkspace,
+                TINYBIRD_ADMIN_TOKEN: analyticsSecret,
+                TINYBIRD_SITE_UUID: analyticsSite,
+              }
             : {}),
         },
         options.secondReader,
@@ -243,7 +273,9 @@ export async function withMailPublication(
         options.stripeSecret,
         options.bulkMail,
         options.acceptBulk,
+        options.analytics,
       );
+      if (options.analytics) analyticsOrigin = `http://127.0.0.1:${(options.port ?? 2372) + 2}`;
       if (options.controlClock) tick = ghost.tick;
       target = ghost;
       mailUrl = ghost.mailUrl;
@@ -253,7 +285,12 @@ export async function withMailPublication(
     const { origin } = target;
     browser = await chromium.launch({ channel: "chrome" });
     const active = browser;
-    const page = await openPage(active, origin);
+    const page = await openPage(
+      active,
+      origin,
+      analyticsOrigin,
+      options.analytics ? { timezoneId: "UTC" } : undefined,
+    );
     const read = async (path: string, headers?: Record<string, string>) =>
       reader
         ? reader.fetch(origin + path, { redirect: "manual", headers })
@@ -262,11 +299,12 @@ export async function withMailPublication(
       origin,
       read,
       page,
-      openViewer: () => openPage(active, origin),
+      openViewer: (options) => openPage(active, origin, analyticsOrigin, options),
       mailUrl,
       replayNewsletter,
       tick,
       stripe,
+      analyticsOrigin,
     });
   } finally {
     try {
@@ -275,7 +313,7 @@ export async function withMailPublication(
       try {
         await target?.stop();
       } finally {
-        await Promise.all([mail?.stop(), provider?.stop()]);
+        await Promise.all([mail?.stop(), provider?.stop(), analyticsProvider?.stop()]);
       }
     }
   }

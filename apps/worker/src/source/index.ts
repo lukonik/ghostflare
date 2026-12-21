@@ -66,6 +66,14 @@ export interface SourceOptions {
   pages?: number;
   archivePath?: string;
   member?: boolean;
+  tracker?: {
+    host: string;
+    site: string;
+    post: string;
+    type: string;
+    member: string;
+    status: string;
+  };
   discussion?: { postId: string; member?: string; paid: boolean; disabled: boolean };
   theme?: string;
   preview?: { member: boolean };
@@ -322,6 +330,7 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     featured: options.featured.map(cardWithoutTags),
     theme: options.theme,
     preview: !!options.preview,
+    tracker: options.preview ? undefined : options.tracker,
     isPage: options.view === "page",
     font,
     css: [css, media && mediaStyles, options.discussion && commentStyles]

@@ -7,8 +7,9 @@ import { drizzle } from "drizzle-orm/d1";
 import ipaddr from "ipaddr.js";
 import { z } from "zod";
 import { account, session, user, verification } from "@ghostflare/database/staff";
+import type { AnalyticsEnv } from "../analytics/provider";
 
-export interface StaffEnv {
+export interface StaffEnv extends AnalyticsEnv {
   DB: D1Database;
   BETTER_AUTH_SECRET: string;
   ADMIN_ORIGIN?: string;

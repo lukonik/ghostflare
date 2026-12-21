@@ -14,6 +14,7 @@ import { AdminNavigation, postViews } from "./navigation";
 import { Members } from "./members";
 import { TierSettings } from "./tiers/settings";
 import { Comments } from "./comments";
+import { Analytics } from "./analytics";
 
 async function loadSession() {
   const { setup } = await getAdmin<{ setup: [{ status: boolean }] }>("authentication/setup/");
@@ -46,6 +47,8 @@ export function Admin() {
   const tagsScreen = screen === "/tags" || screen.startsWith("/tags/");
   const membersScreen = screen === "/members" || screen.startsWith("/members/");
   const commentsScreen = screen === "/comments";
+  const postAnalytics = /^\/posts\/analytics\/([a-z0-9_-]+)(?:\/web)?$/i.exec(screen);
+  const analyticsScreen = screen === "/analytics" || screen === "/analytics/web" || !!postAnalytics;
   const signup = /^\/signup(?:\/(.*))?$/.exec(screen);
   const signupScreen = Boolean(signup);
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
@@ -100,7 +103,7 @@ export function Admin() {
       if (
         !sameProfile &&
         (next.startsWith("/editor/") ||
-          /^\/(?:settings|tags|members|comments)(?:[/?]|$)/.test(next))
+          /^\/(?:settings|tags|members|comments|analytics|posts\/analytics)(?:[/?]|$)/.test(next))
       )
         await refetch();
       if (currentPath() !== next) return;
@@ -140,6 +143,7 @@ export function Admin() {
         tagsScreen ||
         membersScreen ||
         commentsScreen ||
+        analyticsScreen ||
         screen.startsWith("/editor/") ||
         staffScreen ||
         myProfile ||
@@ -162,6 +166,7 @@ export function Admin() {
     tagsScreen,
     membersScreen,
     commentsScreen,
+    analyticsScreen,
   ]);
 
   async function signedIn(created: boolean) {
@@ -238,6 +243,7 @@ export function Admin() {
     !tagsScreen &&
     !membersScreen &&
     !commentsScreen &&
+    !analyticsScreen &&
     !staffScreen &&
     !themeScreen &&
     !publicationScreen;
@@ -251,6 +257,7 @@ export function Admin() {
         postsActive={postsActive}
         activeView={status}
         settingsActive={publicationScreen}
+        analyticsActive={analyticsScreen}
       />
       {staffScreen && access.staffSettings ? (
         <StaffPanel
@@ -264,6 +271,14 @@ export function Admin() {
         <Members key={staff.id} screen={screen} />
       ) : commentsScreen && access.members ? (
         <Comments key={staff.id} staffId={staff.id} path={path} />
+      ) : analyticsScreen && access.administrator ? (
+        <Analytics
+          key={`${staff.id}:${postAnalytics?.[1] ?? "publication"}`}
+          staffId={staff.id}
+          postId={postAnalytics?.[1]}
+          web={screen.endsWith("/web")}
+          path={path}
+        />
       ) : tagsScreen && access.staffSettings ? (
         <TagScreen
           key={staff.id}
@@ -289,7 +304,8 @@ export function Admin() {
         publicationScreen ||
         tagsScreen ||
         membersScreen ||
-        commentsScreen ? (
+        commentsScreen ||
+        analyticsScreen ? (
         <main className="p-8">
           <h1 className="mb-2 text-xl font-semibold">Access denied</h1>
           <p role="alert" className="mb-4">

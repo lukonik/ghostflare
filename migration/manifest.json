@@ -1066,6 +1066,30 @@
             "target": "apps/worker/src/admin/comments.tsx confirms the action and restores posting rights separately from showing hidden comments.",
             "gaps": ["G02", "G15"],
             "issues": [36]
+          },
+          {
+            "path": "clients/admin/src/analytics/views/stats/web/web.tsx",
+            "operation": "Show publication traffic over a selected period",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/analytics/index.tsx and chart.tsx plot visitors and views, rank content, sources and locations and handle empty, unavailable and failing providers.",
+            "gaps": ["G10", "G15"],
+            "issues": [37]
+          },
+          {
+            "path": "clients/admin/src/posts/analytics/web/web.tsx",
+            "operation": "Open traffic for a published post",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/posts.tsx presents visitor counts and links to the date-filtered web report in apps/worker/src/admin/analytics/index.tsx.",
+            "gaps": ["G10", "G15"],
+            "issues": [37]
+          },
+          {
+            "path": "clients/admin/src/analytics/hooks/use-latest-post-stats.ts",
+            "operation": "Read the latest post separately from date-filtered rankings",
+            "classification": "port",
+            "target": "apps/worker/src/admin/analytics/index.tsx requests the latest publication and its visitor total since publication.",
+            "gaps": ["G10"],
+            "issues": [37]
           }
         ],
         "status": "in-progress",
@@ -1090,7 +1114,8 @@
           "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares the desktop member record for active, pending cancellation and ended subscriptions. Both targets retained the canceled annual plan in history.",
           "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts follows e2e/tests/admin/posts/publishing-to-segments.test.ts through final review. Both editors showed one Channel Pass subscriber on Dockside Dispatch and rendered the matching tier on desktop and a locked Channel Pass preview on mobile. newsletter-roles.test.ts exercised the picker without recipient reads.",
           "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts follows confirmation, a held submission, partial failure and retry on Ghost and the Worker. See clients/admin/src/posts/analytics/post-analytics.acceptance.test.tsx.",
-          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows clients/admin/src/comments/comments.acceptance.test.tsx. Compare settings, the moderation queue, hiding, restoration and suspended member access."
+          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows clients/admin/src/comments/comments.acceptance.test.tsx. Compare settings, the moderation queue, hiding, restoration and suspended member access.",
+          "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts compares seven desktop pairs and tests access to the two reports. The 30-day publication and post reports show 3 visitors each, with 7 and 4 views respectively."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1113,7 +1138,8 @@
           "#33 · The paired review confirmed matching plan values and the generic Subscription label after cancellation. G16 records missing menu actions and differences in layout and activity history.",
           "#34 · Independent review found computed tiers on public posts could select every tier. Only tier-restricted posts now seed the specific list. Paired review confirmed Continue, Close and the mobile Upgrade action fit after layout fixes. G15 records the read-only subject and differences in controls. Delivery remains off.",
           "#35 · Four desktop pairs showed the selected list, partial refusal and final submission. Independent visual review confirmed the action and subject fit. Ghost opens Post analytics after publication. G15 records layout and navigation differences.",
-          "#36 · Independent review identified missing individual suspension controls. The revised browser check disables and restores participation from the queue. G15 records differences in navigation and controls."
+          "#36 · Independent review identified missing individual suspension controls. The revised browser check disables and restores participation from the queue. G15 records differences in navigation and controls.",
+          "#37 · Independent and visual reviews led to a latest-post card, a visible zero baseline, grouped unknown locations and refreshed rankings on retry. G10 and G15 retain the simplified layout, provider errors and omitted controls."
         ]
       }
     },
@@ -1231,6 +1257,22 @@
             "target": "apps/worker/src/admin/editor/newsletter-delivery.tsx polls while active and refreshes the sending status after retry.",
             "gaps": ["G08"],
             "issues": [35]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/stats.ts",
+            "operation": "Query rankings, latest post stats and all-time visitor counts",
+            "classification": "port",
+            "target": "apps/worker/src/admin/analytics/index.tsx and admin/editor/posts.tsx use authenticated stats routes and separate query keys for periods and content types.",
+            "gaps": ["G10"],
+            "issues": [37]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/tinybird.ts",
+            "operation": "Read traffic metrics directly with the scoped reporting token",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/analytics/api.ts obtains config and a staff token, reads the KPI, source and location pipes and retries an expired token once.",
+            "gaps": ["G10"],
+            "issues": [37]
           }
         ],
         "status": "in-progress",
@@ -1238,13 +1280,15 @@
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-recovery.test.ts compares unreadable audio and a failed thumbnail PUT, a valid replacement and a reopened draft.",
           "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts checks zero writes for blank Name, a controlled 400, a single keyboard retry returning 201 and a fresh read of the slug and description.",
           "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts compares the addresses and totals of seven selections on both targets and captures the final scoped browser request. See clients/admin-x-framework/test/unit/utils/recipient-filter.test.ts. newsletter-roles.test.ts checks invalid fields, tiers and legacy segments. newsletter-preview.test.ts rejects an invalid member status.",
-          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts checks both targets for progress from one of two to two of two. Authors can read status but cannot retry. Competing and settled retries fail."
+          "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts checks both targets for progress from one of two to two of two. Authors can read status but cannot retry. Competing and settled retries fail.",
+          "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts compares the Ghost and Worker clients against the same loopback reporting service, including a 503 and recovery."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
           "#30 · Review identified a window for lost edits during the Worker session refresh. The departing form stays disabled until the new tag screen takes over.",
           "#34 · The comparison accounts for the inherited Harbor Pass selection before switching to Channel Pass. The supported union covers status and tiers. G08 leaves saved segments, labels and broader filters open.",
-          "#35 · Review verified that the Worker warns about an unknown outcome and hides retry. G08 leaves time estimates and full email representations open."
+          "#35 · Review verified that the Worker warns about an unknown outcome and hides retry. G08 leaves time estimates and full email representations open.",
+          "#37 · The report UI admits Owners and Administrators. Super Editors can also read a token. A failed provider read triggers an explicit Worker error. G10 records the different Ghost fallback."
         ]
       }
     },
@@ -2013,9 +2057,11 @@
           },
           {
             "path": "ghost/core/server/services/stats/posts-stats-service.js",
-            "operation": "Publication reports",
-            "classification": "adapt",
-            "target": "D1 counts and an optional analytics client. Compare role restrictions and working, absent and failing providers."
+            "operation": "Rank posts by visitors, fill empty positions and count visits by post",
+            "classification": "port",
+            "target": "apps/worker/src/analytics/index.ts and packages/database/src/analytics.ts join ranked paths to D1 post metadata. Latest post stats use the publication date and bulk counts use all dates. Newsletter performance remains separate under #38.",
+            "gaps": ["G10"],
+            "issues": [37, 38]
           },
           {
             "path": "ghost/core/server/data/exporter/site-exporter.ts",
@@ -2987,6 +3033,62 @@
             "target": "apps/worker/src/auth/audience.ts and packages/database/src/members.ts validate and atomically update restrictions. packages/database/src/member-commenting.ts computes the effective permission.",
             "gaps": ["G02"],
             "issues": [36]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/ghost_head.js",
+            "operation": "Attach the configured tracker to public Source pages",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/public.ts and source/metadata.liquid supply the site, public reporting ID and optional member context. Preview pages omit tracking.",
+            "gaps": ["G06", "G10"],
+            "issues": [37]
+          },
+          {
+            "path": "ghost/core/frontend/src/ghost-stats/ghost-stats.js",
+            "operation": "Collect visible page hits and campaign context",
+            "classification": "port",
+            "target": "apps/worker/src/analytics/tracker.js sends page_hit events to the configured collector. script.ts reuses the pinned countries-and-timezones mapping.",
+            "gaps": ["G10"],
+            "issues": [37]
+          },
+          {
+            "path": "ghost/core/server/services/tinybird/tinybird-service.js",
+            "operation": "Sign time-limited, site-scoped reporting grants",
+            "classification": "port",
+            "target": "apps/worker/src/analytics/provider.ts binds each pipe to the configured publication and signs three-hour read tokens using jose.",
+            "gaps": ["G10"],
+            "issues": [37]
+          },
+          {
+            "path": "ghost/core/server/services/stats/content-stats-service.js",
+            "operation": "Resolve ranked content by ID and path",
+            "classification": "adapt",
+            "target": "apps/worker/src/analytics/index.ts resolves D1 titles, archives and current paths. identity.ts derives public reporting UUIDs without publishing the private preview key.",
+            "gaps": ["G06", "G10"],
+            "issues": [37]
+          },
+          {
+            "path": "ghost/core/server/services/stats/utils/tinybird.ts",
+            "operation": "Fetch a page ranking or batch of visitor counts",
+            "classification": "adapt",
+            "target": "apps/worker/src/analytics/provider.ts validates results, declines redirects and returns empty rows on provider failure.",
+            "gaps": ["G10"],
+            "issues": [37]
+          },
+          {
+            "path": "ghost/core/server/services/settings-helpers/settings-helpers.js",
+            "operation": "Compute configured and enabled analytics settings",
+            "classification": "adapt",
+            "target": "apps/worker/src/auth/settings.ts combines optional Worker bindings with the D1 web_analytics preference in packages/database/migrations/0021_analytics.sql.",
+            "gaps": ["G10"],
+            "issues": [37]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/stats.js",
+            "operation": "Authorize and return publication and post web reports",
+            "classification": "port",
+            "target": "apps/worker/src/auth/index.ts dispatches authenticated requests to analytics/index.ts. Stats reads and issuing a reporting token use different grants.",
+            "gaps": ["G02", "G10"],
+            "issues": [37]
           }
         ],
         "status": "in-progress",
@@ -3015,7 +3117,8 @@
           "#33 · migration/sessions/phase-7.md · packages/parity/test/billing-access.test.ts translates ghost/test/e2e-api/members/webhooks.test.js and stripe-webhook-outcomes.test.ts into signed HTTP checks. Ghost and Worker agreed on rejection, activation, renewal, product and price changes, delayed retries, pending and final cancellation, account fields and raw paid and selected-tier Source pages. packages/database/test/subscriptions.test.ts checks rollback, contention and histories.",
           "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{preview,roles,cards}.test.ts compare Ghost and Worker using the cases in ghost/test/e2e-api/admin/{email-previews.test.js,member-filter-agreement.test.ts}. Two lists returned 3 and 4 subscribers. Opt-outs stayed excluded. HTML and plaintext agreed on links, tier gates, example values and CTAs. No mail was sent. packages/database/test/{members,subscriptions,tiers,posts}.test.ts exercise suppressions, pagination, overlapping access and subject limits.",
           "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts compares Ghost and Worker recipient sets, refusal, retry, one-click opt-out and gated HTML and text. See ghost/test/e2e-api/admin/email-retry.test.ts, ghost/test/e2e-api/admin/emails.test.js, ghost/test/integration/services/email-service/atomic-publish.test.ts and ghost/test/unit/server/services/email-service/send-eligibility.test.ts.",
-          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-api.test.ts and comment-access.test.ts compare ghost/test/e2e-api/members-comments/comments.test.js, post-access.test.js and ghost/test/e2e-api/admin/comments.test.js on the pinned release and Worker. See packages/database/test/comments.test.ts for rollback, size and role checks."
+          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-api.test.ts and comment-access.test.ts compare ghost/test/e2e-api/members-comments/comments.test.js, post-access.test.js and ghost/test/e2e-api/admin/comments.test.js on the pinned release and Worker. See packages/database/test/comments.test.ts for rollback, size and role checks.",
+          "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts replays eight browser visits in UTC and compares date filters, post metadata, empty rankings, roles, missing credentials, outage and recovery. See apps/worker/test/analytics.test.ts and packages/database/test/analytics.test.ts for provider and D1 checks."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3042,7 +3145,8 @@
           "#33 · Independent review led to product-based lookup, default tier discovery, weekly and nullable prices, legacy comp status, removal of stale staff grants and version rotation even on unchanged reads. G09 records the separate legacy subscription cancellation difference and unverified provider writes.",
           "#34 · Review confirmed restricted roles can preview without browsing members. Personalized links that become invalid return 422 without exposing the member. Oversized documents fail before parsing nested HTML. G08 records rendering limits and the remaining delivery work.",
           "#35 · Independent review covered the stale cutoff, deletion, legacy rows, the synthetic address restriction and replay after settlement. G08 records the earlier audience snapshot, retained outcomes, local provider and outstanding hosted checks. No exception was approved.",
-          "#36 · Independent review checked suspension and report permissions, redacted parent and reply projections, staff excerpts and vote ordering. G02 and G06 retain API, hosted scale, preview key and notification differences. No exception was approved."
+          "#36 · Independent review checked suspension and report permissions, redacted parent and reply projections, staff excerpts and vote ordering. G02 and G06 retain API, hosted scale, preview key and notification differences. No exception was approved.",
+          "#37 · Review added the single-post endpoint and a missing-post check. G10 retains historical UUID mapping, hosted ingestion, provider SQL, session assignment, timezones and attribution."
         ]
       }
     },
@@ -4036,7 +4140,8 @@
           "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts checked repeated GET, HEAD and conditional 304. feature-images.test.ts checked cover removal on warm Source and Content API reads.",
           "#28 · migration/sessions/phase-7.md · packages/parity/test/related-posts.test.ts alternated which local Worker filled the shared cache. Source changed revisions after edits, member and custom reads bypassed it and old rendered articles were isolated by a new cache name.",
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-metadata.test.ts verifies cold and warm responses after edits, a rejected write, clearing overrides and applying a custom canonical. source-design.test.ts checks saved versus draft display.",
-          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks anonymous hits, personalized bypasses, a warm public-to-selected edit and a renamed tier across local Worker readers."
+          "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks anonymous hits, personalized bypasses, a warm public-to-selected edit and a renamed tier across local Worker readers.",
+          "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts isolates a signed-in member from anonymous readers on a warm Source permalink, toggles collection, withdraws the post and confirms that the preview contains no tracker."
         ],
         "review": [
           "Independent review found no pilot leak. Local cache hits checked on listing, slug, keyed browse and read. In-flight and geographic cases remain open under G06. See migration/sessions/phase-5.md.",
@@ -4045,7 +4150,8 @@
           "#25 · Public revision rotation invalidates previous markup. Review verified access checks precede the legacy image upgrade. Distributed behavior remains open in G06.",
           "#28 · Review confirmed cross-reader hits and verified that preview audience changes cannot grant related access. G06 retains distributed invalidation.",
           "#29 · apps/worker/src/posts/cache.ts replaces the old cache namespace. The key includes the D1 revision and Source settings version and distinguishes structured data modes. Distributed behavior remains in G06.",
-          "#32 · No stale body survived a switch, revocation or new grant. G06 retains distributed cache and fill-race checks."
+          "#32 · No stale body survived a switch, revocation or new grant. G06 retains distributed cache and fill-race checks.",
+          "#37 · The cache key includes the configured destination and site. Changing web_analytics increments the D1 revision. Distributed invalidation and personalized tracking across isolates remain open under G06 and G10."
         ]
       }
     },

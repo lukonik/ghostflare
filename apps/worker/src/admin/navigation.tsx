@@ -16,6 +16,7 @@ import {
   Plus,
   Settings,
   Tag,
+  TrendingUp,
   UserRound,
   UsersRound,
   X,
@@ -59,6 +60,7 @@ interface NavigationProps {
   postsActive: boolean;
   activeView?: Post["status"];
   settingsActive: boolean;
+  analyticsActive: boolean;
 }
 
 interface SidebarProps extends NavigationProps {
@@ -72,6 +74,7 @@ function SidebarLinks({
   postsActive,
   activeView,
   settingsActive,
+  analyticsActive,
   showComments,
 }: SidebarProps) {
   const access = staffAccess(staff);
@@ -84,12 +87,19 @@ function SidebarLinks({
         </span>
         <strong className="truncate text-[15px] font-semibold">{site?.title}</strong>
       </div>
+      {access.administrator && (
+        <div className="mt-5">
+          <NavLink href="#/analytics" current={analyticsActive}>
+            <TrendingUp size={iconSize} strokeWidth={1.5} aria-hidden /> Analytics
+          </NavLink>
+        </div>
+      )}
       {site?.url && (
         <a
           href={site.url}
           target="_blank"
           rel="noopener noreferrer"
-          className={sidebarAction + " mt-5"}
+          className={sidebarAction + (access.administrator ? "" : " mt-5")}
         >
           <Globe size={iconSize} strokeWidth={1.5} aria-hidden /> View site
         </a>
@@ -186,7 +196,7 @@ export function AdminNavigation(props: NavigationProps) {
   const sidebarId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
-  const { path, screen, staff, postsActive, settingsActive } = props;
+  const { path, screen, staff, postsActive, settingsActive, analyticsActive } = props;
   const { administrator, members } = staffAccess(staff);
   const { data: commentsMode } = useQuery({
     queryKey: ["admin", "comments-mode", staff.id],
@@ -261,6 +271,16 @@ export function AdminNavigation(props: NavigationProps) {
         className="fixed inset-x-0 bottom-0 z-20 border-t border-black/[.07] bg-[#f8f9f9]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <div className="mx-auto flex h-16 max-w-56 items-center justify-around">
+          {administrator && (
+            <a
+              href="#/analytics"
+              aria-current={analyticsActive ? "page" : undefined}
+              className="grid h-9 w-16 place-items-center rounded-full hover:bg-black/5 aria-[current=page]:bg-black/[.07]"
+            >
+              <TrendingUp size={18} strokeWidth={1.5} aria-hidden />
+              <span className="sr-only">Analytics</span>
+            </a>
+          )}
           <a
             href="#/posts/"
             aria-current={postsActive ? "page" : undefined}

@@ -102,6 +102,18 @@ Apply [0020](../packages/database/migrations/0020_comments.sql) after 0019 on a 
 
 The discussion on a published post can be read through the comments API even when the article requires payment. Source only embeds it for readers with article access. Keep subscriber-only text out of comments. The reader API withholds the article excerpt and preview key. See [G06](../migration/gaps.md#g06) and [G15](../migration/gaps.md#g15) for access and editor differences. This build does not send comment notifications.
 
+## Review publication traffic
+
+Apply [0021](../packages/database/migrations/0021_analytics.sql) to the disposable local database after 0020. The [analytics comparisons](../packages/parity/README.md#compare-publication-analytics) configure an isolated event collector and reporting service. They need no analytics account. With no provider configured, Source sends no page hits and Admin hides Web traffic.
+
+1. Open **Analytics** as Owner or Administrator. The overview shows unique visitors over the selected period, the latest published post's visitors since publication and a ranking of posts.
+2. Choose **Web traffic**. Switch between **Unique visitors** and **Total views**, change the date range, and compare **Posts** and **Pages**. The range includes the current day. Select a post to open its own report.
+3. Open **Posts** to check visitor counts across all dates. The action next to a published post opens its report. All staff roles can request counts from the stats API. The reporting credential requires permission to browse members.
+
+The Worker expects an HTTPS reporting origin in `TINYBIRD_ENDPOINT`, a public page-hit collector URL in `TINYBIRD_TRACKER_ENDPOINT`, `TINYBIRD_WORKSPACE_ID`, a stable `TINYBIRD_SITE_UUID` and the server secret `TINYBIRD_ADMIN_TOKEN`. Keep this signing key out of client code, URLs and source control. Set `TINYBIRD_VERSION` to `v2` only for versioned pipes. The local fixture uses HTTP on loopback for both endpoints and the publication. Browsers need access to the collector and permission to query the reporting origin with an Authorization header.
+
+With the bindings present, the publication's `web_analytics` setting defaults to true. To stop collection, an Owner or Administrator can PUT `{"settings":[{"key":"web_analytics","value":false}]}` to `/ghost/api/admin/settings/`. This invalidates cached pages. It does not erase prior reports or invalidate already issued reporting credentials. Page hits can include the member UUID and status, page address, campaign parameters, browser information and country inferred from the browser timezone. Preview pages omit the tracker. See [G10](../migration/gaps.md#g10) for differences and the limits of local verification.
+
 ## Customize Source
 
 Apply [0013_featured_posts.sql](../packages/database/migrations/0013_featured_posts.sql) and [0014_sharing_metadata.sql](../packages/database/migrations/0014_sharing_metadata.sql) after 0012. Apply each migration in one D1 batch. Use the existing `THEMES` R2 bucket. Leave the active theme set to the built-in Source.

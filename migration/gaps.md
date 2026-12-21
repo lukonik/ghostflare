@@ -161,7 +161,11 @@ The MySQL relay, hosted limits and contention, real mail transport, multi-addres
 
 ### G10
 
-**Reports** · #37, #38. Exercise known counts and role restrictions. Compare a working analytics stub with failing and absent configurations. An empty fallback can conceal missing data.
+**Publication traffic · #37.** The [controlled replay](../packages/parity/README.md#compare-publication-analytics) produced three visitors and seven views in 30 days on both targets. The first post received four of those views. Last 7 days, Today, a second empty period and all-time post totals exercise different date boundaries. The top-posts API calls its visitor count `views` and fills unused ranking positions with recent posts at zero. The Analytics screen requires Owner or Administrator. Super Editors can also request a scoped reporting token. All six staff roles can read the tested stats endpoints. Anonymous callers receive 403.
+
+With a known visit and a 503 response, both servers can return empty data. Ghost's web chart shows zeros. The Worker reports the failure and offers Retry, which refreshes the chart and rankings. With no configured provider neither site collects visits. See [G15](#g15) for presentation differences. The Worker derives a reporting UUID from the public post ID because the Admin UUID grants preview access after withdrawal. Migrating historical analytics keyed by Ghost UUIDs would need a mapping.
+
+The local provider groups controlled user agents by UTC day. Actual ingestion, session assignment, Tinybird SQL, non-UTC dates, daylight saving, historical migrations and hosted limits remain unverified. Tracking covers built-in Source. Advanced filters, attribution, live visitors and newsletter performance (#38) remain open. No exception was approved.
 
 ### G11
 
@@ -221,6 +225,8 @@ Ghost’s `clients/admin/src/layout/app-sidebar/post-sidebar-views.ts` hides the
 **Discussion controls · #36 · open differences.** The [five desktop pairs](../packages/parity/test/comments-browser.test.ts) show the same hidden parent, visible reply and suspended reader state. Ghost embeds Comments UI in an iframe. Source uses local controls with initial avatars, a native sort selector and inline actions. Sign-in prompts lead to the publication’s member controls. Suspended readers see a read-only like count and a direct Report action. The Worker lacks Ghost’s configured support link. Editing preserves untouched markup, but changing formatted text in the plain-text editor can remove links or quotes.
 
 The Worker shows one Access field in general Settings. Its Admin queue offers status and report filters without Ghost’s activity chart, rankings or time controls. The first Ghost row is partly under the sticky header in the capture. Fonts, menu placement, spacing and avatar styles differ. The full rich composer, reader-side staff tools and comment notification controls remain open. Mobile, keyboard-only use and assistive technology still need direct comparison.
+
+**Analytics · #37 · open differences.** [Seven desktop pairs](../packages/parity/test/publication-analytics.test.ts) compare Overview, publication and post reports with traffic and without it, an absent provider and a provider failure. The Worker has simpler navigation, charts and location lists. Ghost also shows a map, live counts, member and growth information, sharing and additional filters. Fonts, spacing and icons differ. Ghost redirects unauthorized viewers and hides unavailable Web traffic. Direct Worker links explain missing permissions or configuration. The Worker offers Retry on a provider error. Mobile, keyboard-only operation and assistive technology remain unchecked.
 
 ### G16
 

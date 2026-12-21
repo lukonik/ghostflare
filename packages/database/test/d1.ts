@@ -74,6 +74,7 @@ export async function migrateAfterAuthors(db: TestDatabase) {
   await migrate(db, "0018_newsletter_audience.sql");
   await migrate(db, "0019_newsletter_delivery.sql");
   await migrate(db, "0020_comments.sql");
+  await migrate(db, "0021_analytics.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

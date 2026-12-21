@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { analyticsPort, analyticsSecret, analyticsWorkspace } from "./analytics-provider";
 import { ghostStripePort, type StripeLinks } from "./stripe-provider";
 
 export function staffGhostPublication(
@@ -11,6 +12,7 @@ export function staffGhostPublication(
   stripeSecret?: string,
   bulkMail = false,
   acceptBulk = false,
+  analytics = false,
 ) {
   const project = `ghostflare-staff-parity-${randomUUID()}`;
   const origin = `http://127.0.0.1:${port}`;
@@ -68,6 +70,37 @@ ${preloads
 `
     : "";
   const stripePort = stripeSecret ? `, "127.0.0.1:${port + 2}:${ghostStripePort}"` : "";
+  const analyticsOrigin = `http://127.0.0.1:${port + 2}`;
+  const analyticsPublish = analytics ? `, "127.0.0.1:${port + 2}:${analyticsPort}"` : "";
+  const analyticsSettings = analytics
+    ? `      tinybird__workspaceId: ${JSON.stringify(analyticsWorkspace)}
+      tinybird__adminToken: ${JSON.stringify(analyticsSecret)}
+      tinybird__stats__endpoint: "http://127.0.0.1:${analyticsPort}"
+      tinybird__stats__endpointBrowser: ${JSON.stringify(analyticsOrigin)}
+      tinybird__tracker__endpoint: "${analyticsOrigin}/v0/events"
+      tinybird__tracker__datasource: "analytics_events"
+`
+    : "";
+  const analyticsService = analytics
+    ? `  analytics:
+    extends:
+      file: compose.yaml
+      service: ghost
+    ports: !reset []
+    volumes: !override
+      - type: bind
+        source: ${JSON.stringify(fileURLToPath(new URL("./analytics-provider.ts", import.meta.url)))}
+        target: /parity/analytics-provider.ts
+        read_only: true
+    network_mode: service:ghost
+    environment:
+      PARITY_ANALYTICS_PROVIDER: "1"
+    entrypoint: ["node", "/parity/analytics-provider.ts"]
+    command: []
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:${analyticsPort}/health').then(r => process.exit(r.ok ? 0 : 1))"]
+`
+    : "";
   const mailgunSettings =
     bulkMail || acceptBulk
       ? `      bulkEmail__mailgun__apiKey: "parity-mailgun-key"
@@ -78,12 +111,12 @@ ${acceptBulk ? '      bulkEmail__batchSize: "1"\n      bulkEmail__mailgun__testm
       : "";
   const override = `services:
   ghost:
-${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"${stripePort}]
+${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"${stripePort}${analyticsPublish}]
     environment:
       url: ${origin}
       privacy__useStructuredData: "${useStructuredData}"
       security__staffDeviceVerification: "true"
-${stripeSettings}${mailgunSettings}  mailbox:
+${stripeSettings}${mailgunSettings}${analyticsSettings}  mailbox:
     extends:
       file: compose.yaml
       service: ghost
@@ -102,7 +135,7 @@ ${stripeSettings}${mailgunSettings}  mailbox:
     command: []
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1026/mail/').then(r => process.exit(r.ok ? 0 : 1))"]
-${stripeService}`;
+${stripeService}${analyticsService}`;
 
   function compose(...args: string[]) {
     return execFileSync(
@@ -152,7 +185,7 @@ ${stripeService}`;
       try {
         compose("up", "-d", "--wait");
       } catch (error) {
-        if (complimentaryTiers || stripeSecret) compose("logs", "--tail", "30");
+        if (complimentaryTiers || stripeSecret || analytics) compose("logs", "--tail", "30");
         throw error;
       }
     },

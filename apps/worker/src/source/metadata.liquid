@@ -1,5 +1,8 @@
 {% if metaDescription and metaDescription != empty %}<meta name="description" content="{{ metaDescription }}">{% endif %}
   <link rel="alternate" type="application/rss+xml" title="{{ title }}" href="{{ rssUrl }}">
+  {% if tracker %}
+  <script defer src="/public/ghost-stats.min.js" data-host="{{ tracker.host }}" data-stringify-payload="false" data-datasource="analytics_events" tb_site_uuid="{{ tracker.site }}" tb_post_uuid="{{ tracker.post }}" tb_post_type="{{ tracker.type }}" tb_member_uuid="{{ tracker.member }}" tb_member_status="{{ tracker.status }}" tb_gift_link=""></script>
+  {% endif %}
   {% if sharing %}
   <meta property="og:site_name" content="{{ title }}">
   <meta property="og:type" content="{{ sharing.type }}">

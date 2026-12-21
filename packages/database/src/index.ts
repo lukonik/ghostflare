@@ -17,6 +17,7 @@ export {
   type TierInput,
 } from "./tiers";
 export { setMemberTiers } from "./members";
+export { analyticsPosts, type AnalyticsPost } from "./analytics";
 
 import {
   authorFilter,

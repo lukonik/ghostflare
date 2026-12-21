@@ -337,6 +337,38 @@ try {
 
 Changed mode must fail at the stale default newsletter and both incorrect Admin switch values. It changes only the compared result. Restore ordinary mode before relying on the captures under the ignored `packages/parity/test-results/member-portal/`. Compare the selected controls and member fields. The Admin details have different page heights and scroll positions. [G16](../../migration/gaps.md#g16) records the remaining differences.
 
+## Compare publication analytics
+
+Use the owner-session prerequisites and leave loopback ports 2570–2584 free. [These checks](test/publication-analytics.test.ts) run on disposable publications. They delete only the local Ghost fixture's default post before comparing rankings. The [provider](analytics-provider.ts) runs alongside Ghost in its network namespace or on the loopback interface for the Worker. Keep real provider credentials out of the fixture.
+
+```powershell
+node reference/checkout.mjs
+Remove-Item Env:PARITY_WORKER, Env:PARITY_TARGET -ErrorAction SilentlyContinue
+pnpm parity publication-analytics -t 'replays public' --mode changed --reporter=verbose
+pnpm parity publication-analytics --reporter=verbose
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+  pnpm parity publication-analytics -t 'replays public' --mode changed --reporter=verbose
+  pnpm parity publication-analytics --reporter=verbose
+} finally {
+  Remove-Item Env:PARITY_WORKER
+}
+```
+
+Each changed run must fail at **Total views** with 8 instead of 7. The fixture alters only the returned KPI. Omit `--mode changed` to repeat the original comparison. Chrome uses the synthetic monitoring switch to exercise the actual reader script. The browser clock anchors Today to 18 November 2026 UTC. The publication and provider still use their own clocks for token expiry.
+
+| Query                          | Expected result                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------------- |
+| 20 October through 18 November | Seven of eight page hits, three visitors. The first post has four views by three visitors.    |
+| Last seven days                | Five views by two visitors. The first post has three views by two visitors.                   |
+| Today and 11–14 October        | No traffic. The top-posts endpoint fills the empty ranking with the two latest posts at zero. |
+| All-time visitor counts        | Three on the first post and two on the second. The latter includes the 10 October visit.      |
+
+Each synthetic browser has a distinct user agent. The provider groups hits from the same synthetic visitor and UTC day, checks the signed workspace and site-scoped read grant, and filters recorded events per request. This verifies report consumption and identity mapping. Production session assignment and Tinybird SQL run outside this fixture. See the pinned `ghost/core/server/data/tinybird/tests/` cases for the original pipe checks.
+
+Each provider state covers six staff roles and an anonymous browser. The tests check reporting credentials and four stats endpoints with a working provider, a 503 after a known hit and no configuration. The outage case also tests recovery. The Worker checks that the tracker on a warm permalink isolates a signed-in member from anonymous readers, honors setting changes and stays off the private preview after withdrawal. Inspect paired screenshots under ignored `packages/parity/test-results/publication-analytics/`. See [G10](../../migration/gaps.md#g10) for interpretation.
+
 ## Compare post discussion and moderation
 
 Use the owner-session prerequisites and leave ports 2422–2423 and 2528–2529 free. The tests create fresh loopback publications, use separate staff, member and anonymous sessions, and capture mail locally. The browser serves the pinned Comments UI 1.6.0 bundle and empty Ghost Admin font CSS from the test harness. Browser requests otherwise stay on the local publication. The complimentary tier fixture uses local member records and requires no Stripe account. Each changed run below should fail three assertions. Restore the comparison by dropping `--mode changed`.

@@ -18,6 +18,8 @@ import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
 import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } from "../source";
 import { currentStaff, type StaffEnv } from "../auth";
+import { analyticsConfig } from "../analytics/provider";
+import { analyticsUuid } from "../analytics/identity";
 import { browseTiers, postTiers } from "../auth/tiers";
 import { denied, failure, respond } from "../auth/http";
 import { previewSettings } from "../themes/settings-api";
@@ -317,10 +319,16 @@ export async function publicPage(request: Request, env: ThemeEnv) {
   // Read the exact settings used for this render before the cache lookup.
   // Uploaded packages never inherit the built-in theme's customizations.
   const settings = active ? undefined : await sourceSettings(env.THEMES);
+  const analytics = analyticsConfig(env);
   const variant = active?.templates
     ? null
     : [
         "source",
+        // A binding change can disable collection or change its destination
+        // without a D1 write. Never serve the previous site's tracker.
+        analytics
+          ? analytics.stats.id + "/" + encodeURIComponent(analytics.tracker)
+          : "no-tracking",
         env.USE_STRUCTURED_DATA === "true" ? "social" : "private",
         active?.name ?? "source",
         active?.version ?? settings?.version,
@@ -328,7 +336,8 @@ export async function publicPage(request: Request, env: ThemeEnv) {
   return cachedPublic(
     request,
     env,
-    () => renderPage(request, env, active, settings?.values ?? sourceDefaults),
+    () =>
+      renderPage(request, env, active, settings?.values ?? sourceDefaults, undefined, analytics),
     variant,
   );
 }
@@ -356,6 +365,7 @@ async function renderPage(
   active: Awaited<ReturnType<typeof activeTheme>>,
   custom: SourceSettings,
   preview?: { detail: PublicPost; member: boolean },
+  analytics?: ReturnType<typeof analyticsConfig>,
 ) {
   const { origin, pathname, search } = new URL(request.url);
   const archive = /^\/(tag|author)\/([^/]+)(?:\/page\/(\d+)|\/(rss))?\/?$/i.exec(pathname);
@@ -444,7 +454,9 @@ async function renderPage(
   if (!detail && page > pages) return missingPage({ invalidPage: true });
   const comments =
     detail && view === "post" && detail.access && !preview && site.comments_enabled !== "off";
-  const commenter = comments && account ? await getMemberByUuid(env.DB, account.id) : null;
+  const tracking = site.web_analytics && !preview && analytics;
+  const profile =
+    (comments || tracking) && account ? await getMemberByUuid(env.DB, account.id) : null;
   const html = renderSource(
     {
       view,
@@ -452,6 +464,16 @@ async function renderPage(
       origin,
       key,
       custom,
+      tracker: tracking
+        ? {
+            host: tracking.tracker,
+            site: tracking.stats.id,
+            post: detail ? analyticsUuid(detail.id) : "undefined",
+            type: detail ? detail.type : "null",
+            member: profile?.uuid ?? "undefined",
+            status: profile?.status ?? "undefined",
+          }
+        : undefined,
       useStructuredData: env.USE_STRUCTURED_DATA === "true",
       featured:
         headerCount && custom.show_featured_posts
@@ -480,9 +502,9 @@ async function renderPage(
       discussion: comments
         ? {
             postId: detail.id,
-            member: commenter?.uuid,
-            paid: !!commenter && commenter.status !== "free",
-            disabled: commenter?.can_comment === false,
+            member: profile?.uuid,
+            paid: !!profile && profile.status !== "free",
+            disabled: profile?.can_comment === false,
           }
         : undefined,
       member,

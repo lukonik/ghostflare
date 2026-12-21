@@ -18,6 +18,7 @@ export type NavigationItem = {
 const defaults = {
   title: "Ghost",
   comments_enabled: "all" as const,
+  web_analytics: true,
   description: "Thoughts, stories and ideas.",
   navigation: [
     { label: "Home", url: "/" },
@@ -28,6 +29,7 @@ const defaults = {
 
 export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
+  web_analytics: integer({ mode: "boolean" }).notNull().default(defaults.web_analytics),
   comments_enabled: text({ enum: ["all", "paid", "off"] })
     .notNull()
     .default(defaults.comments_enabled),
@@ -52,6 +54,7 @@ export type PublicationSettings = Omit<typeof publication.$inferSelect, "id">;
 const settingsFields = {
   title: publication.title,
   comments_enabled: publication.comments_enabled,
+  web_analytics: publication.web_analytics,
   description: publication.description,
   navigation: publication.navigation,
   secondary_navigation: publication.secondary_navigation,

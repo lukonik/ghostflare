@@ -11,7 +11,7 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0020_comments.sql](migrations/0020_comments.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0021_analytics.sql](migrations/0021_analytics.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
 
 The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. Explicit readers can see published restricted titles. Pass `"anonymous"` for visitors or `{ uuid }` from a verified member session. The legacy `"member"` reader gives verified members free access only. Public queries omit Lexical and the preview UUID. The listing returns posts, access decisions and the filtered total from the same database snapshot.
 
@@ -83,6 +83,17 @@ Apply [0020](migrations/0020_comments.sql) in one D1 batch after 0019. Existing 
 - **Replace** the vote transaction in `CommentsService` with a unique comment and member pair and a conditional upsert. Duplicate reports are ignored. Deleting a member clears the author and reporter references and removes their votes. Deleting the post removes the discussion.
 
 [Local checks](test/comments.test.ts) cover permissions, withdrawal, moderation, suspension expiry, reply paths, competing votes, rollback and retries. A 1,950,007-byte UTF-8 body reopened unchanged after a 2,010,000-byte replacement failed. The same row budget as posts applies here. The Worker can enforce a smaller request limit. A page includes all displayable replies to its roots, so thread size still affects memory and response size. For Admin excerpts without a custom excerpt, the repository returns the first 8,000 characters of post HTML for text extraction. Pages with extensive markup before the text may yield a shorter excerpt. Hosted limits, notification delivery, event dispatch and action history are outside these checks.
+
+## Publication analytics
+
+Apply [0021](migrations/0021_analytics.sql) in one D1 batch after 0020. New and upgraded publications default to `web_analytics = true`, matching Ghost's `add-web-analytics-setting.ts` migration and `default-settings.json`. Only an active Owner or Administrator can change it through [publication settings](src/staff.ts). The upgrade rotates the public revision once. The existing `site_changed` trigger rotates it on subsequent saves. [Publication tests](test/publication.test.ts) cover upgrades, toggles, denied updates and rollback.
+
+[analyticsPosts](src/analytics.ts) is a server-only lookup for authorized staff requests. Its UUID grants preview access. Keep it out of tracking requests and public responses. The query selects metadata without post bodies and binds each identifier list as one JSON value.
+
+- **Port** the UUID lookup in `ContentStatsService.lookupPostTitles` from `core/server/services/stats/content-stats-service.js`. Historical IDs and UUIDs can resolve a withdrawn draft. A slug only matches a published post or page. The Worker handles type filters and other URL resources. Compare `lookupPostTitles` and `enrichTopContentData` in `test/unit/server/services/stats/content.test.js`.
+- **Port** the metadata selection in `PostsStatsService.getTopPostsViews` from `core/server/services/stats/posts-stats-service.js`. The query combines matches with the requested number of latest published posts across all audiences. It returns each record once in descending publication order, breaking ties by descending ID. The Worker applies provider ranking and fills empty positions. Author names follow the current byline. The newsletter count follows the local delivery report and returns null for zero or absent counts. Compare the multiple author and zero-view cases in `test/unit/server/services/stats/posts.test.js`. Ghost's `getPostsVisitorCounts` reads provider data directly.
+
+[Local D1 checks](test/analytics.test.ts) exercise 110 UUIDs, duplicate selectors, a large restricted post, publication and withdrawal, byline changes and a subscriber leaving before submission. Provider requests, tracking identifiers, open and click events and member attribution are outside this repository.
 
 ## Feature images
 

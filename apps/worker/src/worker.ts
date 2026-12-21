@@ -2,6 +2,7 @@ import start from "@tanstack/react-start/server-entry";
 import type { ScheduledController } from "@cloudflare/workers-types";
 import { publishDue } from "@ghostflare/database";
 import { handleStaff, type StaffEnv } from "./auth";
+import { trackerScript } from "./analytics/script";
 import { handleMedia, type MediaEnv } from "./media";
 import { handleThemes, type ThemeEnv } from "./themes";
 import { handleMembers, handleUnsubscribe } from "./members";
@@ -19,6 +20,7 @@ export default {
 
   async fetch(request: Request, env: ThemeEnv & MediaEnv) {
     const { pathname, searchParams } = new URL(request.url);
+    if (pathname === "/public/ghost-stats.min.js") return trackerScript(request);
     if (pathname.startsWith("/ghost/api/admin/") || pathname.startsWith("/ghost/signup/")) {
       if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN) {
         return new Response("Admin is not configured", { status: 503 });

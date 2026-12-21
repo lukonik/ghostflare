@@ -118,10 +118,12 @@ const retryable = `e.status = 'failed' and e.unknown_count = 0 and e.failed_coun
 
 // Ghost sets submitted_at on creation, and replaces the intended count
 // with actual provider submissions only when the send completes.
+export const emailCountSql =
+  "case when e.status = 'submitted' then e.submitted_count else e.preflight_email_count end";
 const report = `select e.id, e.uuid, e.post_id, e.newsletter_id, e.status, e.subject,
   e.recipient_filter, e.preflight_email_count, e.submitted_count, e.failed_count, e.skipped_count,
   e.unknown_count, e.created_at, e.updated_at, e.created_at as submitted_at,
-  case when e.status = 'submitted' then e.submitted_count else e.preflight_email_count end as email_count,
+  ${emailCountSql} as email_count,
   case when e.unknown_count > 0 then 'Delivery outcome is unknown'
        when e.failed_count > 0 then 'Failed to submit newsletter' end as error,
   (${retryable}) as can_retry from post_emails e where e.id is not null`;

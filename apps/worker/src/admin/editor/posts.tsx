@@ -8,9 +8,24 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@ui-sdk/react/menu";
-import { ArrowUpRight, Check, Image, ListFilter, Pen, Plus, Star, Tag, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChartNoAxesColumn,
+  Check,
+  Eye,
+  Image,
+  ListFilter,
+  Pen,
+  Plus,
+  Star,
+  Tag,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { getAdmin } from "../api";
+import { adminRequest, getAdmin } from "../api";
+import { postAnalyticsUrl } from "../analytics";
+import { useWebAnalytics } from "../analytics/api";
+import { formatCount } from "../analytics/chart";
 import { postViews } from "../navigation";
 import { staffAccess, type StaffUser } from "../staff-access";
 import { readTag, tagsKey } from "../tags/api";
@@ -67,14 +82,19 @@ function PostRow({
   post,
   type,
   contributor,
+  analytics,
+  visitors,
 }: {
   post: ListEntry;
   type: EditorialType;
   contributor: boolean;
+  analytics: boolean;
+  visitors?: number;
 }) {
   const offsite = contributor && post.status === "published";
   const href = offsite ? post.url : editorUrl(type, post.id);
   const target = offsite ? "_blank" : undefined;
+  const details = postAnalyticsUrl(post.id);
   const thumbnail =
     "grid aspect-[16/10] w-20 shrink-0 place-items-center rounded-sm bg-black/[.07] text-[#797f86] lg:w-[100px]";
   const tones = {
@@ -130,15 +150,41 @@ function PostRow({
           </span>
         </span>
       </a>
+      {visitors !== undefined && (
+        <span className="hidden min-w-12 items-center justify-end gap-1.5 text-sm text-[#626971] sm:flex">
+          {analytics ? (
+            <a
+              aria-label={`Visitors: ${formatCount(visitors)}`}
+              href={`${details}/web`}
+              className="flex items-center gap-1.5 hover:text-[#15171a]"
+              title="Visitors"
+            >
+              <Eye size={16} strokeWidth={1.5} aria-hidden />
+              <span className="tabular-nums">{formatCount(visitors)}</span>
+            </a>
+          ) : (
+            <span
+              aria-label={`Visitors: ${formatCount(visitors)}`}
+              className="flex items-center gap-1.5"
+              title="Visitors"
+            >
+              <Eye size={16} strokeWidth={1.5} aria-hidden />
+              <span className="tabular-nums">{formatCount(visitors)}</span>
+            </span>
+          )}
+        </span>
+      )}
       <a
-        href={href}
-        target={target}
-        rel={offsite ? "noopener noreferrer" : undefined}
-        aria-label={`${offsite ? "View" : "Edit"} ${post.title}`}
+        href={analytics ? details : href}
+        target={analytics ? undefined : target}
+        rel={!analytics && offsite ? "noopener noreferrer" : undefined}
+        aria-label={analytics ? "Post analytics" : `${offsite ? "View" : "Edit"} ${post.title}`}
         data-testid="post-list-item-action"
         className="grid size-8 shrink-0 place-items-center rounded-full text-[#626971] hover:bg-black/5 hover:text-inherit"
       >
-        {offsite ? (
+        {analytics ? (
+          <ChartNoAxesColumn size={15} strokeWidth={1.5} aria-hidden />
+        ) : offsite ? (
           <ArrowUpRight size={16} strokeWidth={1.5} aria-hidden />
         ) : (
           <Pen size={15} strokeWidth={1.5} aria-hidden />
@@ -233,6 +279,22 @@ export function Posts({
   });
   const entries = data?.[plural];
   const next = data?.meta?.pagination.next;
+  const web = useWebAnalytics(staff.id);
+  const webEnabled = Boolean(web.data?.enabled && web.data.stats);
+  const postUuids = (entries ?? [])
+    .filter((post) => post.status === "published" && post.uuid)
+    .map((post) => post.uuid)
+    .sort();
+  const counts = useQuery({
+    queryKey: ["admin", "analytics", "visitor-counts", staff.id, postUuids],
+    enabled: webEnabled && postUuids.length > 0,
+    retry: false,
+    queryFn: async () => {
+      const response: { stats: [{ data: { visitor_counts: Record<string, number> } }] } =
+        JSON.parse(await adminRequest("stats/posts-visitor-counts/", "POST", { postUuids }));
+      return response.stats[0].data.visitor_counts;
+    },
+  });
 
   useEffect(() => {
     queryClient.removeQueries({ queryKey: publicationKey(type), exact: true });
@@ -330,7 +392,20 @@ export function Posts({
           className={entries?.length ? "lg:border-t lg:border-black/10" : undefined}
         >
           {entries?.map((post) => (
-            <PostRow key={post.id} post={post} type={type} contributor={access.contributor} />
+            <PostRow
+              key={post.id}
+              post={post}
+              type={type}
+              contributor={access.contributor}
+              analytics={
+                !!webEnabled && !isPage && access.administrator && post.status === "published"
+              }
+              visitors={
+                webEnabled && counts.data && post.status === "published"
+                  ? (counts.data[post.uuid] ?? 0)
+                  : undefined
+              }
+            />
           ))}
         </ul>
       </div>

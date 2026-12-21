@@ -14,6 +14,7 @@ let db: TestDatabase;
 
 const initial = {
   comments_enabled: "all",
+  web_analytics: true,
   title: "Harbor notes",
   description: "Thoughts, stories and ideas.",
   navigation: [
@@ -39,8 +40,12 @@ beforeEach(async () => {
     .run();
   await db.prepare("INSERT INTO publication (id, title) VALUES (1, ?)").bind(initial.title).run();
   await migrate(db, "0007_publication_settings.sql");
+  await migrate(db, "0008_pages.sql");
   await migrate(db, "0015_member_preferences.sql");
   await migrate(db, "0020_comments.sql");
+  const before = await publicRevision(db);
+  await migrate(db, "0021_analytics.sql");
+  expect(await publicRevision(db)).not.toBe(before);
 });
 
 afterEach(async () => runtime.dispose());
@@ -53,6 +58,27 @@ test("an upgraded publication and a new owner setup use the same defaults", asyn
   expect(await updatePublicationSettings(db, "owner", { title: "Early" })).toBeNull();
   await drizzle(db).insert(publication).values({ id: 1, title: initial.title });
   expect(await publicationSettings(db)).toEqual(initial);
+});
+
+test("toggling web analytics invalidates public pages and persists across unrelated edits", async () => {
+  const before = await publicRevision(db);
+  expect(await updatePublicationSettings(db, "admin", { web_analytics: false })).toEqual({
+    ...initial,
+    web_analytics: false,
+  });
+  expect(await publicRevision(db)).not.toBe(before);
+  await updatePublicationSettings(db, "owner", { title: "Harbor" });
+  const disabled = await publicRevision(db);
+  await expect(db.prepare("UPDATE publication SET web_analytics = 2").run()).rejects.toThrow();
+  expect(await publicRevision(db)).toBe(disabled);
+  expect(await publicationSettings(db)).toEqual({
+    ...initial,
+    title: "Harbor",
+    web_analytics: false,
+  });
+  await updatePublicationSettings(db, "owner", { web_analytics: true });
+  expect((await publicationSettings(db)).web_analytics).toBe(true);
+  expect(await publicRevision(db)).not.toBe(disabled);
 });
 
 test("overlapping partial updates preserve both menus in order and refresh public reads", async () => {
@@ -93,6 +119,7 @@ test("a failed multi-field save leaves the previous settings and public revision
   await expect(
     updatePublicationSettings(db, "owner", {
       title: "Discard this title",
+      web_analytics: false,
       secondary_navigation: [{ label: "⛴".repeat(650000), url: "/large/" }],
     }),
   ).rejects.toMatchObject({
@@ -106,6 +133,7 @@ test("a failed multi-field save leaves the previous settings and public revision
     navigation: [],
     secondary_navigation: [],
     comments_enabled: "off" as const,
+    web_analytics: false,
   };
   expect(await updatePublicationSettings(db, "owner", cleared)).toEqual(cleared);
   expect(await publicationSettings(db)).toEqual(cleared);
@@ -113,7 +141,12 @@ test("a failed multi-field save leaves the previous settings and public revision
 
 test("a pending edit loses permission after demotion, suspension or account removal", async () => {
   const before = await publicRevision(db);
-  const pending = () => updatePublicationSettings(db, "admin", { title: "Denied", navigation: [] });
+  const pending = () =>
+    updatePublicationSettings(db, "admin", {
+      title: "Denied",
+      navigation: [],
+      web_analytics: false,
+    });
   await db.prepare("UPDATE staff_user SET role = 'Editor' WHERE id = 'admin'").run();
   expect(await pending()).toBeNull();
   await db
