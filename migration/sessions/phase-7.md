@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-21 · **in progress** · 25 of 26 issues verified · [#43 remains open](https://github.com/lukonik/ghostflare/issues/43)
+2026-12-21 · **complete** · All 26 issues (#18–43) verified on main
 
 ## Batch 1 · Editorial roles
 
@@ -831,13 +831,32 @@ The first Worker delivery lacked revision history. Adding the snapshots exposed 
 
 All 14 role definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). This client lacked named role selection. Fresh contexts used the prescribed instructions, models and efforts for analyzer, database migrator, two test writers and independent reviewer. The GitHub CLI was signed out and a Git push dry run was denied. The verified owner connector read native dependencies and published against the expected parent. The fetched tree matched all 32 staged files. GitHub confirmed a single evidence comment and closure as completed.
 
+## Batch 26 · Self-hosted installation
+
+**Verified [#43](https://github.com/lukonik/ghostflare/issues/43#issuecomment-7920642597) on [main at aa24566](https://github.com/lukonik/ghostflare/commit/aa24566a64889e1fc12826fc0551433deba90e8d) on 2026-12-21.** The clean base at `f310553` matched batch 25. GitHub showed #1–42 completed, including the sole prerequisite #17. Each evidence commit was on main and in an earlier report.
+
+### Installation and isolation
+
+The [setup guide](../../docs/workspace.md#start-an-isolated-publication) starts the built Worker and Admin assets from the generated Wrangler configuration. Ghost's `ghost/core/boot.js` initializes adapters and the database. Wrangler provides the bindings and tracks the D1 migrations instead. The [paired test](../../packages/parity/test/installation.test.ts) follows `ghost/test/e2e-api/admin/setup.test.ts` and the [publishing trace](../inventory/publish.md). The two Ghost 6.85.0 instances at the `a52d8d3` baseline used separate SQLite volumes. The [Worker runner](../../packages/parity/installation-target.ts) gave each installation a fresh origin, secret and persistence directory. Each owner and reader used a separate browser context.
+
+| Expected behavior | Observed result |
+| --- | --- |
+| Provision the Worker locally without Ghost | A clean Windows workspace export without `upstream/` or `reference/` passed the frozen install, build and all 24 D1 migrations. Wrangler listed DB, THEMES, MEDIA, IMAGES and NEWSLETTER_QUEUE locally. The documented dev command passed `publishing.test.ts` against that disposable origin. An unconfigured preview served the smoke page and returned 503 for Admin setup. The absolute environment file path in the guide resolved a 503 during manual setup. |
+| Start two independent publications | On both targets, both sites reported setup incomplete. Setup and staff sign-in returned 201 on each site. The first owner created a Koenig draft in Admin, published it with a 200 response and uploaded a PNG. Each owner also saved a separate private draft. |
+| Reopen persisted state | Restarting the first installation preserved setup, owner identity, publication title and draft. The Worker repeated migration against the same store. An anonymous reader saw the article on Source and the keyed Content API returned its ID, title and HTML. The first installation served the original PNG bytes. |
+| Keep the first site's data out of the second | The second owner read their own title and draft, received 404 with `NotFoundError` for the first draft ID and found no first draft in the listing. Both public sites and Content APIs returned 404 for the private draft. Only the first origin served its published slug and image. A known media URL remains public on its own site. |
+
+For a check without network access, a separate Linux build used Node 24, the workspace files, `apps/` and `packages/`. After installing dependencies and Chrome, `RUN --network=none pnpm build` and `RUN --network=none PARITY_WORKER=1 pnpm parity test/installation.test.ts --reporter=verbose` passed. No Ghost checkout or service was present. The persistent reference stayed running outside the container and passed its smoke check.
+
+### Verification and review
+
+- The [installation comparison](../../packages/parity/README.md#compare-independent-installations) passed on Ghost and the Worker. With `--mode changed`, adding the first draft to a copy of the second listing failed the intended assertion on both. Both restored runs passed. Ghost also passed publishing, private draft and storage comparisons.
+- With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --fileParallelism --maxWorkers=2 --reporter=verbose` passed 80 tests in 65 files in 216.77 s. Storage is Ghost-only. The frozen install, build, typecheck, lint, formatting, 137 database tests, 37 Worker tests and staged diff checks passed. Vite retained its chunk-size warning.
+- [Manifest](../manifest.json) regeneration, verification and 17 inventory, manifest and graph tests passed. The five updated groups remain in progress. Across 10,202 paths in 69 groups, six decisions remain pending. There are no missing providers, cycles or complete groups.
+- Independent review found no blocker. The guide now explains that the unconfigured preview check needs a clean workspace because Vite can include development settings. [G13](../gaps.md#g13) records Ghost's starter content, optional setup fields, welcome mail and unverified hosted and upgrade behavior. This rehearsal covers local publication and the tested private drafts. No exception was approved.
+
+All 14 role definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Named role selection was unavailable. Fresh contexts used the prescribed instructions, models and efforts for analyzer, test writer and independent reviewer. The GitHub CLI was signed out and the Git push dry run was denied. The verified owner connector read native blockers and published against the expected parent. The fetched tree matched all ten staged files. GitHub confirmed one evidence comment and completion of #43.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. The **[self-hosted installation rehearsal (#43)](https://github.com/lukonik/ghostflare/issues/43)** is the only remaining Phase 7 issue. Its native dependency #17 is complete.
-
-| Waiting | Unfinished prerequisites |
-| --- | --- |
-| #44 | #43 |
-| #45 | #44 |
-
-Append the next batch to this report and preserve the earlier evidence. No deployment or release was performed.
+Use [`@prompts/phase-8.md`](../../prompts/phase-8.md). All native prerequisites for [the inventory and parity audit (#44)](https://github.com/lukonik/ghostflare/issues/44) are complete. [Release review (#45)](https://github.com/lukonik/ghostflare/issues/45) still depends on #44. Recheck the tracker at preflight. No deployment or release was performed.
