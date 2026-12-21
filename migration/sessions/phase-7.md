@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-21 · **in progress** · 20 of 26 issues verified · [#38–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-21 · **in progress** · 21 of 26 issues verified · [#39–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -663,14 +663,47 @@ Visual review of seven 1280 × 720 pairs confirmed the revised zero baseline, da
 
 The client lacked a named role selector and the CLI prompt lacked project role descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for analyzer, database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The GitHub CLI was signed out. The verified owner connector read native blockers and advanced main from [36f007a](https://github.com/lukonik/ghostflare/commit/36f007a211344696337d01102198cbb6ebd387d9) with an expected-parent check. The fetched tree matched all 39 staged files. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 21 · Newsletter performance
+
+**Verified [#38](https://github.com/lukonik/ghostflare/issues/38#issuecomment-7912092621) on [main at 14e4f10](https://github.com/lukonik/ghostflare/commit/14e4f10625b2f854708f93d524f245db79eedce0).** On 2026-12-21 preflight matched the preceding handoff at [c6a8a81](https://github.com/lukonik/ghostflare/commit/c6a8a81ffc04ea79982dba7e8b4ec138e8931511). Issues #1–37 were completed with evidence on main, including both prerequisites #35 and #37. This batch covered #38 alone.
+
+### Controlled comparison
+
+The [shared test](../../packages/parity/test/newsletter-analytics.test.ts) published one edition to four synthetic members. Ghost 6.85.0 polled a loopback Mailgun fixture through its installed [newsletter analytics service](../../packages/parity/ghost-newsletter-analytics.cjs). The Worker accepted equivalent authenticated callbacks from the controlled provider. Both targets served the tracked links from the captured messages. The browser stopped at each redirect.
+
+| Observation | Expected and observed on Ghost and the Worker |
+| --- | --- |
+| Submission | Four accepted envelopes. Both email reports initially showed four sent with zero deliveries, opens and failures. |
+| Twelve delivery, failure and open events | Three delivered, two opened, one permanent failure. An exact replay and another event ID for the same delivery or open did not inflate totals. A temporary failure followed by delivery counted as delivered. The repeated permanent bounce counted once and the edition stayed submitted. |
+| Unique clickers | Two readers followed the timetable. One clicked it twice and also visited the map. HEAD added no reader. A second placement of the same timetable URL went from zero to one on two visits by the first reader. The first placement stayed at two, the map at one and the edition at two. |
+| Published reports | Four sent and 50% for opens and clicks in Admin and the ranking. The split reports returned 0.5 each. The older combined SQLite report truncated both fractions to zero. The post reported four recipients, two opens and a 50% open rate. |
+| Access | All six staff roles could read the newsletter stats routes. Only Owners and Administrators could read link destinations. Anonymous report requests returned 403. The Worker rejected an unauthenticated event and cleared the post, counts and links when the staff session ended during polling. |
+
+### Implementation and review
+
+[Migration 0022](../../packages/database/migrations/0022_newsletter_performance.sql) keeps earlier editions untracked. [Event storage](../../packages/database/src/newsletter-events.ts) records a first timestamp for each outcome independently, with counters updated in the same D1 statement. [The Worker](../../apps/worker/src/analytics/newsletters.ts) asks the provider to retry a callback that races submission. The [post](../../apps/worker/src/admin/analytics/newsletter-post.tsx) and [publication](../../apps/worker/src/admin/analytics/newsletters.tsx) views read [newsletter statistics](../../packages/database/src/newsletter-stats.ts) independently of the web analytics provider. The [manifest](../manifest.json) records the server, Admin and API client operations.
+
+Independent review found that tracking failures could interrupt a send or redirect, repeated destinations shared a counter and a rejected refresh could leave private data visible. Regression checks cover all four corrections. On registration failure the original HTML and text remain usable. On click write failure the resolved destination still works. Separate placements have their own counts. Reopening the report groups the two timetable placements into three clicks while retaining two unique readers for the post.
+
+Visual review compared the post and both rate tabs at 1280 × 800. The revised captions, axes, charts and labeled comparison rings show matching counts and rates. Navigation, typography, local times and ports differ. Ghost's font CSS was stubbed. The Worker lacks Total subscribers, Growth, sharing and link editing. Mobile, keyboard-only use, hover, varied rates and multiple sends remain visually unchecked. [G08](../gaps.md#g08), [G10](../gaps.md#g10) and [G15](../gaps.md#g15) retain the differences. Coverage excludes live transport, hosted polling and scale, pixel loading, suppression and diagnostic history. The Worker leaves personalized links direct, limits tracking to 200 eligible placements per rendered message and can miss clicks before submission confirmation. No exception was approved.
+
+### Checks
+
+- Ghost checkout and smoke passed at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The checkout stayed clean. Checks used Node 26.15.0, pnpm 11.25.0, Chrome, Docker, disposable SQLite, local Miniflare, D1 and loopback mail.
+- The [comparison commands](../../packages/parity/README.md#compare-newsletter-performance) deliberately raised two opens to three. Both targets failed at that assertion. Restored Ghost and Worker comparisons passed in 27.64 s and 10.93 s respectively. Ghost also passed the newsletter delivery case and all three selected publication analytics permission and provider cases.
+- With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 68/69 across 57 files in 454.83 s. Storage is Ghost-only. The sole timeout in `media-cards` occurred before video upload. The same timing failure appeared once in five runs on the preceding main. A trace showed Enter preceding Koenig’s selection update after Ctrl+End. The original case passed in three isolated runs with the same built files and in 9.09 s on standalone rerun in this checkout. [G03](../gaps.md#g03) records the open timing issue. The media comparison was unchanged.
+- Frozen install, typecheck, lint, format, build, 110 database tests, 28 Worker tests and staged diff checks passed. Vite retained its chunk-size warning. Manifest regeneration and verification and all 17 inventory, manifest and graph tests passed. The 10,202 paths in 69 groups retain six pending decisions, no missing providers, no cycles and no complete groups.
+
+The client lacked a named role selector. All 14 local definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The repeated media timeout went to complex_migrator. The signed-out GitHub CLI could not read dependencies. The verified owner connector read the native blockers and published the reviewed tree with an expected-parent check. The fetched commit matched all 45 staged files. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#38, report newsletter performance](https://github.com/lukonik/ghostflare/issues/38)** is the earliest eligible issue. Its prerequisites #35 and #37 are complete. Issues #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#39, query content with an unchanged Ghost client](https://github.com/lukonik/ghostflare/issues/39)** is the earliest eligible issue. Its prerequisite #17 is complete. Issues #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
 | #41 and #42 | #40 |
-| #44 | #38, #39, #41, #42 and #43 |
+| #44 | #39, #41, #42 and #43 |
 | #45 | #44 |
 
 Append the next batch to this report and preserve the earlier evidence. No deployment or release was performed.
