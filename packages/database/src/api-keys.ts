@@ -3,17 +3,7 @@ import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { role, user } from "./staff";
-
-const integrations = sqliteTable("integrations", {
-  id: text().primaryKey(),
-  type: text({ enum: ["custom"] }).notNull(),
-  name: text().notNull(),
-  slug: text().notNull(),
-  icon_image: text(),
-  description: text(),
-  created_at: text().notNull(),
-  updated_at: text().notNull(),
-});
+import { hooks, integrations } from "./integration-tables";
 
 const keys = sqliteTable("api_keys", {
   id: text().primaryKey(),
@@ -44,12 +34,12 @@ export function integrationPermission(actor: Exclude<AdminActor, string>) {
     and integration_id = ${actor.integrationId} and type = 'admin' and role_id = ${adminRole})`;
 }
 
-function canManage(actorId: string) {
+export function canManage(actorId: string) {
   return sql`exists (select 1 from staff_user where id = ${actorId}
     and status = 'active' and role in ('Owner', 'Administrator'))`;
 }
 
-function randomHex(bytes: number) {
+export function randomHex(bytes: number) {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
@@ -239,9 +229,15 @@ export async function editIntegration(
   binding: D1Database,
   actorId: string,
   id: string,
-  patch: Partial<IntegrationInput>,
+  patch: Partial<IntegrationInput> & { webhooks?: never[] },
 ) {
   const db = drizzle(binding);
+  // Omission preserves the relation. An explicit [] removes every hook
+  // on this integration in the same transaction as the metadata edit.
+  const clear =
+    patch.webhooks?.length === 0
+      ? [db.delete(hooks).where(and(eq(hooks.integration_id, id), canManage(actorId)))]
+      : [];
   const [rows, related] = await db.batch([
     db
       .update(integrations)
@@ -254,6 +250,7 @@ export async function editIntegration(
       .where(and(eq(integrations.id, id), canManage(actorId)))
       .returning(),
     integrationKeys(db, actorId, id),
+    ...clear,
   ]);
   return withKeys(rows, related).at(0) ?? null;
 }

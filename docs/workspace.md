@@ -165,6 +165,17 @@ Use a fresh object for each edit. The client moves `id` into the URL and removes
 
 By default the Admin API returns the editable Lexical document. Ask for `html` or `plaintext` in `formats` to read the rendered body. For HTML input, supply `source: "html"` and use plain paragraphs. Rich HTML imports and legacy Mobiledoc input remain [open](../migration/gaps.md#g03).
 
+## Deliver post webhooks
+
+Apply [0024](../packages/database/migrations/0024_webhooks.sql) after 0023. The [paired tests](../packages/parity/README.md#compare-publication-webhooks) provision a receiver and two disposable publications. Use synthetic content. **Each destination can receive private material**, including withdrawn posts, staff profiles and earlier Lexical revisions.
+
+1. Configure `WEBHOOK_ORIGINS` with the exact trusted receiver origins, separated by commas, without paths or trailing slashes. Leave it unset to disable delivery. HTTPS is required except for a local publication and HTTP receiver both on `127.0.0.1`. The Worker checks the origin on registration and before each send. It never follows redirects.
+2. As Owner or Administrator, create a [custom integration](#use-admin-api-credentials). Send `POST /ghost/api/admin/webhooks/` with a `webhooks` array containing one object. Set `integration_id`, `target_url` and `event`. Supply a private, randomly generated `secret` for signed deliveries. An integration key always creates hooks on its own integration. Use a separate registration for each event.
+3. Choose `post.published` for publication, `post.published.edited` for live updates and `post.unpublished` for withdrawal. The Worker also accepts `post.added`, `post.edited` and `post.deleted`. An edit can trigger both a general event and a publication event.
+4. Read `GET /ghost/api/admin/integrations/{id}/?include=webhooks` with the staff session to inspect delivery times, statuses and errors. Keep the response private because it includes signing secrets. Send a partial update in the same envelope to `PUT /ghost/api/admin/webhooks/{id}/` or remove the destination with `DELETE /ghost/api/admin/webhooks/{id}/`. Deleting the parent integration removes all its hooks.
+
+Delivery runs after the post commits. Each receiver has two seconds to respond. There is no automatic retry. By default a failed HTTP response leaves the registration in place, including on 410. Set `WEBHOOK_ALLOW_INTERNAL` to the string `"true"` to reproduce the alternate Ghost transport's handling of HTTP errors. This records the status and removes a destination on 410. The origin restriction still applies. See [G09](../migration/gaps.md#g09) for limits.
+
 ## Query published posts
 
 Use the publication origin and its public Content API key from the homepage's `data-key` attribute. The [comparison](../packages/parity/README.md#compare-published-post-queries) runs this client against disposable publications. No new binding or migration is needed.

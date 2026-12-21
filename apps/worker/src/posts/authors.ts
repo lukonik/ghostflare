@@ -38,9 +38,17 @@ export function postAuthorFilter(
 
 // Resolve the extra staff-only fields after authentication. Public responses
 // always start from the restricted database projection below.
-export async function adminWriters(env: StaffEnv, origin: string, rows: { authors: Author[] }[]) {
+export async function adminWriters(
+  env: StaffEnv,
+  origin: string,
+  rows: { authors: Author[] }[],
+  withRoles = true,
+) {
   const ids = [...new Set(rows.flatMap((row) => row.authors.map((author) => author.id)))];
-  const [staff, roles] = await Promise.all([staffByIds(env.DB, ids), listRoles(env.DB)]);
+  const [staff, roles] = await Promise.all([
+    staffByIds(env.DB, ids),
+    withRoles ? listRoles(env.DB) : undefined,
+  ]);
   return new Map([...staff].map(([id, person]) => [id, serializeStaff(person, origin, roles)]));
 }
 

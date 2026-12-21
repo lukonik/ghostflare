@@ -201,8 +201,10 @@
       ],
       "G09": [
         "clients/admin",
+        "clients/admin-x-framework",
         "clients/portal",
         "ghost",
+        "packages/admin-api-schema",
         "packages/checkout",
         "packages/domain-events"
       ],
@@ -1151,7 +1153,8 @@
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows clients/admin/src/comments/comments.acceptance.test.tsx. Compare settings, the moderation queue, hiding, restoration and suspended member access.",
           "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts compares seven desktop pairs and tests access to the two reports. The 30-day publication and post reports show 3 visitors each, with 7 and 4 views respectively.",
           "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts compares the post and two publication tabs at 1280 × 800. Both targets show 4 sent, 2 opened, 2 clicked and 50% for each rate. The Worker drops private report data on a failed session refresh.",
-          "#40 · packages/parity/test/admin-tokens.test.ts uses apiKey.id and apiKey.secret from a self-only read and confirms the same signing format after rotation on both targets."
+          "#40 · packages/parity/test/admin-tokens.test.ts uses apiKey.id and apiKey.secret from a self-only read and confirms the same signing format after rotation on both targets.",
+          "#42 · migration/sessions/phase-7.md, batch 25 · The populated integration sent by custom-integration-modal.tsx is exercised by the paired API test. No settings screen is claimed."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1177,7 +1180,8 @@
           "#36 · Independent review identified missing individual suspension controls. The revised browser check disables and restores participation from the queue. G15 records differences in navigation and controls.",
           "#37 · Independent and visual reviews led to a latest-post card, a visible zero baseline, grouped unknown locations and refreshed rankings on retry. G10 and G15 retain the simplified layout, provider errors and omitted controls.",
           "#38 · Independent review added a session-loss test. Visual review aligned the publication scale, send caption and comparison rings. G15 retains missing subscriber growth, sharing and other controls.",
-          "#40 · API comparison only. No credential UI was ported or visually verified. See G02 and migration/sessions/phase-7.md, batch 23."
+          "#40 · API comparison only. No credential UI was ported or visually verified. See G02 and migration/sessions/phase-7.md, batch 23.",
+          "#42 · The reviewer traced the populated rename through useEditIntegration. Visual checks are pending for the settings screen."
         ]
       }
     },
@@ -1233,8 +1237,8 @@
       "work": {
         "classification": "adapt",
         "target": "Shared Admin API hooks and providers wired to TanStack Start. Compare query invalidation, upload errors, session loss and route changes.",
-        "gaps": ["G01", "G02", "G03", "G04", "G08", "G10", "G11", "G12", "G14", "G15"],
-        "issues": [9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41],
+        "gaps": ["G01", "G02", "G03", "G04", "G08", "G09", "G10", "G11", "G12", "G14", "G15"],
+        "issues": [9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41, 42],
         "operations": [
           {
             "path": "clients/admin-x-framework/src/api/posts.ts",
@@ -1335,6 +1339,14 @@
             "target": "apps/worker/src/admin/editor/content.ts requests Lexical and HTML for posts and supplies draft slug changes. posts.tsx skips bodies in lists. The shared handler retains an omitted slug.",
             "gaps": ["G03", "G12"],
             "issues": [41]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/webhooks.ts",
+            "operation": "Reproduce the create, edit and delete request contracts",
+            "classification": "adapt",
+            "target": "packages/parity/test/webhook-permissions.test.ts uses the same paths and webhook envelopes. The Admin hooks themselves remain open.",
+            "gaps": ["G09", "G15"],
+            "issues": [42]
           }
         ],
         "status": "in-progress",
@@ -1345,7 +1357,8 @@
           "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts checks both targets for progress from one of two to two of two. Authors can read status but cannot retry. Competing and settled retries fail.",
           "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts compares the Ghost and Worker clients against the same loopback reporting service, including a 503 and recovery.",
           "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts checks the individual link counts before and after using a second link to the same URL. packages/parity/test/publication-analytics.test.ts compares permissions for six staff roles and anonymous requests.",
-          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client.test.ts reopens the Owner editor at every integration revision on Ghost and the Worker. draft.test.ts checks a browser rename. admin-client-input.test.ts checks an API rename without a slug."
+          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client.test.ts reopens the Owner editor at every integration revision on Ghost and the Worker. draft.test.ts checks a browser rename. admin-client-input.test.ts checks an API rename without a slug.",
+          "#42 · migration/sessions/phase-7.md, batch 25 · packages/parity/test/webhook-permissions.test.ts submits the populated integration and exercises webhook mutation envelopes through HTTP on both publications."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
@@ -1354,7 +1367,8 @@
           "#35 · Review verified that the Worker warns about an unknown outcome and hides retry. G08 leaves time estimates and full email representations open.",
           "#37 · The report UI admits Owners and Administrators. Super Editors can also read a token. A failed provider read triggers an explicit Worker error. G10 records the different Ghost fallback.",
           "#38 · The three newsletter statistics routes allow all six staff roles. Only Owners and Administrators can list destinations. Link editing and broader filters remain open in G10 and G15.",
-          "#41 · The reviewer checked editor reloads and anonymous reads. The client test compares the exact saved Lexical and rendered paragraph independently of the editor."
+          "#41 · The reviewer checked editor reloads and anonymous reads. The client test compares the exact saved Lexical and rendered paragraph independently of the editor.",
+          "#42 · The populated rename regression now checks saved keys and destinations. The Admin management UI and client cache updates remain unverified."
         ]
       }
     },
@@ -2118,8 +2132,10 @@
           {
             "path": "ghost/core/server/services/webhooks/webhook-trigger.js",
             "operation": "Outbound delivery",
-            "classification": "adapt",
-            "target": "Worker HTTP delivery with destination checks. Compare signed payloads, retries and hook removal after HTTP 410."
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/delivery.ts signs one JSON body per event and posts to each configured destination with a two-second deadline. The default transport retains HTTP 410 registrations. The alternate removes them.",
+            "gaps": ["G09"],
+            "issues": [42]
           },
           {
             "path": "ghost/core/server/services/stats/posts-stats-service.js",
@@ -3395,6 +3411,54 @@
             "target": "The D1 repository guards edits by revision. apps/worker/src/posts/admin.ts reports changed fields and client and server times, and returns identical scalar retries without writing.",
             "gaps": ["G01", "G12"],
             "issues": [41]
+          },
+          {
+            "path": "ghost/core/server/services/webhooks/serialize.js",
+            "operation": "Select the current post and changed prior values",
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/payload.ts uses the Admin fields, HTML, plain text and saved revisions. Destruction sends an empty current object. A content edit reports old HTML and new plain text.",
+            "gaps": ["G09"],
+            "issues": [42]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Select post events on creation, publication, live edit, withdrawal and deletion",
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/delivery.ts maps the earlier and committed state. apps/worker/src/posts/admin.ts dispatches after successful writes and the scheduler checks the exact committed version.",
+            "gaps": ["G09"],
+            "issues": [42]
+          },
+          {
+            "path": "ghost/core/server/models/base/plugins/events.js",
+            "operation": "Dispatch publication webhooks only after commit",
+            "classification": "replace",
+            "target": "The Worker starts best-effort HTTP delivery with waitUntil after D1 writes. Scheduling captures versions in the tick batch. Failed or stale writes do not start a delivery.",
+            "gaps": ["G09"],
+            "issues": [42]
+          },
+          {
+            "path": "ghost/core/server/lib/post-revisions.ts",
+            "operation": "Preserve private post history for outbound events",
+            "classification": "port",
+            "target": "packages/database/migrations/0024_webhooks.sql records initial, published, withdrawn and timed draft snapshots and keeps the latest 25. packages/database/src/post-revisions.ts restricts the read to the triggering version. Explicit draft saves remain open.",
+            "gaps": ["G01", "G09"],
+            "issues": [42]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/webhooks.js",
+            "operation": "Manage destinations as staff or as the owning integration",
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/admin.ts scopes registration, edits and deletion. auth/credentials.ts includes saved receipts for administrators and accepts unchanged or empty destination lists.",
+            "gaps": ["G02", "G09"],
+            "issues": [42]
+          },
+          {
+            "path": "ghost/core/server/models/webhook.js",
+            "operation": "Persist destinations and delivery results",
+            "classification": "replace",
+            "target": "packages/database/src/webhooks.ts and migration 0024 use D1 to enforce ownership and per-event URL uniqueness, reject stale responses and cascade integration deletion.",
+            "gaps": ["G09"],
+            "issues": [42]
           }
         ],
         "status": "in-progress",
@@ -3428,7 +3492,8 @@
           "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts replays twelve events and real redirects on both targets. Four submissions give three deliveries, two opens, one permanent failure and two distinct clickers. The split reports return 0.5 and the legacy SQLite report returns 0 for both rates. See also packages/database/test/newsletter-performance.test.ts and apps/worker/test/newsletter-events.test.ts.",
           "#39 · migration/sessions/phase-7.md · packages/parity/test/content-client.test.ts uses @tryghost/content-api 1.12.16 on Ghost 6.85.0 and the Worker. Four matching posts, two date ties, no draft or page, restricted previews, projected reads, ordered pages, typed errors and saved UUID previews after withdrawal. See packages/database/test/content-query.test.ts and reading-time.test.ts.",
           "#40 · migration/sessions/phase-7.md · packages/parity/test/admin-tokens.test.ts compares @tryghost/admin-api 1.14.17 on Ghost 6.85.0 and workerd. Separate keys create drafts, staff privileges change on one JWT, rotation and deletion invalidate old signatures, and denied writes leave settings and invitations unchanged. See ghost/test/e2e-api/admin/api-tokens.test.js and key-authentication.test.js, packages/database/test/api-keys.test.ts and apps/worker/test/admin-token.test.ts.",
-          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client.test.ts, admin-client-input.test.ts and admin-client-errors.test.ts exercise @tryghost/admin-api 1.14.17 against Ghost 6.85.0 and workerd. The client creates, revises, publishes, updates and withdraws a post. The Owner editor and repeated anonymous HTML and Content API reads reflect each transition. See ghost/test/e2e-api/admin/posts.test.ts and e2e/tests/admin/posts/publishing.test.ts."
+          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client.test.ts, admin-client-input.test.ts and admin-client-errors.test.ts exercise @tryghost/admin-api 1.14.17 against Ghost 6.85.0 and workerd. The client creates, revises, publishes, updates and withdraws a post. The Owner editor and repeated anonymous HTML and Content API reads reflect each transition. See ghost/test/e2e-api/admin/posts.test.ts and e2e/tests/admin/posts/publishing.test.ts.",
+          "#42 · migration/sessions/phase-7.md, batch 25 · packages/parity/test/publication-webhooks.test.ts and webhook-permissions.test.ts compare Ghost 6.85.0 and workerd using isolated HTTP receivers. Signed publication, edits, withdrawal, deletion, revision history, timeouts, 503 recovery, both 410 outcomes and disabled destinations matched. See ghost/test/e2e-webhooks/posts.test.js, ghost/test/integration/services/webhook-request.test.ts and ghost/test/legacy/api/admin/webhooks.test.js. apps/worker/test/webhooks.test.ts checks overlapping scheduled ticks, removed origins and redirects with local D1."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3460,7 +3525,8 @@
           "#38 · Review separated duplicate placements and kept delivery and redirects working on failed tracking writes. G08 and G10 retain provider polling, diagnostic history, pre-confirmation clicks, personalized links and hosted scale. No new exception was approved.",
           "#39 · Independent review led to relative-date cache bypass, nullable metadata comparisons, narrower body reads, identifier-specific projections and a redirect check. G01, G06 and G12 cover bounds, shareable previews, remaining joins, other audiences and downstream cache headers.",
           "#40 · Independent review found a slug collision and repeated Content key ambiguity. The paired checks cover both fixes and four older Admin prefixes. Unit tests cover hourly staff activity and key isolation. G02 retains the stricter parent check, role assignment difference, built-in scopes, management screens and audit gaps.",
-          "#41 · Independent review found empty-root and explicit-null handling, stale retries and missing plain text. Added paired checks and rechecked the fixes. G01 records the stricter metadata guard and G03 records unsupported document imports."
+          "#41 · Independent review found empty-root and explicit-null handling, stale retries and missing plain text. Added paired checks and rechecked the fixes. G01 records the stricter metadata guard and G03 records unsupported document imports.",
+          "#42 · Independent review found a populated integration rename failure, excess deletion fields, missing previous tiers and canonical URL, and early completion after headers. Paired regressions and follow-up review cleared these findings. G09 records stricter destination checks, nested writes and the limits of best-effort delivery."
         ]
       }
     },
@@ -4730,14 +4796,16 @@
       "work": {
         "classification": "adapt",
         "target": "Static checks and Zod at the Admin API boundary. Compare defaults, stripped fields and validation errors. Other schemas and full validation coverage remain open.",
-        "gaps": ["G03", "G12"],
-        "issues": [41],
+        "gaps": ["G03", "G09", "G12"],
+        "issues": [41, 42],
         "status": "in-progress",
         "evidence": [
-          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client-input.test.ts compares rejected creates. admin-client-errors.test.ts compares 422 details and unchanged draft reads on both publications."
+          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client-input.test.ts compares rejected creates. admin-client-errors.test.ts compares 422 details and unchanged draft reads on both publications.",
+          "#42 · migration/sessions/phase-7.md, batch 25 · Webhook registration and edit requests run on both targets in packages/parity/test/webhook-permissions.test.ts. Missing session integration IDs and duplicate targets return 422."
         ],
         "review": [
-          "#41 · Reviewed invalid documents and timestamps. The new empty-root regression protects a nonempty body. Other operations and the complete schema matrix remain open."
+          "#41 · Reviewed invalid documents and timestamps. The new empty-root regression protects a nonempty body. Other operations and the complete schema matrix remain open.",
+          "#42 · Only the supported post events and configured receiver origins are accepted. See G09 for unsupported nested writes and other events."
         ],
         "operations": [
           {
@@ -4771,6 +4839,14 @@
             "target": "Static request checks in apps/worker/src/posts/post-validation.ts provide the tested JSON Schema error paths without runtime compilation.",
             "gaps": ["G12"],
             "issues": [41]
+          },
+          {
+            "path": "packages/admin-api-schema/src/schemas/webhooks.json",
+            "operation": "Validate the writable fields of a post webhook",
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/admin.ts uses Zod for event, target, name, secret, version and integration. The Worker adds a per-publication origin check.",
+            "gaps": ["G09"],
+            "issues": [42]
           }
         ]
       }
@@ -4918,8 +4994,12 @@
         "gaps": ["G08", "G09"],
         "issues": [35, 42],
         "status": "planned",
-        "evidence": [],
-        "review": []
+        "evidence": [
+          "#42 · migration/sessions/phase-7.md, batch 25 · The traced post webhook path uses ghost/core/server/lib/common/events.js, a separate model event registry. Worker dispatch covers this path only."
+        ],
+        "review": [
+          "#42 · No generic DomainEvents subscriber was migrated or verified by the post delivery checks. The package remains planned."
+        ]
       }
     },
     {

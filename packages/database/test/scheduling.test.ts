@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createPostRepository, publishDue, publicRevision } from "../src";
+import {
+  createPostRepository,
+  listPostRevisions,
+  publishDue,
+  publicRevision,
+  type ScheduledPublication,
+} from "../src";
 import { content } from "./content";
 import {
   databaseRuntime,
@@ -182,6 +188,36 @@ test("a tick publishes both types once at the deadline and stale writes cannot u
   expect((await pages.findById(page.id))?.publishedBy).toBe("owner");
   expect(await publicRevision(db)).toBe(live);
   expect(await db.prepare("SELECT * FROM post_emails").first()).toBeNull();
+});
+
+test("only the committed tick reports the before and after versions of due posts", async () => {
+  await upgrade();
+  await pages.create({ ...draft, ...schedule, id: "page", slug: "page" });
+  await posts.create({ ...draft, ...schedule, id: "later", slug: "later", publishedAt: later });
+  vi.setSystemTime(tick + 999);
+  const post = await posts.create({ ...draft, ...schedule });
+  const notify = vi.fn(async (published: ScheduledPublication[]) => {
+    expect((await posts.findById(post.id))?.updatedAt).toBe(published[0].updatedAt);
+  });
+  await db.prepare("UPDATE staff_user SET role = 'Administrator' WHERE id = 'owner'").run();
+  await expect(publishDue(db, tick, notify)).rejects.toThrow(/published_requires_publisher/);
+  expect(notify).not.toHaveBeenCalled();
+  await db.prepare("UPDATE staff_user SET role = 'Owner' WHERE id = 'owner'").run();
+  const counts = await Promise.all([publishDue(db, tick, notify), publishDue(db, tick, notify)]);
+  expect(counts.sort()).toEqual([0, 2]);
+  expect(notify).toHaveBeenCalledExactlyOnceWith([
+    {
+      id: post.id,
+      previousUpdatedAt: post.updatedAt,
+      updatedAt: new Date(tick + 1000).toISOString(),
+    },
+  ]);
+  const through = new Date(tick + 1000).toISOString();
+  expect(await listPostRevisions(db, post.id, through)).toMatchObject([
+    { reason: "initial_revision", author_id: "writer", post_status: "scheduled" },
+    { reason: "published", author_id: "owner", created_at: through },
+  ]);
+  expect(await listPostRevisions(db, "page", through)).toEqual([]);
 });
 
 test("scheduling and cancellation preserve a former publisher until the current Owner publishes", async () => {

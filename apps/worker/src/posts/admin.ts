@@ -12,7 +12,9 @@ import { adminWriters, authorAssignments, postAuthorFilter } from "./authors";
 import ObjectId from "bson-objectid";
 import { z } from "zod";
 import type { StaffEnv, AdminIdentity } from "../auth";
-import { postTiers } from "../auth/tiers";
+import type { ExecutionContext } from "@cloudflare/workers-types";
+import { adminPostFields, publishedTime } from "./admin-fields";
+import { notifyPostChange } from "../webhooks/delivery";
 import { failure, forbidden, readBody, respond } from "../auth/http";
 import { blankDocument, lexicalFromHtml, renderLexical } from "./lexical";
 import { invalidPost, postSchemaError } from "./post-validation";
@@ -20,7 +22,7 @@ import { contentText } from "./plaintext";
 import { slugify } from "./slug";
 import { afterPublication, postNewsletters, publicationEmail } from "./newsletter";
 import { isUploadedImage } from "../media/path";
-import { adminTags, assignments, postTagFilter, postTags, segment } from "./tags";
+import { adminTags, assignments, postTagFilter, segment } from "./tags";
 import { metadataText, resolveSharingUrls, sharingAttributes } from "./sharing";
 
 const postStatus = z.enum(["draft", "scheduled", "published"]);
@@ -67,8 +69,6 @@ export function pagination(page: number, limit: number, total: number) {
   };
 }
 
-const publishedTime = (date: string | null) => date?.replace(/\.\d{3}Z$/, ".000Z") ?? null;
-
 function serialize(
   post: Omit<Post, "lexical" | "html" | "publishedBy"> & Partial<Post>,
   origin: string,
@@ -77,27 +77,8 @@ function serialize(
   directory: Tier[],
   newsletters: Awaited<ReturnType<typeof postNewsletters>>,
 ) {
-  const authors = post.authors.map((author) => writers.get(author.id) ?? author);
   return {
-    id: post.id,
-    authors,
-    primary_author: authors[0] ?? null,
-    ...postTags(post, origin, true),
-    uuid: post.uuid,
-    title: post.title,
-    slug: post.slug,
-    status: post.status,
-    visibility: post.visibility,
-    tiers: postTiers(post, directory),
-    featured: post.featured,
-    ...sharingFields(post),
-    custom_excerpt: post.custom_excerpt,
-    feature_image: post.featureImage,
-    feature_image_alt: post.featureImageAlt,
-    created_at: post.createdAt,
-    updated_at: post.updatedAt,
-    published_at: publishedTime(post.publishedAt),
-    url: origin + (post.status === "published" ? "/" + post.slug + "/" : "/p/" + post.uuid + "/"),
+    ...adminPostFields(post, origin, writers, directory),
     lexical: formats.includes("lexical") ? post.lexical : undefined,
     html: formats.includes("html") ? post.html || null : undefined,
     plaintext: formats.includes("plaintext") ? contentText(post.html ?? "") : undefined,
@@ -231,7 +212,12 @@ function editCollision(input: PostInput, current: Post) {
   });
 }
 
-export async function adminPosts(request: Request, env: StaffEnv, staff: AdminIdentity) {
+export async function adminPosts(
+  request: Request,
+  env: StaffEnv,
+  staff: AdminIdentity,
+  execution: ExecutionContext,
+) {
   const { pathname, searchParams, origin } = new URL(request.url);
   const match =
     /^\/ghost\/api\/admin\/(posts|pages)(?:\/(?:slug\/([^/]+)|([a-z0-9_-]+)))?\/?$/.exec(pathname);
@@ -262,6 +248,8 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
     const blocked = postPermission(staff, resource, existing);
     if (blocked) return blocked;
     if (!(await repo.remove(id, existing.updatedAt))) return collision();
+    if (type === "post" && env.WEBHOOK_ORIGINS)
+      execution.waitUntil(notifyPostChange(env, existing, null));
     const response = respond(204, null);
     response.headers.set("X-Cache-Invalidate", existing.status === "published" ? "/*" : "");
     return response;
@@ -466,6 +454,7 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
     const saved = existing
       ? await repo.edit(id, existing.updatedAt, {
           ...fields,
+          revisionAuthorId: writerId,
           newsletter,
           publisherId: writerId,
         })
@@ -473,6 +462,7 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
           {
             ...fields,
             authorId: authorIds?.[0] ?? writerId,
+            revisionAuthorId: writerId,
             // Ghost's generateId supplies the public tie-break for posts
             // published in the same second. Preview UUIDs stay independent.
             id: ObjectId().toHexString(),
@@ -483,6 +473,8 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
       const winner = await repo.findById(id);
       return winner ? editCollision(input, winner) : collision();
     }
+    if (type === "post" && env.WEBHOOK_ORIGINS)
+      execution.waitUntil(notifyPostChange(env, existing, saved, input.tiers !== undefined));
     if (
       type === "post" &&
       existing &&

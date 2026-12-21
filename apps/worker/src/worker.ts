@@ -1,5 +1,5 @@
 import start from "@tanstack/react-start/server-entry";
-import type { ScheduledController } from "@cloudflare/workers-types";
+import type { ExecutionContext, ScheduledController } from "@cloudflare/workers-types";
 import { publishDue } from "@ghostflare/database";
 import { staffContext } from "./auth/staff";
 import { adminAccess, handleStaff, type StaffEnv } from "./auth";
@@ -9,17 +9,23 @@ import { handleMedia, type MediaEnv } from "./media";
 import { handleThemes, type ThemeEnv } from "./themes";
 import { handleMembers, handleUnsubscribe } from "./members";
 import { adminPosts } from "./posts/admin";
+import { notifyScheduledPosts } from "./webhooks/delivery";
 import { deliverEmails, recoverEmails } from "./posts/delivery";
 import { contentPosts, preview, previewSource, publicPage } from "./posts/public";
 
-async function adminResponse(request: Request, env: ThemeEnv & MediaEnv, version?: string) {
+async function adminResponse(
+  request: Request,
+  env: ThemeEnv & MediaEnv,
+  execution: ExecutionContext,
+  version?: string,
+) {
   const ctx = staffContext(request, env);
   const actor = await adminAccess(ctx, version);
   if (actor instanceof Response) return actor;
   if (new URL(request.url).pathname === "/ghost/api/admin/themes/source/preview/")
     return previewSource(request, env, actor);
   return (
-    (await adminPosts(request, env, actor)) ??
+    (await adminPosts(request, env, actor, execution)) ??
     (await handleMedia(request, env, actor)) ??
     (await handleThemes(request, env, actor)) ??
     (await handleStaff(ctx, actor)) ??
@@ -31,11 +37,15 @@ export default {
   queue: deliverEmails,
 
   async scheduled(controller: ScheduledController, env: StaffEnv) {
-    await publishDue(env.DB, controller.scheduledTime);
+    await publishDue(
+      env.DB,
+      controller.scheduledTime,
+      env.WEBHOOK_ORIGINS ? (posts) => notifyScheduledPosts(env, posts) : undefined,
+    );
     await recoverEmails(env);
   },
 
-  async fetch(request: Request, env: ThemeEnv & MediaEnv) {
+  async fetch(request: Request, env: ThemeEnv & MediaEnv, execution: ExecutionContext) {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/public/ghost-stats.min.js") return trackerScript(request);
     const redirect = /^\/r\/([a-f0-9]{24})\/?$/.exec(pathname);
@@ -46,12 +56,12 @@ export default {
         return new Response("Admin is not configured", { status: 503 });
       }
       const version = admin?.[1];
-      if (!version) return adminResponse(request, env);
+      if (!version) return adminResponse(request, env, execution);
       // Legacy clients sign for the original URL. Verify that audience but
       // apply exactly the same route permissions as for an unversioned call.
       const latest = new URL(request.url);
       latest.pathname = pathname.replace(`/api/${version}/`, "/api/");
-      const response = await adminResponse(new Request(latest, request), env, version);
+      const response = await adminResponse(new Request(latest, request), env, execution, version);
       response.headers.set("Deprecation", `version="${version === "canary" ? "v4" : version}"`);
       response.headers.set(
         "Link",

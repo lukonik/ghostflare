@@ -701,6 +701,34 @@ Follow the creation, update and collision cases in `ghost/test/e2e-api/admin/pos
 
 The client exposes the fields of the first Ghost error and discards the HTTP response. Replay each rejected PUT separately with the SDK token helper to verify status, private JSON, the error body and absence of cache invalidation. The competing writer waits for the next second because the reference can issue identical timestamps within one second. See [revision limits](../../migration/gaps.md#g01), [document limits](../../migration/gaps.md#g03) and [remaining API cases](../../migration/gaps.md#g12).
 
+## Compare publication webhooks
+
+Run from the repository root with Docker and the frozen workspace install. Leave loopback ports 2393, 2394 and 2538 free. The [receiver](webhook-receiver.ts) runs beside [disposable Ghost](webhook-ghost-target.ts) in its network namespace, then on a temporary loopback port for the Worker. The [management test](test/webhook-permissions.test.ts) registers destinations without sending any posts. Keep raw captures private.
+
+```powershell
+Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+pnpm parity publication-webhooks webhook-permissions
+pnpm parity publication-webhooks webhook-permissions --mode changed
+pnpm parity publication-webhooks webhook-permissions
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+    pnpm parity publication-webhooks webhook-permissions
+    pnpm parity publication-webhooks webhook-permissions --mode changed
+    pnpm parity publication-webhooks webhook-permissions
+} finally {
+    Remove-Item Env:PARITY_WORKER
+}
+```
+
+The [delivery checks](test/publication-webhooks.test.ts) follow `ghost/test/e2e-webhooks/posts.test.js` and `ghost/test/integration/services/webhook-request.test.ts`. Check each event against the saved post on that publication. IDs, dates, origins and keys come from its own responses. Recompute the signature from the exact UTF-8 body followed by the timestamp. Compare the post fields, previous values, revision sequence, public URL and receipt history. A body edit includes the previous HTML and the new plain text in `previous`.
+
+With Ghost's `security.allowWebhookInternalIPs` and the Worker's `WEBHOOK_ALLOW_INTERNAL` enabled, a slow endpoint times out, 503 leaves a destination available for a later update and 410 removes it. Explicitly deleted destinations get no delivery. With the flags off, Ghost's development configuration still accepts the local receiver. Both targets keep a 410 destination with an error and null status, and deliver again on republication.
+
+Also compare a delayed response body after 200 headers with a delay before any headers. Both record a timeout. Only the former records 200 in the alternate mode. Resubmit the full Admin post, change the canonical URL, then delete the post. The withdrawal and deletion events must agree on the last live values. An integration cleared with `webhooks: []` gets no further events.
+
+The permission cases follow `ghost/test/e2e-api/admin/webhooks.test.js` and `ghost/test/legacy/api/admin/webhooks.test.js`. Each integration key controls only its own registrations. Renaming a populated integration preserves its keys and webhook. Changed mode substitutes the wrong withdrawal event and integration ID in the comparisons. Expect those two assertions to fail, then rerun in normal mode. See [G09](../../migration/gaps.md#g09).
+
 ## What must match
 
 The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5) as follows.

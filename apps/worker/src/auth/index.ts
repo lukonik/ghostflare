@@ -7,6 +7,7 @@ import { adminAnalytics } from "../analytics";
 import { adminLinks } from "../analytics/newsletters";
 import { authenticateAdminToken } from "./admin-token";
 import { manageKeys } from "./credentials";
+import { manageWebhook } from "../webhooks/admin";
 import { denied, failure, originError, readBody, respond } from "./http";
 import { clearLimit, clearVerificationEmailLimit, limit } from "./limits";
 import { directory } from "./directory";
@@ -202,6 +203,8 @@ export async function handleStaff(
   const path = new URL(request.url).pathname.replace(/\/$/, "");
   const action = request.method + " " + path;
   if (path === "/ghost/api/admin/settings") return settings(ctx, actor);
+  const hook = /^\/ghost\/api\/admin\/webhooks(?:\/([\w-]+))?$/.exec(path);
+  if (hook) return manageWebhook(ctx, actor, hook[1]);
   if (/^\/ghost\/api\/admin\/(config|stats|tinybird)(?:\/|$)/.test(path))
     return adminAnalytics(ctx, actor, action);
   if (/^\/ghost\/api\/admin\/comments(?:\/|$)/.test(path)) return adminComments(ctx, actor);

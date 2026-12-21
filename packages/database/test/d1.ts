@@ -81,6 +81,7 @@ export async function migrateAfterAuthors(db: TestDatabase) {
   await migrateThroughAnalytics(db);
   await migrate(db, "0022_newsletter_performance.sql");
   await migrate(db, "0023_api_keys.sql");
+  await migrate(db, "0024_webhooks.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

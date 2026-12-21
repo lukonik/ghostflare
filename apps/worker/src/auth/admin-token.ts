@@ -56,6 +56,7 @@ const integrationMethods = new Map<string, string[]>([
   ["users", ["GET"]],
   ["roles", ["GET"]],
   ["invites", ["POST"]],
+  ["webhooks", ["POST", "PUT", "DELETE"]],
   ["posts", ["GET", "POST", "PUT", "DELETE"]],
   ["pages", ["GET", "POST", "PUT", "DELETE"]],
   ["tags", ["GET", "POST", "PUT", "DELETE"]],

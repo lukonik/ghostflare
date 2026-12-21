@@ -4,8 +4,11 @@ import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { queueNewsletter, type NewsletterSend } from "./newsletters";
+import { revisionAuthor } from "./post-revisions";
+export { listPostRevisions } from "./post-revisions";
 import { contentQuery, type ContentBrowse } from "./content-query";
 import { readingTime } from "./reading-time";
+export { readingTime } from "./reading-time";
 export { ContentQueryError } from "./content-query";
 import { sharingColumns, sharingFields, type SharingFields } from "./sharing";
 export { sharingFields, type SharingFields } from "./sharing";
@@ -36,6 +39,19 @@ export {
   type AdminActor,
   type IntegrationInput,
 } from "./api-keys";
+export {
+  addWebhook,
+  deleteWebhook,
+  editWebhook,
+  findWebhooksByEvent,
+  isWebhookCurrent,
+  listWebhooks,
+  recordWebhookResult,
+  WebhookInputError,
+  type Webhook,
+  type WebhookInput,
+  type WebhookTarget,
+} from "./webhooks";
 
 import {
   authorFilter,
@@ -116,24 +132,42 @@ export async function publicRevision(binding: D1Database) {
   return value;
 }
 
+export type ScheduledPublication = { id: string; updatedAt: string; previousUpdatedAt: string };
+
 // A single indexed write checks the current status and deadline for both
-// types. Never preselect IDs that another editor could cancel or reschedule.
+// types. Capture webhook versions in the same batch so another editor
+// cannot cancel or reschedule them between the read and the update.
 // A delayed tick must still advance the version past any last-minute edit.
 // Ghost's internal publisher is the current Owner. Missing that role makes
 // the published_requires_publisher constraint abort the whole tick.
-export async function publishDue(binding: D1Database, scheduledTime: number) {
+export async function publishDue(
+  binding: D1Database,
+  scheduledTime: number,
+  onPublished?: (posts: ScheduledPublication[]) => Promise<void>,
+) {
   const tick = new Date(scheduledTime).toISOString();
-  const [, result] = await binding.batch<{ published: number }>([
+  const version = "max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))";
+  const due = "status = 'scheduled' AND published_at <= ?";
+  const capture = onPublished
+    ? [
+        binding
+          .prepare(`SELECT id, updated_at AS previousUpdatedAt, ${version} AS updatedAt
+        FROM posts WHERE ${due} AND type = 'post'`)
+          .bind(tick, tick),
+      ]
+    : [];
+  const results = await binding.batch<ScheduledPublication & { published: number }>([
+    ...capture,
     binding
       .prepare(`UPDATE posts SET status = 'published',
         published_by = (SELECT id FROM staff_user WHERE role = 'Owner'),
-        updated_at = max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
-        WHERE status = 'scheduled' AND published_at <= ?`)
+        updated_at = ${version} WHERE ${due}`)
       .bind(tick, tick),
     // Count only posts and pages, excluding the revision trigger's writes.
     binding.prepare("SELECT changes() AS published"),
   ]);
-  return result.results[0].published;
+  if (onPublished && results[0].results.length) await onPublished(results[0].results);
+  return results.at(-1)!.results[0].published;
 }
 
 export type Post = typeof posts.$inferSelect & {
@@ -159,6 +193,7 @@ type PostOptions = Partial<
   > &
     SharingFields
 > & {
+  revisionAuthorId?: string;
   tags?: TagReference[];
   tiers?: string[];
   authorIds?: string[];
@@ -374,8 +409,10 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           tagRows(db, input.id),
           tierRows(db, input.id),
         ] as const;
+        const attribution =
+          type === "post" ? revisionAuthor(db, input.id, now, input.revisionAuthorId) : [];
         const results = await db
-          .batch([insert, assign, ...tags, ...selection, ...finish] as const)
+          .batch([insert, ...attribution, assign, ...tags, ...selection, ...finish] as const)
           .catch(tierWriteError);
         const [authors, rows, tiers] = results.slice(-finish.length) as BatchResponse<
           [...typeof finish]
@@ -514,8 +551,11 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         .where(match)
         .returning();
 
-      // Keep changes() adjacent to the guarded UPDATE. Read the replacement
-      // relations before the post timestamp advances, all in the same snapshot.
+      // Read the replacement relations before the post timestamp advances.
+      // Only revision attribution may intervene between the guarded UPDATE
+      // and the newsletter's changes() check.
+      const attribution =
+        type === "post" ? revisionAuthor(db, id, updatedAt, patch.revisionAuthorId) : [];
       const queue = patch.newsletter ? queueNewsletter(db, id, patch.newsletter, updatedAt) : [];
       const guard = exists(db.select({ id: posts.id }).from(posts).where(match));
       const writers = authorIds ? replaceAuthors(db, id, authorIds, guard) : ([] as const);
@@ -528,6 +568,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           tagRows(db, id),
           tierRows(db, id),
           update,
+          ...attribution,
           ...queue,
         ] as const;
         const results = await db

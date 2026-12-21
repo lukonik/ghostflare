@@ -4,6 +4,7 @@ import {
   editIntegration,
   getIntegration,
   listIntegrations,
+  listWebhooks,
   refreshIntegrationKey,
   staffToken,
 } from "@ghostflare/database";
@@ -12,19 +13,18 @@ import { failure, forbidden, readBody, respond, staffPage } from "./http";
 import type { StaffIdentity } from "./roles";
 import type { StaffContext } from "./staff";
 
-// Only metadata is writable here. Callers cannot supply their own keys, key
-// owners, types or roles. Webhook delivery is a separate migration batch.
+// Callers cannot supply their own keys, key owners, types or roles.
 const attributes = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(1).max(191).optional(),
   description: z.string().max(2000).nullish(),
   icon_image: z.string().max(2000).nullish(),
-  webhooks: z.array(z.never()).optional(),
+  webhooks: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 const envelope = z.object({ integrations: z.tuple([z.record(z.string(), z.unknown())]) });
 
-async function integrationInput(request: Request, id?: string) {
-  const body = await readBody(request);
+async function integrationInput(ctx: StaffContext, actorId: string, id?: string) {
+  const body = await readBody(ctx.request);
   if (body instanceof Response) return body;
   const verb = id ? "edit" : "save";
   const bad = (context: string) =>
@@ -42,7 +42,22 @@ async function integrationInput(request: Request, id?: string) {
     return invalid("Value in [integrations.name] cannot be blank. integrations.name");
   const result = attributes.safeParse(input);
   if (!result.success) return invalid("Invalid integration details.");
-  return result.data;
+  const { webhooks, ...metadata } = result.data;
+  if (!webhooks) return metadata;
+  if (!webhooks.length) return { ...metadata, webhooks: [] as never[] };
+  // Admin sends the populated integration on rename. Preserve the relation
+  // without overwriting a newer receipt or accepting nested ownership changes.
+  const saved = id ? await listWebhooks(ctx.env.DB, actorId, id) : [];
+  const original = new Map(saved.map((hook) => [hook.id, hook]));
+  const keys = ["integration_id", "event", "target_url", "name", "secret", "api_version"] as const;
+  for (const row of webhooks) {
+    const hook = typeof row.id === "string" && original.get(row.id);
+    if (!hook || keys.some((key) => row[key] !== hook[key]))
+      return invalid("Manage webhook destinations through the webhooks endpoint.");
+    original.delete(hook.id);
+  }
+  if (original.size) return invalid("Manage webhook destinations through the webhooks endpoint.");
+  return metadata;
 }
 
 async function integration(ctx: StaffContext, actor: StaffIdentity, id?: string, keyId?: string) {
@@ -57,8 +72,14 @@ async function integration(ctx: StaffContext, actor: StaffIdentity, id?: string,
   if (actor.role !== "Owner" && actor.role !== "Administrator") return refuse();
   const include = new URL(request.url).searchParams.get("include")?.split(",");
   const keys = include?.includes("api_keys");
-  const serialize = (row: object) =>
-    keyId || include?.includes("webhooks") ? { ...row, webhooks: [] } : row;
+  const serialize = async (rows: { id: string }[]) => {
+    if (!keyId && !include?.includes("webhooks")) return rows;
+    const hooks = await listWebhooks(DB, actor.id, id);
+    return rows.map((row) => ({
+      ...row,
+      webhooks: hooks.filter((hook) => hook.integration_id === row.id),
+    }));
+  };
   const missing = (verb: string, context = "Resource could not be found.") =>
     failure(404, "NotFoundError", `Resource not found error, cannot ${verb} integration.`, {
       context,
@@ -67,26 +88,26 @@ async function integration(ctx: StaffContext, actor: StaffIdentity, id?: string,
   if (method === "GET") {
     if (id) {
       const row = await getIntegration(DB, actor.id, id, keys);
-      return row ? respond(200, { integrations: [serialize(row)] }) : missing("read");
+      return row ? respond(200, { integrations: await serialize([row]) }) : missing("read");
     }
     const page = staffPage(request);
     const rows = await listIntegrations(DB, actor.id, keys);
     return respond(200, {
-      integrations: rows.slice(page.offset, page.offset + page.limit).map(serialize),
+      integrations: await serialize(rows.slice(page.offset, page.offset + page.limit)),
       meta: page.meta(rows.length),
     });
   }
   if (id && method === "DELETE")
     return (await deleteIntegration(DB, actor.id, id)) ? respond(204, null) : missing("delete");
 
-  const input = await integrationInput(request, id);
+  const input = await integrationInput(ctx, actor.id, id);
   if (input instanceof Response) return input;
   if (id) {
     const row = keyId
       ? await refreshIntegrationKey(DB, actor.id, id, keyId)
       : await editIntegration(DB, actor.id, id, input);
     return row
-      ? respond(200, { integrations: [serialize(row)] })
+      ? respond(200, { integrations: await serialize([row]) })
       : missing("edit", keyId ? "ApiKey not found." : "Integration not found.");
   }
   if (!input.name)
@@ -95,7 +116,9 @@ async function integration(ctx: StaffContext, actor: StaffIdentity, id?: string,
     });
   const row = await addIntegration(DB, actor.id, { ...input, name: input.name });
   if (!row) return refuse();
-  const response = respond(201, { integrations: [serialize(row)] });
+  const response = respond(201, {
+    integrations: include?.includes("webhooks") ? [{ ...row, webhooks: [] }] : [row],
+  });
   response.headers.set("Location", `${ctx.origin}/ghost/api/admin/integrations/${row.id}/`);
   return response;
 }

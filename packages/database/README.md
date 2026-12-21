@@ -11,7 +11,7 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0023_api_keys.sql](migrations/0023_api_keys.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0024_webhooks.sql](migrations/0024_webhooks.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
 
 ### Publication credentials
 
@@ -20,6 +20,20 @@ Apply migrations through [0023_api_keys.sql](migrations/0023_api_keys.sql) befor
 The [key repository](src/api-keys.ts) checks the active staff role before exposing integration secrets. Staff tokens use the current user on every request. A custom integration carries its integration ID and key ID into conditional writes. The Content API looks up only the key type before checking the public cache. Rotation preserves the ID and replaces just that secret. The next request verifies against the new value.
 
 **Treat D1 and its backups as sensitive.** Ghost-compatible signing and key retrieval require recoverable secrets. Keep database dumps, request headers and raw key responses out of logs and reports. The [isolated D1 checks](test/api-keys.test.ts) cover rollback, two databases, revocation, role changes and simultaneous requests. Hosted concurrency and large directories remain open.
+
+### Publication webhooks
+
+[Migration 0024](migrations/0024_webhooks.sql) starts with no subscriptions. Deleting an integration removes its webhooks. Editing its metadata preserves them unless the caller supplies `webhooks: []`, which clears that integration's hooks in the same transaction. Active Owners and Administrators can list and manage them. An integration's current Admin key can manage only its own hooks. The Worker validates supported events and destinations. Keep signing secrets, target URLs and database diagnostics private.
+
+The [repository](src/webhooks.ts) follows Ghost's `Webhook.getByEventAndTarget` comparison across the publication. It stores the original URL for delivery and a lowercased key for uniqueness. Ghost checks duplicates on creation in `WebhooksService.add`. The D1 constraint also rejects edits that would create duplicates.
+
+An edit advances a private revision. Delivery checks that revision before sending and again when recording the latest time, status and error or removing a hook on a reported 410. An edit after the first check can still race an outgoing request. The [D1 tests](test/webhooks.test.ts) cover overlapping registrations, large fields, role and integration changes, failed edits and delayed responses.
+
+When supplied, the `publishDue` callback receives only due posts after the publication batch commits. It gets the previous and committed versions so the Worker can skip posts that have since changed. The [schedule tests](test/scheduling.test.ts) cover rollback and concurrent ticks. Delivery is best effort. A lost callback has no durable retry.
+
+**Post revisions contain private content.** The [webhook history](src/post-revisions.ts) stores up to 25 full Lexical snapshots per post, including drafts. Saving a post creates the first snapshot, including on the first save after upgrading. Later snapshots cover published saves, withdrawals and changed drafts or schedules more than ten minutes after the last snapshot. Explicit editor saves on demand are outside this batch. The caller supplies `revisionAuthorId` for the editor. Scheduled publication uses the Owner. Deleting a post removes its history.
+
+Each snapshot occupies its own row. A webhook reads the retained rows in ascending order through the triggering post version. Subsequent pruning or deletion can shorten the history before delivery. The [post tests](test/posts.test.ts) cover a large document, retention, editor attribution, stale writes and rollback. Hosted limits for large histories and payloads remain unverified.
 
 ### Post records
 
@@ -31,7 +45,7 @@ The [public revision migration](migrations/0005_public_cache.sql) changes the Ca
 
 `edit` matches the ID and exact ISO `updatedAt` in the write itself. Each success advances the timestamp by at least one millisecond. A null result means no row matched. The API must distinguish a missing post from a stale version (409, `UPDATE_COLLISION`). Publishing sets a missing publication time and records the supplied publisher on transition. Only the single-author pilot may default the publisher to the author.
 
-A web-only edit batches the post update with reads of its tags and authors. For a newsletter, use **one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)** for the conditional draft update and pending email insert. Keep these statements adjacent. SQLite `changes()` checks that the immediately preceding update affected one row. A stale update then creates no email. An insert failure aborts the entire batch. The post ID uniquely identifies the pending email. Dispatch and events belong after a successful, non-null result. The [newsletter outbox](#newsletter-delivery) keeps a durable record of outstanding work after a lost response or interrupted dispatch. This package sends no mail.
+A web-only edit batches the post update with reads of its tags and authors. For a newsletter, use **one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)** for the conditional draft update and pending email insert. SQLite `changes()` checks that the immediately preceding update affected one row. Only the optional revision attribution step can come between those writes. It checks the same guard and updates one row for each successful publication. A stale update creates no email. An insert failure aborts the entire batch. The post ID uniquely identifies the pending email. Dispatch and events belong after a successful, non-null result. The [newsletter outbox](#newsletter-delivery) keeps a durable record of outstanding work after a lost response or interrupted dispatch. This package sends no mail.
 
 ## Member profiles and subscriptions
 

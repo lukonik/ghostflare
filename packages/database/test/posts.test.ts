@@ -1,7 +1,13 @@
 import { content } from "./content";
 import { databaseRuntime, newsletterFixture, migratePosts, type TestDatabase } from "./d1";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { createPostRepository, publicRevision, sharingFields, type Draft } from "../src";
+import {
+  createPostRepository,
+  listPostRevisions,
+  publicRevision,
+  sharingFields,
+  type Draft,
+} from "../src";
 
 let runtime: ReturnType<typeof databaseRuntime>;
 let binding: TestDatabase;
@@ -26,6 +32,84 @@ const draft: Draft = {
   slug: "harbor-notes",
   ...content("The morning ferry leaves at seven."),
 };
+
+test("webhook history captures the editor, version cutoff and successful newsletter publication", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const original = await repository.create({ ...draft, revisionAuthorId: "guest" });
+  const newsletter = await newsletterFixture(binding);
+  const publish = {
+    status: "published",
+    publisherId: "writer",
+    revisionAuthorId: "writer",
+    newsletter,
+  } as const;
+  await expect(
+    repository.edit(draft.id, original.updatedAt, {
+      ...publish,
+      revisionAuthorId: "missing",
+    }),
+  ).rejects.toThrow(/FOREIGN KEY/);
+  expect(await binding.prepare("select count(*) as n from post_emails").first("n")).toBe(0);
+  expect(await repository.findById(draft.id)).toEqual(original);
+  const live = (await repository.edit(draft.id, original.updatedAt, publish))!;
+  expect(await binding.prepare("select count(*) as n from post_emails").first("n")).toBe(1);
+  // Same clock and same proposed version. The stale writer must not take credit.
+  expect(
+    await repository.edit(draft.id, original.updatedAt, { ...publish, revisionAuthorId: "owner" }),
+  ).toBeNull();
+  const edited = (await repository.edit(draft.id, live.updatedAt, {
+    ...content("Late"),
+    revisionAuthorId: "owner",
+  }))!;
+  const withdrawn = (await repository.edit(draft.id, edited.updatedAt, {
+    status: "draft",
+    revisionAuthorId: "writer",
+  }))!;
+  const revisions = await listPostRevisions(binding, draft.id, withdrawn.updatedAt);
+  expect(revisions).toMatchObject([
+    {
+      author_id: "guest",
+      reason: "initial_revision",
+      lexical: draft.lexical,
+      post_status: "draft",
+      created_at: original.updatedAt,
+      created_at_ts: Date.parse(original.updatedAt),
+    },
+    { author_id: "writer", reason: "published", lexical: draft.lexical, post_status: "published" },
+    { author_id: "owner", reason: "published", lexical: edited.lexical, post_status: "published" },
+    { author_id: "writer", reason: "unpublished", lexical: edited.lexical, post_status: "draft" },
+  ]);
+  expect(await listPostRevisions(binding, draft.id, live.updatedAt)).toEqual(revisions.slice(0, 2));
+  await repository.remove(draft.id, withdrawn.updatedAt);
+  expect(await listPostRevisions(binding, draft.id, withdrawn.updatedAt)).toEqual([]);
+});
+
+test("only changed drafts older than ten minutes get background revisions, with 25 retained per post", async () => {
+  const start = Date.parse("2027-01-01T00:00:00.000Z");
+  vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(start);
+  const saved = await repository.create(draft);
+  vi.setSystemTime(start + 600_000);
+  const edited = (await repository.edit(draft.id, saved.updatedAt, { title: "New title" }))!;
+  expect(await listPostRevisions(binding, draft.id, edited.updatedAt)).toHaveLength(1);
+  const later = (await repository.edit(draft.id, edited.updatedAt, { featured: true }))!;
+  vi.setSystemTime(start + 1_300_000);
+  const unchanged = (await repository.edit(draft.id, later.updatedAt, { featured: false }))!;
+  expect(await listPostRevisions(binding, draft.id, unchanged.updatedAt)).toMatchObject([
+    { reason: "initial_revision" },
+    { reason: "background_save", title: edited.title, created_at: later.updatedAt },
+  ]);
+  let current = unchanged;
+  for (let i = 0; i < 26; i++) {
+    current = (await repository.edit(draft.id, current.updatedAt, {
+      title: String(i),
+      status: "published",
+    }))!;
+  }
+  const history = await listPostRevisions(binding, draft.id, current.updatedAt);
+  expect(history.map((revision) => revision.title)).toEqual(
+    Array.from({ length: 25 }, (_, i) => String(i + 1)),
+  );
+});
 
 test("a newsletter subject follows versioned post edits and stays out of public and sharing fields", async () => {
   const saved = await repository.create({ ...draft, email_subject: "Harbor news" });
@@ -192,6 +276,8 @@ test("round-trips a large UTF-8 post exactly and rejects an oversized replacemen
   expect(bytes(large.lexical)).toBe(1_097_910);
   expect(bytes(large.html)).toBe(897_180);
   const saved = await repository.create({ ...draft, ...large });
+  const [initial] = await listPostRevisions(binding, draft.id, saved.updatedAt);
+  expect(initial.lexical === large.lexical).toBe(true);
   const reopened = await repository.findById(draft.id);
   expect(reopened?.lexical === large.lexical).toBe(true);
   expect(reopened?.html === large.html).toBe(true);
