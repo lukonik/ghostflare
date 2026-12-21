@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-21 · **in progress** · 21 of 26 issues verified · [#39–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-21 · **in progress** · 22 of 26 issues verified · [#40–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -696,14 +696,47 @@ Visual review compared the post and both rate tabs at 1280 × 800. The revised c
 
 The client lacked a named role selector. All 14 local definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The repeated media timeout went to complex_migrator. The signed-out GitHub CLI could not read dependencies. The verified owner connector read the native blockers and published the reviewed tree with an expected-parent check. The fetched commit matched all 45 staged files. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 22 · Published post queries
+
+**Verified [#39](https://github.com/lukonik/ghostflare/issues/39#issuecomment-7914115711) on [main at a366187](https://github.com/lukonik/ghostflare/commit/a3661871e5f46c86ca6cee108f2ae0eb14dc4fb5).** On 2026-12-21 preflight matched the previous handoff at [3b3cc36](https://github.com/lukonik/ghostflare/commit/3b3cc368ca888598b27ca3e6548f837a80daf1c1). Issues #1–38 had completed status and evidence on main. Native blocker #17 was complete. This batch covered #39 alone.
+
+### Controlled comparison
+
+The [shared case](../../packages/parity/test/content-client.test.ts) used the unmodified `@tryghost/content-api` 1.12.16 client with version `v6.0` on Ghost 6.85.0 and a local Worker. Only the publication origin and key changed in the client setup. Each publication supplied its own IDs and timestamps through Admin. The same tag covered four published posts, a draft and a page. A separate members-only post had a custom excerpt and preview divider.
+
+| Request | Expected and observed on both targets |
+| --- | --- |
+| Browse with grouped filters, negation, metadata, tags, authors and dates | Four posts matched before narrowing. The draft and page were excluded. Both date ties sorted by descending ID. Sorting by featured status and title and supplying a list of slugs each produced the requested order. |
+| First, middle, last, empty and past-end pages | Totals and neighbours matched. A request for page 4 of 2 returned no posts, previous 3 and next 5. Both `all` and 101 capped the limit at 100. |
+| Read by ID and slug, select fields and include relations | The full response matched the saved UUID and public metadata. Projected reads kept the lookup identifier. With neither ID nor URL requested, a slug read omitted relations while an ID read returned empty author and tag arrays. The fixture had zero feedback. |
+| Read public, members-only and paid posts with and without `access` | Public HTML and plaintext matched. A leading divider left HTML, plaintext and excerpt empty. A later divider exposed just the lead. Omitting `custom_excerpt` regenerated the visible excerpt, including with `sentiment`. |
+| Invalid inputs, credentials and hidden records | Both returned matching error envelopes and client exceptions. Bad syntax and unknown columns had distinct 400 codes. Invalid and missing keys gave 401 and 403, unavailable posts 404 and validation failures 422. A 301 retained the query. OPTIONS, GET and HEAD allowed the reader origin. |
+| Restrict and withdraw after warming a permalink and two API queries | The body disappeared on restriction. After withdrawal, direct reads returned 404 and browse omitted the post. Repeated static successes hit the second Worker's cache. Relative dates bypassed it. |
+
+**A saved published UUID remains a preview link after withdrawal.** On both systems the anonymous preview hid the restricted paragraph and the simulated free member could read it. Anyone with that link can see later edits. Use a separate never-published draft for private revisions. [G06](../gaps.md#g06) resolves the #17 post UUID omission and retains this risk.
+
+### Implementation and review
+
+The [query translator](../../packages/database/src/content-query.ts) reuses Ghost's pinned NQL parser and binds values to allowlisted D1 columns. The [repository](../../packages/database/src/index.ts) batches scoped rows, totals and relations. It counts reading time before gating and returns only anonymous HTML. The [post serializer](../../apps/worker/src/posts/content.ts) implements request validation, includes, formats, field selection and client errors. No schema change was needed.
+
+Independent review led to checks for relative dates, nullable metadata, field namespaces, relation shapes, redirects and excerpt selection with feedback. Narrow selections skip HTML reads. The existing page timestamp format remains unchanged. [G01](../gaps.md#g01), [G06](../gaps.md#g06) and [G12](../gaps.md#g12) track D1 query bounds, large pages, advanced joins and sorting, nonzero feedback, nested gated cards, personalized access and hosted caches. Downstream Worker responses still use `private, no-store`. No new exception was approved.
+
+### Verification
+
+- Pinned checkout and smoke checks passed. The [paired comparison](../../packages/parity/README.md#compare-published-post-queries) passed on both targets. Removing the UUID from a response copy failed the intended assertion on each. Restoring it passed. Nine related Ghost checks and ten focused Worker checks passed, including publishing, image withdrawal, protected readers, tiers, pages, tags, authors and cache invalidation.
+- The first full Worker run passed 69/70. Miniflare's internal proxy rejected the foreign origin with 403 before dispatch. The corrected protocol case uses each publication's HTTP listener and requires 204. A clean build passed that case but timed out waiting for the editor's Image menu. The unchanged image case passed on a focused rerun. With `PARITY_WORKER=1`, the final `pnpm parity --exclude test/storage.test.ts --fileParallelism --maxWorkers=2 --reporter=verbose` passed 70/70 across 58 files in 229.74 s. Storage is Ghost-only.
+- Frozen install, typecheck, lint, format, build, 120 database tests, 28 Worker tests and staged diff checks passed. Vite retained the chunk-size warning. Manifest regeneration, verification and all 17 inventory, manifest and graph tests passed. The 10,202 paths in 69 groups retain six pending decisions, no missing providers, no cycles and no complete groups.
+
+The client lacked a named role selector. All 14 local definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for analyzer, database_migrator, test_writer and independent reviewer. The GitHub CLI was signed out. The verified owner connector read native dependencies and published against the expected parent. The fetched tree matched all 20 staged files. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#39, query content with an unchanged Ghost client](https://github.com/lukonik/ghostflare/issues/39)** is the earliest eligible issue. Its prerequisite #17 is complete. Issues #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#40, authenticate integrations and staff tokens](https://github.com/lukonik/ghostflare/issues/40)** is the earliest eligible issue. Its prerequisite #18 is complete. [#43, rehearse a self-hosted installation](https://github.com/lukonik/ghostflare/issues/43), is also ready after #17.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
 | #41 and #42 | #40 |
-| #44 | #39, #41, #42 and #43 |
+| #44 | #41, #42 and #43 |
 | #45 | #44 |
 
 Append the next batch to this report and preserve the earlier evidence. No deployment or release was performed.
