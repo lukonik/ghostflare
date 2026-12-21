@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-21 · **in progress** · 23 of 26 issues verified · [#41–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-21 · **in progress** · 24 of 26 issues verified · [#42 and #43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -763,13 +763,48 @@ Independent review identified a profile with the slug `token` being mistaken for
 
 The client lacked a named role selector. All 14 local definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for database_migrator, auth_migrator, test_writer and independent reviewer. The GitHub CLI was signed out. The verified owner connector read native dependencies and published against the expected parent. The fetched tree matched all 37 staged files. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 24 · Edit posts with the Admin client
+
+2026-12-21 · [#41 completed](https://github.com/lukonik/ghostflare/issues/41#issuecomment-7916320768) · [work commit `73c3bfe`](https://github.com/lukonik/ghostflare/commit/73c3bfec495c252bb32bf7770bb6c5de023270cb)
+
+The clean checkout matched [`bb18b07`](https://github.com/lukonik/ghostflare/commit/bb18b076892d72ef4315ca021c0f14756e2c5d0d) on main. All 40 completed issues had evidence commits on that branch. Both #41 and #42 depended on #40. Issue #43 was ready after #17. This batch covered #41 alone because the other two scenarios also exercise post publication.
+
+### Acceptance results
+
+The [three comparisons](../../packages/parity/README.md#compare-admin-client-post-edits) ran against disposable Ghost 6.85.0 at `a52d8d3` with SQLite and the built Worker with local D1. Each publication issued its own keys. Unmodified `@tryghost/admin-api` 1.14.17 signed requests without browser cookies. The Owner editor used its own session. IDs, URLs and timestamps came from each fixture.
+
+| Expected behavior | Observed on Ghost and Ghostflare |
+| --- | --- |
+| Create and edit a private draft | The integration received the Owner byline. Fresh client and Owner reads and the reopened editor showed the saved title and body. Anonymous listings omitted the draft. Both the permalink and Content API slug lookup returned 404. |
+| Publish, update the live post and withdraw it | The editor reflected all three changes. The homepage, permalink, Content API listing and slug lookup exposed the morning edition, then only the evening edition. Repeated successful Worker reads hit the cache on all four surfaces. Withdrawal removed both listings' entries and both detail routes returned 404. The editor retained the latest draft. |
+| Supply HTML and select response formats | Plain paragraphs became editable Lexical. A title edit retained the slug and accepted the same instant with a UTC offset. The client published a returned object, selected HTML and plain text independently, and cleared the body with explicit null. The page remained public with its title and without the cleared text. |
+| Reject invalid input | Missing titles, invalid status and malformed or competing document sources raised validation errors. Missing and malformed edit timestamps, an invalid document and an empty root returned 422. A fresh read after each refused edit found the original document. |
+| Resolve a competing edit | Two clients read one revision. After the next second, one saved a new title. Repeating that title returned the winner without a write. A different stale title or stale publication returned 409 and `UPDATE_COLLISION` with the changed fields and both timestamps. The winner stayed private. |
+| Enforce staff permissions | An Author created an assigned draft. Editing the integration's draft or changing the Author's own visibility returned 403. The same denied requests replayed over HTTP preserved the saved records, returned private JSON and did not invalidate caches. |
+
+### Implementation and review
+
+The [post handler](../../apps/worker/src/posts/admin.ts) keeps the D1 revision guard, returns the selected formats and preserves a slug omitted by the API client. The [editor](../../apps/worker/src/admin/editor/content.ts) now sends automatic draft slug changes. [Validation](../../apps/worker/src/posts/post-validation.ts) distinguishes invalid input from a stale revision. Initially, the Worker returned 409 for a missing timestamp and omitted Lexical error fields and collision details.
+
+Independent review found that an empty root could erase a body, explicit null retained the old text, an identical stale title produced a conflict and plain text was absent. Paired regressions covered all four fixes. Follow-up review found no outstanding blocker for these scenarios. The final public read also requires HTTP 200, the title and absence of the old text.
+
+Open differences remain in [G01](../gaps.md#g01), [G03](../gaps.md#g03) and [G12](../gaps.md#g12). Ghost accepted a stale image-alt change and a null revision in separate probes. The Worker keeps stricter revision checks. It supports plain paragraph imports and rejects unsupported markup and Mobiledoc. Hosted contention, same-second races, rich imports, the full schema and remaining relationship writes are unverified. No exception was approved.
+
+### Verification
+
+- The pinned checkout and reference smoke passed. Ghost and the Worker passed all three client comparisons. Changing the live paragraph, dropping requested HTML or substituting 200 for the conflict status failed one intended assertion per scenario on both targets. Restored runs passed, including the strengthened public read. Seven related Ghost checks passed across draft, withdrawal, editorial permissions, scheduling, HTML pages and Admin credentials.
+- With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --fileParallelism --maxWorkers=2 --reporter=verbose` passed 75 tests in 62 files in 186.79 s. Storage is Ghost-only. The three client tests were rerun after the final assertion change.
+- Frozen install, build, typecheck, lint, formatting, 128 database tests, 34 Worker tests and staged diff checks passed. Vite retained its chunk-size warning. [Manifest](../manifest.json) regeneration and verification and 17 inventory, manifest and graph tests passed. The 10,202 paths in 69 groups retain six pending decisions, no missing providers, no cycles and no complete groups.
+
+The client lacked named role selection. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the prescribed instructions, models and efforts for analyzer, two test writers and independent reviewer. The GitHub CLI was signed out and the local Git credential could not push. The verified owner connector read native blockers and published against the expected parent. The fetched tree matched all 19 staged files. GitHub confirmed one evidence comment and completion of #41.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#41, edit posts with an unchanged Admin API client](https://github.com/lukonik/ghostflare/issues/41)** is the earliest eligible issue. Completing #40 also unblocked [#42, deliver publication webhooks](https://github.com/lukonik/ghostflare/issues/42). The [self-hosted installation rehearsal (#43)](https://github.com/lukonik/ghostflare/issues/43) remains ready after #17.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#42, deliver publication webhooks](https://github.com/lukonik/ghostflare/issues/42)** is the earliest eligible issue after #40. The [self-hosted installation rehearsal (#43)](https://github.com/lukonik/ghostflare/issues/43) remains ready after #17.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #44 | #41, #42 and #43 |
+| #44 | #42 and #43 |
 | #45 | #44 |
 
 Append the next batch to this report and preserve the earlier evidence. No deployment or release was performed.
