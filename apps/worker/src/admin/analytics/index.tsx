@@ -8,13 +8,16 @@ import {
   SelectValue,
 } from "@ui-sdk/react/select";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
-import { CalendarDays, ChevronDown, ChevronRight, FileText, Globe, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { CalendarDays, ChevronDown, ChevronRight, FileText, Globe, Mails, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { analyticsUuid } from "../../analytics/identity";
 import { AdminError, getAdmin } from "../api";
 import { editorUrl, type Post } from "../editor/content";
 import { useWebAnalytics, webTraffic, type TopContent, type TopPost, type WebMetric } from "./api";
 import { formatCount, sumMetric, TrafficChart } from "./chart";
+import { newsletterPolling, postAnalyticsUrl, useReportNewsletters } from "./newsletter-api";
+import { PostNewsletterReport } from "./newsletter-post";
+import { PublicationNewsletters } from "./newsletters";
 
 const ranges = [
   { value: "1", label: "Today", period: "today" },
@@ -53,9 +56,6 @@ const calendar = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 const country = new Intl.DisplayNames(undefined, { type: "region", fallback: "code" });
-
-export const postAnalyticsUrl = (postId: string) =>
-  `#/posts/analytics/${encodeURIComponent(postId)}`;
 
 function queryDates(range: string, publishedAt?: string | null) {
   const today = calendar.format(new Date());
@@ -261,10 +261,17 @@ const dateLabel = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   timeZone: timezone,
 });
+// The publication clock in this port is UTC, independent of the browser
+// timezone used for selecting web traffic date ranges.
+const publishedDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
 const timeLabel = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
-  timeZone: timezone,
+  timeZone: "UTC",
 });
 
 // Unlike the ranked posts, the latest post's visitor count covers its
@@ -322,28 +329,48 @@ export function Analytics({
   staffId,
   postId,
   web,
+  newsletter,
   path,
 }: {
   staffId: string;
   postId?: string;
   web: boolean;
+  newsletter: boolean;
   path: string;
 }) {
   const [range, setRange] = useState<string>("30");
   const [contentKind, setContentKind] = useState<string>("all");
+  const [newsletterId, setNewsletterId] = useState<string>();
   const bootstrap = useWebAnalytics(staffId);
-  const post = useQuery({
+  const directory = useReportNewsletters(staffId, !postId);
+  const activeNewsletters = directory.data ?? [];
+  const selectedNewsletter =
+    activeNewsletters.find(({ id }) => id === newsletterId) ?? activeNewsletters[0];
+  const post = useQuery<Post>({
     queryKey: ["admin", "analytics", "post", staffId, postId],
     enabled: Boolean(postId),
     retry: false,
-    queryFn: async () => {
-      const { posts } = await getAdmin<{ posts: Post[] }>(`posts/${encodeURIComponent(postId!)}/`);
+    refetchInterval: ({ state }) =>
+      state.error instanceof AdminError && [401, 403, 404].includes(state.error.status)
+        ? false
+        : newsletterPolling(state.data?.email),
+    queryFn: async ({ signal }) => {
+      const { posts } = await getAdmin<{ posts: Post[] }>(
+        `posts/${encodeURIComponent(postId!)}/?include=email,newsletter,count.clicks`,
+        signal,
+      );
       return posts[0];
     },
   });
-  const canReport = !postId || post.data?.status === "published";
-  const enabled = !!bootstrap.data?.enabled && Boolean(bootstrap.data.stats) && canReport;
-  const dates = queryDates(range, post.data?.published_at);
+  // React Query retains the previous payload when a background poll fails.
+  // A denied, deleted or withdrawn post must disappear from every panel.
+  const current = post.isSuccess && post.data.status === "published" ? post.data : undefined;
+  const canReport = !postId || !!current;
+  const enabled =
+    !newsletter && !!bootstrap.data?.enabled && Boolean(bootstrap.data.stats) && canReport;
+  const dates = queryDates(range, current?.published_at);
+  const newsletterDates = new URLSearchParams(dates);
+  if (range === "1000") newsletterDates.delete("date_from");
   const params = new URLSearchParams(dates);
   params.set("member_status", "undefined,free,paid");
   const filter = new URLSearchParams(path.split("?")[1]);
@@ -383,6 +410,10 @@ export function Analytics({
   const today = dates.get("date_from") === dates.get("date_to");
   const kind = contentKinds.find(({ value }) => value === contentKind) ?? contentKinds[0];
   const root = postId ? postAnalyticsUrl(postId) : "#/analytics";
+  const newsletterPath = `${root}/${postId ? "newsletter" : "newsletters"}`;
+  useEffect(() => {
+    if (postId && newsletter && current && !current.email) location.replace(root);
+  }, [postId, newsletter, current, root]);
   const selectedRanking = web ? topContent : topPosts;
   const switchFilter = (field: string, value: string | null) => {
     const search = new URLSearchParams(filter);
@@ -416,7 +447,7 @@ export function Analytics({
   let body: ReactNode;
   if (postId && post.isPending) {
     body = <ReportStatus>Loading post analytics…</ReportStatus>;
-  } else if (post.isError || (postId && !canReport)) {
+  } else if (postId && !canReport) {
     const denied = post.error instanceof AdminError && [401, 403].includes(post.error.status);
     body = (
       <ReportStatus error>
@@ -425,6 +456,37 @@ export function Analytics({
           : "Post analytics are unavailable."}
       </ReportStatus>
     );
+  } else if (newsletter) {
+    if (postId) {
+      body = current?.email && <PostNewsletterReport staffId={staffId} post={current} />;
+    } else if (directory.isPending) {
+      body = <ReportStatus>Loading newsletters…</ReportStatus>;
+    } else if (directory.isError) {
+      body = (
+        <ReportStatus error>
+          Unable to load newsletters.{" "}
+          <Button
+            type="button"
+            className="font-medium underline"
+            onClick={() => void directory.refetch()}
+          >
+            Retry
+          </Button>
+        </ReportStatus>
+      );
+    } else {
+      body = selectedNewsletter ? (
+        <PublicationNewsletters
+          staffId={staffId}
+          newsletterId={selectedNewsletter.id}
+          dates={newsletterDates.toString()}
+          period={period}
+          initialTab={filter.get("tab")}
+        />
+      ) : (
+        <ReportStatus>No active newsletters.</ReportStatus>
+      );
+    }
   } else if (bootstrap.isError || traffic.isError || (!postId && selectedRanking.isError)) {
     body = (
       <ReportStatus error>
@@ -608,7 +670,7 @@ export function Analytics({
         <header className="mb-5">
           {postId ? (
             <>
-              <div className="mb-6 flex items-center gap-2 text-sm text-[#606873]">
+              <div className="mb-5 flex min-h-8 items-center gap-2 text-[15px] text-[#606873]">
                 <a href="#/analytics" aria-label="Back to Analytics" className="hover:underline">
                   Analytics
                 </a>
@@ -618,22 +680,25 @@ export function Analytics({
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h1 className="truncate text-lg font-semibold">
-                    {post.data?.title || "Post analytics"}
+                    {current?.title || "Post analytics"}
                   </h1>
-                  {post.data?.published_at && (
+                  {current?.published_at && (
                     <p className="text-sm text-[#78818b]">
-                      Published on your site on{" "}
-                      <time dateTime={post.data.published_at}>
-                        {dateLabel.format(new Date(post.data.published_at))} at{" "}
+                      {current.email?.status === "submitted" && current.email.email_count
+                        ? `Published and sent to ${formatCount(current.email.email_count)} ${current.email.email_count === 1 ? "member" : "members"}`
+                        : "Published on your site"}{" "}
+                      on{" "}
+                      <time dateTime={current.published_at}>
+                        {publishedDate.format(new Date(current.published_at))} at{" "}
                         {timeLabel
-                          .format(new Date(post.data.published_at))
+                          .format(new Date(current.published_at))
                           .replace(/\s/g, "")
                           .toLowerCase()}
                       </time>
                     </p>
                   )}
                 </div>
-                {post.data && (
+                {current && (
                   <a href={editorUrl("post", postId)} className={control}>
                     Edit post
                   </a>
@@ -647,7 +712,7 @@ export function Analytics({
             <nav aria-label="Analytics views" className="flex gap-2 text-sm font-medium">
               <a
                 href={root}
-                aria-current={!web ? "page" : undefined}
+                aria-current={!web && !newsletter ? "page" : undefined}
                 className="rounded-md px-3 py-2 hover:bg-gray-50 aria-[current=page]:bg-gray-100"
               >
                 Overview
@@ -661,8 +726,44 @@ export function Analytics({
                   Web traffic
                 </a>
               )}
+              {(!postId || current?.email) && (
+                <a
+                  href={newsletterPath}
+                  aria-current={newsletter ? "page" : undefined}
+                  className="rounded-md px-3 py-2 hover:bg-gray-50 aria-[current=page]:bg-gray-100"
+                >
+                  {postId ? "Newsletter" : "Newsletters"}
+                </a>
+              )}
             </nav>
-            <DateRange value={range} onChange={setRange} />
+            <div className="flex flex-wrap items-center gap-2">
+              {newsletter && !postId && activeNewsletters.length > 1 && (
+                <Select
+                  value={selectedNewsletter.id}
+                  items={activeNewsletters.map(({ id, name }) => ({ value: id, label: name }))}
+                  onValueChange={(id) => id && setNewsletterId(id)}
+                >
+                  <SelectTrigger aria-label="Newsletter" className={control}>
+                    <Mails size={15} aria-hidden />
+                    <SelectValue />
+                    <ChevronDown size={13} aria-hidden />
+                  </SelectTrigger>
+                  <SelectContent className="z-50 min-w-40 rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
+                    {activeNewsletters.map(({ id, name }) => (
+                      <SelectItem
+                        key={id}
+                        value={id}
+                        label={name}
+                        className="cursor-pointer rounded p-2 text-sm data-highlighted:bg-gray-100 data-selected:font-semibold"
+                      >
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {!(postId && newsletter) && <DateRange value={range} onChange={setRange} />}
+            </div>
           </div>
           {web &&
             ["source", "location"]
@@ -680,7 +781,12 @@ export function Analytics({
                 </Button>
               ))}
         </header>
-        <div className="grid gap-5">{body}</div>
+        <div className="grid gap-5">
+          {!web && !newsletter && current?.email && (
+            <PostNewsletterReport staffId={staffId} post={current} summary />
+          )}
+          {body}
+        </div>
       </div>
     </main>
   );

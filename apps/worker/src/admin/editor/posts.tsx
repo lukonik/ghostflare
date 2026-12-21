@@ -23,9 +23,9 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { adminRequest, getAdmin } from "../api";
-import { postAnalyticsUrl } from "../analytics";
 import { useWebAnalytics } from "../analytics/api";
 import { formatCount } from "../analytics/chart";
+import { postAnalyticsUrl } from "../analytics/newsletter-api";
 import { postViews } from "../navigation";
 import { staffAccess, type StaffUser } from "../staff-access";
 import { readTag, tagsKey } from "../tags/api";
@@ -398,7 +398,10 @@ export function Posts({
               type={type}
               contributor={access.contributor}
               analytics={
-                !!webEnabled && !isPage && access.administrator && post.status === "published"
+                (webEnabled || !!post.email) &&
+                !isPage &&
+                access.administrator &&
+                post.status === "published"
               }
               visitors={
                 webEnabled && counts.data && post.status === "published"

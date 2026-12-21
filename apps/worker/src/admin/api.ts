@@ -10,7 +10,12 @@ export class AdminError extends Error {
 }
 
 // Keep session cookies in the browser. Even authenticated screens go through the public API.
-export async function adminRequest(path: string, method = "GET", body?: unknown) {
+export async function adminRequest(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  signal?: AbortSignal,
+) {
   const headers = new Headers({ "Accept-Version": "v6.0" });
   if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
   const response = await fetch("/ghost/api/admin/" + path, {
@@ -19,6 +24,7 @@ export async function adminRequest(path: string, method = "GET", body?: unknown)
     body: body instanceof FormData ? body : JSON.stringify(body),
     cache: "no-store",
     redirect: "error",
+    signal,
   });
   if (!response.ok) {
     const result = await response.json().catch(() => null);
@@ -34,6 +40,6 @@ export async function adminRequest(path: string, method = "GET", body?: unknown)
   return response.text();
 }
 
-export async function getAdmin<T>(path: string): Promise<T> {
-  return JSON.parse(await adminRequest(path));
+export async function getAdmin<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return JSON.parse(await adminRequest(path, "GET", undefined, signal));
 }

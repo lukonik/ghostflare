@@ -12,7 +12,19 @@ export interface BulkAttempt {
   plaintext: string;
   unsubscribeUrl: string;
   messageId?: string;
+  emailId?: string;
   outcome: Outcome;
+}
+
+export interface MailgunEvent {
+  id: string;
+  event: "delivered" | "opened" | "failed";
+  timestamp: number;
+  recipient: string;
+  severity?: "permanent" | "temporary";
+  "delivery-status"?: { code: number; message: string };
+  "user-variables": { "email-id": string };
+  message: { headers: { "message-id": string } };
 }
 
 function syntheticAddress(value: unknown): value is string {
@@ -36,7 +48,10 @@ function replyJson(response: ServerResponse, status: number, data: unknown) {
 
 // Capture the request sent to Mailgun's actual HTTP boundary. The fixture does
 // not prepare the audience or generate unsubscribe credentials.
-async function mailgunEnvelope(request: IncomingMessage): Promise<Omit<BulkAttempt, "outcome">> {
+async function mailgunEnvelope(
+  request: IncomingMessage,
+  newsletterAnalytics: boolean,
+): Promise<Omit<BulkAttempt, "outcome">> {
   const form = await new Response(await requestBody(request, 1_000_000), {
     headers: { "content-type": request.headers["content-type"] ?? "" },
   }).formData();
@@ -62,17 +77,69 @@ async function mailgunEnvelope(request: IncomingMessage): Promise<Omit<BulkAttem
     plaintext: substitute(String(form.get("text"))),
     unsubscribeUrl,
     messageId: substitute(String(form.get("h:Message-Id"))),
+    ...(newsletterAnalytics && typeof form.get("v:email-id") === "string"
+      ? { emailId: String(form.get("v:email-id")) }
+      : {}),
   };
 }
 
-function bulkMailbox() {
+function bulkMailbox(newsletterAnalytics: boolean) {
   const attempts: BulkAttempt[] = [];
+  let events: MailgunEvent[] = [];
   const outcomes = new Map<string, Outcome>();
   const held = new Map<string, { promise: Promise<void>; release: () => void }>();
   const waiting = new Set<string>();
 
   return async (request: IncomingMessage, response: ServerResponse) => {
     try {
+      if (newsletterAnalytics && request.url === "/bulk-mail/events/" && request.method === "PUT") {
+        const input = JSON.parse((await requestBody(request, 64_000)).toString());
+        if (
+          !Array.isArray(input) ||
+          !input.every(
+            (event: MailgunEvent) =>
+              syntheticAddress(event.recipient) &&
+              attempts.some(
+                (attempt) =>
+                  attempt.outcome === "accepted" &&
+                  attempt.to === event.recipient &&
+                  !!attempt.emailId &&
+                  attempt.emailId === event["user-variables"]?.["email-id"] &&
+                  attempt.messageId === event.message?.headers?.["message-id"],
+              ),
+          )
+        ) {
+          throw new Error("Events must match a captured synthetic submission");
+        }
+        events = input;
+        response.writeHead(204).end();
+        return;
+      }
+      const url = new URL(request.url ?? "/", "http://127.0.0.1:1026");
+      const eventPath = "/v3/parity.example.test/events";
+      if (
+        newsletterAnalytics &&
+        request.method === "GET" &&
+        (url.pathname === eventPath || url.pathname === eventPath + "/empty")
+      ) {
+        const begin = Number(url.searchParams.get("begin") ?? 0);
+        const end = Number(url.searchParams.get("end") ?? Infinity);
+        const kinds = url.searchParams.get("event")?.split(" OR ");
+        const items =
+          url.pathname === eventPath && url.searchParams.get("tags") === "bulk-email"
+            ? events
+                .filter(
+                  ({ event, timestamp }) =>
+                    timestamp >= begin && timestamp <= end && kinds?.includes(event),
+                )
+                .sort((a, b) => a.timestamp - b.timestamp)
+            : [];
+        replyJson(response, 200, {
+          items,
+          paging: { next: url.origin + eventPath + "/empty" },
+        });
+        return;
+      }
       if (request.url === "/bulk-mail/control/" && request.method === "PUT") {
         const { to, outcome, hold } = JSON.parse((await requestBody(request, 4096)).toString());
         if (
@@ -104,7 +171,7 @@ function bulkMailbox() {
       }
       let envelope: Omit<BulkAttempt, "outcome">;
       if (request.url?.endsWith("/messages")) {
-        envelope = await mailgunEnvelope(request);
+        envelope = await mailgunEnvelope(request, newsletterAnalytics);
       } else {
         const { to, subject, html, plaintext, unsubscribeUrl, headers } = JSON.parse(
           (await requestBody(request, 1_000_000)).toString(),
@@ -140,7 +207,10 @@ function bulkMailbox() {
         replyJson(response, 429, { message: "Synthetic provider throttling" });
       } else {
         replyJson(response, 200, {
-          id: `<parity-${attempts.length}@example.test>`,
+          id:
+            envelope.emailId && envelope.messageId !== "null"
+              ? "<%recipient.message_id%>"
+              : `<parity-${attempts.length}@example.test>`,
           message: "Queued",
         });
       }
@@ -242,11 +312,17 @@ function startSmtpMailbox(messages: Message[]) {
 // This server never delivers messages. The Worker uses a loopback POST while
 // the test reads the same mailbox shape for both publications.
 export async function startMailCapture(
-  options: { port?: number; smtp?: boolean; bulk?: boolean; acceptBulk?: boolean } = {},
+  options: {
+    port?: number;
+    smtp?: boolean;
+    bulk?: boolean;
+    acceptBulk?: boolean;
+    newsletterAnalytics?: boolean;
+  } = {},
 ) {
   const messages: Message[] = [];
   let bulkRequests = 0;
-  const captureBulk = options.acceptBulk ? bulkMailbox() : undefined;
+  const captureBulk = options.acceptBulk ? bulkMailbox(!!options.newsletterAnalytics) : undefined;
   if (options.smtp) await startSmtpMailbox(messages);
   const server = createServer(async (request, response) => {
     if (
@@ -259,7 +335,9 @@ export async function startMailCapture(
     }
     if (
       captureBulk &&
-      (request.url?.startsWith("/bulk-mail/") || request.url?.endsWith("/messages"))
+      (request.url?.startsWith("/bulk-mail/") ||
+        request.url?.endsWith("/messages") ||
+        (options.newsletterAnalytics && request.url?.startsWith("/v3/parity.example.test/events")))
     ) {
       if (request.method === "POST") bulkRequests++;
       await captureBulk(request, response);
@@ -318,5 +396,6 @@ if (process.env.PARITY_STAFF_SMTP === "1") {
     smtp: true,
     bulk: process.env.PARITY_BULK_MAIL === "1",
     acceptBulk: process.env.PARITY_ACCEPT_BULK === "1",
+    newsletterAnalytics: process.env.PARITY_NEWSLETTER_ANALYTICS === "1",
   });
 }

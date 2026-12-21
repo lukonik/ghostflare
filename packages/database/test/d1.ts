@@ -67,7 +67,7 @@ export async function migrateThroughPreferences(db: TestDatabase) {
   await migrate(db, "0015_member_preferences.sql");
 }
 
-export async function migrateAfterAuthors(db: TestDatabase) {
+export async function migrateThroughAnalytics(db: TestDatabase) {
   await migrateThroughPreferences(db);
   await migrate(db, "0016_tiers.sql");
   await migrate(db, "0017_paid_subscriptions.sql");
@@ -75,6 +75,11 @@ export async function migrateAfterAuthors(db: TestDatabase) {
   await migrate(db, "0019_newsletter_delivery.sql");
   await migrate(db, "0020_comments.sql");
   await migrate(db, "0021_analytics.sql");
+}
+
+export async function migrateAfterAuthors(db: TestDatabase) {
+  await migrateThroughAnalytics(db);
+  await migrate(db, "0022_newsletter_performance.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

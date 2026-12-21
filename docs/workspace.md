@@ -114,6 +114,18 @@ The Worker expects an HTTPS reporting origin in `TINYBIRD_ENDPOINT`, a public pa
 
 With the bindings present, the publication's `web_analytics` setting defaults to true. To stop collection, an Owner or Administrator can PUT `{"settings":[{"key":"web_analytics","value":false}]}` to `/ghost/api/admin/settings/`. This invalidates cached pages. It does not erase prior reports or invalidate already issued reporting credentials. Page hits can include the member UUID and status, page address, campaign parameters, browser information and country inferred from the browser timezone. Preview pages omit the tracker. See [G10](../migration/gaps.md#g10) for differences and the limits of local verification.
 
+## Review newsletter performance
+
+Apply [0022](../packages/database/migrations/0022_newsletter_performance.sql) in one local D1 batch after 0021. Earlier editions keep their submission status and have no historical open or click tracking. Use the [controlled comparison](../packages/parity/README.md#compare-newsletter-performance) to send an edition and replay events. It creates a disposable provider, publication and secret. The newsletter reports work without a web analytics account.
+
+1. As Owner or Administrator, open **Posts** and choose the analytics action beside a published newsletter. Open **Newsletter** to see the submitted audience, unique opens and unique clickers. The editor's delivery dialog also links to the report after submission.
+2. Check **Newsletter clicks**. A reader can count toward several links but counts once for the post. A repeated visit to the same link placement leaves the count unchanged. Different placements of the same address have separate counts that the table groups by destination.
+3. Open **Analytics → Newsletters**. Choose the newsletter and date range, then switch between **Avg. open rate** and **Avg. click rate**. The ranking shows each edition's rates. Hover over a row to see counts. Both rates use the number sent as the denominator, including later bounces.
+
+Only the [loopback delivery setup](#test-newsletter-delivery) accepts provider events. Set a separate random `NEWSLETTER_EVENT_SECRET` of at least 32 characters in the disposable Worker and local receiver. Keep it out of message content and source control. The receiver posts JSON to `/members/webhooks/newsletter/` with this bearer credential. Supply the submission's `Idempotency-Key` as `messageId`, a UTC ISO `timestamp` and an `event` of `delivered`, `opened` or `failed`. A failure requires `severity` of `temporary` or `permanent`. Only permanent failures increment the report. A 503 asks the receiver to retry the same observation after the indicated delay. Never resend the newsletter to retry reporting.
+
+The provider reports deliveries and opens. Clicks come from following links in the submitted messages. Keep personalized links, captured messages and database files private. The [D1 notes](../packages/database/README.md#newsletter-performance) and [G10](../migration/gaps.md#g10) describe tracking limits.
+
 ## Customize Source
 
 Apply [0013_featured_posts.sql](../packages/database/migrations/0013_featured_posts.sql) and [0014_sharing_metadata.sql](../packages/database/migrations/0014_sharing_metadata.sql) after 0012. Apply each migration in one D1 batch. Use the existing `THEMES` R2 bucket. Leave the active theme set to the built-in Source.

@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import type { KoenigAPI } from "@tryghost/koenig-lexical";
+import { postAnalyticsUrl } from "../analytics/newsletter-api";
 import { AdminError } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
 import { PostSettings } from "./post-settings";
@@ -471,6 +472,11 @@ function PostEditor({
                 open={deliveryOpen && !publishOpen}
                 onOpenChange={setDeliveryOpen}
                 canRetry={canEdit && access.staffSettings && published}
+                analyticsHref={
+                  access.administrator && published
+                    ? `${postAnalyticsUrl(editor.post.id)}/newsletter`
+                    : undefined
+                }
                 finalFocus={() => publishButton.current}
               />
             )}

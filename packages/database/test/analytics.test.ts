@@ -45,6 +45,8 @@ test("analytics keeps private historical matches separate from live slug and lat
     featureImage: post.featureImage,
     authors: "Writer, Owner Name",
     sentCount: null,
+    openedCount: 0,
+    clickedCount: 0,
   };
   const live = () => analyticsPosts(db, { slugs: [post.slug], latest: 1 });
   expect(await live()).toEqual([]);

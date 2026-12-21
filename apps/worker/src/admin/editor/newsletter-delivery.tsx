@@ -39,12 +39,14 @@ export function NewsletterDelivery({
   open,
   onOpenChange,
   canRetry,
+  analyticsHref,
   finalFocus,
 }: {
   email: NonNullable<Post["email"]>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   canRetry: boolean;
+  analyticsHref?: string;
   finalFocus: () => HTMLElement | null;
 }) {
   const queryClient = useQueryClient();
@@ -193,6 +195,14 @@ export function NewsletterDelivery({
               >
                 Retry sending email
               </Button>
+            )}
+            {phase === "submitted" && analyticsHref && (
+              <a
+                href={analyticsHref}
+                className="mt-4 inline-flex rounded-full bg-[#15171a] px-4 py-2 text-sm font-semibold text-white hover:bg-black"
+              >
+                Post analytics
+              </a>
             )}
           </div>
         </div>

@@ -13,6 +13,7 @@ export function staffGhostPublication(
   bulkMail = false,
   acceptBulk = false,
   analytics = false,
+  newsletterAnalytics = false,
 ) {
   const project = `ghostflare-staff-parity-${randomUUID()}`;
   const origin = `http://127.0.0.1:${port}`;
@@ -22,6 +23,7 @@ export function staffGhostPublication(
     ...(controlClock ? ["ghost-clock.cjs"] : []),
     ...(complimentaryTiers ? ["ghost-complimentary-tiers.cjs"] : []),
     ...(stripeSecret ? ["ghost-stripe.cjs"] : []),
+    ...(newsletterAnalytics ? ["ghost-newsletter-analytics.cjs"] : []),
   ];
   const command = preloads.length
     ? `    command: ${JSON.stringify([
@@ -116,7 +118,7 @@ ${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}
       url: ${origin}
       privacy__useStructuredData: "${useStructuredData}"
       security__staffDeviceVerification: "true"
-${stripeSettings}${mailgunSettings}${analyticsSettings}  mailbox:
+${stripeSettings}${mailgunSettings}${analyticsSettings}${newsletterAnalytics ? '      backgroundJobs__emailAnalytics: "false"\n' : ""}  mailbox:
     extends:
       file: compose.yaml
       service: ghost
@@ -131,6 +133,7 @@ ${stripeSettings}${mailgunSettings}${analyticsSettings}  mailbox:
       PARITY_STAFF_SMTP: "1"
       PARITY_BULK_MAIL: "${Number(bulkMail)}"
       PARITY_ACCEPT_BULK: "${Number(acceptBulk)}"
+      PARITY_NEWSLETTER_ANALYTICS: "${Number(newsletterAnalytics)}"
     entrypoint: ["node", "/parity/staff-mail.ts"]
     command: []
     healthcheck:
@@ -177,6 +180,16 @@ ${stripeService}${analyticsService}`;
         String(time),
         String(slot),
         String(copies),
+      );
+      return JSON.parse(output.toString());
+    },
+    pollNewsletterEvents(): { deliveredAndFailed: number; opened: number } {
+      const output = compose(
+        "exec",
+        "-T",
+        "ghost",
+        "node",
+        "/parity/ghost-newsletter-analytics.cjs",
       );
       return JSON.parse(output.toString());
     },

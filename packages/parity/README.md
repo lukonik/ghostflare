@@ -588,6 +588,33 @@ Each changed run should exit 1 with three failures. The checks insert the protec
 - [Email cards](test/newsletter-cards.test.ts) reopens saved Koenig cards, checks the sample name, status, formatted link and audience-specific buttons in HTML and plaintext, then checks the UUID preview, published page and keyed API for email-only content. The Worker also checks oversized documents and invalid links after personalization.
 - Compare `ghost` and `worker` screenshots in ignored `packages/parity/test-results/newsletter-preview/`. The audience and desktop email preview are 1280 × 800. The phone frame is captured at 390 × 844. All browser requests stay local. Compare the selected newsletter and tier, subscriber count, subject, formatting, links, and the mobile paywall.
 
+## Compare newsletter performance
+
+```powershell
+node reference/checkout.mjs
+pnpm parity newsletter-analytics
+pnpm parity newsletter-analytics --mode changed
+pnpm parity newsletter-analytics
+pnpm build
+$env:PARITY_WORKER = '1'
+try {
+    pnpm parity newsletter-analytics
+    pnpm parity newsletter-analytics --mode changed
+    pnpm parity newsletter-analytics
+} finally {
+    Remove-Item Env:PARITY_WORKER
+}
+```
+
+- Publish one edition to four synthetic subscribers. Read the submitted email before replay. Both publications should report four submissions with zero deliveries, opens and failures. The loopback mailbox records each accepted submission and sends no external mail. [Shared test](test/newsletter-analytics.test.ts)
+- Replay twelve delivery and open events against the captured submissions. Ghost polls the loopback Mailgun Events API through the installed newsletter analytics service. The Worker receives the equivalent events at its authenticated provider endpoint and denies an event without the provider credential. Repeated deliveries and opens count once per recipient. A temporary failure does not increase the permanent failure count. Expect four sent, three delivered, two opened and one failed. [Mail fixture](staff-mail.ts) · [Ghost poll](ghost-newsletter-analytics.cjs)
+- Follow four links extracted from two real recipient messages with external redirects disabled. Two readers click the timetable and one of them also clicks the pier map. The first reader clicks the timetable twice. A third reader makes a HEAD request. Expect two distinct readers per edition and counts of two and one for the two links. The split newsletter stats and the post rankings report 50% opens and clicks. The combined legacy SQLite endpoint truncates both fractional rates to zero. Changed mode reports a third open and must fail at the open total.
+- Anonymous HTTP requests to the Admin reports return 403. In the restored run, compare the post summary and the publication's **Avg. open rate** and **Avg. click rate** tabs. The ranking shows four sent and 50% in each rate column. Match the `ghost` and `worker` screenshots at 1280 × 800 in ignored `packages/parity/test-results/newsletter-analytics/`. Keep message IDs, tracking links and provider credentials local.
+- After capturing the reports, follow the second timetable placement from the first reader's message, then follow it again. Its own redirect row goes from zero to one click and holds at one. The first timetable placement stays at two clicks, the pier map at one, and the edition at two unique readers.
+- On the Worker, reopen the post from the ranking and check that the two timetable rows combine to three in the display. End the staff session and wait for the next poll. The post title, report and destination list must disappear. Keep session cookies and captured messages out of published evidence.
+- Run `pnpm parity publication-analytics` on each target to compare permissions. Each of the six staff roles can read newsletter statistics. Only Owners and Administrators can browse link destinations. Anonymous requests return 403.
+- The comparison follows Ghost's recipient aggregation and failure recovery in `ghost/test/integration/services/email-analytics/jobs.test.ts`, link counts and filters in `ghost/test/e2e-api/admin/links.test.js`, and newsletter Admin assertions in `clients/admin/src/posts/analytics/post-analytics.acceptance.test.tsx` and `clients/admin/src/analytics/analytics.acceptance.test.tsx`.
+
 ## What must match
 
 The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5) as follows.

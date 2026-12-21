@@ -167,6 +167,7 @@ interface MailOptions {
   bulkMail?: boolean;
   acceptBulk?: boolean;
   analytics?: boolean;
+  newsletterEventSecret?: string;
 }
 
 export interface MailPublication {
@@ -184,6 +185,7 @@ export interface MailPublication {
   openViewer: (options?: Pick<BrowserContextOptions, "userAgent" | "timezoneId">) => Promise<Page>;
   mailUrl: string;
   replayNewsletter?: (emailId: string) => Promise<void>;
+  pollNewsletterEvents?: () => { deliveredAndFailed: number; opened: number };
   stripe?: { origin: string; link: (links: StripeLinks) => void | Promise<void> };
   analyticsOrigin?: string;
 }
@@ -207,6 +209,7 @@ export async function withMailPublication(
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
   let tick: MailPublication["tick"];
   let replayNewsletter: MailPublication["replayNewsletter"];
+  let pollNewsletterEvents: MailPublication["pollNewsletterEvents"];
   let browser: Browser | undefined;
   try {
     if (worker) {
@@ -225,6 +228,9 @@ export async function withMailPublication(
           DEFAULT_EMAIL_ADDRESS: "test@example.com",
           USE_STRUCTURED_DATA: String(!!options.useStructuredData),
           ...(options.acceptBulk ? { BULK_MAIL_URL: new URL("/bulk-mail/", mailUrl).href } : {}),
+          ...(options.newsletterEventSecret
+            ? { NEWSLETTER_EVENT_SECRET: options.newsletterEventSecret }
+            : {}),
           ...(provider && options.stripeSecret
             ? { STRIPE_API_URL: provider.origin, STRIPE_WEBHOOK_SECRET: options.stripeSecret }
             : {}),
@@ -274,9 +280,11 @@ export async function withMailPublication(
         options.bulkMail,
         options.acceptBulk,
         options.analytics,
+        !!options.newsletterEventSecret,
       );
       if (options.analytics) analyticsOrigin = `http://127.0.0.1:${(options.port ?? 2372) + 2}`;
       if (options.controlClock) tick = ghost.tick;
+      if (options.newsletterEventSecret) pollNewsletterEvents = ghost.pollNewsletterEvents;
       target = ghost;
       mailUrl = ghost.mailUrl;
       if (ghost.stripe) stripe = ghost.stripe;
@@ -302,6 +310,7 @@ export async function withMailPublication(
       openViewer: (options) => openPage(active, origin, analyticsOrigin, options),
       mailUrl,
       replayNewsletter,
+      pollNewsletterEvents,
       tick,
       stripe,
       analyticsOrigin,

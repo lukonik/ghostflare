@@ -47,8 +47,8 @@ export function Admin() {
   const tagsScreen = screen === "/tags" || screen.startsWith("/tags/");
   const membersScreen = screen === "/members" || screen.startsWith("/members/");
   const commentsScreen = screen === "/comments";
-  const postAnalytics = /^\/posts\/analytics\/([a-z0-9_-]+)(?:\/web)?$/i.exec(screen);
-  const analyticsScreen = screen === "/analytics" || screen === "/analytics/web" || !!postAnalytics;
+  const postAnalytics = /^\/posts\/analytics\/([a-z0-9_-]+)(?:\/(web|newsletter))?$/i.exec(screen);
+  const analyticsScreen = /^\/analytics(?:\/(?:web|newsletters))?$/.test(screen) || !!postAnalytics;
   const signup = /^\/signup(?:\/(.*))?$/.exec(screen);
   const signupScreen = Boolean(signup);
   const staffScreen = screen === "/settings/staff" || screen.startsWith("/settings/staff/");
@@ -277,6 +277,7 @@ export function Admin() {
           staffId={staff.id}
           postId={postAnalytics?.[1]}
           web={screen.endsWith("/web")}
+          newsletter={screen.endsWith("/newsletters") || postAnalytics?.[2] === "newsletter"}
           path={path}
         />
       ) : tagsScreen && access.staffSettings ? (

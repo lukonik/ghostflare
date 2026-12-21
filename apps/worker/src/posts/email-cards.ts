@@ -19,6 +19,7 @@ export type EmailTarget = {
   status: "free" | "paid" | null;
   postUrl: string;
   unsubscribe: string;
+  directLinks?: Set<string>;
   member?: {
     name: string | null;
     email: string;
@@ -43,12 +44,17 @@ function replacements(target: EmailTarget, origin: string) {
     ["unsubscribe_url", target.unsubscribe],
     ["manage_account_url", origin + "/#/portal/account"],
   ]);
-  return (source: string) =>
-    source.replace(
+  return (source: string, isLink = false) => {
+    const value = source.replace(
       /(?:%%)?\{(\w+)(?:,? *"([^"]*)")?\}(?:%%)?/g,
       (token: string, key: string, fallback = "") =>
         values.has(key) ? values.get(key) || fallback : token,
     );
+    // A shared redirect must never store recipient details or capabilities.
+    // Track substitutions at their source, before URL encoding can hide them.
+    if (isLink && value !== source) target.directLinks?.add(new URL(value, target.postUrl).href);
+    return value;
+  };
 }
 
 export function renderEmailCard(node: EmailCard, origin: string, target?: EmailTarget) {
@@ -63,7 +69,7 @@ export function renderEmailCard(node: EmailCard, origin: string, target?: EmailT
   const personalize = target ? replacements(target, origin) : undefined;
   const html = cardHtml(source, origin, "email", personalize);
   if (node.type === "email") return target ? html : "";
-  const href = personalize?.(node.buttonUrl) ?? node.buttonUrl;
+  const href = personalize?.(node.buttonUrl, true) ?? node.buttonUrl;
   if (href) checkLink(href, origin);
   if (!target || !personalize) return "";
   const button =

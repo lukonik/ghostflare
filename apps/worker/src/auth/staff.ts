@@ -15,6 +15,7 @@ export interface StaffEnv extends AnalyticsEnv {
   ADMIN_ORIGIN?: string;
   STAFF_MAIL_URL?: string;
   BULK_MAIL_URL?: string;
+  NEWSLETTER_EVENT_SECRET?: string;
   NEWSLETTER_QUEUE?: Queue<{ emailId: string }>;
   DEFAULT_EMAIL_ADDRESS?: string;
   STAFF_REQUIRE_EMAIL_MFA?: string;

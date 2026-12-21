@@ -80,7 +80,14 @@ export interface Post extends Canvas {
     id: string;
     subject: string;
     status: "pending" | "submitting" | "submitted" | "failed";
+    newsletter_id?: string;
+    email_count?: number;
+    opened_count?: number;
+    track_opens?: boolean;
+    track_clicks?: boolean;
+    submitted_at?: string | null;
   } | null;
+  count?: { clicks?: number };
 }
 
 const endpoint = (type: EditorialType, id?: string) =>

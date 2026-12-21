@@ -5,6 +5,7 @@ import {
   type AnalyticsPost,
 } from "@ghostflare/database";
 import { publicationSettings } from "@ghostflare/database/staff";
+import { newsletterStats } from "./newsletters";
 import { forbidden, readBody, respond } from "../auth/http";
 import type { StaffIdentity } from "../auth/roles";
 import type { StaffContext } from "../auth/staff";
@@ -146,8 +147,8 @@ async function postStats(ctx: StaffContext, config: Provider, id: string) {
     {
       id,
       recipient_count: post.sentCount,
-      opened_count: null,
-      open_rate: post.sentCount ? 0 : null,
+      opened_count: post.openedCount || null,
+      open_rate: post.sentCount ? (post.openedCount / post.sentCount) * 100 : null,
       member_delta: 0,
       free_members: 0,
       paid_members: 0,
@@ -166,11 +167,10 @@ function rankedPost(post: AnalyticsPost, views: number, origin: string) {
     authors: post.authors,
     views,
     sent_count: post.sentCount,
-    // Open, click and signup attribution have no event source in this port yet.
-    opened_count: null,
-    open_rate: post.sentCount ? 0 : null,
-    clicked_count: 0,
-    click_rate: post.sentCount ? 0 : null,
+    opened_count: post.openedCount || null,
+    open_rate: post.sentCount ? (post.openedCount / post.sentCount) * 100 : null,
+    clicked_count: post.clickedCount,
+    click_rate: post.sentCount ? (post.clickedCount / post.sentCount) * 100 : null,
     members: 0,
     free_members: 0,
     paid_members: 0,
@@ -206,6 +206,8 @@ async function topPosts(ctx: StaffContext, config: Provider, query: URLSearchPar
 }
 
 export async function adminAnalytics(ctx: StaffContext, staff: StaffIdentity, action: string) {
+  if (action.startsWith("GET /ghost/api/admin/stats/newsletter-"))
+    return newsletterStats(ctx, action);
   const config = analyticsConfig(ctx.env);
   if (action === "GET /ghost/api/admin/config")
     return respond(200, { config: { stats: config?.stats } });

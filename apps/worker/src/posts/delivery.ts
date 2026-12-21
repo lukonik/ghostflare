@@ -5,12 +5,13 @@ import {
   dueEmails,
   finishDelivery,
   hasDueDelivery,
+  registerNewsletterLinks,
   type Delivery,
 } from "@ghostflare/database/newsletters";
 import { siteTitle } from "@ghostflare/database/staff";
 import type { StaffEnv } from "../auth/staff";
 import { unsubscribeUrl } from "../members/preferences";
-import { renderEmail } from "./email";
+import { renderEmail, renderTrackedEmail } from "./email";
 
 type Configured = StaffEnv &
   Required<Pick<StaffEnv, "ADMIN_ORIGIN" | "BULK_MAIL_URL" | "NEWSLETTER_QUEUE">>;
@@ -55,16 +56,26 @@ export async function recoverEmails(env: StaffEnv) {
     await env.NEWSLETTER_QUEUE.sendBatch(ids.map((emailId) => ({ body: { emailId } })));
 }
 
-function envelope(env: Configured, job: Delivery, site: string, newsletter: Newsletter) {
+async function envelope(env: Configured, job: Delivery, site: string, newsletter: Newsletter) {
   const { post, member } = job;
   const link = new URL(unsubscribeUrl(env, member.uuid));
   link.searchParams.set("newsletter", newsletter.uuid);
-  const message = renderEmail(
-    { ...post, tiers: post.tiers.map((slug) => ({ slug })) },
-    { origin: new URL(env.ADMIN_ORIGIN).origin, site, newsletter, member, unsubscribe: link.href },
-  );
+  const article = { ...post, tiers: post.tiers.map((slug) => ({ slug })) };
+  const options = {
+    origin: new URL(env.ADMIN_ORIGIN).origin,
+    site,
+    newsletter,
+    member,
+    unsubscribe: link.href,
+  };
+  const message = job.track_clicks
+    ? await renderTrackedEmail(article, options, (urls) =>
+        registerNewsletterLinks(env.DB, job, urls),
+      )
+    : renderEmail(article, options);
   return {
     to: member.email,
+    trackOpens: job.track_opens,
     ...message,
     unsubscribeUrl: link.href,
     headers: {
@@ -78,9 +89,9 @@ async function submit(env: Configured, job: Delivery, site: string, newsletter?:
   if (!newsletter || !/^[a-z0-9._+-]+@example\.test$/i.test(job.member.email)) return "failed";
   let body: string;
   try {
-    body = JSON.stringify(envelope(env, job, site, newsletter));
+    body = JSON.stringify(await envelope(env, job, site, newsletter));
   } catch {
-    // Personalization can invalidate a link before any request was made.
+    // Rendering failed before any request was made.
     return "failed";
   }
   try {

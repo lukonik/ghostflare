@@ -1,12 +1,12 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Post } from "./index";
-import { emailCountSql } from "./newsletters";
+import { clickCountSql, emailCountSql } from "./newsletter-stats";
 
 // Server only. The UUID also grants access to the unpublished preview.
 export type AnalyticsPost = Pick<
   Post,
   "id" | "uuid" | "slug" | "type" | "title" | "status" | "publishedAt" | "featureImage"
-> & { authors: string; sentCount: number | null };
+> & { authors: string; sentCount: number | null; openedCount: number; clickedCount: number };
 
 type Lookup = { ids?: string[]; uuids?: string[]; slugs?: string[]; latest?: number };
 
@@ -24,7 +24,8 @@ export async function analyticsPosts(
         coalesce((select group_concat(u.name, ', ' order by a.sort_order)
           from posts_authors a join staff_user u on u.id = a.author_id
           where a.post_id = p.id), '') as authors,
-        nullif(${emailCountSql}, 0) as sentCount
+        nullif(${emailCountSql}, 0) as sentCount,
+        coalesce(e.opened_count, 0) as openedCount, ${clickCountSql} as clickedCount
       from posts p left join post_emails e on e.post_id = p.id and e.id is not null
       where p.id in (select value from json_each(?))
         or p.uuid in (select value from json_each(?))

@@ -3,6 +3,7 @@ import type { ScheduledController } from "@cloudflare/workers-types";
 import { publishDue } from "@ghostflare/database";
 import { handleStaff, type StaffEnv } from "./auth";
 import { trackerScript } from "./analytics/script";
+import { newsletterRedirect } from "./analytics/newsletters";
 import { handleMedia, type MediaEnv } from "./media";
 import { handleThemes, type ThemeEnv } from "./themes";
 import { handleMembers, handleUnsubscribe } from "./members";
@@ -21,6 +22,8 @@ export default {
   async fetch(request: Request, env: ThemeEnv & MediaEnv) {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/public/ghost-stats.min.js") return trackerScript(request);
+    const redirect = /^\/r\/([a-f0-9]{24})\/?$/.exec(pathname);
+    if (redirect) return newsletterRedirect(request, env, redirect[1]);
     if (pathname.startsWith("/ghost/api/admin/") || pathname.startsWith("/ghost/signup/")) {
       if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN) {
         return new Response("Admin is not configured", { status: 503 });

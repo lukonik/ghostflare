@@ -4,6 +4,7 @@ import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
 import { escapeHtml, checkLink } from "./card-html";
 import type { EmailTarget } from "./email-cards";
 import { renderLexical } from "./lexical";
+import { tagged } from "./outbound-links";
 
 type EmailPost = Pick<
   Post,
@@ -120,7 +121,7 @@ footer{padding:30px 0}
 }
 `;
 
-export function renderEmail(post: EmailPost, options: EmailOptions & Audience) {
+function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?: Set<string>) {
   const { origin, newsletter, member, tier } = options;
   const status = member ? (member.status === "free" ? "free" : "paid") : options.status;
   const postUrl =
@@ -130,6 +131,7 @@ export function renderEmail(post: EmailPost, options: EmailOptions & Audience) {
     status,
     postUrl,
     unsubscribe: options.unsubscribe,
+    directLinks,
   });
 
   // EmailRenderer.getSegmentForAudience uses the post's own tiers for a
@@ -190,12 +192,92 @@ export function renderEmail(post: EmailPost, options: EmailOptions & Audience) {
       <a class="badge" href="https://ghost.org/?via=pbg-newsletter" target="_blank">Powered by Ghost</a>
     </footer>
   </main>`;
+  return { subject: post.email_subject || post.title, title, preheader, body };
+}
+
+function format({ subject, title, preheader, body }: ReturnType<typeof compose>) {
   return {
-    subject: post.email_subject || post.title,
+    subject,
     html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${styles}</style></head><body data-testid="email-preview-body"><span class="preheader" hidden>${escapeHtml(preheader)}</span>${body}</body></html>`,
     plaintext: plaintext(parseFragment(body).childNodes)
       .replace(/[ \t]*\n[ \t]*/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim(),
   };
+}
+
+export function renderEmail(post: EmailPost, options: EmailOptions & Audience) {
+  return format(compose(post, options));
+}
+
+function destination(href: string, site: URL, ref: string, postId: string) {
+  const url = URL.parse(href);
+  if (!url || url.username || url.password) return;
+  if (
+    url.hostname === "ghost.org" &&
+    url.pathname === "/" &&
+    url.searchParams.get("via") === "pbg-newsletter"
+  )
+    return;
+  if (url.origin !== site.origin) return tagged(href, site);
+  if (url.pathname === "/unsubscribe/" || url.searchParams.get("action") === "unsubscribe") return;
+  const target = tagged(href, site, ref);
+  if (!target) return;
+  const tracked = new URL(target);
+  if (
+    !tracked.searchParams.has("attribution_id") &&
+    !tracked.searchParams.has("attribution_type")
+  ) {
+    tracked.searchParams.append("attribution_id", postId);
+    tracked.searchParams.append("attribution_type", "post");
+  }
+  return tracked.href;
+}
+
+// Run after segment selection and paywall rendering. Register only links
+// this recipient can see and leave unavailable or personalized links direct.
+export async function renderTrackedEmail(
+  post: EmailPost & { id: string },
+  options: EmailOptions & { member: NonNullable<EmailTarget["member"]> },
+  register: (urls: string[]) => Promise<Map<number, string>>,
+) {
+  const directLinks = new Set([options.unsubscribe]);
+  const message = compose(post, options, directLinks);
+  const site = new URL(options.origin);
+  const name = options.newsletter.name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-|-$/g, "");
+  const ref = name.endsWith("newsletter") ? name : name + "-newsletter";
+  const fragment = parseFragment(message.body);
+  const targets: { href: { value: string }; to: string }[] = [];
+  function collect(nodes: Node[]) {
+    for (const node of nodes) {
+      if (!("tagName" in node)) continue;
+      if (node.tagName === "a") {
+        const href = node.attrs.find((attr) => attr.name === "href");
+        if (href && !directLinks.has(href.value)) {
+          const to = destination(href.value, site, ref, post.id);
+          if (to) targets.push({ href, to });
+        }
+      }
+      collect(node.childNodes);
+    }
+  }
+  collect(fragment.childNodes);
+  // LinkReplacer preserves the original message on tracking failure. Never
+  // catch errors in audience selection, URL validation or personalization.
+  let redirects;
+  try {
+    redirects = await register(targets.map(({ to }) => to));
+  } catch {
+    return format(message);
+  }
+  for (const [index, { href }] of targets.entries()) {
+    const id = redirects.get(index);
+    if (id) href.value = site.origin + "/r/" + id + "?m=" + encodeURIComponent(options.member.uuid);
+  }
+  return format({ ...message, body: serialize(fragment) });
 }

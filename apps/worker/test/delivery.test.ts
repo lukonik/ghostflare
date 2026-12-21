@@ -84,6 +84,9 @@ test("recover a committed edition after enqueue failure, even with overlapping t
     await Promise.all([recoverEmails(env), recoverEmails(env)]);
     expect(messages).toEqual(Array(2).fill({ body: { emailId: pending!.id } }));
 
+    // An analytics outage must not prevent an otherwise valid submission.
+    await DB.prepare(`create trigger link_outage before insert on newsletter_links
+      begin select raise(abort, 'Links unavailable'); end`).run();
     const submit = vi.fn(async (_url: string, _init: RequestInit) =>
       Response.json({ id: "receipt" }),
     );
@@ -102,7 +105,10 @@ test("recover a committed edition after enqueue failure, even with overlapping t
     expect(JSON.parse(String(request.body))).toMatchObject({
       to: "local@example.test",
       subject: "Day one",
+      html: expect.stringContaining('href="' + local.ADMIN_ORIGIN + '/day-one/"'),
+      plaintext: expect.stringContaining(local.ADMIN_ORIGIN + "/day-one/"),
     });
+    expect(String(request.body)).not.toContain("/r/");
     expect(await getPostEmail(DB, draft.id)).toMatchObject({
       status: "failed",
       submitted_count: 1,

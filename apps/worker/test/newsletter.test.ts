@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { newsletterFilter } from "../src/auth/newsletter-filter";
-import { renderEmail } from "../src/posts/email";
+import { renderEmail, renderTrackedEmail } from "../src/posts/email";
 import { renderLexical } from "../src/posts/lexical";
 
 const scope = "newsletters.slug:'weekly'+email_disabled:0";
@@ -93,6 +93,53 @@ test("resolve links against the draft and published URL without click tracking o
   expect(published.html).not.toContain("draft-id");
   const unsafe = draft.lexical.replace("details?", "javascript:");
   expect(() => renderLexical(unsafe, origin)).toThrow("Unsupported card link");
+});
+
+test("register only visible shared destinations and keep substitutions in the individual message", async () => {
+  const article = post(
+    card("Timetable", "status:free"),
+    {
+      type: "email",
+      html: '<a href="/profile/{name}?address={email}">Account</a> <a href="mailto:staff@example.test">Contact</a> <a href="https://outside.example.test/path?a=/b#top">External</a>',
+    },
+    { type: "email-cta", showButton: true, buttonText: "Leave", buttonUrl: "{unsubscribe_url}" },
+    { type: "email-cta", showButton: true, buttonText: "Reader", buttonUrl: "/me/{uuid}" },
+    { type: "paywall" },
+    { type: "button", buttonText: "Private", buttonUrl: "/restricted" },
+  );
+  const member = {
+    name: "Test Reader",
+    email: "local@example.test",
+    uuid: crypto.randomUUID(),
+    status: "free" as const,
+    tiers: [],
+  };
+  const unsubscribe = origin + "/unsubscribe/?uuid=" + member.uuid + "&key=private";
+  const result = await renderTrackedEmail(
+    { ...article, id: "post", status: "published" },
+    { member, origin, site: options.site, newsletter: options.newsletter, unsubscribe },
+    async (urls) => {
+      const timetable =
+        origin +
+        "/timetable/?line=1&boat=2&ref=weekly-newsletter&attribution_id=post&attribution_type=post#arrivals";
+      expect(urls).toContain(timetable);
+      expect(urls).toContain("https://outside.example.test/path?a=/b&ref=ferry.example.test#top");
+      expect(urls.join(" ")).not.toMatch(
+        /profile|local@|\/me\/|unsubscribe|mailto:|restricted|ghost\.org|private/,
+      );
+      expect(urls.join(" ")).not.toContain(member.uuid);
+      // Other URLs exceed the provider budget and should still work directly.
+      return new Map([[urls.indexOf(timetable), "redirect"]]);
+    },
+  );
+  for (const part of [result.html, result.plaintext]) {
+    expect(part).toContain(origin + "/r/redirect?m=" + member.uuid);
+    expect(part).toContain(origin + "/profile/Test%20Reader?address=local@example.test");
+    expect(part).toContain(origin + "/me/" + member.uuid);
+    expect(part).toContain("https://outside.example.test/path?a=/b#top");
+    expect(part).not.toContain("/restricted");
+  }
+  expect(result.plaintext).toContain(unsubscribe);
 });
 
 test("post access and email card audiences are separate, including the hidden preheader", () => {

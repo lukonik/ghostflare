@@ -16,6 +16,7 @@ import { failure, originError, readBody } from "../auth/http";
 import { memberAccount, portalNewsletters, signupNewsletters } from "./preferences";
 import { memberComments } from "../comments";
 import { stripeWebhook, type BillingEnv } from "./stripe";
+import { newsletterEvent } from "../analytics/newsletters";
 import {
   empty,
   identityToken,
@@ -204,6 +205,7 @@ export async function handleMembers(
     return new Response("Members are not configured", { status: 503, headers: privateHeaders });
   const action = request.method + " " + url.pathname.replace(/\/$/, "");
   if (action === "POST /members/webhooks/stripe") return stripeWebhook(request, env);
+  if (action === "POST /members/webhooks/newsletter") return newsletterEvent(request, env);
   const ctx = members(request, env);
   if (/^\/members\/api\/comments(?:\/|$)/.test(url.pathname)) return memberComments(ctx);
   if (action === "GET /members" && url.searchParams.has("token")) return exchange(ctx, url);

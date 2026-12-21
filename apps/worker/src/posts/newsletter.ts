@@ -68,11 +68,11 @@ function serializeEmail(email: Email) {
     error_data: null,
     email_count: email.email_count,
     csd_email_count: null,
-    delivered_count: 0,
-    opened_count: 0,
-    failed_count: 0,
-    track_clicks: false,
-    track_opens: false,
+    delivered_count: email.delivered_count,
+    opened_count: email.opened_count,
+    failed_count: email.delivery_failed_count,
+    track_clicks: email.track_clicks,
+    track_opens: email.track_opens,
     feedback_enabled: false,
     created_at: email.created_at,
     submitted_at: email.submitted_at,
@@ -92,6 +92,7 @@ export async function postNewsletters(env: StaffEnv, ids: string[]) {
   return (postId: string) => {
     const email = emails.get(postId);
     return {
+      count: { clicks: email?.clicked_count ?? 0 },
       email_segment: email?.recipient_filter ?? "all",
       email: email ? serializeEmail(email) : null,
       newsletter: email ? (directory.find((n) => n.id === email.newsletter_id) ?? null) : null,

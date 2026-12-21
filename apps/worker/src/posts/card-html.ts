@@ -66,7 +66,7 @@ export function cardHtml(
   value: string,
   origin: string,
   field: "callout" | "caption" | "email",
-  replace?: (value: string) => string,
+  replace?: (value: string, isLink?: boolean) => string,
 ) {
   const fragment = parseFragment(value);
   function clean(nodes: DefaultTreeAdapterTypes.ChildNode[]): DefaultTreeAdapterTypes.ChildNode[] {
@@ -77,7 +77,7 @@ export function cardHtml(
       }
       if (!("tagName" in node)) throw new Error("Unsupported card content");
       const href = node.attrs.find((attr) => attr.name === "href");
-      if (replace && href) href.value = replace(href.value);
+      if (replace && href) href.value = replace(href.value, true);
       validate(node, origin);
       // Koenig wraps email personalization helpers in inline code while editing.
       const helper =

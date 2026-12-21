@@ -209,6 +209,22 @@ async function assertReportingAccess(
   provider: "working" | "failing" | "absent",
 ) {
   const actor = `${role} with ${provider} provider`;
+  // Newsletter totals require stat.browse. The destination list has a
+  // separate link.browse gate, even for staff who can read member profiles.
+  const links = await viewer.request.get(admin + "links/", {
+    params: { filter: "post_id:'" + post.id + "'" },
+  });
+  if (role === "Owner" || role === "Administrator") {
+    expect((await checked(links)).links, actor).toEqual([]);
+  } else {
+    expect(links.status(), actor).toBe(403);
+    expect((await links.json()).errors[0].type, actor).toBe("NoPermissionError");
+  }
+  for (const endpoint of ["newsletter-stats", "newsletter-basic-stats", "newsletter-click-stats"]) {
+    const report = await viewer.request.get(admin + "stats/" + endpoint + "/");
+    if (role === "Anonymous") expect(report.status(), endpoint).toBe(403);
+    else expect((await checked(report)).stats, actor + " " + endpoint).toEqual([]);
+  }
   const [token, content, top, counts, detail] = await Promise.all([
     viewer.request.get(tokenPath),
     viewer.request.get(admin + "stats/top-content/", { params: period }),

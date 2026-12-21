@@ -4,6 +4,19 @@ import { type DrizzleD1Database } from "drizzle-orm/d1";
 import { integer, SQLiteAsyncDialect, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Post } from "./index";
 import { newsletterRecipients, recipientStatus, type NewsletterAudience } from "./members";
+import { emailCountSql, clickCountSql } from "./newsletter-stats";
+export {
+  getNewsletterBasicStats,
+  getNewsletterClickStats,
+  getNewsletterStats,
+  NewsletterStatsInputError,
+} from "./newsletter-stats";
+export {
+  followNewsletterLink,
+  newsletterLinks,
+  recordEmailEvent,
+  registerNewsletterLinks,
+} from "./newsletter-events";
 
 export interface NewsletterSend {
   id: string;
@@ -26,6 +39,8 @@ const emails = sqliteTable("post_emails", {
   updatedAt: text("updated_at"),
   requestedAt: integer("requested_at"),
   preflight: integer("preflight_email_count"),
+  trackOpens: integer("track_opens"),
+  trackClicks: integer("track_clicks"),
 });
 
 const content = sqliteTable("newsletter_content", {
@@ -69,7 +84,7 @@ export function queueNewsletter(
           from posts_authors a join staff_user u on u.id = a.author_id where a.post_id = p.id),
         (select json_group_array(t.slug order by pt.sort_order)
           from posts_tiers pt join tiers t on t.id = pt.tier_id where pt.post_id = p.id),
-        ${now}, ${now}, ${Date.parse(now)}, 0
+        ${now}, ${now}, ${Date.parse(now)}, 0, 1, 1
       from posts p where p.id = ${postId} and changes() = 1
         and not exists (select 1 from post_emails where post_id = p.id)`),
     db.insert(content)
@@ -100,6 +115,12 @@ export interface Email {
   recipient_filter: string;
   preflight_email_count: number;
   email_count: number;
+  delivered_count: number;
+  opened_count: number;
+  delivery_failed_count: number;
+  clicked_count: number;
+  track_opens: boolean;
+  track_clicks: boolean;
   submitted_count: number;
   failed_count: number;
   skipped_count: number;
@@ -116,22 +137,28 @@ const retryable = `e.status = 'failed' and e.unknown_count = 0 and e.failed_coun
     where p.id = e.post_id and p.uuid = c.uuid and p.status = 'published')
   and exists (select 1 from newsletters where id = e.newsletter_id and status = 'active')`;
 
-// Ghost sets submitted_at on creation, and replaces the intended count
-// with actual provider submissions only when the send completes.
-export const emailCountSql =
-  "case when e.status = 'submitted' then e.submitted_count else e.preflight_email_count end";
 const report = `select e.id, e.uuid, e.post_id, e.newsletter_id, e.status, e.subject,
   e.recipient_filter, e.preflight_email_count, e.submitted_count, e.failed_count, e.skipped_count,
   e.unknown_count, e.created_at, e.updated_at, e.created_at as submitted_at,
   ${emailCountSql} as email_count,
+  e.track_opens, e.track_clicks, e.delivered_count, e.opened_count, e.delivery_failed_count,
+  ${clickCountSql} as clicked_count,
   case when e.unknown_count > 0 then 'Delivery outcome is unknown'
        when e.failed_count > 0 then 'Failed to submit newsletter' end as error,
   (${retryable}) as can_retry from post_emails e where e.id is not null`;
 
-type Row = Omit<Email, "can_retry"> & { can_retry: number };
+type Flags = "can_retry" | "track_opens" | "track_clicks";
+type Row = Omit<Email, Flags> & Record<Flags, number>;
 
 function email(row: Row | null): Email | null {
-  return row && { ...row, can_retry: !!row.can_retry };
+  return (
+    row && {
+      ...row,
+      can_retry: !!row.can_retry,
+      track_opens: !!row.track_opens,
+      track_clicks: !!row.track_clicks,
+    }
+  );
 }
 
 export async function getEmail(db: D1Database, emailId: string) {
@@ -212,6 +239,8 @@ export interface Delivery {
   token: string;
   emailId: string;
   newsletterId: string;
+  track_opens: boolean;
+  track_clicks: boolean;
   attempt: number;
   post: Snapshot;
   member: {
@@ -286,7 +315,7 @@ export async function claimDelivery(
     ),
     statement(
       db,
-      sql`select r.id, r.attempt, e.post_id, e.newsletter_id, e.authors, e.tiers,
+      sql`select r.id, r.attempt, e.post_id, e.newsletter_id, e.authors, e.tiers, e.track_opens, e.track_clicks,
         member_profile.id as member_id, r.member_uuid, r.address, nullif(u.name, '') as name,
         ${recipientStatus} as status,
         (select json_group_array(distinct t.slug) from member_access a
@@ -308,6 +337,8 @@ export async function claimDelivery(
     attempt: number;
     post_id: string;
     newsletter_id: string;
+    track_opens: number;
+    track_clicks: number;
     authors: string;
     tiers: string;
     member_id: string;
@@ -324,6 +355,8 @@ export async function claimDelivery(
     token,
     emailId,
     newsletterId: row.newsletter_id,
+    track_opens: !!row.track_opens,
+    track_clicks: !!row.track_clicks,
     attempt: row.attempt,
     post: {
       ...post,

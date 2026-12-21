@@ -14,18 +14,18 @@ const excluded = new Set([
   "www.bailii.org",
 ]);
 
-function tagged(href: string, site: URL) {
+export function tagged(href: string, site: URL, newsletterRef?: string) {
   const url = URL.parse(href);
   if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) return;
   if (
-    url.origin === site.origin ||
+    (url.origin === site.origin && !newsletterRef) ||
     excluded.has(url.hostname) ||
     url.hostname.endsWith(".doubleclick.net") ||
     url.hostname.endsWith(".substack.com") ||
     ["ref", "utm_source", "source"].some((name) => url.searchParams.has(name))
   )
     return url.href;
-  const ref = encodeURIComponent(site.hostname.replace(/^www\./, ""));
+  const ref = encodeURIComponent(newsletterRef || site.hostname.replace(/^www\./, ""));
   // Keep the original query encoding, including literal slashes.
   return url.href.split("#")[0] + (url.search ? "&" : "?") + "ref=" + ref + url.hash;
 }
