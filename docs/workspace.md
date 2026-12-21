@@ -11,7 +11,29 @@ pnpm format:check
 pnpm test
 ```
 
-`pnpm build` creates the Worker and its static assets in `apps/worker/dist`. `pnpm test` runs the [local D1 tests](../packages/database/README.md), builds the Worker, starts a local preview on an available port, verifies that `/` returns the rendered HTML, and shuts down the preview.
+`pnpm build` creates the Worker and its static assets in `apps/worker/dist`. `pnpm test` runs the [local D1 tests](../packages/database/README.md), builds the Worker and runs the Worker tests. The preview check verifies that an unconfigured Worker serves the smoke page and returns 503 for Admin setup. Run that check in a clean checkout without `apps/worker/.dev.vars` or other development settings. Vite can copy them into the preview build. Keep that output private.
+
+## Start an isolated publication
+
+This local rehearsal needs Node.js and pnpm. It runs the built Worker on loopback without Ghost, Docker or a Cloudflare account. Use synthetic data. Leave mail, billing and webhook destinations unset.
+
+From the repository root in PowerShell or Bash, run `pnpm install --frozen-lockfile` and `pnpm build`. Choose an unused name and port. The commands below use `harbor` and `8787`. Start with a new `apps/worker/.wrangler/harbor` directory. Wrangler creates it on first use.
+
+```sh
+node -e "require('node:fs').writeFileSync('apps/worker/.env.harbor','ADMIN_ORIGIN=http://127.0.0.1:8787\nBETTER_AUTH_SECRET='+require('node:crypto').randomBytes(32).toString('hex')+'\n',{flag:'wx',mode:0o600})"
+pnpm --filter @ghostflare/worker exec wrangler d1 migrations apply DB --local --config dist/server/wrangler.json --persist-to .wrangler/harbor
+pnpm --filter @ghostflare/worker exec wrangler dev --local --config dist/server/wrangler.json --persist-to .wrangler/harbor --env-file "$PWD/apps/worker/.env.harbor" --ip 127.0.0.1 --port 8787
+```
+
+The first command writes a random secret once and refuses to overwrite an existing file. Keep the ignored environment file and state directory private. Use the absolute environment file path shown above. A 503 on `/ghost/api/admin/authentication/setup/` means the origin or secret is missing. Confirm the D1 migrations succeeded and Wrangler lists `DB`, `THEMES`, `MEDIA`, `IMAGES` and `NEWSLETTER_QUEUE` locally. The [configuration](../apps/worker/wrangler.jsonc) also declares a one-minute Cron Trigger. This walkthrough exercises web publishing only.
+
+1. Open [Admin](http://127.0.0.1:8787/ghost/) and create a test owner. In **Posts**, write a post, choose **Publish**, continue to final review and confirm. Check the article in a fresh browser at [the publication](http://127.0.0.1:8787/).
+2. Save a second post as a draft. Stop Wrangler with Ctrl+C. Repeat the migration and dev commands with the same paths and port. Reopen Admin in the original browser and verify that the draft and public article survived. A new device can require [mail verification](../packages/parity/README.md#compare-owner-sessions).
+3. In another terminal, repeat all three commands with `harbor` replaced everywhere by `breakwater` and `8787` by `8788`. Use a separate browser profile for the second owner because loopback cookies can span ports. Expect a new setup form and an independent post list. Each Worker needs its own state directory, origin and secret. Changing the port alone leaves the storage shared.
+
+The [automated rehearsal](../packages/parity/README.md#compare-independent-installations) runs both publications in Chrome and removes its disposable state. The local database ID and resource names are examples for Wrangler. Hosted isolation requires separate D1 databases, R2 buckets, queues and secrets for each publication. This procedure makes no remote changes.
+
+## Develop locally
 
 Use the [staff comparison](../packages/parity/README.md#compare-owner-sessions) for a fresh, fully configured Admin on every run. For manual testing, apply `pnpm --filter @ghostflare/worker exec wrangler d1 migrations apply DB --local` only on a disposable local publication. In the ignored `apps/worker/.dev.vars`, set `ADMIN_ORIGIN` to `http://127.0.0.1:3000` and `BETTER_AUTH_SECRET` to a fresh random 32-byte secret. Open `/ghost/` on that origin with `pnpm dev`. Use a fictitious owner. Returning on a new device requires a loopback mail sink configured as `STAFF_MAIL_URL`. The automated scenario supplies one. Admin fails closed without the origin and secret.
 

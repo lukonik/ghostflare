@@ -9,7 +9,7 @@ import { unstable_splitSqlQuery } from "wrangler";
 const app = fileURLToPath(new URL("../../apps/worker/", import.meta.url));
 const server = join(app, "dist/server");
 
-async function localPort() {
+export async function localPort() {
   await using socket = createServer();
   await new Promise<void>((resolve, reject) => {
     socket.once("error", reject).listen(0, "127.0.0.1", resolve);

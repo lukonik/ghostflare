@@ -219,6 +219,8 @@ The Worker counts existing members after submission confirmation. A click before
 
 ### G13
 
+**Local installation · #43.** The [two-publication rehearsal](../packages/parity/README.md#compare-independent-installations) compares fresh setup, publication, restart and separate content stores on Ghost with SQLite and the built Worker with local Wrangler bindings. Ghost's `ghost/core/server/auth/setup.ts` rewrites starter content, including **Coming soon**. The Worker starts without those fixtures. The comparison follows the owners' new posts. Sample pages, welcome mail, optional setup fields and the production MySQL image boot check remain outside that evidence. Local state directories demonstrate isolation on this host. They do not verify hosted resource assignment, cloud limits, deployment or upgrades of existing installations. No exception was approved.
+
 **Coverage beyond the default fixture** · #6, #44. Record separate fixture needs for optional auth, MySQL jobs, configurable caches, paid tiers, mail, billing and analytics with the relevant G entries. Reconcile both [theme gitlinks](inventory/README.md#what-the-counts-mean) separately from the test fixtures. Flag unavailable branches, ambiguous text matches and uncovered paths for review.
 
 The [manifest](manifest.json) indexes each case by group. The [source and test notes](inventory/worker-risks.md) explain why the default publication cannot settle these questions. Keep the following comparisons open until each fixture has evidence.

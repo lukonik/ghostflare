@@ -2,10 +2,11 @@
 
 Ghostflare is an independent effort to port [Ghost](https://github.com/TryGhost/Ghost) to Cloudflare Workers. The goal is to let a publisher run one publication in their own Cloudflare account while keeping Ghost's editorial workflows and API contracts.
 
-The workspace serves a smoke page on a local Worker. A separate Ghost publication supplies the reference behavior for the port. Publishing features are still planned.
+You can set up a publication, write in Admin and publish to the bundled Source theme on a local Worker. Ghost is only needed for reference comparisons. The [migration reports](migration/sessions/) describe the tested workflows and remaining differences.
 
 ## Run locally
 
+- [Start an isolated publication](docs/workspace.md#start-an-isolated-publication) with local D1 and R2. The walkthrough also covers running two independent publications from one build.
 - [Worker setup and checks](docs/workspace.md) use Node.js and pnpm. Run `pnpm install --frozen-lockfile` and `pnpm test` to build and check the rendered page.
 - [Ghost reference](docs/reference.md) uses Git, Node.js and Docker. Verify the pinned release before starting the publication. The guide covers the bundled Source theme, seed post, HTTP checks and shutdown.
 - [Upstream inventory](migration/inventory/README.md) covers the pinned packages, tests and Worker risks. [Replay a publish action](migration/inventory/publish.md) in an isolated Ghost publication.
@@ -25,6 +26,6 @@ Start or resume the migration in a fresh Codex session. Select **`xhigh`** by de
 
 ## Publishing pilot
 
-The first pilot will compare drafting, media uploads, publishing, members-only access and unpublishing against the [Ghost v6.85.0 baseline](docs/adr/0005-verify-against-a-fixed-ghost-release.md) through the browser and HTTP APIs.
+The [publishing pilot](migration/sessions/phase-5.md) compared drafting, media uploads, publishing, members-only access and unpublishing against the [Ghost v6.85.0 baseline](docs/adr/0005-verify-against-a-fixed-ghost-release.md) through the browser and HTTP APIs.
 
-The planned Worker combines Admin, the APIs and public rendering. It uses D1 for relational data and R2 for media and themes. The default theme will be a LiquidJS port of Source. Existing Handlebars themes require porting, and importing an existing publication is outside the initial scope.
+The Worker combines Admin, the APIs and public rendering. It uses D1 for relational data and R2 for media and uploaded themes. The default theme is a LiquidJS port of Source. Existing Handlebars themes require porting, and importing an existing publication is outside the initial scope.

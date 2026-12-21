@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 // Only the default target belongs to the harness. Never stop or reset a supplied publication.
-export function publication(target: string | undefined, port = 2370) {
+export function publication(
+  target: string | undefined,
+  port = 2370,
+): { origin: string; start?(): void; stop?(): void } {
   if (target !== undefined) {
     // Setup writes an owner. Reject remote hosts, credentials, paths and the persistent reference.
     const port = /^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/?$/.exec(target)?.[1];
@@ -15,6 +18,10 @@ export function publication(target: string | undefined, port = 2370) {
     return { origin: new URL(target).origin };
   }
 
+  return disposableGhost(port);
+}
+
+export function disposableGhost(port: number) {
   const project = "ghostflare-parity-" + randomUUID();
   const origin = "http://127.0.0.1:" + port;
   function compose(...args: string[]) {
@@ -33,6 +40,10 @@ export function publication(target: string | undefined, port = 2370) {
     origin,
     start() {
       console.log("Temporary Compose project", project);
+      compose("up", "-d", "--wait");
+    },
+    restart() {
+      compose("restart", "ghost");
       compose("up", "-d", "--wait");
     },
     stop: () => compose("down", "--volumes"),

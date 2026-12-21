@@ -33,6 +33,25 @@ Select `pnpm parity publishing.test.ts` to run just the publishing scenario. The
 
 Set `PARITY_TARGET` to its origin, for example `http://127.0.0.1:2371`, and run `pnpm parity publishing.test.ts`. Configure the target's public URL to match. The runner accepts only HTTP on 127.0.0.1 with an explicit port and rejects the persistent reference on 2368. Clear the variable before repeating the default proof. Use the same UTC, English, web-only fixture and theme behavior on both sides. Leave both target variables unset for the default Ghost comparison.
 
+## Compare independent installations
+
+The [installation test](test/installation.test.ts) starts two publications and owns their entire lifecycle. Leave `PARITY_TARGET` unset. For the pinned Ghost comparison, use the prerequisites above, leave ports 2590 and 2591 free and run `pnpm parity test/installation.test.ts` with `PARITY_WORKER` unset. Each Compose project gets its own SQLite volume.
+
+To run just the [local Worker installation](../../docs/workspace.md#start-an-isolated-publication), use Chrome and the workspace toolchain. Run from the repository root in PowerShell after the frozen install. Ghost, its checkout and Docker can all be absent.
+
+```powershell
+pnpm build
+$env:PARITY_WORKER = "1"
+pnpm parity test/installation.test.ts
+Remove-Item Env:PARITY_WORKER
+```
+
+The [runner](installation-target.ts) uses the generated Wrangler configuration, the local D1 migration command and two Wrangler dev servers. Each gets a fresh port, secret and persistence directory under ignored `test-results/`. Restarting the first repeats migration and reopens its state. Shutdown removes both temporary directories. Keep any leftover state private after an interrupted run.
+
+Expect both publications to start with setup incomplete. The first owner publishes through Admin and uploads an image. Each owner saves a private draft. After restart both owners can read their own drafts and settings. The second owner gets 404 for the first draft ID and only their own test draft appears in the second listing. Check the first article on Source and through the Content API. Only the first origin serves the article and the uploaded bytes. Known image URLs on that origin are public.
+
+For each target, repeat the test with `--mode changed`. The comparison adds the first draft to a copy of the second listing. Expect exit 1 with `Second listing exposes the first draft`. Rerun without the flag and expect a pass.
+
 ## Compare owner sessions
 
 Leave ports 2372 and 2373 free for [Ghost and its in-memory SMTP sink](staff-ghost-target.ts). Run in PowerShell from the repository root. Start with `PARITY_WORKER` unset. Only the second command should fail, with `CHANGED_RESULT` instead of `2FA_NEW_DEVICE_DETECTED`.
