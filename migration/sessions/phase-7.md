@@ -1,6 +1,6 @@
 # Phase 7 · Migration batches
 
-2026-12-20 · **in progress** · 19 of 26 issues verified · [#37–43 remain open](https://github.com/lukonik/ghostflare/issues)
+2026-12-21 · **in progress** · 20 of 26 issues verified · [#38–43 remain open](https://github.com/lukonik/ghostflare/issues)
 
 ## Batch 1 · Editorial roles
 
@@ -626,13 +626,51 @@ Five pairs at 1280 × 800 covered Settings, a visible thread, moderation, the hi
 
 The client had no named role selector and the CLI prompt lacked the project role descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The GitHub CLI was signed out. The verified owner connector read native blockers and advanced main from its expected parent. The fetched tree matched all 43 staged files. GitHub confirmed one evidence comment and closure as completed.
 
+## Batch 20 · Publication analytics
+
+**Verified [#37](https://github.com/lukonik/ghostflare/issues/37#issuecomment-7910161414) on [main at 5e2ea80](https://github.com/lukonik/ghostflare/commit/5e2ea8006035777be24578ff4525d912b7ca365e).** This batch covers publication and post web traffic. Native dependency #17 was complete. Issues #39, #40 and #43 were also eligible and remain separate.
+
+### Results on both publications
+
+The [browser comparison](../../packages/parity/test/publication-analytics.test.ts) replayed eight page hits through the real public tracking scripts on Ghost v6.85.0 and the Worker. It used two published posts, one page and the homepage. One hit fell outside the default range. The [loopback provider](../../packages/parity/analytics-provider.ts) verified the signed workspace and site-specific read grant. It grouped the fixture's distinct browser identities by UTC day. The browser clock fixed Today at 18 November 2026.
+
+| Period or report | Expected and observed on both targets |
+| --- | --- |
+| 20 October–18 November inclusive | 3 visitors and 7 views. Ferry traffic report received 3 visitors and 4 views. The latest post card showed 3 visitors. |
+| 12–18 November | 2 visitors and 5 views across the publication. The first post received 2 visitors and 3 views. |
+| Today and 11–14 October | Today showed no traffic in the publication and post views. The October query returned no content and the two recent posts at zero. |
+| Post rankings and lifetime counts | The ranking's `views` field contained visitor counts of 3 and 1 in the default period. The all-time batch returned 3 and 2 including 10 October. Switching between Posts and Pages separated articles from the guide. |
+| Report access | Owner and Administrator opened both screens. Super Editors could also get a reporting token. Editor, Author and Contributor received 403 for the token. All six staff roles could read the four stats routes for the Owner's published post. Anonymous calls returned 403. |
+
+The API permission checks ran with a working provider, a 503 after a known visit and no provider. During the outage both servers returned empty or zero counts. Ghost showed zero traffic. The Worker displayed an error and Retry restored the visit and ranking. Without configuration the eligible token requests returned null and neither site included a tracker. Ghost redirected to Overview and the Worker explained the missing configuration.
+
+### Implementation and review
+
+[Migration 0021](../../packages/database/migrations/0021_analytics.sql) adds the collection setting and latest-post index. [D1 queries](../../packages/database/src/analytics.ts) resolve current post metadata, historical identifiers and zero-filled rankings. [Worker analytics](../../apps/worker/src/analytics/index.ts) adapts the report client and issues three-hour scoped credentials. The [Admin reports](../../apps/worker/src/admin/analytics/index.tsx) read KPIs, date ranges and rankings separately. The [manifest](../manifest.json) records the Ghost server, Admin, client and cache decisions.
+
+The public tracking ID uses the post ID because the staff UUID also grants private preview access. The Worker kept the preview key out of public HTML and provider queries, respected setting changes on a warm permalink and omitted the tracker after withdrawal on the private preview. A signed-in free member's tracker attributes stayed out of the next anonymous response. Unit checks covered malformed counts, unsafe destinations, fixed site scopes, large D1 lookups, permission loss and rollback.
+
+Independent review led to the single-post endpoint, a latest-post card, refreshed rankings on retry and expanded role checks. A published post returned its count, a draft returned an empty result and a missing post returned 404. Early Worker runs exposed an unsupported fetch redirect option. Manual redirect handling now avoids forwarding the reporting credential. The fixture removes only the disposable Ghost starter post for the ranking comparison.
+
+Visual review of seven 1280 × 720 pairs confirmed the revised zero baseline, date labels, selected content tab, location order and Unknown grouping. Navigation, typography, extra filters, live counts, maps, sharing, empty states and error handling differ. Ghost's Admin font CSS was stubbed. [G10](../gaps.md#g10) and [G15](../gaps.md#g15) retain open differences. No exception was approved. Hosted ingestion, Tinybird SQL and session assignment, historical UUID mapping, non-UTC dates, daylight saving, mobile and keyboard-only use remain unverified.
+
+### Checks
+
+- Ghost checkout and smoke passed at `a52d8d396e3f39618fc704244f0bf5e925f25dd5`. The checkout stayed clean. Checks used Node 26.15.0, pnpm 11.25.0, Docker, Chrome, disposable SQLite, local Worker and D1 instances, loopback mail and a controlled analytics service.
+- [Reproduction commands](../../packages/parity/README.md#compare-publication-analytics) include the deliberate change to Total views. Both comparisons failed at 8 versus 7 as expected. The expanded restored suite passed 4/4 on Ghost in 102.88 s and on the rebuilt Worker in 27.17 s.
+- With `PARITY_WORKER=1`, `pnpm parity --exclude test/storage.test.ts --reporter=verbose` passed 68/68 across 56 files in 443.88 s. Storage is Ghost-only. The focused rerun above includes the final presentation changes, provider count validation, extended permissions and cache checks.
+- Frozen install, typecheck, lint, formatting, production build, 102 database tests, 25 Worker tests and staged diff checks passed. Vite retained its chunk-size warning. The manifest regenerated and verified successfully. All 17 inventory, manifest and graph checks passed. The 10,202 paths in 69 groups retain six pending decisions, no missing providers, no cycles and no complete groups.
+
+The client lacked a named role selector and the CLI prompt lacked project role descriptions. All 14 definitions matched [ADR 0014](../../docs/adr/0014-track-and-verify-the-port.md). Fresh contexts used the instructions, models and efforts for analyzer, database_migrator, ui_migrator, test_writer, reviewer and visual_reviewer. The GitHub CLI was signed out. The verified owner connector read native blockers and advanced main from [36f007a](https://github.com/lukonik/ghostflare/commit/36f007a211344696337d01102198cbb6ebd387d9) with an expected-parent check. The fetched tree matched all 39 staged files. GitHub confirmed one evidence comment and closure as completed.
+
 ## Resume
 
-Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#37, compare publication analytics](https://github.com/lukonik/ghostflare/issues/37)** is the earliest eligible issue. Its only prerequisite #17 is complete. Issues #39, #40 and #43 also have no unfinished blockers.
+Use [`@prompts/phase-7.md`](../../prompts/phase-7.md). Recheck the live tracker first. **[#38, report newsletter performance](https://github.com/lukonik/ghostflare/issues/38)** is the earliest eligible issue. Its prerequisites #35 and #37 are complete. Issues #39, #40 and #43 also have no unfinished blockers.
 
 | Waiting | Unfinished prerequisites |
 | --- | --- |
-| #38 | #37 |
 | #41 and #42 | #40 |
+| #44 | #38, #39, #41, #42 and #43 |
+| #45 | #44 |
 
 Append the next batch to this report and preserve the earlier evidence. No deployment or release was performed.
