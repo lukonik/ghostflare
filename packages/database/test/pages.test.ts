@@ -184,7 +184,7 @@ test("both page listings match an exact slug before counting and paginating", as
   expect(await browse(1, "about%")).toEqual({ total: 0, posts: [] });
 });
 
-test("Admin lists drafts before newer publications and only fetches requested page formats", async () => {
+test("Admin lists drafts before newer publications and fetches only requested post and page formats", async () => {
   vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(new Date("2026-12-16T00:00:00Z"));
   const create = (id: string, publishBy?: string) =>
     pages.create({ ...draft, id, slug: id }, publishBy);
@@ -212,8 +212,10 @@ test("Admin lists drafts before newer publications and only fetches requested pa
   const page = await pages.listAdmin(1, 1, "draft", "owner", both);
   expect(page.rows[0]).toMatchObject({ lexical: draft.lexical, html: draft.html });
   const post = await posts.listAdmin(1, 1, undefined, undefined, both);
-  expect(post.rows[0]).not.toHaveProperty("lexical");
-  expect(post.rows[0]).not.toHaveProperty("html");
+  expect(post.rows[0]).toMatchObject({ lexical: draft.lexical, html: draft.html });
+  const brief = await posts.listAdmin(1, 1, undefined, undefined, ["mobiledoc"]);
+  expect(brief.rows[0]).not.toHaveProperty("lexical");
+  expect(brief.rows[0]).not.toHaveProperty("html");
 });
 
 test("a failed revision update leaves a large draft intact for a single successful retry", async () => {

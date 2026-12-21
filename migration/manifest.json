@@ -144,7 +144,8 @@
         "koenig/kg-simplemde",
         "koenig/kg-unsplash-selector",
         "koenig/kg-utils",
-        "koenig/koenig-lexical"
+        "koenig/koenig-lexical",
+        "packages/admin-api-schema"
       ],
       "G04": [
         "clients/admin",
@@ -227,6 +228,7 @@
         "ghost/test/utils/fixtures/themes/test-theme",
         "packages/adapters/redirects-base",
         "packages/adapters/route-settings-base",
+        "packages/admin-api-schema",
         "packages/api-framework",
         "packages/mw-error-handler",
         "tools/scripts"
@@ -1325,6 +1327,14 @@
             "target": "apps/worker/src/admin/analytics/newsletter-api.ts requests the post filter and groups repeated destinations for display. The post total counts each reader once.",
             "gaps": ["G02", "G10"],
             "issues": [38]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/posts.ts",
+            "operation": "Request editor formats and keep generated draft slugs in sync with title edits",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/content.ts requests Lexical and HTML for posts and supplies draft slug changes. posts.tsx skips bodies in lists. The shared handler retains an omitted slug.",
+            "gaps": ["G03", "G12"],
+            "issues": [41]
           }
         ],
         "status": "in-progress",
@@ -1334,7 +1344,8 @@
           "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-preview.test.ts compares the addresses and totals of seven selections on both targets and captures the final scoped browser request. See clients/admin-x-framework/test/unit/utils/recipient-filter.test.ts. newsletter-roles.test.ts checks invalid fields, tiers and legacy segments. newsletter-preview.test.ts rejects an invalid member status.",
           "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts checks both targets for progress from one of two to two of two. Authors can read status but cannot retry. Competing and settled retries fail.",
           "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts compares the Ghost and Worker clients against the same loopback reporting service, including a 503 and recovery.",
-          "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts checks the individual link counts before and after using a second link to the same URL. packages/parity/test/publication-analytics.test.ts compares permissions for six staff roles and anonymous requests."
+          "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts checks the individual link counts before and after using a second link to the same URL. packages/parity/test/publication-analytics.test.ts compares permissions for six staff roles and anonymous requests.",
+          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client.test.ts reopens the Owner editor at every integration revision on Ghost and the Worker. draft.test.ts checks a browser rename. admin-client-input.test.ts checks an API rename without a slug."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
@@ -1342,7 +1353,8 @@
           "#34 · The comparison accounts for the inherited Harbor Pass selection before switching to Channel Pass. The supported union covers status and tiers. G08 leaves saved segments, labels and broader filters open.",
           "#35 · Review verified that the Worker warns about an unknown outcome and hides retry. G08 leaves time estimates and full email representations open.",
           "#37 · The report UI admits Owners and Administrators. Super Editors can also read a token. A failed provider read triggers an explicit Worker error. G10 records the different Ghost fallback.",
-          "#38 · The three newsletter statistics routes allow all six staff roles. Only Owners and Administrators can list destinations. Link editing and broader filters remain open in G10 and G15."
+          "#38 · The three newsletter statistics routes allow all six staff roles. Only Owners and Administrators can list destinations. Link editing and broader filters remain open in G10 and G15.",
+          "#41 · The reviewer checked editor reloads and anonymous reads. The client test compares the exact saved Lexical and rendered paragraph independently of the editor."
         ]
       }
     },
@@ -3335,6 +3347,54 @@
             "target": "packages/database/src/api-keys.ts updates active staff at most once per hour after successful verification.",
             "gaps": ["G02"],
             "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/posts.js",
+            "operation": "Create and edit web posts with the v6 Admin client",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts authorizes the request, saves through packages/database/src/index.ts and refreshes public reads on publication, live edits and withdrawal.",
+            "gaps": ["G01", "G02", "G06", "G12"],
+            "issues": [41]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/validators/input/posts.js",
+            "operation": "Validate a single document source before editing",
+            "classification": "port",
+            "target": "apps/worker/src/posts/post-validation.ts reports invalid document JSON and competing Mobiledoc and Lexical sources with the Ghost error fields.",
+            "gaps": ["G03", "G12"],
+            "issues": [41]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/posts.js",
+            "operation": "Import plain paragraphs for source=html and apply defaultFormat",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts builds editable paragraphs for supported HTML. posts/admin.ts selects the default Lexical and Mobiledoc fields.",
+            "gaps": ["G03", "G12"],
+            "issues": [41]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+            "operation": "Select requested Admin body formats on writes, reads and browse",
+            "classification": "port",
+            "target": "packages/database/src/index.ts selects the required body columns. apps/worker/src/posts/admin.ts and plaintext.ts return the requested formats separately from public field selection.",
+            "gaps": ["G01", "G03", "G12"],
+            "issues": [41]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Preserve omitted post content and clear an explicit null in onSaving",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts supplies an editable blank document. posts/admin.ts keeps the original source on status-only changes.",
+            "gaps": ["G03"],
+            "issues": [41]
+          },
+          {
+            "path": "ghost/core/server/models/base/bookshelf.js",
+            "operation": "Check post revision conflicts on save",
+            "classification": "replace",
+            "target": "The D1 repository guards edits by revision. apps/worker/src/posts/admin.ts reports changed fields and client and server times, and returns identical scalar retries without writing.",
+            "gaps": ["G01", "G12"],
+            "issues": [41]
           }
         ],
         "status": "in-progress",
@@ -3367,7 +3427,8 @@
           "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts replays eight browser visits in UTC and compares date filters, post metadata, empty rankings, roles, missing credentials, outage and recovery. See apps/worker/test/analytics.test.ts and packages/database/test/analytics.test.ts for provider and D1 checks.",
           "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts replays twelve events and real redirects on both targets. Four submissions give three deliveries, two opens, one permanent failure and two distinct clickers. The split reports return 0.5 and the legacy SQLite report returns 0 for both rates. See also packages/database/test/newsletter-performance.test.ts and apps/worker/test/newsletter-events.test.ts.",
           "#39 · migration/sessions/phase-7.md · packages/parity/test/content-client.test.ts uses @tryghost/content-api 1.12.16 on Ghost 6.85.0 and the Worker. Four matching posts, two date ties, no draft or page, restricted previews, projected reads, ordered pages, typed errors and saved UUID previews after withdrawal. See packages/database/test/content-query.test.ts and reading-time.test.ts.",
-          "#40 · migration/sessions/phase-7.md · packages/parity/test/admin-tokens.test.ts compares @tryghost/admin-api 1.14.17 on Ghost 6.85.0 and workerd. Separate keys create drafts, staff privileges change on one JWT, rotation and deletion invalidate old signatures, and denied writes leave settings and invitations unchanged. See ghost/test/e2e-api/admin/api-tokens.test.js and key-authentication.test.js, packages/database/test/api-keys.test.ts and apps/worker/test/admin-token.test.ts."
+          "#40 · migration/sessions/phase-7.md · packages/parity/test/admin-tokens.test.ts compares @tryghost/admin-api 1.14.17 on Ghost 6.85.0 and workerd. Separate keys create drafts, staff privileges change on one JWT, rotation and deletion invalidate old signatures, and denied writes leave settings and invitations unchanged. See ghost/test/e2e-api/admin/api-tokens.test.js and key-authentication.test.js, packages/database/test/api-keys.test.ts and apps/worker/test/admin-token.test.ts.",
+          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client.test.ts, admin-client-input.test.ts and admin-client-errors.test.ts exercise @tryghost/admin-api 1.14.17 against Ghost 6.85.0 and workerd. The client creates, revises, publishes, updates and withdraws a post. The Owner editor and repeated anonymous HTML and Content API reads reflect each transition. See ghost/test/e2e-api/admin/posts.test.ts and e2e/tests/admin/posts/publishing.test.ts."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3398,7 +3459,8 @@
           "#37 · Review added the single-post endpoint and a missing-post check. G10 retains historical UUID mapping, hosted ingestion, provider SQL, session assignment, timezones and attribution.",
           "#38 · Review separated duplicate placements and kept delivery and redirects working on failed tracking writes. G08 and G10 retain provider polling, diagnostic history, pre-confirmation clicks, personalized links and hosted scale. No new exception was approved.",
           "#39 · Independent review led to relative-date cache bypass, nullable metadata comparisons, narrower body reads, identifier-specific projections and a redirect check. G01, G06 and G12 cover bounds, shareable previews, remaining joins, other audiences and downstream cache headers.",
-          "#40 · Independent review found a slug collision and repeated Content key ambiguity. The paired checks cover both fixes and four older Admin prefixes. Unit tests cover hourly staff activity and key isolation. G02 retains the stricter parent check, role assignment difference, built-in scopes, management screens and audit gaps."
+          "#40 · Independent review found a slug collision and repeated Content key ambiguity. The paired checks cover both fixes and four older Admin prefixes. Unit tests cover hourly staff activity and key isolation. G02 retains the stricter parent check, role assignment difference, built-in scopes, management screens and audit gaps.",
+          "#41 · Independent review found empty-root and explicit-null handling, stale retries and missing plain text. Added paired checks and rechecked the fixes. G01 records the stricter metadata guard and G03 records unsupported document imports."
         ]
       }
     },
@@ -4020,13 +4082,15 @@
         "target": "HTML input conversion to editable Lexical state on the Worker.",
         "decisionNeeded": "Does replacing jsdom with a DOM adapter preserve nested HTML and card imports, or must the conversion logic be ported?",
         "gaps": ["G03"],
-        "issues": [11, 20, 24],
+        "issues": [11, 20, 24, 41],
         "status": "in-progress",
         "evidence": [
-          "#20 · packages/parity/test/pages-source.test.ts compared HTML input, Lexical text, editor reopening and title visibility across both publications."
+          "#20 · packages/parity/test/pages-source.test.ts compared HTML input, Lexical text, editor reopening and title visibility across both publications.",
+          "#41 · packages/parity/test/admin-client-input.test.ts round-trips imported paragraphs with the unmodified Admin client. Both publications keep the latest paragraph in the editor document and on the public page. See migration/sessions/phase-7.md."
         ],
         "review": [
-          "#20 · Fixed silent loss of HTML source. A rejected mixed document leaves the saved draft and version untouched on the Worker. Nested markup, entities, Mobiledoc and imported cards remain open."
+          "#20 · Fixed silent loss of HTML source. A rejected mixed document leaves the saved draft and version untouched on the Worker. Nested markup, entities, Mobiledoc and imported cards remain open.",
+          "#41 · Independent review checked empty-root refusal and explicit clearing. The Worker test checks refusal of unsupported markup without changing the saved revision. See G03."
         ],
         "operations": [
           {
@@ -4036,6 +4100,14 @@
             "target": "apps/worker/src/posts/lexical.ts accepts a bounded sequence of plain paragraphs and rejects unsupported imports before writing. The general DOM conversion decision stays open.",
             "gaps": ["G03"],
             "issues": [20]
+          },
+          {
+            "path": "koenig/kg-html-to-lexical/src/html-to-lexical.ts",
+            "operation": "Import and replace plain HTML paragraphs through the posts endpoint",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/lexical.ts builds a Lexical root with editable text for the supported paragraph subset on add and edit. The general converter remains undecided.",
+            "gaps": ["G03"],
+            "issues": [41]
           }
         ]
       }
@@ -4657,12 +4729,50 @@
       },
       "work": {
         "classification": "adapt",
-        "target": "Precompile Admin JSON schema validators at build time. Compare default values, stripped fields and validation errors.",
-        "gaps": [],
+        "target": "Static checks and Zod at the Admin API boundary. Compare defaults, stripped fields and validation errors. Other schemas and full validation coverage remain open.",
+        "gaps": ["G03", "G12"],
         "issues": [41],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "status": "in-progress",
+        "evidence": [
+          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client-input.test.ts compares rejected creates. admin-client-errors.test.ts compares 422 details and unchanged draft reads on both publications."
+        ],
+        "review": [
+          "#41 · Reviewed invalid documents and timestamps. The new empty-root regression protects a nonempty body. Other operations and the complete schema matrix remain open."
+        ],
+        "operations": [
+          {
+            "path": "packages/admin-api-schema/src/schemas/posts-add.json",
+            "operation": "Require the title of a new post",
+            "classification": "port",
+            "target": "apps/worker/src/posts/post-validation.ts distinguishes an absent title from an empty one.",
+            "gaps": ["G12"],
+            "issues": [41]
+          },
+          {
+            "path": "packages/admin-api-schema/src/schemas/posts-edit.json",
+            "operation": "Require updated_at for post edits",
+            "classification": "port",
+            "target": "apps/worker/src/posts/post-validation.ts returns the missing property and item path before comparing revisions.",
+            "gaps": ["G12"],
+            "issues": [41]
+          },
+          {
+            "path": "packages/admin-api-schema/src/schemas/posts.json",
+            "operation": "Validate post text, status, timestamps and document JSON",
+            "classification": "port",
+            "target": "apps/worker/src/posts/post-validation.ts and posts/admin.ts validate supported fields and preserve field-specific failure details.",
+            "gaps": ["G03", "G12"],
+            "issues": [41]
+          },
+          {
+            "path": "packages/admin-api-schema/src/utils/json-schema.ts",
+            "operation": "Report the first invalid property and its schema error details",
+            "classification": "replace",
+            "target": "Static request checks in apps/worker/src/posts/post-validation.ts provide the tested JSON Schema error paths without runtime compilation.",
+            "gaps": ["G12"],
+            "issues": [41]
+          }
+        ]
       }
     },
     {
@@ -4688,11 +4798,13 @@
         "status": "in-progress",
         "evidence": [
           "#39 · packages/parity/test/content-client.test.ts compares field selection, include and format combinations, CORS, version, capped limits and 422 errors on both targets. See batch 22 in migration/sessions/phase-7.md.",
-          "#40 · packages/parity/test/admin-tokens.test.ts compares one settings write across custom integration, Author, Administrator and Editor. Only the Administrator succeeds. An Owner cookie cannot override a writer token or malformed header."
+          "#40 · packages/parity/test/admin-tokens.test.ts compares one settings write across custom integration, Author, Administrator and Editor. Only the Administrator succeeds. An Owner cookie cannot override a writer token or malformed header.",
+          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client-input.test.ts checks the default source fields, comma-separated formats, an SDK array and plain text on both publications."
         ],
         "review": [
           "#39 · Checked the distinction between a projected slug lookup with missing relations and an ID lookup with empty relation arrays. Browser preflights use real HTTP listeners on both targets.",
-          "#40 · Independent review checked role lookup, route precedence, token scopes and typed errors. Changed mode detects a simulated success after demotion. See migration/sessions/phase-7.md, batch 23."
+          "#40 · Independent review checked role lookup, route precedence, token scopes and typed errors. Changed mode detects a simulated success after demotion. See migration/sessions/phase-7.md, batch 23.",
+          "#41 · Review identified missing plain text. Repeated read and browse now check its presence and HTML omission."
         ],
         "operations": [
           {
@@ -4718,6 +4830,14 @@
             "target": "apps/worker/src/auth/roles.ts distinguishes a staff identity from an integration and its key. apps/worker/src/worker.ts passes that actor to the shared HTTP handlers.",
             "gaps": ["G02", "G12"],
             "issues": [40]
+          },
+          {
+            "path": "packages/api-framework/src/serializers/input/all.ts",
+            "operation": "Honor Admin client format lists for posts",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts applies the requested formats to authenticated single and collection responses.",
+            "gaps": ["G12"],
+            "issues": [41]
           }
         ]
       }
@@ -4938,10 +5058,12 @@
         "issues": [39, 41],
         "status": "in-progress",
         "evidence": [
-          "#39 · packages/parity/test/content-client.test.ts checks the error response and the unmodified client exception on bad filters, page, limit, order, formats, key and unavailable records. See migration/sessions/phase-7.md."
+          "#39 · packages/parity/test/content-client.test.ts checks the error response and the unmodified client exception on bad filters, page, limit, order, formats, key and unavailable records. See migration/sessions/phase-7.md.",
+          "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client-errors.test.ts compares the thrown SDK errors and replays the same denied requests over HTTP on Ghost and the Worker. Invalid, stale and unauthorized writes returned 422, 409 and 403 respectively."
         ],
         "review": [
-          "#39 · Confirmed syntax and unknown column failures stay distinct. No raw SQL or key appears in the returned context. Downstream cache headers remain a difference under G12."
+          "#39 · Confirmed syntax and unknown column failures stay distinct. No raw SQL or key appears in the returned context. Downstream cache headers remain a difference under G12.",
+          "#41 · Independent review checked collision details and preservation of the saved post. Substituting 200 for 409 failed on both targets."
         ],
         "operations": [
           {
@@ -4951,6 +5073,14 @@
             "target": "apps/worker/src/posts/content.ts and auth/http.ts return action-specific messages, contexts, codes and complete error envelopes.",
             "gaps": ["G12"],
             "issues": [39]
+          },
+          {
+            "path": "packages/mw-error-handler/lib/mw-error-handler.js",
+            "operation": "Render Admin post validation, permission and update collision errors",
+            "classification": "port",
+            "target": "apps/worker/src/auth/http.ts and posts/admin.ts keep error details on private JSON responses. No refusal invalidates the public cache.",
+            "gaps": ["G12"],
+            "issues": [41]
           }
         ]
       }

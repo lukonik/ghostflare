@@ -433,8 +433,10 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
             email_subject: posts.email_subject,
             uuid: posts.uuid,
             status: posts.status,
-            ...(type === "page" && formats.includes("lexical") ? { lexical: posts.lexical } : {}),
-            ...(type === "page" && formats.includes("html") ? { html: posts.html } : {}),
+            ...(formats.includes("lexical") ? { lexical: posts.lexical } : {}),
+            ...(formats.includes("html") || formats.includes("plaintext")
+              ? { html: posts.html }
+              : {}),
           })
           .from(posts)
           .where(filter)

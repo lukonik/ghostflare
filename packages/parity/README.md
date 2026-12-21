@@ -671,6 +671,36 @@ Only changed mode should fail. It substitutes 200 for 403 on a copy of the demot
 
 See the [middleware checks](../../apps/worker/test/admin-token.test.ts), [D1 checks](../database/test/api-keys.test.ts) and [open limits](../../migration/gaps.md#g02).
 
+## Compare Admin client post edits
+
+Run these three comparisons from the repository root with Docker, Chrome and the frozen workspace install. The reference fixtures use loopback ports 2532–2537. Each publication issues its own keys. The unmodified `@tryghost/admin-api` 1.14.17 client uses version `v6.0` and has no browser cookies. Keep keys, requests and mailbox contents private.
+
+```powershell
+Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+pnpm parity admin-client
+pnpm parity admin-client --mode changed
+pnpm parity admin-client
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+    pnpm parity admin-client
+    pnpm parity admin-client --mode changed
+    pnpm parity admin-client
+} finally {
+    Remove-Item Env:PARITY_WORKER
+}
+```
+
+Follow the creation, update and collision cases in `ghost/test/e2e-api/admin/posts.test.ts` and the publication transitions in `e2e/tests/admin/posts/publishing.test.ts`. IDs, credentials, origins and revision times come from each publication. Compare them across reads on the same target.
+
+| Scenario                                                      | Expected outcome                                                                                                                                                                                                                                                                                                                                     | Failure in changed mode                                                |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [Publish and withdraw](test/admin-client.test.ts)             | Create and revise a draft, publish, edit the live post and withdraw. Check each response, a fresh client read, the Owner editor, the anonymous permalink, homepage and Content API browse and slug reads. Repeated successful Worker reads must hit the cache. Withdrawal removes the post from both listings and returns 404 on both detail routes. | Substitute the previous paragraph in a copy of the live edit response. |
+| [Input and returned formats](test/admin-client-input.test.ts) | Import plain paragraphs, keep the URL on a title change, replace the body and publish a returned object. Compare default, Lexical, HTML and plain text responses. Check invalid creates, then clear the live body and reopen it.                                                                                                                     | Delete the requested HTML from a copy of the browse result.            |
+| [Rejected edits](test/admin-client-errors.test.ts)            | Compare missing and malformed timestamps, invalid Lexical documents, a stale title, a stale publish and two denied Author edits. Check an unchanged retry and reread after each refusal.                                                                                                                                                             | Substitute 200 for the stale edit's 409.                               |
+
+The client exposes the fields of the first Ghost error and discards the HTTP response. Replay each rejected PUT separately with the SDK token helper to verify status, private JSON, the error body and absence of cache invalidation. The competing writer waits for the next second because the reference can issue identical timestamps within one second. See [revision limits](../../migration/gaps.md#g01), [document limits](../../migration/gaps.md#g03) and [remaining API cases](../../migration/gaps.md#g12).
+
 ## What must match
 
 The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5) as follows.

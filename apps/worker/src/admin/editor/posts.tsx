@@ -268,8 +268,8 @@ export function Posts({
     retry: false,
   });
   const filters = new URLSearchParams({ limit: "30", page: String(page), include: "authors" });
-  // Pages default to full Lexical documents. The list only needs metadata.
-  if (isPage) filters.set("formats", "mobiledoc");
+  // The list only needs metadata. Skip the full Lexical documents.
+  filters.set("formats", "mobiledoc");
   if (access.ownPostsOnly) filters.set("filter", "authors.id:" + staff.id);
   else if (tag) filters.set("filter", "tag:" + tag);
   else if (status) filters.set("filter", "status:" + status);

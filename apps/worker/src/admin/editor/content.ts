@@ -1,4 +1,5 @@
 import type { SerializedBody } from "@tryghost/koenig-lexical";
+import { slugify } from "../../posts/slug";
 import { adminRequest, getAdmin } from "../api";
 import { staffAccess, type StaffUser } from "../staff-access";
 import type { SelectedTag } from "../tags/api";
@@ -98,7 +99,7 @@ export const editorUrl = (type: EditorialType, id?: string) =>
 
 function editorQuery(type: EditorialType) {
   return new URLSearchParams({
-    formats: "lexical",
+    formats: type === "post" ? "lexical,html" : "lexical",
     include: type === "post" ? "authors,tags,email" : "authors,tags",
   });
 }
@@ -122,10 +123,21 @@ export async function writePost(
   send?: NewsletterSend,
 ): Promise<Post> {
   const { plural } = editorialResources[type];
+  // The editor follows draft title changes until the slug is customized.
+  // API callers who omit the slug expect the existing permalink to survive.
+  const updateSlug =
+    type === "post" &&
+    previous &&
+    !previous.published_at &&
+    status === "draft" &&
+    previous.slug === slugify(previous.title) &&
+    canvas.title !== undefined &&
+    canvas.title !== previous.title;
   const body = {
     [plural]: [
       {
         title: canvas.title === undefined ? undefined : canvas.title || "(Untitled)",
+        slug: updateSlug ? slugify(canvas.title || "(Untitled)") : undefined,
         lexical: canvas.lexical,
         visibility: canvas.visibility,
         tiers: canvas.tiers?.map(({ id }) => ({ id })),

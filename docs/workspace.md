@@ -143,6 +143,28 @@ const drafts = await api.posts.browse({ filter: "status:draft", limit: 5 });
 
 Keep Admin keys and signed headers out of browser bundles, URLs, logs and source control. Signing out of the browser leaves the staff key valid. A role change affects its next request. Integrations can create posts but cannot act as `users/me`, edit publication settings or invite administrators. The Owner supplies the default byline for an integration draft. See [G02](../migration/gaps.md#g02) for scope and remaining differences, including the missing settings screens for managing credentials.
 
+## Edit a post with the Admin client
+
+Use the server-side `api` above on a disposable publication. The [client comparisons](../packages/parity/README.md#compare-admin-client-post-edits) follow each revision in Admin and check the public site before and after publication.
+
+```js
+const draft = await api.posts.add(
+  { title: "Ferry bulletin", html: "<p>Use the east pier.</p>" },
+  { source: "html" },
+);
+const { id } = draft;
+const revised = await api.posts.edit(
+  { id, updated_at: draft.updated_at, html: "<p>Use the west pier.</p>" },
+  { source: "html", formats: ["lexical", "html"] },
+);
+const live = await api.posts.edit({ id, updated_at: revised.updated_at, status: "published" });
+const withdrawn = await api.posts.edit({ id, updated_at: live.updated_at, status: "draft" });
+```
+
+Use a fresh object for each edit. The client moves `id` into the URL and removes it from that object. Send the latest `updated_at` with every edit. If the client throws `UPDATE_COLLISION`, read the latest post with `api.posts.read({ id })` and reconcile the changes before saving. Omitting the body retains it. Explicit `lexical: null` clears it.
+
+By default the Admin API returns the editable Lexical document. Ask for `html` or `plaintext` in `formats` to read the rendered body. For HTML input, supply `source: "html"` and use plain paragraphs. Rich HTML imports and legacy Mobiledoc input remain [open](../migration/gaps.md#g03).
+
 ## Query published posts
 
 Use the publication origin and its public Content API key from the homepage's `data-key` attribute. The [comparison](../packages/parity/README.md#compare-published-post-queries) runs this client against disposable publications. No new binding or migration is needed.

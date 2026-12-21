@@ -14,7 +14,10 @@ import { z } from "zod";
 import type { StaffEnv, AdminIdentity } from "../auth";
 import { postTiers } from "../auth/tiers";
 import { failure, forbidden, readBody, respond } from "../auth/http";
-import { pageFromHtml, renderLexical } from "./lexical";
+import { blankDocument, lexicalFromHtml, renderLexical } from "./lexical";
+import { invalidPost, postSchemaError } from "./post-validation";
+import { contentText } from "./plaintext";
+import { slugify } from "./slug";
 import { afterPublication, postNewsletters, publicationEmail } from "./newsletter";
 import { isUploadedImage } from "../media/path";
 import { adminTags, assignments, postTagFilter, postTags, segment } from "./tags";
@@ -64,6 +67,8 @@ export function pagination(page: number, limit: number, total: number) {
   };
 }
 
+const publishedTime = (date: string | null) => date?.replace(/\.\d{3}Z$/, ".000Z") ?? null;
+
 function serialize(
   post: Omit<Post, "lexical" | "html" | "publishedBy"> & Partial<Post>,
   origin: string,
@@ -91,18 +96,17 @@ function serialize(
     feature_image_alt: post.featureImageAlt,
     created_at: post.createdAt,
     updated_at: post.updatedAt,
-    published_at: post.publishedAt?.replace(/\.\d{3}Z$/, ".000Z") ?? null,
+    published_at: publishedTime(post.publishedAt),
     url: origin + (post.status === "published" ? "/" + post.slug + "/" : "/p/" + post.uuid + "/"),
+    lexical: formats.includes("lexical") ? post.lexical : undefined,
+    html: formats.includes("html") ? post.html || null : undefined,
+    plaintext: formats.includes("plaintext") ? contentText(post.html ?? "") : undefined,
+    mobiledoc: formats.includes("mobiledoc") ? null : undefined,
     ...(post.type === "page"
       ? {
           show_title_and_feature_image: post.showTitleAndFeatureImage,
-          lexical: formats.includes("lexical") ? post.lexical : undefined,
-          html: formats.includes("html") ? post.html : undefined,
-          mobiledoc: formats.includes("mobiledoc") ? null : undefined,
         }
       : {
-          lexical: post.lexical,
-          html: post.html,
           email_subject: post.email_subject,
           ...newsletters(post.id),
         }),
@@ -187,21 +191,44 @@ export function missingRecord(type: Post["type"]) {
     context: type === "page" ? "Page not found." : "Post not found.",
   });
 }
-const collision = () =>
+const collision = (details?: object) =>
   failure(409, "UpdateCollisionError", "Saving failed! Someone else is editing this post.", {
     code: "UPDATE_COLLISION",
     context: "Saving failed! Someone else is editing this post.",
+    ...(details && { details }),
   });
-function slugify(value: string) {
-  const slug =
-    value
-      .normalize("NFKD")
-      .toLowerCase()
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^\p{L}\p{N}]+/gu, "-")
-      .slice(0, 180)
-      .replace(/^-|-$/g, "") || "untitled";
-  return ["ghost", "amp", "rss"].includes(slug) ? slug + "-post" : slug;
+
+// Bookshelf reports the names of changed columns, never their values or
+// derived HTML. First publication also assigns a publication timestamp.
+function editCollision(input: PostInput, current: Post) {
+  const changedFields: string[] = [];
+  for (const field of ["title", "slug", "lexical", "featured", "status", "visibility"] as const) {
+    if (input[field] !== undefined && input[field] !== current[field]) changedFields.push(field);
+  }
+  if (input.feature_image !== undefined && input.feature_image !== current.featureImage)
+    changedFields.push("feature_image");
+  if (
+    (input.published_at !== undefined &&
+      input.published_at !== publishedTime(current.publishedAt)) ||
+    (input.status === "published" && !current.publishedAt)
+  )
+    changedFields.push("published_at");
+  if (input.custom_excerpt !== undefined && input.custom_excerpt !== current.custom_excerpt)
+    changedFields.push("custom_excerpt");
+  for (const relation of ["tags", "authors", "tiers"] as const) {
+    const values = input[relation];
+    if (
+      values &&
+      (values.length !== current[relation].length ||
+        values.some((value, i) => !("id" in value) || value.id !== current[relation][i]?.id))
+    )
+      changedFields.push(relation);
+  }
+  return collision({
+    changedFields,
+    clientUpdatedAt: input.updated_at,
+    serverUpdatedAt: current.updatedAt,
+  });
 }
 
 export async function adminPosts(request: Request, env: StaffEnv, staff: AdminIdentity) {
@@ -221,7 +248,16 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
       ? await repo.findById(id)
       : null;
   if ((id || bySlug) && !existing) return missingRecord(type);
-  const formats = searchParams.get("formats")?.split(",") ?? ["mobiledoc", "lexical"];
+  const formats = searchParams.get("formats")?.toLowerCase().split(",") ?? ["mobiledoc", "lexical"];
+  async function show(post: Post) {
+    const writers = await adminWriters(env, origin, [post]);
+    const newsletters = await postNewsletters(env, type === "post" ? [post.id] : []);
+    return respond(200, {
+      [resource]: [
+        serialize(post, origin, writers, formats, await listTiers(env.DB, true), newsletters),
+      ],
+    });
+  }
   if (request.method === "DELETE" && existing) {
     const blocked = postPermission(staff, resource, existing);
     if (blocked) return blocked;
@@ -231,14 +267,8 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
     return response;
   }
   if (request.method === "GET") {
+    if (existing) return show(existing);
     const directory = await listTiers(env.DB, true);
-    if (existing) {
-      const writers = await adminWriters(env, origin, [existing]);
-      const newsletters = await postNewsletters(env, type === "post" ? [existing.id] : []);
-      return respond(200, {
-        [resource]: [serialize(existing, origin, writers, formats, directory, newsletters)],
-      });
-    }
     const page = Number(searchParams.get("page") ?? 1);
     const limit =
       searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
@@ -283,12 +313,59 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
   if (request.method !== (existing ? "PUT" : "POST")) return missingRecord(type);
   const payload = await readBody(request, 50 * 1024 * 1024);
   if (payload instanceof Response) return payload;
+  if (type === "post") {
+    const error = postSchemaError(payload, !!existing);
+    if (error) return error;
+  }
   const parsed = bodies[resource].safeParse(payload);
   if (!parsed.success) return failure(422, "ValidationError", `Invalid ${type}.`);
   const [input] = "pages" in parsed.data ? parsed.data.pages : parsed.data.posts;
   const blocked = postPermission(staff, resource, existing, input);
   if (blocked) return blocked;
-  if (existing && input.updated_at !== existing.updatedAt) return collision();
+  if (type === "post" && searchParams.has("source") && searchParams.get("source") !== "html")
+    return invalidPost(!!existing, "Validation (AllowedValues) failed for source");
+  if (
+    input.mobiledoc ||
+    (type === "page" && input.html && !input.lexical && !searchParams.has("source"))
+  )
+    return failure(
+      422,
+      "ValidationError",
+      "Use Lexical or supply plain paragraphs with source=html.",
+    );
+  if (searchParams.has("source") && (type === "page" || input.html)) {
+    const converted =
+      searchParams.get("source") === "html" && input.html && lexicalFromHtml(input.html);
+    if (!converted)
+      return failure(422, "ValidationError", "Only plain HTML paragraphs are supported.");
+    input.lexical = converted;
+  }
+  if (
+    existing &&
+    (!input.updated_at || Date.parse(input.updated_at) !== Date.parse(existing.updatedAt))
+  ) {
+    // A retry that repeats only unchanged scalar fields has nothing to
+    // persist. Never retry a relation change or newsletter with a stale token.
+    const unchanged = Object.keys(input).every(
+      (field) =>
+        field === "updated_at" ||
+        ((field === "title" ||
+          field === "slug" ||
+          field === "lexical" ||
+          field === "featured" ||
+          field === "status" ||
+          field === "visibility") &&
+          input[field] === existing[field]),
+    );
+    if (
+      type === "post" &&
+      unchanged &&
+      !searchParams.has("newsletter") &&
+      !searchParams.has("email_segment")
+    )
+      return show(existing);
+    return editCollision(input, existing);
+  }
   const newsletter = await publicationEmail(env, searchParams, existing, input.status);
   if (newsletter instanceof Response) return newsletter;
   if (!resolveSharingUrls(input, origin))
@@ -297,21 +374,6 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
     return failure(422, "ValidationError", "Select an image uploaded to this publication.");
   const publishedAt = publicationDate(input, existing, type);
   if (publishedAt instanceof Response) return publishedAt;
-  if (type === "page") {
-    if (input.mobiledoc || (input.html && !input.lexical && !searchParams.has("source")))
-      return failure(
-        422,
-        "ValidationError",
-        "Use Lexical or supply plain paragraphs with source=html.",
-      );
-    if (searchParams.has("source")) {
-      const converted =
-        searchParams.get("source") === "html" && input.html && pageFromHtml(input.html);
-      if (!converted)
-        return failure(422, "ValidationError", "Only plain HTML paragraphs are supported.");
-      input.lexical = converted;
-    }
-  }
   // Ghost ignores secondary author changes submitted by Authors or
   // Contributors after checking that the saved primary author is unchanged.
   let authorIds: string[] | undefined;
@@ -327,7 +389,9 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
   }
   const title = (input.title ?? existing?.title)?.trim() || "(Untitled)";
   const lexical =
-    input.lexical ?? existing?.lexical ?? '{"root":{"type":"root","version":1,"children":[]}}';
+    input.lexical === null && type === "post"
+      ? blankDocument
+      : (input.lexical ?? existing?.lexical ?? blankDocument);
   // Even email-only cards count toward the D1 row limit. Reject oversized
   // documents before parsing nested HTML. D1 checks the complete row on write.
   if (lexical.length > 1_999_900 || new TextEncoder().encode(lexical).length > 1_999_900)
@@ -336,11 +400,18 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
   try {
     html = renderLexical(lexical, origin);
   } catch {
+    if (type === "post") {
+      return invalidPost(!!existing, "Invalid lexical structure.", {
+        property: "lexical",
+        help: "https://docs.ghost.org/publishing/",
+      });
+    }
     return failure(422, "ValidationError", "Invalid lexical structure.", {
       help: "https://docs.ghost.org/publishing/",
     });
   }
   const automatic =
+    type === "page" &&
     existing &&
     !existing.publishedAt &&
     input.status !== "published" &&
@@ -408,7 +479,10 @@ export async function adminPosts(request: Request, env: StaffEnv, staff: AdminId
           },
           input.status === "published" ? writerId : undefined,
         );
-    if (!saved) return collision();
+    if (!saved) {
+      const winner = await repo.findById(id);
+      return winner ? editCollision(input, winner) : collision();
+    }
     if (
       type === "post" &&
       existing &&

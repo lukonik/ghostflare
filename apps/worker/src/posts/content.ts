@@ -6,7 +6,7 @@ import {
   type Tier,
 } from "@ghostflare/database";
 import { publicationSettings } from "@ghostflare/database/staff";
-import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
+import { contentText } from "./plaintext";
 import type { StaffEnv } from "../auth";
 import { failure, respond } from "../auth/http";
 import { postTiers } from "../auth/tiers";
@@ -106,31 +106,6 @@ function postQuery(params: URLSearchParams, id?: string, slug?: string) {
     body,
     include,
   };
-}
-
-// Run only on the anonymous HTML returned by the repository. Match the
-// excerpt converter's paragraph breaks, inline links and omitted captions.
-function contentText(html: string) {
-  if (!html) return "";
-  const parts: string[] = [];
-  function visit(nodes: DefaultTreeAdapterTypes.ChildNode[]) {
-    for (const node of nodes) {
-      if ("value" in node) parts.push(node.value);
-      if (!("tagName" in node)) continue;
-      if (node.tagName === "figcaption" || node.tagName === "img") continue;
-      if (node.tagName === "br") parts.push("\n");
-      const block = /^(?:p|pre|h[1-6]|blockquote)$/.test(node.tagName);
-      if (block) parts.push("\n\n");
-      visit(node.childNodes);
-      if (block) parts.push("\n\n");
-    }
-  }
-  visit(parseFragment(html).childNodes);
-  return parts
-    .join("")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 // Keep the public allowlist separate from Admin and from the raw D1 record.

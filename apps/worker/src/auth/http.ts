@@ -23,7 +23,13 @@ export function failure(
   status: number,
   type: string,
   message: string,
-  fields: { code?: string; context?: string; help?: string; property?: string } = {},
+  fields: {
+    code?: string;
+    context?: string;
+    help?: string;
+    property?: string;
+    details?: object;
+  } = {},
   sessionHeaders?: Headers,
 ) {
   return respond(

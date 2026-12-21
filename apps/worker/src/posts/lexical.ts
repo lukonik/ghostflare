@@ -172,17 +172,15 @@ const document = z.object({
 
 // Import plain paragraphs only. Reject the whole document if any markup
 // cannot round-trip through the current Lexical renderer.
-export function pageFromHtml(html: string) {
+export function lexicalFromHtml(html: string) {
   if (html.length > 2_000_000) return;
-  const block = { direction: null, format: "", indent: 0, version: 1 };
+  const block = { direction: null, format: "", indent: 0 };
   const children = [];
   const paragraph = /\s*<p>([^<&]+)<\/p>\s*/iy;
   while (paragraph.lastIndex < html.length) {
     const match = paragraph.exec(html);
     if (!match || children.length >= 10_000) return;
     children.push({
-      ...block,
-      type: "paragraph",
       children: [
         {
           detail: 0,
@@ -194,10 +192,26 @@ export function pageFromHtml(html: string) {
           version: 1,
         },
       ],
+      ...block,
+      type: "paragraph",
+      version: 1,
     });
   }
-  if (children.length) return JSON.stringify({ root: { ...block, type: "root", children } });
+  if (children.length)
+    return JSON.stringify({ root: { children, ...block, type: "root", version: 1 } });
 }
+
+const emptyBlock = {
+  children: [],
+  direction: null,
+  format: "",
+  indent: 0,
+  type: "paragraph",
+  version: 1,
+};
+export const blankDocument = JSON.stringify({
+  root: { ...emptyBlock, children: [emptyBlock], type: "root" },
+});
 
 function renderInline(leaf: z.infer<typeof inline>) {
   if (leaf.type === "linebreak") return "<br>";
