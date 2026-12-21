@@ -12,7 +12,7 @@ import { z } from "zod";
 import { failure, forbidden, readBody, respond, staffPage } from "./http";
 import { sendStaffMail } from "./mail";
 import { passwordError, staffSlug } from "./owner";
-import { canAssign, type Roles, type StaffIdentity } from "./roles";
+import { canAssign, type Roles, type AdminIdentity } from "./roles";
 import type { StaffContext } from "./staff";
 
 const lifetime = 7 * 24 * 60 * 60 * 1000;
@@ -39,7 +39,7 @@ const addBody = z.object({
     .length(1),
 });
 
-async function add(ctx: StaffContext, actor: StaffIdentity, roles: Roles) {
+async function add(ctx: StaffContext, actor: AdminIdentity, roles: Roles) {
   const input = await readBody(ctx.request);
   if (input instanceof Response) return input;
   const parsed = addBody.safeParse(input);
@@ -70,7 +70,12 @@ async function add(ctx: StaffContext, actor: StaffIdentity, roles: Roles) {
     return failure(404, "NotFoundError", "Resource not found error, cannot save invite.", {
       context: "Role not found",
     });
-  if (!canAssign(actor.role, role.name)) return forbidden("add", "invites");
+  // Invite.permissible is narrower than roles?permissions=assign for keys.
+  const allowed =
+    actor.role === "Admin Integration"
+      ? ["Editor", "Super Editor", "Author", "Contributor"].includes(role.name)
+      : canAssign(actor.role, role.name);
+  if (!allowed) return forbidden("add", "invites");
 
   // Ghost Admin decodes the second field for its email preview. Only the digest
   // is kept in D1. An atomic replacement invalidates any earlier link immediately.
@@ -89,10 +94,14 @@ async function add(ctx: StaffContext, actor: StaffIdentity, roles: Roles) {
   if (!(await reserveStaffInvite(ctx.env.DB, actor, pending))) return forbidden("add", "invites");
 
   const title = await siteTitle(ctx.env.DB);
-  const subject = `${actor.name} has invited you to join ${title}`;
+  const subject =
+    actor.role === "Admin Integration"
+      ? `You have been invited to join ${title}`
+      : `${actor.name} has invited you to join ${title}`;
   const sent = await sendStaffMail(ctx, {
     to: email,
-    replyTo: actor.email,
+    replyTo:
+      actor.role === "Admin Integration" ? `ghost@${new URL(ctx.origin).hostname}` : actor.email,
     subject,
     text: `${subject}.\n\nAccept your invitation: ${ctx.origin}/ghost/signup/${token}/\n\nThis invitation expires in one week.`,
   });
@@ -117,14 +126,15 @@ async function add(ctx: StaffContext, actor: StaffIdentity, roles: Roles) {
 
 export async function invitations(
   ctx: StaffContext,
-  actor: StaffIdentity,
+  actor: AdminIdentity,
   roles: Roles,
   id?: string,
 ) {
   const { method } = ctx.request;
   if (method === "POST" && !id) return add(ctx, actor, roles);
   const action = method === "DELETE" ? "destroy" : id ? "read" : "browse";
-  if (actor.role === "Author" || actor.role === "Contributor") return forbidden(action, "invites");
+  if (actor.role === "Admin Integration" || actor.role === "Author" || actor.role === "Contributor")
+    return forbidden(action, "invites");
   if (method === "DELETE" && id) {
     const [deleted] = await ctx.db
       .delete(invite)

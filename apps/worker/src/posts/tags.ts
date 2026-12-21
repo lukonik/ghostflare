@@ -6,7 +6,7 @@ import {
   type TagFilter,
 } from "@ghostflare/database";
 import { z } from "zod";
-import type { StaffEnv, StaffIdentity } from "../auth";
+import type { StaffEnv, AdminIdentity } from "../auth";
 import { failure, forbidden, readBody, respond, staffPage } from "../auth/http";
 import { resolveSharingUrls, sharingAttributes } from "./sharing";
 
@@ -145,7 +145,7 @@ export async function readTags(url: URL, env: StaffEnv, admin: boolean) {
   return respond(200, { tags: rows.map(format), meta: page.meta(total) });
 }
 
-export async function adminTags(request: Request, env: StaffEnv, staff: StaffIdentity) {
+export async function adminTags(request: Request, env: StaffEnv, staff: AdminIdentity) {
   const url = new URL(request.url);
   if (request.method === "GET") return readTags(url, env, true);
   const match = /^\/ghost\/api\/admin\/tags(?:\/([a-z0-9_-]+))?\/?$/.exec(url.pathname);

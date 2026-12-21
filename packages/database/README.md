@@ -11,7 +11,17 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0022_newsletter_performance.sql](migrations/0022_newsletter_performance.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0023_api_keys.sql](migrations/0023_api_keys.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+
+### Publication credentials
+
+[Migration 0023](migrations/0023_api_keys.sql) adds custom integrations and API keys to each publication. It leaves existing Better Auth sessions and the original browser Content key intact. Every new key belongs to a staff user or an integration. Deleting that parent removes its keys. Concurrent first reads of a personal key converge on one row. A D1 batch creates the integration and both keys together. A failed second key rolls back the first and the parent.
+
+The [key repository](src/api-keys.ts) checks the active staff role before exposing integration secrets. Staff tokens use the current user on every request. A custom integration carries its integration ID and key ID into conditional writes. The Content API looks up only the key type before checking the public cache. Rotation preserves the ID and replaces just that secret. The next request verifies against the new value.
+
+**Treat D1 and its backups as sensitive.** Ghost-compatible signing and key retrieval require recoverable secrets. Keep database dumps, request headers and raw key responses out of logs and reports. The [isolated D1 checks](test/api-keys.test.ts) cover rollback, two databases, revocation, role changes and simultaneous requests. Hosted concurrency and large directories remain open.
+
+### Post records
 
 The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. Explicit readers can see published restricted titles. Pass `"anonymous"` for visitors or `{ uuid }` from a verified member session. The legacy `"member"` reader gives verified members free access only. Public queries omit Lexical and the preview UUID. The listing returns posts, access decisions and the filtered total from the same database snapshot.
 

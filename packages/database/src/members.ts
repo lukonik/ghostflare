@@ -1,3 +1,4 @@
+import { integrationPermission, type AdminActor } from "./api-keys";
 import type { D1Database } from "@cloudflare/workers-types";
 import { and, count, desc, eq, exists, getTableColumns, gt, or, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -175,15 +176,19 @@ export function listNewsletters(binding: D1Database, includeArchived = false) {
 export async function addNewsletter(
   binding: D1Database,
   input: Pick<Newsletter, "name" | "slug" | "description" | "subscribe_on_signup">,
-  actorId: string,
+  actorId: AdminActor,
 ) {
   const row = await drizzle(binding)
     .insert(newsletters)
     .select(sql`select lower(hex(randomblob(12))), ${crypto.randomUUID()}, ${input.name},
       ${input.slug}, ${input.description}, 'active', 'members', ${Number(input.subscribe_on_signup)},
       (select coalesce(max(sort_order), -1) + 1 from newsletters)
-      where exists (select 1 from staff_user where id = ${actorId} and status = 'active'
-        and role in ('Owner', 'Administrator'))`)
+      where ${
+        typeof actorId === "string"
+          ? sql`exists (select 1 from staff_user where id = ${actorId} and status = 'active'
+        and role in ('Owner', 'Administrator'))`
+          : integrationPermission(actorId)
+      }`)
     .returning()
     .get();
   return row ?? null;
@@ -409,7 +414,7 @@ const memberComments = sqliteTable("comments", {
 // change or a failure while hiding must not leave a partial restriction.
 export async function setMemberCommenting(
   binding: D1Database,
-  staffId: string,
+  staffId: AdminActor,
   memberId: string,
   restriction: { reason: string; expires_at?: string | null; hide_comments?: boolean } | null,
 ) {
@@ -452,7 +457,7 @@ export async function setMemberTiers(
   binding: D1Database,
   memberId: string,
   ids: string[],
-  actorId: string,
+  actorId: AdminActor,
 ) {
   const db = drizzle(binding);
   const person = sql`select uuid from member_profile where id = ${memberId} and ${canEditMembers(actorId)}`;
@@ -490,7 +495,7 @@ function initialNewsletters(ids?: string[]) {
 export async function addAdminMember(
   binding: D1Database,
   input: { email: string; name: string | null; tiers: string[]; newsletters?: string[] },
-  actorId: string,
+  actorId: AdminActor,
 ) {
   const db = drizzle(binding);
   const uuid = crypto.randomUUID();

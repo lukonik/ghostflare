@@ -5,7 +5,7 @@ import { z } from "zod";
 import { failure, forbidden, readBody, respond, staffPage } from "./http";
 import { invitations } from "./invites";
 import { profile, staffSlug } from "./owner";
-import { canAssign, type Roles, type StaffIdentity } from "./roles";
+import { canAssign, type Roles, type AdminIdentity, type StaffIdentity } from "./roles";
 import type { StaffContext } from "./staff";
 
 type Person = typeof user.$inferSelect;
@@ -201,7 +201,7 @@ async function editUser(ctx: StaffContext, actor: StaffIdentity, target: Person,
 
 async function users(
   ctx: StaffContext,
-  actor: StaffIdentity,
+  actor: AdminIdentity,
   roles: Roles,
   id?: string,
   field?: string,
@@ -227,7 +227,10 @@ async function users(
         ? eq(user.email, value)
         : field === "slug"
           ? eq(user.slug, value)
-          : eq(user.id, value === "me" ? actor.id : value);
+          : eq(
+              user.id,
+              value === "me" ? (actor.role === "Admin Integration" ? "" : actor.id) : value,
+            );
     let person = await db.select().from(user).where(match).get();
     if (!person && field === "slug") {
       // Owners set up before the invitations migration have a derived slug.
@@ -240,6 +243,7 @@ async function users(
       });
     let invalidate = false;
     if (request.method === "PUT" && !field) {
+      if (actor.role === "Admin Integration") return forbidden("edit", "users");
       const updated = await editUser(ctx, actor, person, roles);
       if (updated instanceof Response) return updated;
       person = updated.person;
@@ -280,7 +284,7 @@ async function users(
   return respond(200, { users: rows.map(record), meta: meta(summary.total) });
 }
 
-export async function directory(ctx: StaffContext, actor: StaffIdentity, path: string) {
+export async function directory(ctx: StaffContext, actor: AdminIdentity, path: string) {
   const roles = await listRoles(ctx.env.DB);
   if (path === "/ghost/api/admin/roles" && ctx.request.method === "GET") {
     const permissions = new URL(ctx.request.url).searchParams.get("permissions");
@@ -290,7 +294,13 @@ export async function directory(ctx: StaffContext, actor: StaffIdentity, path: s
       });
     return respond(200, {
       roles:
-        permissions === "assign" ? roles.filter((role) => canAssign(actor.role, role.name)) : roles,
+        permissions === "assign"
+          ? roles.filter((role) =>
+              actor.role === "Admin Integration"
+                ? role.name !== "Owner"
+                : canAssign(actor.role, role.name),
+            )
+          : roles,
     });
   }
   const invites = path.match(/^\/ghost\/api\/admin\/invites(?:\/([^/]+))?$/);

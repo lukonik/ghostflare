@@ -1,3 +1,4 @@
+import { integrationPermission, type AdminActor } from "./api-keys";
 import type { D1Database } from "@cloudflare/workers-types";
 import { sql, type SQL } from "drizzle-orm";
 import { SQLiteAsyncDialect } from "drizzle-orm/sqlite-core";
@@ -78,7 +79,7 @@ export interface Comment {
   >;
 }
 
-type Actor = { memberId?: string; staffId?: string; includeParent?: boolean };
+type Actor = { memberId?: string; staffId?: AdminActor; includeParent?: boolean };
 export type CommentList = Actor & {
   page: number;
   limit: number;
@@ -97,7 +98,7 @@ type NewComment = {
   parentId?: string;
   inReplyToId?: string;
   html: string;
-  staffId?: string;
+  staffId?: AdminActor;
   createdAt?: string;
 };
 type Moderation = { status?: CommentStatus; pinned?: boolean };
@@ -107,12 +108,14 @@ const enabled = sql`(select comments_enabled from publication where id = 1)`;
 
 // Every check returns the first failure or NULL. Repeat the expression in
 // the write itself, in the same D1 batch as the diagnostic and response.
-function permission(staffId?: string, allowOff = false) {
+function permission(staffId?: AdminActor, allowOff = false) {
   return sql`
     ${
       staffId === undefined
         ? sql``
-        : sql`when not exists (select 1 from staff_user
+        : typeof staffId !== "string"
+          ? sql`when not ${integrationPermission(staffId)} then 'forbidden'`
+          : sql`when not exists (select 1 from staff_user
       where id = ${staffId} and status = 'active'
         and role in ('Owner', 'Administrator', 'Super Editor')) then 'forbidden'`
     }
@@ -391,7 +394,7 @@ export function createCommentRepository(binding: D1Database) {
       };
     },
 
-    get(id: string, memberId?: string, staffId?: string, includeParent = false) {
+    get(id: string, memberId?: string, staffId?: AdminActor, includeParent = false) {
       const check = sql`case ${permission(staffId)} when not exists (
         select 1 from comments c join posts p on p.id = c.post_id
         where c.id = ${id}
@@ -435,7 +438,7 @@ export function createCommentRepository(binding: D1Database) {
       return changeOwn(memberId, id, sql`status = 'deleted', pinned_at = null`);
     },
 
-    moderate(staffId: string, id: string, patch: Moderation) {
+    moderate(staffId: AdminActor, id: string, patch: Moderation) {
       const check = sql`case ${permission(staffId, true)}
         when not exists (select 1 from comments where id = ${id}) then 'notFound'
         ${

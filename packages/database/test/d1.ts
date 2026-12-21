@@ -80,6 +80,7 @@ export async function migrateThroughAnalytics(db: TestDatabase) {
 export async function migrateAfterAuthors(db: TestDatabase) {
   await migrateThroughAnalytics(db);
   await migrate(db, "0022_newsletter_performance.sql");
+  await migrate(db, "0023_api_keys.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

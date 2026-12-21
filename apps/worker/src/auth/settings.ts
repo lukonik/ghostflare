@@ -6,7 +6,7 @@ import {
 import { z } from "zod";
 import { analyticsConfig } from "../analytics/provider";
 import { failure, forbidden, readBody, respond } from "./http";
-import type { StaffIdentity } from "./roles";
+import type { AdminIdentity } from "./roles";
 import type { StaffContext } from "./staff";
 
 const input = z.object({
@@ -107,7 +107,7 @@ function browse(site: PublicationSettings, env: StaffContext["env"], group?: str
   });
 }
 
-export async function settings(ctx: StaffContext, actor: StaffIdentity) {
+export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   const { request, env } = ctx;
   if (request.method === "GET") {
     const group = new URL(request.url).searchParams.get("group");

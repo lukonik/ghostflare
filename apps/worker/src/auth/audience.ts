@@ -14,7 +14,7 @@ import { unsubscribeUrl } from "../members";
 import { deliveryEnabled } from "../posts/delivery";
 import { failure, forbidden, readBody, respond, staffPage } from "./http";
 import { newsletterFilter } from "./newsletter-filter";
-import type { StaffIdentity } from "./roles";
+import type { AdminIdentity } from "./roles";
 import type { StaffContext, StaffEnv } from "./staff";
 
 // The Admin projection uses the active associations, even when the legacy
@@ -61,7 +61,7 @@ const newsletter = z.strictObject({
 });
 const newNewsletter = z.object({ newsletters: z.tuple([newsletter]) });
 
-async function directory(ctx: StaffContext, staff: StaffIdentity) {
+async function directory(ctx: StaffContext, staff: AdminIdentity) {
   const { request, env } = ctx;
   const params = new URL(request.url).searchParams;
   if (request.method === "GET") {
@@ -89,7 +89,11 @@ async function directory(ctx: StaffContext, staff: StaffIdentity) {
     });
   }
   if (request.method !== "POST") return;
-  if (staff.role !== "Owner" && staff.role !== "Administrator")
+  if (
+    staff.role !== "Owner" &&
+    staff.role !== "Administrator" &&
+    staff.role !== "Admin Integration"
+  )
     return forbidden("add", "newsletters");
   const input = await readBody(request);
   if (input instanceof Response) return input;
@@ -147,7 +151,7 @@ const edit = z.object({
   ]),
 });
 
-async function writeMember(ctx: StaffContext, staff: StaffIdentity, id?: string) {
+async function writeMember(ctx: StaffContext, staff: AdminIdentity, id?: string) {
   const { request, env } = ctx;
   const input = await readBody(request);
   if (input instanceof Response) return input;
@@ -218,7 +222,7 @@ const disableCommenting = z.object({
   hide_comments: z.boolean().optional(),
 });
 
-async function commenting(ctx: StaffContext, staff: StaffIdentity, id: string, disable: boolean) {
+async function commenting(ctx: StaffContext, staff: AdminIdentity, id: string, disable: boolean) {
   const input = await readBody(ctx.request);
   if (input instanceof Response) return input;
   let restriction = null;
@@ -251,8 +255,10 @@ async function commenting(ctx: StaffContext, staff: StaffIdentity, id: string, d
   return response;
 }
 
-export async function audience(ctx: StaffContext, staff: StaffIdentity, path: string) {
-  const canRead = ["Owner", "Administrator", "Super Editor"].includes(staff.role);
+export async function audience(ctx: StaffContext, staff: AdminIdentity, path: string) {
+  const canRead = ["Owner", "Administrator", "Super Editor", "Admin Integration"].includes(
+    staff.role,
+  );
   if (path === "/ghost/api/admin/newsletters") {
     if (staff.role === "Contributor")
       return forbidden(ctx.request.method === "GET" ? "browse" : "add", "newsletters");

@@ -11,17 +11,9 @@ import {
 import { adminWriters, authorAssignments, postAuthorFilter } from "./authors";
 import ObjectId from "bson-objectid";
 import { z } from "zod";
-import { currentStaff, type StaffEnv, type StaffIdentity } from "../auth";
+import type { StaffEnv, AdminIdentity } from "../auth";
 import { postTiers } from "../auth/tiers";
-import {
-  authorizationError,
-  denied,
-  failure,
-  forbidden,
-  originError,
-  readBody,
-  respond,
-} from "../auth/http";
+import { failure, forbidden, readBody, respond } from "../auth/http";
 import { pageFromHtml, renderLexical } from "./lexical";
 import { afterPublication, postNewsletters, publicationEmail } from "./newsletter";
 import { isUploadedImage } from "../media/path";
@@ -154,7 +146,7 @@ function publicationDate(input: PostInput, existing: Post | null, type: Post["ty
 // Ghost checks the saved authors relation before Post.permissible. An
 // attacker cannot become the author by submitting their own ID on an edit.
 function postPermission(
-  staff: StaffIdentity,
+  staff: AdminIdentity,
   resource: "pages" | "posts",
   post: Post | null,
   input?: PostInput,
@@ -212,15 +204,11 @@ function slugify(value: string) {
   return ["ghost", "amp", "rss"].includes(slug) ? slug + "-post" : slug;
 }
 
-export async function adminPosts(request: Request, env: StaffEnv) {
+export async function adminPosts(request: Request, env: StaffEnv, staff: AdminIdentity) {
   const { pathname, searchParams, origin } = new URL(request.url);
   const match =
     /^\/ghost\/api\/admin\/(posts|pages)(?:\/(?:slug\/([^/]+)|([a-z0-9_-]+)))?\/?$/.exec(pathname);
   if (!match && !/^\/ghost\/api\/admin\/tags(?:\/|$)/.test(pathname)) return;
-  const refused = authorizationError(request) ?? originError(request, env.ADMIN_ORIGIN ?? origin);
-  if (refused) return refused;
-  const staff = await currentStaff(request, env);
-  if (!staff) return denied();
   if (!match) return adminTags(request, env, staff);
   const resource = match[1] === "pages" ? "pages" : "posts";
   const type = resource === "pages" ? "page" : "post";
@@ -398,21 +386,27 @@ export async function adminPosts(request: Request, env: StaffEnv) {
     featureImageAlt: input.feature_image_alt === "" ? null : input.feature_image_alt,
   };
   try {
+    // Integrations have no staff account. Ghost uses the publication owner
+    // for the default byline, without inheriting any owner permissions.
+    const writerId =
+      staff.role === "Admin Integration"
+        ? await createAuthorRepository(env.DB).ownerId()
+        : staff.id;
     const saved = existing
       ? await repo.edit(id, existing.updatedAt, {
           ...fields,
           newsletter,
-          publisherId: staff.id,
+          publisherId: writerId,
         })
       : await repo.create(
           {
             ...fields,
-            authorId: authorIds?.[0] ?? staff.id,
+            authorId: authorIds?.[0] ?? writerId,
             // Ghost's generateId supplies the public tie-break for posts
             // published in the same second. Preview UUIDs stay independent.
             id: ObjectId().toHexString(),
           },
-          input.status === "published" ? staff.id : undefined,
+          input.status === "published" ? writerId : undefined,
         );
     if (!saved) return collision();
     if (

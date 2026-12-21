@@ -7,7 +7,7 @@ import {
 } from "@ghostflare/database/comments";
 import { getMemberByUuid } from "@ghostflare/database/members";
 import { failure, forbidden, originError, readBody, respond, staffPage } from "../auth/http";
-import type { StaffIdentity } from "../auth/roles";
+import type { AdminIdentity } from "../auth/roles";
 import type { StaffContext } from "../auth/staff";
 import { readMemberSession, type Members } from "../members/session";
 import { commentHtml } from "./content";
@@ -115,9 +115,9 @@ function invalidate(response: Response, row: Comment) {
 
 // Staff sessions reach only the Admin route. The public controller derives
 // membership from the signed reader session, never a supplied member_id.
-export async function adminComments(ctx: StaffContext, actor: StaffIdentity) {
+export async function adminComments(ctx: StaffContext, actor: AdminIdentity) {
   const { request } = ctx;
-  if (!["Owner", "Administrator", "Super Editor"].includes(actor.role)) {
+  if (!["Owner", "Administrator", "Super Editor", "Admin Integration"].includes(actor.role)) {
     if (request.method === "GET")
       return failure(403, "NoPermissionError", "You do not have permission to browse comments");
     return forbidden(request.method === "POST" ? "add" : "edit", "comments");
@@ -154,7 +154,7 @@ export async function memberComments(ctx: Members) {
 async function comments(
   { request, env, origin }: Members | StaffContext,
   memberId?: string,
-  staffId?: string,
+  staffId?: AdminIdentity["id"],
 ): Promise<Response> {
   const url = new URL(request.url);
   const admin = staffId !== undefined;

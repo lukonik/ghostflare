@@ -1,3 +1,4 @@
+import type { AdminActor } from "@ghostflare/database";
 import type { listRoles } from "@ghostflare/database/staff";
 import type { Login } from "./staff";
 
@@ -11,6 +12,13 @@ const staffRoles = [
 ] as const;
 export type StaffRole = (typeof staffRoles)[number];
 export type StaffIdentity = Pick<Login["user"], "id" | "name" | "email"> & { role: StaffRole };
+
+export type AdminIdentity =
+  | StaffIdentity
+  | {
+      role: "Admin Integration";
+      id: Exclude<AdminActor, string>;
+    };
 
 export function isStaffRole(role: string): role is StaffRole {
   return staffRoles.some((name) => name === role);

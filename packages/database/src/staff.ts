@@ -1,3 +1,4 @@
+import type { AdminActor } from "./api-keys";
 import type { D1Database } from "@cloudflare/workers-types";
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -192,15 +193,21 @@ export const invite = sqliteTable("staff_invite", {
 // has lost the role used to authorize the request.
 export async function reserveStaffInvite(
   db: D1Database,
-  sender: { id: string; role: string },
+  sender: { id: AdminActor; role: string },
   pending: Pick<typeof invite.$inferSelect, "id" | "email" | "role" | "digest" | "expires">,
 ) {
+  const permitted =
+    typeof sender.id === "string"
+      ? "EXISTS (SELECT 1 FROM staff_user WHERE id = ?7 AND role = ?8 AND status = 'active')"
+      : `?3 IN ('Author','Contributor','Editor','Super Editor') AND EXISTS
+       (SELECT 1 FROM api_keys WHERE id = ?7 AND integration_id = ?8 AND type = 'admin'
+       AND role_id = (SELECT id FROM staff_role WHERE name = 'Admin Integration'))`;
   const result = await db
     .prepare(`INSERT INTO staff_invite
     (id, email, role, digest, expires, status, created_at, updated_at)
     SELECT ?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?6
     WHERE NOT EXISTS (SELECT 1 FROM staff_user WHERE email = ?2)
-      AND EXISTS (SELECT 1 FROM staff_user WHERE id = ?7 AND role = ?8 AND status = 'active')
+      AND ${permitted}
     ON CONFLICT(email) DO UPDATE SET id = excluded.id, role = excluded.role,
       digest = excluded.digest, expires = excluded.expires, status = 'pending',
       created_at = excluded.created_at, updated_at = excluded.updated_at`)
@@ -211,8 +218,8 @@ export async function reserveStaffInvite(
       pending.digest,
       pending.expires,
       Date.now(),
-      sender.id,
-      sender.role,
+      typeof sender.id === "string" ? sender.id : sender.id.keyId,
+      typeof sender.id === "string" ? sender.role : sender.id.integrationId,
     )
     .run();
   return result.meta.changes === 1;

@@ -7,7 +7,7 @@ import {
 import { publicationSettings } from "@ghostflare/database/staff";
 import { newsletterStats } from "./newsletters";
 import { forbidden, readBody, respond } from "../auth/http";
-import type { StaffIdentity } from "../auth/roles";
+import type { AdminIdentity } from "../auth/roles";
 import type { StaffContext } from "../auth/staff";
 import { segment } from "../posts/tags";
 import { missingRecord } from "../posts/admin";
@@ -205,7 +205,7 @@ async function topPosts(ctx: StaffContext, config: Provider, query: URLSearchPar
   return ranked.slice(0, limit);
 }
 
-export async function adminAnalytics(ctx: StaffContext, staff: StaffIdentity, action: string) {
+export async function adminAnalytics(ctx: StaffContext, staff: AdminIdentity, action: string) {
   if (action.startsWith("GET /ghost/api/admin/stats/newsletter-"))
     return newsletterStats(ctx, action);
   const config = analyticsConfig(ctx.env);

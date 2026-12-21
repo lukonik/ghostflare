@@ -1,3 +1,4 @@
+import { integrationPermission, type AdminActor } from "./api-keys";
 import type { D1Database } from "@cloudflare/workers-types";
 import { and, eq, getTableColumns, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
@@ -120,12 +121,13 @@ function fields(input: TierInput, current?: Tier) {
   };
 }
 
-function canEditTiers(actorId: string) {
+function canEditTiers(actorId: AdminActor) {
+  if (typeof actorId !== "string") return integrationPermission(actorId);
   return sql`exists (select 1 from staff_user where id = ${actorId}
     and status = 'active' and role in ('Owner', 'Administrator'))`;
 }
 
-export async function addTier(binding: D1Database, input: TierInput, actorId: string) {
+export async function addTier(binding: D1Database, input: TierInput, actorId: AdminActor) {
   if (input.type === "free") throw new TierInputError("Cannot create free Tier");
   const row = fields(input);
   if (input.slug != null && typeof input.slug !== "string")
@@ -157,7 +159,12 @@ export async function addTier(binding: D1Database, input: TierInput, actorId: st
   return saved ?? null;
 }
 
-export async function editTier(binding: D1Database, id: string, input: TierInput, actorId: string) {
+export async function editTier(
+  binding: D1Database,
+  id: string,
+  input: TierInput,
+  actorId: AdminActor,
+) {
   const current = await getTier(binding, id);
   if (!current) return null;
   const updated_at = new Date(
@@ -172,7 +179,8 @@ export async function editTier(binding: D1Database, id: string, input: TierInput
   return saved ?? null;
 }
 
-export function canEditMembers(actorId: string) {
+export function canEditMembers(actorId: AdminActor) {
+  if (typeof actorId !== "string") return integrationPermission(actorId);
   return sql`exists (select 1 from staff_user where id = ${actorId}
     and status = 'active' and role in ('Owner', 'Administrator', 'Super Editor'))`;
 }

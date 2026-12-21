@@ -91,6 +91,11 @@ export function createAuthorRepository(binding: D1Database) {
   }
 
   return {
+    async ownerId() {
+      const owner = await db.select({ id: user.id }).from(user).where(eq(user.role, "Owner")).get();
+      if (!owner) throw new AuthorInputError("No user found");
+      return owner.id;
+    },
     findById(id: string) {
       return find(eq(user.id, id));
     },

@@ -1,5 +1,6 @@
 import {
   contentKey,
+  lookupContentKeyType,
   createAuthorRepository,
   createPostRepository,
   createTagRepository,
@@ -17,7 +18,7 @@ import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
 import { entryFields, readContentPosts } from "./content";
 import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } from "../source";
-import { currentStaff, type StaffEnv } from "../auth";
+import type { AdminIdentity, StaffEnv } from "../auth";
 import { analyticsConfig } from "../analytics/provider";
 import { analyticsUuid } from "../analytics/identity";
 import { browseTiers, postTiers } from "../auth/tiers";
@@ -205,15 +206,23 @@ async function keyedResponse(request: Request, env: StaffEnv, url: URL) {
     denied.headers.set("X-Ghostflare-Cache", "BYPASS");
     return denied;
   }
-  const key = url.searchParams.get("key");
+  const keys = url.searchParams.getAll("key");
+  if (keys.length > 1)
+    return failure(400, "BadRequestError", "Invalid Request", { code: "INVALID_REQUEST" });
+  const [key] = keys;
   if (!key)
     return failure(403, "NoPermissionError", "Authorization failed", {
       context:
         "Unable to determine the authenticated member or integration. Check the supplied Content API Key and ensure cookies are being passed through if member auth is failing.",
     });
-  if (key !== (await contentKey(env.DB)))
+  const keyType = await lookupContentKeyType(env.DB, key);
+  if (!keyType)
     return failure(401, "UnauthorizedError", "Unknown Content API Key", {
       code: "UNKNOWN_CONTENT_API_KEY",
+    });
+  if (keyType !== "content")
+    return failure(401, "UnauthorizedError", "Invalid API Key type", {
+      code: "INVALID_API_KEY_TYPE",
     });
   return cachedPublic(request, env, () => contentResponse(url, env));
 }
@@ -347,9 +356,8 @@ export async function publicPage(request: Request, env: ThemeEnv) {
 
 // The staff session is scoped to /ghost. Render the design preview here as
 // an anonymous homepage without forwarding staff cookies or filling caches.
-export async function previewSource(request: Request, env: ThemeEnv) {
+export async function previewSource(request: Request, env: ThemeEnv, staff: AdminIdentity) {
   if (request.method !== "POST") return new Response(null, { status: 405 });
-  const staff = await currentStaff(request, env);
   if (staff?.role !== "Owner" && staff?.role !== "Administrator") return denied();
   const custom = await previewSettings(request);
   if (custom instanceof Response) return custom;

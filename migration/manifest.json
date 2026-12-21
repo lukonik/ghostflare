@@ -1114,6 +1114,14 @@
             "target": "apps/worker/src/admin/analytics/newsletter-post.tsx shows submissions, opens, unique clickers, rates and grouped destinations on the post report and overview.",
             "gaps": ["G10", "G15"],
             "issues": [38]
+          },
+          {
+            "path": "clients/admin/src/settings/general/users/staff-token.tsx",
+            "operation": "Assemble an Admin credential from the personal key response",
+            "classification": "port",
+            "target": "packages/parity/test/admin-tokens.test.ts joins apiKey.id and its secret as the client expects. The settings screen and confirmation interaction remain open in G02.",
+            "gaps": ["G02"],
+            "issues": [40]
           }
         ],
         "status": "in-progress",
@@ -1140,7 +1148,8 @@
           "#35 · migration/sessions/phase-7.md · packages/parity/test/newsletter-delivery.test.ts follows confirmation, a held submission, partial failure and retry on Ghost and the Worker. See clients/admin/src/posts/analytics/post-analytics.acceptance.test.tsx.",
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows clients/admin/src/comments/comments.acceptance.test.tsx. Compare settings, the moderation queue, hiding, restoration and suspended member access.",
           "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts compares seven desktop pairs and tests access to the two reports. The 30-day publication and post reports show 3 visitors each, with 7 and 4 views respectively.",
-          "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts compares the post and two publication tabs at 1280 × 800. Both targets show 4 sent, 2 opened, 2 clicked and 50% for each rate. The Worker drops private report data on a failed session refresh."
+          "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts compares the post and two publication tabs at 1280 × 800. Both targets show 4 sent, 2 opened, 2 clicked and 50% for each rate. The Worker drops private report data on a failed session refresh.",
+          "#40 · packages/parity/test/admin-tokens.test.ts uses apiKey.id and apiKey.secret from a self-only read and confirms the same signing format after rotation on both targets."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1165,7 +1174,8 @@
           "#35 · Four desktop pairs showed the selected list, partial refusal and final submission. Independent visual review confirmed the action and subject fit. Ghost opens Post analytics after publication. G15 records layout and navigation differences.",
           "#36 · Independent review identified missing individual suspension controls. The revised browser check disables and restores participation from the queue. G15 records differences in navigation and controls.",
           "#37 · Independent and visual reviews led to a latest-post card, a visible zero baseline, grouped unknown locations and refreshed rankings on retry. G10 and G15 retain the simplified layout, provider errors and omitted controls.",
-          "#38 · Independent review added a session-loss test. Visual review aligned the publication scale, send caption and comparison rings. G15 retains missing subscriber growth, sharing and other controls."
+          "#38 · Independent review added a session-loss test. Visual review aligned the publication scale, send caption and comparison rings. G15 retains missing subscriber growth, sharing and other controls.",
+          "#40 · API comparison only. No credential UI was ported or visually verified. See G02 and migration/sessions/phase-7.md, batch 23."
         ]
       }
     },
@@ -1951,7 +1961,7 @@
             "path": "ghost/core/server/auth/authenticate.ts",
             "operation": "Resolve API identities",
             "classification": "port",
-            "target": "Compatibility middleware for keys, tokens and sessions. Compare staff and integration permissions on the same write."
+            "target": "apps/worker/src/auth/index.ts resolves credentials before dispatch. A supplied Admin token takes precedence over the staff session. Member sign-in remains separate."
           },
           {
             "path": "ghost/core/server/models/post.js",
@@ -3245,6 +3255,86 @@
             "target": "apps/worker/src/posts/cache.ts keys static results by URL and publication revision. Time-dependent filters bypass it.",
             "gaps": ["G06", "G12"],
             "issues": [39]
+          },
+          {
+            "path": "ghost/core/server/auth/api-key/admin.ts",
+            "operation": "Authenticate an Admin JWT and resolve its owner",
+            "classification": "port",
+            "target": "apps/worker/src/auth/admin-token.ts uses jose for HS256 verification and maps key ID, audience, age, signature and time errors to the Ghost protocol. packages/database/src/api-keys.ts reads current staff status and role per request.",
+            "gaps": ["G02"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/auth/api-key/content.ts",
+            "operation": "Resolve one Content key before public cache access",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts rejects repeated or wrong-type keys. D1 recognizes the site key and each live custom Content key.",
+            "gaps": ["G02", "G06"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/web/api/middleware/api-version-compatibility/mw-version-rewrites.ts",
+            "operation": "Preserve the signed Admin audience across a legacy URL rewrite",
+            "classification": "port",
+            "target": "apps/worker/src/worker.ts normalizes v2, v3, v4 and canary Admin paths and sets deprecation and latest-version headers. The token check retains the original prefix.",
+            "gaps": ["G02", "G12"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/middleware.js",
+            "operation": "Separate staff token restrictions and custom integration methods",
+            "classification": "port",
+            "target": "apps/worker/src/auth/admin-token.ts applies the three staff exclusions and an explicit method list for supported integration resources. No session fallback on denial.",
+            "gaps": ["G02"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/users.js",
+            "operation": "Read or regenerate only the requesting staff member’s personal key",
+            "classification": "port",
+            "target": "apps/worker/src/auth/credentials.ts returns an apiKey with separate ID and secret. GET users/slug/token remains a profile read.",
+            "gaps": ["G02"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/integrations.js",
+            "operation": "Issue, read, edit and revoke custom integration credentials",
+            "classification": "port",
+            "target": "apps/worker/src/auth/credentials.ts checks Owner or Administrator access. The Admin secret includes its key ID. Content keys cannot authorize Admin requests.",
+            "gaps": ["G02"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/models/api-key.js",
+            "operation": "Store per-publication keys and replace individual secrets",
+            "classification": "replace",
+            "target": "packages/database/migrations/0023_api_keys.sql and packages/database/src/api-keys.ts enforce one staff key per user, atomic integration issuance, scoped refresh and cascading deletion.",
+            "gaps": ["G01", "G02"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/services/integrations/integrations-service.js",
+            "operation": "Refresh a custom integration key",
+            "classification": "replace",
+            "target": "D1 checks the parent and key together. G02 records the difference from a key-only lookup. The other key remains valid.",
+            "gaps": ["G02"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/models/invite.js",
+            "operation": "Enforce integration-specific invitation privileges",
+            "classification": "port",
+            "target": "apps/worker/src/auth/invites.ts and packages/database/src/staff.ts restrict invitations independently from the role list and recheck the integration before issuing a link.",
+            "gaps": ["G02"],
+            "issues": [40]
+          },
+          {
+            "path": "ghost/core/server/web/api/middleware/update-user-last-seen.js",
+            "operation": "Throttle activity updates for a staff token",
+            "classification": "port",
+            "target": "packages/database/src/api-keys.ts updates active staff at most once per hour after successful verification.",
+            "gaps": ["G02"],
+            "issues": [40]
           }
         ],
         "status": "in-progress",
@@ -3276,7 +3366,8 @@
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-api.test.ts and comment-access.test.ts compare ghost/test/e2e-api/members-comments/comments.test.js, post-access.test.js and ghost/test/e2e-api/admin/comments.test.js on the pinned release and Worker. See packages/database/test/comments.test.ts for rollback, size and role checks.",
           "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts replays eight browser visits in UTC and compares date filters, post metadata, empty rankings, roles, missing credentials, outage and recovery. See apps/worker/test/analytics.test.ts and packages/database/test/analytics.test.ts for provider and D1 checks.",
           "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts replays twelve events and real redirects on both targets. Four submissions give three deliveries, two opens, one permanent failure and two distinct clickers. The split reports return 0.5 and the legacy SQLite report returns 0 for both rates. See also packages/database/test/newsletter-performance.test.ts and apps/worker/test/newsletter-events.test.ts.",
-          "#39 · migration/sessions/phase-7.md · packages/parity/test/content-client.test.ts uses @tryghost/content-api 1.12.16 on Ghost 6.85.0 and the Worker. Four matching posts, two date ties, no draft or page, restricted previews, projected reads, ordered pages, typed errors and saved UUID previews after withdrawal. See packages/database/test/content-query.test.ts and reading-time.test.ts."
+          "#39 · migration/sessions/phase-7.md · packages/parity/test/content-client.test.ts uses @tryghost/content-api 1.12.16 on Ghost 6.85.0 and the Worker. Four matching posts, two date ties, no draft or page, restricted previews, projected reads, ordered pages, typed errors and saved UUID previews after withdrawal. See packages/database/test/content-query.test.ts and reading-time.test.ts.",
+          "#40 · migration/sessions/phase-7.md · packages/parity/test/admin-tokens.test.ts compares @tryghost/admin-api 1.14.17 on Ghost 6.85.0 and workerd. Separate keys create drafts, staff privileges change on one JWT, rotation and deletion invalidate old signatures, and denied writes leave settings and invitations unchanged. See ghost/test/e2e-api/admin/api-tokens.test.js and key-authentication.test.js, packages/database/test/api-keys.test.ts and apps/worker/test/admin-token.test.ts."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3306,7 +3397,8 @@
           "#36 · Independent review checked suspension and report permissions, redacted parent and reply projections, staff excerpts and vote ordering. G02 and G06 retain API, hosted scale, preview key and notification differences. No exception was approved.",
           "#37 · Review added the single-post endpoint and a missing-post check. G10 retains historical UUID mapping, hosted ingestion, provider SQL, session assignment, timezones and attribution.",
           "#38 · Review separated duplicate placements and kept delivery and redirects working on failed tracking writes. G08 and G10 retain provider polling, diagnostic history, pre-confirmation clicks, personalized links and hosted scale. No new exception was approved.",
-          "#39 · Independent review led to relative-date cache bypass, nullable metadata comparisons, narrower body reads, identifier-specific projections and a redirect check. G01, G06 and G12 cover bounds, shareable previews, remaining joins, other audiences and downstream cache headers."
+          "#39 · Independent review led to relative-date cache bypass, nullable metadata comparisons, narrower body reads, identifier-specific projections and a redirect check. G01, G06 and G12 cover bounds, shareable previews, remaining joins, other audiences and downstream cache headers.",
+          "#40 · Independent review found a slug collision and repeated Content key ambiguity. The paired checks cover both fixes and four older Admin prefixes. Unit tests cover hourly staff activity and key isolation. G02 retains the stricter parent check, role assignment difference, built-in scopes, management screens and audit gaps."
         ]
       }
     },
@@ -4595,10 +4687,12 @@
         "issues": [14, 18, 39, 40, 41],
         "status": "in-progress",
         "evidence": [
-          "#39 · packages/parity/test/content-client.test.ts compares field selection, include and format combinations, CORS, version, capped limits and 422 errors on both targets. See batch 22 in migration/sessions/phase-7.md."
+          "#39 · packages/parity/test/content-client.test.ts compares field selection, include and format combinations, CORS, version, capped limits and 422 errors on both targets. See batch 22 in migration/sessions/phase-7.md.",
+          "#40 · packages/parity/test/admin-tokens.test.ts compares one settings write across custom integration, Author, Administrator and Editor. Only the Administrator succeeds. An Owner cookie cannot override a writer token or malformed header."
         ],
         "review": [
-          "#39 · Checked the distinction between a projected slug lookup with missing relations and an ID lookup with empty relation arrays. Browser preflights use real HTTP listeners on both targets."
+          "#39 · Checked the distinction between a projected slug lookup with missing relations and an ID lookup with empty relation arrays. Browser preflights use real HTTP listeners on both targets.",
+          "#40 · Independent review checked role lookup, route precedence, token scopes and typed errors. Changed mode detects a simulated success after demotion. See migration/sessions/phase-7.md, batch 23."
         ],
         "operations": [
           {
@@ -4616,6 +4710,14 @@
             "target": "apps/worker/src/posts/content.ts retains the lookup identifier on single reads, normalizes fields and includes, and strips source formats.",
             "gaps": ["G12"],
             "issues": [39]
+          },
+          {
+            "path": "packages/api-framework/src/http.ts",
+            "operation": "Carry the authenticated user or integration into Admin requests",
+            "classification": "adapt",
+            "target": "apps/worker/src/auth/roles.ts distinguishes a staff identity from an integration and its key. apps/worker/src/worker.ts passes that actor to the shared HTTP handlers.",
+            "gaps": ["G02", "G12"],
+            "issues": [40]
           }
         ]
       }

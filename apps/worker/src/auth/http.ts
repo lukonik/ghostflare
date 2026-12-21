@@ -95,22 +95,6 @@ export function originError(request: Request, expected: string) {
   );
 }
 
-// Admin key middleware runs before the staff cookie resolver. Tokens have
-// their own permission model. Never downgrade them to cookie authentication.
-export function authorizationError(request: Request) {
-  const authorization = request.headers.get("authorization");
-  if (!authorization) return;
-  if (!/^Ghost [^ ]/i.test(authorization)) {
-    return failure(
-      401,
-      "UnauthorizedError",
-      'Authorization header format is "Authorization: Ghost [token]"',
-      { code: "INVALID_AUTH_HEADER" },
-    );
-  }
-  return failure(400, "BadRequestError", "Invalid token", { code: "INVALID_JWT" });
-}
-
 const anonymousLimit = 100 * 1024;
 
 export function staffPage(request: Request | URL) {

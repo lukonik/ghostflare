@@ -21,6 +21,21 @@ export {
 } from "./tiers";
 export { setMemberTiers } from "./members";
 export { analyticsPosts, type AnalyticsPost } from "./analytics";
+export {
+  addIntegration,
+  deleteIntegration,
+  editIntegration,
+  getIntegration,
+  integrationPermission,
+  listIntegrations,
+  lookupApiKey,
+  refreshIntegrationKey,
+  staffToken,
+  lookupContentKeyType,
+  recordStaffActivity,
+  type AdminActor,
+  type IntegrationInput,
+} from "./api-keys";
 
 import {
   authorFilter,

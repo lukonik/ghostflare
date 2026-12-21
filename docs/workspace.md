@@ -114,6 +114,35 @@ The Worker expects an HTTPS reporting origin in `TINYBIRD_ENDPOINT`, a public pa
 
 With the bindings present, the publication's `web_analytics` setting defaults to true. To stop collection, an Owner or Administrator can PUT `{"settings":[{"key":"web_analytics","value":false}]}` to `/ghost/api/admin/settings/`. This invalidates cached pages. It does not erase prior reports or invalidate already issued reporting credentials. Page hits can include the member UUID and status, page address, campaign parameters, browser information and country inferred from the browser timezone. Preview pages omit the tracker. See [G10](../migration/gaps.md#g10) for differences and the limits of local verification.
 
+## Use Admin API credentials
+
+Apply [0023](../packages/database/migrations/0023_api_keys.sql) after 0022 before running this build. The public site keeps its original Content API key. Test on a disposable local publication with the [paired client scenarios](../packages/parity/README.md#compare-admin-api-credentials). They use a local mailbox and generate fresh credentials for each run.
+
+The Worker issues credentials through the Admin API. Use a verified staff session on the configured origin for setup. The paths below are relative to `/ghost/api/admin/`.
+
+| Task | Request and result |
+| --- | --- |
+| Get your own staff credential | `GET users/me/token/` creates it on first use. Join `apiKey.id` and `apiKey.secret` with a single colon. Even an Owner cannot retrieve another person's key. |
+| Create a custom integration | As Owner or Administrator, send `POST integrations/` with `{"integrations":[{"name":"Editorial calendar"}]}`. In `integrations[0].api_keys`, the Admin entry's `secret` already includes the ID and separator. The Content entry is for public reads. |
+| Retrieve the integration keys | With the same privileges, use `GET integrations/{id}/?include=api_keys`. A read without the include returns metadata only. |
+| Replace a secret | Use `PUT users/me/token/` for staff or `POST integrations/{id}/api_key/{keyId}/refresh/` with the integration ID in `{"integrations":[{"id":"…"}]}`. Update the client's credential immediately. Old signatures fail on the next request. |
+| Remove an integration | `DELETE integrations/{id}/` invalidates both keys. Existing posts remain. |
+
+Give a server-side client the publication origin and the combined Admin key. For example, with `@tryghost/admin-api` installed in the client project and the environment set privately, run
+
+```js
+import GhostAdminAPI from "@tryghost/admin-api";
+
+const api = new GhostAdminAPI({
+  url: process.env.PUBLICATION_ORIGIN,
+  key: process.env.GHOST_ADMIN_KEY,
+  version: "v6.0",
+});
+const drafts = await api.posts.browse({ filter: "status:draft", limit: 5 });
+```
+
+Keep Admin keys and signed headers out of browser bundles, URLs, logs and source control. Signing out of the browser leaves the staff key valid. A role change affects its next request. Integrations can create posts but cannot act as `users/me`, edit publication settings or invite administrators. The Owner supplies the default byline for an integration draft. See [G02](../migration/gaps.md#g02) for scope and remaining differences, including the missing settings screens for managing credentials.
+
 ## Query published posts
 
 Use the publication origin and its public Content API key from the homepage's `data-key` attribute. The [comparison](../packages/parity/README.md#compare-published-post-queries) runs this client against disposable publications. No new binding or migration is needed.

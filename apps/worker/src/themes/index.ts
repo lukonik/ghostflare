@@ -1,7 +1,7 @@
 import type { R2Bucket, R2Object } from "@cloudflare/workers-types";
 import { installedSource, type SourceFiles } from "../source";
-import { currentStaff, type StaffEnv } from "../auth";
-import { authorizationError, denied, failure, originError, respond } from "../auth/http";
+import type { AdminIdentity, StaffEnv } from "../auth";
+import { denied, failure, respond } from "../auth/http";
 import { validate } from "./bundle";
 import { compileTheme, type Templates, type ThemeContext } from "./liquid";
 import { sourceDefinitions } from "./settings";
@@ -101,7 +101,7 @@ async function upload(request: Request, bucket: R2Bucket) {
   return installed(uploaded(object, await (await bucket.get(activeKey))?.text()));
 }
 
-export async function handleThemes(request: Request, env: ThemeEnv) {
+export async function handleThemes(request: Request, env: ThemeEnv, staff: AdminIdentity) {
   const url = new URL(request.url);
   const match =
     /^\/ghost\/api\/admin\/themes(?:\/(active|upload|([a-z0-9][a-z0-9_-]{0,63})\/activate))?\/?$/.exec(
@@ -109,18 +109,20 @@ export async function handleThemes(request: Request, env: ThemeEnv) {
     );
   const settings = /^\/ghost\/api\/admin\/custom_theme_settings\/?$/.test(url.pathname);
   if (!match && !settings) return;
-  const refused =
-    authorizationError(request) ?? originError(request, env.ADMIN_ORIGIN ?? url.origin);
-  if (refused) return refused;
-  const staff = await currentStaff(request, env);
-  if (!staff) return denied();
 
   const bucket = env.THEMES;
-  if (!match) return customThemeSettings(request, bucket, staff.role);
+  if (!match)
+    return staff.role === "Admin Integration"
+      ? denied()
+      : customThemeSettings(request, bucket, staff.role);
   const [, action, name] = match;
   // All editorial roles may browse. Reading the active theme is a distinct
   // permission, and only administrators may replace or activate a theme.
-  if (staff.role !== "Owner" && staff.role !== "Administrator") {
+  if (
+    staff.role !== "Owner" &&
+    staff.role !== "Administrator" &&
+    staff.role !== "Admin Integration"
+  ) {
     const permission = name ? "activate" : action === "upload" ? "add" : "read_active";
     if (name || action === "upload" || (action === "active" && staff.role === "Contributor"))
       return failure(

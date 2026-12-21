@@ -1,7 +1,7 @@
 import type { ImagesBinding, R2Bucket } from "@cloudflare/workers-types";
 import { imageSize } from "image-size";
-import { currentStaff, type StaffEnv } from "../auth";
-import { authorizationError, denied, failure, originError, respond } from "../auth/http";
+import type { AdminIdentity, StaffEnv } from "../auth";
+import { denied, failure, respond } from "../auth/http";
 
 import { cacheControl, deliverImage } from "./delivery";
 import { download } from "./downloads";
@@ -125,16 +125,14 @@ async function uploadImage(form: FormData, env: MediaEnv, origin: string) {
   return failure(409, "ConflictError", "Choose another image name.");
 }
 
-export async function handleMedia(request: Request, env: MediaEnv) {
+export async function handleMedia(request: Request, env: MediaEnv, actor?: AdminIdentity) {
   const { pathname, origin } = new URL(request.url);
   const route = /^\/ghost\/api\/admin\/(images|files|media|media\/thumbnail)\/upload\/?$/.exec(
     pathname,
   )?.[1];
   if (route && request.method === (route === "media/thumbnail" ? "PUT" : "POST")) {
     const site = env.ADMIN_ORIGIN ?? origin;
-    const refused = authorizationError(request) ?? originError(request, site);
-    if (refused) return refused;
-    if (!(await currentStaff(request, env))) return denied();
+    if (!actor) return denied();
     try {
       const form = await multipart(request, route === "images");
       if (form instanceof Response) return form;

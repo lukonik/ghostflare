@@ -1,7 +1,8 @@
 import start from "@tanstack/react-start/server-entry";
 import type { ScheduledController } from "@cloudflare/workers-types";
 import { publishDue } from "@ghostflare/database";
-import { handleStaff, type StaffEnv } from "./auth";
+import { staffContext } from "./auth/staff";
+import { adminAccess, handleStaff, type StaffEnv } from "./auth";
 import { trackerScript } from "./analytics/script";
 import { newsletterRedirect } from "./analytics/newsletters";
 import { handleMedia, type MediaEnv } from "./media";
@@ -10,6 +11,21 @@ import { handleMembers, handleUnsubscribe } from "./members";
 import { adminPosts } from "./posts/admin";
 import { deliverEmails, recoverEmails } from "./posts/delivery";
 import { contentPosts, preview, previewSource, publicPage } from "./posts/public";
+
+async function adminResponse(request: Request, env: ThemeEnv & MediaEnv, version?: string) {
+  const ctx = staffContext(request, env);
+  const actor = await adminAccess(ctx, version);
+  if (actor instanceof Response) return actor;
+  if (new URL(request.url).pathname === "/ghost/api/admin/themes/source/preview/")
+    return previewSource(request, env, actor);
+  return (
+    (await adminPosts(request, env, actor)) ??
+    (await handleMedia(request, env, actor)) ??
+    (await handleThemes(request, env, actor)) ??
+    (await handleStaff(ctx, actor)) ??
+    new Response(null, { status: 404 })
+  );
+}
 
 export default {
   queue: deliverEmails,
@@ -24,18 +40,23 @@ export default {
     if (pathname === "/public/ghost-stats.min.js") return trackerScript(request);
     const redirect = /^\/r\/([a-f0-9]{24})\/?$/.exec(pathname);
     if (redirect) return newsletterRedirect(request, env, redirect[1]);
-    if (pathname.startsWith("/ghost/api/admin/") || pathname.startsWith("/ghost/signup/")) {
+    const admin = /^\/ghost\/api\/(?:(v[234]|canary)\/)?admin\//.exec(pathname);
+    if (admin || pathname.startsWith("/ghost/signup/")) {
       if (!env.BETTER_AUTH_SECRET || !env.ADMIN_ORIGIN) {
         return new Response("Admin is not configured", { status: 503 });
       }
-      if (pathname === "/ghost/api/admin/themes/source/preview/")
-        return previewSource(request, env);
-      const response =
-        (await adminPosts(request, env)) ??
-        (await handleMedia(request, env)) ??
-        (await handleThemes(request, env)) ??
-        (await handleStaff(request, env));
-      if (!response) return new Response(null, { status: 404 });
+      const version = admin?.[1];
+      if (!version) return adminResponse(request, env);
+      // Legacy clients sign for the original URL. Verify that audience but
+      // apply exactly the same route permissions as for an unversioned call.
+      const latest = new URL(request.url);
+      latest.pathname = pathname.replace(`/api/${version}/`, "/api/");
+      const response = await adminResponse(new Request(latest, request), env, version);
+      response.headers.set("Deprecation", `version="${version === "canary" ? "v4" : version}"`);
+      response.headers.set(
+        "Link",
+        `<${new URL(latest.pathname + latest.search, env.ADMIN_ORIGIN)}>; rel="latest-version"`,
+      );
       return response;
     }
     if (/^\/content\/(images|files|media)\//.test(pathname))

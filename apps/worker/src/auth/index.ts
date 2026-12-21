@@ -5,7 +5,9 @@ import { adminTiers } from "./tiers";
 import { adminComments } from "../comments";
 import { adminAnalytics } from "../analytics";
 import { adminLinks } from "../analytics/newsletters";
-import { authorizationError, denied, failure, originError, readBody, respond } from "./http";
+import { authenticateAdminToken } from "./admin-token";
+import { manageKeys } from "./credentials";
+import { denied, failure, originError, readBody, respond } from "./http";
 import { clearLimit, clearVerificationEmailLimit, limit } from "./limits";
 import { directory } from "./directory";
 import { audience } from "./audience";
@@ -14,21 +16,13 @@ import { adminEmail } from "../posts/newsletter";
 import { invitation } from "./invites";
 import { setup } from "./owner";
 import { settings } from "./settings";
-import { isStaffRole, type StaffIdentity } from "./roles";
+import { isStaffRole, type AdminIdentity, type StaffIdentity } from "./roles";
 import { session, user } from "@ghostflare/database/staff";
-import {
-  cookieName,
-  readSession,
-  sessionCookie,
-  staffContext,
-  type Login,
-  type StaffContext,
-  type StaffEnv,
-} from "./staff";
+import { cookieName, readSession, sessionCookie, type Login, type StaffContext } from "./staff";
 import { consumeCode, sendCode, verification } from "./verification";
 
 export type { StaffEnv } from "./staff";
-export type { StaffRole, StaffIdentity } from "./roles";
+export type { AdminIdentity, StaffRole, StaffIdentity } from "./roles";
 
 const credentials = z.object({
   username: z.string().min(1),
@@ -146,17 +140,13 @@ function authorized(login: Login | null): login is Login & { user: StaffIdentity
   return login?.session.state === "verified" && isStaffRole(login.user.role);
 }
 
-export async function currentStaff(request: Request, env: StaffEnv): Promise<StaffIdentity | null> {
-  if (authorizationError(request)) return null;
-  const ctx = staffContext(request, env);
-  if (originError(request, ctx.origin)) return null;
-  const current = await readSession(ctx);
-  if (!authorized(current)) return null;
-  const { id, name, email, role } = current.user;
-  return { id, name, email, role };
-}
-
-export async function handleStaff(request: Request, env: StaffEnv): Promise<Response | undefined> {
+// Anonymous routes have their own rate limits and origin checks. All private
+// handlers receive the principal chosen here, before any request body is read.
+export async function adminAccess(
+  ctx: StaffContext,
+  version?: string,
+): Promise<AdminIdentity | Response> {
+  const { request, env } = ctx;
   const path = new URL(request.url).pathname.replace(/\/$/, "");
   if (request.method === "GET" && /^\/ghost\/signup\/[\w-]+$/.test(path)) {
     const response = respond(302, null);
@@ -165,7 +155,6 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
     return response;
   }
   const action = request.method + " " + path;
-  const ctx = staffContext(request, env);
   if (action === "GET /ghost/api/admin/site") return setup(ctx, true);
   if (action === "GET /ghost/api/admin/authentication/setup") return setup(ctx);
   switch (action) {
@@ -185,34 +174,53 @@ export async function handleStaff(request: Request, env: StaffEnv): Promise<Resp
       return signIn(ctx, input);
     }
   }
-  if (
-    action === "DELETE /ghost/api/admin/session" ||
-    path === "/ghost/api/admin/settings" ||
-    /^\/ghost\/api\/admin\/(users|roles|invites|members|newsletters|tiers|email_previews|emails|links|comments|config|stats|tinybird)(?:\/|$)/.test(
-      path,
-    )
-  ) {
-    const refused = authorizationError(request) ?? originError(request, ctx.origin);
-    if (refused) return refused;
-    const current = await readSession(ctx);
-    if (!authorized(current)) return denied();
-    if (action === "DELETE /ghost/api/admin/session") return signOut(ctx, current);
-    if (path === "/ghost/api/admin/settings") return settings(ctx, current.user);
-    if (action === "GET /ghost/api/admin/links") return adminLinks(ctx, current.user);
-    if (/^\/ghost\/api\/admin\/(config|stats|tinybird)(?:\/|$)/.test(path))
-      return adminAnalytics(ctx, current.user, action);
-    if (/^\/ghost\/api\/admin\/comments(?:\/|$)/.test(path))
-      return adminComments(ctx, current.user);
-    // Ghost grants email_preview.read to every staff role. This route has
-    // no delivery action, and it never looks up a recipient by address.
-    const preview = /^\/ghost\/api\/admin\/email_previews\/posts\/([\w-]+)$/.exec(path);
-    if (preview && request.method === "GET") return emailPreview(ctx, preview[1]);
-    const email = /^\/ghost\/api\/admin\/emails\/([\w-]+)(?:\/(status|retry))?$/.exec(path);
-    if (email) return adminEmail(ctx, current.user, email[1], email[2]);
-    const tierPath = /^\/ghost\/api\/admin\/tiers(?:\/([\w-]+))?$/.exec(path);
-    if (tierPath) return adminTiers(ctx, current.user, tierPath[1]);
-    if (/^\/ghost\/api\/admin\/(members|newsletters)(?:\/|$)/.test(path))
-      return audience(ctx, current.user, path);
-    return directory(ctx, current.user, path);
+  const token = await authenticateAdminToken(request, env, version);
+  if (token instanceof Response) return token;
+  const logout = action === "DELETE /ghost/api/admin/session";
+  if (token && !logout) {
+    if (token.kind === "staff") return token.user;
+    return {
+      role: "Admin Integration",
+      id: { keyId: token.keyId, integrationId: token.integrationId },
+    };
   }
+  // Signing out affects only a browser session. A staff key remains valid.
+  const refused = originError(request, ctx.origin);
+  if (refused) return refused;
+  const current = await readSession(ctx);
+  if (!authorized(current)) return logout && token ? respond(204, null) : denied();
+  if (logout) return signOut(ctx, current);
+  const { id, name, email, role } = current.user;
+  return { id, name, email, role };
+}
+
+export async function handleStaff(
+  ctx: StaffContext,
+  actor: AdminIdentity,
+): Promise<Response | undefined> {
+  const { request } = ctx;
+  const path = new URL(request.url).pathname.replace(/\/$/, "");
+  const action = request.method + " " + path;
+  if (path === "/ghost/api/admin/settings") return settings(ctx, actor);
+  if (/^\/ghost\/api\/admin\/(config|stats|tinybird)(?:\/|$)/.test(path))
+    return adminAnalytics(ctx, actor, action);
+  if (/^\/ghost\/api\/admin\/comments(?:\/|$)/.test(path)) return adminComments(ctx, actor);
+  const tierPath = /^\/ghost\/api\/admin\/tiers(?:\/([\w-]+))?$/.exec(path);
+  if (tierPath) return adminTiers(ctx, actor, tierPath[1]);
+  if (/^\/ghost\/api\/admin\/(members|newsletters)(?:\/|$)/.test(path))
+    return audience(ctx, actor, path);
+  if (/^\/ghost\/api\/admin\/(users|roles|invites)(?:\/|$)/.test(path)) {
+    // Ghost registers slug and email lookups before users/:id/token.
+    const response = await directory(ctx, actor, path);
+    if (response) return response;
+  }
+
+  if (actor.role === "Admin Integration") return;
+  if (action === "GET /ghost/api/admin/links") return adminLinks(ctx, actor);
+  // Ghost grants email_preview.read to every staff role.
+  const preview = /^\/ghost\/api\/admin\/email_previews\/posts\/([\w-]+)$/.exec(path);
+  if (preview && request.method === "GET") return emailPreview(ctx, preview[1]);
+  const email = /^\/ghost\/api\/admin\/emails\/([\w-]+)(?:\/(status|retry))?$/.exec(path);
+  if (email) return adminEmail(ctx, actor, email[1], email[2]);
+  return manageKeys(ctx, actor, path);
 }

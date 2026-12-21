@@ -9,7 +9,7 @@ import {
 } from "@ghostflare/database";
 import { failure, forbidden, readBody, respond } from "./http";
 import type { StaffContext, StaffEnv } from "./staff";
-import type { StaffIdentity } from "./roles";
+import type { AdminIdentity } from "./roles";
 
 const tierFields = z
   .object({
@@ -77,7 +77,7 @@ export async function browseTiers(url: URL, env: StaffEnv, admin: boolean) {
   return respond(200, { tiers: rows.map(serialize), meta: { pagination } });
 }
 
-export async function adminTiers(ctx: StaffContext, staff: StaffIdentity, id?: string) {
+export async function adminTiers(ctx: StaffContext, staff: AdminIdentity, id?: string) {
   const { env, request } = ctx;
   const url = new URL(request.url);
   const missing = () => failure(404, "NotFoundError", "Tier not found.");
@@ -89,7 +89,12 @@ export async function adminTiers(ctx: StaffContext, staff: StaffIdentity, id?: s
   }
   if (request.method !== (id ? "PUT" : "POST")) return;
   const refused = () => forbidden(id ? "edit" : "add", "tiers", "products");
-  if (staff.role !== "Owner" && staff.role !== "Administrator") return refused();
+  if (
+    staff.role !== "Owner" &&
+    staff.role !== "Administrator" &&
+    staff.role !== "Admin Integration"
+  )
+    return refused();
   const input = await readBody(request);
   if (input instanceof Response) return input;
   const parsed = tierBody.safeParse(input);

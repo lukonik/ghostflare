@@ -643,6 +643,34 @@ Only the two changed runs should fail. Each removes the UUID from a copy of the 
 
 The cases follow `ghost/test/e2e-api/content/posts.test.js`, `ghost/test/legacy/api/content/posts.test.js` and `ghost/test/e2e-frontend/preview-routes.test.js`. Run `pnpm --filter @ghostflare/database test content-query reading-time` for the [D1 boundaries](../database/README.md#published-post-queries).
 
+## Compare Admin API credentials
+
+Run the [two token scenarios](test/admin-tokens.test.ts) from the repository root. Keep loopback ports 2530 and 2531 free for the reference. Docker, Chrome and the installed workspace dependencies are required. Each scenario creates and removes its own publication. Leave credentials, cookies, raw responses and mailbox contents local.
+
+```powershell
+Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+pnpm parity admin-tokens
+pnpm parity admin-tokens --mode changed
+pnpm parity admin-tokens
+pnpm build
+$env:PARITY_WORKER = "1"
+try {
+    pnpm parity admin-tokens
+    pnpm parity admin-tokens --mode changed
+    pnpm parity admin-tokens
+} finally {
+    Remove-Item Env:PARITY_WORKER
+}
+```
+
+Only changed mode should fail. It substitutes 200 for 403 on a copy of the demoted writer's response. Check for `Demoted staff token member-directory status`. Both restored runs must pass.
+
+- Start with `ghost/test/e2e-api/admin/integrations.test.js` and `invites.test.js`. Issue a custom integration's two keys. Use unmodified `@tryghost/admin-api` 1.14.17 to create a draft and `@tryghost/content-api` 1.12.16 for public reads. Verify the default byline, invitation effects in the local mailbox, denied settings edits and distinct errors for current user and personal key access. Rotate the Admin secret, then delete the integration. Check both keys again and confirm the draft survives.
+- Follow `api-tokens.test.js` and `key-authentication.test.js` in the same directory. Use the staff member's own key with the Admin client. Reuse one signed request credential as the writer moves from Author to Administrator to Editor. Compare the user, settings write, access to integration keys and member directory at each step. Check the three protected operations even with an Owner token. Verify that key rotation and browser logout have different effects.
+- Token requests use an independent HTTP client with no cookie jar. Two explicit mixed-credential controls send a staff token or a malformed header alongside a separate Owner session. Check that neither request borrows the Owner's access. Validate the unversioned Admin audience, scoped v2, v3, v4 and canary routes, expired or incorrectly signed requests, wrong key types and repeated public keys. Only publication-specific IDs, timestamps and credentials vary.
+
+See the [middleware checks](../../apps/worker/test/admin-token.test.ts), [D1 checks](../database/test/api-keys.test.ts) and [open limits](../../migration/gaps.md#g02).
+
 ## What must match
 
 The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d396e3f39618fc704244f0bf5e925f25dd5) as follows.
