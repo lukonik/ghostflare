@@ -1,6 +1,8 @@
 # Release reviews
 
-**[22 December 2026 · No-go for 1744369](1744369.md)** · The latest review repeats the candidate comparisons and extends the installation and draft checks. [#45](https://github.com/lukonik/ghostflare/issues/45) remains open.
+**[22 December 2026 · No-go for fc4832d](fc4832d.md)** · Three listings ignore the requested title order. Both Admin listings return extra fields. The [previous blockers](1744369.md) also remain open under [#45](https://github.com/lukonik/ghostflare/issues/45).
+
+[22 December 2026 · No-go for 1744369](1744369.md) · Two-way installation isolation and separate stale edit and publication checks.
 
 ## 21 December 2026 · Original decision
 

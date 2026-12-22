@@ -51,7 +51,8 @@ equalSets(
 );
 
 const proposals = new Map();
-for (const [id, finding, requires, repro, acceptance] of rows("follow-ups.md", /^\| G/)) {
+const proposalRow = /^\s*\|\s*G/;
+for (const [id, finding, requires, repro, acceptance] of rows("follow-ups.md", proposalRow)) {
   assert.match(id, /^G\d\d[a-z]$/);
   assert.ok(!proposals.has(id) && finding && requires && repro && acceptance, id);
   proposals.set(id, requires.split(" "));
@@ -71,6 +72,17 @@ function visit(id, stack = []) {
   seen.add(id);
 }
 for (const id of proposals.keys()) visit(id);
+
+if (process.argv.includes("--release")) {
+  const coverage = rows("../release/coverage.md", proposalRow);
+  const ids = new Set();
+  for (const [id, evidence] of coverage) {
+    assert.ok(proposals.has(id) && !ids.has(id) && evidence, `Invalid release coverage for ${id}`);
+    ids.add(id);
+  }
+  equalSets(ids, proposals.keys());
+  console.log("Release coverage matches", ids.size, "audit proposals");
+}
 
 // These early records inherit a broad group scope. Narrow them for this audit only.
 // Empty lists have no direct evidence. Do not turn inferred links into issue assignments.
