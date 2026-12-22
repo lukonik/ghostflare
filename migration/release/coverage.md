@@ -1,6 +1,6 @@
 # Release coverage by follow-up
 
-**All 95 proposals remain open at [4b3891a](https://github.com/lukonik/ghostflare/commit/4b3891a301479328a3ad162fa727fb0509965696).** See the [decision and reruns](README.md). This review compares each [Phase 8 acceptance test](../audit/follow-ups.md) with the [scenario evidence](../audit/evidence.md), [group decisions](../audit/groups.md), [observed differences](../gaps.md) and current tree. The application and test suites are unchanged since the audited build at `7663d15`. A test for a prerequisite gives partial evidence. It cannot clear the rest of a proposal.
+**All 95 proposals remain open at [1744369](1744369.md).** The [previous review](README.md) covered the same application and shared suite. This recheck compares each [Phase 8 acceptance test](../audit/follow-ups.md) with the [scenario evidence](../audit/evidence.md), [group decisions](../audit/groups.md), [observed differences](../gaps.md) and current tree. Additional checks for G01a and G13b narrow the outstanding work below.
 
 The audit classified six regressions, 31 differences, six leads from source, two environment limits and 50 missing capabilities, checks or decisions. The decision table records fresh paired failures, including the additional Admin comparison for G01a. The entries below distinguish those observations from work that still lacks a comparison. The original proposals retain their dependencies and full test instructions.
 
@@ -8,7 +8,7 @@ The audit classified six regressions, 31 differences, six leads from source, two
 
 | ID | Evidence and remaining obligation |
 | --- | --- |
-| G01a | Both Admin APIs reopen the 1,995,090-byte fixture. The Worker rejects the larger edit and keeps the earlier version. Require the same successful large edit as Ghost. Verify rollback independently after each size, beyond the stale publish at the end of this sequence. |
+| G01a | After each size attempt both APIs reject separate stale text and publication requests with 409 and retain the last saved revision. Only Ghost accepts 2,030,090 bytes. Require a successful Worker edit, a failed follow-up against that larger saved revision and evidence of rollback during partial writes. |
 | G01b | Stale edits, contention and rollback have local tests. Reconcile null revisions, metadata conflicts, failed email inserts, telemetry and concurrent hosted writes. |
 | G01c | Client filters cover selected queries. Exercise escaped strings through the builder and compare joins, ordering, error shapes and D1 limits. |
 | G02a | Invites and role changes cover part of staff management. Reset, suspension, transfer, deletion and their effects on member sessions need comparisons. |
@@ -92,7 +92,7 @@ The audit classified six regressions, 31 differences, six leads from source, two
 | G12h | Check missing and legacy paths across APIs, Admin, media and themes for typed errors, redirects and headers. |
 | G12i | Compare role-filtered Admin search, member feedback, result links and sentiment totals. |
 | G13a | The Worker starts empty. Optional setup values, validation, welcome mail, repeated setup and onboarding still need reconciliation. |
-| G13b | Local installation checks the second site against the first and restarts the first. Reverse the direction, extend resources, restart both and check upgrades and hosted isolation. |
+| G13b | Both local stores restart and retain separate titles, drafts and PNGs in both directions. Only the first publishes an article. Extend to themes, members, queues, telemetry, missing bindings, older schemas, MySQL startup and isolated hosted deployments. |
 | G13c | Settle the upgrade adapter, job status and outage recovery with a simulated host. |
 | G13d | Verify seat, upload, newsletter and integration limits at and beyond quota, including absence of side effects. |
 | G14a | Revision collisions leave advisory presence, lease expiry, takeover and the store decision open. |

@@ -10,12 +10,10 @@ import { disposableGhost } from "../target";
 const admin = "/ghost/api/admin/";
 const posts = admin + "posts/";
 const content = "/ghost/api/content/posts/slug/";
-const privateBody = "Keep the overnight berth off the timetable.";
 const privateDraft = {
   title: "Unannounced crossing",
   slug: "unannounced-crossing",
-  status: "draft",
-  html: `<p>${privateBody}</p>`,
+  body: "Keep the overnight berth off the timetable.",
 };
 const otherOwner = {
   blogTitle: "Breakwater dispatch",
@@ -25,16 +23,27 @@ const otherOwner = {
 const otherDraft = {
   title: "Breakwater inspection",
   slug: "breakwater-inspection",
-  status: "draft",
-  html: "<p>Inspect the south breakwater at dawn.</p>",
+  body: "Inspect the south breakwater at dawn.",
 };
 const image = {
   name: "Installation ferry.png",
   mimeType: "image/png",
   buffer: readFileSync(new URL("../ferry.png", import.meta.url)),
 };
+const otherImage = {
+  name: "Installation breakwater.png",
+  mimeType: "image/png",
+  // A 1×1 blue PNG small enough to retain its original bytes after processing.
+  buffer: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQKN0KAAIDAUviM2sYAAAAAElFTkSuQmCC",
+    "base64",
+  ),
+};
 
 type Installation = { origin: string; restart: () => void | Promise<void> };
+type Publication = "First" | "Second";
+type Draft = typeof privateDraft;
+type SavedDraft = { post: AdminPost; draft: Draft };
 
 async function withInstallation(port: number, run: (target: Installation) => Promise<void>) {
   const target =
@@ -107,15 +116,20 @@ async function checkOwner(staff: Page, name: string, email: string, title: strin
   expect(settings.find(({ key }) => key === "title")?.value).toBe(title);
 }
 
-async function saveDraft(staff: Page, draft: typeof privateDraft) {
+function draftInput({ title, slug, body }: Draft) {
+  return { title, slug, status: "draft", html: `<p>${body}</p>` };
+}
+
+async function saveDraft(staff: Page, draft: Draft) {
+  const input = draftInput(draft);
   const saved = await checkedAdminJson<{ posts: AdminPost[] }>("Save draft", 201, () =>
     staff.request.post(posts + "?source=html&formats=html", {
-      data: { posts: [draft] },
+      data: { posts: [input] },
       maxRedirects: 0,
     }),
   );
   expect(saved.posts).toHaveLength(1);
-  expect(saved.posts[0]).toMatchObject(draft);
+  expect(saved.posts[0]).toMatchObject(input);
   expect(saved.posts[0].id).toMatch(/^[A-Za-z0-9_-]+$/);
   return saved.posts[0].id;
 }
@@ -124,49 +138,57 @@ function readAdminPost(staff: Page, id: string) {
   return staff.request.get(`${posts}${id}/?formats=html`, { maxRedirects: 0 });
 }
 
-async function checkDraftIsolation(owner: Page, other: Page, privateId: string, otherId: string) {
+async function readSavedDraft(
+  staff: Page,
+  publication: Publication,
+  id: string,
+  draft: Draft,
+): Promise<SavedDraft> {
   const saved = await checkedAdminJson<{ posts: AdminPost[] }>(
-    "First owner reads the saved draft",
+    `${publication} owner reads their own draft`,
     200,
-    () => readAdminPost(owner, privateId),
+    () => readAdminPost(staff, id),
   );
   expect(saved.posts).toHaveLength(1);
-  expect(saved.posts[0]).toMatchObject({ id: privateId, ...privateDraft });
-  const own = await checkedAdminJson<{ posts: AdminPost[] }>(
-    "Second owner reads their own draft",
-    200,
-    () => readAdminPost(other, otherId),
-  );
-  expect(own.posts).toHaveLength(1);
-  expect(own.posts[0]).toMatchObject({ id: otherId, ...otherDraft });
-  const absent = await checkedAdminJson<{ errors: { type: string }[] }>(
-    "Second owner reads first draft ID",
-    404,
-    () => readAdminPost(other, privateId),
-  );
-  expect(absent.errors[0].type).toBe("NotFoundError");
-  checkNoDraft(JSON.stringify(absent));
-
-  const listing = await checkedAdminJson<{ posts: AdminPost[] }>(
-    "Second owner browses drafts",
-    200,
-    () =>
-      other.request.get(posts + "?filter=status:draft&formats=html&limit=all", { maxRedirects: 0 }),
-  );
-  expect(
-    listing.posts.some(({ id }) => id === otherId),
-    "Second listing includes its own draft",
-  ).toBe(true);
-  const observed =
-    import.meta.env.MODE === "changed" ? [...listing.posts, saved.posts[0]] : listing.posts;
-  const raw = JSON.stringify(observed);
-  expect(raw.includes(privateId), "Second listing exposes the first draft").toBe(false);
-  expect(raw.includes(privateDraft.slug)).toBe(false);
-  checkNoDraft(raw);
+  expect(saved.posts[0]).toMatchObject({ id, ...draftInput(draft) });
+  return { post: saved.posts[0], draft };
 }
 
-function checkNoDraft(raw: string) {
-  for (const value of [privateDraft.title, privateBody]) {
+async function checkDraftIsolation(
+  staff: Page,
+  publication: Publication,
+  ownId: string,
+  { post, draft }: SavedDraft,
+) {
+  const foreign = publication === "First" ? "second" : "first";
+  const absent = await checkedAdminJson<{ errors: { type: string }[] }>(
+    `${publication} owner reads ${foreign} draft ID`,
+    404,
+    () => readAdminPost(staff, post.id),
+  );
+  expect(absent.errors[0].type).toBe("NotFoundError");
+  checkNoDraft(JSON.stringify(absent), draft);
+
+  const listing = await checkedAdminJson<{ posts: AdminPost[] }>(
+    `${publication} owner browses drafts`,
+    200,
+    () =>
+      staff.request.get(posts + "?filter=status:draft&formats=html&limit=all", { maxRedirects: 0 }),
+  );
+  expect(
+    listing.posts.some(({ id }) => id === ownId),
+    `${publication} listing includes its own draft`,
+  ).toBe(true);
+  const changedMode = publication === "First" ? "changed-reverse" : "changed";
+  const observed = import.meta.env.MODE === changedMode ? [...listing.posts, post] : listing.posts;
+  const raw = JSON.stringify(observed);
+  expect(raw.includes(post.id), `${publication} listing exposes the ${foreign} draft`).toBe(false);
+  expect(raw.includes(draft.slug)).toBe(false);
+  checkNoDraft(raw, draft);
+}
+
+function checkNoDraft(raw: string, draft: Draft) {
+  for (const value of [draft.title, draft.body]) {
     expect(raw.includes(value), "Response exposes the private draft").toBe(false);
   }
 }
@@ -177,12 +199,17 @@ function publicRead(origin: string, path: string, key?: string) {
   return fetch(url, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
 }
 
-async function checkPublic(origin: string, title: string, publishedId?: string) {
+async function checkPublic(
+  origin: string,
+  title: string,
+  otherTitle: string,
+  publishedId?: string,
+) {
   const home = await publicRead(origin, "/");
   expect(home.status, "Publication homepage").toBe(200);
   const html = await home.text();
   expect(html.includes(title), "Homepage contains its publication title").toBe(true);
-  checkNoDraft(html);
+  expect(html.includes(otherTitle), "Homepage exposes the other publication title").toBe(false);
   const key = html.match(/data-key="([a-f0-9]+)"/)?.[1];
   assert(key, "Expected the publication's public Content API key");
   const published = await publicRead(origin, content + fixture.slug + "/", key);
@@ -196,21 +223,23 @@ async function checkPublic(origin: string, title: string, publishedId?: string) 
       html: fixture.html,
     });
   }
-  for (const response of [
-    await publicRead(origin, content + privateDraft.slug + "/", key),
-    await publicRead(origin, `/${privateDraft.slug}/`),
-  ]) {
-    expect(response.status, "Public read of the unpublished draft").toBe(404);
-    checkNoDraft(await response.text());
+  for (const draft of [privateDraft, otherDraft]) {
+    checkNoDraft(html, draft);
+    for (const response of [
+      await publicRead(origin, content + draft.slug + "/", key),
+      await publicRead(origin, `/${draft.slug}/`),
+    ]) {
+      expect(response.status, "Public read of the unpublished draft").toBe(404);
+      checkNoDraft(await response.text(), draft);
+    }
   }
 }
 
-async function uploadMedia(owner: Page, origin: string) {
+async function uploadMedia(owner: Page, origin: string, file: typeof image) {
   const { images } = await checkedAdminJson<{ images: { url: string }[] }>(
-    "Upload to first publication",
+    `Upload ${file.name}`,
     201,
-    () =>
-      owner.request.post(admin + "images/upload/", { multipart: { file: image }, maxRedirects: 0 }),
+    () => owner.request.post(admin + "images/upload/", { multipart: { file }, maxRedirects: 0 }),
   );
   expect(images).toHaveLength(1);
   const uploaded = new URL(images[0].url);
@@ -219,14 +248,14 @@ async function uploadMedia(owner: Page, origin: string) {
   return uploaded.pathname;
 }
 
-async function checkMedia(first: string, second: string, path: string) {
-  const original = await publicRead(first, path);
-  expect(original.status, "First publication serves its uploaded image").toBe(200);
+async function checkMedia(origin: string, otherOrigin: string, path: string, file: typeof image) {
+  const original = await publicRead(origin, path);
+  expect(original.status, `Publication serves ${file.name}`).toBe(200);
   expect(original.headers.get("content-type")).toMatch(/^image\/png\b/);
-  expect(Buffer.from(await original.arrayBuffer()).equals(image.buffer)).toBe(true);
-  const absent = await publicRead(second, path);
-  expect(absent.status, "Second publication does not serve the first upload").toBe(404);
-  expect(Buffer.from(await absent.arrayBuffer()).equals(image.buffer)).toBe(false);
+  expect(Buffer.from(await original.arrayBuffer()).equals(file.buffer), file.name).toBe(true);
+  const absent = await publicRead(otherOrigin, path);
+  expect(absent.status, `Other publication does not serve ${file.name}`).toBe(404);
+  expect(Buffer.from(await absent.arrayBuffer()).equals(file.buffer), file.name).toBe(false);
 }
 
 test("Install independently, publish through Admin, and isolate drafts, settings and uploads", async () => {
@@ -235,8 +264,9 @@ test("Install independently, publish through Admin, and isolate drafts, settings
     "Installation parity provisions both targets itself",
   );
   await withInstallation(2590, async (primary) => {
-    await withInstallation(2591, async ({ origin: second }) => {
+    await withInstallation(2591, async (secondary) => {
       const { origin: first } = primary;
+      const { origin: second } = secondary;
       expect(second).not.toBe(first);
       const browser = await chromium.launch({ channel: "chrome" });
       try {
@@ -248,8 +278,11 @@ test("Install independently, publish through Admin, and isolate drafts, settings
         await setupOther(other);
         const otherId = await saveDraft(other, otherDraft);
         await publish(owner, publishedId);
-        const uploaded = await uploadMedia(owner, first);
+        const uploaded = await uploadMedia(owner, first, image);
+        const otherUploaded = await uploadMedia(other, second, otherImage);
+        expect(otherUploaded, "Uploads use distinct paths").not.toBe(uploaded);
         await primary.restart();
+        await secondary.restart();
         await checkSetup(first, true);
         await checkSetup(second, true);
         await readArticle(reader, first);
@@ -259,10 +292,14 @@ test("Install independently, publish through Admin, and isolate drafts, settings
         ).toBe(404);
         await checkOwner(owner, fixture.name, fixture.email, fixture.site);
         await checkOwner(other, otherOwner.name, otherOwner.email, otherOwner.blogTitle);
-        await checkDraftIsolation(owner, other, privateId, otherId);
-        await checkPublic(first, fixture.site, publishedId);
-        await checkPublic(second, otherOwner.blogTitle);
-        await checkMedia(first, second, uploaded);
+        const saved = await readSavedDraft(owner, "First", privateId, privateDraft);
+        const otherSaved = await readSavedDraft(other, "Second", otherId, otherDraft);
+        await checkDraftIsolation(other, "Second", otherId, saved);
+        await checkDraftIsolation(owner, "First", privateId, otherSaved);
+        await checkPublic(first, fixture.site, otherOwner.blogTitle, publishedId);
+        await checkPublic(second, otherOwner.blogTitle, fixture.site);
+        await checkMedia(first, second, uploaded, image);
+        await checkMedia(second, first, otherUploaded, otherImage);
       } finally {
         await browser.close();
       }

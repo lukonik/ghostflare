@@ -1,4 +1,8 @@
-# Release review · 21 December 2026
+# Release reviews
+
+**[22 December 2026 · No-go for 1744369](1744369.md)** · The latest review repeats the candidate comparisons and extends the installation and draft checks. [#45](https://github.com/lukonik/ghostflare/issues/45) remains open.
+
+## 21 December 2026 · Original decision
 
 **No-go for self-hosted release.** [Ghostflare `4b3891a301479328a3ad162fa727fb0509965696`](https://github.com/lukonik/ghostflare/commit/4b3891a301479328a3ad162fa727fb0509965696) acknowledges a privacy setting it does not retain, rejects valid drafts and serves incorrect archives from uploaded themes. Existing clients also encounter missing endpoints and different browser and pagination contracts. Keep [#45](https://github.com/lukonik/ghostflare/issues/45) open.
 
@@ -79,7 +83,7 @@ The independent reviewer matched 18 fresh Playwright pairs by viewer, state and 
 
 Use full Git history, Node 26.15.0, pnpm 11.25.0, Chrome, Linux containers and Docker Compose 5.8.1. Follow the [workspace](../../docs/workspace.md), [reference setup](../../docs/reference.md) and [fixture guide](../../packages/parity/README.md). Use disposable loopback resources and no development credentials. Start with `PARITY_TARGET` and `PARITY_WORKER` unset. Leave ports 2594 and 2596 free in addition to the suite ports.
 
-Use a clean checkout of `4b3891a301479328a3ad162fa727fb0509965696`. From the commit containing this report copy only [large-post.mjs](large-post.mjs) into `migration/release/` in that checkout. It is a new comparison script. The application, dependencies and original suites must stay at the candidate revision. Run from the repository root in PowerShell.
+Use a clean checkout of `4b3891a301479328a3ad162fa727fb0509965696`. Copy only the [original large-post.mjs](https://github.com/lukonik/ghostflare/blob/a6024138c50de726a58e4e6e5c36be0935a7e2e1/migration/release/large-post.mjs) into `migration/release/` in that checkout. The application, dependencies and original suites must stay at the candidate revision. Run from the repository root in PowerShell.
 
 ```powershell
 pnpm install --frozen-lockfile

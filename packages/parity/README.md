@@ -46,11 +46,16 @@ pnpm parity test/installation.test.ts
 Remove-Item Env:PARITY_WORKER
 ```
 
-The [runner](installation-target.ts) uses the generated Wrangler configuration, the local D1 migration command and two Wrangler dev servers. Each gets a fresh port, secret and persistence directory under ignored `test-results/`. Restarting the first repeats migration and reopens its state. Shutdown removes both temporary directories. Keep any leftover state private after an interrupted run.
+The [runner](installation-target.ts) uses the generated Wrangler configuration, the local D1 migration command and two Wrangler dev servers. Each gets a fresh port, secret and persistence directory under ignored `test-results/`. Restarting each server repeats migration and reopens its state. Shutdown removes both temporary directories. Keep any leftover state private after an interrupted run.
 
-Expect both publications to start with setup incomplete. The first owner publishes through Admin and uploads an image. Each owner saves a private draft. After restart both owners can read their own drafts and settings. The second owner gets 404 for the first draft ID and only their own test draft appears in the second listing. Check the first article on Source and through the Content API. Only the first origin serves the article and the uploaded bytes. Known image URLs on that origin are public.
+Both publications start with setup incomplete. The first owner publishes through Admin. Each owner saves a private draft and uploads a different PNG. After both sites restart, each owner can read their own draft and settings. The other draft ID returns 404 and the listing omits that draft. Check each site's title, both unpublished slugs and both image paths on each origin. Each PNG is public on its own site, with the original bytes, and returns 404 on the other. The published article appears only on the first site and its Content API.
 
-For each target, repeat the test with `--mode changed`. The comparison adds the first draft to a copy of the second listing. Expect exit 1 with `Second listing exposes the first draft`. Rerun without the flag and expect a pass.
+For each target, run the test again with each flag below. Each control adds a draft to an in-memory copy of the other listing and should exit 1. Rerun without a flag and expect a pass.
+
+| Flag                     | Expected failure                         |
+| ------------------------ | ---------------------------------------- |
+| `--mode changed`         | `Second listing exposes the first draft` |
+| `--mode changed-reverse` | `First listing exposes the second draft` |
 
 ## Compare owner sessions
 

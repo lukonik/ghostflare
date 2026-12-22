@@ -12,7 +12,7 @@ const { request } = createRequire(new URL("../../packages/parity/package.json", 
   "playwright",
 );
 
-async function compareDraft(site) {
+async function compareDraft(site, changed = false) {
   let staff;
   try {
     site.start?.();
@@ -39,10 +39,13 @@ async function compareDraft(site) {
     const results = [];
     let revision = draft.updated_at;
     let saved = initial;
-    async function verifySaved() {
+    async function verifySaved(alterCopy = false) {
       const read = await staff.get(path);
       assert.equal(read.status(), 200, "Reopen draft");
       const [row] = (await read.json()).posts;
+      if (alterCopy) row.lexical = initial.lexical;
+      assert.equal(row.id, draft.id);
+      assert.equal(row.title, title);
       assert.equal(row.status, "draft");
       assert.equal(row.updated_at, revision, "Reopened revision");
       assert.ok(row.lexical === saved.lexical, "Reopened Lexical differs");
@@ -68,14 +71,21 @@ async function compareDraft(site) {
         assert.equal((await edit.json()).errors[0].type, "ValidationError");
       }
       await verifySaved();
-      results.push({ bytes, edit: edit.status(), reopened: saved === next ? "new" : "previous" });
+      // Check text and status separately against the original, superseded revision.
+      for (const patch of [{ lexical: initial.lexical }, { status: "published" }]) {
+        const stale = await staff.put(path, {
+          data: { posts: [{ updated_at: draft.updated_at, ...patch }] },
+        });
+        assert.equal(stale.status(), 409, patch.status ? "Stale publication" : "Stale edit");
+        assert.equal((await stale.json()).errors[0].code, "UPDATE_COLLISION");
+        await verifySaved(changed && paragraphs === 1140 && !patch.status);
+      }
+      results.push({
+        bytes,
+        edit: edit.status(),
+        reopened: saved === next ? "new" : "previous",
+      });
     }
-    const stale = await staff.put(path, {
-      data: { posts: [{ updated_at: draft.updated_at, status: "published" }] },
-    });
-    assert.equal(stale.status(), 409, "Stale publication");
-    assert.equal((await stale.json()).errors[0].code, "UPDATE_COLLISION");
-    await verifySaved();
     return results;
   } finally {
     try {
@@ -86,7 +96,7 @@ async function compareDraft(site) {
   }
 }
 
-const ghost = await compareDraft(disposableGhost(2596));
+const ghost = await compareDraft(disposableGhost(2596), process.argv.includes("--changed"));
 assert.ok(
   ghost.every((row) => row.edit === 200),
   "Ghost must accept both edits",
