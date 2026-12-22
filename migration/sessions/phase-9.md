@@ -1,10 +1,32 @@
 # Phase 9 · Release readiness
 
+2026-12-22 · **blocked** · [#45 open](https://github.com/lukonik/ghostflare/issues/45#issuecomment-7955132601) · [review commit on main](https://github.com/lukonik/ghostflare/commit/f7c28a95f53919e9d725fdfb6b27320b540f117e)
+
+**No-go for [d9cfa0e](https://github.com/lukonik/ghostflare/commit/d9cfa0e16e5bcd9a74c9987e3ee543ce835d4179).** The [candidate report](../release/d9cfa0e.md) includes [reproduction steps](../release/d9cfa0e.md#reproduce), failures and retries. Only tests and evidence changed. No new exception, deployment, tag or release.
+
+## Results for d9cfa0e
+
+- **Pagination.** With 101 tagged posts and 101 tagged pages, both targets returned 100 rows then one at limit 100 for Admin posts, Admin pages and Content pages. At 101 Ghost capped the limit and served both pages. The Worker returned six 400s. The smaller G12c check reproduced eight mismatches in 18 requests. Review prompted distinct titles for posts and pages. The altered boundary check caught a duplicate title on page two.
+- **Other blockers.** Privacy still disappeared on reread. The Worker rejected an extended heading and the 2,030,090-byte edit, repeated page one on uploaded archives, differed on cross-origin methods and headers and lacked five keyed reads. Both targets rejected stale edits and publications with 409. All four probes caught altered controls and reproduced the original results after restoration.
+- **Installation and access.** A standalone export built offline without the upstream checkout. With Docker unreachable from its shell, two local Workers kept their own drafts, settings and uploads after restart. Both targets passed the rehearsal on retry, caught both altered listings and passed after restoration. Both caught altered protected HTML and withdrawn titles, then passed the restored checks. Second-reader comparisons passed locally. Distributed invalidation and hosted isolation remain unverified.
+- **Browser checks.** Ghost recorded 65 passes, ten failures and six Worker-only skips. The Worker recorded 77 passes and three failures, excluding Ghost storage. Seven Ghost failures passed on retry with the same assertions. Polling reopened URLs and verifying keyboard selection resolved the navigation, focus and caption checks. Across attempts, 73 of 74 shared cases passed on both targets. Ghost storage and all six Worker-only cases passed.
+- **G04d.** After repeated editing failures, specialist review led to checking the picker, edit mode and caret before entering content. All five final runs on each target failed only at the 390px file-card height. Ghost measured 117.46875px and the Worker 115.421875px against 102px. Keep the baseline failure and the 2.046875px difference open. Both altered thumbnail controls failed as intended.
+- **Workspace.** Pinned Ghost 6.85.0, smoke, frozen install, build, typecheck, lint, formatting, inventory, manifest, 17 verification tests and the release index passed. Vite warned about large chunks. The default unit run stopped after database failures under load. All 137 database and 37 Worker tests passed with one test worker.
+- **Review.** Independent auditors matched 88 criteria across #1–44, 39 work commits and 122 file references. The [95 proposals](../release/coverage.md) remain open. X01 covers only LiquidJS input. Visual review of 26 pairs found differences in Admin controls, discussion placement, Portal feedback and analytics. Independent pixel checks confirmed the ferry image in all eight public and member post captures.
+
+The active client exposed all 14 named roles with the ADR 0014 models and efforts. The separate CLI prompt inspection showed no named definitions. Two auditors, a test writer, a complex migrator, an architect, a reviewer and a visual reviewer used the active client's roles. No fallback was needed. The fetched work commit matched main. The sole prerequisite [#44](https://github.com/lukonik/ghostflare/issues/44) was completed. One new comment on #45 was verified.
+
+## Resume
+
+Return to [`@prompts/phase-9.md`](../../prompts/phase-9.md) for [#45](https://github.com/lukonik/ghostflare/issues/45). Reconcile main and the tracker first. Scope fixes separately and repeat the comparisons on the next candidate. Keep the mobile measurement and both pagination limits in the recheck.
+
+## Previous review · 22 December · fc4832d
+
 2026-12-22 · **blocked** · [#45 open](https://github.com/lukonik/ghostflare/issues/45#issuecomment-7940222786) · [review commit on main](https://github.com/lukonik/ghostflare/commit/7e5b9d0980a458cfd0d839da7ec5ec1219464c07)
 
 **No-go for [fc4832d](https://github.com/lukonik/ghostflare/commit/fc4832d1cfed880b3e6bdab8fc03686be29b3725).** See the [candidate report](../release/fc4832d.md) and [reproduction steps](../release/fc4832d.md#reproduce). The application is unchanged. This review added a listing comparison and a coverage check. No new exception, deployment, tag or release.
 
-## Results for fc4832d
+### Results for fc4832d
 
 - **G12c.** The [paired listings](../release/listings.mjs) reproduced eight mismatches out of 18 requests. Admin posts, Admin pages and Content pages refused limit 101 and ignored title order. Both Admin listings returned extra fields. The nine ordinary pagination controls and Content pages title projection matched. The changed cap failed at the intended check. The normal runs agreed.
 - **Other blockers.** All 24 audit observations repeated. The privacy flag was absent after a successful update, an extended heading failed to save, the uploaded theme repeated page one, five reads were missing and browser methods and headers differed. Only Ghost saved the 2,030,090-byte edit. The Worker returned 422 and retained the smaller draft. Both rejected four stale requests. Corrected runs with an explicit `--changed` flag detected the altered protocol and draft results.
@@ -15,7 +37,7 @@
 
 All 14 definitions matched ADR 0014. Named role selection was unavailable. Two auditors, a test writer, a visual reviewer and a reviewer used fresh contexts with the designated instructions, models and efforts. The CLI was signed out and direct push was denied. The verified GitHub owner connection checked the completed prerequisite #44, published against the expected parent and added one verified comment on #45. The fetched tree matched all seven staged files.
 
-## Resume
+### Resume
 
 Return to [`@prompts/phase-9.md`](../../prompts/phase-9.md) for [#45](https://github.com/lukonik/ghostflare/issues/45). Check main, the tracker and this decision before repeating comparisons. Assign explicit scope and a phase to implementation work. Reassess all blockers on the next candidate.
 
