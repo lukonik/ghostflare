@@ -1,6 +1,8 @@
 # Release reviews
 
-**[22 December 2026 · No-go for fc4832d](fc4832d.md)** · Three listings ignore the requested title order. Both Admin listings return extra fields. The [previous blockers](1744369.md) also remain open under [#45](https://github.com/lukonik/ghostflare/issues/45).
+**[22 December 2026 · No-go for d9cfa0e](d9cfa0e.md)** · With 101 posts and 101 pages, all three listings agree at a limit of 100. At 101, the Worker refuses both pages while Ghost caps the request and serves every row. The mobile file card also failed its height check in all five runs on each site.
+
+[22 December 2026 · No-go for fc4832d](fc4832d.md) · Three listings ignore the requested title order. Both Admin listings return extra fields. The [previous blockers](1744369.md) also remain open under [#45](https://github.com/lukonik/ghostflare/issues/45).
 
 [22 December 2026 · No-go for 1744369](1744369.md) · Two-way installation isolation and separate stale edit and publication checks.
 

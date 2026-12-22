@@ -1,9 +1,35 @@
 import { randomUUID } from "node:crypto";
-import type { Page, Response } from "playwright";
+import type { Locator, Page, Response } from "playwright";
 import { assert, expect } from "vitest";
 import { fixture } from "./fixture";
 
 const adminPosts = "/ghost/api/admin/posts/";
+
+// Wait for the browser selection before Koenig handles the next key.
+export async function expectCaretAtEnd(editable: Locator, label: string) {
+  await expect
+    .poll(
+      () =>
+        editable.evaluate(async (element) => {
+          // Let the editor process selectionchange before checking the final caret.
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const selection = window.getSelection();
+          if (
+            !selection?.isCollapsed ||
+            !selection.anchorNode ||
+            !element.contains(selection.anchorNode)
+          ) {
+            return false;
+          }
+          const tail = document.createRange();
+          tail.selectNodeContents(element);
+          tail.setStart(selection.anchorNode, selection.anchorOffset);
+          return tail.toString() === "";
+        }),
+      { message: `${label} caret is at the end before insertion` },
+    )
+    .toBe(true);
+}
 
 function matchesWrite(response: Response, origin: string, method: string, path: string): boolean {
   const url = new URL(response.url());

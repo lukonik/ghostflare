@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { assert, expect, test } from "vitest";
-import { createDraft, publish } from "../browser";
+import { createDraft, expectCaretAtEnd, publish } from "../browser";
 import { fixture } from "../fixture";
 import { audio, video, editorCard, insertCard } from "../media-fixture";
 import { admin, openPage, worker } from "../member-helpers";
@@ -35,7 +35,25 @@ function mediaNodes(lexical: string) {
 }
 
 async function addCard(page: Page, kind: keyof typeof cardLocations) {
-  return (await insertCard(page, kind, cardLocations[kind])).locator('input[type="file"]');
+  // Koenig opens its picker after insertion. Let that finish before choosing the file.
+  const [chooser, card] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    insertCard(page, kind, cardLocations[kind]),
+  ]);
+  const input = card.locator('input[type="file"]');
+  expect(
+    await input.evaluate((node, picker) => node === picker, chooser.element()),
+    `${kind} picker`,
+  ).toBe(true);
+  return input;
+}
+
+async function editMetadata(card: Locator) {
+  if ((await card.getAttribute("data-kg-card-editing")) !== "true") {
+    if ((await card.getAttribute("data-kg-card-selected")) !== "true") await card.click();
+    await card.click();
+  }
+  await expect.poll(() => card.getAttribute("data-kg-card-editing")).toBe("true");
 }
 
 async function uploadUrl(page: Page, kind: "file" | "audio" | "video" | "thumbnail") {
@@ -60,12 +78,20 @@ async function uploadUrl(page: Page, kind: "file" | "audio" | "video" | "thumbna
 }
 
 async function uploadCards(page: Page) {
-  await page.getByTestId("editor-body").getByText(fixture.body, { exact: true }).click();
-  await page.keyboard.press("ControlOrMeta+End");
+  const body = page.getByTestId("editor-body");
+  await body.getByText(fixture.body, { exact: true }).click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
   for (const location of Object.values(cardLocations)) {
+    await expectCaretAtEnd(body.locator("p").last(), "Media paragraph");
     await page.keyboard.press("Enter");
     await page.keyboard.insertText(location);
   }
+
+  await expect
+    .poll(() => body.locator("p").allTextContents(), {
+      message: "Separate media marker paragraphs before editing",
+    })
+    .toEqual([fixture.body, ...Object.values(cardLocations)]);
 
   const fileInput = await addCard(page, "file");
   const fileCard = editorCard(page, "file");
@@ -81,6 +107,8 @@ async function uploadCards(page: Page) {
   expect((await rejected.json()).errors[0].type).toBe("UnsupportedMediaTypeError");
   await fileCard.getByTestId("media-placeholder-errors").waitFor();
   const [fileUrl] = await Promise.all([uploadUrl(page, "file"), fileInput.setInputFiles(file)]);
+  await fileCard.locator('[data-kg-file-card="fileTitle"]').waitFor();
+  await editMetadata(fileCard);
   await fileCard.locator('[data-kg-file-card="fileTitle"]').fill(fileTitle);
   await fileCard.locator('[data-kg-file-card="fileDescription"]').fill(fileCaption);
 
@@ -88,8 +116,15 @@ async function uploadCards(page: Page) {
   const [audioUrl] = await Promise.all([uploadUrl(page, "audio"), audioInput.setInputFiles(audio)]);
   const title = editorCard(page, "audio").getByTestId("audio-title");
   await expect.poll(() => title.inputValue()).toBe("Harbor signal");
+  await editMetadata(editorCard(page, "audio"));
   await title.fill(audioTitle);
 
+  const videoMarker = body.getByText(cardLocations.video, { exact: true });
+  await expect
+    .poll(() => videoMarker.count(), {
+      message: "Video marker paragraph after editing the audio title",
+    })
+    .toBe(1);
   const videoInput = await addCard(page, "video");
   const [videoUrl, thumbnailUrl] = await Promise.all([
     uploadUrl(page, "video"),
@@ -217,23 +252,35 @@ async function checkPublicCards(reader: Page, uploads: Uploads, expectedHtml: st
     return [image.naturalWidth, image.naturalHeight];
   }, uploads.thumbnailUrl);
   expect(thumbnail).toEqual([160, 90]);
-  for (const [card, expectedHeight] of [
-    [fileCard, 102],
-    [audioCard, 104],
-  ] as const) {
-    const box = await card.boundingBox();
-    assert(box, "The public card has a visible box");
-    expect(Math.abs(box.height - expectedHeight)).toBeLessThan(2);
-    expect(Math.abs(box.width - (reader.viewportSize()!.width === 1280 ? 720 : 341))).toBeLessThan(
-      2,
-    );
-  }
-  const bounds = await videoPlayer.boundingBox();
-  assert(bounds, "The public video has a visible box");
-  expect(bounds.width / bounds.height).toBeCloseTo(16 / 9, 1);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(reader.viewportSize()!.width);
-  expect(bounds.x).toBeGreaterThanOrEqual(0);
   await screenshot(reader, "source", true);
+  const viewport = reader.viewportSize();
+  assert(viewport, "The reader viewport is set");
+  for (const [kind, card, expectedHeight] of [
+    ["File", fileCard, 102],
+    ["Audio", audioCard, 104],
+  ] as const) {
+    const label = `${kind} card at ${viewport.width}px`;
+    const box = await card.boundingBox();
+    assert(box, `${label} has a visible box`);
+    expect
+      .soft(
+        Math.abs(box.height - expectedHeight),
+        `${label} height ${box.height}px, expected ${expectedHeight}px`,
+      )
+      .toBeLessThan(2);
+    expect
+      .soft(
+        Math.abs(box.width - (viewport.width === 1280 ? 720 : 341)),
+        `${label} width ${box.width}px`,
+      )
+      .toBeLessThan(2);
+  }
+  const videoLabel = `Video player at ${viewport.width}px`;
+  const bounds = await videoPlayer.boundingBox();
+  assert(bounds, `${videoLabel} has a visible box`);
+  expect(bounds.width / bounds.height, `${videoLabel} aspect ratio`).toBeCloseTo(16 / 9, 1);
+  expect(bounds.x + bounds.width, `${videoLabel} right edge`).toBeLessThanOrEqual(viewport.width);
+  expect(bounds.x, `${videoLabel} left edge`).toBeGreaterThanOrEqual(0);
 
   const [download] = await Promise.all([reader.waitForEvent("download"), link.click()]);
   expect(download.suggestedFilename()).toBe(file.name);
@@ -300,6 +347,7 @@ test("Upload, reopen and publish a file, audio and video in Koenig", async () =>
     expect(draft.lexical).not.toMatch(/blob:/);
 
     await staff.reload();
+    await staff.getByTestId("editor-body").getByText(fixture.body, { exact: true }).waitFor();
     for (const viewport of viewports) {
       await staff.setViewportSize(viewport);
       await checkReopenedCards(staff, thumbnailUrl);

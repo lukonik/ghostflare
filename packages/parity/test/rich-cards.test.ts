@@ -1,6 +1,6 @@
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { assert, expect, test } from "vitest";
-import { createDraft, publish } from "../browser";
+import { createDraft, expectCaretAtEnd, publish } from "../browser";
 import { fixture } from "../fixture";
 import { admin, openPage, worker } from "../member-helpers";
 import { clientRead, singlePostFixture } from "../publication";
@@ -119,6 +119,11 @@ async function checkUnderlinedCaption(caption: Locator) {
     .toBe(captionText);
 }
 
+async function moveCaretToLineEnd(editable: Locator, label: string) {
+  await editable.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
+  await expectCaretAtEnd(editable, label);
+}
+
 async function editCards(page: Page) {
   const cards = editorCards(page);
   await cards.code.locator("pre").click();
@@ -130,9 +135,9 @@ async function editCards(page: Page) {
   await codeInput.press("Escape");
   const caption = cards.code.getByTestId("codeblock-caption").locator('[contenteditable="true"]');
   await caption.click();
-  await caption.press("End");
+  await moveCaretToLineEnd(caption, "Code caption");
   await page.keyboard.insertText(" for the harbor");
-  await page.keyboard.press("Shift+Home");
+  await page.keyboard.press(process.platform === "darwin" ? "Shift+Meta+ArrowLeft" : "Shift+Home");
   // Wait for Koenig to process the browser's selectionchange before formatting.
   await page.locator("[data-kg-floating-toolbar]").waitFor();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(captionText);
@@ -151,7 +156,7 @@ async function editCards(page: Page) {
   await cards.callout.click();
   await cards.callout.getByTestId("edit-callout-card").click();
   const calloutText = cards.callout.locator('[contenteditable="true"]');
-  await calloutText.press("End");
+  await moveCaretToLineEnd(calloutText, "Callout");
   await page.keyboard.insertText(" Check the tide.");
   const colors = cards.callout.getByTestId("callout-color-picker");
   await colors.getByTestId("color-options-button").click();

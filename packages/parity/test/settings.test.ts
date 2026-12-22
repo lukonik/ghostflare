@@ -182,9 +182,10 @@ async function checkReopenedLinks(panel: Locator, expected: NavigationLink[], or
   expect(await rows.getByLabel("Label", { exact: true }).evaluateAll(inputValues)).toEqual(
     expected.map(({ label }) => label),
   );
-  expect(await rows.getByLabel("URL", { exact: true }).evaluateAll(inputValues)).toEqual(
-    expected.map(({ url }) => origin + url),
-  );
+  // The link labels can appear before the URL fields finish populating.
+  await expect
+    .poll(() => rows.getByLabel("URL", { exact: true }).evaluateAll(inputValues))
+    .toEqual(expected.map(({ url }) => origin + url));
 }
 
 async function checkSourceLinks(nav: Locator, expected: NavigationLink[], origin: string) {

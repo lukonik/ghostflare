@@ -41,7 +41,16 @@ async function exercise(page: Page, id: string, suffix: string) {
   await page.mouse.move(165, 25);
   await page.getByTestId("editor-word-count").filter({ hasText: "6 words" }).waitFor();
   await capture(page, "draft");
-  await title.press("ControlOrMeta+End");
+  // Chrome uses the macOS editing key binding for moving to the end of this one-line title.
+  await title.press(process.platform === "darwin" ? "Control+e" : "Control+End");
+  expect(
+    await title.evaluate(
+      (element: HTMLTextAreaElement) =>
+        element.selectionStart === element.value.length &&
+        element.selectionEnd === element.value.length,
+    ),
+    "Title caret is at the end before moving focus to the body",
+  ).toBe(true);
   await page.keyboard.press("ArrowDown");
   await focused(body);
   await title.press("ControlOrMeta+.");

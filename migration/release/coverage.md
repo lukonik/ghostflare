@@ -1,6 +1,6 @@
 # Release coverage by follow-up
 
-**All 95 proposals remain open at [fc4832d](fc4832d.md).** The candidate includes the [previous review’s](1744369.md) expanded installation and draft checks. The application is unchanged. Compare each [Phase 8 acceptance test](../audit/follow-ups.md) with the [scenario evidence](../audit/evidence.md), [group decisions](../audit/groups.md) and [observed differences](../gaps.md). Run `node migration/audit/check.mjs --release` to verify that each proposal has one entry here. The command checks coverage IDs and the presence of notes. Reviewers assess the evidence.
+**All 95 proposals remain open at [d9cfa0e](d9cfa0e.md).** The candidate includes the [previous review’s](fc4832d.md) listing and coverage checks. The application is unchanged. Compare each [Phase 8 acceptance test](../audit/follow-ups.md) with the [scenario evidence](../audit/evidence.md), [group decisions](../audit/groups.md) and [observed differences](../gaps.md). Run `node migration/audit/check.mjs --release` to verify that each proposal has one entry here. The command checks coverage IDs and the presence of notes. Reviewers assess the evidence.
 
 The audit classified six regressions, 31 differences, six leads from source, two environment limits and 50 missing capabilities, checks or decisions. The decision table records fresh paired failures, including the additional Admin comparison for G01a. The entries below distinguish those observations from work that still lacks a comparison. The original proposals retain their dependencies and full test instructions.
 
@@ -27,7 +27,7 @@ The audit classified six regressions, 31 differences, six leads from source, two
 | G04a | PNG uploads and sizes leave decoder choice, EXIF, SVG, MIME mismatches and unsupported codecs open. |
 | G04b | Local animation encoding limits prevent a hosted Images comparison of GIF and WebP frames and fallback. |
 | G04c | Compare late filename collisions, dot names, large bodies, ranges, thumbnails and orphan retention. Separate Ghost's leading-dot 404. |
-| G04d | Card selection and reopening remain unreliable. Repeat five synchronized runs per side and resolve the different retained URLs after failed uploads. |
+| G04d | The [five runs per site](d9cfa0e.md#browser-verification) with verified selection reached the same mobile file-card height failure every time. Reconcile the 102px expectation, the 2.046875px difference between sites, automatic editing state and the different retained URLs after failed uploads. |
 | G04e | Feature image cases leave remote selection, rich captions, legacy reads and feed markup open. |
 
 ## Themes, reader access and scheduling
@@ -84,7 +84,7 @@ The audit classified six regressions, 31 differences, six leads from source, two
 | G11c | Compare export status, backup, maintenance and media inlining. Separate import-only paths from these obligations. |
 | G12a | Non-post HEAD, OPTIONS and cross-origin headers diverge. Extend to slug and ID forms, redirects, errors and cache policy. |
 | G12b | Five keyed GETs return 404 instead of 200. Populated offers, resource bodies, paging and search exclusions remain open. |
-| G12c | The [listing comparison](listings.mjs) found three refusals at limit 101, three ignored title sorts and two Admin responses with extra fields. Ordinary pagination and the Content pages title projection agreed. Recheck after fixes and extend to larger collections, includes, formats, status and relation filters, validation and other Admin schemas. |
+| G12c | The [listing comparison](listings.mjs) found three refusals at limit 101, three ignored title sorts and two Admin responses with extra fields. Ordinary pagination and the Content pages title projection agreed. With 101 tagged rows per resource both pages agreed at a limit of 100. The Worker rejected all six requests at 101. Recheck after fixes and extend to includes, formats, status and relation filters, validation, unchanged data after rejected requests and other Admin schemas. |
 | G12d | Individual post edits leave bulk operations, copy, uploads, suggestions, snippets and embed lookup unverified. |
 | G12e | Compare route and redirect files, custom collections, feeds, precedence, validation and rollback. |
 | G12f | Verify discovery documents, public assets, indexing notifications, canonical targets and private exclusions. |

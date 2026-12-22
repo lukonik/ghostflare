@@ -13,6 +13,27 @@ const { request } = createRequire(new URL("../../packages/parity/package.json", 
 
 const tag = "release-listing-fixture";
 const titles = { A: "Amber fixture", Z: "Zinc fixture" };
+const boundary = process.argv.includes("--boundary");
+const changed = process.argv.includes("--changed");
+function fixtures(resource) {
+  if (!boundary) {
+    return [
+      { title: titles.Z, published_at: "2025-01-02T12:00:00.000Z" },
+      { title: titles.A, published_at: "2025-01-01T12:00:00.000Z" },
+    ];
+  }
+  const start = Date.parse("2025-01-03T12:00:00.000Z");
+  return Array.from({ length: 101 }, (_, index) => ({
+    title: `Boundary ${resource} ${String(index + 1).padStart(3, "0")}`,
+    published_at: new Date(start + index * 60_000).toISOString(),
+  }));
+}
+const boundaryRequests = {
+  "limit=100 page=1": { limit: 100, page: 1 },
+  "limit=100 page=2": { limit: 100, page: 2 },
+  "limit=101 page=1": { limit: 101, page: 1 },
+  "limit=101 page=2": { limit: 101, page: 2 },
+};
 const routes = [
   { api: "admin", resource: "posts", defaultOrder: "ZA" },
   { api: "admin", resource: "pages", defaultOrder: "ZA" },
@@ -49,9 +70,11 @@ async function browse(client, route, params, label) {
   const result = { status, rows: null, order: null, pagination: null };
   if (Array.isArray(rows)) {
     result.rows = rows.length;
-    result.order = rows
-      .map((row) => (row?.title === titles.A ? "A" : row?.title === titles.Z ? "Z" : "?"))
-      .join("");
+    result.order = boundary
+      ? rows.map((row) => row?.title ?? null)
+      : rows
+          .map((row) => (row?.title === titles.A ? "A" : row?.title === titles.Z ? "Z" : "?"))
+          .join("");
     if (params.fields) {
       result.titleOnly =
         rows.length > 0 &&
@@ -96,12 +119,8 @@ async function observe(site, target) {
     );
     assert.equal(login.status(), 201, "Owner session");
     for (const resource of ["posts", "pages"]) {
-      for (const [letter, published_at] of [
-        ["Z", "2025-01-02T12:00:00.000Z"],
-        ["A", "2025-01-01T12:00:00.000Z"],
-      ]) {
-        const title = titles[letter];
-        const label = `Seed ${resource} ${letter}`;
+      for (const { title, published_at } of fixtures(resource)) {
+        const label = `Seed ${resource} ${title}`;
         const res = await response(
           staff.post(`admin/${resource}/`, {
             data: { [resource]: [{ title, status: "published", published_at, tags: [tag] }] },
@@ -123,14 +142,17 @@ async function observe(site, target) {
       const { api, resource, defaultOrder } = route;
       const auth = api === "content" ? { key } : {};
       const order = requestedOrder(defaultOrder);
-      for (const [test, params] of Object.entries({
-        "limit=1 page=1": { limit: 1, page: 1 },
-        "limit=1 page=2": { limit: 1, page: 2 },
-        "limit=100": { limit: 100 },
-        "limit=101": { limit: 101 },
-        [`limit=100 order=${order}`]: { limit: 100, order },
-        "limit=100 fields=title": { limit: 100, fields: "title" },
-      })) {
+      const requests = boundary
+        ? boundaryRequests
+        : {
+            "limit=1 page=1": { limit: 1, page: 1 },
+            "limit=1 page=2": { limit: 1, page: 2 },
+            "limit=100": { limit: 100 },
+            "limit=101": { limit: 101 },
+            [`limit=100 order=${order}`]: { limit: 100, order },
+            "limit=100 fields=title": { limit: 100, fields: "title" },
+          };
+      for (const [test, params] of Object.entries(requests)) {
         const label = `${api} ${resource} ${test}`;
         const observed = await browse(
           api === "content" ? reader : staff,
@@ -139,7 +161,18 @@ async function observe(site, target) {
           label,
         );
         observations[label] = observed;
-        console.log(`${target} ${label} ${JSON.stringify(observed)}`);
+        if (boundary && Array.isArray(observed.order)) {
+          const { order, ...summary } = observed;
+          console.log(
+            `${target} ${label} ${JSON.stringify({
+              ...summary,
+              first: order[0],
+              last: order.at(-1),
+            })}`,
+          );
+        } else {
+          console.log(`${target} ${label} ${JSON.stringify(observed)}`);
+        }
       }
     }
     return observations;
@@ -168,48 +201,112 @@ function ordinary(limit, page, order) {
   };
 }
 
-const ghost = await observe(disposableGhost(2598), "Ghost");
-const baseline = structuredClone(ghost);
-if (process.argv.includes("--changed")) {
-  baseline["admin posts limit=101"].pagination.limit = 101;
-  console.log("Changed control sets the copied Ghost Admin posts pagination limit to 101");
-}
-const controls = [];
-for (const { api, resource, defaultOrder } of routes) {
-  const path = `${api} ${resource}`;
-  for (const [test, expected] of [
-    ["limit=1 page=1", ordinary(1, 1, defaultOrder[0])],
-    ["limit=1 page=2", ordinary(1, 2, defaultOrder[1])],
-    ["limit=100", ordinary(100, 1, defaultOrder)],
-  ]) {
-    const label = `${path} ${test}`;
-    assert.deepEqual(baseline[label], expected, `Ghost ordinary listing ${label}`);
-    controls.push(label);
+function ordinaryControls(baseline) {
+  if (changed) {
+    baseline["admin posts limit=101"].pagination.limit = 101;
+    console.log("Changed control sets the copied Ghost Admin posts pagination limit to 101");
   }
-  assert.deepEqual(
-    baseline[`${path} limit=101`],
-    baseline[`${path} limit=100`],
-    `Ghost cap ${path} limit=101`,
-  );
-  const sort = `${path} limit=100 order=${requestedOrder(defaultOrder)}`;
-  assert.deepEqual(
-    baseline[sort],
-    ordinary(100, 1, defaultOrder[1] + defaultOrder[0]),
-    `Ghost order ${sort}`,
-  );
-  const fields = `${path} limit=100 fields=title`;
-  assert.deepEqual(
-    baseline[fields],
-    { ...ordinary(100, 1, defaultOrder), titleOnly: true },
-    `Ghost projection ${fields}`,
-  );
+  const controls = [];
+  for (const { api, resource, defaultOrder } of routes) {
+    const path = `${api} ${resource}`;
+    for (const [test, expected] of [
+      ["limit=1 page=1", ordinary(1, 1, defaultOrder[0])],
+      ["limit=1 page=2", ordinary(1, 2, defaultOrder[1])],
+      ["limit=100", ordinary(100, 1, defaultOrder)],
+    ]) {
+      const label = `${path} ${test}`;
+      assert.deepEqual(baseline[label], expected, `Ghost ordinary listing ${label}`);
+      controls.push(label);
+    }
+    assert.deepEqual(
+      baseline[`${path} limit=101`],
+      baseline[`${path} limit=100`],
+      `Ghost cap ${path} limit=101`,
+    );
+    const sort = `${path} limit=100 order=${requestedOrder(defaultOrder)}`;
+    assert.deepEqual(
+      baseline[sort],
+      ordinary(100, 1, defaultOrder[1] + defaultOrder[0]),
+      `Ghost order ${sort}`,
+    );
+    const fields = `${path} limit=100 fields=title`;
+    assert.deepEqual(
+      baseline[fields],
+      { ...ordinary(100, 1, defaultOrder), titleOnly: true },
+      `Ghost projection ${fields}`,
+    );
+  }
+  return controls;
 }
 
+function boundaryControls(baseline) {
+  if (changed) {
+    baseline["admin posts limit=101 page=2"].order[0] =
+      baseline["admin posts limit=101 page=1"].order[0];
+    console.log("Changed control copies a title from the first page into the second page");
+  }
+  const controls = [];
+  for (const { api, resource } of routes) {
+    const path = `${api} ${resource}`;
+    const expectedTitles = fixtures(resource)
+      .map(({ title }) => title)
+      .sort();
+    for (const limit of [100, 101]) {
+      const observedTitles = [];
+      for (const page of [1, 2]) {
+        const label = `${path} limit=${limit} page=${page}`;
+        const { status, rows, order, pagination } = baseline[label];
+        assert.equal(status, 200, `Ghost boundary status ${label}`);
+        assert.equal(rows, page === 1 ? 100 : 1, `Ghost boundary rows ${label}`);
+        assert.deepEqual(
+          pagination,
+          {
+            page,
+            limit: 100,
+            pages: 2,
+            total: 101,
+            prev: page === 1 ? null : 1,
+            next: page === 1 ? 2 : null,
+          },
+          `Ghost boundary pagination ${label}`,
+        );
+        assert.ok(Array.isArray(order), `Ghost boundary titles ${label}`);
+        observedTitles.push(...order);
+        if (limit === 100) controls.push(label);
+      }
+      assert.deepEqual(
+        observedTitles.sort(),
+        expectedTitles,
+        `Ghost boundary title coverage ${path} limit=${limit}`,
+      );
+    }
+    for (const page of [1, 2]) {
+      assert.deepEqual(
+        baseline[`${path} limit=101 page=${page}`],
+        baseline[`${path} limit=100 page=${page}`],
+        `Ghost boundary cap ${path} page=${page}`,
+      );
+    }
+  }
+  return controls;
+}
+
+const ghost = await observe(disposableGhost(2598), "Ghost");
+const baseline = structuredClone(ghost);
+const controls = boundary ? boundaryControls(baseline) : ordinaryControls(baseline);
 const worker = await observe(await workerPublication(), "Worker");
 for (const label of controls) {
-  assert.deepEqual(worker[label], ghost[label], `Ordinary listing ${label}`);
+  assert.deepEqual(
+    worker[label],
+    ghost[label],
+    `${boundary ? "Boundary" : "Ordinary"} listing ${label}`,
+  );
 }
 const differences = Object.keys(ghost).filter(
   (label) => !isDeepStrictEqual(worker[label], ghost[label]),
 );
-assert.deepEqual(differences, [], "G12c listing differences");
+assert.deepEqual(
+  differences,
+  [],
+  boundary ? "G12c boundary listing differences" : "G12c listing differences",
+);
