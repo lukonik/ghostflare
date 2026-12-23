@@ -5,6 +5,8 @@ import {
   type Comment,
   type CommentList,
 } from "@ghostflare/database/comments";
+import { privateSiteSettings } from "@ghostflare/database/staff";
+import { hasSiteAccess } from "../private-site";
 import { getMemberByUuid } from "@ghostflare/database/members";
 import { failure, forbidden, originError, readBody, respond, staffPage } from "../auth/http";
 import type { AdminIdentity } from "../auth/roles";
@@ -129,9 +131,28 @@ export async function adminComments(ctx: StaffContext, actor: AdminIdentity) {
   return comments(ctx, member?.id, actor.id);
 }
 
-export async function memberComments(ctx: Members) {
+export async function memberComments(ctx: Members): Promise<Response> {
   const { request, origin } = ctx;
-  if (request.method !== "GET") {
+  // Express serves HEAD through the GET handlers, including cache policy
+  // and site access checks. Never dispatch a header-only read as a write.
+  if (request.method === "HEAD") {
+    const response = await memberComments({
+      ...ctx,
+      request: new Request(request, { method: "GET" }),
+    });
+    return new Response(null, response);
+  }
+  if (request.method === "GET") {
+    const site = await privateSiteSettings(ctx.env.DB);
+    if (site.is_private && !hasSiteAccess(request, ctx.env, site.password))
+      return failure(403, "NoPermissionError", "Comment browsing is not available");
+    if (/^\/members\/api\/comments\/counts\/?$/.test(new URL(request.url).pathname)) {
+      const response = await comments(ctx);
+      if (!site.is_private && response.ok)
+        response.headers.set("Cache-Control", "public, max-age=0");
+      return response;
+    }
+  } else {
     const error = originError(request, origin);
     if (error) return error;
   }

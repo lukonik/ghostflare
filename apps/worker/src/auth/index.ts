@@ -16,7 +16,7 @@ import { emailPreview } from "../posts/email-preview";
 import { adminEmail } from "../posts/newsletter";
 import { invitation } from "./invites";
 import { setup } from "./owner";
-import { settings } from "./settings";
+import { regenerateAccessCode, settings } from "./settings";
 import { isStaffRole, type AdminIdentity, type StaffIdentity } from "./roles";
 import { session, user } from "@ghostflare/database/staff";
 import { cookieName, readSession, sessionCookie, type Login, type StaffContext } from "./staff";
@@ -203,6 +203,8 @@ export async function handleStaff(
   const path = new URL(request.url).pathname.replace(/\/$/, "");
   const action = request.method + " " + path;
   if (path === "/ghost/api/admin/settings") return settings(ctx, actor);
+  if (action === "POST /ghost/api/admin/settings/access_code/regenerate")
+    return regenerateAccessCode(ctx, actor);
   const hook = /^\/ghost\/api\/admin\/webhooks(?:\/([\w-]+))?$/.exec(path);
   if (hook) return manageWebhook(ctx, actor, hook[1]);
   if (/^\/ghost\/api\/admin\/(config|stats|tinybird)(?:\/|$)/.test(path))

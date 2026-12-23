@@ -21,6 +21,7 @@ function loginWindow() {
 
 // Count includes the last allowed request, which opens the first wait.
 const policies = {
+  privateBlog: { limit: 100, window: hour, start: hour, cap: hour },
   global: { limit: 100, window: hour, start: hour, cap: hour },
   ip: { limit: 5, window: loginWindow(), start: tenMinutes, cap: week },
   email: { limit: 10, window: hour, start: tenMinutes, cap: hour },
@@ -49,7 +50,7 @@ export async function clearVerificationEmailLimit(ctx: StaffContext, userId: str
 // advance the Fibonacci wait. No per-isolate counters or client-provided IPs.
 export async function limit(ctx: StaffContext, policy: Policy, id = ctx.ip) {
   const now = Date.now();
-  if (policy === "global") await pruneExpired(ctx.env.DB, now);
+  if (policy === "global" || policy === "privateBlog") await pruneExpired(ctx.env.DB, now);
   const hash = await key(ctx, policy, id);
   const until = await consumeBudget(ctx.env.DB, hash, now, policies[policy]);
   if (until === null) return;
@@ -67,6 +68,8 @@ export async function limit(ctx: StaffContext, policy: Policy, id = ctx.ip) {
             : `${Math.round(minutes / 60)} hours`;
   const type = "TooManyRequestsError";
   switch (policy) {
+    case "privateBlog":
+      return failure(429, type, `Too many private sign-in attempts try again in ${wait}`);
     case "send":
       return failure(429, type, `Too many verification emails requested, try again in ${wait}`, {
         context: "Too many attempts.",

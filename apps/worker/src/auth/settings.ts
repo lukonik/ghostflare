@@ -1,6 +1,9 @@
+import { randomInt } from "node:crypto";
 import {
+  privateSiteSettings,
   publicationSettings,
   updatePublicationSettings,
+  type PublicationPatch,
   type PublicationSettings,
 } from "@ghostflare/database/staff";
 import { z } from "zod";
@@ -77,7 +80,7 @@ function navigation(key: string, value: unknown, origin: string) {
   return links.data;
 }
 
-function browse(site: PublicationSettings, env: StaffContext["env"], group?: string | null) {
+async function browse(site: PublicationSettings, env: StaffContext["env"], group?: string | null) {
   const groups = group?.split(",");
   const settings: { key: string; value: string | boolean | null }[] =
     !groups || groups.includes("site")
@@ -88,6 +91,14 @@ function browse(site: PublicationSettings, env: StaffContext["env"], group?: str
           { key: "secondary_navigation", value: JSON.stringify(site.secondary_navigation) },
         ]
       : [];
+  if (!groups || groups.includes("private")) {
+    const privacy = await privateSiteSettings(env.DB);
+    settings.push(
+      { key: "is_private", value: privacy.is_private },
+      { key: "password", value: privacy.password },
+      { key: "public_hash", value: privacy.public_hash },
+    );
+  }
   if (!groups || groups.includes("comments"))
     settings.push({ key: "comments_enabled", value: site.comments_enabled });
   if (!groups || groups.includes("analytics")) {
@@ -107,6 +118,25 @@ function browse(site: PublicationSettings, env: StaffContext["env"], group?: str
   });
 }
 
+// Match Ghost's word and three digits with an independent 48-word pool.
+const words = (
+  "alder amber apple arch atlas basin bay bell bloom blue brook canyon " +
+  "cave cherry cliff coast creek dawn delta dune echo elm falcon ferry " +
+  "flame frost grove hill island jade lake leaf light moon moss oak " +
+  "orchid pearl pond rain reed ridge sail shore spring star tide wave"
+).split(" ");
+
+export async function regenerateAccessCode(ctx: StaffContext, actor: AdminIdentity) {
+  if (actor.role !== "Owner" && actor.role !== "Administrator")
+    return forbidden("edit", "settings");
+  const previous = (await privateSiteSettings(ctx.env.DB)).password;
+  let password: string;
+  do {
+    password = words[randomInt(words.length)] + String(randomInt(1000)).padStart(3, "0");
+  } while (password === previous);
+  return save(ctx.env, actor.id, { password });
+}
+
 export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   const { request, env } = ctx;
   if (request.method === "GET") {
@@ -124,10 +154,22 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
 
   // Input validation precedes authorization. A malformed menu rejects the
   // whole request. Length checks run later in Ghost's per-setting model saves.
-  const patch: Partial<PublicationSettings> = {};
+  const patch: PublicationPatch = {};
   let modelError: Response | undefined;
   for (const { key, value } of parsed.data.settings) {
-    if (key === "web_analytics") {
+    if (key === "is_private" && value !== undefined) {
+      if (value === true || value === "1" || value === "true") patch.is_private = true;
+      else if (value === false || value === "0" || value === "false") patch.is_private = false;
+      else modelError ??= invalid("ValidationError: Validation (isIn) failed for is_private");
+    } else if (key === "password" && value !== undefined) {
+      const code =
+        value === null ? null : typeof value === "object" ? JSON.stringify(value) : String(value);
+      if (code && Array.from(code).length > 65535)
+        modelError ??= invalid(
+          "Value in [settings.value] exceeds maximum length of 65535 characters. settings.value",
+        );
+      else patch.password = code;
+    } else if (key === "web_analytics") {
       if (typeof value !== "boolean" && value !== "true" && value !== "false")
         return invalid("Please select whether to track web analytics.", key);
       patch.web_analytics = value === true || value === "true";
@@ -156,16 +198,24 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   }
   if (actor.role !== "Owner" && actor.role !== "Administrator")
     return forbidden("edit", "settings");
+  return save(env, actor.id, patch, modelError);
+}
 
+async function save(
+  env: StaffContext["env"],
+  actorId: string,
+  patch: PublicationPatch,
+  modelError?: Response,
+) {
   // Settings.edit in the pinned release persists valid siblings even when
   // another model fails. Commit those fields and the cache revision together.
   const write = Object.keys(patch).length > 0;
   const site = write
-    ? await updatePublicationSettings(env.DB, actor.id, patch)
+    ? await updatePublicationSettings(env.DB, actorId, patch)
     : await publicationSettings(env.DB);
   if (!site) return forbidden("edit", "settings");
   if (modelError) return modelError;
-  const response = browse(site, env);
+  const response = await browse(site, env);
   if (write) response.headers.set("X-Cache-Invalidate", "/*");
   return response;
 }

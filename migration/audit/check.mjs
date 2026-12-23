@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { generate, loadBaseline } from "../manifest/generate.mjs";
+import { checkRemediation } from "./remediation.mjs";
 import { census } from "./routes.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -45,11 +46,6 @@ equalSets(
   scenarios,
   Array.from({ length: 37 }, (_, i) => i + 7),
 );
-equalSets(
-  tests,
-  readdirSync(root + "packages/parity/test").filter((file) => file.endsWith(".test.ts")),
-);
-
 const proposals = new Map();
 const proposalRow = /^\s*\|\s*G/;
 for (const [id, finding, requires, repro, acceptance] of rows("follow-ups.md", proposalRow)) {
@@ -145,9 +141,15 @@ equalSets(
   groups.keys(),
   manifest.modules.map((m) => m.id),
 );
+const original = checkRemediation(
+  manifest.modules,
+  readdirSync(root + "packages/parity/test").filter((file) => file.endsWith(".test.ts")),
+  tests,
+  proposals,
+);
 let operations = 0;
 let unassigned = 0;
-for (const { id, work } of manifest.modules) {
+for (const { id, work } of original) {
   for (const issue of work.issues) assert.ok(scenarios.has(issue), id);
   for (const op of work.operations ?? []) {
     const refs = op.issues ?? early.get(op.operation);

@@ -11,6 +11,7 @@ import { handleMembers, handleUnsubscribe } from "./members";
 import { adminPosts } from "./posts/admin";
 import { notifyScheduledPosts } from "./webhooks/delivery";
 import { deliverEmails, recoverEmails } from "./posts/delivery";
+import { siteRoute } from "./private-site";
 import { contentPosts, preview, previewSource, publicPage } from "./posts/public";
 
 async function adminResponse(
@@ -113,11 +114,13 @@ export default {
       return (await handleMembers(request, env)) ?? new Response(null, { status: 404 });
     }
     if (pathname.startsWith("/ghost/api/content/")) return contentPosts(request, env);
-    if (pathname.startsWith("/p/") && pathname !== "/p/") return preview(request, env);
     if (pathname.startsWith("/ghost/") || pathname === "/ghost" || !env.ADMIN_ORIGIN)
       return start.fetch(request);
-    if (request.method !== "GET" && request.method !== "HEAD")
-      return new Response(null, { status: 405 });
-    return publicPage(request, env);
+    return siteRoute(request, env, async (page, privateSite) => {
+      if (pathname.startsWith("/p/") && pathname !== "/p/") return preview(page, env);
+      if (page.method !== "GET" && page.method !== "HEAD")
+        return new Response(null, { status: 405 });
+      return publicPage(page, env, privateSite);
+    });
   },
 };

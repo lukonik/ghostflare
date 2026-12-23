@@ -30,6 +30,9 @@ const defaults = {
 
 export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
+  is_private: integer({ mode: "boolean" }).notNull().default(false),
+  password: text().default(""),
+  public_hash: text(),
   web_analytics: integer({ mode: "boolean" }).notNull().default(defaults.web_analytics),
   comments_enabled: text({ enum: ["all", "paid", "off"] })
     .notNull()
@@ -51,7 +54,19 @@ export async function siteTitle(db: D1Database) {
   return row?.title ?? defaults.title;
 }
 
-export type PublicationSettings = Omit<typeof publication.$inferSelect, "id">;
+// Only the Admin settings endpoint and the private-site gate need the code
+// and feed identifier. Never include them in the public settings projection.
+const privateFields = {
+  is_private: publication.is_private,
+  password: publication.password,
+  public_hash: publication.public_hash,
+};
+
+export async function privateSiteSettings(db: D1Database) {
+  const row = await drizzle(db).select(privateFields).from(publication).get();
+  return row ?? { is_private: false, password: null, public_hash: null };
+}
+
 const settingsFields = {
   title: publication.title,
   comments_enabled: publication.comments_enabled,
@@ -60,6 +75,13 @@ const settingsFields = {
   navigation: publication.navigation,
   secondary_navigation: publication.secondary_navigation,
 };
+export type PublicationSettings = Pick<
+  typeof publication.$inferSelect,
+  keyof typeof settingsFields
+>;
+export type PublicationPatch = Partial<
+  PublicationSettings & Pick<typeof publication.$inferSelect, "is_private" | "password">
+>;
 
 export async function publicationSettings(db: D1Database): Promise<PublicationSettings> {
   const row = await drizzle(db).select(settingsFields).from(publication).get();
@@ -71,7 +93,7 @@ export async function publicationSettings(db: D1Database): Promise<PublicationSe
 export async function updatePublicationSettings(
   binding: D1Database,
   actorId: string,
-  patch: Partial<PublicationSettings>,
+  patch: PublicationPatch,
 ): Promise<PublicationSettings | null> {
   const db = drizzle(binding);
   const permitted = exists(

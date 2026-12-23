@@ -14,7 +14,7 @@ Use this register when the [rulebook](rulebook.md) cannot settle a decision or a
 
 All G entries below are **open**. They identify missing evidence or design decisions for the indicated behavior. They inherit [the pinned source, tests and proposed fixtures](inventory/worker-risks.md) and [runtime measurements](inventory/README.md#local-worker-measurements). See the [examples](examples.md) and [session reports](sessions/) for completed checks and their limits. These entries block claims about the affected behavior. They do not assign new work to existing tickets.
 
-The [Phase 8 audit](audit/README.md) reconciles these historical findings against main at `7663d15`. Use its [follow-ups](audit/follow-ups.md) for current dependencies, reproduction steps and acceptance criteria. All remain open for #45. Closing the audit approves no differences.
+The [Phase 8 audit](audit/README.md) reconciles these historical findings against main at `7663d15`. Use its [follow-ups](audit/follow-ups.md) for current dependencies, reproduction steps and acceptance criteria. The proposals were open at audit time. See the dated remediation entries for later results. Closing the audit approves no differences.
 
 ### G01
 
@@ -218,6 +218,12 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12g · HTTP privacy checks · #46, 23 December 2026.** The [paired comparison](remediation/G12g.md) reproduces the absent flag on `19f9796` and records the corrected settings, code rotation, cold and warm navigation, feed and discussion results. Independent review prompted the HEAD count fix and separate checks for permission denials. The original #44 observation below remains historical. G06a still covers concurrent and distributed changes.
+
+**G12j · Open · staff privacy controls and preview access.** Independent review of #46 found missing Admin behavior under ADRs 0004, 0011 and 0013. After #19, #30 and #46, compare the Owner’s visibility toggle, code and private feed controls against pinned `clients/admin/src/settings/membership/access.acceptance.test.tsx`. The [Worker settings screen](../apps/worker/src/admin/publication-settings.tsx) lacks these controls. Separately test the once-per-load frontend login in `clients/admin/src/hooks/use-private-site-login.ts` and `clients/admin/src/private-site-login.acceptance.test.tsx`. Ghost uses it to open site and post previews for staff. [Worker Admin](../apps/worker/src/admin/admin.tsx) has no matching step, so previews can prompt for a code. Verify public and private loads, denied roles, rotation and failed sign-in. Source finding, browser comparison pending and no implementation ticket yet.
+
+**G12k · Open · reader access form and signup.** After #31 and #46, compare anonymous and member visits with signup enabled and disabled against pinned `ghost/core/frontend/apps/private-blogging/lib/views/private.hbs` and `e2e/helpers/pages/public/private-site-page.ts` under ADR 0004. Ghost can offer inline signup with a separate access dialog. The [Worker](../apps/worker/src/private-site.ts) shows the code form and a Portal link for both viewers. Check dialog focus, errors, signup through an isolated mailbox, return navigation and cookie retention in a browser on matched HTTPS fixtures. The Ghost loopback cookie issue in the HTTP comparison leaves browser behavior unverified. No implementation ticket yet.
 
 **Pagination across 101 rows · #45, G12c.** The [boundary comparison](release/d9cfa0e.md) used separate post and page titles. Both systems returned 100 rows followed by one with matching order and pagination metadata on Admin posts, Admin pages and Content pages at `limit=100`. At `limit=101` Ghost served the same two pages and the Worker returned 400 for both on each route. Clients requesting one extra row to detect the end of a collection receive no data.
 

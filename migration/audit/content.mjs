@@ -1,4 +1,4 @@
-// Phase 8 observation only. Use fresh local publications and print no URLs, keys or bodies.
+// Phase 8 observations and verified remediation checks. Use fresh local publications and print no URLs, keys or bodies.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
@@ -135,7 +135,13 @@ console.log("Content GET HEAD OPTIONS (* means wildcard Origin), then editorial 
 console.table(
   Object.keys(ghost).map((path) => ({ path, Ghost: ghost[path], Worker: worker[path] })),
 );
-// Positive control only. Known deltas are reported rather than enshrined as requirements.
+// Check both the baseline and the Worker for each resolved obligation.
 const observed = { ...worker };
 if (process.argv.includes("--changed")) observed.posts = "404";
 assert.equal(observed.posts, ghost.posts, "Keyed post protocol differs");
+
+if (process.argv.includes("--changed-privacy")) observed["Privacy enabled on reread"] = "absent";
+for (const result of [ghost, observed]) {
+  assert.equal(result["Privacy update"], 200, "Owner privacy update");
+  assert.equal(result["Privacy enabled on reread"], true, "Privacy setting was not retained");
+}

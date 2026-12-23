@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { publicRevision } from "../src";
 import {
+  privateSiteSettings,
   publication,
   publicationSettings,
   siteTitle,
@@ -46,18 +47,53 @@ beforeEach(async () => {
   const before = await publicRevision(db);
   await migrate(db, "0021_analytics.sql");
   expect(await publicRevision(db)).not.toBe(before);
+  await migrate(db, "0025_private_site.sql");
 });
 
 afterEach(async () => runtime.dispose());
 
 test("an upgraded publication and a new owner setup use the same defaults", async () => {
   expect(await publicationSettings(db)).toEqual(initial);
+  const upgraded = await privateSiteSettings(db);
+  expect(upgraded).toEqual({
+    is_private: false,
+    password: "",
+    public_hash: expect.stringMatching(/^[a-f0-9]{30}$/),
+  });
   await db.prepare("DELETE FROM publication").run();
   expect(await siteTitle(db)).toBe("Ghost");
   expect(await publicationSettings(db)).toEqual({ ...initial, title: "Ghost" });
   expect(await updatePublicationSettings(db, "owner", { title: "Early" })).toBeNull();
   await drizzle(db).insert(publication).values({ id: 1, title: initial.title });
   expect(await publicationSettings(db)).toEqual(initial);
+  const fresh = await privateSiteSettings(db);
+  expect(fresh).toEqual({ ...upgraded, public_hash: expect.stringMatching(/^[a-f0-9]{30}$/) });
+  expect(fresh.public_hash).not.toBe(upgraded.public_hash);
+});
+
+test("privacy writes invalidate public reads without exposing the code or changing the feed URL", async () => {
+  const before = await publicRevision(db);
+  const { public_hash } = await privateSiteSettings(db);
+  const enabled = { is_private: true, password: "harbor" };
+  expect(await updatePublicationSettings(db, "owner", enabled)).toEqual(initial);
+  expect(await privateSiteSettings(db)).toEqual({ ...enabled, public_hash });
+  const after = await publicRevision(db);
+  expect(after).not.toBe(before);
+  await updatePublicationSettings(db, "admin", { password: "island" });
+  expect(await publicRevision(db)).not.toBe(after);
+  await updatePublicationSettings(db, "admin", { title: "Harbor" });
+  expect(await privateSiteSettings(db)).toEqual({ ...enabled, password: "island", public_hash });
+  expect(await publicationSettings(db)).toEqual({ ...initial, title: "Harbor" });
+});
+
+test("a failed code update rolls back visibility and leaves the previous revision intact", async () => {
+  const before = await publicRevision(db);
+  const original = await privateSiteSettings(db);
+  await expect(
+    updatePublicationSettings(db, "owner", { is_private: true, password: "a".repeat(65536) }),
+  ).rejects.toThrow();
+  expect(await privateSiteSettings(db)).toEqual(original);
+  expect(await publicRevision(db)).toBe(before);
 });
 
 test("toggling web analytics invalidates public pages and persists across unrelated edits", async () => {
@@ -141,9 +177,12 @@ test("a failed multi-field save leaves the previous settings and public revision
 
 test("a pending edit loses permission after demotion, suspension or account removal", async () => {
   const before = await publicRevision(db);
+  const original = await privateSiteSettings(db);
   const pending = () =>
     updatePublicationSettings(db, "admin", {
       title: "Denied",
+      is_private: true,
+      password: "harbor",
       navigation: [],
       web_analytics: false,
     });
@@ -156,5 +195,6 @@ test("a pending edit loses permission after demotion, suspension or account remo
   await db.prepare("DELETE FROM staff_user WHERE id = 'admin'").run();
   expect(await pending()).toBeNull();
   expect(await publicationSettings(db)).toEqual(initial);
+  expect(await privateSiteSettings(db)).toEqual(original);
   expect(await publicRevision(db)).toBe(before);
 });

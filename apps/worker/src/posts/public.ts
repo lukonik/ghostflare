@@ -300,7 +300,7 @@ function missingPage({ headers = new Headers(), invalidPage = false } = {}) {
   return new Response(renderMissingPage(invalidPage), { status: 404, headers });
 }
 
-export async function publicPage(request: Request, env: ThemeEnv) {
+export async function publicPage(request: Request, env: ThemeEnv, privateSite: boolean) {
   const { pathname, search } = new URL(request.url);
   // Ghost's pretty-urls runs before the collection, taxonomy and entry routers.
   // A Location assembled from the request path must stay site-relative.
@@ -325,26 +325,30 @@ export async function publicPage(request: Request, env: ThemeEnv) {
       302,
     );
   }
-  if (pathname === "/rss/") return cachedPublic(request, env, () => renderFeed(request, env));
+  if (pathname === "/rss/")
+    return privateSite
+      ? renderFeed(request, env)
+      : cachedPublic(request, env, () => renderFeed(request, env));
   const active = await activeTheme(env);
   if (active === null) return new Response("Theme unavailable", { status: 503 });
   // Read the exact settings used for this render before the cache lookup.
   // Uploaded packages never inherit the built-in theme's customizations.
   const settings = active ? undefined : await sourceSettings(env.THEMES);
   const analytics = analyticsConfig(env);
-  const variant = active?.templates
-    ? null
-    : [
-        "source",
-        // A binding change can disable collection or change its destination
-        // without a D1 write. Never serve the previous site's tracker.
-        analytics
-          ? analytics.stats.id + "/" + encodeURIComponent(analytics.tracker)
-          : "no-tracking",
-        env.USE_STRUCTURED_DATA === "true" ? "social" : "private",
-        active?.name ?? "source",
-        active?.version ?? settings?.version,
-      ].join("/");
+  const variant =
+    privateSite || active?.templates
+      ? null
+      : [
+          "source",
+          // A binding change can disable collection or change its destination
+          // without a D1 write. Never serve the previous site's tracker.
+          analytics
+            ? analytics.stats.id + "/" + encodeURIComponent(analytics.tracker)
+            : "no-tracking",
+          env.USE_STRUCTURED_DATA === "true" ? "social" : "private",
+          active?.name ?? "source",
+          active?.version ?? settings?.version,
+        ].join("/");
   return cachedPublic(
     request,
     env,

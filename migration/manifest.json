@@ -1234,7 +1234,8 @@
           "#40 · API comparison only. No credential UI was ported or visually verified. See G02 and migration/sessions/phase-7.md, batch 23.",
           "#42 · The reviewer traced the populated rename through useEditIntegration. Visual checks are pending for the settings screen.",
           "#43 · The reviewer confirmed that separate browser contexts exercise owner setup, publication and reader access. Optional setup fields and welcome mail remain open.",
-          "#44 · migration/audit/README.md · Fresh Owner pairs confirm Analytics, Members and Comments now appear in navigation. Editor controls, validation, mobile actions, focus and routing remain open in G15."
+          "#44 · migration/audit/README.md · Fresh Owner pairs confirm Analytics, Members and Comments now appear in navigation. Editor controls, validation, mobile actions, focus and routing remain open in G15.",
+          "#46 · G12j · Independent review identified missing Admin privacy controls and automatic frontend login for private previews. Browser comparison remains open in migration/gaps.md."
         ]
       }
     },
@@ -2003,7 +2004,7 @@
         ],
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43
+          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46
         ],
         "operations": [
           {
@@ -3546,6 +3547,46 @@
             "target": "apps/worker/src/auth/owner.ts reads setup status and writes the publication, owner and credential together. Starter content and the welcome message remain open in G13.",
             "gaps": ["G13"],
             "issues": [43]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Save private settings and regenerate the site access code",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts and auth/index.ts handle private settings and server-generated codes for publication administrators.",
+            "issues": [46],
+            "gaps": ["G12", "G06"]
+          },
+          {
+            "path": "ghost/core/server/models/settings.js",
+            "operation": "Store private settings and the publication feed identifier",
+            "classification": "replace",
+            "target": "packages/database/src/staff.ts and migration 0025 keep the code and feed hash separate from public projections and refresh the publication revision.",
+            "issues": [46],
+            "gaps": ["G12", "G06"]
+          },
+          {
+            "path": "ghost/core/shared/private-site-access/index.js",
+            "operation": "Grant and verify private publication access",
+            "classification": "port",
+            "target": "apps/worker/src/private-site.ts binds a separate time-limited signed cookie to the publication and current access code.",
+            "issues": [46],
+            "gaps": ["G12", "G06"]
+          },
+          {
+            "path": "ghost/core/frontend/apps/private-blogging/lib/middleware.js",
+            "operation": "Gate navigation and private feeds",
+            "classification": "port",
+            "target": "apps/worker/src/worker.ts and private-site.ts check site access before previews and public routing. posts/public.ts bypasses shared caching for private pages and feeds.",
+            "issues": [46],
+            "gaps": ["G12", "G06"]
+          },
+          {
+            "path": "ghost/core/server/web/comments/routes.js",
+            "operation": "Authorize private discussion reads and set count cache policy",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts checks site access independently of membership before reading comments, replies or counts.",
+            "issues": [46],
+            "gaps": ["G12", "G06"]
           }
         ],
         "status": "in-progress",
@@ -3587,7 +3628,8 @@
           "#45 · migration/release/1744369.md · Ghost 6.85.0 and the local Worker rejected separate stale text and publication requests after each size attempt. Only Ghost saved 2,030,090 bytes. Both targets retained independent drafts, titles and PNGs in both directions after restarting both stores. The six audit regressions, G01a and the remaining G13b scope still block release.",
           "#45 · migration/release/fc4832d.md · migration/release/listings.mjs compared two tagged rows on Admin posts, Admin pages and Content pages with Ghost 6.85.0. Nine ordinary pagination controls matched. At 101 Ghost reported a limit of 100 and the Worker returned 400 on all three. The Worker ignored all three title sorts and returned extra fields on both Admin listings. G12c remains open.",
           "#45 · migration/release/d9cfa0e.md · migration/release/listings.mjs --boundary seeded 101 tagged posts and 101 tagged pages. Both pages matched Ghost 6.85.0 at limit 100 on Admin posts, Admin pages and Content pages. At 101 Ghost served the same 100 rows then one. The Worker returned 400 on all six reads. G12c remains open.",
-          "#45 · migration/release/d9cfa0e.md · With caret and picker checks in packages/parity/test/media-cards.test.ts, five runs per site failed at the same 390px file-card height. Ghost measured 117.46875px and Worker 115.421875px against 102px. Both detected altered thumbnail markup. Keep G04d open."
+          "#45 · migration/release/d9cfa0e.md · With caret and picker checks in packages/parity/test/media-cards.test.ts, five runs per site failed at the same 390px file-card height. Ghost measured 117.46875px and Worker 115.421875px against 102px. Both detected altered thumbnail markup. Keep G04d open.",
+          "#46 · G12g · migration/remediation/G12g.md and packages/parity/test/private-site.test.ts. On 19f9796 the Worker omitted the saved flag. Both targets now persist it, gate warm navigation, isolate RSS and discussion reads and invalidate prior grants on regeneration. D1 rollback and role checks passed."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3626,7 +3668,8 @@
           "#45 · migration/release/coverage.md · Independent audits reconciled all 44 previous completions and 95 open proposals. Visual review covered 18 current pairs. No group was promoted and X01 remains the sole approved exception.",
           "#45 · migration/release/1744369.md · Independent review of 88 prior criteria and 18 fresh screenshot pairs. Six classification decisions and review of the five proposed retirements remain open. No new exception.",
           "#45 · migration/release/fc4832d.md · Independent audits matched all 88 prior criteria and 95 proposals. Review verified eight G12c mismatches, identified a duplicate coverage row missed with extra spaces and prompted a regression check. All groups remain open. X01 covers only the LiquidJS input format.",
-          "#45 · migration/release/d9cfa0e.md · Auditors reconciled 88 criteria and 95 open proposals. Review prompted distinct post and page titles and a verified caret before each media marker. Independent visual review confirmed layout and control differences. No group or exception changed."
+          "#45 · migration/release/d9cfa0e.md · Auditors reconciled 88 criteria and 95 open proposals. Review prompted distinct post and page titles and a verified caret before each media marker. Independent visual review confirmed layout and control differences. No group or exception changed.",
+          "#46 · G12g · Independent review found a 401 on allowed HEAD counts. Corrected and rechecked 200 and 403 with cache policy. Issue and source-path controls now fail independently. The reader form and browser cookie checks remain open under G12k."
         ]
       }
     },

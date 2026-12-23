@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-// Manual review at 7663d15. A handler can implement just one branch or explicitly refuse it.
+// Manual review at 7663d15 plus access-code regeneration in #46. A handler can implement just one branch or explicitly refuse it.
 // Match complete verb/path pairs. An :id fallback or generic denial is not a resource handler.
 const admin = {
   "auth/index.ts": [
@@ -44,7 +44,7 @@ const admin = {
     "GET /users/:id/token",
     "PUT /users/:id/token",
   ],
-  "auth/settings.ts": ["GET /settings", "PUT /settings"],
+  "auth/settings.ts": ["GET /settings", "PUT /settings", "POST /settings/access_code/regenerate"],
   "auth/directory.ts": [
     "GET /users",
     "GET /users/:id",
@@ -214,7 +214,7 @@ export function census(pin, proposals) {
   }
   const main = "api/endpoints/admin/routes.js";
   return {
-    Admin: compare("Admin", endpoints(main), admin, [259, 258, 92]),
+    Admin: compare("Admin", endpoints(main), admin, [259, 258, 93]),
     Apps: compare("Apps", endpoints(main, "appsRouter", "/apps"), {}, [8, 8, 0]),
     Content: compare(
       "Content",

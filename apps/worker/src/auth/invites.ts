@@ -180,7 +180,7 @@ const acceptBody = z.object({
 
 export async function invitation(ctx: StaffContext) {
   const { db, request } = ctx;
-  const site = await db.select().from(publication).get();
+  const site = await db.select({ title: publication.title }).from(publication).get();
   if (!site)
     return failure(403, "NoPermissionError", "Setup must be completed before making this request.");
   if (request.method === "GET") {

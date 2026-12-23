@@ -11,7 +11,13 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0024_webhooks.sql](migrations/0024_webhooks.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0025_private_site.sql](migrations/0025_private_site.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+
+### Publication privacy
+
+[Migration 0025](migrations/0025_private_site.sql) leaves upgraded publications public. It generates a private feed identifier for each existing and new publication. Code changes preserve that identifier. Keep the feed URL, access code and D1 backups private.
+
+The [settings repository](src/staff.ts) separates `privateSiteSettings` from the fields used by templates and the Content API. An active Owner or Administrator can update the access code and visibility together. The same write advances the public cache revision. The [D1 checks](test/publication.test.ts) cover upgrade, setup, code rotation, demotion and rollback.
 
 ### Publication credentials
 
