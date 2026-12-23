@@ -98,13 +98,13 @@ test("rolls back recipient and newsletter errors, then recovers the single winni
   expect(await claimDelivery(db, email.id)).toBeNull();
 });
 
-test("freezes the published large document, authors and tiers while rechecking member access", async () => {
+test.each([1140, 1160])("freezes %i paragraphs and rechecks access", async (count) => {
   const [, original] = await listTiers(db);
   const tier = (await addTier(db, { name: "Beacon", currency: "USD" }, "owner"))!;
   const member = await reader("B", [tier.id]);
   await reader("A");
   const saved = await posts.create({ ...draft, visibility: "tiers", tiers: [original.id] });
-  const large = content("Šibenik ⛴ ".repeat(60), 1140);
+  const large = content("Šibenik ⛴ ".repeat(60), count);
   const published = (await posts.edit(saved.id, saved.updatedAt, {
     ...large,
     authorIds: ["writer", "owner"],

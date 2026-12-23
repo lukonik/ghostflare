@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, exists, inArray, ne, sql, type SQL } from "d
 import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { lexicalColumn, storeLexical } from "./lexical-storage";
 import { queueNewsletter, type NewsletterSend } from "./newsletters";
 import { revisionAuthor } from "./post-revisions";
 export { listPostRevisions } from "./post-revisions";
@@ -106,7 +107,7 @@ const posts = sqliteTable("posts", {
     .default(true),
   slug: text().notNull(),
   authorId: text("author_id").notNull(),
-  lexical: text().notNull(),
+  lexical: lexicalColumn().notNull(),
   html: text().notNull(),
   visibility: text({ enum: ["public", "members", "paid", "tiers"] }).notNull(),
   status: text({ enum: ["draft", "scheduled", "published"] }).notNull(),
@@ -387,7 +388,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           showTitleAndFeatureImage: input.showTitleAndFeatureImage,
           slug: input.slug,
           authorId: authorIds[0],
-          lexical: input.lexical,
+          lexical: storeLexical(input.lexical, input.html),
           html: input.html,
           visibility: input.visibility ?? "public",
           status,
@@ -543,7 +544,8 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           slug: patch.slug,
           visibility: patch.visibility,
           status: patch.status,
-          lexical: patch.lexical,
+          lexical:
+            patch.lexical === undefined ? undefined : storeLexical(patch.lexical, patch.html),
           html: patch.html,
           updatedAt,
           ...publicationFields(patch, updatedAt),

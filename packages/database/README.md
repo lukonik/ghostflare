@@ -197,6 +197,14 @@ The [pinned Ghost trace](../../migration/inventory/publish.md) observed an owner
 - **Replace** the locked save used by `PostsService.editPage` with the same conditional write as posts. The [page tests](test/pages.test.ts) upgrade an existing post with a pending email, verify type and slug checks, and force a failed revision update while publishing a large draft. A retry publishes the original draft once.
 - Fixtures use the paragraph, extended text and image shapes in `test/utils/fixtures/email-service/golden-post.json`. HTML is a fixture input. Rendering, card editing, staff permissions, restricted reader access and HTTP responses require separate comparisons.
 
+## Large drafts after #49
+
+No D1 migration is needed. The [repository](src/lexical-storage.ts) keeps HTML queryable. When the combined UTF-8 document and rendered body approach the existing 1,999,900-byte row guard, it tries gzip on the original Lexical text. Compression starts with 64 KiB left for metadata. If smaller, the stored form is a JSON string containing `ghostflare:gzip:v1:` followed by Base64. Valid Lexical documents are objects. Plain rows remain readable. The repository returns the original text, including whitespace, on writes, reads, Admin projections, webhook revisions and frozen newsletter deliveries. The post and snapshots still use their existing transaction.
+
+**Downgrades require care.** A build from before #49 cannot decode compressed rows. After writing them, keep the decoder when reverting application changes. Restoring an earlier database backup would lose subsequent edits.
+
+The [paired checks](../../migration/remediation/G01a.md) cover three document sizes through 2,030,090 combined bytes. The Admin limit for Lexical alone remains 1,999,900 bytes. A large HTML body, metadata or poorly compressible document can still exceed the stored row budget. The database rejects that write. The following measurements describe the original pilot.
+
 ## Local results for #8
 
 Run `pnpm parity storage.test.ts` with Docker and port 2370 free. The [reference test](../parity/test/storage.test.ts) submitted the same [UTF-8 fixtures](test/content.ts) to Ghost 6.85.0 on SQLite. Both sizes reopened with identical Lexical and rendered HTML. The first stale publish attempt returned 200 because all writes shared a second. Waiting across the timestamp boundary and checking that the revision advanced reproduced 409 `UPDATE_COLLISION` with the newer draft unchanged. The D1 repository advances even same-tick edits. Its email batch also skips an existing pending email when republishing after withdrawal.

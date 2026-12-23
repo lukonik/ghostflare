@@ -3,6 +3,7 @@ import { eq, sql, type SQL } from "drizzle-orm";
 import { type DrizzleD1Database } from "drizzle-orm/d1";
 import { integer, SQLiteAsyncDialect, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Post } from "./index";
+import { readLexical } from "./lexical-storage";
 import { newsletterRecipients, recipientStatus, type NewsletterAudience } from "./members";
 import { emailCountSql, clickCountSql } from "./newsletter-stats";
 export {
@@ -360,6 +361,7 @@ export async function claimDelivery(
     attempt: row.attempt,
     post: {
       ...post,
+      lexical: readLexical(post.lexical),
       id: row.post_id,
       status: "published",
       showTitleAndFeatureImage: !!post.showTitleAndFeatureImage,

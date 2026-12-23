@@ -299,9 +299,9 @@ test("rescheduling, cancellation, deletion and manual publication supersede the 
   expect(await posts.findById(deleted.id)).toBeNull();
 });
 
-test("a failed tick keeps a large document private and retry advances a late edit's version", async () => {
+test.each([1140, 1160])("retries a failed tick with %i paragraphs", async (count) => {
   await upgrade();
-  const large = content("Šibenik ⛴ ".repeat(60), 1140);
+  const large = content("Šibenik ⛴ ".repeat(60), count);
   const planned = await posts.create({ ...draft, ...schedule, ...large });
   vi.setSystemTime(tick + 999);
   const edited = (await posts.edit(planned.id, planned.updatedAt, {
@@ -329,6 +329,9 @@ test("a failed tick keeps a large document private and retry advances a late edi
   });
   expect(reopened.lexical === large.lexical).toBe(true);
   expect((await posts.findPublicById(planned.id))?.html === large.html).toBe(true);
+  const revisions = await listPostRevisions(db, planned.id, reopened.updatedAt);
+  expect(revisions.map(({ reason }) => reason)).toEqual(["initial_revision", "published"]);
+  expect(revisions.every(({ lexical }) => lexical === large.lexical)).toBe(true);
   expect(await posts.edit(planned.id, edited.updatedAt, { status: "draft" })).toBeNull();
   expect(await publishDue(db, tick + 60_000)).toBe(0);
 });

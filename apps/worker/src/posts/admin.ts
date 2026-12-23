@@ -432,8 +432,6 @@ export async function adminPosts(
     // Post.permissible excludes this relation from Contributor writes.
     tags: staff.role === "Contributor" ? undefined : input.tags,
     slug,
-    lexical,
-    html,
     visibility,
     tiers,
     featured: input.featured,
@@ -454,6 +452,11 @@ export async function adminPosts(
     const saved = existing
       ? await repo.edit(id, existing.updatedAt, {
           ...fields,
+          // Re-encoding an unchanged legacy body would look like an edit
+          // to the trigger that compares stored revision snapshots.
+          ...(lexical === existing.lexical && html === existing.html
+            ? { lexical: undefined, html: undefined }
+            : { lexical, html }),
           revisionAuthorId: writerId,
           newsletter,
           publisherId: writerId,
@@ -461,6 +464,8 @@ export async function adminPosts(
       : await repo.create(
           {
             ...fields,
+            lexical,
+            html,
             authorId: authorIds?.[0] ?? writerId,
             revisionAuthorId: writerId,
             // Ghost's generateId supplies the public tie-break for posts

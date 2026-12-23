@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { lexicalColumn } from "./lexical-storage";
 
 const revisions = sqliteTable("post_revisions", {
   id: text().primaryKey(),
@@ -9,7 +10,7 @@ const revisions = sqliteTable("post_revisions", {
   created_at: text().notNull(),
   author_id: text(),
   title: text().notNull(),
-  lexical: text().notNull(),
+  lexical: lexicalColumn().notNull(),
   feature_image: text(),
   feature_image_alt: text(),
   custom_excerpt: text(),

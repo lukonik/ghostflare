@@ -270,12 +270,17 @@ test("author filters count only matching posts and stale deletes cannot remove r
   expect(await repository.findById(other.id)).toEqual(other);
 });
 
-test("round-trips a large UTF-8 post exactly and rejects an oversized replacement", async () => {
+test("legacy uncompressed drafts retain the row guard and survive oversized edits", async () => {
   const large = content("Šibenik ⛴ ".repeat(60), 1140);
   const bytes = (value: string) => Buffer.byteLength(value, "utf8");
   expect(bytes(large.lexical)).toBe(1_097_910);
   expect(bytes(large.html)).toBe(897_180);
   const saved = await repository.create({ ...draft, ...large });
+  // Reproduce the existing on-disk representation before the first body edit.
+  await binding
+    .prepare("UPDATE posts SET lexical = ? WHERE id = ?")
+    .bind(large.lexical, saved.id)
+    .run();
   const [initial] = await listPostRevisions(binding, draft.id, saved.updatedAt);
   expect(initial.lexical === large.lexical).toBe(true);
   const reopened = await repository.findById(draft.id);
@@ -316,7 +321,11 @@ test("round-trips a large UTF-8 post exactly and rejects an oversized replacemen
   });
   expect(await repository.findById(draft.id)).toEqual(saved);
   expect(await binding.prepare("SELECT * FROM tags").first()).toBeNull();
-  const oversized = content("Šibenik ⛴ ".repeat(60), 1160);
+  // The rendered body alone can still exceed the row budget.
+  const oversized = {
+    lexical: content("&".repeat(800), 501).lexical,
+    html: `<p>${"&amp;".repeat(800)}</p>`.repeat(501),
+  };
   await expect(
     repository.edit(draft.id, saved.updatedAt, { ...oversized, status: "published" }),
   ).rejects.toMatchObject({
@@ -328,6 +337,127 @@ test("round-trips a large UTF-8 post exactly and rejects an oversized replacemen
   expect(published?.lexical === large.lexical).toBe(true);
   expect((await repository.findPublicBySlug(draft.slug))?.html === large.html).toBe(true);
 });
+
+test("preserves a 2,030,090-byte draft through projected reads, metadata edits and publication", async () => {
+  const large = content("Šibenik ⛴ ".repeat(60), 1160);
+  expect(Buffer.byteLength(large.lexical) + Buffer.byteLength(large.html)).toBe(2_030_090);
+  const smaller = await repository.create({ ...draft, id: "small", slug: "small" });
+  const saved = await repository.create({ ...draft, ...large });
+  expect(saved.lexical === large.lexical, "Lexical returned by create").toBe(true);
+  expect(saved.html === large.html, "HTML returned by create").toBe(true);
+
+  const title = "Revised harbor notes";
+  const edited = (await repository.edit(saved.id, saved.updatedAt, { title }))!;
+  expect(edited.title).toBe(title);
+  expect(edited.updatedAt).not.toBe(saved.updatedAt);
+  for (const post of [
+    edited,
+    await repository.findById(saved.id),
+    await repository.findBySlug(saved.slug),
+    await repository.findByUuid(saved.uuid),
+  ]) {
+    expect(post?.updatedAt).toBe(edited.updatedAt);
+    expect(post?.lexical === large.lexical, "Lexical after a title edit").toBe(true);
+    expect(post?.html === large.html, "HTML after a title edit").toBe(true);
+  }
+  const both = await repository.listAdmin(1, 2, "draft", undefined, ["lexical", "html"]);
+  expect(both.total).toBe(2);
+  expect(both.rows.find(({ id }) => id === smaller.id)).toMatchObject({
+    lexical: draft.lexical,
+    html: draft.html,
+  });
+  const listed = both.rows.find(({ id }) => id === saved.id);
+  expect(listed?.updatedAt).toBe(edited.updatedAt);
+  expect(listed?.lexical === large.lexical, "Lexical in the Admin listing").toBe(true);
+  expect(listed?.html === large.html, "HTML in the Admin listing").toBe(true);
+  const htmlOnly = await repository.listAdmin(1, 2, "draft", undefined, ["html"], saved.slug);
+  expect(htmlOnly.rows[0].html === large.html).toBe(true);
+  expect(htmlOnly.rows[0]).not.toHaveProperty("lexical");
+
+  const live = (await repository.edit(saved.id, edited.updatedAt, { status: "published" }))!;
+  expect(live.status).toBe("published");
+  expect(live.lexical === large.lexical, "Lexical returned by publish").toBe(true);
+  const publicReads = [
+    await repository.findPublicBySlug(live.slug),
+    await repository.findContentById(live.id),
+  ];
+  for (const post of publicReads) {
+    expect(post?.id).toBe(saved.id);
+    expect(post?.html === large.html, "Published HTML").toBe(true);
+    expect(post).not.toHaveProperty("lexical");
+  }
+  const history = await listPostRevisions(binding, live.id, live.updatedAt);
+  expect(history.map(({ created_at, reason }) => [created_at, reason])).toEqual([
+    [saved.updatedAt, "initial_revision"],
+    [live.updatedAt, "published"],
+  ]);
+  expect(history.every(({ lexical }) => lexical === large.lexical)).toBe(true);
+  expect(await listPostRevisions(binding, live.id, saved.updatedAt)).toEqual(history.slice(0, 1));
+});
+
+test("large edits preserve JSON whitespace and reject malformed documents before storage", async () => {
+  const large = content("Šibenik ⛴ ".repeat(60), 1160);
+  const lexical = "  " + large.lexical + "\n";
+  const saved = await repository.create({ ...draft, ...large, lexical });
+  expect((await repository.findById(saved.id))?.lexical === lexical).toBe(true);
+  await expect(
+    repository.edit(saved.id, saved.updatedAt, {
+      lexical: large.lexical.slice(0, -1),
+      html: large.html,
+    }),
+  ).rejects.toThrow(SyntaxError);
+  await expect(
+    repository.edit(saved.id, saved.updatedAt, {
+      lexical: JSON.stringify(large.lexical),
+      html: large.html,
+    }),
+  ).rejects.toThrow("Expected a Lexical object");
+  expect(await repository.findById(saved.id)).toEqual(saved);
+});
+
+test.each([
+  [1140, 1_995_090],
+  [1160, 2_030_090],
+])(
+  "rolls back a failed publication of %i UTF-8 paragraphs and their tag assignment",
+  async (count, bytes) => {
+    const large = content("Šibenik ⛴ ".repeat(60), count);
+    expect(Buffer.byteLength(large.lexical) + Buffer.byteLength(large.html)).toBe(bytes);
+    const saved = await repository.create({ ...draft, ...large, tags: [{ name: "Original" }] });
+    const cache = await publicRevision(binding);
+    const revisions = await listPostRevisions(binding, saved.id, saved.updatedAt);
+    await binding
+      .prepare(`CREATE TRIGGER fail_post_revision BEFORE INSERT ON post_revisions
+    WHEN NEW.reason = 'published'
+    BEGIN SELECT RAISE(ABORT, 'Post revision failed'); END`)
+      .run();
+    const replacement = content("Šibenik ⛵ ".repeat(60), count);
+    const publish = () =>
+      repository.edit(saved.id, saved.updatedAt, {
+        ...replacement,
+        status: "published",
+        tags: [{ name: "New tag" }],
+      });
+    await expect(publish()).rejects.toThrow(/Post revision failed/);
+    expect(await repository.findById(saved.id)).toEqual(saved);
+    expect(await repository.findPublicBySlug(saved.slug)).toBeNull();
+    expect(await publicRevision(binding)).toBe(cache);
+    expect(await binding.prepare("SELECT name FROM tags ORDER BY name").all()).toMatchObject({
+      results: [{ name: "Original" }],
+    });
+    expect(await listPostRevisions(binding, saved.id, "9999-01-01")).toEqual(revisions);
+
+    await binding.prepare("DROP TRIGGER fail_post_revision").run();
+    const live = (await publish())!;
+    expect(live).toMatchObject({ status: "published", tags: [{ name: "New tag" }] });
+    expect(live.updatedAt).not.toBe(saved.updatedAt);
+    expect(live.lexical === replacement.lexical).toBe(true);
+    expect((await repository.findPublicBySlug(saved.slug))?.html === replacement.html).toBe(true);
+    const restored = await listPostRevisions(binding, saved.id, live.updatedAt);
+    expect(restored).toHaveLength(2);
+    expect(restored[1].lexical === replacement.lexical).toBe(true);
+  },
+);
 
 test("only one concurrent edit wins, even within one clock tick", async () => {
   const newsletter = await newsletterFixture(binding);

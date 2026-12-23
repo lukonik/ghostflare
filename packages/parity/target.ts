@@ -46,6 +46,21 @@ export function disposableGhost(port: number) {
       compose("restart", "ghost");
       compose("up", "-d", "--wait");
     },
+    // Database fixtures are confined to this runner's disposable SQLite volume.
+    fixtureSql(statement: string) {
+      compose(
+        "exec",
+        "-T",
+        "ghost",
+        "node",
+        "-e",
+        `const { DatabaseSync } = require("node:sqlite");
+         const db = new DatabaseSync(process.env.database__connection__filename);
+         db.exec(process.argv[1]);
+         db.close();`,
+        statement,
+      );
+    },
     stop: () => compose("down", "--volumes"),
   };
 }

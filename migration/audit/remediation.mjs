@@ -63,6 +63,19 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 49,
+    finding: "G01a",
+    group: "ghost",
+    tests: ["large-draft.test.ts"],
+    operations: [
+      ["ghost/core/server/data/schema/schema.ts", "Store and reopen large Lexical and HTML pairs"],
+      [
+        "ghost/core/server/services/posts/posts-service.js",
+        "Roll back a large edit and its tag assignment",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

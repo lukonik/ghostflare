@@ -85,7 +85,12 @@ export async function checkedAdminJson<T>(
   return adminClientCall(label + " JSON response", () => response.json());
 }
 
-export async function adminIntegration(page: Page, origin: string, password: string, name: string) {
+export async function adminIntegration(
+  page: Pick<Page, "request">,
+  origin: string,
+  password: string,
+  name: string,
+) {
   const staff = page.request;
   const signedIn = await adminClientCall("Staff sign-in", () =>
     staff.post(admin + "session/", { data: { username: fixture.email, password } }),
