@@ -422,7 +422,7 @@ async function renderPage(
       302,
     );
   const page = Number(pageParam ?? (archive || pathname === "/" ? 1 : NaN));
-  const limit = 12;
+  const limit = active?.templates?.archiveLimit ?? 12;
   if (!detail && !Number.isSafeInteger(page * limit)) return missingPage();
   const view = detail ? detail.type : "index";
   if (detail) detail.html = readerHtml(detail.html, origin);
@@ -444,10 +444,28 @@ async function renderPage(
 
   if (active?.templates) {
     const template = active.templates[view] ?? active.templates.post;
-    const posts = template.query ? await queryPosts(template.query) : [];
+    let posts: PublicPost[] = [];
+    let pages;
+    if (!detail) {
+      // Check the route boundary even for a static index or a separate tag
+      // query. In those cases only the total is needed from the listing.
+      const collection = template.hasLoop && !template.query?.tag;
+      const listing = await repo.listPublic({
+        page,
+        limit: collection ? limit : 1,
+        reader,
+        tagId: tag?.id,
+        authorId: author?.id,
+      });
+      pages = pagination(page, limit, listing.total);
+      if (page > pages.pages) return missingPage({ invalidPage: true });
+      if (collection) posts = listing.posts;
+    }
+    if (template.query && (detail || template.query.tag)) posts = await queryPosts(template.query);
     return renderTheme(request, template, {
       site: { title: site.title },
       post: detail ? themePost(detail) : undefined,
+      pagination: pages,
       posts: posts.map((post) => themePost({ ...post, html: readerHtml(post.html, origin) })),
     });
   }

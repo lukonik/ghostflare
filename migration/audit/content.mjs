@@ -147,7 +147,17 @@ assert.equal(observed.posts, ghost.posts, "Keyed post protocol differs");
 
 if (process.argv.includes("--changed-privacy")) observed["Privacy enabled on reread"] = "absent";
 if (process.argv.includes("--changed-heading")) observed["extended-heading create"] = 422;
+if (process.argv.includes("--changed-archive")) observed["/page/2/"] = observed["/"];
 for (const result of [ghost, observed]) {
+  for (const [path, expected] of Object.entries({
+    "/": "200 [6,5,4,3,2]",
+    "/page/2/": "200 [1]",
+    "/page/999/": "404 []",
+    "/tag/north/": "200 [5,3,1]",
+    "/author/test/page/2/": "200 [1]",
+  })) {
+    assert.equal(result[path], expected, "Uploaded archive " + path);
+  }
   assert.equal(result["extended-heading create"], 201, "Extended H2 draft creation");
   assert.equal(result["Privacy update"], 200, "Owner privacy update");
   assert.equal(result["Privacy enabled on reread"], true, "Privacy setting was not retained");

@@ -2,8 +2,8 @@ import type { R2Bucket, R2Object } from "@cloudflare/workers-types";
 import { installedSource, type SourceFiles } from "../source";
 import type { AdminIdentity, StaffEnv } from "../auth";
 import { denied, failure, respond } from "../auth/http";
-import { validate } from "./bundle";
-import { compileTheme, type Templates, type ThemeContext } from "./liquid";
+import { compileUpload, validate } from "./bundle";
+import type { Templates, ThemeContext } from "./liquid";
 import { sourceDefinitions } from "./settings";
 import { activeKey, customThemeSettings, reactivateSource } from "./settings-api";
 export { sourceSettings } from "./settings-api";
@@ -180,7 +180,7 @@ export async function activeTheme(env: ThemeEnv) {
     return { name, source, version: object.etag };
   }
   try {
-    return { name, templates: compileTheme(files) };
+    return { name, templates: compileUpload(files, uploaded(object).package) };
   } catch {
     return null;
   }
@@ -188,7 +188,7 @@ export async function activeTheme(env: ThemeEnv) {
 
 export function renderTheme(
   request: Request,
-  template: ReturnType<typeof compileTheme>["post"],
+  template: ReturnType<typeof compileUpload>["post"],
   context: ThemeContext,
 ) {
   let html;

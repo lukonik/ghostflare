@@ -152,6 +152,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 52,
+    finding: "G05b",
+    group: "ghost",
+    tests: ["uploaded-archives.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/services/routing/controllers/collection.js",
+        "Paginate the index of an uploaded theme",
+      ],
+      [
+        "ghost/core/frontend/services/routing/controllers/channel.js",
+        "Apply the active tag or author to uploaded archive pages and counts",
+      ],
+      [
+        "ghost/core/frontend/services/rendering/format-response.js",
+        "Expose the current collection and pagination to an uploaded theme",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

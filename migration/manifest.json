@@ -2022,7 +2022,7 @@
         ],
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51
+          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52
         ],
         "operations": [
           {
@@ -3669,6 +3669,30 @@
             "target": "apps/worker/src/posts/email.ts keeps the H2 label and a blank line before the following paragraph in the free email preview.",
             "gaps": ["G03", "G08"],
             "issues": [51]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/controllers/collection.js",
+            "operation": "Paginate the index of an uploaded theme",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts uses the requested page and archive limit, counts published posts and returns 404 beyond the last page.",
+            "gaps": ["G05"],
+            "issues": [52]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/controllers/channel.js",
+            "operation": "Apply the active tag or author to uploaded archive pages and counts",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts passes the reader and route identity to packages/database/src/index.ts for both page rows and totals.",
+            "gaps": ["G05"],
+            "issues": [52]
+          },
+          {
+            "path": "ghost/core/frontend/services/rendering/format-response.js",
+            "operation": "Expose the current collection and pagination to an uploaded theme",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts supplies reader-filtered fields and pagination. apps/worker/src/themes/bundle.ts and liquid.ts compile loops with the installed page size and escape output during rendering.",
+            "gaps": ["G05"],
+            "issues": [52]
           }
         ],
         "status": "in-progress",
@@ -3715,7 +3739,8 @@
           "#48 · G12k · migration/remediation/G12k.md, packages/parity/test/private-reader.test.ts and private-signup.test.ts. At 5e46fb7 the Worker lacked inline signup. On Ghost and Worker with default self-signup, confirmation creates a member but no site grant. Code entry preserves the article query across reloads and rotation gates both anonymous tabs.",
           "#49 · G01a · migration/remediation/G01a.md, migration/release/large-post.mjs and packages/parity/test/large-draft.test.ts. The Worker at b10f0f8 returned 422 on a 2,030,090-byte edit. Ghost and the corrected Worker reopen both original sizes, reject stale edits and publication with 409, roll back body and tag changes at three sizes and publish the retried document.",
           "#50 · G01b · migration/remediation/G01b.md and packages/parity/test/editor-race.test.ts, stale-relations.test.ts and newsletter-rollback.test.ts. Ghost and the Worker reject a competing later-second save with 409 and preserve the winning draft. At 1ee90c0 the Worker rejected unchanged relation IDs. Exact ordered retries now return 200 and the current revision. Both roll back a failed email insert and submit one local message on retry.",
-          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-editor.test.ts and heading-api.test.ts verify the free-member preview, published desktop and mobile Source H2 and the email paragraph boundary on Ghost and the Worker."
+          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-editor.test.ts and heading-api.test.ts verify the free-member preview, published desktop and mobile Source H2 and the email paragraph boundary on Ghost and the Worker.",
+          "#52 · migration/remediation/G05b.md · migration/audit/content.mjs and packages/parity/test/uploaded-archives.test.ts verify ordered home, tag and author pages, scoped totals, 404s, theme changes and restricted reads on Ghost and the Worker. All four previously repeated archives now match."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3759,7 +3784,8 @@
           "#48 · G12k · Independent review added direct member denial and raw response checks, corrected feedback precedence and fallback visibility. Eight pairs rechecked after spacing fixes. The simplified footer mark and restricted policies remain open in migration/gaps.md.",
           "#49 · G01a · Independent review found insufficient room for metadata. The intermediate build failed at 1,999,802 bytes. Reserving 64 KiB before compression and checking the published identity and superseded body passed on both targets. Hosted limits and larger documents remain open in G01. A storage-only change previously created a spurious history entry on first edit. The Worker comparison now checks consistent revision reasons on plain and compressed drafts. G09e tracks the separate Ghost difference when changing Featured.",
           "#50 · G01b · Independent review identified missing preview invalidation and requested an unrelated Author check. Ghost supplied all four URLs and the intermediate Worker omitted them. Both now return them on the authorized draft retry and deny the unrelated Author. Same-second saves, stale reorder and alt text, null revisions, collision metrics and hosted contention remain open.",
-          "#51 · Independent review caught a joined email paragraph and a different mobile line break. Corrected and rerun. The four screenshot pairs agree on the heading. The audience control and surrounding page sections remain open."
+          "#51 · Independent review caught a joined email paragraph and a different mobile line break. Corrected and rerun. The four screenshot pairs agree on the heading. The audience control and surrounding page sections remain open.",
+          "#52 · Independent review requested a separate literal tag query on a different archive. Both sites retained route totals and boundaries. The two anonymous screenshots match at both widths. Large archive resource limits remain open under G05i."
         ]
       }
     },

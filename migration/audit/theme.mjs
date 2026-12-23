@@ -6,7 +6,7 @@ const { strToU8, zipSync } = createRequire(
   new URL("../../packages/parity/package.json", import.meta.url),
 )("fflate");
 
-// Like theme-helpers.ts, use five entries per page. Liquid exposes posts only through get.
+// Retain the original unfiltered index declaration to exercise existing uploads.
 function archive(liquid) {
   const pkg = {
     name: "harbor",

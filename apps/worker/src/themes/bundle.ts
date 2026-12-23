@@ -10,6 +10,21 @@ const manifest = z.looseObject({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
 });
 
+// Installed archives already store package.json in R2 metadata. Use the same
+// page size for the upload expansion check and every subsequent compilation.
+const pageSize = z.object({
+  config: z.object({
+    posts_per_page: z
+      .union([z.number(), z.string().regex(/^\d+$/).transform(Number)])
+      .pipe(z.int().positive()),
+  }),
+});
+
+export function compileUpload(templates: Templates, pkg: unknown) {
+  const parsed = pageSize.safeParse(pkg);
+  return compileTheme(templates, parsed.success ? parsed.data.config.posts_per_page : 5);
+}
+
 export function validate(bytes: Uint8Array) {
   const allowed = new Set([
     "package.json",
@@ -82,6 +97,6 @@ export function validate(bytes: Uint8Array) {
       group[match[2]] = decoder.decode(data);
     }
   }
-  compileTheme(templates);
+  compileUpload(templates, pkg);
   return { metadata, templates };
 }

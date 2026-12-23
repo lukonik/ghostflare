@@ -22,6 +22,14 @@ export interface ThemeContext {
   site: { title: string };
   post?: ThemePost;
   posts: ThemePost[];
+  pagination?: {
+    page: number;
+    limit: number;
+    pages: number;
+    total: number;
+    prev: number | null;
+    next: number | null;
+  };
 }
 
 export interface PostQuery {
@@ -45,13 +53,16 @@ function postQuery(args: string, index: boolean): PostQuery {
 }
 
 const output =
-  /^(?:site\.title|(?:post|item)\.(?:title|slug|url|html|excerpt|author|access))(?:\s*\|\s*(?:upcase|downcase|capitalize|strip)){0,3}$/;
+  /^(?:site\.title|pagination\.(?:page|limit|pages|total|prev|next)|(?:post|item)\.(?:title|slug|url|html|excerpt|author|access))(?:\s*\|\s*(?:upcase|downcase|capitalize|strip)){0,3}$/;
 const layout = /^(['"])([a-z][a-z0-9_-]{0,63})\1$/;
 const partial = /^(['"])([a-z][a-z0-9_-]{0,63})\1(?:,\s*(?:post:\s*(item|post)|site:\s*site))?$/;
 
 // Liquid's in-memory filesystem has one namespace. Layouts can only wrap
 // views, and partials are leaves. No path lookup can leave this R2 object.
-export function compileTheme({ layouts = {}, partials = {}, ...views }: Templates) {
+export function compileTheme(
+  { layouts = {}, partials = {}, ...views }: Templates,
+  postsPerPage: number,
+) {
   const files: Record<string, string> = Object.create(null);
   for (const group of [layouts, partials]) {
     for (const [name, text] of Object.entries(group)) {
@@ -79,10 +90,11 @@ export function compileTheme({ layouts = {}, partials = {}, ...views }: Template
     if (!text.trim() || text.length > 128 * 1024) throw new Error("Invalid template");
     let query: PostQuery | undefined;
     let loop = false;
+    let hasLoop = false;
     let block = false;
     const cost = { tokens: 0, length: 0 };
     function charge({ tokens, length }: Cost) {
-      const copies = loop && query ? query.limit : 1;
+      const copies = loop ? (query?.limit ?? postsPerPage) : 1;
       cost.tokens += tokens * copies;
       cost.length += length * copies;
       if (cost.tokens > 4096 || cost.length > 1024 * 1024) {
@@ -123,12 +135,14 @@ export function compileTheme({ layouts = {}, partials = {}, ...views }: Template
           return true;
         }
       }
-      if (view && name === "get" && !query) {
+      // A later declaration must never change the size of an already costed loop.
+      if (view && name === "get" && !query && !hasLoop) {
         query = postQuery(args, role === "index");
         return false;
       }
-      if (query && name === "for" && args === "item in posts" && !loop) {
+      if ((query || role === "index") && name === "for" && args === "item in posts" && !loop) {
         loop = true;
+        hasLoop = true;
         return true;
       }
       if (loop && name === "endfor" && !args) {
@@ -143,6 +157,7 @@ export function compileTheme({ layouts = {}, partials = {}, ...views }: Template
     return {
       cost,
       query,
+      hasLoop,
       render: (context: ThemeContext) => engine.renderSync(compiled, context) as string,
     };
   }
@@ -150,8 +165,12 @@ export function compileTheme({ layouts = {}, partials = {}, ...views }: Template
   for (const [name, text] of Object.entries(partials))
     costs.set(name, compile(text, "partial").cost);
   for (const [name, text] of Object.entries(layouts)) costs.set(name, compile(text, "layout").cost);
+  const index = compile(views.index, "index");
   return {
-    index: compile(views.index, "index"),
+    index,
+    // Existing index themes declare their archive with an unfiltered get.
+    // A literal tag requests a separate list, independent of the route.
+    archiveLimit: index.query && !index.query.tag ? index.query.limit : postsPerPage,
     post: compile(views.post, "post"),
     page: views.page === undefined ? undefined : compile(views.page, "page"),
   };

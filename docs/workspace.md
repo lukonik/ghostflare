@@ -243,7 +243,7 @@ The default build follows the private reference configuration. To include Open G
 
 In Admin, select **Change theme** in the sidebar as Owner or Administrator. Choose **Upload theme**, select a ZIP and activate it. Give the ZIP a name such as `journal.zip`. Keep `package.json`, `index.liquid`, `post.liquid` and an optional `page.liquid` at its root. The page view falls back to the post template. Use `{"name":"journal","version":"1.0.0"}` for the manifest.
 
-Use this shell in `layouts/default.liquid` and start `index.liquid` with `{% layout 'default' %}<h1>Journal</h1>`.
+Use this shell in `layouts/default.liquid`.
 
 ```liquid
 <!doctype html>
@@ -252,6 +252,21 @@ Use this shell in `layouts/default.liquid` and start `index.liquid` with `{% lay
   <body><header>{{ site.title }}</header><main>{% block %}{% endblock %}</main></body>
 </html>
 ```
+
+In `index.liquid`, loop over the current page of posts. The homepage, tag and author archives share this template. Set `"config": {"posts_per_page": 5}` in `package.json` to choose the page size. Five is the default. The archive count and page boundaries reflect the requested tag or author. A request past the last page returns 404.
+
+```liquid
+{% layout 'default' %}
+<h1>Journal</h1>
+{% for item in posts %}
+  {% render 'card', post: item %}
+{% else %}
+  <p>No posts yet.</p>
+{% endfor %}
+<p>Page {{ pagination.page }} of {{ pagination.pages }} · {{ pagination.total }} posts</p>
+```
+
+`pagination.limit` gives the page size. `pagination.prev` and `pagination.next` give the adjacent page numbers and render blank at the corresponding boundary. Existing index templates that declare `{% get posts, limit: 5 %}` before the loop use that explicit limit as their archive page size. A literal tag query instead shows a separate fixed list on every valid page. Its results leave the route's pagination unchanged.
 
 In `post.liquid`, ask for the newest four other posts tagged with the current article's primary tag. A matching tag can appear anywhere on another post. Omit the `tag` argument to get Source's default selection.
 

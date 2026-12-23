@@ -16,7 +16,13 @@ const laterFindings = new Map([
   ["G12k", 48],
 ]);
 const check = (modules = saved.modules, tests = files, later = laterFindings) =>
-  checkRemediation(modules, tests, published, new Set(["G12g", "G01a", "G01b", "G03d"]), later);
+  checkRemediation(
+    modules,
+    tests,
+    published,
+    new Set(["G12g", "G01a", "G01b", "G03d", "G05b"]),
+    later,
+  );
 
 test("pending publication preserves the original scenarios, operations and files", () => {
   const modules = check();
@@ -61,6 +67,7 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G03d", 51, "koenig/kg-utils", [], 1],
   ["G03d", 51, "koenig/koenig-lexical", ["heading-editor.test.ts"], 1],
   ["G03d", 51, "ghost", []],
+  ["G05b", 52, "ghost", ["uploaded-archives.test.ts"], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group}`, () => {
     if (laterFindings.has(finding)) {
