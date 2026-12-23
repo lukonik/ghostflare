@@ -4,6 +4,7 @@ import {
   createPostRepository,
   createTagRepository,
   listTiers,
+  readContentOffer,
   type Reader,
   type Tier,
 } from "@ghostflare/database";
@@ -202,6 +203,15 @@ export async function contentResponse(url: URL, env: StaffEnv) {
     return readContentNewsletters(searchParams, env);
   if (pathname === "/ghost/api/content/recommendations/")
     return readContentRecommendations(searchParams, env);
+  const offerPath = /^\/ghost\/api\/content\/offers\/([^/]+)\/$/.exec(pathname);
+  if (offerPath) {
+    const offer = await readContentOffer(env.DB, offerPath[1]);
+    if (!offer)
+      return failure(404, "NotFoundError", "Resource not found error, cannot read offer.", {
+        context: "Offer not found.",
+      });
+    return respond(200, { offers: [offer] });
+  }
   if (pathname === "/ghost/api/content/tiers/") return browseTiers(url, env, false);
   if (pathname.startsWith("/ghost/api/content/authors/")) return readAuthors(url, env);
   if (pathname.startsWith("/ghost/api/content/tags/")) return readTags(url, env, false);
@@ -262,14 +272,7 @@ export async function contentResponse(url: URL, env: StaffEnv) {
   const match = /^\/ghost\/api\/content\/pages\/(?:(?:slug\/([^/]+)|([a-z0-9_-]+))\/)?$/.exec(
     pathname,
   );
-  // G12b still needs a populated offer.
-  if (!match) {
-    if (pathname.startsWith("/ghost/api/content/offers/"))
-      return failure(404, "NotFoundError", "Resource not found error, cannot read offer.", {
-        context: "Offer not found.",
-      });
-    return failure(404, "NotFoundError", "Resource not found");
-  }
+  if (!match) return failure(404, "NotFoundError", "Resource not found");
   const [, slug, id] = match;
   const repo = createPostRepository(env.DB, "page");
   if (!slug && !id) {

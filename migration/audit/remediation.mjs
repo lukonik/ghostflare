@@ -356,6 +356,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 58,
+    finding: "G12b",
+    group: "ghost",
+    tests: ["content-offers.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/offers-public.js",
+        "Read an offer by ID with the publication key",
+      ],
+      [
+        "ghost/core/server/services/offers/offer-bookshelf-repository.js",
+        "Load an offer with its optional tier",
+      ],
+      [
+        "ghost/core/server/services/offers/domain/models/offer.js",
+        "Validate signup and retention offers before returning their details",
+      ],
+      [
+        "ghost/core/server/services/offers/application/offer-mapper.ts",
+        "Map discount amounts, currency and duration for offer reads",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/offers.js",
+        "Project public offer fields and tier identity for Content clients",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

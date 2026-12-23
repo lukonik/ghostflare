@@ -11,7 +11,13 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0027_content_recommendations.sql](migrations/0027_content_recommendations.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0028_content_offers.sql](migrations/0028_content_offers.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+
+### Content API offers
+
+Apply [migration 0028](migrations/0028_content_offers.sql) after 0027. The offers table starts empty. The [reader](src/offers.ts) loads the offer and current tier name in one query. Signup offers require a tier. Retention offers have none. An archived offer remains readable by ID with its archived status. The response omits the code, coupon ID and timestamps.
+
+The [D1 checks](test/offers.test.ts) seed synthetic offers directly. They cover discount and duration limits, invalid combinations, tier changes and rollback after a failed tier assignment. Offer management, checkout and redemption remain separate work.
 
 ### Content API recommendations
 

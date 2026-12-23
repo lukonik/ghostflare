@@ -5,6 +5,7 @@ import { content } from "../../database/test/content";
 import { checkedAdminJson } from "../admin-client-helpers";
 import { fixture } from "../fixture";
 import { admin, worker } from "../member-helpers";
+import { activeOffer, seedActiveOffer } from "../offer-fixture";
 import { disposableGhost } from "../target";
 
 const api = "/ghost/api/content/";
@@ -39,10 +40,10 @@ function jsonHeaders(response: Response, label: string) {
   );
 }
 
-async function preflight(read: Reader, path: string) {
+async function preflight(read: Reader, path: string, requested = "accept-version, x-client") {
   const response = await read(path, "OPTIONS", {
     "Access-Control-Request-Method": "GET",
-    "Access-Control-Request-Headers": "accept-version, x-client",
+    "Access-Control-Request-Headers": requested,
   });
   expect(response.status, path).toBe(204);
   commonHeaders(response, path);
@@ -51,9 +52,7 @@ async function preflight(read: Reader, path: string) {
   );
   const allowedHeaders = response.headers.get("access-control-allow-headers");
   const changed = import.meta.env.MODE === "changed" && path === "pages/";
-  expect(changed ? "accept-version" : allowedHeaders, path + " requested headers").toBe(
-    "accept-version, x-client",
-  );
+  expect(changed ? "accept-version" : allowedHeaders, path + " requested headers").toBe(requested);
   expect(response.headers.get("access-control-max-age"), path).toBe("86400");
   const vary = response.headers.get("vary")?.toLowerCase().split(/,\s*/);
   expect(vary, path).toContain("access-control-request-headers");
@@ -159,6 +158,9 @@ async function conditionalRead(read: Reader, path: string, query: string) {
 
   const head = await read(path + query, "HEAD");
   expect(head.status, "Unconditional HEAD").toBe(200);
+  commonHeaders(head, "Unconditional HEAD");
+  jsonHeaders(head, "Unconditional HEAD");
+  expect(head.headers.get("cache-control")).toBe(publicCache);
   expect(head.headers.get("etag"), "HEAD returns the GET validator").toBe(etag);
   expect(head.headers.get("content-length"), "HEAD returns the GET representation size").toBe(
     String(bodyLength),
@@ -421,6 +423,17 @@ test("Content API supports cross-origin reads, preflights, redirects and typed e
     await preflight(read, offer + "/");
     await rejected(read, offer + "/", "", "GET", 403, noKey);
     await redirect(read, offer, query, "GET");
+
+    await seedActiveOffer(site);
+    const active = "offers/" + activeOffer.id;
+    await preflight(read, active + "/", "content-type, accept-version");
+    for (const method of ["GET", "HEAD"] as const) {
+      await redirect(read, active, redirectQuery, method);
+      await rejected(read, active, "", method, 403, noKey);
+      await rejected(read, active + "/", unknownKey, method, 401, invalidKey);
+      await rejected(read, active + "/", query + "&key=" + key, method, 400, repeatedKey);
+    }
+    await conditionalRead(read, active + "/", query);
   } finally {
     try {
       await staff.dispose();

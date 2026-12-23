@@ -12,6 +12,7 @@ import { readingTime } from "./reading-time";
 export { readingTime } from "./reading-time";
 export { ContentQueryError, parseContentFilter } from "./content-query";
 export { browseContentRecommendations, RecommendationOrderError } from "./recommendations";
+export { readContentOffer } from "./offers";
 import { sharingColumns, sharingFields, type SharingFields } from "./sharing";
 export { sharingFields, type SharingFields } from "./sharing";
 import { insertTiers, replaceTiers, tierRows, withTiers, tierWriteError, type Tier } from "./tiers";

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { content } from "../../packages/database/test/content.ts";
 import { fixture } from "../../packages/parity/fixture.ts";
+import { activeOffer, seedActiveOffer } from "../../packages/parity/offer-fixture.ts";
 import { disposableGhost } from "../../packages/parity/target.ts";
 import { workerPublication } from "../../packages/parity/worker-target.ts";
 import { compareArchive } from "./theme.mjs";
@@ -12,6 +13,8 @@ const { request } = createRequire(new URL("../../packages/parity/package.json", 
   "playwright",
 );
 
+const absentOfferPath = "offers/000000000000000000000001";
+const activeOfferPath = "offers/" + activeOffer.id;
 const paths = [
   "posts",
   "pages",
@@ -21,7 +24,8 @@ const paths = [
   "tiers",
   "newsletters",
   "recommendations",
-  "offers/000000000000000000000001",
+  absentOfferPath,
+  activeOfferPath,
   "search-index/posts",
   "search-index/authors",
   "search-index/tags",
@@ -108,6 +112,7 @@ async function observe(site, liquid) {
     const home = await (await fetch(origin + "/", { redirect: "error" })).text();
     const key = home.match(/data-key="([a-f0-9]+)"/)?.[1];
     assert.ok(key, "Missing fixture Content key");
+    await seedActiveOffer(site);
     const results = {};
     for (const path of paths) {
       const url = new URL("/ghost/api/content/" + path + "/", origin);
@@ -123,6 +128,9 @@ async function observe(site, liquid) {
         if (method === "GET" && path === "posts") {
           assert.equal(res.status, 200, "Keyed posts control");
           assert.ok(Array.isArray(JSON.parse(body).posts));
+        }
+        if (method === "GET" && path === activeOfferPath && res.status === 200) {
+          assert.deepEqual(JSON.parse(body), { offers: [activeOffer] }, "Public offer and tier");
         }
         cells.push(res.status + (cors === "*" ? "*" : cors ? " other" : ""));
       }
@@ -152,13 +160,14 @@ if (process.argv.includes("--changed-content")) observed.pages = "200* 405* 204*
 if (process.argv.includes("--changed-search")) observed["search-index/posts"] = "404* 404* 204*";
 if (process.argv.includes("--changed-newsletters")) observed.newsletters = "404* 404* 204*";
 if (process.argv.includes("--changed-recommendations")) observed.recommendations = "404* 404* 204*";
+if (process.argv.includes("--changed-offer")) observed[activeOfferPath] = "404* 404* 204*";
 if (process.argv.includes("--changed-listing")) observed["Admin pages limit=101"] = 400;
 for (const result of [ghost, observed]) {
   for (const label of ["Admin posts", "Admin pages", "Content pages"]) {
     assert.equal(result[label + " limit=101"], 200, label + " listing cap");
   }
   for (const path of paths) {
-    const expected = path.startsWith("offers/") ? "404" : "200";
+    const expected = path === absentOfferPath ? "404" : "200";
     assert.equal(result[path], `${expected}* ${expected}* 204*`, "Content protocol for " + path);
   }
   for (const [path, expected] of Object.entries({
