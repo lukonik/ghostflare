@@ -508,6 +508,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 63,
+    finding: "G06c",
+    group: "ghost",
+    tests: ["comment-post.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/comment.js",
+        "Load the published post identifier with a comment or reply",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Return included post UUIDs without reader excerpts",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/url.js",
+        "Link withdrawn posts to the current preview in moderation",
+      ],
+    ],
+  },
+  {
+    issue: 63,
+    finding: "G06c",
+    group: "packages/api-framework",
+    tests: [],
+    operations: [
+      [
+        "packages/api-framework/src/utils/options.ts",
+        "Normalize comment relation includes and projected post fields",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

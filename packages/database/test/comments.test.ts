@@ -69,7 +69,8 @@ test("moderation preserves only paths to visible replies and redacts the whole p
   expect(JSON.stringify(result)).not.toMatch(
     /Question|Private|Hidden leaf|@example|reports|dislikes|Gated text/,
   );
-  expect(result.rows[0].post).not.toHaveProperty("uuid");
+  const { uuid } = (await createPostRepository(db).findById(draft.id))!;
+  expect(result.rows[0].post.uuid).toBe(uuid);
   expect(result.rows[0].post).not.toHaveProperty("excerpt_html");
   expect((await fresh.get(reply.id)).parent).toBeUndefined();
   expect((await fresh.get(reply.id, undefined, undefined, true)).parent).toMatchObject({
@@ -81,7 +82,11 @@ test("moderation preserves only paths to visible replies and redacts the whole p
     (await fresh.list({ ...admin, includeParent: true })).rows.find((item) => item.id === reply.id)
       ?.parent,
   ).toMatchObject({ id, html: root.html, pinned: true });
-  expect((await fresh.get(id, undefined, "owner")).post.excerpt_html).toEqual(draft.html);
+  expect((await fresh.get(id, undefined, "owner")).post).toMatchObject({
+    status: "published",
+    uuid,
+    excerpt_html: draft.html,
+  });
   expect(await fresh.get(reply.id)).toMatchObject({ html: null, status: "hidden" });
   expect((await fresh.list({ ...page, parentId: id })).rows).toHaveLength(2);
   expect(await fresh.get(id, undefined, "owner")).toMatchObject({
@@ -196,11 +201,22 @@ test("paid and tier gates apply to new posts, replies and votes, even after a pr
   const gated = (await posts.edit(draft.id, current.updatedAt, {
     visibility: "tiers",
     tiers: [tier.id],
+    custom_excerpt: "Staff excerpt",
   }))!;
   await updatePublicationSettings(db, "owner", { comments_enabled: "all" });
   await comments.vote(first, id, 1);
   await setMemberTiers(db, first, [], "owner");
-  expect(await comments.list(thread)).toMatchObject({
+  const relation = {
+    id: draft.id,
+    uuid: current.uuid,
+    title: draft.title,
+    slug: draft.slug,
+    feature_image: null,
+  };
+  expect((await comments.get(id, first)).post).toEqual(relation);
+  const discussion = await comments.list(thread);
+  expect(discussion.rows[0].post).toEqual(relation);
+  expect(discussion).toMatchObject({
     total: 1,
     rows: [{ id, liked: false, html: root.html }],
   });
@@ -214,14 +230,20 @@ test("paid and tier gates apply to new posts, replies and votes, even after a pr
   expect(await comments.edit(first, id, "Edited")).toMatchObject({
     html: "Edited",
     edited_at: expect.any(String),
+    post: relation,
   });
   await posts.edit(draft.id, gated.updatedAt, { status: "draft" });
   await expect(comments.get(id)).rejects.toMatchObject({ code: "notFound" });
+  await expect(comments.get(id, first)).rejects.toMatchObject({ code: "notFound" });
+  await expect(comments.edit(first, id, "No")).rejects.toMatchObject({ code: "notFound" });
   await expect(comments.add(first, root)).rejects.toMatchObject({ code: "notFound" });
   expect(await comments.list(page)).toEqual({ rows: [], total: 0 });
+  expect(await comments.list({ ...thread, memberId: first })).toEqual({ rows: [], total: 0 });
   expect(await comments.list({ ...admin, reported: true })).toMatchObject({
     total: 1,
-    rows: [{ id, html: "Edited" }],
+    rows: [
+      { id, html: "Edited", post: { ...relation, status: "draft", excerpt: "Staff excerpt" } },
+    ],
   });
   expect(await comments.counts()).toEqual({});
 });

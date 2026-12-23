@@ -2,6 +2,7 @@ import { integrationPermission, type AdminActor } from "./api-keys";
 import type { D1Database } from "@cloudflare/workers-types";
 import { sql, type SQL } from "drizzle-orm";
 import { SQLiteAsyncDialect } from "drizzle-orm/sqlite-core";
+import type { Post } from "./index";
 import { commentingState, type CommentingState } from "./member-commenting";
 
 export type CommentStatus = "published" | "hidden" | "deleted";
@@ -54,7 +55,8 @@ export interface Comment {
     title: string;
     slug: string;
     feature_image: string | null;
-    uuid?: string;
+    uuid: string;
+    status?: Post["status"];
     excerpt?: string | null;
     excerpt_html?: string | null;
   };
@@ -213,10 +215,10 @@ function project(actor: Actor) {
       'id', m.id, 'uuid', m.uuid, 'name', nullif(u.name, ''), 'expertise', m.expertise,
       'avatar_image', u.image ${admin ? sql`, 'email', u.email, 'reason', m.commenting_reason, 'until', m.commenting_until` : sql``}
     ) end as member,
-    json_object('id', p.id, 'title', p.title, 'slug', p.slug, 'feature_image', p.feature_image
+    json_object('id', p.id, 'uuid', p.uuid, 'title', p.title, 'slug', p.slug, 'feature_image', p.feature_image
       ${
         admin
-          ? sql`, 'uuid', p.uuid, 'excerpt', nullif(p.custom_excerpt,''),
+          ? sql`, 'status', p.status, 'excerpt', nullif(p.custom_excerpt,''),
         'excerpt_html', case when i.nested = 0 and nullif(p.custom_excerpt,'') is null then substr(p.html,1,8000) end`
           : sql``
       }) as post,

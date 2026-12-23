@@ -191,8 +191,11 @@ async function comments(
   if (!route) return new Response(null, { status: 404 });
   const [, postId, id, subresource] = route;
   const flat = admin && method === "GET" && !path;
-  const includeParent = flat || url.searchParams.get("include")?.split(",").includes("parent");
-  const format = commentMapper(url, admin, flat);
+  const { format, includeParent } = commentMapper(url, admin, {
+    flat,
+    list: method === "GET" && (!id || subresource === "replies"),
+    method,
+  });
   const action = subresource ?? (method === "POST" ? "add" : "edit");
   let deleting = false;
   try {

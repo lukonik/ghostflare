@@ -1,17 +1,97 @@
 import type { Comment } from "@ghostflare/database/comments";
+import { queryOption, selectedFields } from "../posts/listing";
 import { paragraphText } from "../source";
 import { commentSnippet } from "./content";
 
-export function commentMapper(url: URL, admin: boolean, flat: boolean) {
-  const fields = url.searchParams
-    .get("fields")
-    ?.split(",")
-    .map((field) => field.trim());
-  const include = flat ? undefined : url.searchParams.get("include")?.split(",");
-  const showPost = flat || include?.includes("post");
+// On lists Ghost fetches all columns if none of the requested ones exist.
+// A single read always selects ID and status. Only a row with post_id can
+// load the post relation. The computed pinned column also narrows the query.
+const commentColumns = new Set([
+  "id",
+  "post_id",
+  "member_id",
+  "parent_id",
+  "in_reply_to_id",
+  "status",
+  "html",
+  "created_at",
+  "updated_at",
+  "edited_at",
+  "pinned_at",
+  "pinned",
+]);
+
+function includes(params: URLSearchParams, adminList: boolean) {
+  const value = queryOption(params, "include");
+  if (!value) return;
+  const names = Array.isArray(value) ? value.map(String) : value.trim().toLowerCase().split(",");
+  // Admin browse normalizes each value. Other routes validate names first.
+  return adminList ? names.map((name) => name.trim().toLowerCase()) : names;
+}
+
+type CommentRequest = { flat: boolean; list: boolean; method: string };
+
+function projection(
+  params: URLSearchParams,
+  admin: boolean,
+  { flat, list, method }: CommentRequest,
+) {
+  const include = flat || (admin && method === "PUT") ? undefined : includes(params, admin && list);
+  const columns = !flat && method === "GET" ? selectedFields(params) : undefined;
+  // Ghost's count relations select comments.* before loading foreign keys.
+  // Lists narrow the returned columns again. Single reads keep the full row.
+  const withCounts =
+    !include ||
+    include.some(
+      (name) =>
+        ["count.replies", "count.direct_replies", "count.likes", "liked", "disliked"].includes(
+          name,
+        ) ||
+        (admin && ["count.dislikes", "count.reports"].includes(name)),
+    );
+  const selected =
+    columns && (list ? columns.some((name) => commentColumns.has(name)) : !withCounts)
+      ? new Set(columns)
+      : undefined;
+  if (selected && !list) {
+    selected.add("id");
+    selected.add("status");
+  }
+  const loaded = (name: string) => !selected || selected.has(name);
+
+  // Ghost's mapper applies a second mask for scalar fields. Repeated fields
+  // keep the columns fetched above and the mapper's derived values.
+  const raw = queryOption(params, "fields");
+  let fields: Set<string> | undefined;
+  if (typeof raw === "string" && raw) {
+    fields = new Set(raw.split(",").map((field) => field.trim()));
+  } else if (selected) {
+    fields = new Set([...selected, "in_reply_to_id", "in_reply_to_snippet", "pinned"]);
+    if (!admin && !loaded("status")) fields.add("html");
+  }
+  const canLoad = (key: string) => withCounts || loaded(key);
+  return {
+    fields,
+    include,
+    loaded,
+    canLoad,
+    showPost: flat || (include?.includes("post") && canLoad("post_id")),
+    showUrl: !columns || columns.includes("url"),
+    showPin: (list && loaded("pinned")) || (loaded("pinned_at") && (admin || loaded("status"))),
+    showCounts: !list || !columns,
+  };
+}
+
+export function commentMapper(url: URL, admin: boolean, options: CommentRequest) {
+  const { flat } = options;
+  const { loaded, canLoad, fields, include, showPost, showUrl, showPin, showCounts } = projection(
+    url.searchParams,
+    admin,
+    options,
+  );
   function project(values: object) {
     return fields
-      ? Object.fromEntries(Object.entries(values).filter(([key]) => fields.includes(key)))
+      ? Object.fromEntries(Object.entries(values).filter(([key]) => fields.has(key)))
       : values;
   }
   function format(row: Comment, nested = false): object {
@@ -28,13 +108,13 @@ export function commentMapper(url: URL, admin: boolean, flat: boolean) {
     const values = {
       id: row.id,
       parent_id,
-      in_reply_to_id,
+      in_reply_to_id: loaded("in_reply_to_id") ? in_reply_to_id : null,
       in_reply_to_snippet: snippet,
       status: row.status,
-      html: removed ? null : row.html,
+      html: removed || (!admin && !nested && !loaded("status")) ? null : row.html,
       created_at: row.created_at,
       edited_at: row.edited_at,
-      pinned: !removed && row.pinned,
+      pinned: !removed && row.pinned && showPin,
     };
     const counts = {
       ...(!nested && requested("count.replies") && { replies: count.replies }),
@@ -43,12 +123,11 @@ export function commentMapper(url: URL, admin: boolean, flat: boolean) {
       ...(admin && requested("count.dislikes") && { dislikes: count.dislikes }),
       ...(admin && requested("count.reports") && { reports: count.reports }),
     };
-    // The post UUID is a preview capability on this Worker. A discussion
-    // stays readable on paid posts, but its metadata cannot unlock the post.
+    const reactions = !flat && (nested || showCounts);
     return {
       ...project(values),
       member:
-        member && requested("member")
+        member && requested("member") && (nested || canLoad("member_id"))
           ? {
               id: member.id,
               uuid: member.uuid,
@@ -66,28 +145,40 @@ export function commentMapper(url: URL, admin: boolean, flat: boolean) {
         !nested && {
           post: {
             id: post.id,
+            uuid: post.uuid,
             title: post.title,
             feature_image: post.feature_image,
-            url: url.origin + "/" + encodeURIComponent(post.slug) + "/",
+            ...(showUrl && {
+              url:
+                url.origin +
+                (admin && post.status !== "published"
+                  ? "/p/" + post.uuid + "/"
+                  : "/" + encodeURIComponent(post.slug) + "/"),
+            }),
             ...(admin && {
-              uuid: post.uuid,
               excerpt:
                 post.excerpt || paragraphText(post.excerpt_html ?? "").slice(0, 500) || undefined,
             }),
           },
         }),
-      ...(!flat && requested("liked") && { liked: row.liked }),
-      ...(!flat && requested("disliked") && { disliked: row.disliked }),
+      ...(reactions && requested("liked") && { liked: row.liked }),
+      ...(reactions && requested("disliked") && { disliked: row.disliked }),
       ...(row.parent &&
         !nested && {
           parent: { ...project({ ...row.parent, in_reply_to_snippet: null }), member: null },
         }),
-      ...(Object.keys(counts).length && { count: counts }),
+      ...((nested || showCounts) &&
+        (Object.keys(counts).length || requested("liked") || requested("disliked")) && {
+          count: counts,
+        }),
       ...(row.replies &&
         (requested("replies") || include?.some((key) => key.startsWith("replies."))) && {
           replies: row.replies.map((reply) => format(reply, true)),
         }),
     };
   }
-  return (row: Comment) => format(row);
+  return {
+    format: (row: Comment) => format(row),
+    includeParent: flat || (include?.includes("parent") && canLoad("parent_id")),
+  };
 }

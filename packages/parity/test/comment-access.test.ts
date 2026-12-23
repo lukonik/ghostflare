@@ -2,7 +2,7 @@ import type { APIResponse } from "playwright";
 import { expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
-import { admin, followLink, requestLink, withMemberPublication, worker } from "../member-helpers";
+import { admin, followLink, requestLink, withMemberPublication } from "../member-helpers";
 
 const comments = "/members/api/comments/";
 const changed = import.meta.env.MODE === "changed";
@@ -72,17 +72,26 @@ test("Losing paid access preserves the discussion and authorship but stops new p
       expect(internal.post.excerpt.trim()).toBe(secret);
       await grant(false);
       await checkArticle(false);
-      for (const endpoint of [comments + "post/" + id + "/", path]) {
-        const response = await read(endpoint + "?include=post");
-        expect(response.status).toBe(200);
-        const raw = await response.text();
-        const [comment] = JSON.parse(raw).comments;
-        expect(comment).toMatchObject({ html, post: { id, title: post.title } });
-        expect(comment.post).not.toHaveProperty("excerpt");
-        const inspected = changed ? raw + secret : raw;
-        expect(inspected.includes(secret), "Discussion must omit the paid paragraph").toBe(false);
-        if (worker)
-          expect(raw.includes(post.uuid), "Never include the preview credential").toBe(false);
+      for (const [viewer, get] of [
+        ["Anonymous", read],
+        ["Former subscriber", (endpoint: string) => api.get(endpoint)],
+      ] as const) {
+        for (const endpoint of [comments + "post/" + id + "/", path]) {
+          const response = await get(endpoint + "?include=post");
+          const status =
+            typeof response.status === "function" ? response.status() : response.status;
+          expect(status, viewer + " discussion status").toBe(200);
+          const raw = await response.text();
+          const [comment] = JSON.parse(raw).comments;
+          expect(comment).toMatchObject({ html, post: { id, title: post.title } });
+          expect.soft(comment.post.uuid === post.uuid, viewer + " discussion UUID").toBe(true);
+          expect(comment.post).not.toHaveProperty("excerpt");
+          const inspected =
+            changed && viewer === "Anonymous" && endpoint === path ? raw + secret : raw;
+          expect
+            .soft(inspected.includes(secret), "Discussion must omit the paid paragraph")
+            .toBe(false);
+        }
       }
       expect((await postComment()).status()).toBe(403);
       expect((await api.delete(path + "like/")).status()).toBe(204);
