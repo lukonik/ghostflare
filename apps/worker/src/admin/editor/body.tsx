@@ -175,6 +175,10 @@ export function Body({
             snippets: [],
             feature: { paywallImprovements: true },
             post: { visibility },
+            visibilitySettings: type === "page" ? "web only" : "web and email",
+            // Admin has no direct or Connect key pair yet. A webhook alone
+            // does not enable Ghost's paid card controls.
+            stripeEnabled: false,
           }}
           fileUploader={fileUploader}
           initialEditorState={lexical ?? undefined}

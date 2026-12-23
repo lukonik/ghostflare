@@ -82,6 +82,9 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G04d", 59, "ghost", ["file-card-layout.test.ts"]],
   ["G04d", 60, "clients/admin-x-framework", []],
   ["G04d", 60, "koenig/koenig-lexical", ["media-cancellation.test.ts"]],
+  ["G04d", 61, "clients/admin", [], 1],
+  ["G04d", 61, "clients/admin-x-framework", [], 1],
+  ["G04d", 61, "koenig/koenig-lexical", ["media-selection.test.ts"], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

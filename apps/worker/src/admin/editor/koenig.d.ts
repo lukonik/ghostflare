@@ -14,6 +14,8 @@ declare module "@tryghost/koenig-lexical" {
       snippets: [];
       feature?: { paywallImprovements: boolean };
       post?: { visibility: import("./content").PostVisibility };
+      visibilitySettings: "web only" | "web and email";
+      stripeEnabled: boolean;
     };
     children: ReactNode;
     fileUploader: {

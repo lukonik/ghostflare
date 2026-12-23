@@ -156,7 +156,8 @@ export const fileUploader = {
         } catch (error) {
           if (error instanceof AdminError) {
             message =
-              (type === "image" || type === "mediaThumbnail") && error.status === 415
+              error.status === 415 &&
+              (type === "file" || type === "image" || type === "mediaThumbnail")
                 ? "Request contains an unknown or unsupported file type."
                 : error.context || error.message;
           }

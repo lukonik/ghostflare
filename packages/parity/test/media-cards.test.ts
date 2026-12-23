@@ -46,15 +46,22 @@ async function addCard(page: Page, kind: keyof typeof cardLocations) {
     await input.evaluate((node, picker) => node === picker, chooser.element()),
     `${kind} picker`,
   ).toBe(true);
+  await expectEditing(card, `${kind} picker`);
   return input;
 }
 
-async function editMetadata(card: Locator) {
-  if ((await card.getAttribute("data-kg-card-editing")) !== "true") {
-    if ((await card.getAttribute("data-kg-card-selected")) !== "true") await card.click();
-    await card.click();
-  }
-  await expect.poll(() => card.getAttribute("data-kg-card-editing")).toBe("true");
+async function expectEditing(card: Locator, step: string) {
+  // Clicking here would hide a lost selection or a read-only metadata field.
+  await expect
+    .poll(
+      () =>
+        card.evaluate((node) => [
+          node.getAttribute("data-kg-card-selected"),
+          node.getAttribute("data-kg-card-editing"),
+        ]),
+      { message: `Selected and editing at ${step}` },
+    )
+    .toEqual(["true", "true"]);
 }
 
 async function uploadUrl(page: Page, kind: "file" | "audio" | "video" | "thumbnail") {
@@ -109,7 +116,7 @@ async function uploadCards(page: Page) {
   await fileCard.getByTestId("media-placeholder-errors").waitFor();
   const [fileUrl] = await Promise.all([uploadUrl(page, "file"), fileInput.setInputFiles(file)]);
   await fileCard.locator('[data-kg-file-card="fileTitle"]').waitFor();
-  await editMetadata(fileCard);
+  await expectEditing(fileCard, "file replacement");
   await fileCard.locator('[data-kg-file-card="fileTitle"]').fill(fileTitle);
   await fileCard.locator('[data-kg-file-card="fileDescription"]').fill(fileCaption);
 
@@ -117,7 +124,7 @@ async function uploadCards(page: Page) {
   const [audioUrl] = await Promise.all([uploadUrl(page, "audio"), audioInput.setInputFiles(audio)]);
   const title = editorCard(page, "audio").getByTestId("audio-title");
   await expect.poll(() => title.inputValue()).toBe("Harbor signal");
-  await editMetadata(editorCard(page, "audio"));
+  await expectEditing(editorCard(page, "audio"), "audio upload");
   await title.fill(audioTitle);
 
   const videoMarker = body.getByText(cardLocations.video, { exact: true });
@@ -135,6 +142,7 @@ async function uploadCards(page: Page) {
   await expect
     .poll(() => editorCard(page, "video").getByAltText("Video thumbnail").getAttribute("src"))
     .toBe(thumbnailUrl);
+  await expectEditing(editorCard(page, "video"), "video upload");
 
   const postTitle = page.getByTestId("editor-title-input");
   await postTitle.click();

@@ -432,6 +432,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 61,
+    finding: "G04d",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/card-config.ts",
+        "Choose media card visibility controls for posts and pages without Stripe",
+      ],
+    ],
+  },
+  {
+    issue: 61,
+    finding: "G04d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/utils/api/handle-response.ts",
+        "Present the unsupported file message after a 415 on a file card",
+      ],
+    ],
+  },
+  {
+    issue: 61,
+    finding: "G04d",
+    group: "koenig/koenig-lexical",
+    tests: ["media-selection.test.ts"],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/components/KoenigCardWrapper.tsx",
+        "Select and edit media cards as the file chooser opens",
+      ],
+      [
+        "koenig/koenig-lexical/src/components/ui/CardWrapper.tsx",
+        "Show the selection outline on media cards and clear it on deselection",
+      ],
+      [
+        "koenig/koenig-lexical/src/hooks/useCardVisibilitySettings.tsx",
+        "Display the media visibility panel during editing and upload recovery",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
