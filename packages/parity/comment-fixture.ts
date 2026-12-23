@@ -1,5 +1,6 @@
-import type { APIResponse, Page, Response } from "playwright";
-import { expect } from "vitest";
+import { randomUUID } from "node:crypto";
+import type { APIRequestContext, APIResponse, Page, Response } from "playwright";
+import { assert, expect } from "vitest";
 import { fixture } from "./fixture";
 import { admin, followLink, requestLink } from "./member-helpers";
 import { singlePostFixture } from "./publication";
@@ -74,4 +75,30 @@ export async function setMode(staff: Page, value: Mode) {
   });
   await checkMode(response, value);
   await checkMode(await staff.request.get(settings), value);
+}
+
+export async function inviteEditor(
+  owner: APIRequestContext,
+  editor: Page,
+  origin: string,
+  mailUrl: string,
+) {
+  const { roles } = await json(await owner.get(admin + "roles/"), 200, "List staff roles");
+  const role = roles.find(({ name }: { name: string }) => name === "Editor");
+  assert(role, "Expected Editor role");
+  const email = "copy-editor@example.test";
+  const invite = await owner.post(admin + "invites/", {
+    data: { invites: [{ email, role_id: role.id }] },
+  });
+  expect(invite.status()).toBe(201);
+  const messages: { to: string; invitationLink?: string }[] = await (await fetch(mailUrl)).json();
+  const link = messages.find((message) => message.to === email)?.invitationLink;
+  assert(link && new URL(link).origin === origin, "Expected a local staff invite");
+  const token = decodeURIComponent(new URL(link).pathname.split("/")[3]);
+  const password = randomUUID();
+  const accept = await editor.request.post(admin + "authentication/invitation/", {
+    data: { invitation: [{ token, email, name: "Copy Editor", password }] },
+  });
+  expect(accept.status()).toBe(200);
+  await staffLogin(editor, email, password);
 }

@@ -31,15 +31,33 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 47,
+    finding: "G12j",
+    group: "clients/admin",
+    tests: ["private-settings.test.ts", "private-preview.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/membership/access.tsx",
+        "Set site visibility, manage the access code and link the private feed",
+      ],
+      [
+        "clients/admin/src/hooks/use-private-site-login.ts",
+        "Sign staff into the private frontend once per Admin load",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
 // reference, even in a group with a known assignment, must still fail.
-export function checkRemediation(modules, files, baselineTests, proposals) {
+export function checkRemediation(modules, files, baselineTests, proposals, laterFindings) {
   const original = structuredClone(modules);
   const remaining = new Set(files);
   for (const { issue, finding, group, tests, operations } of assignments) {
-    assert.ok(proposals.has(finding), finding);
+    if (!proposals.has(finding)) {
+      assert.equal(laterFindings.get(finding), issue, finding + " assignment");
+    }
     const { work } = original.find(({ id }) => id === group);
     assert.equal(work.issues.filter((n) => n === issue).length, 1, "assignment #" + issue);
     work.issues = work.issues.filter((n) => n !== issue);

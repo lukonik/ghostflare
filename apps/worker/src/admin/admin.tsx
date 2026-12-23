@@ -9,6 +9,7 @@ import { Signup } from "./signup";
 import { isOwnStaffProfile, StaffPanel, staffProfilePath, staffProfileSlug } from "./staff";
 import { staffAccess, type StaffUser } from "./staff-access";
 import { PublicationSettings } from "./publication-settings";
+import { usePrivateSiteLogin } from "./publication-query";
 import { TagScreen } from "./tags";
 import { AdminNavigation, postViews } from "./navigation";
 import { Members } from "./members";
@@ -79,6 +80,7 @@ export function Admin() {
       !staffProfileScreen &&
       !membersScreen,
   });
+  usePrivateSiteLogin(screen === "/signout" ? undefined : data?.staff?.id);
 
   useEffect(() => {
     const navigate = async (event: HashChangeEvent) => {

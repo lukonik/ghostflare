@@ -24,9 +24,10 @@ export async function workerPublication(
   settings: Record<string, string> = {},
   secondReader = false,
   controlClock = false,
+  https = false,
 ) {
   const port = await localPort();
-  const origin = "http://127.0.0.1:" + port;
+  const origin = (https ? "https" : "http") + "://127.0.0.1:" + port;
   const config = JSON.parse(readFileSync(join(server, "wrangler.json"), "utf8"));
   const entry = config.main;
   const chunks = readdirSync(server, { recursive: true, encoding: "utf8" }).filter(
@@ -49,6 +50,7 @@ export async function workerPublication(
   const worker = new Miniflare({
     host: "127.0.0.1",
     unsafeTriggerHandlers: controlClock,
+    https,
     port,
     workers: (secondReader ? [config.name, "reader"] : [config.name]).map((name) => ({
       config: {

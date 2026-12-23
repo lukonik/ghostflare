@@ -5,7 +5,7 @@ import { analyticsPort, analyticsSecret, analyticsWorkspace } from "./analytics-
 import { ghostStripePort, type StripeLinks } from "./stripe-provider";
 
 export function staffGhostPublication(
-  port = 2372,
+  endpoint: number | { port: number; httpsPort: number } = 2372,
   controlClock = false,
   useStructuredData = false,
   complimentaryTiers = false,
@@ -15,8 +15,10 @@ export function staffGhostPublication(
   analytics = false,
   newsletterAnalytics = false,
 ) {
+  const { port, httpsPort } =
+    typeof endpoint === "number" ? { port: endpoint, httpsPort: undefined } : endpoint;
   const project = `ghostflare-staff-parity-${randomUUID()}`;
-  const origin = `http://127.0.0.1:${port}`;
+  const origin = httpsPort ? `https://127.0.0.1:${httpsPort}` : `http://127.0.0.1:${port}`;
   const mailUrl = `http://127.0.0.1:${port + 1}/mail/`;
   const mailboxScript = fileURLToPath(new URL("./staff-mail.ts", import.meta.url));
   const preloads = [
@@ -111,9 +113,15 @@ ${preloads
 ${acceptBulk ? '      bulkEmail__batchSize: "1"\n      bulkEmail__mailgun__testmode: "true"\n' : ""}
 `
       : "";
+  // The normal probe follows the HTTPS redirect to a host-only port.
+  const health = httpsPort
+    ? `    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2368/ghost/',{headers:{'X-Forwarded-Proto':'https'}}).then(r => process.exit(r.ok ? 0 : 1))"]
+`
+    : "";
   const override = `services:
   ghost:
-${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"${stripePort}${analyticsPublish}]
+${health}${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"${stripePort}${analyticsPublish}]
     environment:
       url: ${origin}
       privacy__useStructuredData: "${useStructuredData}"

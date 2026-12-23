@@ -10,29 +10,32 @@ import {
 } from "@ui-sdk/react/dialog";
 import { Input } from "@ui-sdk/react/input";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { adminRequest, getAdmin } from "./api";
+import { adminRequest } from "./api";
 import {
   NavigationSettings,
   useSettingsSaveShortcut,
   type NavigationItem,
   type NavigationKey,
 } from "./navigation-settings";
-
-interface Setting {
-  key: string;
-  value: unknown;
-}
-
-interface SettingsResponse {
-  settings: Setting[];
-}
+import { PublicationPrivacyFields } from "./publication-privacy";
+import { publicationQuery, type Setting, type SettingsResponse } from "./publication-query";
 
 type PublicationDetails = { title: string; description: string };
+type PublicationAccess = {
+  is_private: boolean;
+  password: string;
+  comments_enabled: string;
+};
 type PublicationValues = PublicationDetails &
-  Record<NavigationKey, NavigationItem[]> & { comments_enabled: string };
-type SettingsEdit = { key: keyof PublicationValues; value: string };
+  Record<NavigationKey, NavigationItem[]> &
+  PublicationAccess & { public_hash: string };
+type SettingsEdit = {
+  key: keyof PublicationDetails | NavigationKey | keyof PublicationAccess;
+  value: string | boolean;
+};
 
 const navigationPath = "/settings/navigation";
+const accessKeys = ["is_private", "password", "comments_enabled"] as const;
 
 function readPublication({ settings }: SettingsResponse): PublicationValues {
   const values = new Map(settings.map(({ key, value }) => [key, value]));
@@ -57,6 +60,9 @@ function readPublication({ settings }: SettingsResponse): PublicationValues {
     description: readText("description"),
     navigation: readMenu("navigation"),
     secondary_navigation: readMenu("secondary_navigation"),
+    is_private: values.get("is_private") === true,
+    password: readText("password"),
+    public_hash: readText("public_hash"),
     comments_enabled: readText("comments_enabled") || "off",
   };
 }
@@ -73,14 +79,15 @@ export function PublicationSettings({
   beforeLeave: RefObject<((next: string) => boolean) | null>;
 }) {
   const queryClient = useQueryClient();
-  const queryKey = ["admin", "publication", staffId];
+  const { queryKey, queryFn } = publicationQuery(staffId);
   const query = useQuery({
     queryKey,
-    queryFn: () => getAdmin<SettingsResponse>("settings/"),
+    queryFn,
     select: readPublication,
   });
   const [draft, setDraft] = useState<Partial<PublicationDetails>>();
-  const [commentsDraft, setCommentsDraft] = useState<string>();
+  const [accessDraft, setAccessDraft] = useState<Partial<PublicationAccess>>({});
+  const [accessCodeError, setAccessCodeError] = useState("");
   const [error, setError] = useState("");
   const [menuDirty, setMenuDirty] = useState(false);
   const [destination, setDestination] = useState<string>();
@@ -89,29 +96,54 @@ export function PublicationSettings({
   const editButton = useRef<HTMLButtonElement>(null);
   const values = query.data;
   const showNavigation = screen === navigationPath + "/edit";
-  const commentsDirty = commentsDraft !== undefined && commentsDraft !== values?.comments_enabled;
-  const dirty = Boolean(menuDirty || commentsDirty || Object.keys(draft ?? {}).length);
+  const isPrivate = accessDraft.is_private ?? values?.is_private ?? false;
+  const accessCode = accessDraft.password ?? values?.password ?? "";
+  const accessEdits = accessKeys.flatMap((key) => {
+    const value = accessDraft[key];
+    return value !== undefined && value !== values?.[key] ? [{ key, value }] : [];
+  });
+  const accessDirty = accessEdits.length > 0;
+  const dirty = Boolean(menuDirty || accessDirty || Object.keys(draft ?? {}).length);
+
+  async function updateSavedSettings(edited: Setting[], submitted: SettingsEdit[] = []) {
+    await queryClient.cancelQueries({ queryKey, exact: true });
+    queryClient.setQueryData<SettingsResponse>(queryKey, (previous) => {
+      const merged = new Map<string, Setting>();
+      for (const setting of [...(previous?.settings ?? []), ...submitted, ...edited]) {
+        merged.set(setting.key, setting);
+      }
+      return { settings: [...merged.values()] };
+    });
+    void queryClient.invalidateQueries({ queryKey: ["session"] });
+    if (submitted.some(({ key }) => key === "comments_enabled")) {
+      void queryClient.invalidateQueries({ queryKey: ["admin", "comments-mode", staffId] });
+    }
+  }
 
   const save = useMutation({
     mutationFn: async (settings: SettingsEdit[]) => {
       const response = await adminRequest("settings/", "PUT", { settings });
       return (JSON.parse(response) as SettingsResponse).settings;
     },
-    onSuccess: async (edited, submitted) => {
-      await queryClient.cancelQueries({ queryKey, exact: true });
-      queryClient.setQueryData<SettingsResponse>(queryKey, (previous) => {
-        const merged = new Map<string, Setting>();
-        for (const setting of [...(previous?.settings ?? []), ...submitted, ...edited]) {
-          merged.set(setting.key, setting);
-        }
-        return { settings: [...merged.values()] };
+    onSuccess: (edited, submitted) => updateSavedSettings(edited, submitted),
+  });
+  const regenerate = useMutation({
+    mutationFn: async () => {
+      const response = await adminRequest("settings/access_code/regenerate/", "POST");
+      return (JSON.parse(response) as SettingsResponse).settings;
+    },
+    onSuccess: async (edited) => {
+      await updateSavedSettings(edited);
+      // Regeneration persists the new code immediately. Preserve other drafts.
+      setAccessDraft((previous) => {
+        const next = { ...previous };
+        delete next.password;
+        return next;
       });
-      void queryClient.invalidateQueries({ queryKey: ["session"] });
-      if (submitted.some(({ key }) => key === "comments_enabled")) {
-        void queryClient.invalidateQueries({ queryKey: ["admin", "comments-mode", staffId] });
-      }
+      setAccessCodeError("");
     },
   });
+  const busy = save.isPending || regenerate.isPending;
 
   useLayoutEffect(() => {
     beforeLeave.current = (next) => {
@@ -119,7 +151,7 @@ export function PublicationSettings({
         skipGuard.current = null;
         return true;
       }
-      if (save.isPending) return false;
+      if (busy) return false;
       if (!dirty || next.split("?")[0].replace(/\/$/, "") === screen) return true;
       setDestination(next);
       return false;
@@ -127,17 +159,17 @@ export function PublicationSettings({
     return () => {
       beforeLeave.current = null;
     };
-  }, [beforeLeave, dirty, save.isPending, screen]);
+  }, [beforeLeave, busy, dirty, screen]);
 
   useEffect(() => {
-    if (!dirty && !save.isPending) return;
+    if (!dirty && !busy) return;
     const preventUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", preventUnload);
     return () => window.removeEventListener("beforeunload", preventUnload);
-  }, [dirty, save.isPending]);
+  }, [busy, dirty]);
 
   function navigate(next: string, confirmed = false) {
     if (confirmed) skipGuard.current = next;
@@ -170,16 +202,37 @@ export function PublicationSettings({
     );
   }
 
-  function saveComments() {
-    if (!commentsDirty || !commentsDraft || save.isPending) return;
-    save.mutate([{ key: "comments_enabled", value: commentsDraft }], {
-      onSuccess: () => setCommentsDraft(undefined),
+  function changeAccess<K extends keyof PublicationAccess>(key: K, value: PublicationAccess[K]) {
+    setAccessDraft((previous) => {
+      const next = { ...previous };
+      if (value === values?.[key]) delete next[key];
+      else next[key] = value;
+      return next;
     });
+    if (key !== "comments_enabled") setAccessCodeError("");
+    save.reset();
+    regenerate.reset();
+  }
+
+  function cancelAccess() {
+    setAccessDraft({});
+    setAccessCodeError("");
+    save.reset();
+    regenerate.reset();
+  }
+
+  function saveAccess() {
+    if (!accessDirty || busy || showNavigation) return;
+    if (isPrivate && !accessCode) {
+      setAccessCodeError("Enter an access code");
+      return;
+    }
+    save.mutate(accessEdits, { onSuccess: cancelAccess });
   }
 
   useSettingsSaveShortcut(
-    (Boolean(draft) || commentsDirty) && !showNavigation && !destination,
-    draft ? saveTitle : saveComments,
+    (Boolean(draft) || accessDirty) && !showNavigation && !destination,
+    draft ? saveTitle : saveAccess,
   );
 
   return (
@@ -236,7 +289,7 @@ export function PublicationSettings({
                     type="button"
                     className="publication-action"
                     ref={editButton}
-                    disabled={commentsDirty || save.isPending}
+                    disabled={accessDirty || busy}
                     onClick={() => setDraft({})}
                   >
                     Edit
@@ -342,59 +395,70 @@ export function PublicationSettings({
               data-testid="access"
               onSubmit={(event) => {
                 event.preventDefault();
-                saveComments();
+                saveAccess();
               }}
             >
               <header className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-semibold">Access</h3>
-                  <p className="mt-1 text-sm">Set up who can comment on posts</p>
+                  <p className="mt-1 text-sm">
+                    Set up who can browse your site and comment on posts
+                  </p>
                 </div>
-                {commentsDirty && (
+                {accessDirty && (
                   <div className="flex gap-2">
                     <Button
                       type="button"
                       className="publication-action"
-                      disabled={save.isPending}
-                      onClick={() => {
-                        setCommentsDraft(undefined);
-                        save.reset();
-                      }}
+                      disabled={busy}
+                      onClick={cancelAccess}
                     >
                       Cancel
                     </Button>
                     <Button
                       type="submit"
                       className="staff-button-primary publication-save"
-                      disabled={save.isPending}
+                      disabled={busy || Boolean(accessCodeError)}
                     >
                       {save.isPending ? "Saving..." : "Save"}
                     </Button>
                   </div>
                 )}
               </header>
-              <div className="mt-4 grid gap-2 sm:grid-cols-2 sm:items-center">
-                <label className="text-sm font-medium" htmlFor="publication-comments-mode">
+              <PublicationPrivacyFields
+                isPrivate={isPrivate}
+                code={accessCode}
+                codeError={accessCodeError}
+                feedUrl={
+                  values.is_private && isPrivate && values.public_hash
+                    ? `${baseUrl.replace(/\/$/, "")}/${values.public_hash}/rss`
+                    : undefined
+                }
+                disabled={Boolean(draft) || busy}
+                regenerationError={regenerate.isError}
+                onDismissRegenerationError={regenerate.reset}
+                onVisibilityChange={(value) => changeAccess("is_private", value)}
+                onCodeChange={(value) => changeAccess("password", value)}
+                onRegenerate={() => regenerate.mutate()}
+              />
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 sm:items-center sm:gap-x-[50px]">
+                <label className="text-[13px]" htmlFor="publication-comments-mode">
                   Who can comment on posts?
                 </label>
                 <select
                   id="publication-comments-mode"
                   data-testid="commenting-select"
-                  className="publication-input"
-                  value={commentsDraft ?? values.comments_enabled}
-                  disabled={Boolean(draft) || save.isPending}
-                  onChange={(event) => {
-                    save.reset();
-                    const value = event.currentTarget.value;
-                    setCommentsDraft(value === values.comments_enabled ? undefined : value);
-                  }}
+                  className="publication-input text-[13px]!"
+                  value={accessDraft.comments_enabled ?? values.comments_enabled}
+                  disabled={Boolean(draft) || busy}
+                  onChange={(event) => changeAccess("comments_enabled", event.currentTarget.value)}
                 >
                   <option value="all">All members</option>
                   <option value="paid">Paid-members only</option>
                   <option value="off">Nobody</option>
                 </select>
               </div>
-              {commentsDirty && save.error && (
+              {accessDirty && save.error && (
                 <p role="alert" className="mt-3 text-sm text-red-700">
                   {save.error.message}
                 </p>
@@ -463,7 +527,7 @@ export function PublicationSettings({
                 className="staff-button-primary bg-red-700"
                 onClick={() => {
                   cancelTitle();
-                  setCommentsDraft(undefined);
+                  cancelAccess();
                   setMenuDirty(false);
                   setDestination(undefined);
                   if (destination) navigate(destination, true);

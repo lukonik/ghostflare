@@ -233,7 +233,7 @@ function actionLinks(body: string) {
     .replaceAll("&amp;", "&");
   return {
     memberLink: decoded.match(/http:\/\/127\.0\.0\.1:\d+\/members\/\?token=[^\s"'<>]+/)?.[0],
-    invitationLink: decoded.match(/http:\/\/127\.0\.0\.1:\d+\/ghost\/signup\/[\w%-]+\//)?.[0],
+    invitationLink: decoded.match(/https?:\/\/127\.0\.0\.1:\d+\/ghost\/signup\/[\w%-]+\//)?.[0],
   };
 }
 

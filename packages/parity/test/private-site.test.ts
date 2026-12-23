@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { request, type APIRequestContext, type APIResponse, type Page } from "playwright";
+import { request, type APIRequestContext, type APIResponse } from "playwright";
 import { assert, expect, test } from "vitest";
 import {
   json,
@@ -12,10 +12,10 @@ import {
   settings,
   setupDiscussion,
   signInReader,
-  staffLogin,
+  inviteEditor,
 } from "../comment-fixture";
 import { fixture } from "../fixture";
-import { admin as adminPath, withMemberPublication, worker } from "../member-helpers";
+import { withMemberPublication, worker } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
 const regenerate = settings + "access_code/regenerate/";
@@ -53,32 +53,6 @@ async function readerContext(origin: string, session?: APIRequestContext) {
     storageState: await session?.storageState(),
   });
   return { api, [Symbol.asyncDispose]: () => api.dispose() };
-}
-
-async function inviteEditor(
-  owner: APIRequestContext,
-  editor: Page,
-  origin: string,
-  mailUrl: string,
-) {
-  const { roles } = await json(await owner.get(adminPath + "roles/"), 200, "List staff roles");
-  const role = roles.find(({ name }: { name: string }) => name === "Editor");
-  assert(role, "Expected Editor role");
-  const email = "copy-editor@example.test";
-  const invite = await owner.post(adminPath + "invites/", {
-    data: { invites: [{ email, role_id: role.id }] },
-  });
-  expect(invite.status()).toBe(201);
-  const messages: { to: string; invitationLink?: string }[] = await (await fetch(mailUrl)).json();
-  const link = messages.find((message) => message.to === email)?.invitationLink;
-  assert(link && new URL(link).origin === origin, "Expected a local staff invite");
-  const token = decodeURIComponent(new URL(link).pathname.split("/")[3]);
-  const password = randomUUID();
-  const accept = await editor.request.post(adminPath + "authentication/invitation/", {
-    data: { invitation: [{ token, email, name: "Copy Editor", password }] },
-  });
-  expect(accept.status()).toBe(200);
-  await staffLogin(editor, email, password);
 }
 
 test("Private publications require an access code for site navigation and discussion reads", async () => {
