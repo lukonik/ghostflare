@@ -46,10 +46,19 @@ async function publishRestricted(staff: Page, article: Article) {
 }
 
 type CacheState = "MISS" | "HIT" | "BYPASS";
-function checkCache(headers: Record<string, string>, expected: CacheState, path: string) {
-  if (!worker) return;
-  expect(headers["x-ghostflare-cache"], path + " public cache state").toBe(expected);
-  expect(headers["cache-control"]).toContain("no-store");
+function checkCache(
+  headers: Record<string, string>,
+  expected: CacheState,
+  path: string,
+  rejected = false,
+) {
+  if (worker) expect(headers["x-ghostflare-cache"], path + " public cache state").toBe(expected);
+  // Even a member cookie gets the anonymous representation on keyed reads.
+  if (path.startsWith(api) && !rejected) {
+    expect(headers["cache-control"], path).toBe("public, max-age=0");
+  } else if (worker || rejected) {
+    expect(headers["cache-control"], path).toContain("no-store");
+  }
 }
 
 function deniedBody(raw: string, surface: string) {
@@ -155,7 +164,7 @@ async function rejectedIdentity(page: Page, key: string, token: string) {
       throw new Error("Member identity request failed");
     }
     expect(response.status()).toBe(401);
-    checkCache(response.headers(), "BYPASS", path);
+    checkCache(response.headers(), "BYPASS", path, true);
     deniedBody(await response.text(), path + " token rejection");
     const { type, code, message } = (await response.json()).errors[0];
     expect({ type, code, message }).toEqual({

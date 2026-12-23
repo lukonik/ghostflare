@@ -1,6 +1,5 @@
 import {
   contentKey,
-  lookupContentKeyType,
   createAuthorRepository,
   createPostRepository,
   createTagRepository,
@@ -171,63 +170,7 @@ function themePost(post: PublicPost) {
   };
 }
 
-export async function contentPosts(request: Request, env: StaffEnv) {
-  const url = new URL(request.url);
-  const posts = /^\/ghost\/api\/content\/posts(?:\/|$)/.test(url.pathname);
-  if (posts && request.method === "OPTIONS") {
-    const headers = new Headers({
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET,HEAD,PUT,PATCH,POST,DELETE",
-      "Access-Control-Max-Age": "86400",
-      "Content-Version": "v6.85",
-      Vary: "Access-Control-Request-Headers",
-    });
-    const requested = request.headers.get("Access-Control-Request-Headers");
-    if (requested) headers.set("Access-Control-Allow-Headers", requested);
-    return new Response(null, { status: 204, headers });
-  }
-  if (request.method !== "GET" && !(posts && request.method === "HEAD"))
-    return new Response(null, { status: 405 });
-  const response = await keyedResponse(request, env, url);
-  if (posts) response.headers.set("Access-Control-Allow-Origin", "*");
-  return request.method === "HEAD" ? new Response(null, response) : response;
-}
-
-async function keyedResponse(request: Request, env: StaffEnv, url: URL) {
-  // A member cookie authorizes the publication, not the keyed Content API.
-  // The pilot identity token is scoped to the Members API.
-  if (request.headers.get("authorization")?.startsWith("GhostMembers ")) {
-    const denied = failure(
-      401,
-      "UnauthorizedError",
-      "You are not authorised to make this request.",
-      { code: "invalid_token" },
-    );
-    denied.headers.set("X-Ghostflare-Cache", "BYPASS");
-    return denied;
-  }
-  const keys = url.searchParams.getAll("key");
-  if (keys.length > 1)
-    return failure(400, "BadRequestError", "Invalid Request", { code: "INVALID_REQUEST" });
-  const [key] = keys;
-  if (!key)
-    return failure(403, "NoPermissionError", "Authorization failed", {
-      context:
-        "Unable to determine the authenticated member or integration. Check the supplied Content API Key and ensure cookies are being passed through if member auth is failing.",
-    });
-  const keyType = await lookupContentKeyType(env.DB, key);
-  if (!keyType)
-    return failure(401, "UnauthorizedError", "Unknown Content API Key", {
-      code: "UNKNOWN_CONTENT_API_KEY",
-    });
-  if (keyType !== "content")
-    return failure(401, "UnauthorizedError", "Invalid API Key type", {
-      code: "INVALID_API_KEY_TYPE",
-    });
-  return cachedPublic(request, env, () => contentResponse(url, env));
-}
-
-async function contentResponse(url: URL, env: StaffEnv) {
+export async function contentResponse(url: URL, env: StaffEnv) {
   const { pathname, searchParams } = url;
   if (/^\/ghost\/api\/content\/posts(?:\/|$)/.test(pathname)) return readContentPosts(url, env);
   if (pathname === "/ghost/api/content/tiers/") return browseTiers(url, env, false);
@@ -251,7 +194,14 @@ async function contentResponse(url: URL, env: StaffEnv) {
   const match = /^\/ghost\/api\/content\/pages\/(?:(?:slug\/([^/]+)|([a-z0-9_-]+))\/)?$/.exec(
     pathname,
   );
-  if (!match) return missingRecord("post");
+  // G12b still needs populated offers, newsletters, recommendations and search indexes.
+  if (!match) {
+    if (pathname.startsWith("/ghost/api/content/offers/"))
+      return failure(404, "NotFoundError", "Resource not found error, cannot read offer.", {
+        context: "Offer not found.",
+      });
+    return failure(404, "NotFoundError", "Resource not found");
+  }
   const [, slug, id] = match;
   const repo = createPostRepository(env.DB, "page");
   const directory = searchParams.get("include")?.split(",").includes("tiers")

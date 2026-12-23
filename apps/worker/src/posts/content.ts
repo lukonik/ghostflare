@@ -31,26 +31,17 @@ function badQuery(read: boolean, code: string, context: string) {
 // Ghost's limit cap runs before the API framework validates the query.
 function postQuery(params: URLSearchParams, id?: string, slug?: string) {
   const read = id !== undefined || slug !== undefined;
-  const invalid = (field: string, check = "matches") =>
+  const invalid = (field: string) =>
     failure(
       422,
       "ValidationError",
       "Validation error, cannot " + (read ? "read post." : "list posts."),
       {
-        context:
-          "Validation (" +
-          check +
-          ") failed for " +
-          field +
-          (check === "AllowedValues" ? "" : " undefined." + field),
+        context: "Validation (matches) failed for " + field + " undefined." + field,
       },
     );
   const csv = (name: string) => params.get(name)?.trim().toLowerCase().split(",");
   const formats = params.get("formats") ? csv("formats") : undefined;
-  if (formats?.some((name) => !["html", "plaintext", "mobiledoc", "lexical"].includes(name)))
-    return invalid("formats", "AllowedValues");
-  if (id && !/^(?:[a-f\d]{24}|me)$/i.test(id)) return invalid("id");
-  if (slug !== undefined && !/^[a-z0-9_-]+$/.test(slug)) return invalid("slug", "isSlug");
 
   const rawLimit = read ? null : params.get("limit");
   const cap = Number.parseInt(rawLimit ?? "15", 10);
@@ -210,12 +201,6 @@ function serializePost(
 }
 
 export async function readContentPosts(url: URL, env: StaffEnv) {
-  if (!url.pathname.endsWith("/")) {
-    return new Response(null, {
-      status: 301,
-      headers: { Location: url.pathname + "/" + url.search },
-    });
-  }
   const path = /^\/ghost\/api\/content\/posts\/(?:(?:slug\/([^/]+)|([^/]+))\/)?$/.exec(
     url.pathname,
   );

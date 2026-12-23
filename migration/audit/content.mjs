@@ -148,7 +148,19 @@ assert.equal(observed.posts, ghost.posts, "Keyed post protocol differs");
 if (process.argv.includes("--changed-privacy")) observed["Privacy enabled on reread"] = "absent";
 if (process.argv.includes("--changed-heading")) observed["extended-heading create"] = 422;
 if (process.argv.includes("--changed-archive")) observed["/page/2/"] = observed["/"];
+if (process.argv.includes("--changed-content")) observed.pages = "200* 405* 204*";
 for (const result of [ghost, observed]) {
+  for (const path of paths) {
+    // The five missing GETs remain under G12b. Require CORS, preflight and
+    // matching HEAD even on those routes while their resource work is open.
+    const pending =
+      path === "newsletters" || path === "recommendations" || path.startsWith("search-index/");
+    const absent =
+      path.startsWith("offers/") ||
+      (pending && result === observed && result[path].startsWith("404*"));
+    const expected = absent ? "404" : "200";
+    assert.equal(result[path], `${expected}* ${expected}* 204*`, "Content protocol for " + path);
+  }
   for (const [path, expected] of Object.entries({
     "/": "200 [6,5,4,3,2]",
     "/page/2/": "200 [1]",

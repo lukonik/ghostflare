@@ -5,7 +5,7 @@ const publicParams = new Set(["key", "page", "limit", "fields", "include", "form
 
 function deliver(response: Response, state: "BYPASS" | "HIT" | "MISS") {
   const headers = new Headers(response.headers);
-  // Only our revision-aware internal cache may reuse the representation.
+  // Default to no storage. The keyed Content API sets its own downstream policy.
   headers.set("Cache-Control", "private, no-store");
   headers.set("X-Ghostflare-Cache", state);
   headers.set("Vary", "Cookie, Authorization, Origin, Accept-Encoding");
@@ -19,7 +19,7 @@ export async function cachedPublic(
   variant: string | null = "default",
 ) {
   const url = new URL(request.url);
-  const posts = url.pathname === "/ghost/api/content/posts/";
+  const posts = url.pathname.toLowerCase() === "/ghost/api/content/posts/";
   if (
     variant === null ||
     request.method !== "GET" ||

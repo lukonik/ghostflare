@@ -1,11 +1,11 @@
 import { cookieName } from "./staff";
 
-const cacheControl =
+export const privateCacheControl =
   "no-cache, private, no-store, must-revalidate, max-stale=0, post-check=0, pre-check=0";
 
 export function respond(status: number, body: object | string | null, sessionHeaders?: Headers) {
   const headers = new Headers({
-    "Cache-Control": cacheControl,
+    "Cache-Control": privateCacheControl,
     "Content-Version": "v6.85",
     Vary: "Origin, Accept-Encoding",
   });

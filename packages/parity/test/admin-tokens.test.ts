@@ -386,6 +386,13 @@ test("Publication-issued integration credentials authorize their API scopes and 
         "BadRequestError",
         { code: "INVALID_REQUEST" },
       );
+      await denial(
+        await send("/ghost/api/content/pages?key=" + keySecret(key, "admin")),
+        "An Admin credential cannot authorize a Content redirect",
+        401,
+        "UnauthorizedError",
+        { code: "INVALID_API_KEY_TYPE" },
+      );
       const refresh = path + `api_key/${key.id}/refresh/`;
       expect(
         (

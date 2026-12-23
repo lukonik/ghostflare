@@ -20,8 +20,10 @@ test("A second reader loses old public bodies after an access change and withdra
     if ("start" in target) target.start?.();
     const other = "reader" in target ? target.reader : null;
     if (worker) assert(other, "A separate reader Worker must be running");
-    const read = (path: string) =>
-      other ? other.fetch(origin + path) : fetch(origin + path, { redirect: "manual" });
+    const read = (path: string, headers?: Record<string, string>) =>
+      other
+        ? other.fetch(origin + path, { headers })
+        : fetch(origin + path, { redirect: "manual", headers });
     const password = randomUUID();
     const { name, email, site, title, body, slug } = fixture;
     const setup = await staff.post("authentication/setup/", {
@@ -44,6 +46,7 @@ test("A second reader loses old public bodies after an access change and withdra
       "/ghost/api/content/posts/?key=" + key,
       "/ghost/api/content/posts/slug/" + slug + "/?key=" + key,
     ];
+    let publicTag: string | null = null;
     for (const state of ["public", "members", "draft"]) {
       const next =
         state === "draft" ? { status: "draft" } : { status: "published", visibility: state };
@@ -61,6 +64,22 @@ test("A second reader loses old public bodies after an access change and withdra
           if (worker && status === 200)
             expect(response.headers.get("x-ghostflare-cache")).toBe(warm ? "HIT" : "MISS");
           const raw = await response.text();
+          if (warm && index === 3) {
+            if (state === "public") {
+              publicTag = response.headers.get("etag");
+              assert(publicTag, "The public article has a validator");
+            } else {
+              // Revalidation must never tell the caller to reuse the former public body.
+              assert(publicTag);
+              const rechecked = await read(path, {
+                "If-None-Match": publicTag,
+                "Cache-Control": "max-age=0",
+              });
+              expect(rechecked.status, state + " with a stale validator").toBe(status);
+              expect(rechecked.headers.get("etag")).not.toBe(publicTag);
+              expect((await rechecked.text()).includes(body)).toBe(false);
+            }
+          }
           expect(raw.includes(title), state + " title on surface " + index).toBe(state !== "draft");
           expect(raw.includes(body), state + " paragraph on surface " + index).toBe(
             state === "public",

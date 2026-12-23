@@ -172,6 +172,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 53,
+    finding: "G12a",
+    group: "ghost",
+    tests: ["content-protocol.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/content/routes.js",
+        "Apply cross-origin preflight and HEAD across Content routes",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/content/middleware.js",
+        "Authenticate Content reads before canonical redirects",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/content/app.js",
+        "Revalidate public Content responses after access changes",
+      ],
+    ],
+  },
+  {
+    issue: 53,
+    finding: "G12a",
+    group: "packages/api-framework",
+    tests: [],
+    operations: [
+      [
+        "packages/api-framework/src/validators/input/all.ts",
+        "Validate keyed record identifiers after format options",
+      ],
+    ],
+  },
+  {
+    issue: 53,
+    finding: "G12a",
+    group: "packages/mw-error-handler",
+    tests: [],
+    operations: [
+      [
+        "packages/mw-error-handler/lib/mw-error-handler.js",
+        "Choose the Content error cache policy by method and viewer",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
