@@ -540,6 +540,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 64,
+    finding: "G06c",
+    group: "ghost",
+    tests: ["report-uuid.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/helpers/ghost_head.js",
+        "Identify post and page visits without tracking saved previews",
+      ],
+      [
+        "ghost/core/server/services/stats/content-stats-service.js",
+        "Return the Admin UUID for identified traffic history rows",
+      ],
+      [
+        "ghost/core/server/services/stats/posts-stats-service.js",
+        "Keep historical visitor counts keyed by Admin UUID after withdrawal",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

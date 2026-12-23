@@ -114,6 +114,8 @@ async function topContent(ctx: StaffContext, config: Provider, query: URLSearchP
       result.push({
         ...row,
         post_id: post.id,
+        // Staff join reports by Admin UUID, while Tinybird receives only the reporting key.
+        post_uuid: post.uuid,
         title: post.title,
         post_type: post.type,
         url_exists,

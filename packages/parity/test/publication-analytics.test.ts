@@ -253,8 +253,10 @@ async function assertReportingAccess(
 
   const visits = provider === "working" ? 1 : 0;
   const contentStats = (await checked(content)).stats;
-  if (visits) expect(contentStats[0], actor).toMatchObject({ post_id: post.id, visits });
-  else expect(contentStats, actor).toEqual([]);
+  if (visits) {
+    expect(contentStats[0], actor).toMatchObject({ post_id: post.id, visits });
+    expect(contentStats[0]?.post_uuid === post.uuid, actor + " top-content Admin UUID").toBe(true);
+  } else expect(contentStats, actor).toEqual([]);
   const { stats: ranked } = await checked(top);
   expect(
     ranked.find((row: { post_id: string }) => row.post_id === post.id),

@@ -261,6 +261,7 @@ test("Publication-issued integration credentials authorize their API scopes and 
       for (const [path, label] of [
         [integrations, "browse integrations"],
         [invites, "browse invites"],
+        [admin + "stats/top-content/", "read staff traffic reports"],
       ]) {
         await denial(
           await send(path, original),

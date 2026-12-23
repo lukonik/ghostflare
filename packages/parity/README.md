@@ -392,6 +392,8 @@ Each changed run must fail at **Total views** with 8 instead of 7. The fixture a
 
 Each synthetic browser has a distinct user agent. The provider groups hits from the same synthetic visitor and UTC day, checks the signed workspace and site-scoped read grant, and filters recorded events per request. This verifies report consumption and identity mapping. Production session assignment and Tinybird SQL run outside this fixture. See the pinned `ghost/core/server/data/tinybird/tests/` cases for the original pipe checks.
 
+The [report identifier check](test/report-uuid.test.ts) uses ports 2690–2692. Run `pnpm parity test/report-uuid.test.ts` on each target. It compares public events with staff reports for a post and page, then withdraws both and checks the historical rows, URLs and previews. With `--mode changed`, both withdrawn post UUID assertions should fail. See [G06c](../../migration/remediation/G06c-reports.md) for the separate provider key and review.
+
 Each provider state covers six staff roles and an anonymous browser. The tests check reporting credentials and four stats endpoints with a working provider, a 503 after a known hit and no configuration. The outage case also tests recovery. The Worker checks that the tracker on a warm permalink isolates a signed-in member from anonymous readers, honors setting changes and stays off the private preview after withdrawal. Inspect paired screenshots under ignored `packages/parity/test-results/publication-analytics/`. See [G10](../../migration/gaps.md#g10) for interpretation.
 
 ## Compare post discussion and moderation
