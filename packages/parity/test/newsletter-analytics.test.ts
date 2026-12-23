@@ -9,6 +9,7 @@ import type { BulkAttempt, MailgunEvent } from "../staff-mail";
 const changed = import.meta.env.MODE === "changed";
 const eventSecret = randomUUID();
 const title = "The morning ferry report";
+const section = "Harbor news";
 const destinations = ["https://example.test/ferry-timetable", "https://example.test/pier-map"];
 const placements = [
   { label: "Ferry timetable", url: destinations[0] },
@@ -61,7 +62,7 @@ async function seed(api: APIRequestContext) {
     posts: [draft],
   } = await checked(
     await api.post(admin + "posts/", {
-      data: { posts: [{ title, lexical: newsletterContent() }] },
+      data: { posts: [{ title, lexical: newsletterContent(), tags: [section] }] },
     }),
     201,
   );
@@ -375,6 +376,17 @@ test("Report newsletter delivery, unique opens and unique clicks to staff", asyn
         [destinations[1], 1],
       ]);
 
+      await page.goto("/ghost/#/posts/");
+      const listedPost = page.getByTestId("posts-list-item").filter({ hasText: title });
+      await listedPost.waitFor();
+      expect
+        .soft(await listedPost.innerText(), "Tagged newsletter byline")
+        .toContain("in " + section);
+      const action = listedPost.getByTestId("post-list-item-action");
+      expect(await action.getAttribute("aria-label"), "Emailed post action").toBe("Post analytics");
+      await capture(page, "listing");
+      await action.click();
+      await page.waitForURL((url) => url.hash.startsWith("#/posts/analytics/" + postId));
       await page.goto("/ghost/#/posts/analytics/" + postId + "/newsletter");
       await page.getByText(title, { exact: true }).first().waitFor();
       for (const [label, value] of [

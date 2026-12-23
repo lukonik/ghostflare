@@ -20,6 +20,7 @@ export async function cachedPublic(
 ) {
   const url = new URL(request.url);
   const posts = url.pathname.toLowerCase() === "/ghost/api/content/posts/";
+  const pages = url.pathname.toLowerCase() === "/ghost/api/content/pages/";
   if (
     variant === null ||
     request.method !== "GET" ||
@@ -28,7 +29,8 @@ export async function cachedPublic(
     request.headers.has("range") ||
     // The clock can move a post across a relative date boundary even
     // when no write advances the publication revision.
-    (posts && /now[-+]\d+[dwMyhms]/.test(url.searchParams.get("filter") ?? "")) ||
+    ((posts || pages) &&
+      url.searchParams.getAll("filter").some((filter) => /now[-+]\d+[dwMyhms]/.test(filter))) ||
     [...url.searchParams.keys()].some(
       (k) => !publicParams.has(k) && !(posts && (k === "order" || k === "skipPagination")),
     )

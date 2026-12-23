@@ -102,7 +102,7 @@ test("archives include coauthors, apply primary and tag filters before paging, a
     total: 3,
     rows: [{ id: "guest" }],
   });
-  expect(await posts.listAdmin(1, 1, undefined, "writer")).toMatchObject({ total: 3 });
+  expect(await posts.listAdmin(1, 1, { authorId: "writer" })).toMatchObject({ total: 3 });
   const query = { ...list, reader: "anonymous" as const };
   expect(await posts.listPublic({ ...query, authorId: "guest" })).toEqual({ total: 0, posts: [] });
   expect(await posts.listPublic({ ...query, authorId: "writer", limit: 1 })).toMatchObject({

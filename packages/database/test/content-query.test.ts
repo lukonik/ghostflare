@@ -293,3 +293,106 @@ test("rejects unsupported keys and excessive queries without changing publicatio
   expect(await publicRevision(db)).toBe(revision);
   expect(await ids()).toEqual(["b", "a", "c"]);
 });
+
+test.each(["post", "page"] as const)(
+  "Admin %s browse orders related rows and counts within the matching status and byline",
+  async (type) => {
+    const entries = createPostRepository(db, type);
+    if (type === "page") {
+      await entries.create(
+        { ...base, id: "z", slug: "channel-page", title: "Channel", tags: [{ name: "Fleet" }] },
+        "owner",
+      );
+      await entries.create({ ...base, id: "y", slug: "draft-page" });
+    }
+    const browse = (page: number, filter: string) =>
+      entries.listAdmin(page, 1, { formats: [], query: { filter, order: "title asc" } });
+    const filter = "tag:fleet+status:published+author:" + (type === "page" ? "owner" : "writer");
+    const first = await browse(1, filter);
+    expect(first.total).toBe(2);
+    expect(first.rows).toMatchObject([
+      {
+        type,
+        title: "Channel",
+        tags: type === "page" ? [{ slug: "fleet" }] : [{ slug: "hash-proof" }, { slug: "fleet" }],
+        authors: [{ slug: type === "page" ? "owner" : "writer" }],
+      },
+    ]);
+    expect(first.rows[0]).not.toHaveProperty("lexical");
+    expect(await browse(2, filter)).toMatchObject({
+      total: 2,
+      rows: [{ type, title: base.title, tags: [{ slug: "fleet" }, { slug: "weather" }] }],
+    });
+    expect(await browse(3, filter)).toEqual({ total: 2, rows: [] });
+    expect(await browse(1, "status:draft+tag:fleet")).toMatchObject({
+      total: 1,
+      rows: [{ type, status: "draft" }],
+    });
+  },
+);
+
+test("Content pages keep the public scope and gated body through filtering and ordering", async () => {
+  const pages = createPostRepository(db, "page");
+  await pages.create({
+    ...base,
+    id: "draft-page",
+    slug: "draft-page",
+    title: "Zinc",
+  });
+  await pages.create(
+    {
+      ...base,
+      id: "gated",
+      slug: "gated",
+      title: "Tour",
+      authorId: "writer",
+      tags: [{ name: "Fleet" }],
+      visibility: "members",
+      html: "<p>Secret</p>",
+    },
+    "writer",
+  );
+  const browse = (filter: string | string[], order?: string) =>
+    pages.listPublic({ page: 1, limit: 1, reader: "anonymous", query: { filter, order } });
+  const filtered = "status:draft+tag:fleet";
+  expect(await browse(filtered, "title desc")).toMatchObject({
+    total: 2,
+    posts: [{ title: "Tour", html: "", access: false, authors: [{ slug: "writer" }] }],
+  });
+  expect(await browse(["author:writer", "tag:missing"])).toMatchObject({
+    total: 1,
+    posts: [{ id: "gated" }],
+  });
+  for (const order of ["email_subject desc", "subject desc", "html desc"]) {
+    expect(await browse("posts_meta.email_subject:Hidden", order)).toMatchObject({
+      total: 2,
+      posts: [{ id: "e", html: base.html }],
+    });
+  }
+  expect(await pages.listPublic({ page: 1, limit: 1, query: { body: false } })).toMatchObject({
+    posts: [{ id: "e", html: "" }],
+  });
+  expect((await pages.listPublic({ page: 1, limit: 1 })).posts[0].html).toBe(base.html);
+});
+
+test("invalid listing options leave revisions, drafts and relations intact", async () => {
+  const before = await publicRevision(db);
+  const draft = await repo.findById("d");
+  await expect(repo.listAdmin(1, 1, { query: { filter: ["tag:[x", "y]"] } })).rejects.toMatchObject(
+    {
+      code: "FILTER_SYNTAX",
+    },
+  );
+  await expect(
+    repo.listAdmin(1, 1, { query: { filter: "authors.password:ignored" } }),
+  ).rejects.toMatchObject({
+    code: "FILTER_KEY_REFUSED",
+  });
+  await expect(
+    repo.listAdmin(1, 1, { query: { order: "title desc,token asc" } }),
+  ).rejects.toMatchObject({
+    code: "ORDER_RESTRICTED",
+  });
+  expect(await publicRevision(db)).toBe(before);
+  expect(await repo.findById("d")).toEqual(draft);
+});

@@ -9,7 +9,7 @@ import {
 } from "@ghostflare/database";
 import { publicationSettings } from "@ghostflare/database/staff";
 import { getMemberByUuid } from "@ghostflare/database/members";
-import { postAuthorFilter, publicAuthor, readAuthors } from "./authors";
+import { publicAuthor, readAuthors } from "./authors";
 import { currentMember } from "../members";
 import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../themes";
 import { sourceDefaults, type SourceSettings } from "../themes/settings";
@@ -29,8 +29,16 @@ import { analyticsUuid } from "../analytics/identity";
 import { browseTiers, postTiers } from "../auth/tiers";
 import { denied, failure, respond } from "../auth/http";
 import { previewSettings } from "../themes/settings-api";
-import { missingRecord, pagination } from "./admin";
-import { postTagFilter, postTags, readTags, segment } from "./tags";
+import { missingRecord } from "./admin";
+import {
+  listingOptions,
+  listingPagination,
+  pagination,
+  projectListing,
+  listingError,
+  type ListingOptions,
+} from "./listing";
+import { postTags, readTags, segment } from "./tags";
 import { renderFeed } from "./rss";
 import { readerHtml } from "./outbound-links";
 
@@ -110,16 +118,16 @@ export async function preview(request: Request, env: ThemeEnv) {
 type PublicPost = NonNullable<
   Awaited<ReturnType<ReturnType<typeof createPostRepository>["findPublicBySlug"]>>
 >;
-function pageFields(post: PublicPost, url: URL, directory?: Tier[]) {
-  const text = paragraphText(post.html);
+function pageFields(post: PublicPost, url: URL, directory?: Tier[], listing?: ListingOptions) {
+  const text = listing ? contentText(post.html) : paragraphText(post.html);
   const { access } = post;
-  const fields = url.searchParams.get("fields")?.split(",");
-  const formats = url.searchParams.get("formats")?.split(",") ?? ["html"];
-  const include = url.searchParams.get("include")?.split(",");
+  const fields = listing ? listing.fields : url.searchParams.get("fields")?.split(",");
+  const formats = listing?.formats ?? url.searchParams.get("formats")?.split(",") ?? ["html"];
+  const include = listing?.include ?? url.searchParams.get("include")?.split(",");
   const authors = include?.includes("authors")
     ? post.authors.map((author) => {
         const profile = publicAuthor(author, url.origin);
-        if (!fields || fields.includes("url")) return profile;
+        if (listing || !fields || fields.includes("url")) return profile;
         const { url: _url, ...selected } = profile;
         return selected;
       })
@@ -127,7 +135,9 @@ function pageFields(post: PublicPost, url: URL, directory?: Tier[]) {
   const data = {
     ...entryFields(post, url.origin),
     ...(formats.includes("html") ? { html: readerHtml(post.html, url.origin) } : {}),
-    ...(formats.includes("plaintext") || fields?.includes("plaintext") ? { plaintext: text } : {}),
+    ...(formats.includes("plaintext") || (!listing && fields?.includes("plaintext"))
+      ? { plaintext: text }
+      : {}),
     excerpt: access
       ? post.custom_excerpt || text.split(" ", 50).join(" ")
       : post.html
@@ -138,14 +148,23 @@ function pageFields(post: PublicPost, url: URL, directory?: Tier[]) {
     ...(include?.includes("tags") ? postTags(post, url.origin, false) : {}),
     ...(authors ? { authors, primary_author: authors[0] ?? null } : {}),
   };
+  if (listing) {
+    // An empty public page has no plaintext. A gated page has an explicit
+    // empty preview when no part of its body is available to the reader.
+    return projectListing(
+      {
+        ...data,
+        comment_id: post.id,
+        html: access && data.html === "" ? null : data.html,
+        plaintext: access && !data.plaintext ? undefined : data.plaintext,
+        excerpt: access ? post.custom_excerpt || text.slice(0, 500) || null : data.excerpt,
+      },
+      listing,
+    );
+  }
   if (!fields) return data;
-  // Page reads retain the identifier used to resolve the URL. A pages
-  // browse does not force the slug into a client-selected projection.
-  const identifier = url.pathname.includes("/slug/")
-    ? "slug"
-    : url.pathname.endsWith("/pages/")
-      ? undefined
-      : "id";
+  // Page reads retain the identifier used to resolve the URL.
+  const identifier = url.pathname.includes("/slug/") ? "slug" : "id";
   return Object.fromEntries(
     Object.entries(data).filter(
       ([name]) =>
@@ -253,45 +272,38 @@ export async function contentResponse(url: URL, env: StaffEnv) {
   }
   const [, slug, id] = match;
   const repo = createPostRepository(env.DB, "page");
+  if (!slug && !id) {
+    const options = listingOptions(searchParams, "pages", "content");
+    if (options instanceof Response) return options;
+    const { page, limit, fields, formats, query, include } = options;
+    const body =
+      !fields ||
+      fields.includes("excerpt") ||
+      formats.includes("html") ||
+      formats.includes("plaintext");
+    try {
+      const { posts, total } = await repo.listPublic({
+        page,
+        limit,
+        reader: "anonymous",
+        query: { ...query, body },
+      });
+      const directory = include.includes("tiers") ? await listTiers(env.DB, true) : undefined;
+      return respond(200, {
+        pages: posts.map((post) => pageFields(post, url, directory, options)),
+        meta: { pagination: listingPagination(page, limit, total) },
+      });
+    } catch (error) {
+      return listingError("pages", error);
+    }
+  }
   const directory = searchParams.get("include")?.split(",").includes("tiers")
     ? await listTiers(env.DB, true)
     : undefined;
-  const format = (post: PublicPost) => pageFields(post, url, directory);
-  if (!slug && !id) {
-    const page = Number(searchParams.get("page") ?? 1),
-      limit = searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
-    if (
-      !Number.isSafeInteger(page) ||
-      !Number.isSafeInteger(limit) ||
-      !Number.isSafeInteger(page * limit) ||
-      page < 1 ||
-      limit < 1 ||
-      limit > 100
-    )
-      return failure(400, "BadRequestError", "Invalid pagination.");
-    const filter = searchParams.get("filter");
-    const slug = filter?.match(/^slug:([\p{L}\p{N}_-]+)$/u)?.[1];
-    const tags = postTagFilter(filter);
-    const authors = postAuthorFilter(filter);
-    if (filter && !slug && !tags && !authors)
-      return failure(400, "BadRequestError", "Unsupported page filter.");
-    const { posts, total } = await repo.listPublic({
-      page,
-      limit,
-      reader: "anonymous",
-      slug,
-      ...tags,
-      ...authors,
-    });
-    return respond(200, {
-      pages: posts.map(format),
-      meta: { pagination: pagination(page, limit, total) },
-    });
-  }
   const post = slug
     ? await repo.findPublicBySlug(segment(slug), "anonymous")
     : await repo.findPublicById(id, "anonymous");
-  return post ? respond(200, { pages: [format(post)] }) : missingRecord("page");
+  return post ? respond(200, { pages: [pageFields(post, url, directory)] }) : missingRecord("page");
 }
 
 function missingPage({ headers = new Headers(), invalidPage = false } = {}) {

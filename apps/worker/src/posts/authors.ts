@@ -1,4 +1,4 @@
-import { createAuthorRepository, type Author, type AuthorFilter } from "@ghostflare/database";
+import { createAuthorRepository, type Author } from "@ghostflare/database";
 import { listRoles, staffByIds } from "@ghostflare/database/staff";
 import { z } from "zod";
 import type { StaffEnv } from "../auth";
@@ -18,23 +18,6 @@ export const authorAssignments = z
     ]),
   )
   .optional();
-
-export function postAuthorFilter(
-  filter: string | null,
-): (AuthorFilter & { authorId?: string }) | undefined {
-  const list = filter?.match(/^(?:author|authors|authors\.slug):(\[.*\])$/);
-  if (list) {
-    const author = slugList(list[1]);
-    return author ? { author } : undefined;
-  }
-  const match = filter?.match(
-    /^(author|authors|authors\.slug|authors\.id|primary_author):([\p{L}\p{N}_-]+)$/u,
-  );
-  if (!match) return;
-  if (match[1] === "authors.id") return { authorId: match[2] };
-  if (match[1] === "primary_author") return { primaryAuthor: match[2] };
-  return { author: match[2] };
-}
 
 // Resolve the extra staff-only fields after authentication. Public responses
 // always start from the restricted database projection below.

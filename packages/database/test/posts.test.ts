@@ -259,12 +259,12 @@ test("author filters count only matching posts and stale deletes cannot remove r
   const reassigned = await repository.edit(own.id, own.updatedAt, { authorId: "writer" });
   expect(reassigned?.authorId).toBe("writer");
   expect(await repository.remove(own.id, own.updatedAt)).toBeUndefined();
-  expect(await repository.listAdmin(1, 1, undefined, "owner")).toEqual({ rows: [], total: 0 });
-  expect(await repository.listAdmin(1, 1, "draft", "writer")).toMatchObject({
+  expect(await repository.listAdmin(1, 1, { authorId: "owner" })).toEqual({ rows: [], total: 0 });
+  expect(await repository.listAdmin(1, 1, { status: "draft", authorId: "writer" })).toMatchObject({
     rows: [{ id: own.id }],
     total: 1,
   });
-  expect((await repository.listAdmin(2, 1, undefined, "writer")).total).toBe(2);
+  expect((await repository.listAdmin(2, 1, { authorId: "writer" })).total).toBe(2);
   expect(await repository.remove(own.id, reassigned!.updatedAt)).toEqual({ id: own.id });
   expect(await repository.findById(own.id)).toBeNull();
   expect(await repository.findById(other.id)).toEqual(other);
@@ -360,7 +360,7 @@ test("preserves a 2,030,090-byte draft through projected reads, metadata edits a
     expect(post?.lexical === large.lexical, "Lexical after a title edit").toBe(true);
     expect(post?.html === large.html, "HTML after a title edit").toBe(true);
   }
-  const both = await repository.listAdmin(1, 2, "draft", undefined, ["lexical", "html"]);
+  const both = await repository.listAdmin(1, 2, { status: "draft", formats: ["lexical", "html"] });
   expect(both.total).toBe(2);
   expect(both.rows.find(({ id }) => id === smaller.id)).toMatchObject({
     lexical: draft.lexical,
@@ -370,7 +370,11 @@ test("preserves a 2,030,090-byte draft through projected reads, metadata edits a
   expect(listed?.updatedAt).toBe(edited.updatedAt);
   expect(listed?.lexical === large.lexical, "Lexical in the Admin listing").toBe(true);
   expect(listed?.html === large.html, "HTML in the Admin listing").toBe(true);
-  const htmlOnly = await repository.listAdmin(1, 2, "draft", undefined, ["html"], saved.slug);
+  const htmlOnly = await repository.listAdmin(1, 2, {
+    status: "draft",
+    formats: ["html"],
+    slug: saved.slug,
+  });
   expect(htmlOnly.rows[0].html === large.html).toBe(true);
   expect(htmlOnly.rows[0]).not.toHaveProperty("lexical");
 

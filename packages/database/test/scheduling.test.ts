@@ -156,7 +156,7 @@ test("a tick publishes both types once at the deadline and stale writes cannot u
   expect(await posts.findPublicBySlug(saved.slug)).toBeNull();
   expect(await pages.findPublicById(page.id, "member")).toBeNull();
   expect(await posts.findByUuid(saved.uuid)).toEqual(scheduled);
-  expect(await posts.listAdmin(1, 1, "scheduled", "writer")).toMatchObject({
+  expect(await posts.listAdmin(1, 1, { status: "scheduled", authorId: "writer" })).toMatchObject({
     total: 1,
     rows: [{ id: saved.id, publishedAt: due, tags: [{ name: "Sea" }] }],
   });
@@ -261,7 +261,7 @@ test("rescheduling, cancellation, deletion and manual publication supersede the 
   }))!;
   expect(rescheduled.publishedBy).toBeNull();
   const cancelled = await plan("cancel");
-  expect(await posts.listAdmin(1, 1, "scheduled")).toMatchObject({
+  expect(await posts.listAdmin(1, 1, { status: "scheduled" })).toMatchObject({
     total: 2,
     rows: [{ id: moved.id, publishedAt: later }],
   });

@@ -156,7 +156,7 @@ test("counts and paginates pages by title without adding them to post feeds", as
   await pages.create(draft, "owner");
   await pages.create({ ...draft, id: "visit", title: "Visit", slug: "visit" }, "owner");
   await pages.create({ ...draft, id: "draft", title: "A", slug: "draft" });
-  expect(await pages.listAdmin(1, 1, "published", "owner")).toMatchObject({
+  expect(await pages.listAdmin(1, 1, { status: "published", authorId: "owner" })).toMatchObject({
     total: 2,
     rows: [{ type: "page" }],
   });
@@ -174,7 +174,7 @@ test("both page listings match an exact slug before counting and paginating", as
   await pages.create({ ...draft, title: "Our office" }, "owner");
   await pages.create({ ...draft, id: "team", title: "About us", slug: "about-us" }, "owner");
   const admin = (page: number, slug: string) =>
-    pages.listAdmin(page, 1, "published", "owner", ["html"], slug);
+    pages.listAdmin(page, 1, { status: "published", authorId: "owner", formats: ["html"], slug });
   const browse = (page: number, slug: string) => pages.listPublic({ page, limit: 1, slug });
   expect(await admin(1, "about")).toMatchObject({ total: 1, rows: [{ id: "about" }] });
   expect(await browse(1, "about")).toMatchObject({ total: 1, posts: [{ id: "about" }] });
@@ -204,16 +204,16 @@ test("Admin lists drafts before newer publications and fetches only requested po
   expect(first.rows.map((row) => row.id)).toEqual(["b", "a", "withdrawn"]);
   expect(first.rows[0]).toMatchObject({ lexical: draft.lexical });
   expect(first.rows[0]).not.toHaveProperty("html");
-  const second = await pages.listAdmin(2, 3, undefined, undefined, ["html"]);
+  const second = await pages.listAdmin(2, 3, { formats: ["html"] });
   expect(second.rows.map((row) => row.id)).toEqual(["new", "old"]);
   expect(second.rows[0]).toMatchObject({ html: draft.html });
   expect(second.rows[0]).not.toHaveProperty("lexical");
   const both = ["lexical", "html"];
-  const page = await pages.listAdmin(1, 1, "draft", "owner", both);
+  const page = await pages.listAdmin(1, 1, { status: "draft", authorId: "owner", formats: both });
   expect(page.rows[0]).toMatchObject({ lexical: draft.lexical, html: draft.html });
-  const post = await posts.listAdmin(1, 1, undefined, undefined, both);
+  const post = await posts.listAdmin(1, 1, { formats: both });
   expect(post.rows[0]).toMatchObject({ lexical: draft.lexical, html: draft.html });
-  const brief = await posts.listAdmin(1, 1, undefined, undefined, ["mobiledoc"]);
+  const brief = await posts.listAdmin(1, 1, { formats: ["mobiledoc"] });
   expect(brief.rows[0]).not.toHaveProperty("lexical");
   expect(brief.rows[0]).not.toHaveProperty("html");
 });

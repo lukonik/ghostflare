@@ -1,0 +1,169 @@
+import { ContentQueryError } from "@ghostflare/database";
+import { failure } from "../auth/http";
+
+export function pagination(page: number, limit: number, total: number) {
+  const pages = Math.max(1, Math.ceil(total / limit));
+  return {
+    page,
+    limit,
+    total,
+    pages,
+    prev: page > 1 ? page - 1 : null,
+    next: page < pages ? page + 1 : null,
+  };
+}
+
+// Ghost caps limits before the API framework validates each option.
+export function contentLimit(value: string | null) {
+  const cap = Number.parseInt(value ?? "15", 10);
+  return value && (Number.isNaN(cap) || cap > 100) ? "100" : (value ?? "15");
+}
+
+export function invalidOption(resource: string, field: string) {
+  return failure(422, "ValidationError", "Validation error, cannot list " + resource + ".", {
+    context: "Validation (matches) failed for " + field + " undefined." + field,
+  });
+}
+
+export function listingPagination(page: number, limit: number, total: number) {
+  const result = pagination(page, limit, total);
+  // Ghost preserves both neighbours beyond the end of multi-page results.
+  if (result.pages === 1) result.prev = null;
+  else if (page > result.pages) result.next = page + 1;
+  return result;
+}
+
+// Ghost accepts repeated options and bracket notation in query strings.
+// Keep scalar fields distinct from a one-element array.
+export function queryOption(params: URLSearchParams, name: string) {
+  const values: (string | string[])[] = [];
+  let array = false;
+  for (const [key, value] of params) {
+    if (key === name) values.push(value);
+    else if (key.startsWith(name + "[")) {
+      // The reference query parser treats an index past 999 or a named
+      // property as an object. A repeated explicit index is a nested array.
+      const match = /^\[(0|[1-9]\d{0,2})?\]$/.exec(key.slice(name.length));
+      if (!match) return null;
+      array = true;
+      const index = match[1] ? Number(match[1]) : values.length;
+      const existing = values[index];
+      if (Array.isArray(existing)) existing.push(value);
+      else values[index] = existing === undefined ? value : [existing, value];
+    }
+  }
+  if (!array && values.length < 2) return values[0];
+  return Object.values(values); // Compact sparse indices like Ghost.
+}
+
+export function listingError(resource: string, error: unknown) {
+  if (!(error instanceof ContentQueryError)) throw error;
+  return failure(
+    400,
+    "BadRequestError",
+    "Request not understood error, cannot list " + resource + ".",
+    {
+      ...(error.code === "ORDER_RESTRICTED" ? {} : { code: error.code }),
+      context: error.message,
+    },
+  );
+}
+
+const adminIncludes = [
+  "authors",
+  "authors.roles",
+  "tags",
+  "tiers",
+  "email",
+  "newsletter",
+  "count.clicks",
+];
+const bodyFormats = ["html", "plaintext", "mobiledoc", "lexical"];
+
+export function listingOptions(
+  params: URLSearchParams,
+  resource: "posts" | "pages",
+  api: "admin" | "content",
+) {
+  const option = (name: string) => queryOption(params, name);
+  const rawLimit = option("limit");
+  const limit = contentLimit(rawLimit === undefined ? null : String(rawLimit));
+  const rawPage = option("page");
+  const page = rawPage === undefined ? "1" : String(rawPage);
+  const rawOrder = option("order");
+  const order = rawOrder === undefined ? null : String(rawOrder);
+  if (!/^\d+$/.test(limit)) return invalidOption(resource, "limit");
+  if (rawOrder === null || (order !== null && !/^[a-z0-9_,. ]+$/i.test(order)))
+    return invalidOption(resource, "order");
+  if (!/^\d+$/.test(page) || !Number.isSafeInteger(Number(page) * (Number(limit) || 15)))
+    return invalidOption(resource, "page");
+
+  const csv = (name: string) => {
+    const value = option(name);
+    if (!value) return;
+    // The framework checks include and formats before normalizing columns.
+    // Whitespace after a comma is significant for these two options.
+    const values = Array.isArray(value) ? value.map(String) : value.trim().toLowerCase().split(",");
+    return name === "fields" ? values.map((field) => field.trim().toLowerCase()) : values;
+  };
+  const fields = csv("fields");
+  const requested = csv("formats");
+  if (requested?.some((name) => !bodyFormats.includes(name))) {
+    return failure(422, "ValidationError", "Validation error, cannot list " + resource + ".", {
+      context: "Validation (AllowedValues) failed for formats",
+    });
+  }
+  const filter = option("filter");
+  if (filter === null) return listingError(resource, new ContentQueryError("FILTER_SYNTAX"));
+  if (fields?.some((field) => ["tags", "authors", "tiers"].includes(field)))
+    return listingError(resource, new ContentQueryError("SQLITE_ERROR"));
+
+  // Explicit formats add columns to a narrow projection. Without formats
+  // Admin selects only requested source fields, Content only rendered ones.
+  const defaults = api === "admin" ? ["mobiledoc", "lexical"] : ["html", "plaintext"];
+  const formats =
+    requested ??
+    (fields
+      ? defaults.filter((name) => fields.includes(name))
+      : api === "admin"
+        ? defaults
+        : ["html"]);
+  const include = csv("include") ?? (api === "admin" && !fields ? adminIncludes : []);
+  return {
+    page: Number(page) || 1,
+    limit: Number(limit) || 15,
+    query: { filter: Array.isArray(filter) ? filter.map(String) : filter, order },
+    fields,
+    formats,
+    include,
+  };
+}
+
+export type ListingOptions = Exclude<ReturnType<typeof listingOptions>, Response>;
+
+// Project an already authorized response. The public serializer never supplies
+// editorial fields, even when the query explicitly requests a source format.
+export function projectListing(record: object, { fields, formats, include }: ListingOptions) {
+  const selected = (name: string) => !fields || fields.includes(name);
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (["authors", "tags", "tiers", "email", "newsletter"].includes(key)) {
+      if (!include.includes(key)) continue;
+    } else if (key === "count") {
+      if (!include.includes("count.clicks")) continue;
+    } else if (key === "primary_author" || key === "primary_tag") {
+      if (!selected(key) || !include.includes(key === "primary_author" ? "authors" : "tags"))
+        continue;
+    } else if (!selected(key) && !formats.includes(key)) continue;
+
+    if (!selected("url") && (key === "authors" || key === "tags")) {
+      result[key] = value?.map(({ url: _url, ...profile }: { url?: string }) => profile);
+    } else if (!selected("url") && (key === "primary_author" || key === "primary_tag") && value) {
+      const { url: _url, ...profile } = value;
+      result[key] = profile;
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
+}

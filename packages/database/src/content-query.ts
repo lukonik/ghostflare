@@ -7,24 +7,34 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { slugColumn } from "./authors";
 import { sharingFields } from "./sharing";
 
-export type ContentBrowse = {
-  page: number;
-  limit: number;
-  body?: boolean;
-  filter?: string | null;
+export type ListingQuery = {
+  filter?: string | string[] | null;
   order?: string | null;
 };
 
+export type ContentBrowse = ListingQuery & { page: number; limit: number; body?: boolean };
+
 export class ContentQueryError extends Error {
-  constructor(readonly code: "FILTER_SYNTAX" | "FILTER_UNSUPPORTED" | "SQLITE_ERROR") {
-    super(code === "SQLITE_ERROR" ? "Could not understand request." : "Error parsing filter");
+  constructor(
+    readonly code:
+      | "FILTER_SYNTAX"
+      | "FILTER_UNSUPPORTED"
+      | "SQLITE_ERROR"
+      | "FILTER_KEY_REFUSED"
+      | "ORDER_RESTRICTED",
+    message = code === "SQLITE_ERROR" ? "Could not understand request." : "Error parsing filter",
+  ) {
+    super(message);
   }
 }
+
+type Listing = "admin" | "pages" | "posts";
+const adminRestricted = ["password", "token", "gift_link_token", "secret"];
 
 // Match api-filter-utils without giving arbitrary NQL keys access to SQL
 // identifiers. A restricted condition disappears even inside a negated group.
 // Unknown fields are errors, never silently substituted with a real column.
-const restricted = new Set([
+const restricted = [
   "password",
   "email",
   "email_only",
@@ -38,8 +48,11 @@ const restricted = new Set([
   "published_by",
   "post_revisions",
   "mobiledoc_revisions",
-  "show_title_and_feature_image",
-]);
+];
+const hidden = {
+  posts: new Set([...restricted, "show_title_and_feature_image"]),
+  pages: new Set([...restricted, "email_subject"]),
+};
 const privateAuthor = new Set([
   "status",
   "last_seen",
@@ -62,12 +75,21 @@ const privateAuthor = new Set([
 ]);
 const privateTag = new Set(["created_at", "updated_at", "parent_id", "parent"]);
 
-function withheld(key: string) {
+function withheld(key: string, listing: Listing) {
   const segments = key.toLowerCase().split(".");
+  if (listing === "admin") {
+    if (segments.some((name) => adminRestricted.includes(name))) {
+      throw new ContentQueryError(
+        "FILTER_KEY_REFUSED",
+        `Error parsing filter Filtering by ${key} is not allowed.`,
+      );
+    }
+    return false;
+  }
   return segments.some((name, index) => {
     const parent = segments[index - 1];
     return (
-      restricted.has(name) ||
+      hidden[listing].has(name) ||
       (["author", "authors", "primary_author"].includes(parent) && privateAuthor.has(name)) ||
       (["tag", "tags", "primary_tag"].includes(parent) && privateTag.has(name))
     );
@@ -115,6 +137,8 @@ const postFields = new Set([
 
 function postColumn(key: string) {
   const field = key.replace(/^(posts|posts_meta)\./, "");
+  if (field === "show_title_and_feature_image" && !key.startsWith("posts."))
+    return sql`posts.show_title_and_feature_image`;
   const table = metadata.has(field) ? "posts_meta" : "posts";
   if (key !== field && key !== table + "." + field) return;
   if (!metadata.has(field) && !postFields.has(field)) return;
@@ -335,16 +359,27 @@ export function compileContentFilter(filter: string | Expression, source: Filter
   return { condition, slugs };
 }
 
-function ordering(text?: string | null, slugs?: string[]) {
+function ordering(listing: Listing, text?: string | null, slugs?: string[]) {
   if (text && text.length > 1024) throw new ContentQueryError("FILTER_UNSUPPORTED");
   const order: SQL[] = [];
   let explicit = false;
   for (const clause of text?.split(",") ?? []) {
     const [key, direction] = clause.trim().toLowerCase().split(/\s+/);
-    if (!key || withheld(key)) continue;
+    if (!key) continue;
+    if (listing === "admin") {
+      const forbidden = key.includes(".")
+        ? key.split(".").some((part) => adminRestricted.includes(part))
+        : adminRestricted.some((field) => field.endsWith(key));
+      if (forbidden)
+        throw new ContentQueryError(
+          "ORDER_RESTRICTED",
+          "Restricted fields cannot be used in order.",
+        );
+    } else if (withheld(key, listing)) continue;
     const column = postColumn(key);
     // Bookshelf also resolves suffixes such as "by" to "published_by".
-    if (!column && [...restricted].some((name) => name.endsWith(key))) continue;
+    if (!column && listing !== "admin" && [...hidden[listing]].some((name) => name.endsWith(key)))
+      continue;
     explicit = true;
     if (column && (direction === "asc" || direction === "desc")) {
       order.push(direction === "asc" ? asc(column) : desc(column));
@@ -352,18 +387,40 @@ function ordering(text?: string | null, slugs?: string[]) {
   }
   if (order.length > 16) throw new ContentQueryError("FILTER_UNSUPPORTED");
   if (explicit) return [...order, sql`posts.rowid`];
+  // Only the Content serializers synthesize an order for a list of slugs.
+  if (listing === "admin") return;
   if (slugs)
     return [
       sql`(select min(key) from json_each(${JSON.stringify(slugs)}) where value = posts.slug)`,
       sql`posts.rowid`,
     ];
-  return [sql`substr(posts.published_at, 1, 19) desc`, sql`posts.id desc`];
+  return listing === "pages"
+    ? [sql`posts.title asc`, sql`posts.rowid`]
+    : [sql`substr(posts.published_at, 1, 19) desc`, sql`posts.id desc`];
 }
 
-export async function contentQuery(
+export async function listingQuery(
   db: DrizzleD1Database,
-  { filter, order, page, limit }: ContentBrowse,
+  { filter, order }: ListingQuery,
+  listing: Listing,
 ) {
+  const authorSlug =
+    filter && /\b(?:primary_author|authors?)(?:\.slug)?:/.test(String(filter))
+      ? await slugColumn(db)
+      : sql`staff_user.slug`;
+  const compiled = filter
+    ? compileContentFilter(parseContentFilter(filter), {
+        withheld: (key) => withheld(key, listing) || (listing !== "admin" && key === "status"),
+        column: postColumn,
+        relation: (key) => relation(key, authorSlug),
+        optional: (key) => metadata.has(key.replace(/^posts_meta\./, "")),
+      })
+    : undefined;
+  return { condition: compiled?.condition, order: ordering(listing, order, compiled?.slugs) };
+}
+
+export async function contentQuery(db: DrizzleD1Database, options: ContentBrowse) {
+  const { page, limit } = options;
   const offset = (page - 1) * limit;
   if (
     !Number.isSafeInteger(page) ||
@@ -375,17 +432,6 @@ export async function contentQuery(
   ) {
     throw new RangeError("Invalid page or limit");
   }
-  const authorSlug =
-    filter && /\b(?:primary_author|authors?)(?:\.slug)?:/.test(filter)
-      ? await slugColumn(db)
-      : sql`staff_user.slug`;
-  const compiled = filter
-    ? compileContentFilter(filter, {
-        withheld: (key) => withheld(key) || key === "status",
-        column: postColumn,
-        relation: (key) => relation(key, authorSlug),
-        optional: (key) => metadata.has(key.replace(/^posts_meta\./, "")),
-      })
-    : undefined;
-  return { condition: compiled?.condition, order: ordering(order, compiled?.slugs), limit, offset };
+  const { condition, order } = await listingQuery(db, options, "posts");
+  return { condition, order: order!, limit, offset };
 }

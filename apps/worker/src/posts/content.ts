@@ -14,7 +14,14 @@ import { contentText } from "./plaintext";
 import type { StaffEnv } from "../auth";
 import { failure, respond } from "../auth/http";
 import { postTiers } from "../auth/tiers";
-import { missingRecord, pagination } from "./admin";
+import { missingRecord } from "./admin";
+import {
+  contentLimit,
+  invalidOption,
+  listingPagination,
+  queryOption,
+  listingError,
+} from "./listing";
 import { publicAuthor } from "./authors";
 import { readerHtml } from "./outbound-links";
 import { postTags, segment } from "./tags";
@@ -32,69 +39,13 @@ function badQuery(read: boolean, code: string, context: string) {
   });
 }
 
-// Ghost caps limits before the API framework validates each option.
-function contentLimit(value: string | null) {
-  const cap = Number.parseInt(value ?? "15", 10);
-  return value && (Number.isNaN(cap) || cap > 100) ? "100" : (value ?? "15");
-}
-
-function invalidOption(resource: string, field: string) {
-  return failure(422, "ValidationError", "Validation error, cannot list " + resource + ".", {
-    context: "Validation (matches) failed for " + field + " undefined." + field,
-  });
-}
-
-function contentPagination(page: number, limit: number, total: number) {
-  const result = pagination(page, limit, total);
-  // Ghost preserves both neighbours beyond the end of multi-page results.
-  if (result.pages === 1) result.prev = null;
-  else if (page > result.pages) result.next = page + 1;
-  return result;
-}
-
-// Ghost accepts repeated options and bracket notation in query strings.
-// Keep scalar fields distinct from a one-element array.
-function directoryOption(params: URLSearchParams, name: string) {
-  const values: (string | string[])[] = [];
-  let array = false;
-  for (const [key, value] of params) {
-    if (key === name) values.push(value);
-    else if (key.startsWith(name + "[")) {
-      // The reference query parser treats an index past 999 or a named
-      // property as an object. A repeated explicit index is a nested array.
-      const match = /^\[(0|[1-9]\d{0,2})?\]$/.exec(key.slice(name.length));
-      if (!match) return null;
-      array = true;
-      const index = match[1] ? Number(match[1]) : values.length;
-      const existing = values[index];
-      if (Array.isArray(existing)) existing.push(value);
-      else values[index] = existing === undefined ? value : [existing, value];
-    }
-  }
-  if (!array && values.length < 2) return values[0];
-  return Object.values(values); // Compact sparse indices like Ghost.
-}
-
-function directoryFilter(value: ReturnType<typeof directoryOption>) {
+function directoryFilter(value: ReturnType<typeof queryOption>) {
   if (value === null) throw new ContentQueryError("FILTER_SYNTAX");
   if (!value) return;
   return parseContentFilter(Array.isArray(value) ? value.map(String) : value);
 }
 
-function directoryQueryError(resource: string, error: unknown) {
-  if (!(error instanceof ContentQueryError)) throw error;
-  return failure(
-    400,
-    "BadRequestError",
-    "Request not understood error, cannot list " + resource + ".",
-    {
-      code: error.code,
-      context: error.message,
-    },
-  );
-}
-
-function newsletterFields(names: ReturnType<typeof directoryOption>) {
+function newsletterFields(names: ReturnType<typeof queryOption>) {
   const invalid = (context: string) =>
     failure(400, "IncorrectUsageError", "Incorrect usage error, cannot list newsletters.", {
       context,
@@ -111,7 +62,7 @@ function newsletterFields(names: ReturnType<typeof directoryOption>) {
 }
 
 export async function readContentNewsletters(params: URLSearchParams, env: StaffEnv) {
-  const option = (name: string) => directoryOption(params, name);
+  const option = (name: string) => queryOption(params, name);
   const rawLimit = option("limit");
   const limit = contentLimit(rawLimit === undefined ? null : String(rawLimit));
   const rawOrder = option("order");
@@ -158,10 +109,10 @@ export async function readContentNewsletters(params: URLSearchParams, env: Staff
             Object.fromEntries(Object.entries(row).filter(([key]) => fields.has(key))),
           )
         : newsletters,
-      meta: { pagination: contentPagination(query.page, query.limit, total) },
+      meta: { pagination: listingPagination(query.page, query.limit, total) },
     });
   } catch (error) {
-    return directoryQueryError("newsletters", error);
+    return listingError("newsletters", error);
   }
 }
 
@@ -172,7 +123,7 @@ function invalidRecommendationOption(context: string) {
 }
 
 export async function readContentRecommendations(params: URLSearchParams, env: StaffEnv) {
-  const option = (name: string) => directoryOption(params, name);
+  const option = (name: string) => queryOption(params, name);
   const rawLimit = option("limit");
   const rawPage = option("page");
   const order = option("order");
@@ -237,7 +188,7 @@ export async function readContentRecommendations(params: URLSearchParams, env: S
           context: "An unexpected error occurred, please try again.",
         },
       );
-    return directoryQueryError("recommendations", error);
+    return listingError("recommendations", error);
   }
 }
 
@@ -433,7 +384,7 @@ export async function readContentPosts(url: URL, env: StaffEnv) {
   }
   try {
     const { posts, total } = await repo.listContent(query);
-    const page = contentPagination(query.page, query.limit, total);
+    const page = listingPagination(query.page, query.limit, total);
     return respond(200, {
       posts: posts.map(format),
       meta: query.skipPagination ? {} : { pagination: page },

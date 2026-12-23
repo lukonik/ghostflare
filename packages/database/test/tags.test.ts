@@ -196,7 +196,7 @@ test("archives scope published posts, keep internal tags, and count before pagin
     rows: [{ id: desk.id }],
   });
   expect(
-    await posts.listAdmin(1, 1, "draft", undefined, [], undefined, { tagId: port.id }),
+    await posts.listAdmin(1, 1, { status: "draft", formats: [], tagId: port.id }),
   ).toMatchObject({ total: 1, rows: [{ id: "private", tags: [port, island] }] });
   expect(await posts.listPublic({ ...list, tagId: port.id })).toMatchObject({
     total: 1,
@@ -252,9 +252,10 @@ test("tag edits advance the revision, reject stale updates, and delete only assi
     total: 0,
     posts: [],
   });
-  expect(
-    await posts.listAdmin(1, 10, undefined, undefined, [], undefined, { primaryTag: other.slug }),
-  ).toEqual({ total: 0, rows: [] });
+  expect(await posts.listAdmin(1, 10, { formats: [], primaryTag: other.slug })).toEqual({
+    total: 0,
+    rows: [],
+  });
   await posts.remove(post.id, post.updatedAt);
   expect(await tags.findById(other.id)).toMatchObject({ postCount: 0 });
   expect(await db.prepare("SELECT * FROM posts_tags").first()).toBeNull();

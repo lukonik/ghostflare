@@ -152,7 +152,11 @@ if (process.argv.includes("--changed-content")) observed.pages = "200* 405* 204*
 if (process.argv.includes("--changed-search")) observed["search-index/posts"] = "404* 404* 204*";
 if (process.argv.includes("--changed-newsletters")) observed.newsletters = "404* 404* 204*";
 if (process.argv.includes("--changed-recommendations")) observed.recommendations = "404* 404* 204*";
+if (process.argv.includes("--changed-listing")) observed["Admin pages limit=101"] = 400;
 for (const result of [ghost, observed]) {
+  for (const label of ["Admin posts", "Admin pages", "Content pages"]) {
+    assert.equal(result[label + " limit=101"], 200, label + " listing cap");
+  }
   for (const path of paths) {
     const expected = path.startsWith("offers/") ? "404" : "200";
     assert.equal(result[path], `${expected}* ${expected}* 204*`, "Content protocol for " + path);

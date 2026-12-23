@@ -7,7 +7,7 @@ import { lexicalColumn, storeLexical } from "./lexical-storage";
 import { queueNewsletter, type NewsletterSend } from "./newsletters";
 import { revisionAuthor } from "./post-revisions";
 export { listPostRevisions } from "./post-revisions";
-import { contentQuery, type ContentBrowse } from "./content-query";
+import { contentQuery, listingQuery, type ContentBrowse, type ListingQuery } from "./content-query";
 import { readingTime } from "./reading-time";
 export { readingTime } from "./reading-time";
 export { ContentQueryError, parseContentFilter } from "./content-query";
@@ -443,21 +443,33 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
     async listAdmin(
       page: number,
       limit: number,
-      status?: Post["status"],
-      authorId?: string,
-      formats: string[] = ["lexical"],
-      slug?: string,
-      filters: TagFilter & AuthorFilter = {},
+      {
+        status,
+        authorId,
+        formats = ["lexical"],
+        slug,
+        query,
+        ...filters
+      }: TagFilter &
+        AuthorFilter & {
+          status?: Post["status"];
+          authorId?: string;
+          formats?: string[];
+          slug?: string;
+          query?: ListingQuery;
+        } = {},
     ) {
+      const listing = query && (await listingQuery(db, query, "admin"));
       const filter = and(
         scope,
+        listing?.condition,
         tagFilter(filters),
         status ? eq(posts.status, status) : undefined,
         await authorFilter(db, filters, authorId),
         slug === undefined ? undefined : eq(posts.slug, slug),
       );
       // Post.orderDefaultRaw ignores any date retained by a withdrawn draft.
-      const order = [
+      const order = listing?.order ?? [
         asc(sql`case ${posts.status} when 'scheduled' then 1 when 'draft' then 2 else 3 end`),
         desc(sql`case when ${posts.status} != 'draft' then ${posts.publishedAt} end`),
         desc(posts.updatedAt),
@@ -683,6 +695,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       featured,
       reader,
       slug,
+      query,
       ...filters
     }: TagFilter &
       AuthorFilter & {
@@ -693,6 +706,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         featured?: boolean;
         reader?: Reader;
         slug?: string;
+        query?: ListingQuery & { body?: boolean };
       }) {
       const offset = (page - 1) * limit;
       if (
@@ -704,9 +718,11 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       ) {
         throw new RangeError("Invalid page or limit");
       }
+      const listing = query && (await listingQuery(db, query, type === "page" ? "pages" : "posts"));
       const filter = and(
         scope,
         published(reader),
+        listing?.condition,
         featured === undefined ? undefined : eq(posts.featured, featured),
         excludeId === undefined ? undefined : ne(posts.id, excludeId),
         tagFilter(filters),
@@ -716,13 +732,17 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       // Ghost stores whole seconds and the Content API breaks ties by ID.
       // Keep the full UTC timestamp for scheduling and version checks.
       const order =
-        type === "page"
+        listing?.order ??
+        (type === "page"
           ? [asc(posts.title), desc(posts.id)]
-          : [desc(sql`substr(${posts.publishedAt}, 1, 19)`), desc(posts.id)];
+          : [desc(sql`substr(${posts.publishedAt}, 1, 19)`), desc(posts.id)]);
       const ids = relatedIds(filter, order, limit, offset);
       const [items, [summary], relations, authors, tiers] = await db.batch([
         db
-          .select(readerFields(reader))
+          .select({
+            ...readerFields(reader),
+            ...(query?.body === false ? { html: sql<string>`''` } : {}),
+          })
           .from(posts)
           .where(filter)
           .orderBy(...order)

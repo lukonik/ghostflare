@@ -267,7 +267,11 @@ export function Posts({
     enabled: !!tag && !access.ownPostsOnly,
     retry: false,
   });
-  const filters = new URLSearchParams({ limit: "30", page: String(page), include: "authors" });
+  const filters = new URLSearchParams({
+    limit: "30",
+    page: String(page),
+    include: isPage ? "authors,tags" : "authors,tags,email",
+  });
   // The list only needs metadata. Skip the full Lexical documents.
   filters.set("formats", "mobiledoc");
   if (access.ownPostsOnly) filters.set("filter", "authors.id:" + staff.id);

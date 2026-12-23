@@ -296,6 +296,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 57,
+    finding: "G12c",
+    group: "ghost",
+    tests: ["listing-options.test.ts"],
+    operations: [
+      [
+        "ghost/core/shared/max-limit-cap.ts",
+        "Cap post and page browse limits before option validation",
+      ],
+      [
+        "ghost/core/server/api/endpoints/posts.js",
+        "Browse Admin posts by status and editorial relations",
+      ],
+      [
+        "ghost/core/server/api/endpoints/pages.js",
+        "Browse Admin pages with page-specific projections",
+      ],
+      [
+        "ghost/core/server/api/endpoints/pages-public.js",
+        "Browse published pages with restricted filters and caller-selected ordering",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Order and filter paged post and page rows together with their relations",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/extra-attrs.js",
+        "Distinguish blank bodies and protected previews in listing projections",
+      ],
+    ],
+  },
+  {
+    issue: 57,
+    finding: "G12c",
+    group: "packages/api-framework",
+    tests: [],
+    operations: [
+      [
+        "packages/api-framework/src/validators/input/all.ts",
+        "Validate post and page browse limits, pages, order and formats",
+      ],
+      [
+        "packages/api-framework/src/serializers/input/all.ts",
+        "Combine selected post and page fields with explicit formats and relations",
+      ],
+    ],
+  },
+  {
+    issue: 57,
+    finding: "G12c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/posts/list/post-query-params.ts",
+        "Request list relations for primary tags and emailed post actions",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

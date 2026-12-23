@@ -8,7 +8,7 @@ import {
   type Tier,
   type Post,
 } from "@ghostflare/database";
-import { adminWriters, authorAssignments, postAuthorFilter } from "./authors";
+import { adminWriters, authorAssignments } from "./authors";
 import ObjectId from "bson-objectid";
 import { z } from "zod";
 import type { StaffEnv, AdminIdentity } from "../auth";
@@ -18,11 +18,12 @@ import { notifyPostChange } from "../webhooks/delivery";
 import { failure, forbidden, readBody, respond } from "../auth/http";
 import { blankDocument, lexicalFromHtml, renderLexical } from "./lexical";
 import { invalidPost, postSchemaError } from "./post-validation";
+import { listingOptions, listingPagination, listingError, projectListing } from "./listing";
 import { contentText } from "./plaintext";
 import { slugify } from "./slug";
 import { afterPublication, postNewsletters, publicationEmail } from "./newsletter";
 import { isUploadedImage } from "../media/path";
-import { adminTags, assignments, postTagFilter, segment } from "./tags";
+import { adminTags, assignments, segment } from "./tags";
 import { metadataText, resolveSharingUrls, sharingAttributes } from "./sharing";
 
 const postStatus = z.enum(["draft", "scheduled", "published"]);
@@ -56,18 +57,6 @@ const records = z
   )
   .length(1);
 const bodies = { posts: z.object({ posts: records }), pages: z.object({ pages: records }) };
-
-export function pagination(page: number, limit: number, total: number) {
-  const pages = Math.max(1, Math.ceil(total / limit));
-  return {
-    page,
-    limit,
-    total,
-    pages,
-    prev: page > 1 ? page - 1 : null,
-    next: page < pages ? page + 1 : null,
-  };
-}
 
 function serialize(
   post: Omit<Post, "lexical" | "html" | "publishedBy"> & Partial<Post>,
@@ -267,47 +256,47 @@ export async function adminPosts(
   }
   if (request.method === "GET") {
     if (existing) return show(existing);
-    const directory = await listTiers(env.DB, true);
-    const page = Number(searchParams.get("page") ?? 1);
-    const limit =
-      searchParams.get("limit") === "all" ? 100 : Number(searchParams.get("limit") ?? 15);
-    const filter = searchParams.get("filter");
-    const status = filter?.startsWith("status:")
-      ? postStatus.safeParse(filter.slice(7))
-      : undefined;
-    const tags = postTagFilter(filter);
-    const authors = postAuthorFilter(filter);
-    const slug = filter?.match(/^slug:([\p{L}\p{N}_-]+)$/u)?.[1];
-    if (
-      !Number.isSafeInteger(page * limit) ||
-      !Number.isInteger(page) ||
-      !Number.isInteger(limit) ||
-      page < 1 ||
-      limit < 1 ||
-      limit > 100 ||
-      (filter && !authors && !slug && !tags && !status?.success)
-    )
-      return failure(400, "BadRequestError", "Invalid post query.");
-    const { rows, total } = await repo.listAdmin(
-      page,
-      limit,
-      status?.data,
-      authors?.authorId,
-      formats,
-      slug,
-      { ...tags, ...authors },
-    );
-    const writers = await adminWriters(env, origin, rows);
-    const newsletters = await postNewsletters(
-      env,
-      type === "post" ? rows.map((row) => row.id) : [],
-    );
-    return respond(200, {
-      [resource]: rows.map((row) =>
-        serialize(row, origin, writers, formats, directory, newsletters),
-      ),
-      meta: { pagination: pagination(page, limit, total) },
-    });
+    const options = listingOptions(searchParams, resource, "admin");
+    if (options instanceof Response) return options;
+    const { page, limit, query, include, fields } = options;
+    const excerpt = fields?.includes("excerpt");
+    try {
+      const { rows, total } = await repo.listAdmin(page, limit, {
+        formats: excerpt ? [...options.formats, "plaintext"] : options.formats,
+        query,
+      });
+      const [directory, writers, newsletters] = await Promise.all([
+        include.includes("tiers") && (!fields || fields.includes("visibility"))
+          ? listTiers(env.DB, true)
+          : [],
+        include.includes("authors")
+          ? adminWriters(env, origin, rows, include.includes("authors.roles"))
+          : new Map(),
+        postNewsletters(env, type === "post" ? rows.map((row) => row.id) : []),
+      ]);
+      return respond(200, {
+        [resource]: rows.map((row) => {
+          const data = serialize(row, origin, writers, options.formats, directory, newsletters);
+          return projectListing(
+            {
+              ...data,
+              comment_id: row.id,
+              plaintext: data.plaintext || undefined,
+              ...(excerpt && {
+                excerpt:
+                  row.custom_excerpt ||
+                  (data.plaintext ?? contentText(row.html ?? "")).slice(0, 500) ||
+                  null,
+              }),
+            },
+            options,
+          );
+        }),
+        meta: { pagination: listingPagination(page, limit, total) },
+      });
+    } catch (error) {
+      return listingError(resource, error);
+    }
   }
   if (request.method !== (existing ? "PUT" : "POST")) return missingRecord(type);
   const payload = await readBody(request, 50 * 1024 * 1024);

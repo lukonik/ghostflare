@@ -1,10 +1,4 @@
-import {
-  createTagRepository,
-  sharingFields,
-  TagInputError,
-  type Tag,
-  type TagFilter,
-} from "@ghostflare/database";
+import { createTagRepository, sharingFields, TagInputError, type Tag } from "@ghostflare/database";
 import { z } from "zod";
 import type { StaffEnv, AdminIdentity } from "../auth";
 import { failure, forbidden, readBody, respond, staffPage } from "../auth/http";
@@ -35,19 +29,6 @@ export function slugList(value: string) {
   if (!value.startsWith("[") || !value.endsWith("]")) return;
   const slugs = value.slice(1, -1).split(",");
   return slugs.every((slug) => /^[\p{L}\p{N}_-]+$/u.test(slug)) ? slugs : undefined;
-}
-
-export function postTagFilter(filter: string | null): TagFilter | undefined {
-  const list = filter?.match(/^(?:tag|tags|tags\.slug):(\[.*\])$/);
-  if (list) {
-    const tags = slugList(list[1]);
-    return tags ? { tag: tags } : undefined;
-  }
-  const match = filter?.match(/^(tag|tags|tags\.slug|tags\.id|primary_tag):([\p{L}\p{N}_-]+)$/u);
-  if (!match) return;
-  if (match[1] === "tags.id") return { tagId: match[2] };
-  if (match[1] === "primary_tag") return { primaryTag: match[2] };
-  return { tag: match[2] };
 }
 
 export function segment(path: string) {
