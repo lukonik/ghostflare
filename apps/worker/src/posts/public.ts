@@ -10,7 +10,7 @@ import {
 } from "@ghostflare/database";
 import { publicationSettings } from "@ghostflare/database/staff";
 import { getMemberByUuid } from "@ghostflare/database/members";
-import { publicAuthor, readAuthors } from "./authors";
+import { readAuthors } from "./authors";
 import { currentMember } from "../members";
 import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../themes";
 import { sourceDefaults, type SourceSettings } from "../themes/settings";
@@ -18,6 +18,7 @@ import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
 import {
   entryFields,
+  entryRelations,
   readContentNewsletters,
   readContentPosts,
   readContentRecommendations,
@@ -27,7 +28,7 @@ import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } fro
 import type { AdminIdentity, StaffEnv } from "../auth";
 import { analyticsConfig } from "../analytics/provider";
 import { analyticsUuid } from "../analytics/identity";
-import { browseTiers, postTiers } from "../auth/tiers";
+import { browseTiers } from "../auth/tiers";
 import { denied, failure, respond } from "../auth/http";
 import { previewSettings } from "../themes/settings-api";
 import { missingRecord } from "./admin";
@@ -36,11 +37,11 @@ import {
   listingPagination,
   pagination,
   projectListing,
-  selectedFields,
+  pageProjection,
   listingError,
   type ListingOptions,
 } from "./listing";
-import { postTags, readTags, segment } from "./tags";
+import { readTags, segment } from "./tags";
 import { renderFeed } from "./rss";
 import { readerHtml } from "./outbound-links";
 
@@ -126,22 +127,18 @@ type PublicPost = NonNullable<
 function pageFields(
   post: PublicPost & { uuid: string },
   url: URL,
+  options:
+    | ListingOptions
+    | (Pick<ListingOptions, "fields" | "include"> & { identifier: "slug" | "id" }),
   directory?: Tier[],
-  listing?: ListingOptions,
 ) {
+  const listing = "page" in options ? options : undefined;
+  const identifier = "identifier" in options ? options.identifier : undefined;
   const text = listing ? contentText(post.html) : paragraphText(post.html);
   const { access } = post;
-  const fields = listing ? listing.fields : selectedFields(url.searchParams);
+  const { fields } = options;
   const formats = listing?.formats ?? url.searchParams.get("formats")?.split(",") ?? ["html"];
-  const include = listing?.include ?? url.searchParams.get("include")?.split(",");
-  const authors = include?.includes("authors")
-    ? post.authors.map((author) => {
-        const profile = publicAuthor(author, url.origin);
-        if (listing || !fields || fields.includes("url")) return profile;
-        const { url: _url, ...selected } = profile;
-        return selected;
-      })
-    : undefined;
+  const { relations } = entryRelations(post, url.origin, options, identifier, directory);
   const data = {
     ...entryFields(post, url.origin),
     uuid: post.uuid,
@@ -154,10 +151,8 @@ function pageFields(
       : post.html
         ? post.custom_excerpt || text.slice(0, 500)
         : "",
-    tiers: directory && postTiers(post, directory),
+    ...relations,
     show_title_and_feature_image: post.showTitleAndFeatureImage,
-    ...(include?.includes("tags") ? postTags(post, url.origin, false) : {}),
-    ...(authors ? { authors, primary_author: authors[0] ?? null } : {}),
   };
   if (listing) {
     // An empty public page has no plaintext. A gated page has an explicit
@@ -175,13 +170,13 @@ function pageFields(
   }
   if (!fields) return data;
   // Page reads retain the identifier used to resolve the URL.
-  const identifier = url.pathname.includes("/slug/") ? "slug" : "id";
   return Object.fromEntries(
     Object.entries(data).filter(
       ([name]) =>
         fields.includes(name) ||
         name === identifier ||
         name === "authors" ||
+        name === "tags" ||
         name === "tiers" ||
         (formats.includes(name) && url.searchParams.has("formats")),
     ),
@@ -302,18 +297,27 @@ export async function contentResponse(url: URL, env: StaffEnv) {
       });
       const directory = include.includes("tiers") ? await listTiers(env.DB, true) : undefined;
       return respond(200, {
-        pages: posts.map((post) => pageFields(post, url, directory, options)),
+        pages: posts.map((post) => pageFields(post, url, options, directory)),
         meta: { pagination: listingPagination(page, limit, total) },
       });
     } catch (error) {
       return listingError("pages", error);
     }
   }
-  const directory = searchParams.get("include")?.split(",").includes("tiers")
+  const projection = pageProjection(searchParams, "read page");
+  if (projection instanceof Response) return projection;
+  const directory = projection.include.includes("tiers")
     ? await listTiers(env.DB, true)
     : undefined;
   const post = await repo.findContentPage(slug ? { slug: segment(slug) } : { id });
-  return post ? respond(200, { pages: [pageFields(post, url, directory)] }) : missingRecord("page");
+  if (!post) return missingRecord("page");
+  const page = pageFields(
+    post,
+    url,
+    { ...projection, identifier: slug ? "slug" : "id" },
+    directory,
+  );
+  return respond(200, { pages: [page] });
 }
 
 function missingPage({ headers = new Headers(), invalidPage = false } = {}) {

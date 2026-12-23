@@ -59,7 +59,10 @@ export function queryOption(params: URLSearchParams, name: string) {
 // Ghost splits a scalar on commas. Repeated and indexed fields already
 // form an array, so each value represents a single column name.
 export function selectedFields(params: URLSearchParams) {
-  const fields = queryOption(params, "fields");
+  return fieldNames(queryOption(params, "fields"));
+}
+
+function fieldNames(fields: ReturnType<typeof queryOption>) {
   if (!fields) return;
   const values = Array.isArray(fields) ? fields : fields.split(",");
   return values.map((field) => String(field).trim().toLowerCase());
@@ -89,6 +92,42 @@ const adminIncludes = [
 ];
 const bodyFormats = ["html", "plaintext", "mobiledoc", "lexical"];
 
+const relationFields = ["tags", "authors", "tiers"];
+
+// Validate includes before normalization. Ghost splits and lowercases a
+// scalar but checks each element of an array as a single, case-sensitive name.
+export function pageProjection(params: URLSearchParams, action: "read page" | "list pages") {
+  const invalid = (context: string) =>
+    failure(400, "IncorrectUsageError", "Incorrect usage error, cannot " + action + ".", {
+      context,
+    });
+  const value = queryOption(params, "include");
+  const columns = queryOption(params, "fields");
+  // Ghost converts literal booleans before validation. A false include
+  // survives to the model, whereas false fields leave the defaults intact.
+  if (value === null || value === "true" || columns === null || columns === "true")
+    return invalid("Params must be a string or array");
+  if (
+    Array.isArray(columns) &&
+    columns.some((item) => typeof item !== "string" || item === "true" || item === "false")
+  )
+    return invalid("Params must contain only strings");
+  if (value === "false" || value === "")
+    return invalid("The model layer expects using `withRelated`.");
+
+  const names = Array.isArray(value) ? value : (value?.trim().toLowerCase().split(",") ?? []);
+  const include = names.filter(
+    (name): name is string => typeof name === "string" && relationFields.includes(name),
+  );
+  const fields = columns === "false" ? undefined : fieldNames(columns);
+  if (fields?.some((field) => relationFields.includes(field)))
+    return failure(400, "BadRequestError", "Request not understood error, cannot " + action + ".", {
+      code: "SQLITE_ERROR",
+      context: "Could not understand request.",
+    });
+  return { fields, include };
+}
+
 export function listingOptions(
   params: URLSearchParams,
   resource: "posts" | "pages",
@@ -114,7 +153,6 @@ export function listingOptions(
     // Whitespace after a comma is significant for these two options.
     return Array.isArray(value) ? value.map(String) : value.trim().toLowerCase().split(",");
   };
-  const fields = selectedFields(params);
   const requested = csv("formats");
   if (requested?.some((name) => !bodyFormats.includes(name))) {
     return failure(422, "ValidationError", "Validation error, cannot list " + resource + ".", {
@@ -123,7 +161,11 @@ export function listingOptions(
   }
   const filter = option("filter");
   if (filter === null) return listingError(resource, new ContentQueryError("FILTER_SYNTAX"));
-  if (fields?.some((field) => ["tags", "authors", "tiers"].includes(field)))
+  const projection =
+    api === "content" && resource === "pages" ? pageProjection(params, "list pages") : undefined;
+  if (projection instanceof Response) return projection;
+  const fields = projection ? projection.fields : selectedFields(params);
+  if (!projection && fields?.some((field) => relationFields.includes(field)))
     return listingError(resource, new ContentQueryError("SQLITE_ERROR"));
 
   // Explicit formats add columns to a narrow projection. Without formats
@@ -136,7 +178,8 @@ export function listingOptions(
       : api === "admin"
         ? defaults
         : ["html"]);
-  const include = csv("include") ?? (api === "admin" && !fields ? adminIncludes : []);
+  const include =
+    projection?.include ?? csv("include") ?? (api === "admin" && !fields ? adminIncludes : []);
   return {
     page: Number(page) || 1,
     limit: Number(limit) || 15,

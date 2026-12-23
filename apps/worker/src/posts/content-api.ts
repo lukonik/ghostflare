@@ -127,7 +127,7 @@ async function read(request: Request, env: StaffEnv) {
     ["search-index/authors", "newsletters", "recommendations", "offers"].includes(resource)
       ? null
       : resource === "pages"
-        ? "pages-v2" // Previously cached pages omit the published UUID.
+        ? "pages-v3" // Older entries can have different relation projections.
         : "content-v1",
   );
 }

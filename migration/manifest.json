@@ -2072,7 +2072,7 @@
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
-          55, 56, 57, 58, 59, 62, 63, 64
+          55, 56, 57, 58, 59, 62, 63, 64, 65
         ],
         "operations": [
           {
@@ -4031,6 +4031,46 @@
             "target": "apps/worker/src/analytics/index.ts maps the requested UUIDs to provider keys and back. packages/database/src/analytics.ts includes withdrawn IDs for history while the live ranking and detail exclude withdrawn posts.",
             "gaps": ["G06", "G10"],
             "issues": [64]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/pages-public.js",
+            "operation": "Project requested tag and author relations for published pages",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts uses the D1 anonymous page result and the actual lookup key. content-api.ts gives the changed page shape its own cache revision.",
+            "gaps": ["G12"],
+            "issues": [65]
+          },
+          {
+            "path": "ghost/core/server/models/base/plugins/crud.js",
+            "operation": "Distinguish loaded page relations from an implicit ID or slug",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts shares the projection of ordered tags and authors between pages and posts. Browse has the ID. A narrow ID read can return empty arrays and a slug read can omit them.",
+            "gaps": ["G12"],
+            "issues": [65]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/url.js",
+            "operation": "Load page relations for URL selection without adding the implicit ID",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts includes profiles when a URL requires the ID. public.ts preserves the lookup field and removes other unrequested identifiers.",
+            "gaps": ["G12"],
+            "issues": [65]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/url.js",
+            "operation": "Project nested author and tag URLs on Content page reads",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts uses the public profile serializers and omits nested links when the projection excludes the URL.",
+            "gaps": ["G12"],
+            "issues": [65]
+          },
+          {
+            "path": "ghost/core/server/web/api/middleware/parse-query-booleans.ts",
+            "operation": "Interpret literal boolean fields and includes on Content pages",
+            "classification": "port",
+            "target": "apps/worker/src/posts/listing.ts matches the page query errors and default field selection after boolean conversion.",
+            "gaps": ["G12"],
+            "issues": [65]
           }
         ],
         "status": "in-progress",
@@ -4088,7 +4128,8 @@
           "#59 · G04d · migration/remediation/G04d.md · At c14b54f the 390px post file card was 2.046875px shorter than Ghost. packages/parity/test/media-cards.test.ts and file-card-layout.test.ts compare the published post, page and UUID previews at 1280px and 390px. Both sites detect the altered mobile spacing.",
           "#62 · G06c · migration/remediation/G06c.md · The Worker at c08a1a0 missed 21 page UUID assertions. packages/parity/test/page-uuid.test.ts checks anonymous API reads, protected text, live redirects and fresh draft previews after withdrawal against Ghost 6.85.0. packages/database/test/content-query.test.ts separates keyed and theme projections.",
           "#63 · G06c · migration/remediation/G06c-comments.md · The Worker at 72826b9 omitted published post UUIDs and returned the old permalink in moderation after withdrawal. packages/parity/test/comment-post.test.ts and comment-access.test.ts compare anonymous, member and staff reads with Ghost 6.85.0. packages/database/test/comments.test.ts checks restricted data and withdrawal.",
-          "#64 · G06c and G10a · migration/remediation/G06c-reports.md · The Worker at 6e2ba41 returned the provider key in eight staff report checks. packages/parity/test/report-uuid.test.ts compares tracked visits, Admin identifiers, filters, counts and previews for live and withdrawn posts and pages. publication-analytics.test.ts and admin-tokens.test.ts cover staff and denied callers."
+          "#64 · G06c and G10a · migration/remediation/G06c-reports.md · The Worker at 6e2ba41 returned the provider key in eight staff report checks. packages/parity/test/report-uuid.test.ts compares tracked visits, Admin identifiers, filters, counts and previews for live and withdrawn posts and pages. publication-analytics.test.ts and admin-tokens.test.ts cover staff and denied callers.",
+          "#65 · G12c · migration/remediation/G12c-page-relations.md · packages/parity/test/page-relations.test.ts compares page tags and authors across ID, slug and browse on Ghost 6.85.0 and the local Worker. The original Worker at bef7026 omitted projected tags by ID and added authors by slug."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -4143,7 +4184,8 @@
           "#59 · Independent code and visual review confirmed matching file-card dimensions and caption wrapping in local Chrome. The new fixture uses separate ports. Automatic edit mode and differences after failed audio or thumbnail uploads remain open under G04d.",
           "#62 · Independent checks matched UUIDs and protected text in all 36 requests and public Source layouts at two widths. Private-site redirect caching needs a decision. Comment relations and reporting IDs remain open under G06c.",
           "#63 · Independent review confirmed the staff preview and protected reader responses. Corrected pin and count handling on projected comments. All 225 final requests per site agreed. Returning withdrawn discussions to readers still needs a decision.",
-          "#64 · Independent review confirmed that only the matched staff row changes and provider requests retain a separate key. Distinct text checks both previews. Seven desktop pairs confirmed report values and existing G15f differences. Direct provider identifiers need a decision."
+          "#64 · Independent review confirmed that only the matched staff row changes and provider requests retain a separate key. Distinct text checks both previews. Seven desktop pairs confirmed report values and existing G15f differences. Direct provider identifiers need a decision.",
+          "#65 · Independent review found that a single author and projected browse could mask ordering or missing default relations. The expanded page comparison covers two writers, default browse, an internal first tag and repeat cache hits. Hosted cache invalidation remains open."
         ]
       }
     },
@@ -5586,7 +5628,7 @@
         "classification": "adapt",
         "target": "Retain the validation, permission and serialization pipeline behind Worker HTTP handlers. Check headers, filters, pagination and denials.",
         "gaps": ["G01", "G02", "G06", "G12"],
-        "issues": [14, 18, 39, 40, 41, 53, 56, 57, 62, 63],
+        "issues": [14, 18, 39, 40, 41, 53, 56, 57, 62, 63, 65],
         "status": "in-progress",
         "evidence": [
           "#39 · packages/parity/test/content-client.test.ts compares field selection, include and format combinations, CORS, version, capped limits and 422 errors on both targets. See batch 22 in migration/sessions/phase-7.md.",
@@ -5596,7 +5638,8 @@
           "#56 · G12b · packages/parity/directory-filters.ts exercises both Content directories. Incomplete list elements returned 200 on the intermediate Worker and 400 FILTER_SYNTAX on Ghost. Parsing before combination restores the 400 while retaining valid alternatives. See migration/remediation/G12b-recommendations.md.",
           "#57 · G12c · migration/remediation/G12c.md · packages/parity/test/listing-options.test.ts checked the same 400 and 422 error envelopes on three routes, with a fresh read of each fixture after the rejected requests.",
           "#62 · G06c · migration/remediation/G06c.md · packages/parity/test/page-uuid.test.ts compares default, empty, mixed-case, repeated and indexed page fields for public and members-only entries.",
-          "#63 · G06c · migration/remediation/G06c-comments.md · packages/parity/test/comment-post.test.ts checks uppercase, repeated and bracketed includes and the effect of selecting id, post_id and url on the comment relation."
+          "#63 · G06c · migration/remediation/G06c-comments.md · packages/parity/test/comment-post.test.ts checks uppercase, repeated and bracketed includes and the effect of selecting id, post_id and url on the comment relation.",
+          "#65 · G12c · migration/remediation/G12c-page-relations.md · packages/parity/test/page-relations.test.ts compares page tags and authors across ID, slug and browse on Ghost 6.85.0 and the local Worker. The original Worker at bef7026 omitted projected tags by ID and added authors by slug."
         ],
         "review": [
           "#39 · Checked the distinction between a projected slug lookup with missing relations and an ID lookup with empty relation arrays. Browser preflights use real HTTP listeners on both targets.",
@@ -5606,7 +5649,8 @@
           "#56 · The reviewer verified the repeated filter correction across 153 recommendation and eight newsletter requests per publication, including four malformed cases on each directory.",
           "#57 · Independent comparison caught whitespace differences between include, formats and fields. After correction the Worker drops the unrecognized include and rejects a space-prefixed format as Ghost does.",
           "#62 · Independent review reproduced eight UUID selection differences across 36 requests. All UUIDs matched after reusing the listing parser. Two relation field differences remain under G12c.",
-          "#63 · The reviewer found 37 differences across 90 reads, including repeated fields and a missing site-wide post relation. The rerun matched all 90. The expanded comparison matched all 225 after pin and count corrections."
+          "#63 · The reviewer found 37 differences across 90 reads, including repeated fields and a missing site-wide post relation. The rerun matched all 90. The expanded comparison matched all 225 after pin and count corrections.",
+          "#65 · Independent review identified the include=true validation difference. The page comparison covers malformed options, scalar and repeated includes and invalid relation columns. Other G12c schemas remain open."
         ],
         "operations": [
           {
@@ -5688,6 +5732,22 @@
             "target": "apps/worker/src/comments/output.ts uses the query parser in apps/worker/src/posts/listing.ts to distinguish scalar and repeated selections before projecting the post relation and its URL.",
             "gaps": ["G06", "G12"],
             "issues": [63]
+          },
+          {
+            "path": "packages/api-framework/src/validators/input/all.ts",
+            "operation": "Filter scalar and array include options before projecting page relations",
+            "classification": "port",
+            "target": "apps/worker/src/posts/listing.ts checks allowed page relations, preserves the distinction between a comma-separated scalar and repeated names and rejects object input.",
+            "gaps": ["G12"],
+            "issues": [65]
+          },
+          {
+            "path": "packages/api-framework/src/utils/options.ts",
+            "operation": "Validate field selection types before serializing page relations",
+            "classification": "port",
+            "target": "apps/worker/src/posts/listing.ts reports invalid field objects and nested or boolean array elements before applying normalized field names.",
+            "gaps": ["G12"],
+            "issues": [65]
           }
         ]
       }

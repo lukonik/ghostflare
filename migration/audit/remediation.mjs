@@ -560,6 +560,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 65,
+    finding: "G12c",
+    group: "ghost",
+    tests: ["page-relations.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/pages-public.js",
+        "Project requested tag and author relations for published pages",
+      ],
+      [
+        "ghost/core/server/models/base/plugins/crud.js",
+        "Distinguish loaded page relations from an implicit ID or slug",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/url.js",
+        "Load page relations for URL selection without adding the implicit ID",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/url.js",
+        "Project nested author and tag URLs on Content page reads",
+      ],
+      [
+        "ghost/core/server/web/api/middleware/parse-query-booleans.ts",
+        "Interpret literal boolean fields and includes on Content pages",
+      ],
+    ],
+  },
+  {
+    issue: 65,
+    finding: "G12c",
+    group: "packages/api-framework",
+    tests: [],
+    operations: [
+      [
+        "packages/api-framework/src/validators/input/all.ts",
+        "Filter scalar and array include options before projecting page relations",
+      ],
+      [
+        "packages/api-framework/src/utils/options.ts",
+        "Validate field selection types before serializing page relations",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

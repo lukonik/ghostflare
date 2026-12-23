@@ -282,12 +282,14 @@ export function entryFields(post: PublicEntry, origin: string, metadata = true) 
 
 type Query = Exclude<ReturnType<typeof postQuery>, Response>;
 
-function serializePost(
-  post: ContentPost,
+// Browse loads the ID before projecting fields. A single lookup can instead
+// carry only its lookup key. An implicit ID leaves empty relation arrays,
+// while a slug alone leaves no relation keys at all.
+export function entryRelations(
+  post: Pick<PublicEntry, "authors" | "tags" | "primaryTag" | "tiers" | "visibility">,
   origin: string,
-  { fields, formats, include }: Query,
+  { fields, include }: Pick<Query, "fields" | "include">,
   identifier: Identifier,
-  commentsEnabled: boolean,
   directory?: Tier[],
 ) {
   const selected = (field: string) => !fields || fields.includes(field);
@@ -311,6 +313,34 @@ function serializePost(
         ? postTags(post, origin, false).tags.map(profile)
         : []
       : undefined;
+  return {
+    loaded,
+    relations: {
+      authors,
+      primary_author: authors && (authors[0] ?? null),
+      tags,
+      primary_tag: tags && (post.primaryTag ? (tags[0] ?? null) : null),
+      tiers: related && directory ? postTiers(post, directory) : undefined,
+    },
+  };
+}
+
+function serializePost(
+  post: ContentPost,
+  origin: string,
+  { fields, formats, include }: Query,
+  identifier: Identifier,
+  commentsEnabled: boolean,
+  directory?: Tier[],
+) {
+  const selected = (field: string) => !fields || fields.includes(field);
+  const { loaded, relations } = entryRelations(
+    post,
+    origin,
+    { fields, include },
+    identifier,
+    directory,
+  );
   const text = formats.includes("plaintext") || selected("excerpt") ? contentText(post.html) : "";
   const excerpt = !post.access && !selected("custom_excerpt") ? null : post.custom_excerpt;
   const data = {
@@ -329,11 +359,7 @@ function serializePost(
     custom_template: null,
     frontmatter: null,
     feature_image_caption: null,
-    authors,
-    primary_author: authors && (authors[0] ?? null),
-    tags,
-    primary_tag: tags && (post.primaryTag ? (tags[0] ?? null) : null),
-    tiers: related && directory ? postTiers(post, directory) : undefined,
+    ...relations,
     // There is no member feedback on this publication until feedback writes are ported.
     sentiment: include.includes("sentiment") ? 0 : undefined,
   };

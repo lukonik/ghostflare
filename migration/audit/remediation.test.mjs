@@ -90,6 +90,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G06c", 63, "ghost", ["comment-post.test.ts"], 3],
   ["G06c", 63, "packages/api-framework", [], 1],
   ["G06c", 64, "ghost", ["report-uuid.test.ts"], 3],
+  ["G12c", 65, "ghost", ["page-relations.test.ts"], 5],
+  ["G12c", 65, "packages/api-framework", [], 2],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {
