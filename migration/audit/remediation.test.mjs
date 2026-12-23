@@ -20,7 +20,7 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
     modules,
     tests,
     published,
-    new Set(["G12g", "G01a", "G01b", "G03d", "G05b", "G12a", "G12b", "G12c"]),
+    new Set(["G12g", "G01a", "G01b", "G03d", "G04d", "G05b", "G12a", "G12b", "G12c"]),
     later,
   );
 
@@ -79,6 +79,7 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G12c", 57, "packages/api-framework", [], 2],
   ["G12c", 57, "clients/admin", [], 1],
   ["G12b", 58, "ghost", ["content-offers.test.ts"], 5],
+  ["G04d", 59, "ghost", ["file-card-layout.test.ts"]],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

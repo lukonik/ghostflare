@@ -3,7 +3,15 @@ import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { createDraft, expectCaretAtEnd, publish } from "../browser";
 import { fixture } from "../fixture";
-import { audio, video, editorCard, insertCard } from "../media-fixture";
+import {
+  audio,
+  video,
+  file,
+  fileTitle,
+  fileCaption,
+  editorCard,
+  insertCard,
+} from "../media-fixture";
 import { admin, openPage, worker } from "../member-helpers";
 import { singlePostFixture } from "../publication";
 import { publication } from "../target";
@@ -13,13 +21,6 @@ const viewports = [
   { width: 390, height: 844 },
 ];
 
-const file = {
-  name: "sailing-times.txt",
-  mimeType: "text/plain",
-  buffer: Buffer.from("Harbor departure: 07:00\n"),
-};
-const fileTitle = "Sailing times & fares";
-const fileCaption = "Print this timetable before boarding.";
 const audioTitle = "Harbor signal & bells";
 const postPath = "/" + fixture.slug + "/";
 const cardLocations = {
@@ -228,7 +229,8 @@ async function checkPublicCards(reader: Page, uploads: Uploads, expectedHtml: st
 
   const fileCard = cards.and(reader.locator(".kg-file-card"));
   expect(await fileCard.locator(".kg-file-card-title").innerText()).toBe(fileTitle);
-  expect(await fileCard.locator(".kg-file-card-caption").innerText()).toBe(fileCaption);
+  const caption = fileCard.locator(".kg-file-card-caption");
+  expect(await caption.innerText()).toBe(fileCaption);
   expect(await fileCard.locator(".kg-file-card-filename").innerText()).toBe(file.name);
   const link = fileCard.getByRole("link");
   expect(await link.getAttribute("href")).toBe(uploads.fileUrl);
@@ -255,8 +257,35 @@ async function checkPublicCards(reader: Page, uploads: Uploads, expectedHtml: st
   await screenshot(reader, "source", true);
   const viewport = reader.viewportSize();
   assert(viewport, "The reader viewport is set");
+  const mobile = viewport.width === 390;
+  if (mobile && import.meta.env.MODE === "changed-layout") {
+    await reader.addStyleTag({
+      content: ".kg-file-card .kg-file-card-contents { margin-bottom: 4px !important; }",
+    });
+  }
+  const captionLayout = await caption.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const lines = Array.from(range.getClientRects());
+    const bounds = element.getBoundingClientRect();
+    return {
+      lines: lines.length,
+      fits: lines.every(
+        (line) =>
+          line.left >= bounds.left - 1 &&
+          line.right <= bounds.right + 1 &&
+          line.top >= bounds.top - 1 &&
+          line.bottom <= bounds.bottom + 1,
+      ),
+    };
+  });
+  expect(captionLayout, `File caption at ${viewport.width}px`).toEqual({
+    lines: mobile ? 2 : 1,
+    fits: true,
+  });
   for (const [kind, card, expectedHeight] of [
-    ["File", fileCard, 102],
+    // The Source 1.7.7 fixture grows when the caption wraps at 390px.
+    ["File", fileCard, mobile ? 117.46875 : 102],
     ["Audio", audioCard, 104],
   ] as const) {
     const label = `${kind} card at ${viewport.width}px`;

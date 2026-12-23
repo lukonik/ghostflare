@@ -492,22 +492,27 @@ try {
 
 ## Compare file, audio and video cards
 
-Use Chrome and the [local workspace](../../docs/workspace.md). Clear `PARITY_TARGET` and `PARITY_WORKER` and leave ports 2411, 2440 and 2450 free for the disposable Ghost publications. Each changed run removes the generated thumbnail URL from a copy of the Source response. Expect exit 1 at **Source retains the saved file, audio, video and thumbnail markup**. Restore the observation and check all later assertions. The [macOS release comparison](../../migration/release/d9cfa0e.md#browser-verification) found a mobile file-card height failure on both targets.
+Use Chrome and the [local workspace](../../docs/workspace.md). Clear `PARITY_TARGET` and `PARITY_WORKER` and leave ports 2411, 2440–2441, 2450–2451 and 2658–2659 free for the disposable Ghost publications. Expect exit 1 for each deliberate change. On the published post, `changed` removes the thumbnail URL from a copy of the Source response and `changed-layout` reduces the mobile file card’s bottom margin by 2px. On previews and the standalone page, `changed` removes that margin. Run without a mode to restore each comparison.
 
 ```powershell
-$cases = @("media-cards.test.ts", "media-api.test.ts", "media-recovery.test.ts")
+$cases = @("media-cards.test.ts", "file-card-layout.test.ts", "media-api.test.ts", "media-recovery.test.ts")
 pnpm parity media-cards.test.ts --mode changed
+pnpm parity media-cards.test.ts --mode changed-layout
+pnpm parity file-card-layout.test.ts --mode changed --testTimeout=180000
 pnpm parity @cases
 pnpm build
 $env:PARITY_WORKER = "1"
 try {
   pnpm parity media-cards.test.ts --mode changed
+  pnpm parity media-cards.test.ts --mode changed-layout
+  pnpm parity file-card-layout.test.ts --mode changed --testTimeout=180000
   pnpm parity @cases
 } finally { Remove-Item Env:PARITY_WORKER }
 ```
 
 - The browser waits for the caret at the end of each paragraph before inserting the next marker. It checks the file chooser and card editing state before entering metadata. Capture the public cards after fonts load. Width and height failures keep the test red while allowing download and playback checks to finish.
 - [Koenig and Source](test/media-cards.test.ts) use the [local fixtures](media-fixture.ts) and a synthetic [160 × 90 video](fixtures/harbor-crossing.mp4). Reject an executable, retry with a text file, add a WAV and MP4, reopen the draft and publish. Check the card order, fields, thumbnail, downloaded bytes and playback. Pair ignored `test-results/media-cards/` captures by surface and width at 1280 × 800 and 390 × 844.
+- [File cards](test/file-card-layout.test.ts) use the same file and caption in post and page draft previews and on the published page. Pair the captures in `test-results/file-card-layout/`. [G04d](../../migration/remediation/G04d.md) explains why the two-line mobile caption needs a taller card than the single-line desktop caption.
 - [HTTP comparisons](test/media-api.test.ts) exercise authenticated multipart requests, invalid requests, duplicate names, artwork and thumbnails, public downloads, ranges and cache validators. The Worker uses a second reader on the same local R2 bucket. Compare warm Source, Content API and RSS reads before and after restricting the post. A known asset URL stays public.
 - [Recovery](test/media-recovery.test.ts) supplies a truncated WAV and intercepts one thumbnail PUT with a 415 response. Check the draft after each failure, replace the upload and reload. The Worker also checks pending frame extraction and playback metadata in a scriptless preview. See [G03](../../migration/gaps.md#g03) and [G04](../../migration/gaps.md#g04) for differences and limits.
 

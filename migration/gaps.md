@@ -93,6 +93,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04d · Source file-card dimensions · [#59](https://github.com/lukonik/ghostflare/issues/59) · 23 December 2026.** The [paired checks and review](remediation/G04d.md) separate the incorrect 102px mobile expectation from the Worker’s missing bottom spacing and line height differences. The caption wraps once at 390px. Both sites now measure 117.46875px on mobile and 102.375px on desktop in local Chrome. Reducing the margin by 2px on either site fails the same strict height check. Keep automatic editing state, [unreadable audio and failed video thumbnail recovery](#g03) open separately. The earlier results below predate the correction.
+
 **Mobile file card · #45, G04d.** In [five paired attempts](release/d9cfa0e.md#browser-verification) on macOS, the [media test](../packages/parity/test/media-cards.test.ts) waited for the caret at the end of each paragraph and checked the file chooser and editing state. At 390px the file card measured 117.46875px on Ghost and 115.421875px on the Worker every time. Both exceeded the 102px expectation. The 2.046875px difference between targets also exceeds the current two-pixel tolerance. Recheck the reference sizing and text wrapping across environments. Selection failures before synchronization and upload recovery remain separate concerns.
 
 **Uploads and transformations** · #12, #25, #26. Establish which decoders and variants need adaptation. Compare duplicate names, sanitized SVG, rejected formats, redirects, content types and dimensions on fresh R2 and Images reads. Check original files independently of resized versions.

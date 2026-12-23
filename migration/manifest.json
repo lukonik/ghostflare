@@ -2033,7 +2033,7 @@
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
-          55, 56, 57, 58
+          55, 56, 57, 58, 59
         ],
         "operations": [
           {
@@ -3904,6 +3904,22 @@
             "target": "packages/database/src/offers.ts returns only the public fields, omitting codes, provider identifiers, redemption statistics and timestamps.",
             "gaps": ["G12"],
             "issues": [58]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/css/file.css",
+            "operation": "Size the file title, wrapped caption and download metadata",
+            "classification": "port",
+            "target": "apps/worker/src/source/media.css lets the caption grow and sizes each line relative to its own font. The file size inherits the metadata line height.",
+            "gaps": ["G04"],
+            "issues": [59]
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Apply Source spacing to file cards in articles, pages and previews",
+            "classification": "port",
+            "target": "apps/worker/src/source/media.css preserves Source 1.7.7 link padding, content margins and metadata size as the card grows past the icon.",
+            "gaps": ["G04", "G05"],
+            "issues": [59]
           }
         ],
         "status": "in-progress",
@@ -3957,7 +3973,8 @@
           "#55 · G12b · migration/remediation/G12b-newsletters.md · packages/parity/test/content-newsletters.test.ts, newsletter-limit.test.ts and content-protocol.test.ts compare the active directory, exclusions, 101 active newsletters and revalidation. At e241b0a the Worker returned 404 for keyed GET and HEAD instead of 200.",
           "#56 · G12b · migration/remediation/G12b-recommendations.md · packages/parity/test/content-recommendations.test.ts and content-protocol.test.ts compare the empty and populated directory, aggregate ordering, 101 entries and revalidation. At 6da1554 keyed GET and HEAD returned 404 instead of 200. Ghost and the corrected Worker matched.",
           "#57 · G12c · migration/remediation/G12c.md · migration/release/listings.mjs reproduced eight small and six boundary differences at c6712d4. The corrected Worker matched Ghost 6.85.0 on all 30 requests. packages/parity/test/listing-options.test.ts covers relations, formats, validation, protected text, time-dependent filters and unchanged records.",
-          "#58 · G12b and G12a · migration/remediation/G12b-offers.md · packages/parity/test/content-offers.test.ts and content-protocol.test.ts cover signup, archived and retention offers, tier updates, auth errors and revalidation. At 4156ca6 the seeded Worker returned 404 instead of 200. The corrected responses match Ghost 6.85.0."
+          "#58 · G12b and G12a · migration/remediation/G12b-offers.md · packages/parity/test/content-offers.test.ts and content-protocol.test.ts cover signup, archived and retention offers, tier updates, auth errors and revalidation. At 4156ca6 the seeded Worker returned 404 instead of 200. The corrected responses match Ghost 6.85.0.",
+          "#59 · G04d · migration/remediation/G04d.md · At c14b54f the 390px post file card was 2.046875px shorter than Ghost. packages/parity/test/media-cards.test.ts and file-card-layout.test.ts compare the published post, page and UUID previews at 1280px and 390px. Both sites detect the altered mobile spacing."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -4008,7 +4025,8 @@
           "#55 · Independent review prompted fixes for bracketed query arrays, boolean errors and the ordering difference between rejected private and malformed public clauses. All 125 local review requests matched after correction. Recommendations and offers remain under G12b.",
           "#56 · Independent review identified invalid repeated filters in both Content directories. After correction all 153 recommendation requests matched the reference, including field sets and validation. Active offers remain under G12b. Recommendation management and tracking remain under G17e.",
           "#57 · Independent review found cached relative dates and omitted or extra fields. After correction all 204 additional comparisons matched. On both sites a page aged out of the three-second filter. Wider G06c and G12c work remains open.",
-          "#58 · Independent review matched 57 additional requests per site across 32 offer rows, including invalid combinations and an archived hidden tier. Management, checkout and redemption remain under G09b and G16e."
+          "#58 · Independent review matched 57 additional requests per site across 32 offer rows, including invalid combinations and an archived hidden tier. Management, checkout and redemption remain under G09b and G16e.",
+          "#59 · Independent code and visual review confirmed matching file-card dimensions and caption wrapping in local Chrome. The new fixture uses separate ports. Automatic edit mode and differences after failed audio or thumbnail uploads remain open under G04d."
         ]
       }
     },

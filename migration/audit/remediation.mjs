@@ -384,6 +384,22 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 59,
+    finding: "G04d",
+    group: "ghost",
+    tests: ["file-card-layout.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/src/cards/css/file.css",
+        "Size the file title, wrapped caption and download metadata",
+      ],
+      [
+        "ghost/content/themes/source",
+        "Apply Source spacing to file cards in articles, pages and previews",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

@@ -2,6 +2,14 @@ import { readFileSync } from "node:fs";
 import type { Page } from "playwright";
 import { expect } from "vitest";
 
+export const file = {
+  name: "sailing-times.txt",
+  mimeType: "text/plain",
+  buffer: Buffer.from("Harbor departure: 07:00\n"),
+};
+export const fileTitle = "Sailing times & fares";
+export const fileCaption = "Print this timetable before boarding.";
+
 export const video = {
   name: "harbor-crossing.mp4",
   mimeType: "video/mp4",

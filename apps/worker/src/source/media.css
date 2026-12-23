@@ -32,7 +32,7 @@
   background: white;
   color: inherit;
   text-decoration: none;
-  padding: 10.2px;
+  padding: 0.6em;
   transition: border-color 0.35s;
 }
 .kg-file-card a.kg-file-card-container:hover {
@@ -43,9 +43,13 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  margin: 4px 8px;
-  font-size: 14px;
-  line-height: 1.3;
+  width: 100%;
+  margin: 4px 8px 6px;
+}
+.kg-file-card-title,
+.kg-file-card-caption,
+.kg-file-card-metadata {
+  line-height: 1.3em;
 }
 .kg-file-card-title,
 .kg-audio-title {
@@ -53,12 +57,13 @@
   font-weight: 600;
 }
 .kg-file-card-caption {
-  flex: 1;
+  font-size: 14px;
+  flex-grow: 1;
   margin-top: 3px;
   opacity: 0.7;
 }
 .kg-file-card-metadata {
-  font-size: 15.3px;
+  font-size: 0.9em;
   margin-top: 5px;
 }
 .kg-file-card-filename {
@@ -67,6 +72,7 @@
 }
 .kg-file-card-filesize {
   display: inline-block;
+  font-size: 14px;
   opacity: 0.6;
 }
 .kg-file-card-filesize::before {
