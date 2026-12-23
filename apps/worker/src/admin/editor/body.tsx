@@ -57,7 +57,6 @@ export function Body({
 }) {
   const preparingVideos = useRef(new Map<File, VideoPreparation>());
   const abandonedVideos = useRef(new WeakSet<File>());
-  const uploadedVideos = useRef(new Set<string>());
   const [videoError, setVideoError] = useState("");
   useEffect(() => {
     const pending = preparingVideos.current;
@@ -155,13 +154,7 @@ export function Body({
       if (label === "video" && abandonedVideos.current.has(file)) return null;
       const upload = startUpload(label);
       if (label === "video") preparingVideos.current.get(file)?.finish();
-      return {
-        setSource(src: string, onTimeout: () => void) {
-          if (label === "video") uploadedVideos.current.add(src);
-          upload.stage(src, onTimeout);
-        },
-        done: upload.done,
-      };
+      return upload;
     },
     [startUpload],
   );
@@ -191,7 +184,7 @@ export function Body({
             cursorDidExitAtTop={focusTitle}
             isSnippetsEnabled={false}
             onChange={(state) => {
-              const { lexical, sources } = serializeBody(state, uploadedVideos.current);
+              const { lexical, sources } = serializeBody(state);
               onChange(lexical, sources);
             }}
             placeholderText={`Begin writing your ${type}...`}

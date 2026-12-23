@@ -1320,7 +1320,7 @@
         "classification": "adapt",
         "target": "Shared Admin API hooks and providers wired to TanStack Start. Compare query invalidation, upload errors, session loss and route changes.",
         "gaps": ["G01", "G02", "G03", "G04", "G08", "G09", "G10", "G11", "G12", "G14", "G15"],
-        "issues": [9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41, 42],
+        "issues": [9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41, 42, 60],
         "operations": [
           {
             "path": "clients/admin-x-framework/src/api/posts.ts",
@@ -1429,6 +1429,22 @@
             "target": "packages/parity/test/webhook-permissions.test.ts uses the same paths and webhook envelopes. The Admin hooks themselves remain open.",
             "gaps": ["G09", "G15"],
             "issues": [42]
+          },
+          {
+            "path": "clients/admin-x-framework/src/hooks/use-koenig-file-upload.ts",
+            "operation": "Submit supported audio before reading its duration",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/upload.ts posts the original media and releases the pending save if Koenig cannot use the recording.",
+            "gaps": ["G03", "G04"],
+            "issues": [60]
+          },
+          {
+            "path": "clients/admin-x-framework/src/utils/errors.ts",
+            "operation": "Report the unsupported media error after a rejected thumbnail",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/upload.ts shows the same 415 message on the thumbnail retry picker as on image upload.",
+            "gaps": ["G04"],
+            "issues": [60]
           }
         ],
         "status": "in-progress",
@@ -1440,7 +1456,8 @@
           "#37 · migration/sessions/phase-7.md · packages/parity/test/publication-analytics.test.ts compares the Ghost and Worker clients against the same loopback reporting service, including a 503 and recovery.",
           "#38 · migration/sessions/phase-7.md · packages/parity/test/newsletter-analytics.test.ts checks the individual link counts before and after using a second link to the same URL. packages/parity/test/publication-analytics.test.ts compares permissions for six staff roles and anonymous requests.",
           "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client.test.ts reopens the Owner editor at every integration revision on Ghost and the Worker. draft.test.ts checks a browser rename. admin-client-input.test.ts checks an API rename without a slug.",
-          "#42 · migration/sessions/phase-7.md, batch 25 · packages/parity/test/webhook-permissions.test.ts submits the populated integration and exercises webhook mutation envelopes through HTTP on both publications."
+          "#42 · migration/sessions/phase-7.md, batch 25 · packages/parity/test/webhook-permissions.test.ts submits the populated integration and exercises webhook mutation envelopes through HTTP on both publications.",
+          "#60 · G04d · migration/remediation/G04d-recovery.md · packages/parity/test/media-recovery.test.ts checks the accepted eight-byte WAV, original and replacement bytes, empty picker and thumbnail 415 message on both targets."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
@@ -1451,7 +1468,8 @@
           "#38 · The three newsletter statistics routes allow all six staff roles. Only Owners and Administrators can list destinations. Link editing and broader filters remain open in G10 and G15.",
           "#41 · The reviewer checked editor reloads and anonymous reads. The client test compares the exact saved Lexical and rendered paragraph independently of the editor.",
           "#42 · The populated rename regression now checks saved keys and destinations. The Admin management UI and client cache updates remain unverified.",
-          "#44 · The proposed hook reuse for posts remains unproven. apps/worker/src/admin/editor/content.ts uses a custom writePost path. Check query refresh and retries under G02c and G12c."
+          "#44 · The proposed hook reuse for posts remains unproven. apps/worker/src/admin/editor/content.ts uses a custom writePost path. Check query refresh and retries under G02c and G12c.",
+          "#60 · Independent review verified Ghost’s 415 mapping and the Worker guard for pending saves. Visual review matched the picker text and found the surrounding audience panel state differs."
         ]
       }
     },
@@ -4924,7 +4942,7 @@
         "classification": "reuse",
         "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
         "gaps": ["G03", "G04", "G15", "G18"],
-        "issues": [11, 12, 17, 20, 24, 26, 30, 32, 51],
+        "issues": [11, 12, 17, 20, 24, 26, 30, 32, 51, 60],
         "status": "in-progress",
         "evidence": [
           "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen.",
@@ -4935,7 +4953,8 @@
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts and media-recovery.test.ts use the installed Koenig editor against both targets. A text download, WAV, MP4 and generated JPEG survive reopening.",
           "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-editor.test.ts checks Arrow Down focus, six words, the preview body and a saved new paragraph before the original on both targets.",
           "#32 · migration/sessions/phase-7.md · apps/worker/src/admin/editor/body.tsx enables the packaged public preview feature. packages/parity/test/tier-access.test.ts supplies the node shape via Admin on both targets.",
-          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-editor.test.ts verifies Owner conversion, reopening and subsequent edits against Ghost. The initial Worker save failed with 422. Both sites now return 200 and show the new label and ID."
+          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-editor.test.ts verifies Owner conversion, reopening and subsequent edits against Ghost. The initial Worker save failed with 422. Both sites now return 200 and show the new label and ID.",
+          "#60 · G04d · migration/remediation/G04d-recovery.md · packages/parity/test/media-recovery.test.ts and media-cancellation.test.ts check saved post and page video sources before and after replacement, preview metadata and retained objects. The old Worker dropped the video after a thumbnail failure."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
@@ -4946,7 +4965,8 @@
           "#26 · Review identified pending video frames and delayed callbacks after removal. Worker regressions hold frame extraction across a drop retry and cancellation of a paste. Wider interactions remain under #30.",
           "#30 · Independent review covered the paired draft and settings captures. See G15 and G03 for missing controls and other card cases.",
           "#32 · The comparison verifies stored content and gating. Manual divider insertion and keyboard editing remain open in G03.",
-          "#51 · Visual review found the same heading in the reopened editors. The private preview matched after correcting Source styles. Mobile editor and focused states remain unverified."
+          "#51 · Visual review found the same heading in the reopened editors. The private preview matched after correcting Source styles. Mobile editor and focused states remain unverified.",
+          "#60 · Independent review confirmed source validation and deletion guards remain. Four pairs show matching recovery controls. Selection, panel presentation and automatic edit mode remain open. The chooser returns an empty selection in Playwright."
         ],
         "operations": [
           {
@@ -5028,6 +5048,22 @@
             "target": "apps/worker/src/admin/editor/body.tsx uses the Koenig 2.5.5 editor and its Control+Alt+2 shortcut.",
             "gaps": ["G03"],
             "issues": [51]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/utils/audioUploadHandler.ts",
+            "operation": "Populate the audio card only after reading duration",
+            "classification": "reuse",
+            "target": "Koenig 2.5.5 in apps/worker/src/admin/editor/body.tsx sets the source and duration together. The upload adapter returns no result for unreadable audio.",
+            "gaps": ["G03", "G04"],
+            "issues": [60]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/nodes/VideoNodeComponent.tsx",
+            "operation": "Keep the uploaded video source when the generated thumbnail fails",
+            "classification": "reuse",
+            "target": "Koenig 2.5.5 stages the source before the poster. apps/worker/src/admin/editor/content.ts preserves that source during save, cancellation and retry.",
+            "gaps": ["G03", "G04"],
+            "issues": [60]
           }
         ]
       }

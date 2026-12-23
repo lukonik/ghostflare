@@ -400,6 +400,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 60,
+    finding: "G04d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/hooks/use-koenig-file-upload.ts",
+        "Submit supported audio before reading its duration",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/errors.ts",
+        "Report the unsupported media error after a rejected thumbnail",
+      ],
+    ],
+  },
+  {
+    issue: 60,
+    finding: "G04d",
+    group: "koenig/koenig-lexical",
+    tests: ["media-cancellation.test.ts"],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/utils/audioUploadHandler.ts",
+        "Populate the audio card only after reading duration",
+      ],
+      [
+        "koenig/koenig-lexical/src/nodes/VideoNodeComponent.tsx",
+        "Keep the uploaded video source when the generated thumbnail fails",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

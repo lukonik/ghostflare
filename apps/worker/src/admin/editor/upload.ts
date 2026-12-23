@@ -47,18 +47,12 @@ export interface PendingUpload {
   done: () => void;
 }
 
-interface CardUpload {
-  setSource: (src: string, onTimeout: () => void) => void;
-  done: () => void;
-}
-
 export const StartUpload = createContext<
-  ((label: UploadLabel, file: File) => CardUpload | null) | null
+  ((label: UploadLabel, file: File) => PendingUpload | null) | null
 >(null);
 
 export const mediaMetadataTimeout = 15_000;
 export const videoMetadataError = "Could not read the video file. Please choose the video again.";
-const audioMetadataError = "Could not read the audio file. Please choose a playable audio file.";
 
 function canReadAudio(file: File): Promise<boolean> {
   const audio = new Audio();
@@ -91,7 +85,7 @@ export const fileUploader = {
   fileTypes,
   useFileUpload(type: string) {
     const startUpload = useContext(StartUpload);
-    const active = useRef<CardUpload | null>(null);
+    const active = useRef<PendingUpload | null>(null);
     const mounted = useRef(true);
     useEffect(() => {
       mounted.current = true;
@@ -137,8 +131,6 @@ export const fileUploader = {
               `The file type you uploaded is not supported. Please use .${extensions.join(", .").toUpperCase()}`,
             );
           }
-          if (type === "audio" && !(await canReadAudio(file))) return fail(audioMetadataError);
-          if (active.current !== pending) return null;
           const body = new FormData();
           body.append("file", file);
           for (const [name, value] of Object.entries(options?.formData ?? {})) {
@@ -149,7 +141,14 @@ export const fileUploader = {
           if (active.current !== pending) return null;
           const url = result?.[resource]?.[0]?.url;
           if (typeof url === "string" && url) {
-            pending.setSource(url, () =>
+            // Ghost stores the file before Koenig reads its duration. An
+            // unreadable recording leaves the picker empty and saves unblocked.
+            if (type === "audio" && !(await canReadAudio(file))) {
+              pending.done();
+              return null;
+            }
+            if (active.current !== pending) return null;
+            pending.stage(url, () =>
               fail("The upload could not be added to the card. Please try again."),
             );
             return [{ url, fileName: file.name }];
@@ -157,7 +156,7 @@ export const fileUploader = {
         } catch (error) {
           if (error instanceof AdminError) {
             message =
-              type === "image" && error.status === 415
+              (type === "image" || type === "mediaThumbnail") && error.status === 415
                 ? "Request contains an unknown or unsupported file type."
                 : error.context || error.message;
           }
