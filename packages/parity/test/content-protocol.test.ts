@@ -257,6 +257,7 @@ test("Content API supports cross-origin reads, preflights, redirects and typed e
       const paths = saved
         ? [resource, resource + "/" + saved.id, resource + "/slug/" + saved.slug]
         : [resource];
+      if (["posts", "authors", "tags"].includes(resource)) paths.push("search-index/" + resource);
       for (const path of paths) {
         await preflight(read, path + "/");
         for (const method of ["GET", "HEAD"] as const) {
@@ -273,11 +274,16 @@ test("Content API supports cross-origin reads, preflights, redirects and typed e
             expect(rows, label).toContainEqual(
               expect.objectContaining({ id: saved.id, slug: saved.slug }),
             );
-            if (path !== resource) expect(rows, label).toHaveLength(1);
+            if (path.startsWith(resource + "/")) expect(rows, label).toHaveLength(1);
           } else {
             expect(await response.json(), label).toHaveProperty(resource);
           }
           await redirect(read, path, redirectQuery, method);
+        }
+        if (path.startsWith("search-index/")) {
+          await conditionalRead(read, path + "/", query);
+          await rejected(read, path + "/", "", "GET", 403, noKey);
+          await rejected(read, path + "/", "?key=" + missingId, "HEAD", 401, invalidKey);
         }
       }
     }
@@ -398,14 +404,7 @@ test("Content API supports cross-origin reads, preflights, redirects and typed e
     await rejected(read, unknown, "", "GET", 404, missingRoute);
     await rejected(read, "pages/", query, "POST", 404, missingRoute);
 
-    for (const path of [
-      "newsletters",
-      "recommendations",
-      "offers/" + missingId,
-      "search-index/posts",
-      "search-index/authors",
-      "search-index/tags",
-    ]) {
+    for (const path of ["newsletters", "recommendations", "offers/" + missingId]) {
       await preflight(read, path + "/");
       await rejected(read, path + "/", "", "GET", 403, noKey);
       await redirect(read, path, query, "GET");

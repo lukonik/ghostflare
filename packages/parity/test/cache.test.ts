@@ -45,8 +45,9 @@ test("A second reader loses old public bodies after an access change and withdra
       "/" + slug + "/",
       "/ghost/api/content/posts/?key=" + key,
       "/ghost/api/content/posts/slug/" + slug + "/?key=" + key,
+      "/ghost/api/content/search-index/posts/?key=" + key,
     ];
-    let publicTag: string | null = null;
+    const publicTags = new Map<number, string>();
     for (const state of ["public", "members", "draft"]) {
       const next =
         state === "draft" ? { status: "draft" } : { status: "published", visibility: state };
@@ -64,12 +65,14 @@ test("A second reader loses old public bodies after an access change and withdra
           if (worker && status === 200)
             expect(response.headers.get("x-ghostflare-cache")).toBe(warm ? "HIT" : "MISS");
           const raw = await response.text();
-          if (warm && index === 3) {
+          if (warm && index >= 3) {
             if (state === "public") {
-              publicTag = response.headers.get("etag");
-              assert(publicTag, "The public article has a validator");
+              const publicTag = response.headers.get("etag");
+              assert(publicTag, "The public response has a validator");
+              publicTags.set(index, publicTag);
             } else {
               // Revalidation must never tell the caller to reuse the former public body.
+              const publicTag = publicTags.get(index);
               assert(publicTag);
               const rechecked = await read(path, {
                 "If-None-Match": publicTag,

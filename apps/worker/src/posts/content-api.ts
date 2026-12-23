@@ -122,7 +122,9 @@ async function read(request: Request, env: StaffEnv) {
     request,
     env,
     async () => withValidator(await contentResponse(url, env)),
-    "content-v1",
+    // Staff updates can change search order without editing a public
+    // profile or rotating the publication revision.
+    resource === "search-index/authors" ? null : "content-v1",
   );
 }
 

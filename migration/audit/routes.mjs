@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-// Manual review at 7663d15 plus access-code regeneration in #46. A handler can implement just one branch or explicitly refuse it.
+// Manual review at 7663d15 plus access-code regeneration in #46 and search in #54.
+// A handler can implement just one branch or explicitly refuse it.
 // Match complete verb/path pairs. An :id fallback or generic denial is not a resource handler.
 const admin = {
   "auth/index.ts": [
@@ -103,6 +104,9 @@ const content = {
     ...["posts", "pages", "authors", "tags"].flatMap(reads),
     "GET /settings",
     "GET /tiers",
+    "GET /search-index/posts",
+    "GET /search-index/authors",
+    "GET /search-index/tags",
   ],
 };
 const members = {
@@ -220,7 +224,7 @@ export function census(pin, proposals) {
       "Content",
       endpoints("api/endpoints/content/routes.js"),
       content,
-      [20, 20, 14],
+      [20, 20, 17],
     ),
     Members: compare(
       "Members",

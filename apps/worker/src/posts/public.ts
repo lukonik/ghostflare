@@ -16,6 +16,7 @@ import { sourceDefaults, type SourceSettings } from "../themes/settings";
 import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
 import { entryFields, readContentPosts } from "./content";
+import { contentText } from "./plaintext";
 import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } from "../source";
 import type { AdminIdentity, StaffEnv } from "../auth";
 import { analyticsConfig } from "../analytics/provider";
@@ -176,6 +177,45 @@ export async function contentResponse(url: URL, env: StaffEnv) {
   if (pathname === "/ghost/api/content/tiers/") return browseTiers(url, env, false);
   if (pathname.startsWith("/ghost/api/content/authors/")) return readAuthors(url, env);
   if (pathname.startsWith("/ghost/api/content/tags/")) return readTags(url, env, false);
+  // Sodo fetches each index in one request. Browse filters, pagination and
+  // requested fields do not change these anonymous projections.
+  if (pathname === "/ghost/api/content/search-index/posts/") {
+    const rows = await createPostRepository(env.DB).searchIndex(contentText);
+    return respond(200, {
+      posts: rows.map(({ id, slug, title, excerpt, updatedAt, visibility }) => ({
+        id,
+        slug,
+        title,
+        excerpt,
+        url: url.origin + "/" + slug + "/",
+        updated_at: updatedAt.replace(/Z$/, "+00:00"),
+        visibility,
+      })),
+    });
+  }
+  if (pathname === "/ghost/api/content/search-index/authors/") {
+    const rows = await createAuthorRepository(env.DB).searchIndex();
+    return respond(200, {
+      authors: rows.map(({ id, slug, name, profile_image }) => ({
+        id,
+        slug,
+        name,
+        url: url.origin + "/author/" + encodeURIComponent(slug) + "/",
+        profile_image,
+      })),
+    });
+  }
+  if (pathname === "/ghost/api/content/search-index/tags/") {
+    const rows = await createTagRepository(env.DB).searchIndex();
+    return respond(200, {
+      tags: rows.map(({ id, slug, name }) => ({
+        id,
+        slug,
+        name,
+        url: url.origin + "/tag/" + encodeURIComponent(slug) + "/",
+      })),
+    });
+  }
   if (pathname === "/ghost/api/content/settings/") {
     const { title, description, navigation, secondary_navigation, comments_enabled } =
       await publicationSettings(env.DB);
@@ -194,7 +234,7 @@ export async function contentResponse(url: URL, env: StaffEnv) {
   const match = /^\/ghost\/api\/content\/pages\/(?:(?:slug\/([^/]+)|([a-z0-9_-]+))\/)?$/.exec(
     pathname,
   );
-  // G12b still needs populated offers, newsletters, recommendations and search indexes.
+  // G12b still needs populated offers, newsletters and recommendations.
   if (!match) {
     if (pathname.startsWith("/ghost/api/content/offers/"))
       return failure(404, "NotFoundError", "Resource not found error, cannot read offer.", {

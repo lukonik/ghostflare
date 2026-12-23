@@ -145,6 +145,15 @@ export function createTagRepository(binding: D1Database) {
     async findBySlug(slug: string, options: TagOptions = {}) {
       return (await selection(options, eq(tags.slug, slug)).query.get()) ?? null;
     },
+    // Search uses Tag rather than TagPublic. Even unused public tags appear.
+    async searchIndex() {
+      return db
+        .select({ id: tags.id, slug: tags.slug, name: tags.name })
+        .from(tags)
+        .where(eq(tags.visibility, "public"))
+        .orderBy(desc(tags.updatedAt), sql`rowid`)
+        .limit(10_000);
+    },
     async list(options: Browse) {
       const { page, limit, order = options.public ? "name asc" : undefined } = options;
       const { query, filter } = selection(options);

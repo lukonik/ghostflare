@@ -102,6 +102,15 @@ export function createAuthorRepository(binding: D1Database) {
     async findBySlug(slug: string) {
       return find(matches(await slugColumn(db), slug));
     },
+    async searchIndex() {
+      const rows = await db
+        .select({ id: user.id, slug: user.slug, name: user.name, profile_image: user.image })
+        .from(user)
+        .where(visible)
+        .orderBy(desc(user.updatedAt), sql`rowid`)
+        .limit(10_000);
+      return rows.map(profile);
+    },
     async list({ page, limit, slug, order }: Browse) {
       const column = slug !== undefined ? await slugColumn(db) : undefined;
       // Unlike tags, Ghost filters out unpublished authors before pagination.

@@ -216,6 +216,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 54,
+    finding: "G12b",
+    group: "ghost",
+    tests: ["content-search-index.test.ts", "search-index-limit.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Select the latest published posts for Content search",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Index credited authors and public tags for Content search",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/search-index.js",
+        "Project post, author and tag search results for the keyed reader",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

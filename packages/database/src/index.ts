@@ -605,6 +605,75 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       return contentRows(condition, order, limit, offset, options.body);
     },
 
+    async searchIndex(plaintext: (html: string) => string) {
+      if (type !== "post") throw new TypeError("Search requires a post repository");
+      // Ghost's index requests excerpt without HTML. Gating therefore clears
+      // even custom excerpts and paywall previews on restricted posts.
+      const prefix = 1024;
+      const rows = await db
+        .select({
+          id: posts.id,
+          slug: posts.slug,
+          title: posts.title,
+          updatedAt: posts.updatedAt,
+          visibility: posts.visibility,
+          custom: sql<string | null>`case when ${posts.visibility} = 'public'
+            then ${posts.custom_excerpt} end`,
+          html: sql<string | null>`case when ${posts.visibility} = 'public'
+            and coalesce(${posts.custom_excerpt}, '') = '' then substr(${posts.html}, 1, ${prefix}) end`,
+          bytes: sql<number>`octet_length(${posts.html})`,
+        })
+        .from(posts)
+        .where(and(scope, published("anonymous")))
+        .orderBy(desc(posts.updatedAt), sql`rowid`)
+        .limit(10_000);
+
+      // Avoid loading up to 10,000 full documents. A partial closing tag
+      // or entity at the cutoff can look like text to an HTML parser.
+      const pending: number[] = [];
+      const index = rows.map(({ custom, html, bytes: _bytes, ...post }, i) => {
+        let excerpt = post.visibility === "public" ? custom : "";
+        if (html) {
+          const text = plaintext(html);
+          if (html.length >= prefix && (text.length < 500 || /(?:<\/?|&[#a-z0-9]*)$/i.test(html)))
+            pending.push(i);
+          else excerpt = text.slice(0, 500) || null;
+        }
+        return { ...post, excerpt };
+      });
+      // Group fallback reads by body size so thousands of image-led posts
+      // can share a query without fetching many multi-megabyte bodies at once.
+      // A changed or restricted row must never supply another revision's text.
+      for (let start = 0; start < pending.length;) {
+        let bytes = 0;
+        const batch = new Map<string, (typeof index)[number]>();
+        while (start < pending.length) {
+          const i = pending[start];
+          if (batch.size && bytes + rows[i].bytes > 2_000_000) break;
+          bytes += rows[i].bytes;
+          batch.set(index[i].id, index[i]);
+          start++;
+        }
+        const revisions = Array.from(batch.values(), ({ id, updatedAt }) => [id, updatedAt]);
+        const bodies = await db
+          .select({ id: posts.id, html: posts.html })
+          .from(posts)
+          .where(
+            and(
+              scope,
+              published(),
+              sql`(${posts.id}, ${posts.updatedAt}) in
+            (select value ->> 0, value ->> 1 from json_each(${JSON.stringify(revisions)}))`,
+            ),
+          );
+        for (const { id, html } of bodies) {
+          const post = batch.get(id);
+          if (post) post.excerpt = plaintext(html).slice(0, 500) || null;
+        }
+      }
+      return index;
+    },
+
     async listPublic({
       page,
       limit,
