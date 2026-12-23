@@ -16,7 +16,7 @@ const laterFindings = new Map([
   ["G12k", 48],
 ]);
 const check = (modules = saved.modules, tests = files, later = laterFindings) =>
-  checkRemediation(modules, tests, published, new Set(["G12g", "G01a", "G01b"]), later);
+  checkRemediation(modules, tests, published, new Set(["G12g", "G01a", "G01b", "G03d"]), later);
 
 test("pending publication preserves the original scenarios, operations and files", () => {
   const modules = check();
@@ -46,7 +46,7 @@ test("the new comparison cannot replace a published test or hide another file", 
   assert.throws(() => check(undefined, [...files, "unassigned.test.ts"]), /published comparison/);
 });
 
-for (const [finding, issue, group, comparisons] of [
+for (const [finding, issue, group, comparisons, count = 2] of [
   ["G12j", 47, "clients/admin", ["private-settings.test.ts", "private-preview.test.ts"]],
   ["G12k", 48, "ghost", ["private-reader.test.ts", "private-signup.test.ts"]],
   ["G01a", 49, "ghost", ["large-draft.test.ts"]],
@@ -56,8 +56,13 @@ for (const [finding, issue, group, comparisons] of [
     "ghost",
     ["editor-race.test.ts", "stale-relations.test.ts", "newsletter-rollback.test.ts"],
   ],
+  ["G03d", 51, "koenig/kg-default-nodes", [], 1],
+  ["G03d", 51, "koenig/kg-lexical-html-renderer", ["heading-api.test.ts"]],
+  ["G03d", 51, "koenig/kg-utils", [], 1],
+  ["G03d", 51, "koenig/koenig-lexical", ["heading-editor.test.ts"], 1],
+  ["G03d", 51, "ghost", []],
 ]) {
-  test(`${finding} requires its own issue, both operations and each comparison file`, () => {
+  test(`${finding} checks the assignment, operations and comparison files for ${group}`, () => {
     if (laterFindings.has(finding)) {
       const later = new Map(laterFindings);
       later.delete(finding);
@@ -71,7 +76,7 @@ for (const [finding, issue, group, comparisons] of [
     assert.throws(() => check(modules), new RegExp("assignment #" + issue));
     work.issues.push(issue);
     const operations = work.operations.filter((op) => op.issues?.includes(issue));
-    assert.equal(operations.length, 2);
+    assert.equal(operations.length, count);
     for (const op of operations) {
       const { path } = op;
       op.issues = [46];

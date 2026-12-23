@@ -2022,7 +2022,7 @@
         ],
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50
+          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51
         ],
         "operations": [
           {
@@ -3653,6 +3653,22 @@
             "target": "packages/database/src/index.ts includes the pending email in the guarded publication batch. apps/worker/src/posts/admin.ts schedules delivery only after a successful edit.",
             "issues": [50],
             "gaps": ["G01", "G08"]
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Style article headings across Source viewports",
+            "classification": "port",
+            "target": "apps/worker/src/source/screen.css applies the bundled Source 1.7.7 heading metrics and block spacing. Verify the H2 in preview and at 1280 and 390 pixels.",
+            "gaps": ["G03", "G05"],
+            "issues": [51]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Separate a heading from the next paragraph in newsletter plaintext",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts keeps the H2 label and a blank line before the following paragraph in the free email preview.",
+            "gaps": ["G03", "G08"],
+            "issues": [51]
           }
         ],
         "status": "in-progress",
@@ -3698,7 +3714,8 @@
           "#46 · G12g · migration/remediation/G12g.md and packages/parity/test/private-site.test.ts. On 19f9796 the Worker omitted the saved flag. Both targets now persist it, gate warm navigation, isolate RSS and discussion reads and invalidate prior grants on regeneration. D1 rollback and role checks passed.",
           "#48 · G12k · migration/remediation/G12k.md, packages/parity/test/private-reader.test.ts and private-signup.test.ts. At 5e46fb7 the Worker lacked inline signup. On Ghost and Worker with default self-signup, confirmation creates a member but no site grant. Code entry preserves the article query across reloads and rotation gates both anonymous tabs.",
           "#49 · G01a · migration/remediation/G01a.md, migration/release/large-post.mjs and packages/parity/test/large-draft.test.ts. The Worker at b10f0f8 returned 422 on a 2,030,090-byte edit. Ghost and the corrected Worker reopen both original sizes, reject stale edits and publication with 409, roll back body and tag changes at three sizes and publish the retried document.",
-          "#50 · G01b · migration/remediation/G01b.md and packages/parity/test/editor-race.test.ts, stale-relations.test.ts and newsletter-rollback.test.ts. Ghost and the Worker reject a competing later-second save with 409 and preserve the winning draft. At 1ee90c0 the Worker rejected unchanged relation IDs. Exact ordered retries now return 200 and the current revision. Both roll back a failed email insert and submit one local message on retry."
+          "#50 · G01b · migration/remediation/G01b.md and packages/parity/test/editor-race.test.ts, stale-relations.test.ts and newsletter-rollback.test.ts. Ghost and the Worker reject a competing later-second save with 409 and preserve the winning draft. At 1ee90c0 the Worker rejected unchanged relation IDs. Exact ordered retries now return 200 and the current revision. Both roll back a failed email insert and submit one local message on retry.",
+          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-editor.test.ts and heading-api.test.ts verify the free-member preview, published desktop and mobile Source H2 and the email paragraph boundary on Ghost and the Worker."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3741,7 +3758,8 @@
           "#46 · G12g · Independent review found a 401 on allowed HEAD counts. Corrected and rechecked 200 and 403 with cache policy. Issue and source-path controls now fail independently. The reader form and browser cookie checks remain open under G12k.",
           "#48 · G12k · Independent review added direct member denial and raw response checks, corrected feedback precedence and fallback visibility. Eight pairs rechecked after spacing fixes. The simplified footer mark and restricted policies remain open in migration/gaps.md.",
           "#49 · G01a · Independent review found insufficient room for metadata. The intermediate build failed at 1,999,802 bytes. Reserving 64 KiB before compression and checking the published identity and superseded body passed on both targets. Hosted limits and larger documents remain open in G01. A storage-only change previously created a spurious history entry on first edit. The Worker comparison now checks consistent revision reasons on plain and compressed drafts. G09e tracks the separate Ghost difference when changing Featured.",
-          "#50 · G01b · Independent review identified missing preview invalidation and requested an unrelated Author check. Ghost supplied all four URLs and the intermediate Worker omitted them. Both now return them on the authorized draft retry and deny the unrelated Author. Same-second saves, stale reorder and alt text, null revisions, collision metrics and hosted contention remain open."
+          "#50 · G01b · Independent review identified missing preview invalidation and requested an unrelated Author check. Ghost supplied all four URLs and the intermediate Worker omitted them. Both now return them on the authorized draft retry and deny the unrelated Author. Same-second saves, stale reorder and alt text, null revisions, collision metrics and hosted contention remain open.",
+          "#51 · Independent review caught a joined email paragraph and a different mobile line break. Corrected and rerun. The four screenshot pairs agree on the heading. The audience control and surrounding page sections remain open."
         ]
       }
     },
@@ -4042,7 +4060,7 @@
         "classification": "adapt",
         "target": "Reuse Koenig nodes in Admin. Port the supported web renderers to typed Worker functions. Unverified families and email output remain open in G03 and G08.",
         "gaps": ["G03", "G04", "G08"],
-        "issues": [11, 24, 25, 26, 32, 34],
+        "issues": [11, 24, 25, 26, 32, 34, 51],
         "status": "in-progress",
         "evidence": [
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata.",
@@ -4050,7 +4068,8 @@
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts verifies stored media fields, ordering, public markup and behavior. packages/parity/test/media-api.test.ts covers artwork, caption, loop and thumbnail replacement.",
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks preview and withheld paragraphs in Source and keyed responses. Compare koenig/kg-default-nodes/test/renderers/paywall-renderer.test.ts.",
           "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-cards.test.ts checks both cards in Koenig and the saved document. Ghost and Worker show Jamie, free or paid status, a bold link and just the matching CTA in email. Neither card appears on web previews, published Source or the keyed API. See koenig/kg-default-nodes/test/renderers/email-cta-renderer.test.ts.",
-          "#44 · migration/audit/content.mjs · Ghost accepted and reopened an extended-heading H2. The Worker returned 422. Paragraph controls passed. G03d remains open."
+          "#44 · migration/audit/content.mjs · Ghost accepted and reopened an extended-heading H2. The Worker returned 422. Paragraph controls passed. G03d remains open.",
+          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-editor.test.ts verifies Control+Alt+2, reload, text edits and the saved extended-heading H2 on both targets."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -4058,7 +4077,8 @@
           "#26 · Only three uploaded families were exercised. Embed and Transistor remain unassigned. G03 covers serialization, caption and local URL limits.",
           "#32 · Changed mode exposed a stale paragraph after revocation on both targets. Web coverage leaves multiple dividers and email output open in G03.",
           "#34 · The changed free preview exposed the paid CTA on both targets. Review added a status helper comparison, validation after personalization and a check for excluded CTA links. G03 and G08 retain other markup and helper combinations.",
-          "#44 · migration/audit/groups.md · After the divider and email work, eleven unassigned card families, non-card nodes and per-card audiences remain. Review identified heading and caption checks beyond prior fixtures."
+          "#44 · migration/audit/groups.md · After the divider and email work, eleven unassigned card families, non-card nodes and per-card audiences remain. Review identified heading and caption checks beyond prior fixtures.",
+          "#51 · Independent review found the reopened heading matched. G03d keeps list, alignment and nesting comparisons open."
         ],
         "operations": [
           {
@@ -4241,7 +4261,7 @@
             "path": "koenig/kg-default-nodes/src/kg-default-nodes.ts",
             "operation": "Follow up after #24 · non-card nodes",
             "classification": "adapt",
-            "target": "Verify aside, at-link, at-link-search, zwnj, TK, headings, quotes, links and lists separately from the card inventory.",
+            "target": "Verify aside, at-link, at-link-search, zwnj, TK, quotes, links and lists separately from the card inventory. See #51 for the heading checks.",
             "gaps": ["G03"],
             "issues": []
           },
@@ -4316,6 +4336,14 @@
             "target": "apps/worker/src/posts/email.ts checks post access and the divider before composing the preheader, HTML and plaintext.",
             "gaps": ["G03", "G08"],
             "issues": [34]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/ExtendedHeadingNode.ts",
+            "operation": "Reopen and serialize extended headings in Koenig",
+            "classification": "reuse",
+            "target": "Koenig in apps/worker/src/admin/editor/body.tsx preserves the extended heading type and level during text edits.",
+            "gaps": ["G03"],
+            "issues": [51]
           }
         ]
       }
@@ -4414,7 +4442,7 @@
         "classification": "replace",
         "target": "apps/worker/src/posts/lexical.ts dispatches supported web and email nodes without jsdom. Verify each markup, media and access branch. General renderer equivalence remains open.",
         "gaps": ["G03", "G04", "G06", "G08"],
-        "issues": [11, 16, 17, 24, 25, 26, 34],
+        "issues": [11, 16, 17, 24, 25, 26, 34, 51],
         "status": "in-progress",
         "evidence": [
           "#11 Paragraph and extended-text rendering only → apps/worker/src/posts/lexical.ts. Shared preview compared in packages/parity/test/draft.test.ts. G03 retains other nodes and transforms.",
@@ -4423,7 +4451,8 @@
           "#24 · packages/parity/test/rich-card-api.test.ts and migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts check the complete ordered HTML on both publications, including nested formatting and omitted empty cards.",
           "#25 · migration/sessions/phase-7.md · The shared responsive-images comparison checked raw attributes, DOM and network requests. apps/worker/test/image-html.test.ts covers old, linked and already upgraded cards.",
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts compares public and restricted reads. Removing the observed poster URL in media-cards.test.ts failed the Source assertion on both targets.",
-          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{cards,preview}.test.ts compare email and public output on both targets. apps/worker/test/newsletter.test.ts covers web-only blocks, filtered cards, inline formatting and invalid nested markup."
+          "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{cards,preview}.test.ts compare email and public output on both targets. apps/worker/test/newsletter.test.ts covers web-only blocks, filtered cards, inline formatting and invalid nested markup.",
+          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-api.test.ts compares exact post and page HTML, edits, stale rejection, an empty heading, fallback, H7, formatted labels, breaks, fragment links and duplicate numbering. Both sites accepted the H2 refused on f7ab491."
         ],
         "review": [
           "Independent review checked the pilot scope. Unhandled nodes are refused before persistence.",
@@ -4433,7 +4462,8 @@
           "#25 · Independent review identified pre-0012 HTML. Theme and Content API reads now upgrade it. RSS and Admin retain stored HTML until resave.",
           "#26 · Independent review found partial card input could bypass validation. Reject unsafe or incomplete media before writing. Native controls also support the scriptless preview.",
           "#34 · The comparison deliberately leaked the protected paragraph into a free HTML response and failed on both targets. G03 and G08 retain the remaining card formats and visibility combinations.",
-          "#44 · apps/worker/src/posts/lexical.ts implements a subset of rendering. G03 and G04e cover unverified blocks and captions. Current checks do not demonstrate the proposed general renderer reuse."
+          "#44 · apps/worker/src/posts/lexical.ts implements a subset of rendering. G03 and G04e cover unverified blocks and captions. Current checks do not demonstrate the proposed general renderer reuse.",
+          "#51 · Review identified quote and nonbreaking space differences. Expanded checks passed on both targets after correction. Advanced inline behavior remains open under G03h."
         ],
         "operations": [
           {
@@ -4467,6 +4497,22 @@
             "target": "apps/worker/src/posts/lexical.ts validates a rendering view of the stored document and selects email cards, media links and visible blocks for the preview.",
             "gaps": ["G03", "G08"],
             "issues": [34]
+          },
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/transformers/element/heading.ts",
+            "operation": "Render standard and extended heading tags and inline labels",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts validates numeric heading tags and serializes formatted children for the web and email.",
+            "gaps": ["G03"],
+            "issues": [51]
+          },
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/utils/generate-id.ts",
+            "operation": "Number repeated heading anchors within one document",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts counts slug occurrences across heading levels in a single render.",
+            "gaps": ["G03"],
+            "issues": [51]
           }
         ]
       }
@@ -4563,12 +4609,26 @@
       },
       "work": {
         "classification": "reuse",
-        "target": "Version-aware slug generation. Compare heading anchors for older and current Markdown cards.",
+        "target": "Use @tryghost/kg-utils 1.1.12 for Lexical heading anchors. Version-aware Markdown card comparisons remain open.",
         "gaps": ["G03"],
-        "issues": [24],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "issues": [24, 51],
+        "status": "in-progress",
+        "evidence": [
+          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-api.test.ts compares percent-encoded accented labels and repeated slugs across levels. Ghost and the Worker retained the same IDs. Both detected an altered suffix."
+        ],
+        "review": [
+          "#51 · Review confirmed the pinned helper and render scope. Versioned Markdown card slugs still need G03f."
+        ],
+        "operations": [
+          {
+            "path": "koenig/kg-utils/src/slugify.ts",
+            "operation": "Generate current Lexical heading slugs",
+            "classification": "reuse",
+            "target": "apps/worker/src/posts/lexical.ts calls @tryghost/kg-utils 1.1.12 with the default version and visible heading text.",
+            "gaps": ["G03"],
+            "issues": [51]
+          }
+        ]
       }
     },
     {
@@ -4597,7 +4657,7 @@
         "classification": "reuse",
         "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
         "gaps": ["G03", "G04", "G15", "G18"],
-        "issues": [11, 12, 17, 20, 24, 26, 30, 32],
+        "issues": [11, 12, 17, 20, 24, 26, 30, 32, 51],
         "status": "in-progress",
         "evidence": [
           "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen.",
@@ -4607,7 +4667,8 @@
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts uses installed Koenig for editing, a keyboard save, reopen and publication on both targets.",
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-cards.test.ts and media-recovery.test.ts use the installed Koenig editor against both targets. A text download, WAV, MP4 and generated JPEG survive reopening.",
           "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-editor.test.ts checks Arrow Down focus, six words, the preview body and a saved new paragraph before the original on both targets.",
-          "#32 · migration/sessions/phase-7.md · apps/worker/src/admin/editor/body.tsx enables the packaged public preview feature. packages/parity/test/tier-access.test.ts supplies the node shape via Admin on both targets."
+          "#32 · migration/sessions/phase-7.md · apps/worker/src/admin/editor/body.tsx enables the packaged public preview feature. packages/parity/test/tier-access.test.ts supplies the node shape via Admin on both targets.",
+          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-editor.test.ts verifies Owner conversion, reopening and subsequent edits against Ghost. The initial Worker save failed with 422. Both sites now return 200 and show the new label and ID."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
@@ -4617,7 +4678,8 @@
           "#24 · The desktop comparison covers four cards, with divider selection and edits to the other three. Insertion menus, deletion, mobile Admin and snippets still need comparison.",
           "#26 · Review identified pending video frames and delayed callbacks after removal. Worker regressions hold frame extraction across a drop retry and cancellation of a paste. Wider interactions remain under #30.",
           "#30 · Independent review covered the paired draft and settings captures. See G15 and G03 for missing controls and other card cases.",
-          "#32 · The comparison verifies stored content and gating. Manual divider insertion and keyboard editing remain open in G03."
+          "#32 · The comparison verifies stored content and gating. Manual divider insertion and keyboard editing remain open in G03.",
+          "#51 · Visual review found the same heading in the reopened editors. The private preview matched after correcting Source styles. Mobile editor and focused states remain unverified."
         ],
         "operations": [
           {
@@ -4691,6 +4753,14 @@
             "target": "apps/worker/src/admin/editor/body.tsx supplies the current visibility to the packaged Koenig editor.",
             "gaps": ["G03"],
             "issues": [32]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/plugins/KoenigBehaviourPlugin.tsx",
+            "operation": "Convert a typed paragraph to H2 with the keyboard",
+            "classification": "reuse",
+            "target": "apps/worker/src/admin/editor/body.tsx uses the Koenig 2.5.5 editor and its Control+Alt+2 shortcut.",
+            "gaps": ["G03"],
+            "issues": [51]
           }
         ]
       }

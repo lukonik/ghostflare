@@ -161,6 +161,7 @@ export function paragraphText(html: string) {
     .replaceAll("&gt;", ">")
     .replaceAll("&#39;", "'")
     .replaceAll("&quot;", '"')
+    .replaceAll("&nbsp;", " ")
     .replaceAll("&amp;", "&")
     .trim()
     .replace(/\s+/g, " ");

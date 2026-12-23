@@ -1001,6 +1001,36 @@ button.gh-form-input {
 .gh-content > * + * {
   margin-top: 1.5em;
 }
+.has-serif-title .gh-content {
+  --heading-factor: 1.15;
+}
+.has-mono-title .gh-content {
+  --heading-factor: 1.1;
+}
+.gh-content > :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+.gh-content > h1 {
+  font-size: calc(2.2em * var(--heading-factor, 1));
+  letter-spacing: -0.02em;
+}
+.gh-content > h2 {
+  font-size: calc(1.6em * var(--heading-factor, 1));
+  letter-spacing: -0.02em;
+}
+.gh-content > h3 {
+  font-size: calc(1.3em * var(--heading-factor, 1));
+  letter-spacing: -0.017em;
+}
+.gh-content > :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
+  margin-top: 56px;
+}
+.gh-content > :is(h1, h2, h3, h4, h5, h6) + p {
+  margin-top: 12px;
+}
 .gh-content > * + .kg-image-card {
   margin-top: 48px;
 }

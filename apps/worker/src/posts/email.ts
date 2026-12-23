@@ -66,7 +66,10 @@ function plaintext(nodes: Node[]): string {
       }
       if (node.tagName === "br") return "\n";
       if (node.tagName === "hr") return "\n----------------------------------------\n";
-      if (["p", "div", "h1", "h3", "pre", "figure", "section", "footer"].includes(node.tagName))
+      if (
+        /^h[1-6]$/.test(node.tagName) ||
+        ["p", "div", "pre", "figure", "section", "footer"].includes(node.tagName)
+      )
         return text + "\n\n";
       return text;
     })

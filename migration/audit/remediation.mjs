@@ -92,6 +92,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 51,
+    finding: "G03d",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/ExtendedHeadingNode.ts",
+        "Reopen and serialize extended headings in Koenig",
+      ],
+    ],
+  },
+  {
+    issue: 51,
+    finding: "G03d",
+    group: "koenig/kg-lexical-html-renderer",
+    tests: ["heading-api.test.ts"],
+    operations: [
+      [
+        "koenig/kg-lexical-html-renderer/src/transformers/element/heading.ts",
+        "Render standard and extended heading tags and inline labels",
+      ],
+      [
+        "koenig/kg-lexical-html-renderer/src/utils/generate-id.ts",
+        "Number repeated heading anchors within one document",
+      ],
+    ],
+  },
+  {
+    issue: 51,
+    finding: "G03d",
+    group: "koenig/kg-utils",
+    tests: [],
+    operations: [["koenig/kg-utils/src/slugify.ts", "Generate current Lexical heading slugs"]],
+  },
+  {
+    issue: 51,
+    finding: "G03d",
+    group: "koenig/koenig-lexical",
+    tests: ["heading-editor.test.ts"],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/plugins/KoenigBehaviourPlugin.tsx",
+        "Convert a typed paragraph to H2 with the keyboard",
+      ],
+    ],
+  },
+  {
+    issue: 51,
+    finding: "G03d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      ["ghost/content/themes/source", "Style article headings across Source viewports"],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Separate a heading from the next paragraph in newsletter plaintext",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

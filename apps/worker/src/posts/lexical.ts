@@ -1,3 +1,4 @@
+import { slugify } from "@tryghost/kg-utils";
 import { z } from "zod";
 import { contentImageWidths, defaultMaxWidth, isUploadedImage, resizedUrl } from "../media/path";
 import { cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
@@ -21,6 +22,10 @@ const link = z.object({
 const paragraph = z.object({
   type: z.literal("paragraph"),
   children: z.array(z.union([inline, link])),
+});
+const heading = paragraph.extend({
+  type: z.enum(["heading", "extended-heading"]),
+  tag: z.string(),
 });
 // One HTML body is stored per post. Refuse a restricted web audience before
 // saving until individual cards can be gated for each reader.
@@ -157,6 +162,7 @@ const document = z.object({
     children: z.array(
       z.discriminatedUnion("type", [
         paragraph,
+        heading,
         z.object({ type: z.literal("paywall") }),
         image,
         codeblock,
@@ -213,9 +219,24 @@ export const blankDocument = JSON.stringify({
   root: { ...emptyBlock, children: [emptyBlock], type: "root" },
 });
 
-function renderInline(leaf: z.infer<typeof inline>) {
+function inlineText(leaf: z.infer<typeof inline>) {
+  return leaf.type === "linebreak" ? "\n" : leaf.text;
+}
+
+// Koenig generates IDs from the unformatted text across all heading levels.
+function headingId(block: z.infer<typeof heading>, counts: Map<string, number>) {
+  const label = block.children
+    .map((leaf) => ("url" in leaf ? leaf.children.map(inlineText).join("") : inlineText(leaf)))
+    .join("");
+  const id = slugify(label);
+  const count = counts.get(id) ?? 0;
+  counts.set(id, count + 1);
+  return count ? id + "-" + count : id;
+}
+
+function renderInline(leaf: z.infer<typeof inline>, encode: typeof textContent) {
   if (leaf.type === "linebreak") return "<br>";
-  let value = escapeHtml(leaf.text);
+  let value = encode(leaf.text);
   for (const [flag, tag] of [
     [16, "code"],
     [8, "u"],
@@ -228,7 +249,7 @@ function renderInline(leaf: z.infer<typeof inline>) {
   return value;
 }
 
-function renderLink(node: z.infer<typeof link>, origin: string) {
+function renderLink(node: z.infer<typeof link>, origin: string, encode: typeof textContent) {
   checkLink(node.url, origin);
   const title = node.title ? ' title="' + escapeHtml(node.title) + '"' : "";
   const target = node.target ? ' target="_blank" rel="noopener noreferrer"' : "";
@@ -239,7 +260,7 @@ function renderLink(node: z.infer<typeof link>, origin: string) {
     title +
     target +
     ">" +
-    node.children.map(renderInline).join("") +
+    node.children.map((leaf) => renderInline(leaf, encode)).join("") +
     "</a>"
   );
 }
@@ -261,6 +282,7 @@ function emailCardVisible(rules: z.infer<typeof visibility>, status: string | nu
 // version, direction and editor metadata, without reserializing the view.
 export function renderLexical(serialized: string, origin: string, email?: EmailTarget) {
   const { root } = document.parse(JSON.parse(serialized));
+  const headingCounts = new Map<string, number>();
   return root.children
     .map((block, index) => {
       if (block.type === "paywall") return "<!--members-only-->";
@@ -277,11 +299,20 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
         const label = block.type === "audio" ? block.title || "Listen to audio" : "Watch video";
         return '<p><a href="' + escapeHtml(email.postUrl) + '">' + escapeHtml(label) + "</a></p>";
       }
-      if (block.type !== "paragraph") return renderMediaCard(block, origin);
-      if (!block.children.length && index === root.children.length - 1) return "";
+      if (!("children" in block)) return renderMediaCard(block, origin);
+      // Koenig serializes heading labels as DOM text. Preserve the existing
+      // paragraph representation on status-only writes of older posts.
+      const encode = block.type === "paragraph" ? escapeHtml : textContent;
       const inner = block.children
-        .map((leaf) => ("url" in leaf ? renderLink(leaf, origin) : renderInline(leaf)))
+        .map((leaf) =>
+          "url" in leaf ? renderLink(leaf, origin, encode) : renderInline(leaf, encode),
+        )
         .join("");
+      if (block.type !== "paragraph") {
+        const tag = /^h\d+$/.test(block.tag) ? block.tag : "h2";
+        return `<${tag} id="${headingId(block, headingCounts)}">${inner}</${tag}>`;
+      }
+      if (!block.children.length && index === root.children.length - 1) return "";
       return "<p>" + inner + "</p>";
     })
     .join("");

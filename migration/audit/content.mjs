@@ -61,8 +61,13 @@ async function editorial(origin, key, password, liquid) {
         const {
           posts: [copy],
         } = await read.json();
-        assert.equal(JSON.parse(copy.lexical).root.children[0].type, type);
-        assert.ok(copy.html.includes(type === "paragraph" ? "<p>" : "<h2"));
+        assert.deepEqual(JSON.parse(copy.lexical), doc);
+        assert.equal(
+          copy.html,
+          type === "paragraph"
+            ? fixture.html
+            : '<h2 id="the-morning-ferry-leaves-at-seven">' + fixture.body + "</h2>",
+        );
       }
     }
     assert.equal(results["paragraph create"], 201, "Draft control");
@@ -141,7 +146,9 @@ if (process.argv.includes("--changed")) observed.posts = "404";
 assert.equal(observed.posts, ghost.posts, "Keyed post protocol differs");
 
 if (process.argv.includes("--changed-privacy")) observed["Privacy enabled on reread"] = "absent";
+if (process.argv.includes("--changed-heading")) observed["extended-heading create"] = 422;
 for (const result of [ghost, observed]) {
+  assert.equal(result["extended-heading create"], 201, "Extended H2 draft creation");
   assert.equal(result["Privacy update"], 200, "Owner privacy update");
   assert.equal(result["Privacy enabled on reread"], true, "Privacy setting was not retained");
 }
