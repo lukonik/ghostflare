@@ -150,11 +150,11 @@ if (process.argv.includes("--changed-heading")) observed["extended-heading creat
 if (process.argv.includes("--changed-archive")) observed["/page/2/"] = observed["/"];
 if (process.argv.includes("--changed-content")) observed.pages = "200* 405* 204*";
 if (process.argv.includes("--changed-search")) observed["search-index/posts"] = "404* 404* 204*";
+if (process.argv.includes("--changed-newsletters")) observed.newsletters = "404* 404* 204*";
 for (const result of [ghost, observed]) {
   for (const path of paths) {
-    // Two missing GETs remain under G12b. Require CORS, preflight and
-    // matching HEAD even on those routes while their resource work is open.
-    const pending = path === "newsletters" || path === "recommendations";
+    // Recommendations still need a populated G12b comparison.
+    const pending = path === "recommendations";
     const absent =
       path.startsWith("offers/") ||
       (pending && result === observed && result[path].startsWith("404*"));

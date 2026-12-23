@@ -236,6 +236,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 55,
+    finding: "G12b",
+    group: "ghost",
+    tests: ["content-newsletters.test.ts", "newsletter-limit.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/newsletters-public.js",
+        "Browse the active newsletter directory with the publication key",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/api-filter-utils.ts",
+        "Restrict Content newsletter filters and ordering to public fields",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/newsletters.js",
+        "Project public newsletter fields for Content clients",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

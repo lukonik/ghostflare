@@ -104,6 +104,7 @@ const content = {
     ...["posts", "pages", "authors", "tags"].flatMap(reads),
     "GET /settings",
     "GET /tiers",
+    "GET /newsletters",
     "GET /search-index/posts",
     "GET /search-index/authors",
     "GET /search-index/tags",
@@ -224,7 +225,7 @@ export function census(pin, proposals) {
       "Content",
       endpoints("api/endpoints/content/routes.js"),
       content,
-      [20, 20, 17],
+      [20, 20, 18],
     ),
     Members: compare(
       "Members",

@@ -3,6 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { and, count, desc, eq, exists, getTableColumns, gt, or, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { newsletters } from "./newsletter-directory";
 import { commentingState, type CommentingState } from "./member-commenting";
 import {
   canEditMembers,
@@ -14,6 +15,7 @@ import {
   type Tier,
 } from "./tiers";
 import { subscriptions, type PaidSubscription } from "./subscriptions";
+export { browseContentNewsletters } from "./newsletter-directory";
 export {
   applySubscriptionEvent,
   stripeMemberId,
@@ -123,20 +125,6 @@ const profile = sqliteTable("member_profile", {
   commentingUntil: text("commenting_until"),
   enable_comment_notifications: integer({ mode: "boolean" }).notNull(),
   enable_updates_and_announcements: integer({ mode: "boolean" }),
-});
-
-const newsletters = sqliteTable("newsletters", {
-  id: text().primaryKey(),
-  uuid: text().notNull(),
-  name: text().notNull(),
-  slug: text().notNull(),
-  description: text(),
-  status: text({ enum: ["active", "archived"] })
-    .notNull()
-    .default("active"),
-  visibility: text().notNull().default("members"),
-  subscribe_on_signup: integer({ mode: "boolean" }).notNull(),
-  sort_order: integer().notNull(),
 });
 
 const links = sqliteTable("member_newsletters", {

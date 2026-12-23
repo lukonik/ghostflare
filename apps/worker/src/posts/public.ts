@@ -15,7 +15,7 @@ import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../them
 import { sourceDefaults, type SourceSettings } from "../themes/settings";
 import type { PostQuery } from "../themes/liquid";
 import { cachedPublic } from "./cache";
-import { entryFields, readContentPosts } from "./content";
+import { entryFields, readContentNewsletters, readContentPosts } from "./content";
 import { contentText } from "./plaintext";
 import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } from "../source";
 import type { AdminIdentity, StaffEnv } from "../auth";
@@ -174,6 +174,8 @@ function themePost(post: PublicPost) {
 export async function contentResponse(url: URL, env: StaffEnv) {
   const { pathname, searchParams } = url;
   if (/^\/ghost\/api\/content\/posts(?:\/|$)/.test(pathname)) return readContentPosts(url, env);
+  if (pathname === "/ghost/api/content/newsletters/")
+    return readContentNewsletters(searchParams, env);
   if (pathname === "/ghost/api/content/tiers/") return browseTiers(url, env, false);
   if (pathname.startsWith("/ghost/api/content/authors/")) return readAuthors(url, env);
   if (pathname.startsWith("/ghost/api/content/tags/")) return readTags(url, env, false);
@@ -234,7 +236,7 @@ export async function contentResponse(url: URL, env: StaffEnv) {
   const match = /^\/ghost\/api\/content\/pages\/(?:(?:slug\/([^/]+)|([a-z0-9_-]+))\/)?$/.exec(
     pathname,
   );
-  // G12b still needs populated offers, newsletters and recommendations.
+  // G12b still needs populated offers and recommendations.
   if (!match) {
     if (pathname.startsWith("/ghost/api/content/offers/"))
       return failure(404, "NotFoundError", "Resource not found error, cannot read offer.", {

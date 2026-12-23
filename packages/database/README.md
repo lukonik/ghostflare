@@ -11,7 +11,13 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0025_private_site.sql](migrations/0025_private_site.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0026_content_newsletters.sql](migrations/0026_content_newsletters.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+
+### Content API newsletters
+
+Apply [migration 0026](migrations/0026_content_newsletters.sql) in one D1 batch after 0025. Earlier versions stored no sender address or timestamps for newsletters. Existing entries receive a null sender and the UTC migration time for both dates. New entries record their creation time, and edits update the modification time. The migration keeps IDs, subscriptions and event history intact.
+
+The [newsletter directory](src/newsletter-directory.ts) returns the eleven public fields for active newsletters, including paid ones. It drops filters and ordering on private fields. Page and count use one D1 snapshot. The [local D1 checks](test/newsletter-directory.test.ts) cover upgrades, denied and failed writes, ordering ties, nested filters and a 201-entry list. As with post queries, filters are limited to 8,192 characters, 32 predicates and ten levels of nesting. Ordering accepts up to 1,024 characters. A repeated field uses the last direction.
 
 ### Publication privacy
 

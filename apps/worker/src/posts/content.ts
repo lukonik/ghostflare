@@ -5,6 +5,7 @@ import {
   sharingFields,
   type Tier,
 } from "@ghostflare/database";
+import { browseContentNewsletters } from "@ghostflare/database/members";
 import { publicationSettings } from "@ghostflare/database/staff";
 import { contentText } from "./plaintext";
 import type { StaffEnv } from "../auth";
@@ -28,30 +29,147 @@ function badQuery(read: boolean, code: string, context: string) {
   });
 }
 
-// Ghost's limit cap runs before the API framework validates the query.
-function postQuery(params: URLSearchParams, id?: string, slug?: string) {
-  const read = id !== undefined || slug !== undefined;
-  const invalid = (field: string) =>
-    failure(
-      422,
-      "ValidationError",
-      "Validation error, cannot " + (read ? "read post." : "list posts."),
+// Ghost caps limits before the API framework validates each option.
+function contentLimit(value: string | null) {
+  const cap = Number.parseInt(value ?? "15", 10);
+  return value && (Number.isNaN(cap) || cap > 100) ? "100" : (value ?? "15");
+}
+
+function invalidOption(resource: string, field: string) {
+  return failure(422, "ValidationError", "Validation error, cannot list " + resource + ".", {
+    context: "Validation (matches) failed for " + field + " undefined." + field,
+  });
+}
+
+function contentPagination(page: number, limit: number, total: number) {
+  const result = pagination(page, limit, total);
+  // Ghost preserves both neighbours beyond the end of multi-page results.
+  if (result.pages === 1) result.prev = null;
+  else if (page > result.pages) result.next = page + 1;
+  return result;
+}
+
+// Ghost accepts repeated options and bracket notation in query strings.
+// Keep scalar fields distinct from a one-element array.
+function newsletterOption(params: URLSearchParams, name: string) {
+  const values: (string | string[])[] = [];
+  let array = false;
+  for (const [key, value] of params) {
+    if (key === name) values.push(value);
+    else if (key.startsWith(name + "[")) {
+      // The reference query parser treats an index past 999 or a named
+      // property as an object. A repeated explicit index is a nested array.
+      const match = /^\[(0|[1-9]\d{0,2})?\]$/.exec(key.slice(name.length));
+      if (!match) return null;
+      array = true;
+      const index = match[1] ? Number(match[1]) : values.length;
+      const existing = values[index];
+      if (Array.isArray(existing)) existing.push(value);
+      else values[index] = existing === undefined ? value : [existing, value];
+    }
+  }
+  if (!array && values.length < 2) return values[0];
+  return Object.values(values); // Compact sparse indices like Ghost.
+}
+
+function newsletterFields(names: ReturnType<typeof newsletterOption>) {
+  const invalid = (context: string) =>
+    failure(400, "IncorrectUsageError", "Incorrect usage error, cannot list newsletters.", {
+      context,
+    });
+  if (names === null || names === "true") return invalid("Params must be a string or array");
+  if (!names || names === "false") return;
+  const selected = new Set<string>();
+  for (const name of Array.isArray(names) ? names : names.split(",")) {
+    if (typeof name !== "string" || (Array.isArray(names) && (name === "true" || name === "false")))
+      return invalid("Params must contain only strings");
+    selected.add(name.trim().toLowerCase());
+  }
+  return selected;
+}
+
+export async function readContentNewsletters(params: URLSearchParams, env: StaffEnv) {
+  const option = (name: string) => newsletterOption(params, name);
+  const rawLimit = option("limit");
+  const limit = contentLimit(rawLimit === undefined ? null : String(rawLimit));
+  const rawOrder = option("order");
+  const order = rawOrder === undefined || rawOrder === "false" ? null : String(rawOrder);
+  const rawPage = option("page");
+  const page = rawPage === undefined ? "1" : String(rawPage);
+  if (!/^\d+$/.test(limit)) return invalidOption("newsletters", "limit");
+  if (rawOrder === null || (order !== null && !/^[a-z0-9_,. ]+$/i.test(order)))
+    return invalidOption("newsletters", "order");
+  if (!/^\d+$/.test(page) || !Number.isFinite(Number(page)))
+    return invalidOption("newsletters", "page");
+
+  const fields = newsletterFields(option("fields"));
+  if (fields instanceof Response) return fields;
+  const filter = option("filter");
+  if (filter === null)
+    return failure(
+      400,
+      "BadRequestError",
+      "Request not understood error, cannot list newsletters.",
       {
-        context: "Validation (matches) failed for " + field + " undefined." + field,
+        code: "FILTER_SYNTAX",
+        context: "Error parsing filter",
       },
     );
+  // The baseline converts booleans before the order parser, which expects
+  // strings. Reproduce its error envelope without throwing in the Worker.
+  if (
+    rawOrder === "true" ||
+    (Array.isArray(rawOrder) &&
+      rawOrder.some((v) => typeof v !== "string" || v === "true" || v === "false"))
+  )
+    return failure(500, "InternalServerError", "Internal server error, cannot list newsletters.", {
+      code: "UNEXPECTED_ERROR",
+      context: "An unexpected error occurred, please try again.",
+    });
+
+  const query = {
+    page: Number(page) || 1,
+    limit: Number(limit) || 15,
+    order,
+    filter: Array.isArray(filter) ? filter.join(",") : filter,
+  };
+  try {
+    const { newsletters, total } = await browseContentNewsletters(env.DB, query);
+    return respond(200, {
+      newsletters: fields
+        ? newsletters.map((row) =>
+            Object.fromEntries(Object.entries(row).filter(([key]) => fields.has(key))),
+          )
+        : newsletters,
+      meta: { pagination: contentPagination(query.page, query.limit, total) },
+    });
+  } catch (error) {
+    if (error instanceof ContentQueryError)
+      return failure(
+        400,
+        "BadRequestError",
+        "Request not understood error, cannot list newsletters.",
+        {
+          code: error.code,
+          context: error.message,
+        },
+      );
+    throw error;
+  }
+}
+
+function postQuery(params: URLSearchParams, id?: string, slug?: string) {
+  const read = id !== undefined || slug !== undefined;
   const csv = (name: string) => params.get(name)?.trim().toLowerCase().split(",");
   const formats = params.get("formats") ? csv("formats") : undefined;
 
-  const rawLimit = read ? null : params.get("limit");
-  const cap = Number.parseInt(rawLimit ?? "15", 10);
-  const limit = rawLimit && (Number.isNaN(cap) || cap > 100) ? "100" : (rawLimit ?? "15");
+  const limit = contentLimit(read ? null : params.get("limit"));
   const page = read ? "1" : (params.get("page") ?? "1");
   const order = read ? null : params.get("order");
-  if (!/^\d+$/.test(limit)) return invalid("limit");
+  if (!/^\d+$/.test(limit)) return invalidOption("posts", "limit");
   if (!/^\d+$/.test(page) || !Number.isSafeInteger(Number(page) * (Number(limit) || 15)))
-    return invalid("page");
-  if (order !== null && !/^[a-z0-9_,. ]+$/i.test(order)) return invalid("order");
+    return invalidOption("posts", "page");
+  if (order !== null && !/^[a-z0-9_,. ]+$/i.test(order)) return invalidOption("posts", "order");
 
   const fields = params.get("fields") ? csv("fields")?.map((name) => name.trim()) : undefined;
   // Relations belong in include. Selecting them as post columns fails on SQLite.
@@ -232,11 +350,7 @@ export async function readContentPosts(url: URL, env: StaffEnv) {
   }
   try {
     const { posts, total } = await repo.listContent(query);
-    const page = pagination(query.page, query.limit, total);
-    // On the reference an oversized page still has neighbours if the
-    // result spans multiple pages. A one-page result has neither.
-    if (page.pages === 1) page.prev = null;
-    else if (page.page > page.pages) page.next = page.page + 1;
+    const page = contentPagination(query.page, query.limit, total);
     return respond(200, {
       posts: posts.map(format),
       meta: query.skipPagination ? {} : { pagination: page },

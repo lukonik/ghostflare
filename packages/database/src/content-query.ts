@@ -230,7 +230,17 @@ function parseFilter(filter: string) {
   }
 }
 
-function compile(root: Expression, authorSlug: SQL) {
+// Each resource owns its public columns. A directory without relations
+// cannot resolve a post, tag or author predicate.
+type FilterSource = {
+  withheld(key: string): boolean;
+  column(key: string): SQL | undefined;
+  relation?(key: string): ReturnType<typeof relation>;
+  optional?(key: string): boolean;
+};
+
+export function compileContentFilter(filter: string, source: FilterSource) {
+  const root = parseFilter(filter);
   let slugs: string[] | undefined;
   let terms = 0;
 
@@ -252,15 +262,14 @@ function compile(root: Expression, authorSlug: SQL) {
     if (!negated && key.endsWith("slug") && operator === "$in" && Array.isArray(value)) {
       slugs ??= value.map(String);
     }
-    const related = relation(key, authorSlug);
-    const column = related?.column ?? postColumn(key);
+    const related = source.relation?.(key);
+    const column = related?.column ?? source.column(key);
     if (!column) throw new ContentQueryError("SQLITE_ERROR");
     const check = compare(column, operator, value);
     const negative = operator === "$ne" || operator === "$nin";
     // In Ghost these fields belong to the optional posts_meta relation.
     // Exclude positive matches, retaining posts with no matching metadata.
-    if (negative && metadata.has(key.replace(/^posts_meta\./, "")))
-      return sql`not exists (select 1 where ${check})`;
+    if (negative && source.optional?.(key)) return sql`not exists (select 1 where ${check})`;
     if (!related) return negative || operator === "$not" ? not(sql`(${check})`) : check;
 
     const { rows, name, field, primary } = related;
@@ -297,7 +306,7 @@ function compile(root: Expression, authorSlug: SQL) {
     if (depth > 10) throw new ContentQueryError("FILTER_UNSUPPORTED");
     const [key, value] = Object.entries(node)[0];
     if (!Array.isArray(value)) {
-      if (withheld(key) || key === "status") return;
+      if (source.withheld(key)) return;
       return predicate(key, value, negated, parent);
     }
     const joins: Joins = new Map();
@@ -355,11 +364,17 @@ export async function contentQuery(
   ) {
     throw new RangeError("Invalid page or limit");
   }
-  const root = filter ? parseFilter(filter) : undefined;
   const authorSlug =
     filter && /\b(?:primary_author|authors?)(?:\.slug)?:/.test(filter)
       ? await slugColumn(db)
       : sql`staff_user.slug`;
-  const compiled = root && compile(root, authorSlug);
+  const compiled = filter
+    ? compileContentFilter(filter, {
+        withheld: (key) => withheld(key) || key === "status",
+        column: postColumn,
+        relation: (key) => relation(key, authorSlug),
+        optional: (key) => metadata.has(key.replace(/^posts_meta\./, "")),
+      })
+    : undefined;
   return { condition: compiled?.condition, order: ordering(order, compiled?.slugs), limit, offset };
 }
