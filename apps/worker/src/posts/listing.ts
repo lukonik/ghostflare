@@ -56,6 +56,15 @@ export function queryOption(params: URLSearchParams, name: string) {
   return Object.values(values); // Compact sparse indices like Ghost.
 }
 
+// Ghost splits a scalar on commas. Repeated and indexed fields already
+// form an array, so each value represents a single column name.
+export function selectedFields(params: URLSearchParams) {
+  const fields = queryOption(params, "fields");
+  if (!fields) return;
+  const values = Array.isArray(fields) ? fields : fields.split(",");
+  return values.map((field) => String(field).trim().toLowerCase());
+}
+
 export function listingError(resource: string, error: unknown) {
   if (!(error instanceof ContentQueryError)) throw error;
   return failure(
@@ -103,10 +112,9 @@ export function listingOptions(
     if (!value) return;
     // The framework checks include and formats before normalizing columns.
     // Whitespace after a comma is significant for these two options.
-    const values = Array.isArray(value) ? value.map(String) : value.trim().toLowerCase().split(",");
-    return name === "fields" ? values.map((field) => field.trim().toLowerCase()) : values;
+    return Array.isArray(value) ? value.map(String) : value.trim().toLowerCase().split(",");
   };
-  const fields = csv("fields");
+  const fields = selectedFields(params);
   const requested = csv("formats");
   if (requested?.some((name) => !bodyFormats.includes(name))) {
     return failure(422, "ValidationError", "Validation error, cannot list " + resource + ".", {

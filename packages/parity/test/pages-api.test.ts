@@ -136,6 +136,9 @@ test("Page identifiers, title display and audience changes stay separate from po
     expect(matches.meta.pagination.total).toBe(1);
     expect(matches.pages[0].id).toBe(draft.id);
     for (const item of [bySlug, listing.find((row: { id: string }) => row.id === draft.id)]) {
+      expect(item.uuid === draft.uuid, "The Content client receives the saved page UUID").toBe(
+        true,
+      );
       expect(item).toMatchObject({
         id: draft.id,
         title,
@@ -188,6 +191,9 @@ test("Page identifiers, title display and audience changes stay separate from po
           "This page is for subscribers only",
         );
       const record = (await checked(await viewer.request.get(byId))).pages[0];
+      expect(record.uuid === draft.uuid, "The page UUID is independent of reader membership").toBe(
+        true,
+      );
       expect(record.access).toBe(false);
       expect(JSON.stringify(record).includes(text), "Keyed page body stays restricted").toBe(false);
     }

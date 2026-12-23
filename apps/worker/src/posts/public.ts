@@ -36,6 +36,7 @@ import {
   listingPagination,
   pagination,
   projectListing,
+  selectedFields,
   listingError,
   type ListingOptions,
 } from "./listing";
@@ -44,7 +45,7 @@ import { renderFeed } from "./rss";
 import { readerHtml } from "./outbound-links";
 
 // Ghost's previews controller treats the UUID as a shareable capability.
-// Resolve by UUID only. Previously published posts retain that identifier.
+// Resolve by UUID only. Previously published posts and pages retain that identifier.
 export async function preview(request: Request, env: ThemeEnv) {
   const url = new URL(request.url);
   const match = /^\/p\/([a-f0-9-]{36})\/(?:(edit)\/)?$/i.exec(url.pathname);
@@ -74,6 +75,9 @@ export async function preview(request: Request, env: ThemeEnv) {
   }
   if (post.status === "published") {
     headers.set("location", "/" + encodeURIComponent(post.slug) + "/");
+    // Ghost caches only this live permalink redirect. siteRoute overrides
+    // the policy on private publications, including after a grant.
+    headers.set("cache-control", "public, max-age=31536000");
     return new Response(null, { status: 301, headers });
   }
   if (!status) {
@@ -119,10 +123,15 @@ export async function preview(request: Request, env: ThemeEnv) {
 type PublicPost = NonNullable<
   Awaited<ReturnType<ReturnType<typeof createPostRepository>["findPublicBySlug"]>>
 >;
-function pageFields(post: PublicPost, url: URL, directory?: Tier[], listing?: ListingOptions) {
+function pageFields(
+  post: PublicPost & { uuid: string },
+  url: URL,
+  directory?: Tier[],
+  listing?: ListingOptions,
+) {
   const text = listing ? contentText(post.html) : paragraphText(post.html);
   const { access } = post;
-  const fields = listing ? listing.fields : url.searchParams.get("fields")?.split(",");
+  const fields = listing ? listing.fields : selectedFields(url.searchParams);
   const formats = listing?.formats ?? url.searchParams.get("formats")?.split(",") ?? ["html"];
   const include = listing?.include ?? url.searchParams.get("include")?.split(",");
   const authors = include?.includes("authors")
@@ -135,6 +144,7 @@ function pageFields(post: PublicPost, url: URL, directory?: Tier[], listing?: Li
     : undefined;
   const data = {
     ...entryFields(post, url.origin),
+    uuid: post.uuid,
     ...(formats.includes("html") ? { html: readerHtml(post.html, url.origin) } : {}),
     ...(formats.includes("plaintext") || (!listing && fields?.includes("plaintext"))
       ? { plaintext: text }
@@ -285,10 +295,9 @@ export async function contentResponse(url: URL, env: StaffEnv) {
       formats.includes("html") ||
       formats.includes("plaintext");
     try {
-      const { posts, total } = await repo.listPublic({
+      const { posts, total } = await repo.listContentPages({
         page,
         limit,
-        reader: "anonymous",
         query: { ...query, body },
       });
       const directory = include.includes("tiers") ? await listTiers(env.DB, true) : undefined;
@@ -303,9 +312,7 @@ export async function contentResponse(url: URL, env: StaffEnv) {
   const directory = searchParams.get("include")?.split(",").includes("tiers")
     ? await listTiers(env.DB, true)
     : undefined;
-  const post = slug
-    ? await repo.findPublicBySlug(segment(slug), "anonymous")
-    : await repo.findPublicById(id, "anonymous");
+  const post = await repo.findContentPage(slug ? { slug: segment(slug) } : { id });
   return post ? respond(200, { pages: [pageFields(post, url, directory)] }) : missingRecord("page");
 }
 

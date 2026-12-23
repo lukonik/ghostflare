@@ -61,7 +61,7 @@ Each snapshot occupies its own row. A webhook reads the retained rows in ascendi
 
 ### Post records
 
-The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. Explicit readers can see published restricted titles. Pass `"anonymous"` for visitors or `{ uuid }` from a verified member session. The legacy `"member"` reader gives verified members free access only. Public queries omit Lexical and the preview UUID. The listing returns posts, access decisions and the filtered total from the same database snapshot.
+The caller authenticates staff, checks permissions, resolves the author and newsletter, validates fields and passes both Lexical and its rendered HTML. `findById`, `findBySlug` and `findByUuid` return the private document. By default `findPublicById`, `findPublicBySlug` and `listPublic` select only published public documents. Explicit readers can see published restricted titles. Pass `"anonymous"` for visitors or `{ uuid }` from a verified member session. The legacy `"member"` reader gives verified members free access only. These reader queries omit Lexical and the preview UUID. The listing returns posts, access decisions and the filtered total from the same database snapshot.
 
 `listAdmin` follows `Post.orderDefaultRaw` for both types. Scheduled items come first, then drafts, then published items. Each group shows the most recent publication date first, except drafts which sort by last edit. A withdrawn draft's previous publication date does not affect its order. Page rows include Lexical by default. The optional `formats` argument selects Lexical, HTML or both. Post listings omit both bodies.
 
@@ -194,6 +194,10 @@ The keyed Content API can query internal tags. Public tag listings return tags w
 - **Port** `Post.onSaving`, `Post.tags` and the primary-tag filter in `core/server/models/post.js`. Compare reordering, conflicting slugs and case variants in `test/legacy/models/model-posts.test.js`. Existing IDs here attach the saved tag. Rename shared tags through the tag repository. Ghost also allows inline renames.
 - **Port** the visibility, slug and count rules from `core/server/models/tag.js`, `core/server/models/base/plugins/generate-slug.js` and `core/server/models/tag-public.js`. Compare the protected slug and post count tests in `test/e2e-api/admin/tags.test.js` and browsing in `test/e2e-api/content/tags.test.js`. Full transliteration remains unverified.
 - **Replace** the linked-record lock and detach in `Tag.destroy` with a conditional D1 delete and cascading foreign keys. Tag changes advance the public revision in the same transaction.
+
+## Published page queries
+
+For the keyed Pages API, call `listContentPages` or `findContentPage` on a page repository. Both select only published pages, apply anonymous access to the body and include the saved UUID. They omit the editable document and email subject. Use the regular reader queries for themes. [Withdrawal preserves the preview link](../../docs/workspace.md#query-published-posts).
 
 ## Published post queries
 

@@ -331,6 +331,45 @@ test.each(["post", "page"] as const)(
   },
 );
 
+test("only keyed page reads return published UUIDs alongside the anonymous preview", async () => {
+  const pages = createPostRepository(db, "page");
+  const page = await pages.create({
+    ...base,
+    id: "timetable",
+    slug: "sailings",
+    visibility: "members",
+    html: "<p>Lead</p><!--members-only--><p>Members timetable</p>",
+  });
+  const byId = () => pages.findContentPage({ id: page.id });
+  const bySlug = () => pages.findContentPage({ slug: page.slug });
+  const browse = () =>
+    pages.listContentPages({ page: 1, limit: 1, query: { filter: "slug:sailings" } });
+  expect(await byId()).toBeNull();
+  expect(await bySlug()).toBeNull();
+  expect(await browse()).toEqual({ total: 0, posts: [] });
+  expect(await pages.findContentPage({ id: "a" })).toBeNull();
+  const published = (await pages.edit(page.id, page.updatedAt, { status: "published" }))!;
+  const row = await byId();
+  expect(row).toMatchObject({ uuid: page.uuid, html: "<p>Lead</p>", access: false });
+  expect(row).not.toHaveProperty("lexical");
+  expect(row).not.toHaveProperty("email_subject");
+  expect(await bySlug()).toEqual(row);
+  expect(await browse()).toEqual({ total: 1, posts: [row] });
+  expect(await pages.findPublicById(page.id, "anonymous")).not.toHaveProperty("uuid");
+  const reader = await pages.listPublic({ page: 1, limit: 10, reader: "member" });
+  expect(reader.posts.map((post) => post.id)).toContain(page.id);
+  for (const post of reader.posts) expect(post).not.toHaveProperty("uuid");
+  const paid = (await pages.edit(page.id, published.updatedAt, {
+    visibility: "paid",
+    ...content("Subscribers only"),
+  }))!;
+  expect(await bySlug()).toMatchObject({ uuid: page.uuid, html: "", access: false });
+  await pages.edit(page.id, paid.updatedAt, { status: "draft" });
+  expect(await byId()).toBeNull();
+  expect(await bySlug()).toBeNull();
+  expect(await browse()).toEqual({ total: 0, posts: [] });
+});
+
 test("Content pages keep the public scope and gated body through filtering and ordering", async () => {
   const pages = createPostRepository(db, "page");
   await pages.create({
@@ -353,7 +392,7 @@ test("Content pages keep the public scope and gated body through filtering and o
     "writer",
   );
   const browse = (filter: string | string[], order?: string) =>
-    pages.listPublic({ page: 1, limit: 1, reader: "anonymous", query: { filter, order } });
+    pages.listContentPages({ page: 1, limit: 1, query: { filter, order } });
   const filtered = "status:draft+tag:fleet";
   expect(await browse(filtered, "title desc")).toMatchObject({
     total: 2,
@@ -369,9 +408,12 @@ test("Content pages keep the public scope and gated body through filtering and o
       posts: [{ id: "e", html: base.html }],
     });
   }
-  expect(await pages.listPublic({ page: 1, limit: 1, query: { body: false } })).toMatchObject({
-    posts: [{ id: "e", html: "" }],
-  });
+  const original = (await pages.findById("e"))!;
+  expect(await pages.listContentPages({ page: 1, limit: 1, query: { body: false } })).toMatchObject(
+    {
+      posts: [{ id: "e", uuid: original.uuid, html: "" }],
+    },
+  );
   expect((await pages.listPublic({ page: 1, limit: 1 })).posts[0].html).toBe(base.html);
 });
 

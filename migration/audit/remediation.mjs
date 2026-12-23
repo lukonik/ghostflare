@@ -476,6 +476,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 62,
+    finding: "G06c",
+    group: "ghost",
+    tests: ["page-uuid.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/pages-public.js",
+        "Read published page identifiers under anonymous access",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/schemas/api-contracts/content/pages.ts",
+        "Select the page UUID without private source or email fields",
+      ],
+      [
+        "ghost/core/frontend/services/routing/controllers/previews.js",
+        "Resolve saved previews after withdrawing a published page or post",
+      ],
+    ],
+  },
+  {
+    issue: 62,
+    finding: "G06c",
+    group: "packages/api-framework",
+    tests: [],
+    operations: [
+      [
+        "packages/api-framework/src/utils/options.ts",
+        "Normalize scalar and array field selections for published page identifiers",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

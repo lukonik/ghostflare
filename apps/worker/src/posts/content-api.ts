@@ -126,7 +126,9 @@ async function read(request: Request, env: StaffEnv) {
     // revision. Compute validators from fresh D1 reads for those resources.
     ["search-index/authors", "newsletters", "recommendations", "offers"].includes(resource)
       ? null
-      : "content-v1",
+      : resource === "pages"
+        ? "pages-v2" // Previously cached pages omit the published UUID.
+        : "content-v1",
   );
 }
 

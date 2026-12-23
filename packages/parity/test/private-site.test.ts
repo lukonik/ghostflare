@@ -15,7 +15,7 @@ import {
   inviteEditor,
 } from "../comment-fixture";
 import { fixture } from "../fixture";
-import { withMemberPublication, worker } from "../member-helpers";
+import { admin as adminPath, withMemberPublication, worker } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
 const regenerate = settings + "access_code/regenerate/";
@@ -60,6 +60,12 @@ test("Private publications require an access code for site navigation and discus
     async ({ page: owner, origin, password, openViewer, mailUrl }) => {
       const admin = owner.request;
       const postId = await setupDiscussion(owner, origin, password);
+      const post = await json(
+        await admin.get(adminPath + "posts/" + postId + "/"),
+        200,
+        "Read the published post",
+      );
+      const preview = "/p/" + post.posts[0].uuid + "/";
       await setMode(owner, "all");
       const member = await openViewer();
       await signInReader(member, owner, mailUrl, readerEmail, readerName, 1);
@@ -101,6 +107,9 @@ test("Private publications require an access code for site navigation and discus
       }
 
       async function gateReads(api: APIRequestContext) {
+        const redirect = await api.get(preview, manual);
+        expect(redirect.status(), "A saved preview still requires site access").toBe(302);
+        expect(new URL(redirect.headers().location, origin).pathname).toBe("/private/");
         for (let pass = 0; pass < 2; pass++) {
           for (const path of [...surfaces, returnPath, "/unknown/"]) {
             const response = await api.get(path, manual);
@@ -226,6 +235,13 @@ test("Private publications require an access code for site navigation and discus
       await grant(anonymous, accessCode);
       await grant(memberApi, accessCode);
       for (const actor of [anonymous, memberApi]) {
+        const published = await actor.get(preview, manual);
+        expect(published.status(), "Granted readers reach the published redirect").toBe(301);
+        expect(new URL(published.headers().location, origin).pathname).toBe(postPath);
+        // G06c remains open for private-site redirect caching. Ghost sets
+        // the public lifetime even on a redirect requiring a site grant.
+        if (worker) privateCache(published);
+        else expect(published.headers()["cache-control"]).toBe("public, max-age=31536000");
         const returned = await actor.get(returnPath, manual);
         expect(returned.status(), "Follow the saved return location").toBe(200);
         privateCache(returned);

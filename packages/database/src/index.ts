@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { and, asc, count, desc, eq, exists, inArray, ne, sql, type SQL } from "drizzle-orm";
 import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text, type SQLiteSelect } from "drizzle-orm/sqlite-core";
 import { lexicalColumn, storeLexical } from "./lexical-storage";
 import { queueNewsletter, type NewsletterSend } from "./newsletters";
 import { revisionAuthor } from "./post-revisions";
@@ -282,6 +282,20 @@ function publicationFields(patch: PostEdit, updatedAt: string) {
   return { publishedAt: date };
 }
 
+function pageOffset(page: number, limit: number) {
+  const offset = (page - 1) * limit;
+  if (
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    !Number.isSafeInteger(offset)
+  ) {
+    throw new RangeError("Invalid page or limit");
+  }
+  return offset;
+}
+
 export function createPostRepository(binding: D1Database, type: PostType = "post") {
   const db = drizzle(binding);
   const scope = eq(posts.type, type);
@@ -320,29 +334,18 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
     return withTiers(withAuthors(withTags(post, rows), authors), tiers).at(0) ?? null;
   }
 
-  // Only the keyed posts API includes the UUID and email subject. Its reader
-  // is always anonymous, even when the request also carries a member cookie.
-  async function contentRows(
+  // Both keyed APIs always use the anonymous view, even with a member cookie.
+  function readContent<T extends SQLiteSelect>(
+    query: T,
     condition: SQL | undefined,
     order: SQL[],
     limit: number,
     offset: number,
-    body = true,
   ) {
-    if (type !== "post") throw new TypeError("Content queries require a post repository");
     const filter = and(scope, published("anonymous"), condition);
     const ids = relatedIds(filter, order, limit, offset);
-    const fields = {
-      ...publicFields,
-      // Avoid fetching large HTML values for narrow field selections.
-      html: body ? posts.html : sql<string>`''`,
-      uuid: posts.uuid,
-      email_subject: posts.email_subject,
-    };
-    const [items, [summary], relations, authors, tiers] = await db.batch([
-      db
-        .select(fields)
-        .from(posts)
+    return db.batch([
+      query
         .where(filter)
         .orderBy(...order)
         .limit(limit)
@@ -352,6 +355,59 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       authorRows(db, ids),
       tierRows(db, ids),
     ]);
+  }
+
+  // Only keyed Content page queries return a UUID, which also identifies
+  // a shareable preview. Keep the ordinary reader projection unchanged.
+  async function contentPageRows(
+    condition: SQL | undefined,
+    order: SQL[] = [],
+    limit = 1,
+    offset = 0,
+    body = true,
+  ) {
+    if (type !== "page") throw new TypeError("Content pages require a page repository");
+    const fields = {
+      ...readerFields("anonymous"),
+      uuid: posts.uuid,
+      ...(body ? {} : { html: sql<string>`''` }),
+    };
+    const [items, [summary], relations, authors, tiers] = await readContent(
+      db.select(fields).from(posts).$dynamic(),
+      condition,
+      order,
+      limit,
+      offset,
+    );
+    return {
+      posts: withTiers(withAuthors(withTags(items, relations), authors), tiers),
+      total: summary.total,
+    };
+  }
+
+  // The keyed posts API also exposes the subject and computes reading time.
+  async function contentRows(
+    condition: SQL | undefined,
+    order: SQL[],
+    limit: number,
+    offset: number,
+    body = true,
+  ) {
+    if (type !== "post") throw new TypeError("Content queries require a post repository");
+    const fields = {
+      ...publicFields,
+      // Avoid fetching large HTML values for narrow field selections.
+      html: body ? posts.html : sql<string>`''`,
+      uuid: posts.uuid,
+      email_subject: posts.email_subject,
+    };
+    const [items, [summary], relations, authors, tiers] = await readContent(
+      db.select(fields).from(posts).$dynamic(),
+      condition,
+      order,
+      limit,
+      offset,
+    );
     // Ghost computes reading time before applying the paywall. Return only the
     // aggregate and the anonymous preview, never the hidden suffix.
     const visible = items.map(({ html, ...post }) => {
@@ -606,6 +662,26 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       return findPublic(eq(posts.id, id), reader);
     },
 
+    async findContentPage(identifier: { id: string } | { slug: string }) {
+      const condition =
+        "id" in identifier ? eq(posts.id, identifier.id) : eq(posts.slug, identifier.slug);
+      return (await contentPageRows(condition)).posts.at(0) ?? null;
+    },
+
+    async listContentPages({
+      page,
+      limit,
+      query,
+    }: {
+      page: number;
+      limit: number;
+      query: ListingQuery & { body?: boolean };
+    }) {
+      const offset = pageOffset(page, limit);
+      const { condition, order } = await listingQuery(db, query, "pages");
+      return contentPageRows(condition, order, limit, offset, query.body);
+    },
+
     async findContentById(id: string, body = true) {
       return (await contentRows(eq(posts.id, id), [], 1, 0, body)).posts.at(0) ?? null;
     },
@@ -709,16 +785,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         slug?: string;
         query?: ListingQuery & { body?: boolean };
       }) {
-      const offset = (page - 1) * limit;
-      if (
-        !Number.isSafeInteger(page) ||
-        page < 1 ||
-        !Number.isSafeInteger(limit) ||
-        limit < 1 ||
-        !Number.isSafeInteger(offset)
-      ) {
-        throw new RangeError("Invalid page or limit");
-      }
+      const offset = pageOffset(page, limit);
       const listing = query && (await listingQuery(db, query, type === "page" ? "pages" : "posts"));
       const filter = and(
         scope,
