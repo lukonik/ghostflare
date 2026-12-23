@@ -1,8 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { request } from "node:http";
 import { createServer } from "node:https";
-import { chromium } from "playwright";
-import { worker } from "./member-helpers";
+import { randomUUID } from "node:crypto";
+import { expect } from "vitest";
+import { chromium, type Page } from "playwright";
+import { settings, setupDiscussion } from "./comment-fixture";
+import { fixture } from "./fixture";
+import { admin, worker } from "./member-helpers";
 import { staffGhostPublication } from "./staff-ghost-target";
 import { startMailCapture } from "./staff-mail";
 
@@ -117,4 +121,45 @@ export async function securePublication(port: number) {
       }
     },
   };
+}
+
+export async function setupPrivateArticle(owner: Page, origin: string) {
+  const password = randomUUID();
+  const setup = await owner.request.post(admin + "authentication/setup/", {
+    data: {
+      setup: [{ email: fixture.email, name: fixture.name, password, blogTitle: fixture.site }],
+    },
+  });
+  expect(setup.status(), "Set up the secure publication").toBe(201);
+  await setupDiscussion(owner, origin, password);
+  const code = randomUUID();
+  const saved = await owner.request.put(settings, {
+    data: {
+      settings: [
+        { key: "is_private", value: true },
+        { key: "password", value: code },
+        { key: "description", value: "News from the harbor and the islands." },
+      ],
+    },
+  });
+  expect(saved.status(), "Enable private publication").toBe(200);
+  return code;
+}
+
+export async function captureReader(page: Page, scene: string) {
+  if (process.env.PARITY_PRIVATE_SCREENSHOTS !== "1" || import.meta.env.MODE === "changed") return;
+  const original = page.viewportSize();
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await page.screenshot({
+      path: `test-results/private-reader/${worker ? "worker" : "ghost"}-${scene}-${size.width}.png`,
+      animations: "disabled",
+      caret: "hide",
+    });
+  }
+  if (original) await page.setViewportSize(original);
 }

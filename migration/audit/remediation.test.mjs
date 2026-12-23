@@ -11,7 +11,11 @@ const published = new Set(
 const files = readdirSync(new URL("../../packages/parity/test/", import.meta.url)).filter((f) =>
   f.endsWith(".test.ts"),
 );
-const check = (modules = saved.modules, tests = files, later = new Map([["G12j", 47]])) =>
+const laterFindings = new Map([
+  ["G12j", 47],
+  ["G12k", 48],
+]);
+const check = (modules = saved.modules, tests = files, later = laterFindings) =>
   checkRemediation(modules, tests, published, new Set(["G12g"]), later);
 
 test("pending publication preserves the original scenarios, operations and files", () => {
@@ -42,33 +46,41 @@ test("the new comparison cannot replace a published test or hide another file", 
   assert.throws(() => check(undefined, [...files, "unassigned.test.ts"]), /published comparison/);
 });
 
-test("later findings require their own issue, both Admin operations and both files", () => {
-  assert.throws(() => check(undefined, files, new Map()), /G12j assignment/);
-  assert.throws(() => check(undefined, files, new Map([["G12j", 46]])), /G12j assignment/);
-  const modules = structuredClone(saved.modules);
-  const { work } = modules.find((m) => m.id === "clients/admin");
-  work.issues = work.issues.filter((n) => n !== 47);
-  assert.throws(() => check(modules), /assignment #47/);
-  work.issues.push(47);
-  const operations = work.operations.filter((op) => op.issues?.includes(47));
-  assert.equal(operations.length, 2);
-  for (const op of operations) {
-    const { path } = op;
-    op.issues = [46];
-    assert.throws(() => check(modules), new RegExp(op.operation));
-    op.issues = [47];
-    op.path = "clients/admin/package.json";
-    assert.throws(() => check(modules), new RegExp(op.operation));
-    op.path = path;
-  }
-  for (const name of ["private-settings.test.ts", "private-preview.test.ts"]) {
-    assert.throws(
-      () =>
-        check(
-          modules,
-          files.filter((file) => file !== name),
-        ),
-      new RegExp(name),
-    );
-  }
-});
+for (const [finding, issue, group, comparisons] of [
+  ["G12j", 47, "clients/admin", ["private-settings.test.ts", "private-preview.test.ts"]],
+  ["G12k", 48, "ghost", ["private-reader.test.ts", "private-signup.test.ts"]],
+]) {
+  test(`${finding} requires its own issue, both operations and both files`, () => {
+    const later = new Map(laterFindings);
+    later.delete(finding);
+    assert.throws(() => check(undefined, files, later), new RegExp(finding + " assignment"));
+    later.set(finding, 46);
+    assert.throws(() => check(undefined, files, later), new RegExp(finding + " assignment"));
+    const modules = structuredClone(saved.modules);
+    const { work } = modules.find((m) => m.id === group);
+    work.issues = work.issues.filter((n) => n !== issue);
+    assert.throws(() => check(modules), new RegExp("assignment #" + issue));
+    work.issues.push(issue);
+    const operations = work.operations.filter((op) => op.issues?.includes(issue));
+    assert.equal(operations.length, 2);
+    for (const op of operations) {
+      const { path } = op;
+      op.issues = [46];
+      assert.throws(() => check(modules), new RegExp(op.operation));
+      op.issues = [issue];
+      op.path = group + "/package.json";
+      assert.throws(() => check(modules), new RegExp(op.operation));
+      op.path = path;
+    }
+    for (const name of comparisons) {
+      assert.throws(
+        () =>
+          check(
+            modules,
+            files.filter((file) => file !== name),
+          ),
+        new RegExp(name),
+      );
+    }
+  });
+}

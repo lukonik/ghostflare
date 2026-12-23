@@ -2,7 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { privateSiteSettings, publicationSettings } from "@ghostflare/database/staff";
 import { limit } from "./auth/limits";
 import { staffContext, type StaffEnv } from "./auth/staff";
-import { escapeHtml } from "./posts/card-html";
+import { currentMember } from "./members/session";
+import { privatePage } from "./private-page";
 
 const lifetime = 30 * 24 * 60 * 60;
 const cacheControl =
@@ -90,32 +91,18 @@ async function accessPage(request: Request, env: StaffEnv, url: URL, code: strin
       return response;
     }
   }
-  const site = await publicationSettings(env.DB);
-  const title = escapeHtml(site.title);
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="generator" content="Ghost 6.85"><title>${title}</title>
-    <style>
-      body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#15171a;text-align:center}
-      main{min-height:100svh;display:grid;place-content:center;padding:0 20px;box-sizing:border-box}
-      h1{font-size:clamp(32px,6vw,48px);letter-spacing:-.04em;line-height:1.1;margin:0}
-      p{max-width:30em;color:#62666b;margin:12px auto}
-      form{display:flex;align-items:center;border:1px solid #ccc;border-radius:8px;padding:5px;margin:28px auto 0;width:min(360px,85vw)}
-      input,button{font:inherit;border:none;padding:10px;border-radius:5px}
-      input{flex:1;min-width:0}button{background:#15171a;color:white;font-weight:600;cursor:pointer;padding-inline:18px}
-      [role=alert]{color:#b42318}nav{margin-top:36px;font-size:14px;color:#62666b}a{color:inherit;margin:0 10px}
-    </style></head><body><main><h1>${title}</h1>
-    ${site.description ? "<p>" + escapeHtml(site.description) + "</p>" : ""}
-    <form method="post"><input name="password" type="password" placeholder="Access code" aria-label="Access code" autofocus data-1p-ignore>
-    <button type="submit">Enter &rarr;</button></form>
-    ${post ? '<p role="alert">Incorrect access code.</p>' : ""}
-    <nav><a href="/members/portal/#/portal/signup">Subscribe</a> | <a href="/ghost/">Site owner login</a></nav>
-    </main></body></html>`;
+  // Membership changes which form is shown. Only a site grant unlocks the article.
+  const [site, member] = await Promise.all([
+    publicationSettings(env.DB),
+    request.headers.has("cookie") && currentMember(request, env),
+  ]);
+  const html = privatePage(site, !member, post);
   return new Response(request.method === "HEAD" ? null : html, {
     headers: {
       "Cache-Control": cacheControl,
       "Content-Type": "text/html; charset=utf-8",
-      "Referrer-Policy": "no-referrer",
+      // The member link returns to this gate with its original article query.
+      "Referrer-Policy": "same-origin",
       "X-Robots-Tag": "noindex, nofollow",
     },
   });

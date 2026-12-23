@@ -2022,7 +2022,7 @@
         ],
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46
+          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48
         ],
         "operations": [
           {
@@ -3605,6 +3605,22 @@
             "target": "apps/worker/src/comments/index.ts checks site access independently of membership before reading comments, replies or counts.",
             "issues": [46],
             "gaps": ["G12", "G06"]
+          },
+          {
+            "path": "ghost/core/frontend/apps/private-blogging/lib/views/private.hbs",
+            "operation": "Choose the private reader form when self-signup is enabled",
+            "classification": "port",
+            "target": "apps/worker/src/private-site.ts and private-page.ts render inline signup with a separate dialog for visitors and inline code entry for members. Neither identity replaces a site grant.",
+            "issues": [48],
+            "gaps": ["G12"]
+          },
+          {
+            "path": "ghost/core/frontend/public/private.js",
+            "operation": "Handle private signup feedback and access dialog interactions",
+            "classification": "port",
+            "target": "apps/worker/src/private-page.ts and its browser script submit a subscription through the member routes, manage feedback and focus the code dialog after rejection.",
+            "issues": [48],
+            "gaps": ["G12"]
           }
         ],
         "status": "in-progress",
@@ -3647,7 +3663,8 @@
           "#45 · migration/release/fc4832d.md · migration/release/listings.mjs compared two tagged rows on Admin posts, Admin pages and Content pages with Ghost 6.85.0. Nine ordinary pagination controls matched. At 101 Ghost reported a limit of 100 and the Worker returned 400 on all three. The Worker ignored all three title sorts and returned extra fields on both Admin listings. G12c remains open.",
           "#45 · migration/release/d9cfa0e.md · migration/release/listings.mjs --boundary seeded 101 tagged posts and 101 tagged pages. Both pages matched Ghost 6.85.0 at limit 100 on Admin posts, Admin pages and Content pages. At 101 Ghost served the same 100 rows then one. The Worker returned 400 on all six reads. G12c remains open.",
           "#45 · migration/release/d9cfa0e.md · With caret and picker checks in packages/parity/test/media-cards.test.ts, five runs per site failed at the same 390px file-card height. Ghost measured 117.46875px and Worker 115.421875px against 102px. Both detected altered thumbnail markup. Keep G04d open.",
-          "#46 · G12g · migration/remediation/G12g.md and packages/parity/test/private-site.test.ts. On 19f9796 the Worker omitted the saved flag. Both targets now persist it, gate warm navigation, isolate RSS and discussion reads and invalidate prior grants on regeneration. D1 rollback and role checks passed."
+          "#46 · G12g · migration/remediation/G12g.md and packages/parity/test/private-site.test.ts. On 19f9796 the Worker omitted the saved flag. Both targets now persist it, gate warm navigation, isolate RSS and discussion reads and invalidate prior grants on regeneration. D1 rollback and role checks passed.",
+          "#48 · G12k · migration/remediation/G12k.md, packages/parity/test/private-reader.test.ts and private-signup.test.ts. At 5e46fb7 the Worker lacked inline signup. On Ghost and Worker with default self-signup, confirmation creates a member but no site grant. Code entry preserves the article query across reloads and rotation gates both anonymous tabs."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3687,7 +3704,8 @@
           "#45 · migration/release/1744369.md · Independent review of 88 prior criteria and 18 fresh screenshot pairs. Six classification decisions and review of the five proposed retirements remain open. No new exception.",
           "#45 · migration/release/fc4832d.md · Independent audits matched all 88 prior criteria and 95 proposals. Review verified eight G12c mismatches, identified a duplicate coverage row missed with extra spaces and prompted a regression check. All groups remain open. X01 covers only the LiquidJS input format.",
           "#45 · migration/release/d9cfa0e.md · Auditors reconciled 88 criteria and 95 open proposals. Review prompted distinct post and page titles and a verified caret before each media marker. Independent visual review confirmed layout and control differences. No group or exception changed.",
-          "#46 · G12g · Independent review found a 401 on allowed HEAD counts. Corrected and rechecked 200 and 403 with cache policy. Issue and source-path controls now fail independently. The reader form and browser cookie checks remain open under G12k."
+          "#46 · G12g · Independent review found a 401 on allowed HEAD counts. Corrected and rechecked 200 and 403 with cache policy. Issue and source-path controls now fail independently. The reader form and browser cookie checks remain open under G12k.",
+          "#48 · G12k · Independent review added direct member denial and raw response checks, corrected feedback precedence and fallback visibility. Eight pairs rechecked after spacing fixes. The simplified footer mark and restricted policies remain open in migration/gaps.md."
         ]
       }
     },

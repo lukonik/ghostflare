@@ -47,6 +47,22 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 48,
+    finding: "G12k",
+    group: "ghost",
+    tests: ["private-reader.test.ts", "private-signup.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/apps/private-blogging/lib/views/private.hbs",
+        "Choose the private reader form when self-signup is enabled",
+      ],
+      [
+        "ghost/core/frontend/public/private.js",
+        "Handle private signup feedback and access dialog interactions",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
