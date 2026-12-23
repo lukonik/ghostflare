@@ -16,7 +16,7 @@ const laterFindings = new Map([
   ["G12k", 48],
 ]);
 const check = (modules = saved.modules, tests = files, later = laterFindings) =>
-  checkRemediation(modules, tests, published, new Set(["G12g", "G01a"]), later);
+  checkRemediation(modules, tests, published, new Set(["G12g", "G01a", "G01b"]), later);
 
 test("pending publication preserves the original scenarios, operations and files", () => {
   const modules = check();
@@ -50,6 +50,12 @@ for (const [finding, issue, group, comparisons] of [
   ["G12j", 47, "clients/admin", ["private-settings.test.ts", "private-preview.test.ts"]],
   ["G12k", 48, "ghost", ["private-reader.test.ts", "private-signup.test.ts"]],
   ["G01a", 49, "ghost", ["large-draft.test.ts"]],
+  [
+    "G01b",
+    50,
+    "ghost",
+    ["editor-race.test.ts", "stale-relations.test.ts", "newsletter-rollback.test.ts"],
+  ],
 ]) {
   test(`${finding} requires its own issue, both operations and each comparison file`, () => {
     if (laterFindings.has(finding)) {

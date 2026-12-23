@@ -21,6 +21,24 @@ export function publication(
   return disposableGhost(port);
 }
 
+// Database fixtures are confined to the runner's disposable SQLite volume.
+export function ghostFixtureSql(compose: (...args: string[]) => void) {
+  return (statement: string) => {
+    compose(
+      "exec",
+      "-T",
+      "ghost",
+      "node",
+      "-e",
+      `const { DatabaseSync } = require("node:sqlite");
+       const db = new DatabaseSync(process.env.database__connection__filename);
+       db.exec(process.argv[1]);
+       db.close();`,
+      statement,
+    );
+  };
+}
+
 export function disposableGhost(port: number) {
   const project = "ghostflare-parity-" + randomUUID();
   const origin = "http://127.0.0.1:" + port;
@@ -46,21 +64,7 @@ export function disposableGhost(port: number) {
       compose("restart", "ghost");
       compose("up", "-d", "--wait");
     },
-    // Database fixtures are confined to this runner's disposable SQLite volume.
-    fixtureSql(statement: string) {
-      compose(
-        "exec",
-        "-T",
-        "ghost",
-        "node",
-        "-e",
-        `const { DatabaseSync } = require("node:sqlite");
-         const db = new DatabaseSync(process.env.database__connection__filename);
-         db.exec(process.argv[1]);
-         db.close();`,
-        statement,
-      );
-    },
+    fixtureSql: ghostFixtureSql(compose),
     stop: () => compose("down", "--volumes"),
   };
 }

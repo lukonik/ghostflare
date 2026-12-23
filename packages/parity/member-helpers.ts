@@ -161,6 +161,7 @@ interface MailOptions {
   port?: number;
   secondReader?: boolean;
   controlClock?: boolean;
+  collisionMetrics?: boolean;
   useStructuredData?: boolean;
   complimentaryTiers?: boolean;
   stripeSecret?: string;
@@ -171,6 +172,7 @@ interface MailOptions {
 }
 
 export interface MailPublication {
+  collisions?: () => unknown[];
   tick?: (time: number, slot: number, copies: number) => Promise<void> | number[];
   read: (
     path: string,
@@ -207,6 +209,7 @@ export async function withMailPublication(
   let stripe: MailPublication["stripe"];
   let mailUrl: string;
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
+  let collisions: MailPublication["collisions"];
   let tick: MailPublication["tick"];
   let replayNewsletter: MailPublication["replayNewsletter"];
   let pollNewsletterEvents: MailPublication["pollNewsletterEvents"];
@@ -281,7 +284,9 @@ export async function withMailPublication(
         options.acceptBulk,
         options.analytics,
         !!options.newsletterEventSecret,
+        options.collisionMetrics,
       );
+      if (options.collisionMetrics) collisions = ghost.collisions;
       if (options.analytics) analyticsOrigin = `http://127.0.0.1:${(options.port ?? 2372) + 2}`;
       if (options.controlClock) tick = ghost.tick;
       if (options.newsletterEventSecret) pollNewsletterEvents = ghost.pollNewsletterEvents;
@@ -311,6 +316,7 @@ export async function withMailPublication(
       mailUrl,
       replayNewsletter,
       pollNewsletterEvents,
+      collisions,
       tick,
       stripe,
       analyticsOrigin,

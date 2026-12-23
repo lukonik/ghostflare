@@ -212,6 +212,17 @@ function editCollision(input: PostInput, current: Post) {
   });
 }
 
+function invalidatePreviews(response: Response, uuid: string) {
+  const path = "/p/" + uuid + "/";
+  response.headers.set(
+    "X-Cache-Invalidate",
+    [
+      path,
+      ...["anonymous", "free", "paid"].map((status) => path + "?member_status=" + status),
+    ].join(", "),
+  );
+}
+
 export async function adminPosts(
   request: Request,
   env: StaffEnv,
@@ -332,10 +343,20 @@ export async function adminPosts(
     existing &&
     (!input.updated_at || Date.parse(input.updated_at) !== Date.parse(existing.updatedAt))
   ) {
-    // A retry that repeats only unchanged scalar fields has nothing to
-    // persist. Never retry a relation change or newsletter with a stale token.
-    const unchanged = Object.keys(input).every(
-      (field) =>
+    // A stale retry can return the saved post without writing. Only accept
+    // exact, ordered IDs here. A different primary tag or byline is an edit.
+    const unchanged = Object.keys(input).every((field) => {
+      if (field === "tags" || field === "authors") {
+        const refs = input[field];
+        const saved = existing[field];
+        return (
+          refs?.length === saved.length &&
+          refs.every(
+            (ref, i) => "id" in ref && ref.id === saved[i].id && Object.keys(ref).length === 1,
+          )
+        );
+      }
+      return (
         field === "updated_at" ||
         ((field === "title" ||
           field === "slug" ||
@@ -343,15 +364,19 @@ export async function adminPosts(
           field === "featured" ||
           field === "status" ||
           field === "visibility") &&
-          input[field] === existing[field]),
-    );
+          input[field] === existing[field])
+      );
+    });
     if (
       type === "post" &&
       unchanged &&
       !searchParams.has("newsletter") &&
       !searchParams.has("email_segment")
-    )
-      return show(existing);
+    ) {
+      const response = await show(existing);
+      if (existing.status === "draft") invalidatePreviews(response, existing.uuid);
+      return response;
+    }
     return editCollision(input, existing);
   }
   const newsletter = await publicationEmail(env, searchParams, existing, input.status);
@@ -501,16 +526,7 @@ export async function adminPosts(
       );
     if (saved.status === "published" || existing?.status === "published")
       response.headers.set("X-Cache-Invalidate", "/*");
-    else if (existing) {
-      const path = "/p/" + saved.uuid + "/";
-      response.headers.set(
-        "X-Cache-Invalidate",
-        [
-          path,
-          ...["anonymous", "free", "paid"].map((status) => path + "?member_status=" + status),
-        ].join(", "),
-      );
-    }
+    else if (existing) invalidatePreviews(response, saved.uuid);
     return response;
   } catch (error) {
     if (error instanceof TierInputError)

@@ -2022,7 +2022,7 @@
         ],
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49
+          30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50
         ],
         "operations": [
           {
@@ -3637,6 +3637,22 @@
             "target": "packages/database/src/index.ts batches version-guarded post and tag writes with revision history on D1. A failed write preserves the previous document and associations.",
             "issues": [49],
             "gaps": ["G01"]
+          },
+          {
+            "path": "ghost/core/server/models/base/bookshelf.js",
+            "operation": "Guard concurrent post edits and recognize unchanged tag and author assignments",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts checks the revision and ordered relation IDs before a write. packages/database/src/index.ts guards the D1 batch against a concurrent edit. G01b tracks stricter revision checks and telemetry separately.",
+            "issues": [50],
+            "gaps": ["G01"]
+          },
+          {
+            "path": "ghost/core/server/services/posts/posts-service.js",
+            "operation": "Roll back the publication when creating its email fails",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts includes the pending email in the guarded publication batch. apps/worker/src/posts/admin.ts schedules delivery only after a successful edit.",
+            "issues": [50],
+            "gaps": ["G01", "G08"]
           }
         ],
         "status": "in-progress",
@@ -3681,7 +3697,8 @@
           "#45 · migration/release/d9cfa0e.md · With caret and picker checks in packages/parity/test/media-cards.test.ts, five runs per site failed at the same 390px file-card height. Ghost measured 117.46875px and Worker 115.421875px against 102px. Both detected altered thumbnail markup. Keep G04d open.",
           "#46 · G12g · migration/remediation/G12g.md and packages/parity/test/private-site.test.ts. On 19f9796 the Worker omitted the saved flag. Both targets now persist it, gate warm navigation, isolate RSS and discussion reads and invalidate prior grants on regeneration. D1 rollback and role checks passed.",
           "#48 · G12k · migration/remediation/G12k.md, packages/parity/test/private-reader.test.ts and private-signup.test.ts. At 5e46fb7 the Worker lacked inline signup. On Ghost and Worker with default self-signup, confirmation creates a member but no site grant. Code entry preserves the article query across reloads and rotation gates both anonymous tabs.",
-          "#49 · G01a · migration/remediation/G01a.md, migration/release/large-post.mjs and packages/parity/test/large-draft.test.ts. The Worker at b10f0f8 returned 422 on a 2,030,090-byte edit. Ghost and the corrected Worker reopen both original sizes, reject stale edits and publication with 409, roll back body and tag changes at three sizes and publish the retried document."
+          "#49 · G01a · migration/remediation/G01a.md, migration/release/large-post.mjs and packages/parity/test/large-draft.test.ts. The Worker at b10f0f8 returned 422 on a 2,030,090-byte edit. Ghost and the corrected Worker reopen both original sizes, reject stale edits and publication with 409, roll back body and tag changes at three sizes and publish the retried document.",
+          "#50 · G01b · migration/remediation/G01b.md and packages/parity/test/editor-race.test.ts, stale-relations.test.ts and newsletter-rollback.test.ts. Ghost and the Worker reject a competing later-second save with 409 and preserve the winning draft. At 1ee90c0 the Worker rejected unchanged relation IDs. Exact ordered retries now return 200 and the current revision. Both roll back a failed email insert and submit one local message on retry."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -3723,7 +3740,8 @@
           "#45 · migration/release/d9cfa0e.md · Auditors reconciled 88 criteria and 95 open proposals. Review prompted distinct post and page titles and a verified caret before each media marker. Independent visual review confirmed layout and control differences. No group or exception changed.",
           "#46 · G12g · Independent review found a 401 on allowed HEAD counts. Corrected and rechecked 200 and 403 with cache policy. Issue and source-path controls now fail independently. The reader form and browser cookie checks remain open under G12k.",
           "#48 · G12k · Independent review added direct member denial and raw response checks, corrected feedback precedence and fallback visibility. Eight pairs rechecked after spacing fixes. The simplified footer mark and restricted policies remain open in migration/gaps.md.",
-          "#49 · G01a · Independent review found insufficient room for metadata. The intermediate build failed at 1,999,802 bytes. Reserving 64 KiB before compression and checking the published identity and superseded body passed on both targets. Hosted limits and larger documents remain open in G01. A storage-only change previously created a spurious history entry on first edit. The Worker comparison now checks consistent revision reasons on plain and compressed drafts. G09e tracks the separate Ghost difference when changing Featured."
+          "#49 · G01a · Independent review found insufficient room for metadata. The intermediate build failed at 1,999,802 bytes. Reserving 64 KiB before compression and checking the published identity and superseded body passed on both targets. Hosted limits and larger documents remain open in G01. A storage-only change previously created a spurious history entry on first edit. The Worker comparison now checks consistent revision reasons on plain and compressed drafts. G09e tracks the separate Ghost difference when changing Featured.",
+          "#50 · G01b · Independent review identified missing preview invalidation and requested an unrelated Author check. Ghost supplied all four URLs and the intermediate Worker omitted them. Both now return them on the authorized draft retry and deny the unrelated Author. Same-second saves, stale reorder and alt text, null revisions, collision metrics and hosted contention remain open."
         ]
       }
     },

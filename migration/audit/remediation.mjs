@@ -76,6 +76,22 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 50,
+    finding: "G01b",
+    group: "ghost",
+    tests: ["editor-race.test.ts", "stale-relations.test.ts", "newsletter-rollback.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/base/bookshelf.js",
+        "Guard concurrent post edits and recognize unchanged tag and author assignments",
+      ],
+      [
+        "ghost/core/server/services/posts/posts-service.js",
+        "Roll back the publication when creating its email fails",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { analyticsPort, analyticsSecret, analyticsWorkspace } from "./analytics-provider";
 import { ghostStripePort, type StripeLinks } from "./stripe-provider";
+import { ghostFixtureSql } from "./target";
 
 export function staffGhostPublication(
   endpoint: number | { port: number; httpsPort: number } = 2372,
@@ -14,6 +15,7 @@ export function staffGhostPublication(
   acceptBulk = false,
   analytics = false,
   newsletterAnalytics = false,
+  collisionMetrics = false,
 ) {
   const { port, httpsPort } =
     typeof endpoint === "number" ? { port: endpoint, httpsPort: undefined } : endpoint;
@@ -22,6 +24,7 @@ export function staffGhostPublication(
   const mailUrl = `http://127.0.0.1:${port + 1}/mail/`;
   const mailboxScript = fileURLToPath(new URL("./staff-mail.ts", import.meta.url));
   const preloads = [
+    ...(collisionMetrics ? ["ghost-collisions.cjs"] : []),
     ...(controlClock ? ["ghost-clock.cjs"] : []),
     ...(complimentaryTiers ? ["ghost-complimentary-tiers.cjs"] : []),
     ...(stripeSecret ? ["ghost-stripe.cjs"] : []),
@@ -163,6 +166,7 @@ ${stripeService}${analyticsService}`;
   return {
     origin,
     mailUrl,
+    fixtureSql: ghostFixtureSql(compose),
     stripe: stripeSecret && {
       origin: `http://127.0.0.1:${port + 2}`,
       link(links: StripeLinks) {
@@ -190,6 +194,14 @@ ${stripeService}${analyticsService}`;
         String(copies),
       );
       return JSON.parse(output.toString());
+    },
+    collisions(): unknown[] {
+      const lines = compose("exec", "-T", "ghost", "cat", "/tmp/parity-collisions.jsonl");
+      return lines
+        .toString()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
     },
     pollNewsletterEvents(): { deliveredAndFailed: number; opened: number } {
       const output = compose(
