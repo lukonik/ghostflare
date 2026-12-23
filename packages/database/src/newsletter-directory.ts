@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { and, asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { compileContentFilter, ContentQueryError, type ContentBrowse } from "./content-query";
+import { compileContentFilter, ContentQueryError, type DirectoryBrowse } from "./content-query";
 
 // Keep the existing member and Admin directory shape. The Content API
 // reads its additional sender and timestamp columns explicitly below.
@@ -74,7 +74,7 @@ function ordering(text?: string | null) {
 
 export async function browseContentNewsletters(
   binding: D1Database,
-  { page, limit, filter, order }: Omit<ContentBrowse, "body">,
+  { page, limit, filter, order }: DirectoryBrowse,
 ) {
   if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new RangeError("Invalid page or limit");

@@ -256,6 +256,46 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 56,
+    finding: "G12b",
+    group: "ghost",
+    tests: ["content-recommendations.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/recommendations-public.js",
+        "Browse public recommendations with the publication key",
+      ],
+      [
+        "ghost/core/server/services/recommendations/service/recommendation-controller.ts",
+        "Validate recommendation options and paginate against the full directory",
+      ],
+      [
+        "ghost/core/server/services/recommendations/service/bookshelf-recommendation-repository.ts",
+        "Filter and order recommendations with optional event counts",
+      ],
+      [
+        "ghost/core/server/services/recommendations/service/recommendation.ts",
+        "Normalize public recommendation fields and skip invalid entries after paging",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/prepare-filter.ts",
+        "Parse repeated directory filters before combining their conditions",
+      ],
+    ],
+  },
+  {
+    issue: 56,
+    finding: "G12b",
+    group: "packages/api-framework",
+    tests: [],
+    operations: [
+      [
+        "packages/api-framework/src/shared-options.ts",
+        "Distinguish scalar and repeated filters on Content directories",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

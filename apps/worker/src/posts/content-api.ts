@@ -122,9 +122,11 @@ async function read(request: Request, env: StaffEnv) {
     request,
     env,
     async () => withValidator(await contentResponse(url, env)),
-    // Newsletter writes and staff changes that reorder author search
-    // results do not rotate the public revision. Revalidate from D1.
-    resource === "search-index/authors" || resource === "newsletters" ? null : "content-v1",
+    // Directory and author profile changes do not rotate the public
+    // revision. Compute validators from fresh D1 reads for those resources.
+    ["search-index/authors", "newsletters", "recommendations"].includes(resource)
+      ? null
+      : "content-v1",
   );
 }
 

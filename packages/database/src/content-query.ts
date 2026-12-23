@@ -221,9 +221,20 @@ function compare(column: SQL, operator: string, value: Scalar | Scalar[] | RegEx
   }
 }
 
-function parseFilter(filter: string) {
-  if (filter.length > 8192) throw new ContentQueryError("FILTER_UNSUPPORTED");
+export type DirectoryBrowse = Omit<ContentBrowse, "body" | "filter"> & {
+  filter?: string | Expression | null;
+};
+
+export function parseContentFilter(filter: string | string[]): Expression {
+  const length = Array.isArray(filter) ? filter.join(",").length : filter.length;
+  if (length > 8192) throw new ContentQueryError("FILTER_UNSUPPORTED");
   try {
+    // Ghost parses repeated query parameters independently. Joining raw
+    // strings first can turn two incomplete expressions into a valid list.
+    if (Array.isArray(filter)) {
+      const parts = filter.map((text) => parse(text));
+      return parts.length === 1 ? parts[0] : { $or: parts };
+    }
     return parse(filter);
   } catch {
     throw new ContentQueryError("FILTER_SYNTAX");
@@ -239,8 +250,8 @@ type FilterSource = {
   optional?(key: string): boolean;
 };
 
-export function compileContentFilter(filter: string, source: FilterSource) {
-  const root = parseFilter(filter);
+export function compileContentFilter(filter: string | Expression, source: FilterSource) {
+  const root = typeof filter === "string" ? parseContentFilter(filter) : filter;
   let slugs: string[] | undefined;
   let terms = 0;
 

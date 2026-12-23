@@ -11,7 +11,13 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0026_content_newsletters.sql](migrations/0026_content_newsletters.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0027_content_recommendations.sql](migrations/0027_content_recommendations.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+
+### Content API recommendations
+
+Apply [migration 0027](migrations/0027_content_recommendations.sql) after 0026. It adds an empty directory and two event tables. The [reader](src/recommendations.ts) returns the requested page and the unfiltered total in one D1 batch. Ghost skips invalid entries after paging. Ordering by clicks or subscriptions returns only the requested aggregates. Member and event identifiers remain private.
+
+The [D1 checks](test/recommendations.test.ts) seed local rows directly and cover malformed entries, event rollback, member deletion and a 201-entry directory. Filters use the same limits as newsletters. Ordering accepts up to 1,024 characters. This reader does not create recommendations, retrieve metadata or record events.
 
 ### Content API newsletters
 

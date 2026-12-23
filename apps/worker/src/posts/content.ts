@@ -1,5 +1,8 @@
 import {
+  browseContentRecommendations,
   ContentQueryError,
+  parseContentFilter,
+  RecommendationOrderError,
   createPostRepository,
   listTiers,
   sharingFields,
@@ -51,7 +54,7 @@ function contentPagination(page: number, limit: number, total: number) {
 
 // Ghost accepts repeated options and bracket notation in query strings.
 // Keep scalar fields distinct from a one-element array.
-function newsletterOption(params: URLSearchParams, name: string) {
+function directoryOption(params: URLSearchParams, name: string) {
   const values: (string | string[])[] = [];
   let array = false;
   for (const [key, value] of params) {
@@ -72,7 +75,26 @@ function newsletterOption(params: URLSearchParams, name: string) {
   return Object.values(values); // Compact sparse indices like Ghost.
 }
 
-function newsletterFields(names: ReturnType<typeof newsletterOption>) {
+function directoryFilter(value: ReturnType<typeof directoryOption>) {
+  if (value === null) throw new ContentQueryError("FILTER_SYNTAX");
+  if (!value) return;
+  return parseContentFilter(Array.isArray(value) ? value.map(String) : value);
+}
+
+function directoryQueryError(resource: string, error: unknown) {
+  if (!(error instanceof ContentQueryError)) throw error;
+  return failure(
+    400,
+    "BadRequestError",
+    "Request not understood error, cannot list " + resource + ".",
+    {
+      code: error.code,
+      context: error.message,
+    },
+  );
+}
+
+function newsletterFields(names: ReturnType<typeof directoryOption>) {
   const invalid = (context: string) =>
     failure(400, "IncorrectUsageError", "Incorrect usage error, cannot list newsletters.", {
       context,
@@ -89,7 +111,7 @@ function newsletterFields(names: ReturnType<typeof newsletterOption>) {
 }
 
 export async function readContentNewsletters(params: URLSearchParams, env: StaffEnv) {
-  const option = (name: string) => newsletterOption(params, name);
+  const option = (name: string) => directoryOption(params, name);
   const rawLimit = option("limit");
   const limit = contentLimit(rawLimit === undefined ? null : String(rawLimit));
   const rawOrder = option("order");
@@ -104,36 +126,31 @@ export async function readContentNewsletters(params: URLSearchParams, env: Staff
 
   const fields = newsletterFields(option("fields"));
   if (fields instanceof Response) return fields;
-  const filter = option("filter");
-  if (filter === null)
-    return failure(
-      400,
-      "BadRequestError",
-      "Request not understood error, cannot list newsletters.",
-      {
-        code: "FILTER_SYNTAX",
-        context: "Error parsing filter",
-      },
-    );
-  // The baseline converts booleans before the order parser, which expects
-  // strings. Reproduce its error envelope without throwing in the Worker.
-  if (
-    rawOrder === "true" ||
-    (Array.isArray(rawOrder) &&
-      rawOrder.some((v) => typeof v !== "string" || v === "true" || v === "false"))
-  )
-    return failure(500, "InternalServerError", "Internal server error, cannot list newsletters.", {
-      code: "UNEXPECTED_ERROR",
-      context: "An unexpected error occurred, please try again.",
-    });
-
-  const query = {
-    page: Number(page) || 1,
-    limit: Number(limit) || 15,
-    order,
-    filter: Array.isArray(filter) ? filter.join(",") : filter,
-  };
   try {
+    const filter = directoryFilter(option("filter"));
+    // The baseline converts booleans before the order parser, which expects
+    // strings. Reproduce its error envelope without throwing in the Worker.
+    if (
+      rawOrder === "true" ||
+      (Array.isArray(rawOrder) &&
+        rawOrder.some((v) => typeof v !== "string" || v === "true" || v === "false"))
+    )
+      return failure(
+        500,
+        "InternalServerError",
+        "Internal server error, cannot list newsletters.",
+        {
+          code: "UNEXPECTED_ERROR",
+          context: "An unexpected error occurred, please try again.",
+        },
+      );
+
+    const query = {
+      page: Number(page) || 1,
+      limit: Number(limit) || 15,
+      order,
+      filter,
+    };
     const { newsletters, total } = await browseContentNewsletters(env.DB, query);
     return respond(200, {
       newsletters: fields
@@ -144,17 +161,83 @@ export async function readContentNewsletters(params: URLSearchParams, env: Staff
       meta: { pagination: contentPagination(query.page, query.limit, total) },
     });
   } catch (error) {
-    if (error instanceof ContentQueryError)
+    return directoryQueryError("newsletters", error);
+  }
+}
+
+function invalidRecommendationOption(context: string) {
+  return failure(422, "ValidationError", "Validation error, cannot list recommendations.", {
+    context,
+  });
+}
+
+export async function readContentRecommendations(params: URLSearchParams, env: StaffEnv) {
+  const option = (name: string) => directoryOption(params, name);
+  const rawLimit = option("limit");
+  const rawPage = option("page");
+  const order = option("order");
+  const limitText = rawLimit === undefined ? "5" : contentLimit(String(rawLimit));
+  const pageText = rawPage === undefined ? "1" : String(rawPage);
+  // The framework caps the limit and validates option formats before parsing
+  // NQL. The recommendation controller then requires scalar, canonical integers.
+  if (!/^\d+$/.test(limitText)) return invalidOption("recommendations", "limit");
+  if (order === null || (order !== undefined && !/^[a-z0-9_,. ]+$/i.test(String(order))))
+    return invalidOption("recommendations", "order");
+  if (!/^\d+$/.test(pageText)) return invalidOption("recommendations", "page");
+
+  try {
+    const filter = directoryFilter(option("filter"));
+    const page = Number(pageText);
+    const limit = Number(limitText);
+    if (Array.isArray(rawPage))
+      return invalidRecommendationOption("page must be a number, got object");
+    if (!Number.isSafeInteger(page) || String(page) !== pageText)
+      return invalidRecommendationOption("page must be an integer");
+    if (Array.isArray(rawLimit) && String(rawLimit) === limitText)
+      return invalidRecommendationOption("limit must be a number, got object");
+    if (String(limit) !== limitText) return invalidRecommendationOption("limit must be an integer");
+    if (Array.isArray(order) || order === "true" || order === "false")
+      return invalidRecommendationOption("order must be a string");
+
+    // Neither fields nor include is a browse option for this resource.
+    const { recommendations, total } = await browseContentRecommendations(env.DB, {
+      page,
+      limit,
+      filter,
+      order,
+    });
+    // Ghost counts the full directory and reports zero pages when empty.
+    // A requested zero limit serializes the non-finite page count as null.
+    const pages = Math.ceil(total / limit);
+    return respond(200, {
+      recommendations,
+      meta: {
+        pagination: {
+          page,
+          limit,
+          total,
+          pages,
+          prev: page > 1 ? page - 1 : null,
+          next: page < pages ? page + 1 : null,
+        },
+      },
+    });
+  } catch (error) {
+    if (error instanceof RecommendationOrderError)
+      return invalidRecommendationOption(error.message);
+    // Unknown recommendation columns produce the generic service error on
+    // Ghost. Never pass an unknown identifier to D1 or return database details.
+    if (error instanceof ContentQueryError && error.code === "SQLITE_ERROR")
       return failure(
-        400,
-        "BadRequestError",
-        "Request not understood error, cannot list newsletters.",
+        500,
+        "InternalServerError",
+        "Internal server error, cannot list recommendations.",
         {
-          code: error.code,
-          context: error.message,
+          code: "UNEXPECTED_ERROR",
+          context: "An unexpected error occurred, please try again.",
         },
       );
-    throw error;
+    return directoryQueryError("recommendations", error);
   }
 }
 

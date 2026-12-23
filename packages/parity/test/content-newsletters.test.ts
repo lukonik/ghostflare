@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { request } from "playwright";
 import { assert, expect, test } from "vitest";
 import { checkedAdminJson } from "../admin-client-helpers";
+import { checkDirectoryFilters } from "../directory-filters";
 import { fixture } from "../fixture";
 import { admin, worker } from "../member-helpers";
 import { disposableGhost } from "../target";
@@ -158,6 +159,7 @@ test("Content API newsletter browse matches Portal reads, paging and public fiel
     expect(baseline.body.newsletters).toEqual([defaultRow, paid]);
     expect(baseline.body.meta.pagination).toEqual(pagination(2, { limit: 100 }));
 
+    await checkDirectoryFilters(origin + newslettersPath + "?key=" + key, "newsletters", saved.id);
     const defaults = await browse();
     expect(defaults.body.meta.pagination).toEqual(pagination(2));
     expect(defaults.body.newsletters).toEqual(baseline.body.newsletters);

@@ -105,6 +105,7 @@ const content = {
     "GET /settings",
     "GET /tiers",
     "GET /newsletters",
+    "GET /recommendations",
     "GET /search-index/posts",
     "GET /search-index/authors",
     "GET /search-index/tags",
@@ -225,7 +226,7 @@ export function census(pin, proposals) {
       "Content",
       endpoints("api/endpoints/content/routes.js"),
       content,
-      [20, 20, 18],
+      [20, 20, 19],
     ),
     Members: compare(
       "Members",

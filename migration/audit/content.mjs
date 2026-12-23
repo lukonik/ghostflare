@@ -151,14 +151,10 @@ if (process.argv.includes("--changed-archive")) observed["/page/2/"] = observed[
 if (process.argv.includes("--changed-content")) observed.pages = "200* 405* 204*";
 if (process.argv.includes("--changed-search")) observed["search-index/posts"] = "404* 404* 204*";
 if (process.argv.includes("--changed-newsletters")) observed.newsletters = "404* 404* 204*";
+if (process.argv.includes("--changed-recommendations")) observed.recommendations = "404* 404* 204*";
 for (const result of [ghost, observed]) {
   for (const path of paths) {
-    // Recommendations still need a populated G12b comparison.
-    const pending = path === "recommendations";
-    const absent =
-      path.startsWith("offers/") ||
-      (pending && result === observed && result[path].startsWith("404*"));
-    const expected = absent ? "404" : "200";
+    const expected = path.startsWith("offers/") ? "404" : "200";
     assert.equal(result[path], `${expected}* ${expected}* 204*`, "Content protocol for " + path);
   }
   for (const [path, expected] of Object.entries({

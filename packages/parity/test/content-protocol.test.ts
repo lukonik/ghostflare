@@ -260,6 +260,7 @@ test("Content API supports cross-origin reads, preflights, redirects and typed e
       "tiers",
       "posts",
       "newsletters",
+      "recommendations",
     ] as const) {
       const saved = records[resource];
       const paths = saved
@@ -288,7 +289,11 @@ test("Content API supports cross-origin reads, preflights, redirects and typed e
           }
           await redirect(read, path, redirectQuery, method);
         }
-        if (path.startsWith("search-index/") || path === "newsletters") {
+        if (
+          path.startsWith("search-index/") ||
+          path === "newsletters" ||
+          path === "recommendations"
+        ) {
           await conditionalRead(read, path + "/", query);
           await rejected(read, path + "/", "", "GET", 403, noKey);
           await rejected(read, path + "/", "?key=" + missingId, "HEAD", 401, invalidKey);
@@ -412,11 +417,10 @@ test("Content API supports cross-origin reads, preflights, redirects and typed e
     await rejected(read, unknown, "", "GET", 404, missingRoute);
     await rejected(read, "pages/", query, "POST", 404, missingRoute);
 
-    for (const path of ["recommendations", "offers/" + missingId]) {
-      await preflight(read, path + "/");
-      await rejected(read, path + "/", "", "GET", 403, noKey);
-      await redirect(read, path, query, "GET");
-    }
+    const offer = "offers/" + missingId;
+    await preflight(read, offer + "/");
+    await rejected(read, offer + "/", "", "GET", 403, noKey);
+    await redirect(read, offer, query, "GET");
   } finally {
     try {
       await staff.dispose();
