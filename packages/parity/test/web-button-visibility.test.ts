@@ -15,32 +15,37 @@ const invitation = { label: "Coral invitation", path: "harbor-welcome" };
 const members = "status:free,status:-free";
 type Audience = "anonymous" | "free" | "paid";
 
-function buttonCard(
-  link: typeof timetable,
-  visibility: object,
-  web: "everyone" | "nobody" | { nonMember: boolean; memberSegment: string },
+type Web = { nonMember: boolean; memberSegment: string };
+type Destination = typeof timetable & { emphasis?: string };
+
+const destination = (link: Destination) => `https://example.test/${link.path}/`;
+
+function webCard(
+  link: Destination,
+  web: "everyone" | "nobody" | Web,
+  markup: string,
+  node: object,
 ) {
-  const url = `https://example.test/${link.path}/`;
-  const card = `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${link.label}</a></div>`;
-  let html = web === "nobody" ? "" : card;
+  let html = web === "nobody" ? "" : markup;
   if (typeof web === "object") {
     const marker = `<!--kg-gated-block:begin nonMember:${web.nonMember} memberSegment:"${web.memberSegment}" -->`;
-    html = `\n${marker}${card}<!--kg-gated-block:end-->\n`;
+    html = `\n${marker}${markup}<!--kg-gated-block:end-->\n`;
   }
-  return {
-    ...link,
-    url,
-    html,
-    card,
-    node: {
-      type: "button",
-      version: 1,
-      alignment: "center",
-      buttonText: link.label,
-      buttonUrl: url,
-      visibility,
-    },
-  };
+  const text = link.emphasis ? link.emphasis + " " + link.label : link.label;
+  return { ...link, url: destination(link), html, markup, node, text };
+}
+
+function buttonCard(link: typeof timetable, visibility: object, web: "everyone" | "nobody" | Web) {
+  const url = destination(link);
+  const card = `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${link.label}</a></div>`;
+  return webCard(link, web, card, {
+    type: "button",
+    version: 1,
+    alignment: "center",
+    buttonText: link.label,
+    buttonUrl: url,
+    visibility,
+  });
 }
 
 function webButton(
@@ -94,25 +99,25 @@ const noLegacyFlags = [
   buttonCard(timetable, {}, "everyone"),
   buttonCard(invitation, { segment: "status:paid" }, "everyone"),
 ];
-type Button = ReturnType<typeof buttonCard>;
+type Card = ReturnType<typeof webCard>;
 
 test.each([
   {
     name: "default visibility with no legacy flags on",
     directory: "web-button-no-legacy-flags",
-    buttons: noLegacyFlags,
+    cards: noLegacyFlags,
     visibleTo: { anonymous: noLegacyFlags, free: noLegacyFlags, paid: noLegacyFlags },
   },
   {
     name: "an omitted web flag on legacy",
     directory: "web-button-omitted-web",
-    buttons: omittedWeb,
+    cards: omittedWeb,
     visibleTo: { anonymous: omittedWeb, free: omittedWeb, paid: omittedWeb },
   },
   {
     name: "an omitted email flag on legacy",
     directory: "web-button-omitted-email",
-    buttons: [publicWithOmittedEmail, hiddenWithOmittedEmail],
+    cards: [publicWithOmittedEmail, hiddenWithOmittedEmail],
     visibleTo: {
       anonymous: [publicWithOmittedEmail],
       free: [publicWithOmittedEmail],
@@ -122,13 +127,13 @@ test.each([
   {
     name: "legacy public",
     directory: "web-button-legacy-public",
-    buttons: legacyPublic,
+    cards: legacyPublic,
     visibleTo: { anonymous: legacyPublic, free: legacyPublic, paid: legacyPublic },
   },
   {
     name: "legacy hidden",
     directory: "web-button-legacy",
-    buttons: [
+    cards: [
       buttonCard(timetable, { emailOnly: true, segment: "status:free" }, "nobody"),
       buttonCard(
         invitation,
@@ -141,73 +146,127 @@ test.each([
   {
     name: "hidden",
     directory: "web-button-hidden",
-    buttons: [newsletterOnly],
+    cards: [newsletterOnly],
     visibleTo: { anonymous: [], free: [], paid: [] },
   },
   {
     name: "free-only",
     directory: "web-button",
-    buttons: [freeOnly],
+    cards: [freeOnly],
     visibleTo: { anonymous: [], free: [freeOnly], paid: [] },
   },
   {
     name: "paid-only",
     directory: "web-button-paid",
-    buttons: [paidOnly],
+    cards: [paidOnly],
     visibleTo: { anonymous: [], free: [], paid: [paidOnly] },
   },
   {
     name: "complementary member and guest",
     directory: "web-button-complementary",
-    buttons: [membersOnly, guestsOnly],
+    cards: [membersOnly, guestsOnly],
     visibleTo: { anonymous: [guestsOnly], free: [membersOnly], paid: [membersOnly] },
   },
   {
     name: "shared guest and single-segment",
     directory: "web-button-shared",
-    buttons: [guestsAndPaid, guestsAndFree],
+    cards: [guestsAndPaid, guestsAndFree],
     visibleTo: {
       anonymous: [guestsAndPaid, guestsAndFree],
       free: [guestsAndFree],
       paid: [guestsAndPaid],
     },
   },
-])("A public article respects $name web buttons as reader grants change", compareWebButtons);
+])("A public article respects $name web buttons as reader grants change", compareWebCards);
 
-async function compareWebButtons({
+const offer = { ...timetable, emphasis: "Saffron" };
+const welcome = { ...invitation, emphasis: "Orchid" };
+
+function callout(link: typeof offer, nonMember: boolean, memberSegment: string) {
+  const web = { nonMember, memberSegment };
+  const calloutText = `<strong>${link.emphasis}</strong> <a href="${destination(link)}">${link.label}</a>`;
+  const card = `<div class="kg-card kg-callout-card kg-callout-card-green"><div class="kg-callout-text">${calloutText}</div></div>`;
+  return webCard(link, !nonMember && !memberSegment ? "nobody" : web, card, {
+    type: "callout",
+    version: 1,
+    backgroundColor: "green",
+    calloutEmoji: "",
+    calloutText,
+    visibility: { web, email: { memberSegment: "status:free" } },
+  });
+}
+
+const club = callout(offer, false, members);
+const visitor = callout(welcome, true, "");
+const free = callout(offer, false, "status:free");
+const paid = callout(welcome, false, "status:-free");
+const sharedFree = callout(offer, true, "status:free");
+const sharedPaid = callout(welcome, true, "status:-free");
+const emailOnly = callout(offer, false, "");
+
+test.each([
+  {
+    name: "member and guest",
+    directory: "web-callout-members",
+    cards: [club, visitor],
+    visibleTo: { anonymous: [visitor], free: [club], paid: [club] },
+  },
+  {
+    name: "single-segment",
+    directory: "web-callout-segments",
+    cards: [free, paid],
+    visibleTo: { anonymous: [], free: [free], paid: [paid] },
+  },
+  {
+    name: "guest and single-segment",
+    directory: "web-callout-shared",
+    cards: [sharedFree, sharedPaid],
+    visibleTo: { anonymous: [sharedFree, sharedPaid], free: [sharedFree], paid: [sharedPaid] },
+  },
+  {
+    name: "newsletter-only",
+    directory: "web-callout-hidden",
+    cards: [emailOnly],
+    visibleTo: { anonymous: [], free: [], paid: [] },
+  },
+])("A public article respects $name callouts as reader grants change", compareWebCards);
+
+async function compareWebCards({
   name,
   directory,
-  buttons,
+  cards,
   visibleTo,
 }: {
   name: string;
   directory: string;
-  buttons: Button[];
-  visibleTo: Record<Audience, Button[]>;
+  cards: Card[];
+  visibleTo: Record<Audience, Card[]>;
 }) {
   const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
-  const children = [paragraph(lead), ...buttons.map((button) => button.node), paragraph(end)];
+  const children = [paragraph(lead), ...cards.map((card) => card.node), paragraph(end)];
   const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
-  const html = `<p>${lead}</p>${buttons.map((button) => button.html).join("")}<p>${end}</p>`;
+  const html = `<p>${lead}</p>${cards.map((card) => card.html).join("")}<p>${end}</p>`;
   // Public cards have no markers or intervening whitespace. Gated cards
   // retain their surrounding newlines even when the link disappears.
-  const rendered = buttons.filter((button) => button.html);
-  const gated = rendered.some((button) => button.html !== button.card);
-  const labels = rendered.map((button) => button.label).join(gated ? "\n\n" : "");
+  const rendered = cards.filter((card) => card.html);
+  const gated = rendered.some((card) => card.html !== card.markup);
+  const labels = rendered.map((card) => card.text).join(gated ? "\n\n" : "");
   const storedText = [lead, ...(labels ? [labels] : []), end].join(gated ? "\n\n\n" : "\n\n");
-  function excerpt(visible: Button[]) {
+  function excerpt(visible: Card[]) {
     if (visible.length === rendered.length) return storedText;
-    if (!visible.length) return `${lead}\n\n\n\n${end}`;
+    if (!visible.length) return lead + "\n\n".repeat(rendered.length + 1) + end;
     return visible[0] === rendered[0]
-      ? `${lead}\n\n\n${visible[0].label}\n\n\n\n\n${end}`
-      : `${lead}\n\n\n\n\n${visible[0].label}\n\n\n${end}`;
+      ? `${lead}\n\n\n${visible[0].text}\n\n\n\n\n${end}`
+      : `${lead}\n\n\n\n\n${visible[0].text}\n\n\n${end}`;
   }
   const publicText = excerpt(visibleTo.anonymous);
 
-  function checkButtons(raw: string, visible: Button[], surface: string) {
-    for (const button of buttons) {
-      for (const needle of [button.label.split(" ")[0], button.path]) {
-        expect.soft(raw.includes(needle), surface + " " + needle).toBe(visible.includes(button));
+  function checkCards(raw: string, visible: Card[], surface: string) {
+    for (const card of cards) {
+      const needles = [card.label.split(" ")[0], card.path];
+      if (card.emphasis) needles.push(card.emphasis);
+      for (const needle of needles) {
+        expect.soft(raw.includes(needle), surface + " " + needle).toBe(visible.includes(card));
       }
     }
     expect.soft(raw.includes("kg-gated-block"), surface + " marker").toBe(false);
@@ -222,7 +281,7 @@ async function compareWebButtons({
       expect(session.status()).toBe(201);
       const {
         posts: [draft],
-      } = await checkedAdminJson<{ posts: AdminPost[] }>("Save " + name + " web buttons", 201, () =>
+      } = await checkedAdminJson<{ posts: AdminPost[] }>("Save " + name + " web cards", 201, () =>
         staff.post(admin + "posts/", {
           params: { formats },
           data: { posts: [{ title, lexical }] },
@@ -260,20 +319,20 @@ async function compareWebButtons({
       const browse = api + "?" + new URLSearchParams({ key, fields: "slug,plaintext,excerpt" });
       const search = "/ghost/api/content/search-index/posts/?key=" + key;
       const attributed = (url: string) => url + "?ref=" + new URL(origin).hostname;
-      const publicButtons = rendered.map((button) => {
-        const card = visibleTo.anonymous.includes(button)
-          ? button.card.replace(button.url, attributed(button.url))
+      const publicCards = rendered.map((card) => {
+        const shown = visibleTo.anonymous.includes(card)
+          ? card.markup.replace(card.url, attributed(card.url))
           : "";
-        return gated ? "\n" + card + "\n" : card;
+        return gated ? "\n" + shown + "\n" : shown;
       });
-      const publicHtml = `<p>${lead}</p>${publicButtons.join("")}<p>${end}</p>`;
+      const publicHtml = `<p>${lead}</p>${publicCards.join("")}<p>${end}</p>`;
       async function article(viewer: Page, address: string, status: Audience, audience: string) {
         const visible = visibleTo[status];
         const response = await viewer.goto(address, { waitUntil: "domcontentloaded" });
         assert(response);
         expect(response.status(), audience).toBe(200);
-        checkButtons(await response.text(), visible, audience);
-        checkButtons(await viewer.content(), visible, audience + " DOM");
+        checkCards(await response.text(), visible, audience);
+        checkCards(await viewer.content(), visible, audience + " DOM");
         const metadata = viewer.locator('meta[property="og:description"]');
         const twitter = viewer.locator('meta[name="twitter:description"]');
         const schema = viewer.locator('script[type="application/ld+json"]');
@@ -296,13 +355,21 @@ async function compareWebButtons({
         expect(await body.locator(".gh-post-upgrade-cta").count(), audience).toBe(0);
         for (const text of [lead, end])
           expect(await body.getByText(text, { exact: true }).isVisible(), audience).toBe(true);
-        for (const button of buttons) {
-          const link = body.getByRole("link", { name: button.label, exact: true });
+        for (const card of cards) {
+          if (card.emphasis) {
+            const highlight = body
+              .locator(".kg-callout-text strong")
+              .filter({ hasText: card.emphasis });
+            expect
+              .soft(await highlight.count(), audience + " emphasis")
+              .toBe(visible.includes(card) ? 1 : 0);
+          }
+          const link = body.getByRole("link", { name: card.label, exact: true });
           const count = await link.count();
-          expect.soft(count, audience + " " + button.label).toBe(visible.includes(button) ? 1 : 0);
-          if (visible.includes(button) && count) {
+          expect.soft(count, audience + " " + card.label).toBe(visible.includes(card) ? 1 : 0);
+          if (visible.includes(card) && count) {
             expect.soft(await link.isVisible(), audience).toBe(true);
-            expect.soft(await link.getAttribute("href"), audience).toBe(attributed(button.url));
+            expect.soft(await link.getAttribute("href"), audience).toBe(attributed(card.url));
           }
         }
         if (!changed && address === slug) {
@@ -317,7 +384,7 @@ async function compareWebButtons({
       }
       const {
         posts: [live],
-      } = await checkedAdminJson<{ posts: AdminPost[] }>("Publish button", 200, () =>
+      } = await checkedAdminJson<{ posts: AdminPost[] }>("Publish card", 200, () =>
         staff.put(path, {
           params: { formats },
           data: { posts: [{ updated_at: draft.updated_at, status: "published" }] },
@@ -330,11 +397,11 @@ async function compareWebButtons({
           (post: { slug: string }) => post.slug === draft.slug,
         );
         assert(row, "Published article in keyed reader output");
-        if (changed && address === browse) row.excerpt += buttons[0].label;
+        if (changed && address === browse) row.excerpt += cards[0].label;
         // G06b remains open. The pinned search index includes the label of a
-        // hidden button. Require the Worker to omit it while a decision is pending.
+        // hidden card. Require the Worker to omit it while a decision is pending.
         if (address === search && !worker && gated) {
-          for (const button of buttons) expect.soft(raw).not.toContain(button.path);
+          for (const card of cards) expect.soft(raw).not.toContain(card.path);
           expect.soft(row).toMatchObject({ slug: draft.slug, excerpt: storedText });
           return;
         }
@@ -357,15 +424,17 @@ async function compareWebButtons({
         if (address === "/" || address === browse || address === search) {
           // Excerpts include a visible label without its destination.
           expect.soft(raw, surface).not.toContain("kg-gated-block");
-          for (const button of buttons) expect.soft(raw, surface).not.toContain(button.path);
+          for (const card of cards) expect.soft(raw, surface).not.toContain(card.path);
           if (address === search && !worker && gated) return;
-          for (const button of buttons) {
-            if (visibleTo.anonymous.includes(button))
-              expect.soft(raw, surface).toContain(button.label);
-            else expect.soft(raw, surface).not.toContain(button.label.split(" ")[0]);
+          for (const card of cards) {
+            if (visibleTo.anonymous.includes(card)) expect.soft(raw, surface).toContain(card.text);
+            else {
+              expect.soft(raw, surface).not.toContain(card.label.split(" ")[0]);
+              if (card.emphasis) expect.soft(raw, surface).not.toContain(card.emphasis);
+            }
           }
         } else {
-          checkButtons(raw, visibleTo.anonymous, surface);
+          checkCards(raw, visibleTo.anonymous, surface);
         }
       }
       async function anonymous() {
@@ -394,10 +463,8 @@ async function compareWebButtons({
                 { raw, title },
               );
               expect
-                .soft(links, "Guest feed buttons")
-                .toEqual(
-                  visibleTo.anonymous.map((button) => [button.label, attributed(button.url)]),
-                );
+                .soft(links, "Guest feed cards")
+                .toEqual(visibleTo.anonymous.map((card) => [card.label, attributed(card.url)]));
             }
             if (address.startsWith("/ghost/")) checkApi(raw, address);
             else {

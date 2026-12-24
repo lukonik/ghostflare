@@ -65,6 +65,8 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03e · Restricted callouts · [#96](https://github.com/lukonik/ghostflare/issues/96) · 25 December 2026.** The Worker returned 422 on two edits and six draft creates accepted by Ghost. The [callout checks](remediation/G03e-callout-visibility.md#edits-and-reader-checks) now cover complete current settings, including seven restricted web audiences, and [independent newsletter selection](remediation/G03e-callout-visibility.md#newsletter-checks). Both publications retained the editable card. All six refused Worker edits preserved the saved revision. Legacy callout settings, incomplete inputs, nested cards and editor controls remain open.
+
 **G03e · Buttons with no legacy flags · [#95](https://github.com/lukonik/ghostflare/issues/95) · 24–25 December 2026.** Ghost accepted seven edits and four draft creates that the Worker refused. The [post and page checks](remediation/G03e-no-legacy-flags.md#web-checks) now preserve an empty visibility object or one of six recognized segments alone. Without a legacy flag, even a paid segment includes the link for all recipients of the newsletter. [Twenty-four previews and local delivery](remediation/G03e-no-legacy-flags.md#newsletter-checks) distinguished those defaults from explicit audience controls. This resolves the empty and segment-only cases from #94. Unknown segments, mixed formats and incomplete current settings remain separate.
 
 **G03e · Omitted legacy web flag · [#94](https://github.com/lukonik/ghostflare/issues/94) · 24 December 2026.** The Worker refused four post edits and four draft creates that Ghost accepted. The [post and page checks](remediation/G03e-omitted-web.md#web-checks) now preserve the original Lexical and public output with either value of `showOnEmail` and no web flag. [Thirty previews and two local deliveries](remediation/G03e-omitted-web.md#newsletter-checks) confirmed the email flag and segment still control the newsletter. This resolves the omitted web flag question from #93. Empty or segment-only objects, unknown segments and mixed formats remain open.
@@ -219,6 +221,8 @@ The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous 
 
 ### G06
 
+**G06b · Restricted callout access · [#96](https://github.com/lukonik/ghostflare/issues/96) · 25 December 2026.** The [four articles](remediation/G03e-callout-visibility.md#edits-and-reader-checks) matched for three simulated draft bodies apiece, a guest and two members before and after a complimentary grant and its removal. Article descriptions, feed links and keyed projections followed the visible text. [Search and draft sharing metadata](remediation/G03e-callout-visibility.md#review-and-limits) still differ. No exception was approved.
+
 **G06b · Empty and segment-only button settings · [#95](https://github.com/lukonik/ghostflare/issues/95) · 24–25 December 2026.** The [paired public article](remediation/G03e-no-legacy-flags.md#web-checks) kept both links visible to guests and two members across a complimentary grant and revocation. Draft bodies, live descriptions, RSS, keyed HTML and public excerpts matched. The [earlier differences](remediation/G03e-web-buttons.md#open-differences) for restricted search labels and draft metadata remain open.
 
 **G06b · Public web default · [#94](https://github.com/lukonik/ghostflare/issues/94) · 24 December 2026.** All four [legacy buttons without web flags](remediation/G03e-omitted-web.md#web-checks) remained visible to a guest and two members across a complimentary grant and revocation, including the two buttons disabled in email. Live sharing descriptions, RSS, keyed reads and search reflected this public audience. [UUID metadata, earlier restricted search results and typography](remediation/G03e-omitted-web.md#review-and-limits) remain open.
@@ -354,6 +358,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12b and G06b · Public callout excerpts · [#96](https://github.com/lukonik/ghostflare/issues/96).** The [search comparison](remediation/G03e-callout-visibility.md#review-and-limits) extends the open [#86 decision](remediation/G03e-web-buttons.md#open-differences). Ghost included restricted callout text in public search with and without a member cookie. The Worker omitted that text. Neither returned the link destinations. Matching Ghost would disclose restricted text to anonymous clients. Keeping filtered excerpts changes search results.
 
 **G12b and G06b · Search with no web audience · [#90](https://github.com/lukonik/ghostflare/issues/90).** Both [search excerpts](remediation/G03e-hidden-web-buttons.md#paired-results) omitted the button when its web rendering was empty. This result leaves the earlier disclosure of labels inside saved audience markers open.
 

@@ -92,6 +92,47 @@ test("callout links stay relative in the free preheader and resolve in the web a
   );
 });
 
+test("the web gate encloses the whole callout and never enters the newsletter", () => {
+  const visibility = {
+    web: { nonMember: false, memberSegment: "status:free,status:-free" },
+    email: { memberSegment: "status:free" },
+  };
+  const callout = {
+    type: "callout",
+    calloutEmoji: "⚓",
+    calloutText: '<strong>Launch</strong> at <a href="/pier/">Pier nine</a>',
+    visibility,
+  };
+  const draft = post(callout);
+  expect(draft.html).toBe(
+    '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:free,status:-free" -->' +
+      '<div class="kg-card kg-callout-card kg-callout-card-blue"><div class="kg-callout-emoji">⚓</div>' +
+      `<div class="kg-callout-text"><strong>Launch</strong> at <a href="${origin}/pier/">Pier nine</a></div></div>` +
+      "<!--kg-gated-block:end-->\n",
+  );
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail({ ...draft, visibility: "public" }, { ...options, status });
+    for (const body of [mail.html, mail.plaintext]) {
+      expect(body).not.toContain("kg-gated-block");
+      for (const token of ["Launch", "Pier nine", "/pier/", "⚓"])
+        expect(body.includes(token), token).toBe(status === "free");
+    }
+  }
+});
+
+test("restricted web audiences require a supported card and complete current settings", () => {
+  const web = { nonMember: false, memberSegment: "status:free" };
+  const visibility = { web, email: { memberSegment: "" } };
+  for (const invalid of [
+    { type: "callout", visibility: { web } },
+    { type: "callout", visibility: { emailOnly: true } },
+    { type: "callout", visibility: { ...visibility, web: { ...web, memberSegment: "other" } } },
+    { type: "horizontalrule", visibility },
+    { type: "codeblock", code: "Example", visibility },
+  ])
+    expect(() => post(invalid).html).toThrow();
+});
+
 test("adjacent callouts keep explicit breaks, nonbreaking spaces and the empty emoji choice", () => {
   const draft = post(
     paragraph("Start"),

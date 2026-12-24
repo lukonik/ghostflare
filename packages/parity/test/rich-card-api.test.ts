@@ -294,6 +294,120 @@ async function compareButtonEdit(
   );
 }
 
+test.each(["posts", "pages"])("A members-only callout replaces the public one on %s", (type) =>
+  withMemberPublication(
+    async ({ page, password, read, origin }) => {
+      const api = page.request;
+      const login = await api.post(admin + "session/", {
+        data: { username: fixture.email, password },
+      });
+      expect(login.status()).toBe(201);
+      const key = (await (await read("/")).text()).match(/data-key="([a-f0-9]+)"/)?.[1];
+      assert(key);
+      const params = { formats: "lexical,html,plaintext" };
+      const title = "Boarding " + type;
+      const link = "https://example.test/boarding-slip/";
+      const text = "Board at Dock nine";
+      const callout = {
+        type: "callout",
+        backgroundColor: "green",
+        calloutEmoji: "",
+        calloutText: `<strong>Board</strong> at <a href="${link}">Dock nine</a>`,
+      };
+      const html =
+        '<div class="kg-card kg-callout-card kg-callout-card-green"><div class="kg-callout-text">' +
+        callout.calloutText +
+        "</div></div>";
+      const create = await api.post(admin + type + "/", {
+        params,
+        data: { [type]: [{ title, status: "published", lexical: documentWith(callout) }] },
+      });
+      expect(create.status()).toBe(201);
+      const [initial] = (await create.json())[type];
+      expect(initial).toMatchObject({ html, plaintext: text, excerpt: text });
+      const path = admin + type + "/" + initial.id + "/";
+      const slug = "/" + initial.slug + "/";
+      const keyed = "/ghost/api/content/" + type + "/slug" + slug + "?key=" + key;
+      const query = keyed + "&formats=html,plaintext";
+      const projection = keyed + "&fields=plaintext,excerpt";
+      async function checkPublic(visible: boolean) {
+        for (const address of [slug, query, projection]) {
+          for (const warm of [false, true]) {
+            const result = await read(address);
+            expect(result.status).toBe(200);
+            if (worker && warm) expect(result.headers.get("x-ghostflare-cache")).toBe("HIT");
+            const raw = await result.text();
+            expect(raw.includes("Dock nine")).toBe(visible);
+            expect(raw.includes(link)).toBe(visible && address !== projection);
+            expect(raw.includes("kg-gated-block")).toBe(false);
+            if (address === slug) {
+              expect(raw).toContain(title);
+              continue;
+            }
+            const [row] = JSON.parse(raw)[type];
+            if (import.meta.env.MODE === "changed" && !visible && address === projection)
+              row.excerpt = text;
+            const expected = visible ? text : "\n\n";
+            expect.soft(row).toMatchObject({ plaintext: expected, excerpt: expected });
+            if (address === projection) expect(row).not.toHaveProperty("html");
+            else
+              expect(row).toMatchObject({
+                access: true,
+                html: visible
+                  ? html.replace(link, link + "?ref=" + new URL(origin).hostname)
+                  : "\n\n",
+              });
+          }
+        }
+      }
+      await checkPublic(true);
+      const web = { nonMember: false, memberSegment: "status:free,status:-free" };
+      const email = { memberSegment: "status:free" };
+      const lexical = documentWith({ ...callout, visibility: { web, email } });
+      const edit = (updated_at: string, lexical: string) =>
+        api.put(path, { params, data: { [type]: [{ updated_at, lexical }] } });
+      const saved = await edit(initial.updated_at, lexical);
+      expect(saved.status()).toBe(200);
+      const [current] = (await saved.json())[type];
+      expect(JSON.parse(current.lexical)).toEqual(JSON.parse(lexical));
+      expect(current).toMatchObject({
+        status: "published",
+        html:
+          '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:free,status:-free" -->' +
+          html +
+          "<!--kg-gated-block:end-->\n",
+        plaintext: "\n" + text + "\n",
+        excerpt: "\n" + text + "\n",
+      });
+      async function checkRevision() {
+        const result = await api.get(path, { params });
+        expect(result.status()).toBe(200);
+        const [row] = (await result.json())[type];
+        for (const field of ["updated_at", "lexical", "status", "html", "plaintext", "excerpt"])
+          expect(row[field], field).toBe(current[field]);
+      }
+      await checkRevision();
+      await checkPublic(false);
+      if (worker) {
+        for (const invalid of [
+          { visibility: { web } },
+          { visibility: { web: { ...web, memberSegment: "unknown" }, email } },
+          {
+            visibility: { web: { ...web, memberSegment: "" }, email },
+            calloutText: '<a href="file:///notes">Notes</a>',
+          },
+        ]) {
+          const rejected = await edit(current.updated_at, documentWith({ ...callout, ...invalid }));
+          expect(rejected.status()).toBe(422);
+          expect((await rejected.json()).errors[0].type).toBe("ValidationError");
+          await checkRevision();
+        }
+      }
+    },
+    { port: 37900, secondReader: true },
+  ),
+);
+
 // Adapted from kg-default-nodes/test/renderers. Check the saved representation
 // separately from what the renderer omits, unwraps or escapes for web readers.
 test("Card defaults, empty output and failed edits preserve the saved document", async () => {

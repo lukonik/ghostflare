@@ -4,6 +4,7 @@ import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
 import { admin, type MailPublication, withMemberPublication } from "../member-helpers";
 import { buttonAudiences, newsletterButtons } from "../newsletter-buttons";
+import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
 import type { BulkAttempt } from "../staff-mail";
 
 const changed = import.meta.env.MODE === "changed";
@@ -23,6 +24,7 @@ type Delivery = {
   html: string;
   article: string;
   buttons: { text: string | null; href: string }[];
+  callouts: string[];
   plaintext: string;
   preheader: string;
 };
@@ -131,12 +133,16 @@ async function withDeliveries(
         for (const { to, subject, outcome, html, plaintext } of sent) {
           expect(outcome).toBe("accepted");
           expect(subject).toBe(title);
-          const { preheader, article, buttons } = await page.evaluate((source) => {
+          const { preheader, article, buttons, callouts } = await page.evaluate((source) => {
             const document = new DOMParser().parseFromString(source, "text/html");
             const body = document.querySelector('[data-testid="email-preview-content"]');
             return {
               preheader: document.querySelector(".preheader")?.textContent,
               article: body?.textContent,
+              callouts: Array.from(
+                body?.querySelectorAll<HTMLAnchorElement>(".kg-callout-card a[href]") ?? [],
+                (a) => a.href,
+              ),
               buttons: Array.from(
                 body?.querySelectorAll<HTMLAnchorElement>(".kg-button-card a[href]") ?? [],
                 (a) => ({ text: a.textContent, href: a.href }),
@@ -144,7 +150,15 @@ async function withDeliveries(
             };
           }, html);
           assert(article && preheader);
-          messages.push({ paid: to === comped, html, article, buttons, plaintext, preheader });
+          messages.push({
+            paid: to === comped,
+            html,
+            article,
+            buttons,
+            callouts,
+            plaintext,
+            preheader,
+          });
         }
         return messages;
       };
@@ -153,6 +167,33 @@ async function withDeliveries(
     { port: 37300, acceptBulk: true, complimentaryTiers: true },
   );
 }
+
+test("delivered callout newsletters track only the recipient's email links", async () => {
+  await withDeliveries(async (send, { origin, read }) => {
+    const sent = await send("Crossing plans", newsletterCallouts);
+    const intro = opening + "\n\n" + note;
+    for (const message of sent) {
+      const status = message.paid ? "paid" : "free";
+      const visible = checkCalloutEmail(status, intro, message);
+      expect(message.callouts, status + " tracked links").toHaveLength(visible.length);
+      expect.soft(message.plaintext, status + " opening").toContain(intro);
+      for (const [index, card] of visible.entries()) {
+        const url = new URL(message.callouts[index]);
+        assert(url.origin === origin && url.pathname.startsWith("/r/"), "Expected a local link");
+        expect
+          .soft(message.plaintext, status + " " + card.label)
+          .toContain(card.label + " Directions [" + url.href + "]");
+        const redirect = await read(url.pathname + url.search);
+        expect(redirect.status, status + " redirect").toBe(302);
+        const destination = redirect.headers.get("location");
+        const observed = changed && message.paid && !index ? null : destination;
+        expect
+          .soft(observed, status + " " + card.label + " destination")
+          .toBe(card.url + "?ref=" + new URL(origin).hostname);
+      }
+    }
+  });
+});
 
 test.each([
   { audience: "Free", webSegment: "status:free", emailSegment: "status:-free", recipient: "paid" },

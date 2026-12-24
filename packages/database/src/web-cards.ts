@@ -1,4 +1,4 @@
-// Only the validated top-level button renderer writes these markers. Keep
+// Only validated top-level buttons and callouts write these markers. Keep
 // Koenig's surrounding line breaks in both the stored and reader HTML.
 const begin = "<!--kg-gated-block:begin nonMember:";
 const end = "<!--kg-gated-block:end-->";
@@ -17,7 +17,7 @@ export function gatedWebCard(html: string, web: WebGate) {
 }
 
 // The guest flag admits anonymous readers only. A signed-in reader must
-// match the member segment even when guests can see the same button.
+// match the member segment even when guests can see the same card.
 const guestsAndFree = marker({ nonMember: true, memberSegment: "status:free" });
 const guestsAndPaid = marker({ nonMember: true, memberSegment: "status:-free" });
 const members = marker({ nonMember: false, memberSegment: "status:free,status:-free" });

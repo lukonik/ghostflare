@@ -61,7 +61,7 @@ const list = z.object({
   },
 });
 // Only accept audiences the reader projection can enforce. A restricted
-// current-format button needs both objects or Koenig treats it as legacy.
+// current-format card needs both objects or Koenig treats it as legacy.
 const allMembers = "status:free,status:-free";
 const visibility = z
   .object({
@@ -76,7 +76,7 @@ const visibility = z
     segment: z.string().optional(),
   })
   .optional();
-const restrictedButton = visibility.unwrap().extend({
+const restrictedVisibility = visibility.unwrap().extend({
   web: z.discriminatedUnion("nonMember", [
     z.object({
       nonMember: z.literal(false),
@@ -89,6 +89,7 @@ const restrictedButton = visibility.unwrap().extend({
   ]),
   email: z.object({ memberSegment: z.string() }),
 });
+const currentVisibility = visibility.or(restrictedVisibility);
 // Keep the two legacy formats separate. A partially specified current
 // audience must not fall through to legacy defaults. Only the rendering
 // view gets a web audience, so Admin reads retain the original flags.
@@ -127,14 +128,14 @@ const button = z.object({
   buttonText: z.string().nullish(),
   buttonUrl: z.string().nullish(),
   alignment: z.enum(["left", "center", "right", ""]).nullish(),
-  visibility: visibility.or(restrictedButton).or(legacyButton),
+  visibility: currentVisibility.or(legacyButton),
 });
 const callout = z.object({
   type: z.literal("callout"),
   calloutText: z.string().nullish(),
   calloutEmoji: z.string().nullish(),
   backgroundColor: z.string().nullish(),
-  visibility,
+  visibility: currentVisibility,
 });
 const divider = z.object({ type: z.literal("horizontalrule"), visibility });
 
@@ -158,6 +159,16 @@ function renderCode(node: z.infer<typeof codeblock>, origin: string, email?: Ema
     : pre;
 }
 
+type WebAudience = NonNullable<z.infer<typeof currentVisibility>>["web"];
+
+// Render and validate the entire card first, even if only email readers can see it.
+function renderWebCard(html: string, web?: WebAudience) {
+  if (!web || (web.nonMember && web.memberSegment === allMembers)) return html;
+  if (web.nonMember) return gatedWebCard(html, web);
+  if (web.memberSegment === "") return "";
+  return gatedWebCard(html, { nonMember: false, memberSegment: web.memberSegment });
+}
+
 function renderButton(node: z.infer<typeof button>, origin: string, email?: EmailTarget) {
   if (!node.buttonUrl?.trim()) return "";
   checkLink(node.buttonUrl, origin);
@@ -171,12 +182,7 @@ function renderButton(node: z.infer<typeof button>, origin: string, email?: Emai
   const href = siteUrl(textContent(node.buttonUrl).replaceAll('"', "&quot;"), origin);
   const link = `<a href="${href}" class="kg-btn kg-btn-accent">${textContent(label)}</a>`;
   const html = `<div class="kg-card kg-button-card kg-align-${alignment}">${link}</div>`;
-  const web = node.visibility?.web;
-  if (!web || (web.nonMember && web.memberSegment === allMembers)) return html;
-  if (web.nonMember) return gatedWebCard(html, web);
-  // A button with no web audience leaves no marker or whitespace in the saved HTML.
-  if (web.memberSegment === "") return "";
-  return gatedWebCard(html, { nonMember: false, memberSegment: web.memberSegment });
+  return renderWebCard(html, node.visibility?.web);
 }
 
 function renderCallout(node: z.infer<typeof callout>, origin: string, email?: EmailTarget) {
@@ -194,7 +200,8 @@ function renderCallout(node: z.infer<typeof callout>, origin: string, email?: Em
   }
   const body = cardHtml(node.calloutText ?? "", origin, "callout", email ? undefined : webLink);
   const style = email ? emailCalloutStyle(color) : "";
-  return `<div class="kg-card kg-callout-card kg-callout-card-${color}"${style}>${emoji}<div class="kg-callout-text">${body}</div></div>`;
+  const html = `<div class="kg-card kg-callout-card kg-callout-card-${color}"${style}>${emoji}<div class="kg-callout-text">${body}</div></div>`;
+  return email ? html : renderWebCard(html, node.visibility?.web);
 }
 
 const document = z.object({

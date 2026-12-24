@@ -2183,7 +2183,7 @@
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
-          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95
+          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96
         ],
         "operations": [
           {
@@ -5566,6 +5566,86 @@
             "target": "apps/worker/src/posts/delivery.ts submits the shared links and the applicable audience link to each local subscriber.",
             "gaps": ["G03", "G06", "G08"],
             "issues": [95]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Change a public callout to members only on posts and pages",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and plaintext.ts retain the full staff HTML and text through the visibility edit.",
+            "gaps": ["G03", "G06"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Filter formatted callouts independently for two signed-in readers as one grant changes",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts resolves the reader and post access before web-cards.ts filters the stored blocks.",
+            "gaps": ["G03", "G06"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Simulate guest, free and paid views of restricted callouts in a draft",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts filters callouts after the preview paywall. Sharing metadata remains open.",
+            "gaps": ["G03", "G06"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Omit restricted callout links from keyed post and page HTML",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and public.ts use the filtered reader body after the public callout is restricted.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+            "operation": "Derive projected plaintext and excerpts after removing members-only callouts",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and public.ts return filtered text when HTML is omitted.",
+            "gaps": ["G06", "G12"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/frontend/meta/excerpt.js",
+            "operation": "Match live article descriptions to the visible callouts for each reader",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.ts and metadata.ts use the permitted text and preserve boundary line breaks.",
+            "gaps": ["G05", "G06"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Include only guest-visible callout destinations in the public feed",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts renders the anonymous body with attributed links.",
+            "gaps": ["G05", "G06"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/search-index-public.js",
+            "operation": "Compare search excerpts for callouts hidden from guests",
+            "classification": "port",
+            "target": "packages/database/src/index.ts omits restricted callout text from search. Ghost includes it, pending a decision under G12b.",
+            "gaps": ["G06", "G12"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Select callout links and preheaders for free, paid and unfiltered email previews",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and email.ts filter each callout before rendering the newsletter and preheader.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [96]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Deliver only the subscriber’s selected callout links and track the destinations",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts submits the chosen callouts to the isolated provider for each subscribed member.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [96]
           }
         ],
         "status": "in-progress",
@@ -5654,7 +5734,8 @@
           "#92 · G03e and G06b · migration/remediation/G03e-legacy-public-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both public links remained visible through grant changes. Source now preserves automatic description breaks. Three previews and two local submissions selected the free, paid and disabled email settings independently.",
           "#93 · G03e and G06b · migration/remediation/G03e-omitted-email.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Only the public link appeared on the web across a grant and revocation. Both publications matched on 24 previews, two local submissions and ten redirects. The unsubscribed reader received nothing.",
           "#94 · G03e and G06b · migration/remediation/G03e-omitted-web.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · All four public links remained visible through a complimentary grant and revocation. Both targets matched on 30 previews, two isolated submissions and four redirects. The unsubscribed control received nothing.",
-          "#95 · G03e and G06b · migration/remediation/G03e-no-legacy-flags.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both links remained public before, during and after a complimentary grant. Both sites matched on 24 previews, two isolated submissions and eight redirects. The unsubscribed member received nothing."
+          "#95 · G03e and G06b · migration/remediation/G03e-no-legacy-flags.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both links remained public before, during and after a complimentary grant. Both sites matched on 24 previews, two isolated submissions and eight redirects. The unsubscribed member received nothing.",
+          "#96 · G03e and G06b · migration/remediation/G03e-callout-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Both publications matched on 12 draft bodies, live reader grants, three newsletter previews, two isolated submissions and four redirects. Public search and UUID metadata differences remain open."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -5740,7 +5821,8 @@
           "#92 · Independent review found the live description mismatch and verified the correction. Seven desktop pairs matched for visibility, order and spacing. Lettering, UUID descriptions and earlier search differences remain open.",
           "#93 · Independent review confirmed the default applies to recipients selected for the newsletter. Seven desktop pairs agreed on placement, visibility and spacing. Lettering, UUID metadata and the earlier search disclosure remain open.",
           "#94 · Independent code and visual review confirmed the web and newsletter results. All seven desktop pairs matched for spacing and order. Heavier lettering, UUID metadata and the earlier search disclosure remain open.",
-          "#95 · Independent code and visual review confirmed the web and email defaults. Seven desktop article pairs matched for order, placement and spacing. Heavier lettering, UUID metadata and restricted search labels remain open."
+          "#95 · Independent code and visual review confirmed the web and email defaults. Seven desktop article pairs matched for order, placement and spacing. Heavier lettering, UUID metadata and restricted search labels remain open.",
+          "#96 · Independent review confirmed separate web and email selection. All 28 desktop pairs matched for visible callouts, link labels, placement and spacing. Heavier lettering remains under G05f."
         ]
       }
     },
@@ -6147,7 +6229,7 @@
         "gaps": ["G03", "G04", "G08"],
         "issues": [
           11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87,
-          88, 89, 90, 91, 92, 93, 94, 95
+          88, 89, 90, 91, 92, 93, 94, 95, 96
         ],
         "status": "in-progress",
         "evidence": [
@@ -6180,7 +6262,8 @@
           "#92 · G03e and G06b · migration/remediation/G03e-legacy-public-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · Ghost accepted three post edits and three draft creates that returned 422 on the previous Worker. Both publications now preserve the original public flags, attributed links and text on posts and pages. All 24 refused Worker edits preserved the saved revision.",
           "#93 · G03e and G06b · migration/remediation/G03e-omitted-email.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted four edits and five draft creates that returned 422 on the previous Worker. Both sites retained the original settings on eight post and page edits. Forty refused Worker edits preserved the revision.",
           "#94 · G03e and G06b · migration/remediation/G03e-omitted-web.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted four edits and four draft creates refused by the original Worker. Both sites retained the four settings across eight post and page edits. The Worker preserved the saved revision after 48 refusals.",
-          "#95 · G03e and G06b · migration/remediation/G03e-no-legacy-flags.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · The original Worker refused seven edits and four draft creates accepted by Ghost. Both sites now retain all seven settings across 14 post and page edits. The Worker preserved the saved revision after 84 refused writes."
+          "#95 · G03e and G06b · migration/remediation/G03e-no-legacy-flags.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · The original Worker refused seven edits and four draft creates accepted by Ghost. Both sites now retain all seven settings across 14 post and page edits. The Worker preserved the saved revision after 84 refused writes.",
+          "#96 · G03e and G06b · migration/remediation/G03e-callout-visibility.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted two edits and six draft creates that the original Worker refused. Both now preserve the complete callout settings. Six refused edits left Worker revisions intact."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -6212,7 +6295,8 @@
           "#92 · Independent review confirmed that only the rendering view receives the legacy conversion. Link checks and strict legacy fields remain in place. Missing flags, mixed formats and nesting need separate checks.",
           "#93 · Independent review confirmed the omission is limited to a strict legacy button with boolean showOnWeb. The destination checks still run for hidden links. Missing web flags, mixed settings and nested cards remain open.",
           "#94 · Independent review confirmed the strict legacy branch requires a boolean flag and keeps explicit false values. A segment by itself remains outside this change.",
-          "#95 · Independent review confirmed the strict legacy branch accepts an empty object or a recognized segment by itself. Mixed and incomplete inputs stay guarded. The #94 target now describes the surviving web default."
+          "#95 · Independent review confirmed the strict legacy branch accepts an empty object or a recognized segment by itself. Mixed and incomplete inputs stay guarded. The #94 target now describes the surviving web default.",
+          "#96 · Independent review confirmed validation of the complete callout before web filtering, including the link when the web audience is empty. Invalid edits are Worker safeguards."
         ],
         "operations": [
           {
@@ -6958,6 +7042,30 @@
             "target": "apps/worker/src/posts/lexical.ts checks the destination and emits the public link without a gating marker.",
             "gaps": ["G03"],
             "issues": [95]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/callout/CalloutNode.ts",
+            "operation": "Retain complete web and email selections on the saved callout",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts validates a rendering copy while the stored Lexical keeps the original visibility, formatted text and link.",
+            "gaps": ["G03"],
+            "issues": [96]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Apply seven current restrictions to the web callout independently of email",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts shares the web gate with buttons and uses the email segment for the newsletter.",
+            "gaps": ["G03", "G08"],
+            "issues": [96]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/callout/callout-renderer.ts",
+            "operation": "Keep the entire validated callout within its web gate",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts checks the nested markup and destination before wrapping or omitting the card.",
+            "gaps": ["G03"],
+            "issues": [96]
           }
         ]
       }

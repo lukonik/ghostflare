@@ -1,13 +1,60 @@
 import { expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
-import { before, after, withLegacyEmail } from "../legacy-email";
+import { before, after, formats, withLegacyEmail } from "../legacy-email";
 import { file } from "../media-fixture";
 import { admin } from "../member-helpers";
+import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
 
 const changed = import.meta.env.MODE === "changed";
 const audience = ["free", "paid", "all"] as const;
 const publicWords = before + "\n\n" + after;
+
+test("callout newsletter previews filter links and preheaders independently of the web", async () => {
+  await withLegacyEmail(38100, async ({ staff, preview }) => {
+    const { root } = JSON.parse(content(before).lexical);
+    root.children.push(
+      { type: "email", version: 1, html: `<p>${after}</p>` },
+      ...newsletterCallouts,
+    );
+    const title = "Crossing plans";
+    const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
+      staff.post(admin + "posts/", {
+        params: { formats },
+        data: { posts: [{ title, lexical: JSON.stringify({ root }) }] },
+      }),
+    );
+    const { posts: saved } = await checkedAdminJson<{ posts: AdminPost[] }>(
+      "Read callouts",
+      200,
+      () => staff.get(admin + "posts/" + posts[0].id + "/", { params: { formats } }),
+    );
+    for (const post of [posts[0], saved[0]]) {
+      expect(JSON.parse(post.lexical ?? "").root.children).toEqual(root.children);
+      expect(post.html).toContain("Berth");
+      expect(post.html).not.toContain("Timetable");
+    }
+    for (const status of audience) {
+      const { article, html, plaintext, preheader } = await preview(saved[0], status);
+      const links = await article
+        .locator(".kg-callout-card a")
+        .evaluateAll((nodes) => nodes.map((a) => [a.textContent, a.getAttribute("href")]));
+      const visible = checkCalloutEmail(status, publicWords, {
+        article: await article.textContent(),
+        html,
+        plaintext,
+        preheader,
+      });
+      if (changed && status === "all") links.push(["Directions", "https://example.test/berth/"]);
+      expect
+        .soft(links, status + " preview links")
+        .toEqual(visible.map(({ url }) => ["Directions", url]));
+      const text = visible.map(({ label, url }) => label + " Directions [" + url + "]").join("");
+      expect.soft(plaintext, status + " plaintext").toContain(publicWords + "\n\n" + text);
+    }
+  });
+});
+
 const invitation = "Join the reserved crossing.";
 const paidCard = {
   type: "email-cta",

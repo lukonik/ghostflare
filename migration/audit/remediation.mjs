@@ -2505,6 +2505,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 96,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/callout/CalloutNode.ts",
+        "Retain complete web and email selections on the saved callout",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Apply seven current restrictions to the web callout independently of email",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/callout/callout-renderer.ts",
+        "Keep the entire validated callout within its web gate",
+      ],
+    ],
+  },
+  {
+    issue: 96,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Change a public callout to members only on posts and pages",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Filter formatted callouts independently for two signed-in readers as one grant changes",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Simulate guest, free and paid views of restricted callouts in a draft",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Omit restricted callout links from keyed post and page HTML",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Derive projected plaintext and excerpts after removing members-only callouts",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Match live article descriptions to the visible callouts for each reader",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Include only guest-visible callout destinations in the public feed",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare search excerpts for callouts hidden from guests",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select callout links and preheaders for free, paid and unfiltered email previews",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver only the subscriber’s selected callout links and track the destinations",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
