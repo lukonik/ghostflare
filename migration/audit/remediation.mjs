@@ -2793,6 +2793,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 100,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/video/VideoNode.ts",
+        "Retain the web and newsletter audiences on editable video cards",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/video/video-renderer.ts",
+        "Gate the whole video player and render the linked newsletter poster and caption",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Choose the video file or article for newsletter recipients independently of web access",
+      ],
+    ],
+  },
+  {
+    issue: 100,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/cards/js/video.js",
+        "Play and pause a video after the reader receives access",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Restrict a previously public video on a published post and page",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Resolve video access for a guest and two members before and after grant changes",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Simulate guest, free and paid views of a restricted video",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Exclude a paid video and its posters and caption from keyed post and page reads",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project plaintext and excerpts after restricting a video",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Derive live article descriptions after filtering a video for the reader",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Exclude a paid video and caption from RSS",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare public search text for a video hidden from guests",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select posters, video links and preheaders for free, paid and unfiltered previews",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver selected videos and track poster and caption links separately",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

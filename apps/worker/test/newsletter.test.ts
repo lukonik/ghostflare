@@ -1,3 +1,4 @@
+import { filterWebCards } from "@ghostflare/database";
 import { expect, test } from "vitest";
 import { newsletterFilter } from "../src/auth/newsletter-filter";
 import { resolveCardUrls } from "../src/posts/card-html";
@@ -904,6 +905,73 @@ const crossing = {
   thumbnailSrc: origin + "/content/media/2026/12/crossing_thumb.png",
   duration: 3661.82,
 };
+
+test("a guest-only video links to the clip for every newsletter subscriber", () => {
+  const visibility = {
+    web: { nonMember: true, memberSegment: "" },
+    email: { memberSegment: "status:free,status:-free" },
+  };
+  const clip = { ...crossing, caption: "North channel" };
+  const draft = { ...post({ ...clip, visibility }), visibility: "public" } as const;
+  expect(filterWebCards(draft.html, "anonymous")).toBe("\n" + post(clip).html + "\n");
+  for (const audience of ["free", "paid"] as const)
+    expect(filterWebCards(draft.html, audience)).toBe("\n\n");
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail(draft, { ...options, status });
+    expect(mail.html).toContain(`class="kg-video-preview" href="${clip.src}"`);
+    expect(mail.html.match(/<v:group [^>]*href="([^"]+)"/)?.[1]).toBe(clip.src);
+    expect(mail.html).toContain(`background="${clip.thumbnailSrc}"`);
+    expect(mail.plaintext).toContain(`[${clip.src}]`);
+    expect(mail.plaintext).toContain(clip.caption);
+  }
+});
+
+test("an email-only video validates its posters and caption before web omission", () => {
+  const visibility = {
+    web: { nonMember: false, memberSegment: "" },
+    email: { memberSegment: "status:free" },
+  };
+  const clip = { ...crossing, visibility, caption: "South channel" };
+  const draft = { ...post(clip), visibility: "public" } as const;
+  expect(draft.html).toBe("");
+  expect(renderEmail(draft, { ...options, status: "free" }).plaintext).toContain(clip.src);
+  const paid = renderEmail(draft, options);
+  for (const part of [paid.html, paid.plaintext]) {
+    expect(part).not.toContain(clip.src);
+    expect(part).not.toContain(clip.thumbnailSrc);
+    expect(part).not.toContain(clip.caption);
+  }
+  for (const invalid of [
+    { src: origin + "/wrong.mp4" },
+    { thumbnailSrc: clip.src },
+    { src: "", customThumbnailSrc: clip.src },
+    { src: "", caption: "<iframe></iframe>" },
+  ])
+    expect(() => post({ ...clip, ...invalid }).html).toThrow();
+});
+
+test("video gates retain their own line breaks without adding a paragraph between cards", () => {
+  const visibility = {
+    web: { nonMember: false, memberSegment: "status:-free" },
+    email: { memberSegment: "status:free,status:-free" },
+  };
+  const video = { ...crossing, visibility };
+  const button = { ...card("Quay", ""), visibility };
+  const player = "\n".repeat(23) + "0:00\n\n/61:01\n\n\n1×" + "\n".repeat(16);
+  const gated = "\n" + player + "\n";
+  expect(contentText(post(video).html)).toBe(gated);
+  expect(contentText(post(video, video).html)).toBe(gated + gated);
+  expect(contentText(post(crossing, video, crossing).html)).toBe(player + gated + player);
+  expect(contentText(post(video, button, video).html)).toBe(gated + "\nQuay\n" + gated);
+  const publicButton = { type: "button", buttonText: "Quay", buttonUrl: "/quay/" };
+  expect(contentText(post(crossing, publicButton, crossing).html)).toBe(player + "Quay" + player);
+  expect(contentText(post(crossing, { type: "horizontalrule" }, crossing).html)).toBe(
+    player + player,
+  );
+  expect(contentText(post(paragraph("Start"), video, paragraph("End")).html)).toBe(
+    "Start\n\n" + gated + "\n\nEnd",
+  );
+});
 
 test("video captions follow the linked poster in free previews and stay out of web text", () => {
   const caption = '<em>Board</em> at <a href="pier/">the pier</a>';

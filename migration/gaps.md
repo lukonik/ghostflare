@@ -65,6 +65,8 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03e · Restricted video · [#100](https://github.com/lukonik/ghostflare/issues/100) · 25 December 2026.** Ghost accepted two edits and three drafts that the Worker rejected with 422. The [Admin comparison](remediation/G03e-video-visibility.md#edits-and-readback) now preserves both audience settings, the video, both poster paths and the caption. Twelve invalid Worker edits left the published revisions intact. Both sites also agree on [text around players](remediation/G03e-video-visibility.md#player-text) at the start of a document and next to other cards.
+
 **G03e · Restricted recordings · [#99](https://github.com/lukonik/ghostflare/issues/99) · 25 December 2026.** Ghost accepted two edits and three drafts that the Worker rejected with 422. The [post and page comparison](remediation/G03e-audio-visibility.md#post-and-page-edits) now preserves the complete paid web and all-member email settings on a local Lexical audio card. Both sites kept the entire player inside the web gate. Ten invalid Worker edits left the saved revisions unchanged. Other card types, older settings, nesting and insertion controls remain separate.
 
 **G03e · Restricted files · [#98](https://github.com/lukonik/ghostflare/issues/98) · 25 December 2026.** Ghost accepted two edits and three draft creates that the Worker refused with 422. The [post and page comparison](remediation/G03e-file-visibility.md#post-and-page-edits) now preserves both audiences, the download and its labels inside the paid gate. Eight invalid Worker edits left the published revisions intact. A blank file renders no gate. Legacy and incomplete settings and other media remain separate.
@@ -191,6 +193,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05f · Video controls · [#100](https://github.com/lukonik/ghostflare/issues/100).** The [seven desktop pairs](remediation/G03e-video-visibility.md#review-and-limits) agree on the player, caption and paragraph placement. Worker lettering appears heavier. The script-free Worker draft exposes native controls where Ghost uses Source. Keep the draft presentation, keyboard focus and mobile layout open.
+
 **G05f · Audio player · [#99](https://github.com/lukonik/ghostflare/issues/99).** The [seven desktop pairs](remediation/G03e-audio-visibility.md#review-and-limits) agree on the position and visibility of the player and artwork. Slightly heavier article text and different control glyphs remain visible. Ghost uses Source controls in drafts. The [Worker preview](../apps/worker/src/source/index.ts) retains the script restriction from #26 and supplies native controls. Both players passed the [playback check](remediation/G03e-audio-visibility.md#reader-access-and-playback). Draft presentation and keyboard focus remain open.
 
 **G05f · Download icon · [#98](https://github.com/lukonik/ghostflare/issues/98) · 25 December 2026.** Independent visual review saw a darker tile on the Worker immediately after the download. The [paid draft and complimentary reader checks](remediation/G03e-file-visibility.md#download-icon) measured a 350 ms fade on Ghost and an immediate change on the Worker. Matching the tile alone left the hovered card darker. The Worker also forced the link to remain opaque while Ghost faded it to 80%. Both layers now use the same easing and endpoints. The separate article lettering comparison remains open.
@@ -232,6 +236,8 @@ The original tests covered anonymous and free-member sessions, short paragraphs 
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**G06b · Paid video · [#100](https://github.com/lukonik/ghostflare/issues/100) · 25 December 2026.** In the [reader comparison](remediation/G03e-video-visibility.md#reader-access), only the paid simulation and the member with an active grant could see the caption and play the clip. Revocation hid the card on the next read. The other member stayed free. A guest could still retrieve the bytes by known URL. Public article projections, live descriptions and the feed agreed. [Search excerpts and draft sharing metadata](remediation/G03e-video-visibility.md#review-and-limits) remain open.
 
 **G06b · Paid audio · [#99](https://github.com/lukonik/ghostflare/issues/99) · 25 December 2026.** The [player and grant comparison](remediation/G03e-audio-visibility.md#reader-access-and-playback) confirmed playback in the paid draft and live complimentary view. The guest, second free member and reader after revocation could not see the card or artwork. The public feed and keyed article reads omitted the recording. A known WAV URL still returned the original bytes. Draft sharing metadata and [search text](#g12) remain open.
 
@@ -309,6 +315,8 @@ The Worker uses the current UTC publication setting. Its native date field follo
 
 ### G08
 
+**G08b · Video destinations · [#100](https://github.com/lukonik/ghostflare/issues/100) · 25 December 2026.** Three [newsletter previews](remediation/G03e-video-visibility.md#newsletter-links) and two local deliveries matched. Subscribers received direct links to the guest-only and paid-only clips. The public control linked to the draft or published article. The eight play and eight caption redirects retained their own destinations and attribution.
+
 **G08b · Recording links · [#99](https://github.com/lukonik/ghostflare/issues/99) · 25 December 2026.** Both sites [selected the same recordings](remediation/G03e-audio-visibility.md#newsletter-links) for three previews and two isolated deliveries. The five links on a restricted player led to the recording even when only guests lacked access. The public control led to the article. Preheaders, plaintext and 30 tracked redirects agreed. The unsubscribed control received nothing. This does not establish remote inbox rendering.
 
 **G08b · File links · [#98](https://github.com/lukonik/ghostflare/issues/98) · 25 December 2026.** Both sites [selected the same files](remediation/G03e-file-visibility.md#newsletter-selection-and-links) for three previews and two local submissions. The four links per visible file point to the upload when web access is restricted and to the article for the public control. The preheaders retained the original links. Delivered plaintext and 16 tracked redirects agreed, including attribution. No message went to the unsubscribed member.
@@ -382,6 +390,10 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12d · Repeated draft titles · Open regression, unassigned · 25 December 2026.** [A separate control](remediation/G03e-video-visibility.md#repeated-draft-titles) reproduced an Admin limit while testing #100. Create 33 posts with the same title and a single paragraph, omitting the slug. Ghost returned 201 with a new suffix on the last request. The [Worker](../apps/worker/src/posts/admin.ts) returned 422 after the first 32 successes. This also affects non-video authors and integrations. Compare unique slug generation, status, error shape and retained records for posts and pages under [G12d](audit/follow-ups.md#g12--api-and-routing), #20, #21 and #41. Check D1 costs before extending the lookup. No policy change or exception under #100.
+
+**G12b and G06b · Video search excerpts · [#100](https://github.com/lukonik/ghostflare/issues/100).** Ghost's [search response](remediation/G03e-video-visibility.md#review-and-limits) retained hidden video control text and duration. The Worker omitted them. Neither search response included the clip, poster URLs or caption. Keep the [decision about restricted search text](remediation/G03e-web-buttons.md#open-differences) open.
 
 **G12b and G06b · Audio search excerpts · [#99](https://github.com/lukonik/ghostflare/issues/99).** The [public search comparison](remediation/G03e-audio-visibility.md#review-and-limits) found the hidden title and player text on Ghost with and without the changing reader's cookie. Neither the recording nor artwork URL appeared. The Worker withholds the restricted text. Keep the [existing disclosure decision](remediation/G03e-web-buttons.md#open-differences) open.
 

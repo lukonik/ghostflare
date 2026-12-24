@@ -225,14 +225,14 @@ function emailAudio(node: z.infer<typeof audio>, destination: string) {
 // the frame height even in clients that ignore CSS aspect-ratio. Ghost
 // uses a truthy size pair here, and only positive dimensions on the web.
 function videoPreview(
-  postUrl: string,
+  destination: string,
   background: string,
   width: number | null,
   height: number | null,
 ) {
   const ratio = width && height ? width / height : 16 / 9;
   const frame = Math.round(600 / ratio);
-  const href = escapeHtml(postUrl);
+  const href = escapeHtml(destination);
   const spacer = `https://img.spacergif.org/v1/150x${frame}/0a/spacer.png`;
   return (
     "<!--[if !mso !vml]-->" +
@@ -254,7 +254,7 @@ function videoPreview(
 
 // A transparent poster leaves the real thumbnail visible until playback.
 const poster = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-function renderVideo(node: z.infer<typeof video>, origin: string, postUrl?: string) {
+function renderVideo(node: z.infer<typeof video>, origin: string, emailHref?: string) {
   // Blank sources can still carry metadata that Admin reopens. Validate
   // both local posters and the caption even if no player will be shown.
   for (const url of [node.thumbnailSrc, node.customThumbnailSrc]) {
@@ -267,8 +267,8 @@ function renderVideo(node: z.infer<typeof video>, origin: string, postUrl?: stri
   const classes = `kg-card kg-video-card kg-width-${node.cardWidth}${caption ? " kg-card-hascaption" : ""}`;
   const thumb = escapeHtml(node.thumbnailSrc);
   const custom = escapeHtml(node.customThumbnailSrc);
-  if (postUrl) {
-    const preview = videoPreview(postUrl, custom || thumb, node.width, node.height);
+  if (emailHref) {
+    const preview = videoPreview(emailHref, custom || thumb, node.width, node.height);
     return emailFigure(classes, preview, caption);
   }
   const ratio =

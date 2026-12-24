@@ -8,10 +8,39 @@ import { newsletterImages, imageCards, checkNewsletterImages } from "../newslett
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
 import { newsletterAudio, audioCards, checkNewsletterAudio } from "../newsletter-audio";
 import { newsletterFiles, fileCards, checkNewsletterFiles } from "../newsletter-files";
+import { newsletterVideo, videoCards, checkNewsletterVideo } from "../newsletter-video";
 
 const changed = import.meta.env.MODE === "changed";
 const audience = ["free", "paid", "all"] as const;
 const publicWords = before + "\n\n" + after;
+
+test("video newsletter previews link to restricted clips independently of the web audience", async () => {
+  await withLegacyEmail(38344, async ({ staff, origin, preview }) => {
+    const { root } = JSON.parse(content(before).lexical);
+    const clips = await newsletterVideo(staff, origin);
+    root.children.push(
+      { type: "email", version: 1, html: `<p>${after}</p>` },
+      ...clips.map(({ node }) => node),
+    );
+    const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>("Clips", 201, () =>
+      staff.post(admin + "posts/", {
+        params: { formats },
+        data: { posts: [{ title: "Videos", lexical: JSON.stringify({ root }) }] },
+      }),
+    );
+    const draft = origin + "/p/" + posts[0].uuid + "/";
+    for (const status of audience) {
+      const message = await preview(posts[0], status);
+      const cards = await message.article.evaluate(videoCards);
+      if (changed && status === "free" && cards[0]) cards[0].href = draft;
+      const links = checkNewsletterVideo(clips, status, publicWords, draft, message, cards);
+      for (const { preview, destination, link, caption } of links) {
+        expect.soft(preview, status + " video destination").toBe(destination);
+        expect.soft(link, status + " caption destination").toBe(caption);
+      }
+    }
+  });
+});
 
 test("audio newsletter previews link to the recording whenever web access is restricted", async () => {
   await withLegacyEmail(38343, async ({ staff, origin, preview }) => {

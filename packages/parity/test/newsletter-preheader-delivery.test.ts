@@ -8,6 +8,7 @@ import { newsletterImages, imageCards, checkNewsletterImages } from "../newslett
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
 import { newsletterAudio, audioCards, checkNewsletterAudio } from "../newsletter-audio";
 import { newsletterFiles, fileCards, checkNewsletterFiles } from "../newsletter-files";
+import { newsletterVideo, videoCards, checkNewsletterVideo } from "../newsletter-video";
 import type { BulkAttempt } from "../staff-mail";
 
 const changed = import.meta.env.MODE === "changed";
@@ -174,6 +175,62 @@ async function withDeliveries(
     { port: 37300, acceptBulk: true, complimentaryTiers: true },
   );
 }
+
+test("delivered video newsletters track clip, article and caption links separately", async () => {
+  await withDeliveries(async (send, { page, origin, read }) => {
+    const clips = await newsletterVideo(page.request, origin);
+    const sent = await send(
+      "Ferry services",
+      clips.map(({ node }) => node),
+    );
+    // The first and last mailed posters can play on the site as a guest.
+    const article = await read(new URL(sent[0].postUrl).pathname);
+    expect(article.status).toBe(200);
+    const html = await article.text();
+    const [guests, , , , everyone] = clips;
+    for (const clip of clips) {
+      const visible = clip === guests || clip === everyone;
+      for (const marker of [clip.node.src, clip.node.thumbnailSrc, clip.link])
+        expect
+          .soft(html.includes(new URL(marker).pathname), "guest article " + clip.title)
+          .toBe(visible);
+    }
+    for (const message of sent) {
+      const status = message.paid ? "paid" : "free";
+      const cards = await page.evaluate(videoCards, message.html);
+      const links = checkNewsletterVideo(
+        clips,
+        status,
+        opening + "\n\n" + note,
+        message.postUrl,
+        message,
+        cards,
+      );
+      for (const { title, destination, caption, preview, link } of links) {
+        for (const [href, target] of [
+          [preview, destination],
+          [link, caption],
+        ] as const) {
+          const url = new URL(href);
+          assert(
+            url.origin === origin && url.pathname.startsWith("/r/"),
+            "Expected a local video link",
+          );
+          const redirect = await read(url.pathname + url.search);
+          expect(redirect.status).toBe(302);
+          const expected = new URL(target);
+          expected.searchParams.set("ref", "ferry-journal-newsletter");
+          expected.searchParams.set("attribution_id", message.postId);
+          expected.searchParams.set("attribution_type", "post");
+          const location = redirect.headers.get("location");
+          const actual =
+            changed && message.paid && target === clips[1].node.src ? message.postUrl : location;
+          expect.soft(actual, status + " " + title + " video destination").toBe(expected.href);
+        }
+      }
+    }
+  });
+});
 
 test("delivered audio newsletters track recording and public article links separately", async () => {
   await withDeliveries(async (send, { page, origin, read }) => {

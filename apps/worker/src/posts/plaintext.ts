@@ -82,6 +82,10 @@ function rawText(nodes: Node[]) {
       if ("value" in node) parts.push(node.value);
       if (!("tagName" in node)) continue;
       if (node.tagName === "figcaption" || node.tagName === "img") continue;
+      if (isVideoFigure(node)) {
+        parts.push(videoText(node));
+        continue;
+      }
       if (node.tagName === "br") parts.push("\n");
       const block = /^(?:p|pre|h[1-6]|blockquote)$/.test(node.tagName);
       if (block) parts.push("\n\n");
@@ -108,6 +112,10 @@ function hasClass(node: DefaultTreeAdapterTypes.Element, name: string) {
 
 function isCallout(node: Node) {
   return "tagName" in node && hasClass(node, "kg-callout-card");
+}
+
+function isVideoFigure(node: Node) {
+  return "tagName" in node && node.tagName === "figure" && hasClass(node, "kg-video-card");
 }
 
 function isInlineImage(node: Node) {
@@ -252,12 +260,14 @@ export function articleText(
       else if (value) blocks.push(value);
       return;
     }
-    // Koenig puts a literal newline on either side of a gated block.
-    // Removing the block leaves both newlines between the public paragraphs.
+    // A web player and its gate newlines belong to the same run. Only
+    // paragraph boundaries add spacing around the player or adjacent cards.
     if (
       !emailText &&
       run.some(
-        (node) => node.nodeName === "#text" && "value" in node && node.value.startsWith("\n"),
+        (node) =>
+          isVideoFigure(node) ||
+          (node.nodeName === "#text" && "value" in node && node.value.startsWith("\n")),
       )
     ) {
       const value = prose(run, true);
@@ -270,13 +280,9 @@ export function articleText(
   }
   for (const [index, node] of childNodes.entries()) {
     if (!("tagName" in node)) continue;
-    if (hasClass(node, "kg-video-card")) {
+    if (emailText && hasClass(node, "kg-video-card")) {
       flush(index);
-      const previous = childNodes[index - 1];
-      if (emailText) blocks.push(videoEmailText(node, emailText));
-      else if (previous && "tagName" in previous && hasClass(previous, "kg-video-card"))
-        blocks.push(videoText(node));
-      else append(videoText(node));
+      blocks.push(videoEmailText(node, emailText));
       from = index + 1;
       continue;
     }

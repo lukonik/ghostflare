@@ -228,7 +228,7 @@ const document = z.object({
         ...emailCards,
         mediaCards.file.extend({ visibility: currentVisibility }),
         mediaCards.audio.extend({ visibility: currentVisibility }),
-        mediaCards.video.extend({ visibility }),
+        mediaCards.video.extend({ visibility: currentVisibility }),
       ]),
     ),
   }),

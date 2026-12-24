@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
+import { publicVideo, withVideoControls } from "../web-video";
 import { publicAudio, withAudioControls } from "../web-audio";
 import { publicFile, withIconTitle } from "../web-files";
 import { admin, withMemberPublication, worker } from "../member-helpers";
@@ -373,6 +374,8 @@ test.each([
   ["paid", "file", "pages"],
   ["paid", "audio", "posts"],
   ["paid", "audio", "pages"],
+  ["paid", "video", "posts"],
+  ["paid", "video", "pages"],
 ] as const)("A %s-only %s replaces the public one on %s", (audience, card, type) =>
   withMemberPublication(
     async ({ page, password, read, origin }) => {
@@ -388,6 +391,7 @@ test.each([
       const prepare = {
         file: publicFile,
         audio: publicAudio,
+        video: publicVideo,
         image: publicImage,
         callout: publicCallout,
       };
@@ -404,11 +408,12 @@ test.each([
       expect(create.status()).toBe(201);
       const [initial] = (await create.json())[type];
       const initialHtml: string = initial.html;
-      if (card === "audio") expect(withAudioControls(initialHtml)).toBe(html);
+      if (card === "video") expect(withVideoControls(initialHtml)).toBe(html);
+      else if (card === "audio") expect(withAudioControls(initialHtml)).toBe(html);
       else expect(card === "file" ? withIconTitle(initialHtml) : initialHtml).toBe(html);
       checkText(initial, text);
       const publicHtml =
-        card === "file" || card === "audio"
+        card === "file" || card === "audio" || card === "video"
           ? initialHtml
           : html.replace(link, link + "?ref=" + new URL(origin).hostname);
       const path = admin + type + "/" + initial.id + "/";
@@ -425,7 +430,7 @@ test.each([
             const raw = await result.text();
             for (const token of tokens)
               expect(raw.includes(token), token).toBe(
-                visible && (address !== projection || !!text),
+                visible && (address !== projection || (!!text && card !== "video")),
               );
             expect(raw.includes(link)).toBe(visible && address !== projection);
             if ("thumbnailSrc" in node)
@@ -455,7 +460,8 @@ test.each([
         memberSegment: audience === "paid" ? "status:-free" : "status:free,status:-free",
       };
       const email = {
-        memberSegment: card === "audio" ? "status:free,status:-free" : "status:free",
+        memberSegment:
+          card === "audio" || card === "video" ? "status:free,status:-free" : "status:free",
       };
       const lexical = documentWith({ ...node, visibility: { web, email } });
       const edit = (updated_at: string, lexical: string) =>

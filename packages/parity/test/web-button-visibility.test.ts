@@ -7,7 +7,8 @@ import { createResponsiveImage, responsiveImage, imageSizeUrl } from "../respons
 import { fixture } from "../fixture";
 import { checkDownloadHover, publicFile, withIconTitle } from "../web-files";
 import { checkAudioPlayer, publicAudio, withAudioControls } from "../web-audio";
-import { audio, file, fileCaption, fileTitle } from "../media-fixture";
+import { checkVideoPlayer, publicVideo, withVideoControls } from "../web-video";
+import { audio, file, fileCaption, fileTitle, video } from "../media-fixture";
 import { admin, followLink, requestLink, withMemberPublication, worker } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
@@ -26,6 +27,7 @@ type Destination = typeof timetable & {
   image?: { src: string; alt: string; title: string; candidates: string };
   download?: string;
   recording?: { src: string; cover: string };
+  clip?: { src: string; thumbnailSrc: string; customThumbnailSrc: string };
 };
 
 const destination = (link: Destination) => `https://example.test/${link.path}/`;
@@ -329,6 +331,27 @@ test("A public article respects paid-only audio as reader grants change", () =>
     prepare: audioCards,
   }));
 
+async function videoCards(page: Page, origin: string) {
+  const { node, html, text, link: src } = await publicVideo(page, origin);
+  const web = { nonMember: false, memberSegment: "status:-free" };
+  const visibility = { web, email: { memberSegment: members } };
+  const link = {
+    label: "Moonlight crossing",
+    path: new URL(src).pathname,
+    clip: { src, thumbnailSrc: node.thumbnailSrc, customThumbnailSrc: node.customThumbnailSrc },
+  };
+  const card = { ...webCard(link, web, html, { ...node, visibility }), text };
+  return { cards: [card], visibleTo: { anonymous: [], free: [], paid: [card] } };
+}
+
+test("A public article respects paid-only video as reader grants change", () =>
+  compareWebCards({
+    name: "paid-only video",
+    directory: "web-video",
+    port: 38660,
+    prepare: videoCards,
+  }));
+
 type Scenario = {
   cards: Card[];
   visibleTo: Record<Audience, Card[]>;
@@ -363,6 +386,12 @@ function webDocument({ cards, visibleTo }: Scenario) {
     for (const card of cards) {
       const needles = [card.label.split(" ")[0], card.path];
       if (card.download) needles.push(fileCaption, file.name, "kg-file-card", "download-circle");
+      if (card.clip)
+        needles.push(
+          "kg-video-card",
+          new URL(card.clip.thumbnailSrc).pathname,
+          new URL(card.clip.customThumbnailSrc).pathname,
+        );
       if (card.recording) needles.push("kg-audio-card", new URL(card.recording.cover).pathname);
       if (card.image)
         needles.push(
@@ -441,6 +470,7 @@ async function compareWebCards(
           let body = row.html ?? "";
           if (cards[0].download) body = withIconTitle(body);
           if (cards[0].recording) body = withAudioControls(body);
+          if (cards[0].clip) body = withVideoControls(body);
           expect.soft({ ...row, html: body }).toMatchObject({
             id: draft.id,
             status,
@@ -501,6 +531,12 @@ async function compareWebCards(
         for (const text of [lead, end])
           expect(await body.getByText(text, { exact: true }).isVisible(), audience).toBe(true);
         for (const card of cards) {
+          if (card.clip) {
+            const count = await body.locator(".kg-video-card").count();
+            expect(count, audience).toBe(visible.includes(card) ? 1 : 0);
+            if (visible.includes(card)) await checkVideoPlayer(body, card.clip, address !== slug);
+            continue;
+          }
           if (card.recording) {
             const count = await body.locator(".kg-audio-card").count();
             expect(count, audience).toBe(visible.includes(card) ? 1 : 0);
@@ -633,6 +669,14 @@ async function compareWebCards(
           expect.soft(raw, surface).not.toContain("kg-gated-block");
           for (const card of cards) {
             expect.soft(raw, surface).not.toContain(card.path);
+            if (card.clip) {
+              expect.soft(raw, surface).not.toContain("kg-video-card");
+              expect.soft(raw, surface).not.toContain(new URL(card.clip.thumbnailSrc).pathname);
+              expect
+                .soft(raw, surface)
+                .not.toContain(new URL(card.clip.customThumbnailSrc).pathname);
+              expect.soft(raw, surface).not.toContain(card.label);
+            }
             if (card.recording) {
               expect.soft(raw, surface).not.toContain("kg-audio-card");
               expect.soft(raw, surface).not.toContain(new URL(card.recording.cover).pathname);
@@ -748,11 +792,12 @@ async function compareWebCards(
         await other.check(false, grant ? "Second during grant" : "Second after revocation");
         await article(reader, slug, "anonymous", "Anonymous");
         // The card controls discovery. The underlying upload stays public by URL.
-        const assetUrl = cards[0].download ?? cards[0].recording?.src;
+        const assetUrl = cards[0].download ?? cards[0].recording?.src ?? cards[0].clip?.src;
         if (assetUrl) {
           const asset = await reader.request.get(assetUrl);
           expect(asset.status()).toBe(200);
-          expect(await asset.body()).toEqual(cards[0].download ? file.buffer : audio.buffer);
+          const fixture = cards[0].download ? file : cards[0].clip ? video : audio;
+          expect(await asset.body()).toEqual(fixture.buffer);
         }
         for (const address of [bySlug, browse, search]) {
           const result = await member.page.request.get(address);
