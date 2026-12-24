@@ -122,6 +122,12 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G03d", 69, "ghost", [], 3],
   ["G03b", 70, "clients/admin", ["stored-rendering-editor.test.ts"], 1],
   ["G03b", 70, "ghost", ["stored-rendering.test.ts"], 4],
+  ["G03b", 71, "koenig/kg-converters", ["mobiledoc.test.ts"], 1],
+  ["G03b", 71, "packages/admin-api-schema", [], 2],
+  ["G03b", 71, "ghost", [], 4],
+  ["G03b", 71, "koenig/kg-lexical-html-renderer", [], 1],
+  ["G03b", 71, "clients/admin", ["mobiledoc-editor.test.ts"], 1],
+  ["G03b", 71, "koenig/koenig-lexical", [], 1],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

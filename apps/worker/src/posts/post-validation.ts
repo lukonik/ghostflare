@@ -13,6 +13,7 @@ type Detail = {
 };
 
 export function invalidPost(
+  type: "page" | "post",
   edit: boolean,
   context: string,
   fields?: { property?: string; help?: string; details?: Detail[] },
@@ -20,7 +21,7 @@ export function invalidPost(
   return failure(
     422,
     "ValidationError",
-    `Validation error, cannot ${edit ? "edit" : "save"} post.`,
+    `Validation error, cannot ${edit ? "edit" : "save"} ${type}.`,
     {
       context,
       ...fields,
@@ -29,17 +30,34 @@ export function invalidPost(
 }
 
 const dateTime = z.iso.datetime({ offset: true });
-const allowedValues = ["published", "draft", "scheduled", "sent"];
+const pageStatuses = ["published", "draft", "scheduled"];
+const postStatuses = [...pageStatuses, "sent"];
 
-export function postSchemaError(body: object, edit: boolean) {
-  if (!("posts" in body) || !Array.isArray(body.posts) || body.posts.length !== 1) return;
-  const row: unknown = body.posts[0];
+export function emptyLexicalError(type: "page" | "post", edit: boolean) {
+  return invalidPost(
+    type,
+    edit,
+    "Invalid lexical structure. setEditorState: the editor state is empty. Ensure the editor state's root node never becomes empty.",
+    { property: "lexical", help: "https://docs.ghost.org/publishing/" },
+  );
+}
+
+export function postSchemaError(
+  body: object,
+  type: "page" | "post",
+  edit: boolean,
+  source: string | null,
+) {
+  const resource = type === "post" ? "posts" : "pages";
+  const rows = (body as Record<string, unknown>)[resource];
+  if (!Array.isArray(rows) || rows.length !== 1) return;
+  const row: unknown = rows[0];
   if (!row || typeof row !== "object" || Array.isArray(row)) return;
   const input = row as Record<string, unknown>;
   const details: Detail[] = [];
   function add(field: string, keyword: string, params: object, message: string) {
     details.push({
-      instancePath: "/posts/0/" + field,
+      instancePath: `/${resource}/0/${field}`,
       schemaPath: `#/properties/${field}/${keyword}`,
       keyword,
       params,
@@ -81,6 +99,7 @@ export function postSchemaError(body: object, edit: boolean) {
   if (input.featured !== undefined && typeof input.featured !== "boolean")
     add("featured", "type", { type: "boolean" }, "must be boolean");
   const status = checkString("status");
+  const allowedValues = type === "page" ? pageStatuses : postStatuses;
   if (input.status !== undefined && (!status || !allowedValues.includes(status)))
     add("status", "enum", { allowedValues }, "must be equal to one of the allowed values");
   for (const field of ["updated_at", "published_at"]) {
@@ -92,30 +111,29 @@ export function postSchemaError(body: object, edit: boolean) {
   const required = edit ? "updated_at" : "title";
   if (!Object.hasOwn(input, required))
     details.push({
-      instancePath: "/posts/0",
-      schemaPath: "#/properties/posts/items/required",
+      instancePath: `/${resource}/0`,
+      schemaPath: `#/properties/${resource}/items/required`,
       keyword: "required",
       params: { missingProperty: required },
       message: `must have required property '${required}'`,
     });
   if (details.length) {
     const property = details[0].instancePath.split("/").pop();
-    return invalidPost(edit, `Validation failed for ${property}.`, { property, details });
+    return invalidPost(type, edit, `Validation failed for ${property}.`, { property, details });
   }
   if (input.lexical && input.mobiledoc)
     return invalidPost(
+      type,
       edit,
-      "Posts can have either a mobiledoc or a lexical property, never both. Both the mobiledoc and lexical properties are set, one must be null",
+      `${type === "page" ? "Pages" : "Posts"} can have either a mobiledoc or a lexical property, never both. Both the mobiledoc and lexical properties are set, one must be null`,
       { property: "lexical", help: "https://docs.ghost.org/admin-api/#the-post-object" },
     );
-  if (emptyRoot)
-    return invalidPost(
-      edit,
-      "Invalid lexical structure. setEditorState: the editor state is empty. Ensure the editor state's root node never becomes empty.",
-      { property: "lexical", help: "https://docs.ghost.org/publishing/" },
-    );
+  // The schema still requires valid JSON, but the HTML serializer replaces
+  // a placeholder document before the model tries to open it.
+  if (emptyRoot && !(source === "html" && input.html)) return emptyLexicalError(type, edit);
   if (typeof input.title === "string" && input.title.trim().length > 255)
     return invalidPost(
+      type,
       edit,
       "Value in [posts.title] exceeds maximum length of 255 characters. posts.title",
     );

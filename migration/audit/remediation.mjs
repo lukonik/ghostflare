@@ -885,6 +885,94 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 71,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Convert Mobiledoc text sections and markers to Lexical on Admin writes",
+      ],
+    ],
+  },
+  {
+    issue: 71,
+    finding: "G03b",
+    group: "packages/admin-api-schema",
+    tests: [],
+    operations: [
+      [
+        "packages/admin-api-schema/src/schemas/pages.json",
+        "Validate the type and JSON format of page Mobiledoc before conversion",
+      ],
+      [
+        "packages/admin-api-schema/src/schemas/posts.json",
+        "Validate post Mobiledoc before resolving the editable format",
+      ],
+    ],
+  },
+  {
+    issue: 71,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Resolve incoming Mobiledoc and generated HTML before checking the stored Lexical revision",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/validators/input/pages.js",
+        "Reject conflicting editable sources on page creation and replacement",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/validators/input/posts.js",
+        "Reject conflicting editable sources on post creation and replacement",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Render a converted marked paragraph in a free post email preview",
+      ],
+    ],
+  },
+  {
+    issue: 71,
+    finding: "G03b",
+    group: "koenig/kg-lexical-html-renderer",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-lexical-html-renderer/src/utils/TextContent.ts",
+        "Render subscript and superscript text formats emitted by the Mobiledoc converter",
+      ],
+    ],
+  },
+  {
+    issue: 71,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save a new sentence without losing the emphasis from a converted draft",
+      ],
+    ],
+  },
+  {
+    issue: 71,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/components/KoenigComposer.tsx",
+        "Open the converted text nodes as an editable Koenig paragraph",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

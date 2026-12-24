@@ -41,6 +41,9 @@ importers:
       '@tanstack/react-start':
         specifier: 1.170.1
         version: 1.170.1(@types/react@19.3.4)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.5.1)(supports-color@10.2.2)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0))
+      '@tryghost/kg-converters':
+        specifier: 1.2.12
+        version: 1.2.12
       '@tryghost/kg-utils':
         specifier: 1.1.12
         version: 1.1.12
@@ -1561,6 +1564,9 @@ packages:
 
   '@tryghost/debug@2.3.5':
     resolution: {integrity: sha512-t08spG/+SXLb7x1C2zJ0ATw/sM3CC5ssaeCHm/Ew2zPaIF+4SaFzNMynGRxKjzlIb+bxUoWPMJlW0EQaveOPeg==}
+
+  '@tryghost/kg-converters@1.2.12':
+    resolution: {integrity: sha512-j248A6VVWD0AiUw8ml4/vrwTBCOTlfM1vYxvsPkpIzvZhlptMQhRh3ptY6rOkChjV6NPLGDrYUsieugnuKWT8g==}
 
   '@tryghost/kg-utils@1.1.12':
     resolution: {integrity: sha512-TKq56ZQexWnvb8zoxUN5YVfLqF5yGL5p9zTpdAuTAuk91at+eIY65eF3OQrLKu2lwdfIuJCHMK3LFsf26wRhkA==}
@@ -4059,6 +4065,8 @@ snapshots:
       debug: 4.4.3(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
+
+  '@tryghost/kg-converters@1.2.12': {}
 
   '@tryghost/kg-utils@1.1.12':
     dependencies:

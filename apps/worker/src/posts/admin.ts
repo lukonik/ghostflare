@@ -16,8 +16,8 @@ import type { ExecutionContext } from "@cloudflare/workers-types";
 import { adminPostFields, publishedTime } from "./admin-fields";
 import { notifyPostChange } from "../webhooks/delivery";
 import { failure, forbidden, readBody, respond } from "../auth/http";
-import { blankDocument, lexicalFromHtml, renderLexical } from "./lexical";
-import { invalidPost, postSchemaError } from "./post-validation";
+import { blankDocument, lexicalFromHtml, lexicalFromMobiledoc, renderLexical } from "./lexical";
+import { emptyLexicalError, invalidPost, postSchemaError } from "./post-validation";
 import { listingOptions, listingPagination, listingError, projectListing } from "./listing";
 import { contentText } from "./plaintext";
 import { slugify } from "./slug";
@@ -291,33 +291,47 @@ export async function adminPosts(
   if (request.method !== (existing ? "PUT" : "POST")) return missingRecord(type);
   const payload = await readBody(request, 50 * 1024 * 1024);
   if (payload instanceof Response) return payload;
-  if (type === "post") {
-    const error = postSchemaError(payload, !!existing);
-    if (error) return error;
-  }
+  const source = searchParams.get("source");
+  const error = postSchemaError(payload, type, !!existing, source);
+  if (error) return error;
   const parsed = bodies[resource].safeParse(payload);
   if (!parsed.success) return failure(422, "ValidationError", `Invalid ${type}.`);
   let [input] = "pages" in parsed.data ? parsed.data.pages : parsed.data.posts;
   const blocked = postPermission(staff, resource, existing, input);
   if (blocked) return blocked;
-  const source = searchParams.get("source");
   if (source !== null && source !== "html")
     return type === "post"
-      ? invalidPost(!!existing, "Validation (AllowedValues) failed for source")
+      ? invalidPost(type, !!existing, "Validation (AllowedValues) failed for source")
       : failure(422, "ValidationError", "Only plain HTML paragraphs are supported.");
-  if (input.mobiledoc || (type === "page" && input.html && !input.lexical && !source))
+  if (type === "page" && input.html && !input.lexical && !input.mobiledoc && !source)
     return failure(
       422,
       "ValidationError",
       "Use Lexical or supply plain paragraphs with source=html.",
     );
   // Clients can keep source=html on an edit that supplies only metadata.
-  if (source && (input.html || (type === "page" && !existing))) {
-    const converted = input.html && lexicalFromHtml(input.html);
+  if (source && input.html) {
+    const converted = lexicalFromHtml(input.html);
     if (!converted)
       return failure(422, "ValidationError", "Only plain HTML paragraphs are supported.");
     input.lexical = converted;
   }
+  // Ghost resolves both sources before comparing revisions. A changed HTML
+  // conversion wins, otherwise a supplied Mobiledoc replaces stored Lexical.
+  if (input.mobiledoc && (!input.lexical || input.lexical === existing?.lexical)) {
+    try {
+      input.lexical = lexicalFromMobiledoc(input.mobiledoc);
+      if (!input.lexical) return emptyLexicalError(type, !!existing);
+    } catch {
+      return invalidPost(type, !!existing, "Invalid mobiledoc structure.", {
+        help: "https://docs.ghost.org/publishing/",
+      });
+    }
+  }
+  // Only Lexical participates in collision checks. A client can also
+  // send back the generated HTML from its last read.
+  delete input.html;
+  delete input.mobiledoc;
   // Ghost parses the literal "false" as a boolean. Other nonempty strings
   // (including "0") and arrays of repeated options are truthy.
   const force = searchParams.getAll("force_rerender");
@@ -352,7 +366,7 @@ export async function adminPosts(
     });
     const retry =
       unchanged && !searchParams.has("newsletter") && !searchParams.has("email_segment");
-    if (type === "post" && retry && !forceRender) {
+    if (retry && !forceRender && input.updated_at) {
       const response = await show(existing);
       if (existing.status === "draft") invalidatePreviews(response, existing.uuid);
       return response;
@@ -404,13 +418,8 @@ export async function adminPosts(
         ? existing.html
         : renderLexical(lexical, origin);
   } catch {
-    if (type === "post") {
-      return invalidPost(!!existing, "Invalid lexical structure.", {
-        property: "lexical",
-        help: "https://docs.ghost.org/publishing/",
-      });
-    }
-    return failure(422, "ValidationError", "Invalid lexical structure.", {
+    return invalidPost(type, !!existing, "Invalid lexical structure.", {
+      property: "lexical",
       help: "https://docs.ghost.org/publishing/",
     });
   }

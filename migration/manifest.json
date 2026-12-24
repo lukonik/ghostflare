@@ -677,7 +677,7 @@
         ],
         "issues": [
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
-          35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70
+          35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71
         ],
         "operations": [
           {
@@ -1217,6 +1217,14 @@
             "target": "apps/worker/src/admin/editor/use-draft.ts tracks the acknowledged document separately from Koenig changes and saves through the Admin API.",
             "gaps": ["G03", "G15"],
             "issues": [70]
+          },
+          {
+            "path": "clients/admin/src/editor/session/editor-session.ts",
+            "operation": "Save a new sentence without losing the emphasis from a converted draft",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/content.ts serializes Koenig changes and use-draft.ts saves the revised body through Admin.",
+            "gaps": ["G03"],
+            "issues": [71]
           }
         ],
         "status": "in-progress",
@@ -1250,7 +1258,8 @@
           "#47 · G12j · migration/remediation/G12j.md and packages/parity/test/private-settings.test.ts and private-preview.test.ts compare Owner controls, RSS, staff site and draft previews, rotation, denied actions and recovery against Ghost 6.85.0.",
           "#57 · G12c · migration/remediation/G12c.md · packages/parity/test/newsletter-analytics.test.ts verified the primary tag in the byline and followed the analytics action on a tagged newsletter after the API began honoring explicit includes.",
           "#61 · G04d · migration/remediation/G04d-selection.md · packages/parity/test/media-selection.test.ts · The old Worker offered paid controls without a Stripe connection and email controls on pages. All three media panels now agree on posts and pages.",
-          "#70 · G03b · migration/remediation/G03b-stored-rendering.md · packages/parity/test/stored-rendering-editor.test.ts · Compare the editable draft, earlier bold Source paragraph and updated article on Ghost and the Worker."
+          "#70 · G03b · migration/remediation/G03b-stored-rendering.md · packages/parity/test/stored-rendering-editor.test.ts · Compare the editable draft, earlier bold Source paragraph and updated article on Ghost and the Worker.",
+          "#71 · G03b · migration/remediation/G03b-mobiledoc.md · packages/parity/test/mobiledoc-editor.test.ts · The author adds a sentence, saves the converted paragraph, reopens it and publishes on both sites."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1284,7 +1293,8 @@
           "#47 · G12j · Independent review tightened draft identity, accessible name, keyboard navigation and payload assertions. Five visual pairs led to corrections to the menu, regeneration alert and disabled Save. Rechecks passed. G15a, G15h and G15i retain outstanding navigation and adjacent Access controls. See migration/remediation/G12j.md.",
           "#57 · Code review caught the missing tag and email requests. Four paired desktop captures confirmed the restored row elements and chart figures. List metrics, status copy and broader navigation remain open under G15f and G15a.",
           "#61 · Independent review checked the missing Stripe key-pair settings. Visual review matched post and page visibility controls. Connected publications remain under G09b.",
-          "#70 · Visual review matched the editable paragraph, the bold published version and its plain replacement on desktop. The feature image control and section below the post differ."
+          "#70 · Visual review matched the editable paragraph, the bold published version and its plain replacement on desktop. The feature image control and section below the post differ.",
+          "#71 · Visual review matched the marked word and edit on desktop. The feature image row and material below the article still differ."
         ]
       }
     },
@@ -2082,7 +2092,7 @@
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
-          55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70
+          55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71
         ],
         "operations": [
           {
@@ -4233,6 +4243,38 @@
             "target": "packages/database/src/index.ts projects the stored body for Source and Content API readers and withholds it on the restricted fixture.",
             "gaps": ["G03", "G06"],
             "issues": [70]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Resolve incoming Mobiledoc and generated HTML before checking the stored Lexical revision",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts selects the changed source, uses the blank document for empty input and compares the resulting Lexical for retries.",
+            "gaps": ["G03"],
+            "issues": [71]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/validators/input/pages.js",
+            "operation": "Reject conflicting editable sources on page creation and replacement",
+            "classification": "port",
+            "target": "apps/worker/src/posts/post-validation.ts returns the page-specific validation error when both documents are supplied.",
+            "gaps": ["G03"],
+            "issues": [71]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/validators/input/posts.js",
+            "operation": "Reject conflicting editable sources on post creation and replacement",
+            "classification": "port",
+            "target": "apps/worker/src/posts/post-validation.ts rejects simultaneous Mobiledoc and Lexical without replacing the saved body.",
+            "gaps": ["G03"],
+            "issues": [71]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Render a converted marked paragraph in a free post email preview",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts renders the saved Lexical as HTML and text for the free preview.",
+            "gaps": ["G03"],
+            "issues": [71]
           }
         ],
         "status": "in-progress",
@@ -4296,7 +4338,8 @@
           "#67 · migration/remediation/G03d-alignment.md · Both publications preserved the submitted Lexical, rejected stale edits and rendered aligned blocks without explicit alignment. The free preview retained quotation markers. Empty quotes omitted plaintext.",
           "#68 · migration/remediation/G03d-paragraphs.md · The API comparison checks Admin and Content output on posts and pages, a rejected stale edit, an empty public lead before a paywall and the free post email preview.",
           "#69 · migration/remediation/G03d-nested-lists.md · Admin revisions, stale writes, Content detail and browse, Source and free post email previews are compared on disposable Ghost and Worker publications.",
-          "#70 · G03b · migration/remediation/G03b-stored-rendering.md · packages/parity/test/stored-rendering.test.ts · Compare title, access, publication, withdrawal, force and body edits with earlier web HTML and unchanged Lexical on Ghost and the Worker."
+          "#70 · G03b · migration/remediation/G03b-stored-rendering.md · packages/parity/test/stored-rendering.test.ts · Compare title, access, publication, withdrawal, force and body edits with earlier web HTML and unchanged Lexical on Ghost and the Worker.",
+          "#71 · G03b · migration/remediation/G03b-mobiledoc.md · packages/parity/test/mobiledoc.test.ts · Compare metadata edits, replacement, unchanged retries, stale changes, previews and publication of converted posts and pages against Ghost 6.85.0."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -4357,7 +4400,8 @@
           "#67 · Independent review added a quote-only page update and identified mobile email margins. Visual review found a paragraph offset and confirmed the corrected captures at both widths.",
           "#68 · Review prompted explicit Admin excerpt checks, a members-only blank lead and whitespace normalization for email paragraphs. Older stored HTML on status-only edits remains unverified.",
           "#69 · Code review found lost nonbreaking spaces and an extra blank line after an empty first branch. All 15 additional free preview cases now match. Prior HTML on status-only edits remains unverified under G03b.",
-          "#70 · Independent review identified forced retries with identical fields and page edits retaining source=html. Both now pass. Supplemental checks match web HTML and status on 44 drafts. Two reformatted Lexical strings differ under G03h."
+          "#70 · Independent review identified forced retries with identical fields and page edits retaining source=html. Both now pass. Supplemental checks match web HTML and status on 44 drafts. Two reformatted Lexical strings differ under G03h.",
+          "#71 · Review exposed stale retries carrying generated HTML and invalid empty conversions on stale revisions. Both are covered by the shared comparison."
         ]
       }
     },
@@ -4608,10 +4652,24 @@
         "classification": "reuse",
         "target": "Mobiledoc and Lexical conversions for existing editor and API paths. Compare empty documents and card payloads.",
         "gaps": ["G03"],
-        "issues": [11, 24],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "issues": [11, 24, 71],
+        "status": "in-progress",
+        "evidence": [
+          "#71 · G03b · migration/remediation/G03b-mobiledoc.md · packages/parity/test/mobiledoc.test.ts · The pinned 1.2.12 package converts paragraphs, emphasis and lists on direct post and page writes. Both sites retain null Mobiledoc and the same serialized Lexical."
+        ],
+        "review": [
+          "#71 · Empty input and empty paragraphs differ. An image-only section instead produces an invalid empty root. Older card families remain open."
+        ],
+        "operations": [
+          {
+            "path": "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+            "operation": "Convert Mobiledoc text sections and markers to Lexical on Admin writes",
+            "classification": "reuse",
+            "target": "apps/worker/src/posts/lexical.ts calls mobiledocToLexical from @tryghost/kg-converters 1.2.12. The model handles documents with no sections.",
+            "gaps": ["G03"],
+            "issues": [71]
+          }
+        ]
       }
     },
     {
@@ -5084,7 +5142,7 @@
         "classification": "replace",
         "target": "apps/worker/src/posts/lexical.ts dispatches supported web and email nodes without jsdom. Verify each markup, media and access branch. General renderer equivalence remains open.",
         "gaps": ["G03", "G04", "G06", "G08"],
-        "issues": [11, 16, 17, 24, 25, 26, 34, 51, 66, 67, 68, 69],
+        "issues": [11, 16, 17, 24, 25, 26, 34, 51, 66, 67, 68, 69, 71],
         "status": "in-progress",
         "evidence": [
           "#11 Paragraph and extended-text rendering only → apps/worker/src/posts/lexical.ts. Shared preview compared in packages/parity/test/draft.test.ts. G03 retains other nodes and transforms.",
@@ -5098,7 +5156,8 @@
           "#66 · migration/remediation/G03d-lists.md · packages/parity/test/list-api.test.ts checks original post and page documents, stale rejection, adjacent lists, inline wrappers and ordered starts. The original Worker failed to create the draft with 422.",
           "#67 · migration/remediation/G03d-alignment.md · packages/parity/test/alignment-api.test.ts compares staff and integration writes, stale rejection and post and page HTML. The original Worker refused quote nodes.",
           "#68 · migration/remediation/G03d-paragraphs.md · packages/parity/test/paragraph-api.test.ts contrasts empty leaves, breaks, spaces, retained blank paragraphs and nested text on direct writes. The previous Worker returned 422 for nesting.",
-          "#69 · migration/remediation/G03d-nested-lists.md · packages/parity/test/nested-list-api.test.ts compares a leading indented bullet and three mixed levels. The Worker previously rejected both. apps/worker/test/lists.test.ts also covers mixed and consecutive wrappers."
+          "#69 · migration/remediation/G03d-nested-lists.md · packages/parity/test/nested-list-api.test.ts compares a leading indented bullet and three mixed levels. The Worker previously rejected both. apps/worker/test/lists.test.ts also covers mixed and consecutive wrappers.",
+          "#71 · G03b · migration/remediation/G03b-mobiledoc.md · packages/parity/test/mobiledoc.test.ts · Compare the tags produced by the converted text markers. Subscript and superscript initially failed with 422 on the Worker."
         ],
         "review": [
           "Independent review checked the pilot scope. Unhandled nodes are refused before persistence.",
@@ -5113,7 +5172,8 @@
           "#66 · Independent review identified split wrappers across formatted text. The comparison now covers both directions of overlapping bold and italic runs. Advanced link behavior remains under G03h.",
           "#67 · Review added a check for alignment on email quote elements before style normalization. Nested quotes and advanced link formatting remain open.",
           "#68 · The reviewer confirmed the 56 post and page comparisons and identified email whitespace differences. The additional free preview checks cover spaces within and around blank blocks.",
-          "#69 · Independent review confirmed all 58 post and page diagnostic cases and five deliberate differences. Unsupported nodes and advanced link attributes remain separate under G03h."
+          "#69 · Independent review confirmed all 58 post and page diagnostic cases and five deliberate differences. Unsupported nodes and advanced link attributes remain separate under G03h.",
+          "#71 · Independent review identified missing formats 32 and 64. Compared single and combined subscript and superscript on posts and pages."
         ],
         "operations": [
           {
@@ -5219,6 +5279,14 @@
             "target": "apps/worker/src/posts/lexical.ts renders mixed item descendants in order, keeping inline runs separate at element boundaries.",
             "gaps": ["G03"],
             "issues": [69]
+          },
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/utils/TextContent.ts",
+            "operation": "Render subscript and superscript text formats emitted by the Mobiledoc converter",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts renders the two additional format bits as sub and sup.",
+            "gaps": ["G03"],
+            "issues": [71]
           }
         ]
       }
@@ -5363,7 +5431,7 @@
         "classification": "reuse",
         "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
         "gaps": ["G03", "G04", "G15", "G18"],
-        "issues": [11, 12, 17, 20, 24, 26, 30, 32, 51, 60, 61, 66, 67, 68, 69],
+        "issues": [11, 12, 17, 20, 24, 26, 30, 32, 51, 60, 61, 66, 67, 68, 69, 71],
         "status": "in-progress",
         "evidence": [
           "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen.",
@@ -5380,7 +5448,8 @@
           "#66 · migration/remediation/G03d-lists.md · packages/parity/test/list-editor.test.ts follows keyboard insertion, saving, reopening, revision and publication. The original Worker returned 422 at the editor save.",
           "#67 · migration/remediation/G03d-alignment.md · packages/parity/test/alignment-editor.test.ts compares the saved paragraph, heading, extended quote and bullet before and after editing. The original Worker refused the first save with 422.",
           "#68 · migration/remediation/G03d-paragraphs.md · packages/parity/test/paragraph-editor.test.ts compares the edited and reopened draft, private preview, anonymous denials and publication.",
-          "#69 · migration/remediation/G03d-nested-lists.md · packages/parity/test/nested-list-editor.test.ts checks both saved trees, free preview, anonymous draft denials and published lists at two widths."
+          "#69 · migration/remediation/G03d-nested-lists.md · packages/parity/test/nested-list-editor.test.ts checks both saved trees, free preview, anonymous draft denials and published lists at two widths.",
+          "#71 · G03b · migration/remediation/G03b-mobiledoc.md · packages/parity/test/mobiledoc-editor.test.ts · Koenig opens the converted paragraph, preserves its three runs on edit and retains the central bold word after reload."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
@@ -5397,7 +5466,8 @@
           "#66 · Specialist review identified a misplaced separator after clicking into the list on Ghost. The test navigates between items with arrow keys and verifies the caret before editing.",
           "#67 · Both sites detected inserted alignment in published HTML. The visual reviewer confirmed left alignment and matching block positions in the reopened editor.",
           "#68 · The visual reviewer found matching paragraph layout and marks in four pairs. Preview controls and discussion placement still differ.",
-          "#69 · Visual review confirmed the reopened editor, preview and both Source widths for bullets and ordered lists in six screenshot pairs. Surrounding controls and discussion placement still differ."
+          "#69 · Visual review confirmed the reopened editor, preview and both Source widths for bullets and ordered lists in six screenshot pairs. Surrounding controls and discussion placement still differ.",
+          "#71 · Paired desktop captures match for the paragraph and its emphasis. Mobile editing is unverified."
         ],
         "operations": [
           {
@@ -5551,6 +5621,14 @@
             "target": "Koenig 2.5.5 handles Tab and Shift+Tab in apps/worker/src/admin/editor/body.tsx. Save both revisions through Admin.",
             "gaps": ["G03"],
             "issues": [69]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/components/KoenigComposer.tsx",
+            "operation": "Open the converted text nodes as an editable Koenig paragraph",
+            "classification": "reuse",
+            "target": "apps/worker/src/admin/editor/body.tsx supplies the converted Lexical to KoenigComposer.",
+            "gaps": ["G03"],
+            "issues": [71]
           }
         ]
       }
@@ -5875,15 +5953,17 @@
         "classification": "adapt",
         "target": "Static checks and Zod at the Admin API boundary. Compare defaults, stripped fields and validation errors. Other schemas and full validation coverage remain open.",
         "gaps": ["G03", "G09", "G12"],
-        "issues": [41, 42],
+        "issues": [41, 42, 71],
         "status": "in-progress",
         "evidence": [
           "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client-input.test.ts compares rejected creates. admin-client-errors.test.ts compares 422 details and unchanged draft reads on both publications.",
-          "#42 · migration/sessions/phase-7.md, batch 25 · Webhook registration and edit requests run on both targets in packages/parity/test/webhook-permissions.test.ts. Missing session integration IDs and duplicate targets return 422."
+          "#42 · migration/sessions/phase-7.md, batch 25 · Webhook registration and edit requests run on both targets in packages/parity/test/webhook-permissions.test.ts. Missing session integration IDs and duplicate targets return 422.",
+          "#71 · G03b · migration/remediation/G03b-mobiledoc.md · packages/parity/test/mobiledoc.test.ts · Both resources distinguish malformed JSON from failed conversion and conflicting source documents."
         ],
         "review": [
           "#41 · Reviewed invalid documents and timestamps. The new empty-root regression protects a nonempty body. Other operations and the complete schema matrix remain open.",
-          "#42 · Only the supported post events and configured receiver origins are accepted. See G09 for unsupported nested writes and other events."
+          "#42 · Only the supported post events and configured receiver origins are accepted. See G09 for unsupported nested writes and other events.",
+          "#71 · Verified resource-specific paths and error fields. Other page schema combinations remain open."
         ],
         "operations": [
           {
@@ -5925,6 +6005,22 @@
             "target": "apps/worker/src/webhooks/admin.ts uses Zod for event, target, name, secret, version and integration. The Worker adds a per-publication origin check.",
             "gaps": ["G09"],
             "issues": [42]
+          },
+          {
+            "path": "packages/admin-api-schema/src/schemas/pages.json",
+            "operation": "Validate the type and JSON format of page Mobiledoc before conversion",
+            "classification": "port",
+            "target": "apps/worker/src/posts/post-validation.ts reports the pages array path and validation details for malformed input.",
+            "gaps": ["G03"],
+            "issues": [71]
+          },
+          {
+            "path": "packages/admin-api-schema/src/schemas/posts.json",
+            "operation": "Validate post Mobiledoc before resolving the editable format",
+            "classification": "port",
+            "target": "apps/worker/src/posts/post-validation.ts checks the JSON string and preserves validation order before conversion.",
+            "gaps": ["G03"],
+            "issues": [71]
           }
         ]
       }

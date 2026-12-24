@@ -1,3 +1,4 @@
+import { mobiledocToLexical } from "@tryghost/kg-converters";
 import { slugify } from "@tryghost/kg-utils";
 import { z } from "zod";
 import { contentImageWidths, defaultMaxWidth, isUploadedImage, resizedUrl } from "../media/path";
@@ -8,7 +9,7 @@ import { mediaCards, renderMediaCard } from "./media-cards";
 const text = z.object({
   type: z.enum(["extended-text", "text"]),
   text: z.string(),
-  format: z.number().int().min(0).max(31).default(0),
+  format: z.number().int().min(0).max(127).default(0),
   style: z.literal("").optional(),
 });
 const inline = z.union([text, z.object({ type: z.literal("linebreak") })]);
@@ -242,6 +243,17 @@ export const blankDocument = JSON.stringify({
   root: { ...emptyBlock, children: [emptyBlock], type: "root" },
 });
 
+export function lexicalFromMobiledoc(serialized: string) {
+  const { sections } = JSON.parse(serialized);
+  // An empty root cannot be opened by Koenig. Only a document without
+  // sections gets the blank paragraph. An explicit empty paragraph has
+  // its own direction and must go through the converter.
+  if (!sections || (Array.isArray(sections) && sections.length === 0)) return blankDocument;
+  const lexical = mobiledocToLexical(serialized);
+  // A nonempty document made entirely of omitted sections is invalid.
+  if (JSON.parse(lexical).root.children.length) return lexical;
+}
+
 function inlineText(leaf: z.infer<typeof inline>) {
   return leaf.type === "linebreak" ? "\n" : leaf.text;
 }
@@ -263,6 +275,8 @@ const formats = [
   [4, "s"],
   [8, "u"],
   [16, "code"],
+  [32, "sub"],
+  [64, "sup"],
 ] as const;
 
 const insideOut = [...formats].reverse();
