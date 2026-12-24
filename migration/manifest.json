@@ -2183,7 +2183,7 @@
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
-          79, 80, 81, 82, 83, 84, 85, 86, 87, 88
+          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89
         ],
         "operations": [
           {
@@ -5006,6 +5006,94 @@
             "target": "apps/worker/src/posts/rss.ts uses the same readerHtml function as the Content API before preparing the feed entry.",
             "gaps": ["G03", "G05", "G06"],
             "issues": [88]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Preserve both shared buttons and full staff text through post and page edits",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and plaintext.ts preserve the saved document and marked body.",
+            "gaps": ["G03", "G06"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Select both buttons for guests and the matching button for each member through a grant",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts resolves current access and web-cards.ts filters the blocks independently.",
+            "gaps": ["G03", "G06"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Simulate anonymous, free and paid draft views of buttons shared with guests",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts applies the simulated reader to the body. UUID sharing metadata remains a separate open difference.",
+            "gaps": ["G03", "G06"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Keep both buttons shared with guests in keyed post and page bodies",
+            "classification": "port",
+            "target": "packages/database/src/index.ts applies anonymous filtering to keyed reads even with a member cookie.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+            "operation": "Project text and excerpts for both shared buttons without the HTML field",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and public.ts derive projections from the filtered body.",
+            "gaps": ["G06", "G12"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/frontend/meta/excerpt.js",
+            "operation": "Select live sharing and Article descriptions for buttons shared with guests",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.ts uses the filtered text for automatic descriptions.",
+            "gaps": ["G05", "G06"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Include both guest-visible links in the public feed item",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts uses the anonymous reader projection for the feed item.",
+            "gaps": ["G05", "G06"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/search-index-public.js",
+            "operation": "Compare both guest-visible labels in search excerpts with and without a member cookie",
+            "classification": "port",
+            "target": "packages/database/src/index.ts filters the prefix and full-body fallback. Search differences remain separately tracked under G06b and G12b.",
+            "gaps": ["G06", "G12"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Select independent email segments for buttons visible to guests and one member group",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts derives preview content and preheaders for each requested audience.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Submit buttons shared with guests to local subscribers by their email settings",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts selects per-recipient content and tracks only included links.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [89]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+            "operation": "Apply outbound attribution to both guest-visible RSS links",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts applies the reader transformation after access filtering.",
+            "gaps": ["G03", "G05", "G06"],
+            "issues": [89]
           }
         ],
         "status": "in-progress",
@@ -5087,7 +5175,8 @@
           "#85 · G03e · migration/remediation/G03e-preview-dividers.md · packages/parity/test/preview-dividers.test.ts, newsletter-dividers.test.ts and newsletter-preheader-delivery.test.ts · Ten draft web previews, two changes from public to restricted access, six newsletter previews and four local deliveries agreed on the first boundary. Revoking complimentary access hid both protected paragraphs.",
           "#86 · G03e and G06b · migration/remediation/G03e-web-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Granting complimentary access hid the button and revoking it restored the link. Six previews and four local deliveries followed the separate email segment.",
           "#87 · G03e and G06b · migration/remediation/G03e-paid-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · A complimentary grant revealed the paid button for one of two readers and revocation hid it again. Six previews and four local submissions followed the combined and free email settings. packages/database/test/subscriptions.test.ts also checks synthetic activation and cancellation events.",
-          "#88 · G03e and G06b · migration/remediation/G03e-member-guest-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both members kept the member link through a grant and revocation. Visitors received only the guest link. Three previews and two local submissions followed the separate email segments."
+          "#88 · G03e and G06b · migration/remediation/G03e-member-guest-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both members kept the member link through a grant and revocation. Visitors received only the guest link. Three previews and two local submissions followed the separate email segments.",
+          "#89 · G03e and G06b · migration/remediation/G03e-shared-guest-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Ghost and the Worker showed guests both links. A grant switched only the first reader to the paid link. Three previews and two local submissions followed the opposite email segments in packages/parity/newsletter-buttons.ts."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -5166,7 +5255,8 @@
           "#85 · Independent review requested checks that the article remains listed with an empty preview and that decoded newsletter text also omits protected paragraphs. Both checks were added.",
           "#86 · Independent review found collapsed line breaks in live Article descriptions. The paired comparison now checks exact descriptions. Search labels and UUID preview metadata remain open.",
           "#87 · Independent review checked post gating, grant changes, keyed reads and the separate email path. Seven article body pairs agreed on visibility and placement. Search labels, preview metadata and the G05f lettering difference remain open.",
-          "#88 · Independent review prompted full URL and RSS anchor checks. The guest feed link lacked attribution on six reads until rss.ts applied the reader transformation after access filtering. Seven body pairs agreed on visibility and placement. G05f lettering, G06b preview metadata and G12b search labels remain open."
+          "#88 · Independent review prompted full URL and RSS anchor checks. The guest feed link lacked attribution on six reads until rss.ts applied the reader transformation after access filtering. Seven body pairs agreed on visibility and placement. G05f lettering, G06b preview metadata and G12b search labels remain open.",
+          "#89 · Independent review checked the reader filter after post access, exact attributed links and email selection. Seven article body pairs matched on placement and visibility. G05f lettering and G06b draft metadata remain open. Both labels in this search comparison were public."
         ]
       }
     },
@@ -5572,7 +5662,8 @@
         "target": "Reuse Koenig nodes in Admin. Port the supported web renderers to typed Worker functions. Unverified families and email output remain open in G03 and G08.",
         "gaps": ["G03", "G04", "G08"],
         "issues": [
-          11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87, 88
+          11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87,
+          88, 89
         ],
         "status": "in-progress",
         "evidence": [
@@ -5598,7 +5689,8 @@
           "#85 · G03e · migration/remediation/G03e-preview-dividers.md · packages/parity/test/preview-dividers.test.ts and newsletter-dividers.test.ts · Both publications kept two paywall nodes and their web comments. The email-only note stayed out of saved web text.",
           "#86 · G03e and G06b · migration/remediation/G03e-web-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · Both publications preserved the marked button and surrounding text, including a button as the only node.",
           "#87 · G03e and G06b · migration/remediation/G03e-paid-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · Both publications retained the paid-only button, its marked HTML and staff text on a public post and page. The Worker previously refused the post edit and draft creates.",
-          "#88 · G03e and G06b · migration/remediation/G03e-member-guest-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · Ghost accepted adjacent members-only and guest-only buttons where the Worker returned 422. Both now retain both markers and labels on post and page writes. Keyed reads keep only the guest button."
+          "#88 · G03e and G06b · migration/remediation/G03e-member-guest-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · Ghost accepted adjacent members-only and guest-only buttons where the Worker returned 422. Both now retain both markers and labels on post and page writes. Keyed reads keep only the guest button.",
+          "#89 · G03e and G06b · migration/remediation/G03e-shared-guest-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · Ghost accepted the post edit and draft creates refused by the Worker. Both now preserve the two marked buttons, web and email settings and full text on post and page writes."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -5623,7 +5715,8 @@
           "#85 · Independent review checked the leading divider and the separate paragraphs between and after markers. Editor insertion and nested card visibility remain open.",
           "#86 · Independent review covered the complete free web shape and refusal of unsupported settings. Other web segments, editor controls and nested cards remain open.",
           "#87 · Independent review prompted an exact origin and path check for visible links. Worker refusal controls for unknown or incomplete settings do not establish Ghost parity. Other segments, editor controls and nested restrictions remain open.",
-          "#88 · Independent review checked the two complete web settings and separate newsletter audiences. Worker refusal controls for missing email settings do not establish how Ghost handles incomplete inputs. Other combinations and nested cards remain open."
+          "#88 · Independent review checked the two complete web settings and separate newsletter audiences. Worker refusal controls for missing email settings do not establish how Ghost handles incomplete inputs. Other combinations and nested cards remain open.",
+          "#89 · Independent review cleared the complete web settings and preserved audience controls. Six rejected Worker edits kept the saved revision. Ghost handling of incomplete settings, other cards and editor controls remains open."
         ],
         "operations": [
           {
@@ -6217,6 +6310,22 @@
             "target": "packages/database/src/web-cards.ts emits the Koenig markers and surrounding line breaks. apps/worker/src/posts/lexical.ts selects the email audience separately.",
             "gaps": ["G03", "G08"],
             "issues": [88]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+            "operation": "Save adjacent buttons shared with guests and one member group on posts and pages",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts validates both complete web and email settings without changing the saved document.",
+            "gaps": ["G03"],
+            "issues": [89]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Mark buttons shared with guests and one member group independently of email selection",
+            "classification": "port",
+            "target": "packages/database/src/web-cards.ts emits the original Koenig markers and line breaks. Email selection stays in apps/worker/src/posts/lexical.ts.",
+            "gaps": ["G03", "G08"],
+            "issues": [89]
           }
         ]
       }

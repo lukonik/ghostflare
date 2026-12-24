@@ -3,6 +3,7 @@ import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
 import { admin, type MailPublication, withMemberPublication } from "../member-helpers";
+import { newsletterButtons } from "../newsletter-buttons";
 import type { BulkAttempt } from "../staff-mail";
 
 const changed = import.meta.env.MODE === "changed";
@@ -214,60 +215,44 @@ test.each([
   },
 );
 
-test("Delivered newsletters select complementary web buttons by email segment", async () => {
-  await withDeliveries(async (send, { origin, read }) => {
-    const member = {
-      type: "button",
-      version: 1,
-      buttonText: "Reserve a berth",
-      buttonUrl: "https://example.test/berths/",
-      visibility: {
-        web: { nonMember: false, memberSegment: "status:free,status:-free" },
-        email: { memberSegment: "status:free" },
-      },
-    };
-    const guest = {
-      type: "button",
-      version: 1,
-      buttonText: "Visit the quay",
-      buttonUrl: "https://example.test/quay/",
-      visibility: {
-        web: { nonMember: true, memberSegment: "" },
-        email: { memberSegment: "status:-free" },
-      },
-    };
-    const sent = await send("Pier access", [member, guest]);
-    for (const { paid, article, html, buttons, plaintext, preheader } of sent) {
-      const label = paid ? "complimentary" : "free";
-      const visible = paid ? guest : member;
-      const hidden = paid ? member : guest;
-      const link = visible.buttonText + " [" + visible.buttonUrl + "]";
-      const observed = changed && paid ? preheader + hidden.buttonText : preheader;
-      expect.soft(observed, label + " preheader").toBe([opening, note, link].join("\n\n"));
-      expect.soft(article, label + " article").toContain(note);
-      expect.soft(plaintext, label + " plaintext").toContain(opening + "\n\n" + note);
-      for (const output of [html, plaintext]) {
-        expect.soft(output, label + " hidden label").not.toContain(hidden.buttonText);
-        expect.soft(output, label + " hidden URL").not.toContain(hidden.buttonUrl);
+test.each(["complementary", "shared guest"] as const)(
+  "Delivered newsletters select %s web buttons by email segment",
+  async (audience) => {
+    await withDeliveries(async (send, { origin, read }) => {
+      const { forFree, forPaid } = newsletterButtons(audience);
+      const sent = await send("Pier access", [forFree, forPaid]);
+      for (const { paid, article, html, buttons, plaintext, preheader } of sent) {
+        const label = paid ? "complimentary" : "free";
+        const visible = paid ? forPaid : forFree;
+        const hidden = paid ? forFree : forPaid;
+        const link = visible.buttonText + " [" + visible.buttonUrl + "]";
+        const observed = changed && paid ? preheader + hidden.buttonText : preheader;
+        expect.soft(observed, label + " preheader").toBe([opening, note, link].join("\n\n"));
+        expect.soft(article, label + " article").toContain(note);
+        expect.soft(plaintext, label + " plaintext").toContain(opening + "\n\n" + note);
+        for (const output of [html, plaintext]) {
+          expect.soft(output, label + " hidden label").not.toContain(hidden.buttonText);
+          expect.soft(output, label + " hidden URL").not.toContain(hidden.buttonUrl);
+        }
+        expect(
+          buttons.map((a) => a.text),
+          label + " links",
+        ).toEqual([visible.buttonText]);
+        const url = new URL(buttons[0].href);
+        assert(url.origin === origin && url.pathname.startsWith("/r/"), "Expected a local link");
+        expect
+          .soft(plaintext, label + " text link")
+          .toContain(visible.buttonText + " [" + url.href + "]");
+        const redirect = await read(url.pathname + url.search);
+        expect(redirect.status, label + " redirect").toBe(302);
+        const destination = new URL(redirect.headers.get("location")!);
+        expect
+          .soft(destination.href, label + " destination")
+          .toBe(visible.buttonUrl + "?ref=" + new URL(origin).hostname);
       }
-      expect(
-        buttons.map((a) => a.text),
-        label + " links",
-      ).toEqual([visible.buttonText]);
-      const url = new URL(buttons[0].href);
-      assert(url.origin === origin && url.pathname.startsWith("/r/"), "Expected a local link");
-      expect
-        .soft(plaintext, label + " text link")
-        .toContain(visible.buttonText + " [" + url.href + "]");
-      const redirect = await read(url.pathname + url.search);
-      expect(redirect.status, label + " redirect").toBe(302);
-      const destination = new URL(redirect.headers.get("location")!);
-      expect
-        .soft(destination.origin + destination.pathname, label + " destination")
-        .toBe(visible.buttonUrl);
-    }
-  });
-});
+    });
+  },
+);
 
 test("Delivered newsletters use the first of two repeated dividers for free readers on paid posts", async () => {
   await withDeliveries(async (send) => {

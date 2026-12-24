@@ -22,15 +22,21 @@ test.each(["free", "paid"] as const)(
 test("A public post or page can have complementary member and guest buttons", () =>
   compareButtonEdit("complementary"));
 
-async function compareButtonEdit(audience: "free" | "paid" | "complementary") {
+test("A public post or page can have shared guest buttons for opposite member segments", () =>
+  compareButtonEdit("shared guest"));
+
+async function compareButtonEdit(audience: "free" | "paid" | "complementary" | "shared guest") {
   const segment = {
     free: "status:free",
     paid: "status:-free",
     complementary: "status:free,status:-free",
+    "shared guest": "status:-free",
   }[audience];
-  const paired = audience === "complementary";
+  const shared = audience === "shared guest";
+  const paired = audience === "complementary" || shared;
+  const secondSegment = shared ? "status:free" : "";
   await withMemberPublication(
-    async ({ page, password, read }) => {
+    async ({ page, password, read, origin }) => {
       const api = page.request;
       const session = await api.post(admin + "session/", {
         data: { username: fixture.email, password },
@@ -40,7 +46,7 @@ async function compareButtonEdit(audience: "free" | "paid" | "complementary") {
       assert(key);
       const button = { type: "button", buttonUrl: "https://example.com/sailings" };
       const visibility = {
-        web: { nonMember: false, memberSegment: segment },
+        web: { nonMember: shared, memberSegment: segment },
         email: { memberSegment: paired ? "status:free" : "status:free,status:-free" },
       };
       const guest = {
@@ -48,7 +54,7 @@ async function compareButtonEdit(audience: "free" | "paid" | "complementary") {
         buttonUrl: "https://example.com/day-pass?ref=port",
         buttonText: "Guest timetable",
         visibility: {
-          web: { nonMember: true, memberSegment: "" },
+          web: { nonMember: true, memberSegment: secondSegment },
           email: { memberSegment: "status:-free" },
         },
       };
@@ -56,11 +62,18 @@ async function compareButtonEdit(audience: "free" | "paid" | "complementary") {
       const guestHtml =
         '<div class="kg-card kg-button-card kg-align-center"><a href="https://example.com/day-pass?ref=port" class="kg-btn kg-btn-accent">Guest timetable</a></div>';
       const guestBlock = paired
-        ? '\n<!--kg-gated-block:begin nonMember:true memberSegment:"" -->' +
+        ? `\n<!--kg-gated-block:begin nonMember:true memberSegment:"${secondSegment}" -->` +
           guestHtml +
           "<!--kg-gated-block:end-->\n"
         : "";
-      const publicText = paired ? "\n\n\nGuest timetable\n" : "\n\n";
+      const label = "Button Title";
+      const stored = "\n" + label + "\n" + (paired ? "\nGuest timetable\n" : "");
+      const publicText = shared ? stored : paired ? "\n\n\nGuest timetable\n" : "\n\n";
+      const attributed = button.buttonUrl + "?ref=" + new URL(origin).hostname;
+      const firstHtml = shared
+        ? `<div class="kg-card kg-button-card kg-align-center"><a href="${attributed}" class="kg-btn kg-btn-accent">${label}</a></div>`
+        : "";
+      const publicHtml = "\n" + firstHtml + "\n" + (paired ? "\n" + guestHtml + "\n" : "");
       const params = { formats: "lexical,html,plaintext" };
       for (const type of ["posts", "pages"]) {
         const title = "Departure " + type;
@@ -73,7 +86,6 @@ async function compareButtonEdit(audience: "free" | "paid" | "complementary") {
         const path = admin + type + "/" + initial.id + "/";
         const url = "/ghost/api/content/" + type + "/slug/" + initial.slug + "/?key=" + key;
         const query = url + "&formats=html,plaintext";
-        const label = "Button Title";
         const prior = await read(query);
         expect(prior.status).toBe(200);
         expect(JSON.parse(await prior.text())[type][0]).toMatchObject({
@@ -93,12 +105,11 @@ async function compareButtonEdit(audience: "free" | "paid" | "complementary") {
           expect
             .soft(post.html)
             .toBe(
-              `\n<!--kg-gated-block:begin nonMember:false memberSegment:"${segment}" -->` +
+              `\n<!--kg-gated-block:begin nonMember:${shared} memberSegment:"${segment}" -->` +
                 initial.html +
                 "<!--kg-gated-block:end-->\n" +
                 guestBlock,
             );
-          const stored = "\n" + label + "\n" + (paired ? "\nGuest timetable\n" : "");
           expect.soft(post).toMatchObject({ plaintext: stored, excerpt: stored });
         }
         for (const address of [query, url + "&fields=plaintext,excerpt"]) {
@@ -110,13 +121,42 @@ async function compareButtonEdit(audience: "free" | "paid" | "complementary") {
           expect.soft(row, type).toMatchObject({ plaintext: publicText, excerpt: publicText });
           if (address === query)
             expect.soft(row).toMatchObject({
-              html: paired ? "\n\n\n" + guestHtml + "\n" : "\n\n",
+              html: publicHtml,
               access: true,
             });
           else expect.soft(row).not.toHaveProperty("html");
         }
         const custom = "Public ticket information";
         const [current] = (await saved.json())[type];
+        if (worker && shared) {
+          for (const invalid of [
+            { web: visibility.web },
+            { web: guest.visibility.web },
+            { web: { nonMember: true, memberSegment: "unknown" }, email: visibility.email },
+          ]) {
+            const rejected = await api.put(path, {
+              data: {
+                [type]: [
+                  {
+                    updated_at: current.updated_at,
+                    lexical: documentWith({ ...button, visibility: invalid }),
+                  },
+                ],
+              },
+            });
+            expect(rejected.status(), type).toBe(422);
+            expect((await rejected.json()).errors[0].type).toBe("ValidationError");
+            const reopened = await api.get(path, { params });
+            expect(reopened.status()).toBe(200);
+            expect((await reopened.json())[type][0]).toMatchObject({
+              lexical: current.lexical,
+              html: current.html,
+              plaintext: current.plaintext,
+              updated_at: current.updated_at,
+              status: "published",
+            });
+          }
+        }
         const update = await api.put(path, {
           data: { [type]: [{ updated_at: current.updated_at, custom_excerpt: custom }] },
         });

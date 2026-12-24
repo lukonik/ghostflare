@@ -82,7 +82,10 @@ const restrictedButton = visibility.unwrap().extend({
       nonMember: z.literal(false),
       memberSegment: z.enum(["status:free", "status:-free", allMembers]),
     }),
-    z.object({ nonMember: z.literal(true), memberSegment: z.literal("") }),
+    z.object({
+      nonMember: z.literal(true),
+      memberSegment: z.enum(["", "status:free", "status:-free"]),
+    }),
   ]),
   email: z.object({ memberSegment: z.string() }),
 });

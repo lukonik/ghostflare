@@ -87,6 +87,8 @@ test.each(["status:free", "status:-free", "status:free,status:-free"])(
         "X".repeat(size) +
         "</div><!--kg-gated-block:end-->" +
         '<!--kg-gated-block:begin nonMember:true memberSegment:"" -->Visitor<!--kg-gated-block:end-->' +
+        '<!--kg-gated-block:begin nonMember:true memberSegment:"status:free" -->Day<!--kg-gated-block:end-->' +
+        '<!--kg-gated-block:begin nonMember:true memberSegment:"status:-free" -->Season<!--kg-gated-block:end-->' +
         "<p>Public</p>";
       await posts.create({ ...draft("button-" + size), html }, "owner");
     }
@@ -95,7 +97,10 @@ test.each(["status:free", "status:-free", "status:free,status:-free"])(
       expect(html).not.toContain("kg-gated-block");
       return html.replace(/<[^>]+>/g, "");
     });
-    expect(index.map((row) => row.excerpt)).toEqual(["VisitorPublic", "VisitorPublic"]);
+    expect(index.map((row) => row.excerpt)).toEqual([
+      "VisitorDaySeasonPublic",
+      "VisitorDaySeasonPublic",
+    ]);
   },
 );
 

@@ -318,42 +318,31 @@ test.each(["post", "page"] as const)(
     const [, paid] = await listTiers(db);
     const member = (await addAdminMember(db, { ...person, tiers: [], newsletters: [] }, "owner"))!;
     const reader = { uuid: member.uuid };
-    const begin = '<!--kg-gated-block:begin nonMember:false memberSegment:"status:free" -->';
+    function gated(link: string, nonMember: boolean, segment: string) {
+      return `<!--kg-gated-block:begin nonMember:${nonMember} memberSegment:"${segment}" -->${link}<!--kg-gated-block:end-->`;
+    }
     const card = '<a href="/free/">Free timetable</a>';
-    const block = begin + card + "<!--kg-gated-block:end-->";
     const paidCard = '<a href="/paid/">Cabin timetable</a>';
-    const paidBlock =
-      '<!--kg-gated-block:begin nonMember:false memberSegment:"status:-free" -->' +
-      paidCard +
-      "<!--kg-gated-block:end-->";
     const guest = '<a href="/visit/">Visitor pass</a>';
-    const guestBlock =
-      '<!--kg-gated-block:begin nonMember:true memberSegment:"" -->' +
-      guest +
-      "<!--kg-gated-block:end-->";
     const members = '<a href="/account/">Member pass</a>';
-    const membersBlock =
-      '<!--kg-gated-block:begin nonMember:false memberSegment:"status:free,status:-free" -->' +
-      members +
-      "<!--kg-gated-block:end-->";
+    const guestFree = '<a href="/day/">Day ticket</a>';
+    const guestPaid = '<a href="/season/">Season ticket</a>';
+    const blocks = [
+      gated(guest, true, ""),
+      gated(members, false, "status:free,status:-free"),
+      gated(card, false, "status:free"),
+      gated(paidCard, false, "status:-free"),
+      gated(guestFree, true, "status:free"),
+      gated(guestPaid, true, "status:-free"),
+    ];
     const boundary = "<!--members-only-->";
-    const html =
-      preview +
-      guestBlock +
-      membersBlock +
-      block +
-      paidBlock +
-      boundary +
-      paidBlock +
-      block +
-      membersBlock +
-      guestBlock +
-      "Cabin";
+    const html = preview + blocks.join("") + boundary + [...blocks].reverse().join("") + "Cabin";
+    const publicPreview = preview + guest + guestFree + guestPaid;
     const saved = await repo.create({ ...draft, visibility: "paid", html }, "owner");
     expect((await repo.findById(saved.id))?.html).toBe(html);
     expect(await repo.findPublicById(saved.id, { uuid: "unknown" })).toMatchObject({
       access: false,
-      html: preview + guest,
+      html: publicPreview,
     });
     const check = async (access: boolean, expected: string) => {
       const detail = await repo.findPublicById(saved.id, reader);
@@ -368,13 +357,24 @@ test.each(["post", "page"] as const)(
         type === "post"
           ? await repo.findContentById(saved.id)
           : await repo.findContentPage({ id: saved.id });
-      expect(keyed).toMatchObject({ access: false, html: preview + guest });
+      expect(keyed).toMatchObject({ access: false, html: publicPreview });
     };
-    await check(false, preview + members + card);
+    await check(false, preview + members + card + guestFree);
     await setMemberTiers(db, member.id, [paid.id], "owner");
-    await check(true, preview + members + paidCard + boundary + paidCard + members + "Cabin");
+    await check(
+      true,
+      preview +
+        members +
+        paidCard +
+        guestPaid +
+        boundary +
+        guestPaid +
+        paidCard +
+        members +
+        "Cabin",
+    );
     await setMemberTiers(db, member.id, [], "owner");
-    await check(false, preview + members + card);
+    await check(false, preview + members + card + guestFree);
   },
 );
 

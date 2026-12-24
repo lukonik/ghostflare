@@ -65,6 +65,8 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03e · Buttons shared with guests and one member group · [#89](https://github.com/lukonik/ghostflare/issues/89) · 24 December 2026.** Ghost saved two adjacent buttons with `nonMember: true`, one for free members and one for paid members. The Worker returned 422 on `89b2eb2`. Both now [preserve the complete settings](remediation/G03e-shared-guest-buttons.md#paired-results), including the separate email segments. In a separate newsletter fixture, each button went to the opposite member group by email. Six Worker refusal controls preserved the revision. Incomplete settings and buttons hidden from all web readers still need comparison.
+
 **G03e · Adjacent member and guest buttons · [#88](https://github.com/lukonik/ghostflare/issues/88) · 24 December 2026.** Ghost accepted the public post edit and three creates where the Worker returned 422 on `14971b6`. The [paired comparisons](remediation/G03e-member-guest-buttons.md#paired-results) now preserve both web settings, markers and labels for staff. Keyed post and page reads return only the guest button. Three previews and two local deliveries followed the separate email segments. Incomplete inputs, other combinations and nested cards remain open.
 
 **G03e · Paid web button · [#87](https://github.com/lukonik/ghostflare/issues/87) · 24 December 2026.** The Worker refused a complete paid-only button on a public post with 422. Ghost accepted it. The [post and page comparisons](remediation/G03e-paid-buttons.md#paired-results) now preserve the editable document, marked HTML and full staff text. A distinct free-only email setting shows the link to a free subscriber even though the article hides it from that reader. Six previews and four local submissions agree. Incomplete and unknown settings remain [separate validation cases](remediation/G03e-paid-buttons.md#open-differences).
@@ -205,6 +207,8 @@ The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous 
 
 ### G06
 
+**G06b · Guests and one member group · [#89](https://github.com/lukonik/ghostflare/issues/89) · 24 December 2026.** In the [paired comparison](remediation/G03e-shared-guest-buttons.md#paired-results), a guest saw both links. A complimentary grant switched one reader from the invitation to the timetable. Revocation restored the invitation. The second reader kept the invitation throughout. Both links appeared in the anonymous feed and keyed HTML. Simulated draft bodies and live descriptions agreed. [UUID metadata](remediation/G03e-shared-guest-buttons.md#open-differences) remains open.
+
 **G06b · Member and guest views · [#88](https://github.com/lukonik/ghostflare/issues/88) · 24 December 2026.** On both sites the guest saw the invitation. Both members saw the timetable, including when the first member gained and lost a complimentary grant. The [live article, descriptions and preview bodies](remediation/G03e-member-guest-buttons.md#paired-results) agreed. A stricter check found missing [RSS link attribution](remediation/G03e-member-guest-buttons.md#feed-attribution) on the Worker. The guest feed link now matches Ghost on all six reads. The wider G06e feed checks and G03h link cases remain open.
 
 **G06b · Two signed-in readers · [#87](https://github.com/lukonik/ghostflare/issues/87) · 24 December 2026.** Granting one reader complimentary access revealed the paid button and hid the free button. Revocation reversed both changes. The other free member and a guest kept their original views. [Paired checks](remediation/G03e-paid-buttons.md#paired-results) cover live descriptions, filtered previews, keyed reads, listings and RSS. [D1 checks](../packages/database/test/subscriptions.test.ts) also cover activation, scheduled cancellation and the final cancellation event for a synthetic subscription. The [search and UUID metadata differences](remediation/G03e-paid-buttons.md#open-differences) persist for paid-only buttons. Gifts, authenticated reader API projections and hosted cache behavior remain open.
@@ -326,6 +330,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12b and G06b · Guest access to both labels · [#89](https://github.com/lukonik/ghostflare/issues/89).** When both buttons permit guests, [both search indexes](remediation/G03e-shared-guest-buttons.md#paired-results) return both labels without the URLs, including with a member cookie. The earlier question about labels hidden from guests remains open.
 
 **G12b and G06b · Adjacent button labels · [#88](https://github.com/lukonik/ghostflare/issues/88).** The [public search excerpt](remediation/G03e-member-guest-buttons.md#open-differences) contained both labels on Ghost and only the guest label on the Worker, with and without a member cookie. Neither exposed either URL. The #86 decision on disclosure remains open.
 

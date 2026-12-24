@@ -2037,6 +2037,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 89,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Save adjacent buttons shared with guests and one member group on posts and pages",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Mark buttons shared with guests and one member group independently of email selection",
+      ],
+    ],
+  },
+  {
+    issue: 89,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve both shared buttons and full staff text through post and page edits",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Select both buttons for guests and the matching button for each member through a grant",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Simulate anonymous, free and paid draft views of buttons shared with guests",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Keep both buttons shared with guests in keyed post and page bodies",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project text and excerpts for both shared buttons without the HTML field",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Select live sharing and Article descriptions for buttons shared with guests",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Include both guest-visible links in the public feed item",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare both guest-visible labels in search excerpts with and without a member cookie",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select independent email segments for buttons visible to guests and one member group",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Submit buttons shared with guests to local subscribers by their email settings",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+        "Apply outbound attribution to both guest-visible RSS links",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
