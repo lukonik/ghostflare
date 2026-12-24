@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { tagKey, tagsKey, type SelectedTag } from "../tags/api";
 import type { TierReference } from "../tiers/api";
 import {
+  draftSlug,
   editorialResources,
   editorUrl,
   loadPost,
@@ -185,8 +186,16 @@ export function usePostEditor(
     };
   }, [post, queryClient, revertOpen, type]);
 
+  // A saved title may still need a suggestion on the next body edit.
+  const retrySlug = useRef(false);
   const save = useMutation({
-    mutationFn: (canvas: Partial<Canvas>) => writePost(type, canvas, savedPost.current),
+    mutationFn: async (canvas: Partial<Canvas>) => {
+      const previous = savedPost.current;
+      const proposal = await draftSlug(initial, previous, canvas.title, retrySlug.current);
+      const saved = await writePost(type, { ...canvas, slug: proposal?.slug }, previous);
+      if (proposal) retrySlug.current = proposal.retry;
+      return saved;
+    },
   });
   const changeStatus = useMutation({
     mutationFn: ({

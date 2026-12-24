@@ -105,30 +105,57 @@ export async function loadPost(type: EditorialType, id: string) {
   return post;
 }
 
+export async function draftSlug(
+  initial: Post | undefined,
+  previous: Post | undefined,
+  title: string | undefined,
+  retry: boolean,
+) {
+  if (
+    !previous ||
+    previous.published_at ||
+    previous.status !== "draft" ||
+    title === undefined ||
+    (title === previous.title && !retry)
+  )
+    return;
+  // Infer ownership on load. A collision or failed lookup during this
+  // editing session does not turn an automatic address into a custom one.
+  const custom =
+    initial?.slug &&
+    initial.title !== "(Untitled)" &&
+    !initial.title.endsWith("(Copy)") &&
+    initial.slug !== slugify(initial.title);
+  const current = previous.slug;
+  if (custom || !title || title === "(Untitled)") return { slug: current, retry: false };
+  try {
+    const name = encodeURIComponent(slugify(title));
+    const result = await getAdmin<{ slugs: { slug: string }[] }>(
+      `slugs/post/${name}/${encodeURIComponent(previous.id)}/`,
+    );
+    const suggestion = result.slugs[0]?.slug;
+    if (typeof suggestion === "string" && suggestion.trim())
+      return { slug: suggestion, retry: false };
+  } catch {
+    // A failed suggestion must not discard the title edit or change its URL.
+  }
+  return { slug: current, retry: true };
+}
+
 export async function writePost(
   type: EditorialType,
-  canvas: Partial<Canvas>,
+  canvas: Partial<Canvas> & { slug?: string },
   previous?: Post,
   status = previous?.status ?? "draft",
   publishedAt?: string | null,
   send?: NewsletterSend,
 ): Promise<Post> {
   const { plural } = editorialResources[type];
-  // The editor follows draft title changes until the slug is customized.
-  // API callers who omit the slug expect the existing permalink to survive.
-  const updateSlug =
-    type === "post" &&
-    previous &&
-    !previous.published_at &&
-    status === "draft" &&
-    previous.slug === slugify(previous.title) &&
-    canvas.title !== undefined &&
-    canvas.title !== previous.title;
   const body = {
     [plural]: [
       {
         title: canvas.title === undefined ? undefined : canvas.title || "(Untitled)",
-        slug: updateSlug ? slugify(canvas.title || "(Untitled)") : undefined,
+        slug: canvas.slug,
         lexical: canvas.lexical,
         visibility: canvas.visibility,
         tiers: canvas.tiers?.map(({ id }) => ({ id })),

@@ -523,15 +523,16 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
     // All post and page statuses share the unique slug index. Walk only the
     // occupied prefix (base, base-2, base-3, ...) in a single D1 statement.
     // The unique constraint still guards against a concurrent writer.
-    async availableSlug(base: string, reusable: string | null = null) {
+    async availableSlug(base: string, reusableId: string | null = null) {
       const taken = await binding
-        .prepare(`WITH RECURSIVE occupied(n) AS (
-          SELECT 1 FROM posts WHERE slug = ?1 AND slug IS NOT ?2
+        .prepare(`WITH RECURSIVE reusable AS (SELECT slug FROM posts WHERE id = ?2),
+        occupied(n) AS (
+          SELECT 1 FROM posts WHERE slug = ?1 AND slug IS NOT (SELECT slug FROM reusable)
           UNION ALL
           SELECT n + 1 FROM occupied JOIN posts ON posts.slug = ?1 || '-' || (n + 1)
-          WHERE posts.slug IS NOT ?2
+          WHERE posts.slug IS NOT (SELECT slug FROM reusable)
         ) SELECT count(*) AS taken FROM occupied`)
-        .bind(base, reusable)
+        .bind(base, reusableId)
         .first<number>("taken");
       if (taken === null) throw new Error("Missing slug count");
       return taken === 0 ? base : base + "-" + (taken + 1);

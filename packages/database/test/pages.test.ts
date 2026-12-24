@@ -125,6 +125,8 @@ test("slug selection stops at the first free number across posts and pages", asy
     .bind(draft.lexical, draft.html, "2026-12-01", "2026-12-01", JSON.stringify(slugs))
     .run();
   expect(await posts.availableSlug("news")).toBe("news-1001");
+  expect(await pages.availableSlug("news", "1")).toBe("news");
+  expect(await posts.availableSlug("news", "news")).toBe("news-1001");
   expect(await pages.availableSlug("news-2")).toBe("news-2-3");
   expect(await pages.availableSlug("news", "news-32")).toBe("news-32");
 

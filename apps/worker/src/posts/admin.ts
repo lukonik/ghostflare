@@ -252,6 +252,15 @@ export async function adminPosts(
   execution: ExecutionContext,
 ) {
   const { pathname, searchParams, origin } = new URL(request.url);
+  // Both editors ask for a post slug. The current record can keep its
+  // address, even when it is a page or already has a numeric suffix.
+  const suggestion = /^\/ghost\/api\/admin\/slugs\/post\/([^/]+)(?:\/([\w-]+))?\/?$/.exec(pathname);
+  if (suggestion && request.method === "GET") {
+    const name = segment(suggestion[1]);
+    if (!name) return failure(400, "BadRequestError", "Invalid slug name.");
+    const slug = await createPostRepository(env.DB).availableSlug(slugify(name), suggestion[2]);
+    return respond(200, { slugs: [{ slug }] });
+  }
   const match =
     /^\/ghost\/api\/admin\/(posts|pages)(?:\/(?:slug\/([^/]+)|([a-z0-9_-]+)))?\/?$/.exec(pathname);
   if (!match && !/^\/ghost\/api\/admin\/tags(?:\/|$)/.test(pathname)) return;
@@ -452,19 +461,13 @@ export async function adminPosts(
     });
   }
   const titleChanged = existing && title !== existing.title;
-  const automatic =
-    type === "page" &&
-    titleChanged &&
-    !existing.publishedAt &&
-    input.status !== "published" &&
-    existing.slug === slugify(existing.title);
-  // Keep the saved suffix verbatim. A title change can reuse the draft's
-  // own URL, but a slug-only change counts the previous slug as occupied.
-  const requested = input.slug || (automatic ? title : existing?.slug) || title;
+  // Only the editor proposes a new address for a renamed draft. A client
+  // that omits the slug keeps the saved value, including any suffix.
+  const requested = input.slug || existing?.slug || title;
   const slug =
     requested === existing?.slug
       ? requested
-      : await repo.availableSlug(slugify(requested), titleChanged ? existing.slug : null);
+      : await repo.availableSlug(slugify(requested), titleChanged ? existing.id : null);
   const visibility = input.visibility ?? existing?.visibility ?? "public";
   const tiers = visibility === "tiers" ? input.tiers?.map((tier) => tier.id) : undefined;
   // Authors may round-trip the existing audience but cannot change its

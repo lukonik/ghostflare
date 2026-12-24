@@ -754,6 +754,22 @@ done
 
 Expect three failures in changed mode. The checks substitute `-32` for the 33rd saved slug in both collections and the previous suffix for the integration’s published slug. The ordinary run must pass all three. See the [expected sequence, stale write and limits](../../migration/remediation/G12d-draft-slugs.md).
 
+## Compare draft title edits
+
+Run from the root with Docker, Chrome, a frozen install and ports 31061, 31063 and 31064 free. The two fixtures create disposable publications. Use ports 2530 and 2531 for the separate [credential checks](test/admin-tokens.test.ts).
+
+```sh
+pnpm build
+for target in 0 1; do
+  PARITY_WORKER=$target pnpm parity test/title-only-drafts.test.ts test/editor-draft-slugs.test.ts --mode changed --reporter=verbose
+  PARITY_WORKER=$target pnpm parity test/title-only-drafts.test.ts test/editor-draft-slugs.test.ts test/admin-tokens.test.ts --reporter=verbose
+done
+```
+
+[Title-only API edits](test/title-only-drafts.test.ts) keep the old address. The [editor](test/editor-draft-slugs.test.ts) submits a slug with the changed title. Check the first save, another rename before reload, a fresh editor and publication. The failed suggestion case also checks a body-only save after recovery. Compare the 16 draft and public pairs under `packages/parity/test-results/editor-draft-slugs/` locally.
+
+Expect three failures in changed mode. The API comparisons substitute a suffixed address after the stale request for both resources. The editor comparison removes the suffix from the occupied page’s submitted slug. Normal mode must pass. See [results and limits](../../migration/remediation/G12d-title-edits.md).
+
 ## Compare publication webhooks
 
 Run from the repository root with Docker and the frozen workspace install. Leave loopback ports 2393, 2394 and 2538 free. The [receiver](webhook-receiver.ts) runs beside [disposable Ghost](webhook-ghost-target.ts) in its network namespace, then on a temporary loopback port for the Worker. The [management test](test/webhook-permissions.test.ts) registers destinations without sending any posts. Keep raw captures private.

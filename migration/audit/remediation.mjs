@@ -2957,6 +2957,59 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 103,
+    finding: "G12d",
+    group: "clients/admin",
+    tests: ["editor-draft-slugs.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/engine/slug-machine.ts",
+        "Infer draft slug ownership on load and preserve it across title edits",
+      ],
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Send the editor’s chosen address when saving a changed draft title",
+      ],
+    ],
+  },
+  {
+    issue: 103,
+    finding: "G12d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/slugs.ts",
+        "Request an available post or page address for a draft title",
+      ],
+    ],
+  },
+  {
+    issue: 103,
+    finding: "G12d",
+    group: "ghost",
+    tests: ["title-only-drafts.test.ts"],
+    operations: [
+      ["ghost/core/server/api/endpoints/pages.js", "Retain a draft page URL on a title-only edit"],
+      [
+        "ghost/core/server/models/post.js",
+        "Distinguish title-only draft writes from explicit editor slug changes",
+      ],
+      [
+        "ghost/core/server/api/endpoints/slugs.js",
+        "Suggest post and page slugs to staff with an optional current record ID",
+      ],
+      [
+        "ghost/core/server/models/base/plugins/generate-slug.js",
+        "Ignore only the requested record when finding the next draft address",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/slugs.ts",
+        "Return the suggested draft slug in its Admin response envelope",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

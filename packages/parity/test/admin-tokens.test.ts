@@ -181,6 +181,13 @@ test("Publication-issued integration credentials authorize their API scopes and 
       const id = await createDraft(origin, key, title, owner.id);
       const post = posts + id + "/";
       const original = credential(key);
+      await denial(
+        await send(admin + "slugs/post/integration-timetable-draft/" + id + "/", original),
+        "An integration cannot request editor slug suggestions",
+        403,
+        "NoPermissionError",
+        { message: "API tokens do not have permission to access this endpoint" },
+      );
       await checked(
         await manager.put(users + owner.id + "/", { data: { users: [{ slug: "token" }] } }),
         200,
@@ -553,6 +560,13 @@ test("Staff credentials use the current user's role and enforce the staff-token 
         "NoPermissionError",
       );
       const draftId = await createDraft(origin, key, "Staff timetable draft", identity.id);
+      const suggestion = await send(
+        admin + "slugs/post/staff-timetable-draft/" + draftId + "/",
+        original,
+      );
+      expect(await checked(suggestion, 200, "An Author can reuse their draft slug")).toEqual({
+        slugs: [{ slug: "staff-timetable-draft" }],
+      });
       const readFromOwner = await manager
         .get(me, { headers: { Authorization: original } })
         .catch(() => {

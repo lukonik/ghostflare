@@ -677,7 +677,7 @@
         ],
         "issues": [
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
-          35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81
+          35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103
         ],
         "operations": [
           {
@@ -1297,6 +1297,22 @@
             "target": "apps/worker/src/admin/editor/content.ts and use-draft.ts save changes through the Admin API.",
             "gaps": ["G03"],
             "issues": [81]
+          },
+          {
+            "path": "clients/admin/src/editor/engine/slug-machine.ts",
+            "operation": "Infer draft slug ownership on load and preserve it across title edits",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/content.ts draftSlug compares the opening title and address and falls back to the latest saved slug if generation fails.",
+            "gaps": ["G12"],
+            "issues": [103]
+          },
+          {
+            "path": "clients/admin/src/editor/session/editor-session.ts",
+            "operation": "Send the editor’s chosen address when saving a changed draft title",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/use-draft.ts passes the initial and last acknowledged records into the draft save.",
+            "gaps": ["G12"],
+            "issues": [103]
           }
         ],
         "status": "in-progress",
@@ -1340,7 +1356,8 @@
           "#78 · G03b · migration/remediation/G03b-audio.md · packages/parity/test/mobiledoc-audio-editor.test.ts · Both Owners edited the converted title and published the reopened draft without changing the recording.",
           "#79 · G03b · migration/remediation/G03b-video.md · packages/parity/test/mobiledoc-video-editor.test.ts · Both Owners changed a formatted video caption and reopened the draft before publication. The saved web body survived publication.",
           "#80 · G03b · migration/remediation/G03b-email.md · packages/parity/test/mobiledoc-email-editor.test.ts · Both Owners saved and reopened the post and published to the web. Only the newsletter contained the new sentence. The mailbox count stayed unchanged.",
-          "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta-editor.test.ts · Both Owners changed the message and button label, saved, reopened and published to the web. The local mailbox count stayed unchanged."
+          "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta-editor.test.ts · Both Owners changed the message and button label, saved, reopened and published to the web. The local mailbox count stayed unchanged.",
+          "#103 · G12d · migration/remediation/G12d-title-edits.md · packages/parity/test/editor-draft-slugs.test.ts · Both editors kept custom URLs, followed repeated title edits and retried a failed suggestion on a body edit. All eight drafts reopened and published on each site."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1384,7 +1401,8 @@
           "#78 · Desktop review noted a difference in the feature image control. Mobile and focused editing remain unchecked.",
           "#79 · Desktop review noted different draft labels and a missing feature image control. The Worker discussion area shifted the footer. Mobile editing remains unchecked.",
           "#80 · Desktop review found minor header differences and a discussion section only in the Worker capture. Mobile editing remains unchecked.",
-          "#81 · Desktop review found minor header and feature image control differences. The published Worker capture also included a discussion section."
+          "#81 · Desktop review found minor header and feature image control differences. The published Worker capture also included a discussion section.",
+          "#103 · Independent review found ownership changed after a collision or a temporary failure. The corrected saves passed. Visual review of 16 pairs confirmed the titles and paragraphs. Feature image controls and the area below articles still differ."
         ]
       }
     },
@@ -1441,7 +1459,7 @@
         "classification": "adapt",
         "target": "Shared Admin API hooks and providers wired to TanStack Start. Compare query invalidation, upload errors, session loss and route changes.",
         "gaps": ["G01", "G02", "G03", "G04", "G08", "G09", "G10", "G11", "G12", "G14", "G15"],
-        "issues": [9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41, 42, 60, 61],
+        "issues": [9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41, 42, 60, 61, 103],
         "operations": [
           {
             "path": "clients/admin-x-framework/src/api/posts.ts",
@@ -1574,6 +1592,14 @@
             "target": "apps/worker/src/admin/editor/upload.ts maps the file picker error to the Admin message while preserving the underlying API response.",
             "gaps": ["G04"],
             "issues": [61]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/slugs.ts",
+            "operation": "Request an available post or page address for a draft title",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/content.ts requests a post slug for the current draft ID through the shared Admin API.",
+            "gaps": ["G12"],
+            "issues": [103]
           }
         ],
         "status": "in-progress",
@@ -1587,7 +1613,8 @@
           "#41 · migration/sessions/phase-7.md · packages/parity/test/admin-client.test.ts reopens the Owner editor at every integration revision on Ghost and the Worker. draft.test.ts checks a browser rename. admin-client-input.test.ts checks an API rename without a slug.",
           "#42 · migration/sessions/phase-7.md, batch 25 · packages/parity/test/webhook-permissions.test.ts submits the populated integration and exercises webhook mutation envelopes through HTTP on both publications.",
           "#60 · G04d · migration/remediation/G04d-recovery.md · packages/parity/test/media-recovery.test.ts checks the accepted eight-byte WAV, original and replacement bytes, empty picker and thumbnail 415 message on both targets.",
-          "#61 · G04d · migration/remediation/G04d-selection.md · packages/parity/test/media-selection.test.ts · The post and page file pickers previously displayed API advice about ZIP files after a 415. The comparison checks the shorter Ghost message and successful retry."
+          "#61 · G04d · migration/remediation/G04d-selection.md · packages/parity/test/media-selection.test.ts · The post and page file pickers previously displayed API advice about ZIP files after a 415. The comparison checks the shorter Ghost message and successful retry.",
+          "#103 · G12d · migration/remediation/G12d-title-edits.md · packages/parity/test/editor-draft-slugs.test.ts · Both editors asked for post slug suggestions, sent the selected slug on the PUT and kept the latest address on a 500, blank or numeric result."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
@@ -1600,7 +1627,8 @@
           "#42 · The populated rename regression now checks saved keys and destinations. The Admin management UI and client cache updates remain unverified.",
           "#44 · The proposed hook reuse for posts remains unproven. apps/worker/src/admin/editor/content.ts uses a custom writePost path. Check query refresh and retries under G02c and G12c.",
           "#60 · Independent review verified Ghost’s 415 mapping and the Worker guard for pending saves. Visual review matched the picker text and found the surrounding audience panel state differs.",
-          "#61 · Visual review found the long file error beneath the panel. Both refreshed pairs match Ghost after the fix. Code review confirmed the 415 mapping."
+          "#61 · Visual review found the long file error beneath the panel. Both refreshed pairs match Ghost after the fix. Code review confirmed the 415 mapping.",
+          "#103 · Independent review identified a missing retry on a body edit. Both editors now retry the same title after a failed lookup and publish the additional paragraph."
         ]
       }
     },
@@ -2184,7 +2212,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102
+          101, 102, 103
         ],
         "operations": [
           {
@@ -6124,9 +6152,49 @@
             "path": "ghost/core/server/api/endpoints/pages.js",
             "operation": "Create and edit pages in the shared slug namespace",
             "classification": "port",
-            "target": "apps/worker/src/posts/admin.ts saves page drafts using the same lookup across types. Direct title edits with no slug still need a separate comparison with the editor.",
+            "target": "apps/worker/src/posts/admin.ts saves page drafts using the same lookup across types. See #103 for the separate title-only and editor comparisons.",
             "gaps": ["G01", "G12"],
             "issues": [102]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/pages.js",
+            "operation": "Retain a draft page URL on a title-only edit",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts preserves the page slug when the caller omits it and rejects a superseded edit.",
+            "gaps": ["G12"],
+            "issues": [103]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Distinguish title-only draft writes from explicit editor slug changes",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts uses the saved post or page address unless the caller supplies a replacement.",
+            "gaps": ["G12"],
+            "issues": [103]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/slugs.js",
+            "operation": "Suggest post and page slugs to staff with an optional current record ID",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts handles authenticated post slug suggestions. The existing token policy excludes integration keys.",
+            "gaps": ["G12"],
+            "issues": [103]
+          },
+          {
+            "path": "ghost/core/server/models/base/plugins/generate-slug.js",
+            "operation": "Ignore only the requested record when finding the next draft address",
+            "classification": "port",
+            "target": "packages/database/src/index.ts availableSlug resolves the current ID and checks the shared slug index in one D1 statement.",
+            "gaps": ["G01", "G12"],
+            "issues": [103]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/slugs.ts",
+            "operation": "Return the suggested draft slug in its Admin response envelope",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts replies with a private slugs array containing the selected value.",
+            "gaps": ["G12"],
+            "issues": [103]
           }
         ],
         "status": "in-progress",
@@ -6222,7 +6290,8 @@
           "#99 · G03e and G06b · migration/remediation/G03e-audio-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Both sites matched on three draft bodies, playback, grants, three previews, two local submissions and 30 redirects. The known recording URL remained public.",
           "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Three simulated readers, seven live reader states, three newsletter previews, two isolated submissions and 16 tracked redirects. Known upload URLs remain public.",
           "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Neither button appeared in three draft simulations, seven live reader states or public projections. Nine email previews, two isolated submissions and two redirects agreed.",
-          "#102 · G12d · migration/remediation/G12d-draft-slugs.md · packages/parity/test/draft-slugs.test.ts and packages/database/test/pages.test.ts · Both APIs assigned suffix 33 and retained the earlier drafts. One indexed local D1 statement reached suffix 10001."
+          "#102 · G12d · migration/remediation/G12d-draft-slugs.md · packages/parity/test/draft-slugs.test.ts and packages/database/test/pages.test.ts · Both APIs assigned suffix 33 and retained the earlier drafts. One indexed local D1 statement reached suffix 10001.",
+          "#103 · G12d · migration/remediation/G12d-title-edits.md · packages/parity/test/title-only-drafts.test.ts, packages/parity/test/admin-tokens.test.ts and packages/database/test/pages.test.ts · Eight title-only saves retained their URLs on each site. Staff suggestions reused only the owning ID. Anonymous and integration requests returned 403."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6315,7 +6384,8 @@
           "#99 · Independent code review checked 32 audience combinations separately and together. Visual review confirmed placement and visibility in seven desktop pairs. Search, draft metadata, native preview controls and small typography and glyph differences remain open.",
           "#100 · Independent code review checked all 32 audience combinations alone and together. Seven desktop pairs agreed on player visibility and placement. Restricted search, draft metadata, native preview controls and typography remain open.",
           "#101 · All seven desktop pairs agreed on button omission and paragraph spacing. Lettering and draft metadata differences remain open.",
-          "#102 · Independent review found a page title regression. Punctuation and a literal numbered title now retain the saved URL. The revised D1 query matched 49,152 independent SQLite cases."
+          "#102 · Independent review found a page title regression. Punctuation and a literal numbered title now retain the saved URL. The revised D1 query matched 49,152 independent SQLite cases.",
+          "#103 · Independent review checked the ID lookup and covering slug index. The query matched 49,152 SQLite cases and a 10,000-record run with six reuse choices. Hosted costs and simultaneous writes remain open."
         ]
       }
     },

@@ -26,7 +26,12 @@ const admin = {
     "GET /stats/top-content",
     "POST /stats/posts-visitor-counts",
   ],
-  "posts/admin.ts": ["posts", "pages"].flatMap(crud),
+  "posts/admin.ts": [
+    ...["posts", "pages"].flatMap(crud),
+    // #103 implements the post type for both editors. Other slug types remain under G12d.
+    "GET /slugs/:type/:name",
+    "GET /slugs/:type/:name/:id",
+  ],
   "comments/index.ts": [
     "GET /comments",
     "GET /comments/:id",
@@ -221,7 +226,7 @@ export function census(pin, proposals) {
   }
   const main = "api/endpoints/admin/routes.js";
   return {
-    Admin: compare("Admin", endpoints(main), admin, [259, 258, 93]),
+    Admin: compare("Admin", endpoints(main), admin, [259, 258, 95]),
     Apps: compare("Apps", endpoints(main, "appsRouter", "/apps"), {}, [8, 8, 0]),
     Content: compare(
       "Content",
