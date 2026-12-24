@@ -61,7 +61,7 @@ export function checkLink(value: string, origin: string) {
 
 // Fold repeated slashes in a site path before resolving dot segments.
 // An absolute site URL skips the join. External URLs stay as supplied.
-export function buttonUrl(value: string, origin: string) {
+export function siteUrl(value: string, origin: string) {
   if (/^\/(?!\/)/.test(value)) {
     const path = value.replace(/([^:/])\/{2,}/g, "$1/");
     return new URL(origin + path).href;
@@ -97,7 +97,7 @@ function captionLinks(html: string, origin: string) {
 
 export function resolveCardUrls(serialized: string, origin: string) {
   const original = { lexical: serialized, rendering: serialized };
-  if (!/image|codeblock|button|\\u/.test(serialized)) return original;
+  if (!/image|codeblock|button|file|\\u/.test(serialized)) return original;
   const document = JSON.parse(serialized);
   const blocks = document?.root?.children;
   if (!Array.isArray(blocks)) return original;
@@ -105,8 +105,16 @@ export function resolveCardUrls(serialized: string, origin: string) {
   let changed = false;
   for (const block of blocks) {
     if (block?.type === "button" && typeof block.buttonUrl === "string") {
-      const href = buttonUrl(block.buttonUrl, origin);
+      const href = siteUrl(block.buttonUrl, origin);
       if (href !== block.buttonUrl) buttons.push({ block, href });
+      continue;
+    }
+    if (block?.type === "file" && typeof block.src === "string") {
+      const href = siteUrl(block.src, origin);
+      if (href !== block.src) {
+        block.src = href;
+        changed = true;
+      }
       continue;
     }
     if (block?.type !== "codeblock" && block?.type !== "image") continue;

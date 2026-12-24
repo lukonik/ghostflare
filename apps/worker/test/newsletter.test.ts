@@ -388,3 +388,51 @@ test("linked image captions keep destinations, inline spacing and blank lines in
     expect(email.html).toContain('width="600" height="375"');
   }
 });
+
+test("file labels are plain text on the web and decode entities once in the newsletter", () => {
+  const file = {
+    type: "file",
+    src: origin + "/content/files/2026/12/times.txt",
+    fileTitle: "File &amp; travel",
+    fileCaption: "<b>Notes</b>",
+    fileName: "times.txt",
+    fileSize: 1536,
+  };
+  const draft = post(paragraph("Start"), file, paragraph("End"));
+  const web = renderLexical(draft.lexical, origin);
+  expect(web).toContain("File &amp;amp; travel");
+  expect(web).toContain('title="Download" download=""');
+  const email = renderEmail(draft, options);
+  expect(email.html).toContain(">File &amp; travel</a>");
+  expect(email.html).toContain(">&lt;b&gt;Notes&lt;/b&gt;</a>");
+  expect(email.html).not.toContain(file.src);
+  const url = origin + "/p/draft-id/";
+  expect(email.plaintext).toContain("Start" + "\n".repeat(14) + "File & travel [" + url + "]");
+  expect(email.plaintext).toContain("<b>Notes</b> [" + url + "]");
+  expect(email.plaintext).toContain("times.txt • 2 KB [" + url + "]");
+  expect(email.plaintext).toContain(url + "\n".repeat(8) + "End");
+});
+
+test("newsletter file cards respect the audience and never substitute an unrelated asset", () => {
+  const src = origin + "/content/files/2026/12/notes.txt";
+  const file = {
+    type: "file",
+    src,
+    fileName: "notes.txt",
+    visibility: card("link", "status:-free").visibility,
+  };
+  const draft = post(file);
+  const free = renderEmail(draft, { ...options, status: "free" });
+  expect(free.html).not.toContain("notes.txt");
+  expect(free.plaintext).not.toContain("notes.txt");
+  expect(renderEmail(draft, options).plaintext).toContain("notes.txt • 0 Byte");
+  for (const invalid of [
+    origin + "/other.txt",
+    origin + "/content/media/2026/12/video.mp4",
+    "https://other.example.test/content/files/2026/12/notes.txt",
+  ]) {
+    const bad = post({ ...file, src: invalid });
+    expect(() => renderLexical(bad.lexical, origin)).toThrow("Invalid asset URL");
+    expect(() => renderEmail(bad, options)).toThrow("Invalid asset URL");
+  }
+});

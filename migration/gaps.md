@@ -65,6 +65,8 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03b · Direct Mobiledoc files · [#77](https://github.com/lukonik/ghostflare/issues/77) · 24 December 2026.** The [file comparisons](remediation/G03b-files.md) cover a local upload on post and page writes. The original Worker rejected site paths and linked directly to the file in newsletters. Both sites now retain the editable card, expose the web download and link the default free newsletter to the draft preview or live post. The Koenig edit preserves the original file. Other families, remote sources and stored legacy rows remain open.
+
 **G03b · Direct Mobiledoc buttons · [#76](https://github.com/lukonik/ghostflare/issues/76) · 24 December 2026.** The [paired comparisons and review](remediation/G03b-buttons.md) resolve the button URL difference from #75 on the tested post and page writes. Both sites save the absolute destination, preserve an exact repeat, refresh earlier HTML on a relative resubmission and keep the button through a Koenig edit and publication. The free preview uses a separate aligned table. The earlier callout results stand. Other families and existing legacy rows remain open.
 
 **G03h · Newsletter query separators · Open difference from #76.** The [newsletter comparison](remediation/G03b-buttons.md#g03h--ambiguous-query-separators) extends the #24 public link finding. With `?boat=1&copy-id=1`, Ghost turns the second query separator into a copyright symbol in the free email link and plaintext. The Worker retains the submitted key and decodes complete entities once. The preheaders agree. Keep the compatibility decision open for both viewers. No exception was approved.
@@ -228,6 +230,8 @@ The [moderation check](../packages/parity/test/comments-api.test.ts) repeats rea
 The Worker uses the current UTC publication setting. Its native date field follows the browser's locale. Ghost displays an ISO date. The Worker confirms publication with Admin before changing the open editor's status. It checks for up to 90 seconds after the deadline and retains pending edits. Reopen after a longer delay. Ghost derives the display from the clock. Other publication timezones, mobile Admin, the editor shell and the confirmation card's social sharing actions remain under #30. The card and Copy link share the preview address in both implementations. No exception was approved.
 
 ### G08
+
+**G08b · Paid preheaders · Open source finding from [#77](https://github.com/lukonik/ghostflare/issues/77).** [Independent review](remediation/G03b-files.md#g08b--paid-preheaders) identified different text sources for full-access paid viewers. Compare a public post with a file, no excerpt and no restricted cards against a filtered preview under #34. Verify the paid and free text separately before changing either branch.
 
 **Jobs and newsletters** · #34, #35, #38. How does a committed job survive an enqueue failure? Interrupt before enqueue and after a fake provider accepts a batch. Distinguish known failures from uncertain delivery before retrying. Compare recipients, gated content, rendered email and duplicates. Test the MySQL outbox separately.
 

@@ -1297,6 +1297,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 77,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-files.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Preserve optional fields and adjacent file sections in legacy post and page writes",
+      ],
+    ],
+  },
+  {
+    issue: 77,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/file/FileNode.ts",
+        "Expand the file source while keeping missing and null fields in the saved document",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/file/file-renderer.ts",
+        "Omit blank file sources and render optional newsletter labels, metadata and a sized icon",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Point unrestricted newsletter file links at the draft preview or published article",
+      ],
+    ],
+  },
+  {
+    issue: 77,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Save changed legacy files on posts and pages and retain the winning revision after stale and malformed replacements",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Keep the file table links and spacing in the filtered free preheader and newsletter plaintext",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-templates/partials/styles.hbs",
+        "Apply the default file table border, label styles and newsletter thumbnail color",
+      ],
+    ],
+  },
+  {
+    issue: 77,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-files-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save edits to a converted file and publish the reopened document without replacing the asset",
+      ],
+    ],
+  },
+  {
+    issue: 77,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/FileNodeComponent.tsx",
+        "Edit a converted file title and caption while retaining the upload and surrounding paragraphs",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

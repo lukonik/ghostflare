@@ -109,8 +109,6 @@ pre{padding:16px;background:#f4f6f8;border-radius:5px;white-space:pre-wrap}
 .kg-callout-card-accent a{color:#fff}
 .kg-align-center{text-align:center}
 .kg-button-card{font-size:inherit;line-height:1.5}
-.kg-file-card{padding:16px;border:1px solid #e0e7eb;border-radius:5px}
-.kg-file-card-icon{display:none}
 .kg-btn{background:#ff1a75;color:white;border-radius:6px;text-decoration:none;padding:8px 20px 9px;display:inline-block;font-size:15px;font-weight:600}
 hr{border:0;border-top:1px solid #e0e7eb;margin:32px 0}
 .paywall{max-width:440px;margin:auto;padding-bottom:24px}

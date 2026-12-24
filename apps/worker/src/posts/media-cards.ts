@@ -1,16 +1,28 @@
+import { decodeHTMLStrict } from "entities";
 import { z } from "zod";
 import { isUploadedAsset } from "../media/assets";
 import { isUploadedImage } from "../media/path";
 import { cardHtml, escapeHtml, textContent } from "./card-html";
 
 const src = z.string().default("");
+// Apply FileNode defaults only to the rendering view. Older documents can
+// explicitly store null in place of any of these optional properties.
+const fileText = z
+  .string()
+  .nullish()
+  .transform((value) => value ?? "");
 const file = z.object({
   type: z.literal("file"),
-  src,
-  fileTitle: z.string().default(""),
-  fileCaption: z.string().default(""),
-  fileName: z.string().default(""),
-  fileSize: z.number().int().nonnegative().default(0),
+  src: fileText,
+  fileTitle: fileText,
+  fileCaption: fileText,
+  fileName: fileText,
+  fileSize: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullish()
+    .transform((value) => value ?? 0),
 });
 const playback = {
   src,
@@ -59,6 +71,57 @@ function renderFile(node: z.infer<typeof file>) {
     field("filename", node.fileName) +
     field("filesize", fileSize(node.fileSize)) +
     `</div></div><div class="kg-file-card-icon">${download}</div></a></div>`
+  );
+}
+
+// Unrestricted file cards in a newsletter take the reader back to the
+// article. Only the web card downloads the asset directly.
+function emailFile(node: z.infer<typeof file>, postUrl: string) {
+  const href = escapeHtml(postUrl);
+  const label = (value: string) => textContent(decodeHTMLStrict(value));
+  const table = '<table cellspacing="0" cellpadding="0" border="0" width="100%"><tbody><tr>';
+  function row(name: string, content: string, style: string) {
+    return (
+      table +
+      '<td valign="top">' +
+      `<a href="${href}" class="kg-file-${name}" style="display: block; width: 100%; padding-left: 12px; overflow-wrap: anywhere; text-decoration: none; ${style}">${content}</a>` +
+      "</td></tr></tbody></table>"
+    );
+  }
+  const title =
+    node.fileTitle &&
+    row(
+      "title",
+      label(node.fileTitle),
+      "padding-top: 8px; font-size: 17px; font-weight: bold; line-height: 1.3; color: #15212a;",
+    );
+  const caption =
+    node.fileCaption &&
+    row(
+      "description",
+      label(node.fileCaption),
+      "padding-top: 2px; font-size: 15px; line-height: 1.4; color: rgba(0,0,0,.6);",
+    );
+  const filename = `<span class="kg-file-name" style="font-weight: 500; color: #15212a;">${label(node.fileName)}</span>`;
+  const meta = row(
+    "meta",
+    filename + " • " + fileSize(node.fileSize),
+    "padding-top: 4px; padding-bottom: 8px; font-size: 13px; line-height: 1.4; color: #ff1a75;",
+  );
+  const size = title || caption ? 24 : 20;
+  const padding = size === 20 ? " padding: 4px 0;" : "";
+  return (
+    '<table cellspacing="0" cellpadding="4" border="0" class="kg-file-card" width="100%" style="border-collapse: separate; margin: 0 0 1.5em; border-radius: 3px; background-color: rgba(255,255,255,.25); border: 1px solid rgba(0,0,0,.12);">' +
+    '<tbody><tr><td valign="top" style="font-size: 18px;">' +
+    table +
+    '<td valign="middle" style="vertical-align: middle;">' +
+    title +
+    caption +
+    meta +
+    "</td>" +
+    '<td width="80" valign="middle" align="center" class="kg-file-thumbnail" bgcolor="#FF1A75" style="vertical-align: middle; text-align: center; border-radius: 2px; background-color: #ff1a75;">' +
+    `<a href="${href}" style="display: block;"><img src="https://static.ghost.org/v4.0.0/images/download-icon-darkmode.png" width="${size}" height="${size}" style="border: none; margin-top: 6px; width: ${size}px; max-width: ${size}px; height: ${size}px;${padding}"></a>` +
+    "</td></tr></tbody></table></td></tr></tbody></table>"
   );
 }
 
@@ -140,7 +203,7 @@ function renderVideo(node: z.infer<typeof video>, origin: string) {
   );
 }
 
-export function renderMediaCard(node: MediaCard, origin: string) {
+export function renderMediaCard(node: MediaCard, origin: string, postUrl?: string) {
   if (!node.src.trim()) {
     // Even an omitted web card is reopened by Admin from the saved JSON.
     if (
@@ -151,7 +214,7 @@ export function renderMediaCard(node: MediaCard, origin: string) {
     return "";
   }
   if (!isUploadedAsset(node.src, origin, node.type)) throw new Error("Invalid asset URL");
-  if (node.type === "file") return renderFile(node);
+  if (node.type === "file") return postUrl ? emailFile(node, postUrl) : renderFile(node);
   // Only canonical local paths can enter image attributes and CSS url().
   for (const url of [node.thumbnailSrc, node.type === "video" && node.customThumbnailSrc]) {
     if (url && !isUploadedAsset(url, origin, "thumbnail") && !isUploadedImage(url, origin))

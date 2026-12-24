@@ -205,9 +205,10 @@ test("Deliver the selected newsletter and retry only the failed recipient", asyn
       await page.getByTestId("publish-continue").click();
       const confirm = page.getByTestId("publish-confirm");
       await confirm.waitFor();
-      expect(await page.getByTestId("publish-flow-confirm").innerText()).toMatch(
-        /\b2\b.*subscriber/i,
-      );
+      // Ghost can show the confirmation button before the member count arrives.
+      await expect
+        .poll(() => page.getByTestId("publish-flow-confirm").innerText(), { timeout: 10_000 })
+        .toMatch(/\b2\b.*subscriber/i);
       expect((await provider.read()).attempts).toEqual([]);
       await capture(page, "review");
       const [response] = await Promise.all([

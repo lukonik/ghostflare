@@ -3,7 +3,7 @@ import { slugify } from "@tryghost/kg-utils";
 import { decodeHTMLStrict } from "entities";
 import { z } from "zod";
 import { imageCard, renderImage } from "./image-card";
-import { buttonUrl, cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
+import { cardHtml, checkLink, escapeHtml, siteUrl, textContent } from "./card-html";
 import {
   emailButton,
   emailCards,
@@ -121,12 +121,12 @@ function renderButton(node: z.infer<typeof button>, origin: string, email?: Emai
   checkLink(node.buttonUrl, origin);
   // Koenig decodes complete entities for the email template. Check that
   // destination on save, before a newsletter preview or delivery can use it.
-  const emailHref = decodeHTMLStrict(buttonUrl(node.buttonUrl, origin));
+  const emailHref = decodeHTMLStrict(siteUrl(node.buttonUrl, origin));
   checkLink(emailHref, origin);
   const label = node.buttonText || "Button Title";
   const alignment = node.alignment || "center";
   if (email) return emailButton(alignment, emailHref, decodeHTMLStrict(label));
-  const href = buttonUrl(textContent(node.buttonUrl).replaceAll('"', "&quot;"), origin);
+  const href = siteUrl(textContent(node.buttonUrl).replaceAll('"', "&quot;"), origin);
   const link = `<a href="${href}" class="kg-btn kg-btn-accent">${textContent(label)}</a>`;
   return `<div class="kg-card kg-button-card kg-align-${alignment}">${link}</div>`;
 }
@@ -426,7 +426,7 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
         const label = block.type === "audio" ? block.title || "Listen to audio" : "Watch video";
         return '<p><a href="' + escapeHtml(email.postUrl) + '">' + escapeHtml(label) + "</a></p>";
       }
-      if (!("children" in block)) return renderMediaCard(block, origin);
+      if (!("children" in block)) return renderMediaCard(block, origin, email?.postUrl);
       if (block.type === "paragraph")
         return renderParagraph(block, origin, index === root.children.length - 1);
       if (!("tag" in block)) {

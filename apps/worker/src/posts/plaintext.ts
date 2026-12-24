@@ -114,6 +114,31 @@ export function resolveAfterPreheader(node: Node) {
   return isCallout(node) || ("tagName" in node && hasClass(node, "kg-button-card"));
 }
 
+// The nested newsletter tables leave runs of newlines in both the plain
+// article and the 500-character preheader. Preserve those boundaries even
+// when the title or description row is absent. Read the final anchors so
+// tracked messages use the actual destination of each link.
+function fileTableText(table: DefaultTreeAdapterTypes.Element, text: (nodes: Node[]) => string) {
+  let result = "\n".repeat(12);
+  function visit(nodes: Node[]) {
+    for (const node of nodes) {
+      if (!("tagName" in node)) continue;
+      if (node.tagName !== "a") {
+        visit(node.childNodes);
+        continue;
+      }
+      if (hasClass(node, "kg-file-title")) result += normalizeLines(text([node])) + "\n".repeat(6);
+      else if (hasClass(node, "kg-file-description"))
+        result += "\n" + normalizeLines(text([node])) + "\n".repeat(5);
+      else if (hasClass(node, "kg-file-meta"))
+        result += "\n" + normalizeLines(text([node])) + "\n".repeat(8);
+      else result += text([node]).trim() + "\n".repeat(6);
+    }
+  }
+  visit(table.childNodes);
+  return result;
+}
+
 // Ghost separates major headings from preceding blocks with an extra
 // newline. Keep explicit breaks inside a quote distinct from block spacing.
 export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => string) {
@@ -166,6 +191,12 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
           else blocks.push(caption.replace(/[ \t]/g, ""));
         }
       }
+      from = index + 1;
+      continue;
+    }
+    if (emailText && node.tagName === "table" && hasClass(node, "kg-file-card")) {
+      flush(index);
+      append(fileTableText(node, emailText));
       from = index + 1;
       continue;
     }
