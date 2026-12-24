@@ -44,8 +44,8 @@ function emailLinks(nodes: Node[], postUrl: string) {
     if (!("tagName" in node)) continue;
     if (node.tagName === "a") {
       const href = node.attrs.find((attr) => attr.name === "href");
-      if (href && href.value !== "#") {
-        if (href.value) {
+      if (href) {
+        if (href.value && href.value !== "#") {
           checkLink(href.value, postUrl);
           href.value = new URL(href.value, postUrl).href;
         }

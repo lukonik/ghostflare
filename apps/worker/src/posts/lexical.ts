@@ -1,9 +1,15 @@
 import { mobiledocToLexical } from "@tryghost/kg-converters";
 import { slugify } from "@tryghost/kg-utils";
 import { z } from "zod";
-import { contentImageWidths, defaultMaxWidth, isUploadedImage, resizedUrl } from "../media/path";
+import { imageCard, renderImage } from "./image-card";
 import { cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
-import { emailCards, emailDivider, renderEmailCard, type EmailTarget } from "./email-cards";
+import {
+  emailCards,
+  emailDivider,
+  emailFigure,
+  renderEmailCard,
+  type EmailTarget,
+} from "./email-cards";
 import { mediaCards, renderMediaCard } from "./media-cards";
 
 const text = z.object({
@@ -64,69 +70,6 @@ const visibility = z
     segment: z.string().optional(),
   })
   .optional();
-const image = z.object({
-  type: z.literal("image"),
-  src: z.url({ protocol: /^https?$/ }),
-  alt: z.string().default(""),
-  title: z.string().default(""),
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
-  cardWidth: z.enum(["regular", "wide", "full"]).default("regular"),
-  caption: z.string().default(""),
-  href: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]).default(""),
-  visibility,
-});
-
-// Koenig's getAvailableImageWidths retains an intermediate natural width,
-// but never adds the original below the first or above the last breakpoint.
-export function imageAttributes({
-  src,
-  width,
-  height,
-  cardWidth,
-}: Pick<z.infer<typeof image>, "src" | "width" | "height" | "cardWidth">) {
-  const displayed = Math.min(width, defaultMaxWidth);
-  const scaled = width > displayed ? Math.round(displayed / (width / height)) : height;
-  let attributes = `width="${displayed}" height="${scaled}"`;
-  const widths: number[] = contentImageWidths.filter((candidate) => candidate <= width);
-  if (!widths.length) return attributes;
-  if (width > widths.at(-1)! && width < contentImageWidths.at(-1)!) widths.push(width);
-  const srcset = widths.map((size) => {
-    const url = size === width ? src : resizedUrl(src, size);
-    return `${url} ${size}w`;
-  });
-  attributes += ` srcset="${escapeHtml(srcset.join(", "))}"`;
-  if (cardWidth === "regular" && width >= 720) attributes += ' sizes="(min-width: 720px) 720px"';
-  if (cardWidth === "wide" && width >= 1200) attributes += ' sizes="(min-width: 1200px) 1200px"';
-  return attributes;
-}
-
-function renderImage(node: z.infer<typeof image>, origin: string) {
-  if (!isUploadedImage(node.src, origin)) throw new Error("Invalid image URL");
-  const width = node.cardWidth === "regular" ? "" : " kg-width-" + node.cardWidth;
-  const caption = node.caption ? "<figcaption>" + escapeHtml(node.caption) + "</figcaption>" : "";
-  const title = node.title ? ' title="' + escapeHtml(node.title) + '"' : "";
-  const img =
-    '<img src="' +
-    escapeHtml(node.src) +
-    '" class="kg-image" alt="' +
-    escapeHtml(node.alt) +
-    '" loading="lazy"' +
-    title +
-    " " +
-    imageAttributes(node) +
-    ">";
-  const content = node.href ? '<a href="' + escapeHtml(node.href) + '">' + img + "</a>" : img;
-  return (
-    '<figure class="kg-card kg-image-card' +
-    width +
-    (caption ? " kg-card-hascaption" : "") +
-    '">' +
-    content +
-    caption +
-    "</figure>"
-  );
-}
 const codeblock = z.object({
   type: z.literal("codeblock"),
   code: z.string().nullish(),
@@ -162,14 +105,7 @@ function renderCode(node: z.infer<typeof codeblock>, origin: string, email?: Ema
     const pre =
       '<pre style="white-space: pre-wrap; overflow: auto; background: #15212A; padding: 15px; border-radius: 3px; line-height: 1.2; color: #ffffff;">' +
       `<code${language} style="font-size: 0.9em;">${textContent(node.code)}</code></pre>`;
-    if (!caption) return pre;
-    return (
-      '<div class="kg-card kg-code-card" style="margin: 0 0 1.5em; padding: 0;">' +
-      pre +
-      '<div class="kg-card-figcaption" style="text-align: center; padding: 10px 0; line-height: 1.5; color: rgba(0, 0, 0, 0.6); font-size: 13px;">' +
-      caption +
-      "</div></div>"
-    );
+    return caption ? emailFigure("kg-card kg-code-card", pre, caption) : pre;
   }
   const pre = `<pre><code${language}>${textContent(node.code)}</code></pre>`;
   return caption
@@ -205,7 +141,7 @@ const document = z.object({
         quote,
         list,
         z.object({ type: z.literal("paywall") }),
-        image,
+        imageCard.extend({ visibility }),
         codeblock,
         divider,
         button,
@@ -462,7 +398,7 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
         return "";
       if (block.type === "email" || block.type === "email-cta")
         return renderEmailCard(block, origin, email);
-      if (block.type === "image") return renderImage(block, origin);
+      if (block.type === "image") return renderImage(block, origin, !!email);
       if (block.type === "codeblock") return renderCode(block, origin, email);
       if (block.type === "horizontalrule") return email ? emailDivider : "<hr>";
       if (block.type === "button") return renderButton(block, origin);

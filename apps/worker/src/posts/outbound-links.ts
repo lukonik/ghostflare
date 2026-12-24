@@ -1,6 +1,6 @@
 import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { isUploadedImage } from "../media/path";
-import { imageAttributes } from "./lexical";
+import { imageAttributes } from "./image-card";
 
 // Ghost's OutboundLinkTagger skips services where adding a ref breaks links.
 const excluded = new Set([

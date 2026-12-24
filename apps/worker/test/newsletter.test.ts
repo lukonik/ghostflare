@@ -287,3 +287,20 @@ test("email-only cards validate before save and keep example details out of web 
     expect(() => renderLexical(post(block).lexical, origin)).toThrow();
   }
 });
+
+test("linked image captions keep destinations, inline spacing and blank lines in email", () => {
+  const image = { type: "image", src: "../dock.png", width: 1280, height: 800 };
+  for (const [href, caption, label] of [
+    ["mailto:desk@example.test", "Example", "desk@example.testExample"],
+    ["#", "  Ferry    Boats   ", "Ferry Boats"],
+    ["/foo/", "<br>", origin + "/foo/\n"],
+    ["/foo/", "<p>  </p>", origin + "/foo/\n\n"],
+    ["/foo/", "<p>Crossing</p>", origin + "/foo/\n\nCrossing"],
+  ]) {
+    const draft = post(paragraph("Begin"), { ...image, href, caption }, paragraph("End"));
+    const email = renderEmail(draft, options);
+    expect(email.plaintext).toContain("Begin\n\n" + label + "\n\nEnd");
+    expect(email.html).toContain('target="_blank"><img src="../dock.png"');
+    expect(email.html).toContain('width="600" height="375"');
+  }
+});

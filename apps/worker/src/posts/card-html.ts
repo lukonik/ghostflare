@@ -43,7 +43,7 @@ export function checkLink(value: string, origin: string) {
     throw new Error("Unsupported card link");
 }
 
-// A code caption is an HTML URL field in Ghost. Only expand root-relative
+// An image or code caption is an HTML URL field in Ghost. Only expand root-relative
 // anchors. Preserve the author's markup, including entities and code samples.
 function captionLinks(html: string, origin: string) {
   const fragment = parseFragment(html, { sourceCodeLocationInfo: true });
@@ -68,14 +68,24 @@ function captionLinks(html: string, origin: string) {
   return result + html.slice(from);
 }
 
-export function resolveCodeCaptions(serialized: string, origin: string) {
-  if (!serialized.includes("codeblock") || !/href/i.test(serialized)) return serialized;
+export function resolveCardUrls(serialized: string, origin: string) {
+  if (!serialized.includes("image") && !serialized.includes("codeblock")) return serialized;
   const document = JSON.parse(serialized);
   const blocks = document?.root?.children;
   if (!Array.isArray(blocks)) return serialized;
   let changed = false;
   for (const block of blocks) {
-    if (block?.type !== "codeblock" || typeof block.caption !== "string") continue;
+    if (block?.type !== "codeblock" && block?.type !== "image") continue;
+    if (block.type === "image") {
+      for (const field of ["src", "href"]) {
+        const value = block[field];
+        if (typeof value === "string" && /^\/(?!\/)/.test(value)) {
+          block[field] = origin + value;
+          changed = true;
+        }
+      }
+    }
+    if (typeof block.caption !== "string" || !/href/i.test(block.caption)) continue;
     const caption = captionLinks(block.caption, origin);
     if (caption === block.caption) continue;
     block.caption = caption;

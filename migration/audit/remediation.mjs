@@ -1073,6 +1073,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 74,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-images.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Preserve legacy image fields and ignore a conflicting payload type on direct writes",
+      ],
+    ],
+  },
+  {
+    issue: 74,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/image/ImageNode.ts",
+        "Expand root-relative sources, image links and caption anchors after checking the revision",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/image/image-renderer.ts",
+        "Omit blank sources and render linked images with rich captions and optional dimensions",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/get-available-image-widths.ts",
+        "Select the first eligible local image at double the newsletter display width or larger",
+      ],
+    ],
+  },
+  {
+    issue: 74,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Keep the converted image across renames and refuse stale or malformed replacements",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Present the linked image and its caption as divs in free newsletter previews",
+      ],
+      [
+        "ghost/content/themes/source",
+        "Center the published image caption and preserve spacing before the next paragraph",
+      ],
+    ],
+  },
+  {
+    issue: 74,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-images-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save an edited image caption and reopen the converted post before publication",
+      ],
+    ],
+  },
+  {
+    issue: 74,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/ImageNode.tsx",
+        "Edit the converted image caption while keeping its upload and alternate text",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

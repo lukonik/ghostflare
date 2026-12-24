@@ -14,6 +14,14 @@ const cta = z.object({
 });
 export const emailCards = [email, cta] as const;
 
+// Ghost converts figures to divs after inlining CSS for Outlook.
+export function emailFigure(classes: string, content: string, caption?: string | null) {
+  const label = caption
+    ? `<div class="kg-card-figcaption" style="text-align: center; padding: 10px 0; line-height: 1.5; color: rgba(0, 0, 0, 0.6); font-size: 13px;">${caption}</div>`
+    : "";
+  return `<div class="${classes}" style="margin: 0 0 1.5em; padding: 0;">${content}${label}</div>`;
+}
+
 // Outlook needs the border on a table cell. The hidden rule supplies the
 // plain-text separator in clients that understand hr.
 export const emailDivider =

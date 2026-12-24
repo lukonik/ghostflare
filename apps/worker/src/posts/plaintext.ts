@@ -141,6 +141,30 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
       from = index + 1;
       continue;
     }
+    if (emailText && hasClass(node, "kg-image-card")) {
+      flush(index);
+      // An image contributes no text of its own. A linked image contributes
+      // its destination immediately before an inline caption.
+      const [image, caption] = node.childNodes;
+      const href =
+        image && "tagName" in image && image.tagName === "a"
+          ? image.attrs.find((attr) => attr.name === "href")?.value
+          : undefined;
+      const link = href && href !== "#" ? href.replace(/^mailto:/i, "") : "";
+      if (caption && "tagName" in caption) {
+        const first = caption.childNodes[0];
+        const line = emailText(caption.childNodes).replace(/[ \t]+/g, " ");
+        if (line.trim()) {
+          const gap = first && "tagName" in first && first.tagName === "p" ? "\n\n" : "";
+          append((link + gap + line).trim());
+        } else {
+          if (link) append(link);
+          blocks.push(line.replaceAll(" ", ""));
+        }
+      } else if (link) append(link);
+      from = index + 1;
+      continue;
+    }
     if (emailText && node.tagName === "table" && hasClass(node, "kg-hr-card")) {
       flush(index);
       // The nested presentation cell contributes a nonbreaking space.
