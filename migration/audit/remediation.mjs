@@ -661,6 +661,82 @@ const assignments = [
       ["ghost/content/themes/source", "Style adjacent lists on desktop and mobile Source articles"],
     ],
   },
+  {
+    issue: 67,
+    finding: "G03d",
+    group: "koenig/kg-default-transforms",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-transforms/src/transforms/remove-alignment.ts",
+        "Clear pasted paragraph and heading alignment in Koenig",
+      ],
+    ],
+  },
+  {
+    issue: 67,
+    finding: "G03d",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/ExtendedQuoteNode.ts",
+        "Import a pasted blockquote as an editable extended quote",
+      ],
+    ],
+  },
+  {
+    issue: 67,
+    finding: "G03d",
+    group: "koenig/koenig-lexical",
+    tests: ["alignment-editor.test.ts"],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/plugins/KoenigBehaviourPlugin.tsx",
+        "Paste aligned blocks and revise a heading after reopening",
+      ],
+    ],
+  },
+  {
+    issue: 67,
+    finding: "G03d",
+    group: "koenig/kg-lexical-html-renderer",
+    tests: ["alignment-api.test.ts"],
+    operations: [
+      [
+        "koenig/kg-lexical-html-renderer/src/transformers/element/blockquote.ts",
+        "Render flat quote and extended quote nodes on the web and in email",
+      ],
+    ],
+  },
+  {
+    issue: 67,
+    finding: "G03d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve aligned post and page Lexical and derive plaintext for flat blocks",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/extra-attrs.js",
+        "Project quote boundaries and empty excerpts on published posts and pages",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Generate free preview quote markers and handle an empty quotation",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-templates/partials/styles.hbs",
+        "Size the default newsletter quote inset on desktop and mobile",
+      ],
+      [
+        "ghost/content/themes/source",
+        "Match Source spacing around pasted paragraphs and blockquotes",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

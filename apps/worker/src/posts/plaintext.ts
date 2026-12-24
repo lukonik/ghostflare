@@ -21,7 +21,7 @@ export function listText(list: DefaultTreeAdapterTypes.Element, text: (nodes: No
     .join("\n");
 }
 
-function prose(nodes: Node[]) {
+function prose(nodes: Node[], preserveBreaks = false) {
   const parts: string[] = [];
   function visit(nodes: Node[]) {
     for (const node of nodes) {
@@ -36,6 +36,12 @@ function prose(nodes: Node[]) {
     }
   }
   visit(nodes);
+  if (preserveBreaks)
+    return parts
+      .join("")
+      .split("\n")
+      .map((line) => line.trim().replace(/[ \t]+/g, " "))
+      .join("\n");
   return parts
     .join("")
     .replace(/[ \t]+/g, " ")
@@ -43,20 +49,49 @@ function prose(nodes: Node[]) {
     .trim();
 }
 
+// Ghost separates major headings from preceding blocks with an extra
+// newline. Keep explicit breaks inside a quote distinct from block spacing.
+export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => string) {
+  const text = emailText ?? prose;
+  const blocks: string[] = [];
+  function append(value: string, heading = false) {
+    if (blocks.length) blocks.push(heading ? "\n\n\n" : "\n\n");
+    if (value || blocks.length) blocks.push(value);
+  }
+  let from = 0;
+  function flush(end: number) {
+    if (from === end) return;
+    const value = text(childNodes.slice(from, end)).trim();
+    if (value) append(value);
+  }
+  for (const [index, node] of childNodes.entries()) {
+    if (!("tagName" in node)) continue;
+    const heading = /^h[1-3]$/.test(node.tagName);
+    if (!heading && !["ul", "ol", "blockquote"].includes(node.tagName)) continue;
+    flush(index);
+    if (heading) {
+      append(text(node.childNodes).trim(), true);
+    } else if (node.tagName === "blockquote") {
+      if (emailText) {
+        const lines = text(node.childNodes)
+          .trim()
+          .replace(/[ \t]+/g, " ")
+          .split("\n");
+        append(lines.map((line) => "> " + line.trim()).join("\n"));
+      } else {
+        append(prose(node.childNodes, true));
+      }
+    } else {
+      append(listText(node, text));
+    }
+    from = index + 1;
+  }
+  flush(childNodes.length);
+  return blocks.join("");
+}
+
 // Pass only HTML already authorized for this caller. The public API uses
 // the anonymous projection, while Admin can read the full post.
 export function contentText(html: string) {
-  if (!html) return "";
-  const { childNodes } = parseFragment(html);
-  const blocks: string[] = [];
-  let from = 0;
-  for (const [index, node] of childNodes.entries()) {
-    if (!("tagName" in node) || (node.tagName !== "ul" && node.tagName !== "ol")) continue;
-    if (from < index) blocks.push(prose(childNodes.slice(from, index)));
-    blocks.push(listText(node, prose));
-    from = index + 1;
-  }
-  if (!from) return prose(childNodes);
-  blocks.push(prose(childNodes.slice(from)));
-  return blocks.filter(Boolean).join("\n\n");
+  return articleText(parseFragment(html).childNodes);
 }

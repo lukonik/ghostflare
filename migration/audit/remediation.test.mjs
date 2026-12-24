@@ -96,6 +96,11 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G03d", 66, "koenig/koenig-lexical", ["list-editor.test.ts"], 1],
   ["G03d", 66, "koenig/kg-lexical-html-renderer", ["list-api.test.ts"]],
   ["G03d", 66, "ghost", [], 3],
+  ["G03d", 67, "koenig/kg-default-transforms", [], 1],
+  ["G03d", 67, "koenig/kg-default-nodes", [], 1],
+  ["G03d", 67, "koenig/koenig-lexical", ["alignment-editor.test.ts"], 1],
+  ["G03d", 67, "koenig/kg-lexical-html-renderer", ["alignment-api.test.ts"], 1],
+  ["G03d", 67, "ghost", [], 5],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

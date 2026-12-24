@@ -134,9 +134,9 @@ function pageFields(
 ) {
   const listing = "page" in options ? options : undefined;
   const identifier = "identifier" in options ? options.identifier : undefined;
-  // Unlike flattened Source labels, a page's API text retains list markers.
-  const hasList = /<[ou]l\b/.test(post.html);
-  const text = listing || hasList ? contentText(post.html) : paragraphText(post.html);
+  // Unlike flattened Source labels, page API text keeps quote boundaries and list markers.
+  const hasBlocks = /<(?:[ou]l|blockquote|h[1-3])\b/.test(post.html);
+  const text = listing || hasBlocks ? contentText(post.html) : paragraphText(post.html);
   const { access } = post;
   const { fields } = options;
   const formats = listing?.formats ?? url.searchParams.get("formats")?.split(",") ?? ["html"];
@@ -146,10 +146,12 @@ function pageFields(
     uuid: post.uuid,
     ...(formats.includes("html") ? { html: readerHtml(post.html, url.origin) } : {}),
     ...(formats.includes("plaintext") || (!listing && fields?.includes("plaintext"))
-      ? { plaintext: text }
+      ? { plaintext: access && !text ? undefined : text }
       : {}),
     excerpt: access
-      ? post.custom_excerpt || (hasList ? text.slice(0, 500) : text.split(" ", 50).join(" "))
+      ? post.custom_excerpt ||
+        (hasBlocks ? text.slice(0, 500) : text.split(" ", 50).join(" ")) ||
+        null
       : post.html
         ? post.custom_excerpt || text.slice(0, 500)
         : "",
@@ -164,7 +166,6 @@ function pageFields(
         ...data,
         comment_id: post.id,
         html: access && data.html === "" ? null : data.html,
-        plaintext: access && !data.plaintext ? undefined : data.plaintext,
         excerpt: access ? post.custom_excerpt || text.slice(0, 500) || null : data.excerpt,
       },
       listing,

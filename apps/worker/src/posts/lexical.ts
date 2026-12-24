@@ -27,6 +27,7 @@ const heading = paragraph.extend({
   type: z.enum(["heading", "extended-heading"]),
   tag: z.string(),
 });
+const quote = paragraph.extend({ type: z.enum(["quote", "extended-quote"]) });
 const list = z.object({
   type: z.literal("list"),
   listType: z.enum(["bullet", "number"]),
@@ -169,6 +170,7 @@ const document = z.object({
       z.discriminatedUnion("type", [
         paragraph,
         heading,
+        quote,
         list,
         z.object({ type: z.literal("paywall") }),
         image,
@@ -289,13 +291,13 @@ function nextUse(children: InlineChildren, index: number, flag: number) {
   return Infinity;
 }
 
-function renderListItem(children: InlineChildren, origin: string) {
+function renderInlineRuns(children: InlineChildren, origin: string) {
   let html = "";
   const open: (typeof formats)[number][] = [];
   for (const [index, node] of children.entries()) {
     if ("url" in node) {
       checkLink(node.url, origin);
-      html += `<a href="${escapeHtml(node.url)}">${renderListItem(node.children, origin)}</a>`;
+      html += `<a href="${escapeHtml(node.url)}">${renderInlineRuns(node.children, origin)}</a>`;
       continue;
     }
     if (node.type === "linebreak") {
@@ -327,7 +329,7 @@ function renderList(node: z.infer<typeof list>, origin: string) {
   const tag = node.listType === "number" ? "ol" : "ul";
   const start = Number.isInteger(node.start) && node.start !== 1 ? ` start="${node.start}"` : "";
   const items = node.children
-    .map((item) => `<li>${renderListItem(item.children, origin)}</li>`)
+    .map((item) => `<li>${renderInlineRuns(item.children, origin)}</li>`)
     .join("");
   return `<${tag}${start}>${items}</${tag}>`;
 }
@@ -363,6 +365,10 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
       if (block.type === "button") return renderButton(block, origin);
       if (block.type === "callout") return renderCallout(block, origin);
       if (block.type === "list") return renderList(block, origin);
+      if (block.type === "quote" || block.type === "extended-quote") {
+        const text = renderInlineRuns(block.children, origin);
+        return `<blockquote>${email ? `<p>${text}</p>` : text}</blockquote>`;
+      }
       if (email && (block.type === "audio" || block.type === "video")) {
         const label = block.type === "audio" ? block.title || "Listen to audio" : "Watch video";
         return '<p><a href="' + escapeHtml(email.postUrl) + '">' + escapeHtml(label) + "</a></p>";
@@ -376,7 +382,7 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
           "url" in leaf ? renderLink(leaf, origin, encode) : renderInline(leaf, encode),
         )
         .join("");
-      if (block.type !== "paragraph") {
+      if ("tag" in block) {
         const tag = /^h\d+$/.test(block.tag) ? block.tag : "h2";
         return `<${tag} id="${headingId(block, headingCounts)}">${inner}</${tag}>`;
       }

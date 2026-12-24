@@ -1006,11 +1006,12 @@ button.gh-form-input {
   margin-top: 8px;
 }
 .gh-content > * + * {
-  margin-top: 1.5em;
-}
-.gh-content > * + :is(ul, ol),
-.gh-content > :is(ul, ol) + p {
   margin-top: 28px;
+}
+.gh-content > blockquote {
+  margin: 0;
+  padding-left: 20px;
+  border-left: 4px solid var(--accent);
 }
 .has-serif-title .gh-content {
   --heading-factor: 1.15;
@@ -1188,11 +1189,11 @@ button.gh-form-input {
   background-color: rgb(0 0 0 / 8%);
   border: 0;
 }
-.gh-content > hr {
+.gh-content > :is(hr, blockquote) {
   position: relative;
 }
-.gh-content > hr,
-.gh-content > hr + * {
+.gh-content > :is(hr, blockquote),
+.gh-content > :is(hr, blockquote) + * {
   margin-top: 48px !important;
 }
 

@@ -155,7 +155,7 @@ const date = new Intl.DateTimeFormat("en-GB", {
 
 export function paragraphText(html: string) {
   return html
-    .replace(/<\/?(?:p|br|figure|h[1-6]|li)\b[^>]*>/gi, " ")
+    .replace(/<\/?(?:p|br|figure|h[1-6]|li|blockquote)\b[^>]*>/gi, " ")
     .replace(/<[^>]*>/g, "")
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")

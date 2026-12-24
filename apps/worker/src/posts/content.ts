@@ -350,7 +350,7 @@ function serializePost(
     comment_id: post.id,
     comments: selected("access") && post.access && commentsEnabled,
     html: formats.includes("html") ? readerHtml(post.html, origin) : undefined,
-    plaintext: formats.includes("plaintext") ? text : undefined,
+    plaintext: formats.includes("plaintext") && (text || !post.access) ? text : undefined,
     excerpt: !post.access && !post.html ? "" : excerpt || text.slice(0, 500) || null,
     reading_time: post.readingTime,
     email_subject: loaded ? post.email_subject : null,

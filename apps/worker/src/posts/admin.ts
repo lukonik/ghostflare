@@ -70,7 +70,9 @@ function serialize(
     ...adminPostFields(post, origin, writers, directory),
     lexical: formats.includes("lexical") ? post.lexical : undefined,
     html: formats.includes("html") ? post.html || null : undefined,
-    plaintext: formats.includes("plaintext") ? contentText(post.html ?? "") : undefined,
+    plaintext: formats.includes("plaintext")
+      ? contentText(post.html ?? "") || undefined
+      : undefined,
     mobiledoc: formats.includes("mobiledoc") ? null : undefined,
     ...(post.type === "page"
       ? {

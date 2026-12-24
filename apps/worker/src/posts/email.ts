@@ -5,7 +5,7 @@ import { escapeHtml, checkLink } from "./card-html";
 import type { EmailTarget } from "./email-cards";
 import { renderLexical } from "./lexical";
 import { tagged } from "./outbound-links";
-import { listText } from "./plaintext";
+import { articleText, listText } from "./plaintext";
 
 type EmailPost = Pick<
   Post,
@@ -55,15 +55,6 @@ function emailLinks(nodes: Node[], postUrl: string) {
   }
 }
 
-function emailSummary(nodes: Node[]) {
-  const summary = plaintext(nodes);
-  // Only remove surrounding block breaks for lists. A leading space is
-  // part of the first item marker.
-  if (nodes.some((node) => "tagName" in node && (node.tagName === "ol" || node.tagName === "ul")))
-    return summary.replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");
-  return summary.trim();
-}
-
 function plaintext(nodes: Node[]): string {
   return nodes
     .map((node) => {
@@ -97,6 +88,8 @@ body{margin:0;background:#fff;color:#15212a;font:17px/1.5 -apple-system,BlinkMac
 main{max-width:560px;margin:auto;padding:32px 20px}
 header,footer,.paywall{text-align:center}
 a{color:#ff1a75}
+blockquote{margin:0;padding:0;border-left:2px solid #ff1a75;font-weight:500;line-height:1.6;letter-spacing:-.2px}
+blockquote p{margin:2em 25px}
 header a,footer a{color:inherit}
 .site-title,.site-subtitle,.post-title-link{display:block;text-decoration:none}
 .site-title{font-size:16px;font-weight:700;text-transform:uppercase;letter-spacing:-.1px}
@@ -125,6 +118,10 @@ footer{padding:30px 0}
 .comment{margin:0 0 40px;padding-bottom:30px;border-bottom:1px solid #e0e7eb}
 .comment svg{display:block;margin:0 auto 10px;padding:10px;border:1px solid #e0e7eb;border-radius:50%}
 .badge{margin-top:18px;font-weight:bold}
+@media(max-width:620px){
+  blockquote{font-size:16px}
+  blockquote p{margin-inline:15px}
+}
 @media(max-width:600px){
   body{font-size:16px}
   main{padding:24px}
@@ -167,7 +164,12 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
   const locked = !hasAccess && boundary !== -1;
   const fragment = parseFragment(locked ? raw.slice(0, boundary) : raw);
   emailLinks(fragment.childNodes, postUrl);
-  const preheader = post.custom_excerpt || emailSummary(fragment.childNodes).slice(0, 500);
+  // An empty quote still has a marker in email text, but no excerpt.
+  const preheader =
+    post.custom_excerpt ||
+    (plaintext(fragment.childNodes).trim()
+      ? articleText(fragment.childNodes, plaintext).slice(0, 500)
+      : post.title + " – ");
   const site = escapeHtml(options.site);
   const title = escapeHtml(post.title);
   const url = escapeHtml(postUrl);
@@ -212,13 +214,26 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
   return { subject: post.email_subject || post.title, title, preheader, body };
 }
 
+function messageText(body: string) {
+  const [main] = parseFragment(body).childNodes;
+  if (!("tagName" in main) || main.tagName !== "main") return plaintext([main]).trim();
+  return main.childNodes
+    .map((node) => {
+      if ("tagName" in node && node.tagName === "article")
+        return articleText(node.childNodes, plaintext);
+      return plaintext([node])
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    })
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 function format({ subject, title, preheader, body }: ReturnType<typeof compose>) {
   return {
     subject,
     html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${styles}</style></head><body data-testid="email-preview-body"><span class="preheader" hidden>${escapeHtml(preheader)}</span>${body}</body></html>`,
-    plaintext: plaintext(parseFragment(body).childNodes)
-      .replace(/\n{3,}/g, "\n\n")
-      .trim(),
+    plaintext: messageText(body),
   };
 }
 
