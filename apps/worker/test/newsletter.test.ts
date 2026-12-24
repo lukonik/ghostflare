@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { newsletterFilter } from "../src/auth/newsletter-filter";
+import { resolveCardUrls } from "../src/posts/card-html";
 import { renderEmail, renderTrackedEmail } from "../src/posts/email";
 import { renderLexical } from "../src/posts/lexical";
 import { contentText } from "../src/posts/plaintext";
@@ -66,6 +67,9 @@ function post(...children: unknown[]) {
     featureImage: null,
     featureImageAlt: null,
     lexical: JSON.stringify({ root: { type: "root", children } }),
+    get html() {
+      return renderLexical(this.lexical, origin);
+    },
   } as const;
 }
 
@@ -252,23 +256,25 @@ test("register only visible shared destinations and keep substitutions in the in
     tiers: [],
   };
   const unsubscribe = origin + "/unsubscribe/?uuid=" + member.uuid + "&key=private";
+  const registered: string[] = [];
+  const timetable =
+    origin +
+    "/timetable/?line=1&boat=2&ref=weekly-newsletter&attribution_id=post&attribution_type=post#arrivals";
   const result = await renderTrackedEmail(
     { ...article, id: "post", status: "published" },
     { member, origin, site: options.site, newsletter: options.newsletter, unsubscribe },
     async (urls) => {
-      const timetable =
-        origin +
-        "/timetable/?line=1&boat=2&ref=weekly-newsletter&attribution_id=post&attribution_type=post#arrivals";
-      expect(urls).toContain(timetable);
-      expect(urls).toContain("https://outside.example.test/path?a=/b&ref=ferry.example.test#top");
-      expect(urls.join(" ")).not.toMatch(
-        /profile|local@|\/me\/|unsubscribe|mailto:|restricted|ghost\.org|private/,
-      );
-      expect(urls.join(" ")).not.toContain(member.uuid);
+      registered.push(...urls);
       // Other URLs exceed the provider budget and should still work directly.
       return new Map([[urls.indexOf(timetable), "redirect"]]);
     },
   );
+  expect(registered).toContain(timetable);
+  expect(registered).toContain("https://outside.example.test/path?a=/b&ref=ferry.example.test#top");
+  expect(registered.join(" ")).not.toMatch(
+    /profile|local@|\/me\/|unsubscribe|mailto:|restricted|ghost\.org|private/,
+  );
+  expect(registered.join(" ")).not.toContain(member.uuid);
   for (const part of [result.html, result.plaintext]) {
     expect(part).toContain(origin + "/r/redirect?m=" + member.uuid);
     expect(part).toContain(origin + "/profile/Test%20Reader?address=local@example.test");
@@ -607,4 +613,91 @@ test("tracked video and caption links reach message text while the preheader kee
   expect(preheader).toContain("[" + origin + "/news/]");
   expect(preheader).toContain("Board here [" + origin + "/pier/]");
   expect(preheader).not.toContain(member.uuid);
+});
+
+test("a post with no web text uses the title in the preheader and keeps the email body", () => {
+  const draft = post({ type: "email", html: null }, { type: "email", html: "<p>Private note</p>" });
+  expect(renderLexical(draft.lexical, origin)).toBe("");
+  const preview = renderEmail({ ...draft, html: "" }, { ...options, status: "free" });
+  expect(preview.html).toContain("News &lt;today&gt; – </span>");
+  expect(preview.plaintext).toContain("Private note");
+});
+
+test("the free preheader truncates the marked template before substituting a name", () => {
+  const draft = post(paragraph("Start"), {
+    type: "email",
+    html: "<p>Hi {first_name} " + "x".repeat(500) + "</p>",
+  });
+  const preview = renderEmail(draft, { ...options, status: "free" });
+  const budget = 500 - "Start\n\nHi %%{first_name}%% ".length;
+  expect(preview.html).toContain("Start\n\nHi Jamie " + "x".repeat(budget) + "</span>");
+  expect(preview.plaintext).toContain("Hi Jamie " + "x".repeat(500));
+});
+
+test("helper code uses the visible text and keeps ordinary code and unsupported markers", () => {
+  const draft = post(paragraph("Start"), {
+    type: "email",
+    html: '<p><code><a href="desk/" title="{name}">Desk</a></code> <code>{unknown}</code> %%{name}%% <code>{}</code></p>',
+  });
+  const preview = renderEmail(draft, { ...options, status: "free" });
+  expect(preview.html).toContain("Start\n\nDesk [desk/] %%{unknown}%% Jamie Larson %%{}%%</span>");
+  expect(preview.html).toContain(
+    `<code><a href="${origin}/p/draft-id/desk/" title="Jamie Larson" target="_blank">Desk</a></code>`,
+  );
+  expect(preview.plaintext).toContain(
+    `Desk [${origin}/p/draft-id/desk/] %%{unknown}%% Jamie Larson %%{}%%`,
+  );
+});
+
+test("reconstructed anchors share one source edit while separate links each expand", () => {
+  const markup = '<p><a href="/trip/">one<p>two</a> <a href="/trip/">three</a></p>';
+  const draft = post({ type: "email", html: markup }, { type: "codeblock", caption: markup });
+  const { lexical } = resolveCardUrls(draft.lexical, origin);
+  const expected = markup.replaceAll("/trip/", origin + "/trip/");
+  expect(JSON.parse(lexical).root.children).toEqual([
+    { type: "email", html: expected },
+    { type: "codeblock", caption: expected },
+  ]);
+});
+
+test("newsletter helper links validate before and after substitution and stay out of shared redirects", async () => {
+  const draft = post(paragraph("Boarding"), {
+    type: "email",
+    html: '<p><a href="https://{first_name}.example.test/times">Times</a> <a href="desk/?reader={name}">Desk</a></p>',
+  });
+  const reader = {
+    name: "Jamie Larson",
+    email: "reader@example.test",
+    uuid: "reader",
+    status: "free" as const,
+    tiers: [],
+  };
+  const registered: string[][] = [];
+  const result = await renderTrackedEmail(
+    { ...draft, id: "post" },
+    {
+      origin,
+      site: options.site,
+      newsletter: options.newsletter,
+      unsubscribe: options.unsubscribe,
+      member: reader,
+    },
+    async (urls) => {
+      registered.push(urls);
+      return new Map();
+    },
+  );
+  expect(registered).toHaveLength(1);
+  expect(registered[0].join(" ")).not.toMatch(/jamie|desk|times/i);
+  expect(result.plaintext).toContain(
+    "Times [https://Jamie.example.test/times] Desk [" +
+      origin +
+      "/p/draft-id/desk/?reader=Jamie Larson]",
+  );
+  const invalid = post({
+    type: "email",
+    html: '<p><a href="https://{name}.example.test/times">Times</a></p>',
+  });
+  expect(renderLexical(invalid.lexical, origin)).toBe("");
+  expect(() => renderEmail(invalid, options)).toThrow();
 });

@@ -1533,6 +1533,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 80,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-email.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Convert email sections between public paragraphs and carry the HTML field into editable nodes",
+      ],
+    ],
+  },
+  {
+    issue: 80,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/email/EmailNode.ts",
+        "Expand site anchors in email HTML while retaining the original editable markup and null values",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/email/email-renderer.ts",
+        "Omit email content from web views and render the cleaned paragraphs for the newsletter",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/replacement-strings.ts",
+        "Normalize spaces, unwrap helper code and retain delimiters for unknown tokens",
+      ],
+    ],
+  },
+  {
+    issue: 80,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Retain the converted email sections and adjacent public text after renames, conflicts and invalid edits",
+      ],
+      [
+        "ghost/core/server/lib/lexical.js",
+        "Resolve the site link in a public paragraph beside an email-only card on an Admin write",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Use the title when web text is empty and truncate the free newsletter template before resolving helpers and document links",
+      ],
+    ],
+  },
+  {
+    issue: 80,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-email-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save and publish a converted post after an edit to its email-only card",
+      ],
+    ],
+  },
+  {
+    issue: 80,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/EmailNode.tsx",
+        "Keep editable formatting, destination and surrounding paragraphs through a nested email editor change",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

@@ -164,6 +164,11 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G03b", 79, "ghost", [], 4],
   ["G03b", 79, "clients/admin", ["mobiledoc-video-editor.test.ts"], 1],
   ["G03b", 79, "koenig/koenig-lexical", [], 1],
+  ["G03b", 80, "koenig/kg-converters", ["mobiledoc-email.test.ts"], 1],
+  ["G03b", 80, "koenig/kg-default-nodes", [], 3],
+  ["G03b", 80, "ghost", [], 3],
+  ["G03b", 80, "clients/admin", ["mobiledoc-email-editor.test.ts"], 1],
+  ["G03b", 80, "koenig/koenig-lexical", [], 1],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

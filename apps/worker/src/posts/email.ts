@@ -2,10 +2,10 @@ import type { Post } from "@ghostflare/database";
 import type { Newsletter } from "@ghostflare/database/members";
 import { serialize, type DefaultTreeAdapterTypes } from "parse5";
 import { escapeHtml, checkLink } from "./card-html";
-import type { EmailTarget } from "./email-cards";
-import { renderLexical } from "./lexical";
+import { replacements, type EmailTarget } from "./email-cards";
+import { renderNewsletter } from "./lexical";
 import { tagged } from "./outbound-links";
-import { articleText, listText, parseArticle, resolveAfterPreheader } from "./plaintext";
+import { articleText, contentText, listText, parseArticle } from "./plaintext";
 
 type EmailPost = Pick<
   Post,
@@ -15,6 +15,7 @@ type EmailPost = Pick<
   | "uuid"
   | "visibility"
   | "lexical"
+  | "html"
   | "publishedAt"
   | "featureImage"
   | "featureImageAlt"
@@ -39,7 +40,7 @@ type Node = DefaultTreeAdapterTypes.ChildNode;
 
 // Ghost previews disable click tracking. Resolve against the post (including
 // draft /p/ addresses), never the Admin page or the recipient's mailbox.
-function emailLinks(nodes: Node[], postUrl: string) {
+function emailLinks(nodes: Node[], postUrl: string, directLinks: Set<string>) {
   for (const node of nodes) {
     if (!("tagName" in node)) continue;
     if (node.tagName === "a") {
@@ -47,13 +48,13 @@ function emailLinks(nodes: Node[], postUrl: string) {
       if (href) {
         if (href.value && href.value !== "#") {
           checkLink(href.value, postUrl);
-          href.value = new URL(href.value, postUrl).href;
+          if (!directLinks.has(href.value)) href.value = new URL(href.value, postUrl).href;
         }
         node.attrs = node.attrs.filter((attr) => attr.name !== "target");
         node.attrs.push({ name: "target", value: "_blank" });
       }
     }
-    emailLinks(node.childNodes, postUrl);
+    emailLinks(node.childNodes, postUrl, directLinks);
   }
 }
 
@@ -136,18 +137,23 @@ footer{padding:30px 0}
 }
 `;
 
-function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?: Set<string>) {
+function compose(
+  post: EmailPost,
+  options: EmailOptions & Audience,
+  directLinks = new Set<string>(),
+) {
   const { origin, newsletter, member, tier } = options;
   const status = member ? (member.status === "free" ? "free" : "paid") : options.status;
   const postUrl =
     origin + (post.status === "published" ? "/" + post.slug + "/" : "/p/" + post.uuid + "/");
-  const raw = renderLexical(post.lexical, origin, {
+  const target = {
     member,
     status,
     postUrl,
     unsubscribe: options.unsubscribe,
     directLinks,
-  });
+  };
+  const { html, template } = renderNewsletter(post.lexical, origin, target);
 
   // EmailRenderer.getSegmentForAudience uses the post's own tiers for a
   // general paid preview. The unsegmented preview renders the full article.
@@ -161,21 +167,25 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
         post.tiers.some((row) =>
           member ? member.tiers.includes(row.slug) : !tier || row.slug === tier,
         )));
-  const boundary = raw.indexOf("<!--members-only-->");
+  const boundary = html.indexOf("<!--members-only-->");
   const locked = !hasAccess && boundary !== -1;
-  const fragment = parseArticle(locked ? raw.slice(0, boundary) : raw);
-  // The preheader uses the saved button, callout and video destinations. Only
-  // the message body resolves their remaining links against the post URL.
-  emailLinks(
-    fragment.childNodes.filter((node) => !resolveAfterPreheader(node)),
-    postUrl,
-  );
-  const preheader =
-    post.custom_excerpt ||
-    (plaintext(fragment.childNodes).trim()
-      ? articleText(fragment.childNodes, plaintext).slice(0, 500)
-      : post.title + " – ");
-  emailLinks(fragment.childNodes.filter(resolveAfterPreheader), postUrl);
+  const fragment = parseArticle(locked ? html.slice(0, boundary) : html);
+  // Ghost checks for stored web text first, then takes the first 500
+  // characters of the filtered newsletter before resolving links or helpers.
+  function previewText() {
+    if (post.custom_excerpt) return post.custom_excerpt;
+    if (!contentText(post.html)) return post.title + " – ";
+    const source =
+      template === html
+        ? fragment
+        : parseArticle(
+            locked ? template.slice(0, template.indexOf("<!--members-only-->")) : template,
+          );
+    const text = articleText(source.childNodes, plaintext).slice(0, 500);
+    return template === html ? text : replacements(target, origin, true)(text);
+  }
+  const preheader = previewText();
+  emailLinks(fragment.childNodes, postUrl, directLinks);
   const site = escapeHtml(options.site);
   const title = escapeHtml(post.title);
   const url = escapeHtml(postUrl);

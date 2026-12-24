@@ -110,13 +110,6 @@ function isCallout(node: Node | undefined) {
   return !!node && "tagName" in node && hasClass(node, "kg-callout-card");
 }
 
-export function resolveAfterPreheader(node: Node) {
-  return (
-    isCallout(node) ||
-    ("tagName" in node && (hasClass(node, "kg-button-card") || hasClass(node, "kg-video-card")))
-  );
-}
-
 // The web player contributes its labels but no caption. Ghost's template
 // indentation survives in API plaintext, even between adjacent players.
 function videoText(card: DefaultTreeAdapterTypes.Element) {

@@ -70,40 +70,71 @@ export function siteUrl(value: string, origin: string) {
   return url?.origin === origin ? url.href : value;
 }
 
-// An image, video or code caption is an HTML URL field in Ghost. Only expand root-relative
-// anchors. Preserve the author's markup, including entities and code samples.
-function captionLinks(html: string, origin: string) {
+// Replace only the URL range. Re-serializing the fragment would change
+// entities, quotes and whitespace in the author's editable HTML.
+function htmlLinks(html: string, origin: string, email = false) {
   const fragment = parseFragment(html, { sourceCodeLocationInfo: true });
-  const offsets = new Set<number>();
+  // HTML recovery can reconstruct two anchors from a single opening tag.
+  const edits = new Map<number, { end: number; href: string }>();
   const nodes = [...fragment.childNodes];
   for (const node of nodes) {
     if (!("tagName" in node)) continue;
+    if (email && node.tagName === "code") continue;
     for (const child of node.childNodes) nodes.push(child);
     const attr = node.sourceCodeLocation?.attrs?.href;
     if (node.tagName !== "a" || !attr) continue;
-    const match = /^href\s*=\s*["']?(?=\/(?!\/))/i.exec(
-      html.slice(attr.startOffset, attr.endOffset),
-    );
-    if (match) offsets.add(attr.startOffset + match[0].length);
+    const source = html.slice(attr.startOffset, attr.endOffset);
+    if (email) {
+      // Ghost transforms quoted href attributes outside code samples.
+      const match = /^href=(["'])(\/(?!\/)[\s\S]*)\1$/i.exec(source);
+      if (match)
+        edits.set(attr.startOffset + source.length - match[2].length - 1, {
+          end: attr.endOffset - 1,
+          href: siteUrl(match[2], origin),
+        });
+    } else {
+      const prefix = /^href\s*=\s*["']?(?=\/(?!\/))/i.exec(source);
+      if (prefix) {
+        const start = attr.startOffset + prefix[0].length;
+        edits.set(start, { end: start, href: origin });
+      }
+    }
   }
   let result = "";
   let from = 0;
-  for (const offset of [...offsets].sort((a, b) => a - b)) {
-    result += html.slice(from, offset) + origin;
-    from = offset;
+  for (const [start, { end, href }] of [...edits].sort(([a], [b]) => a - b)) {
+    result += html.slice(from, start) + href;
+    from = end;
   }
   return result + html.slice(from);
 }
 
 export function resolveCardUrls(serialized: string, origin: string) {
   const original = { lexical: serialized, rendering: serialized };
-  if (!/image|codeblock|button|file|audio|video|\\u/.test(serialized)) return original;
+  if (!/image|codeblock|button|file|audio|video|email|link|\\u/.test(serialized)) return original;
   const document = JSON.parse(serialized);
   const blocks = document?.root?.children;
   if (!Array.isArray(blocks)) return original;
   const buttons: { block: { buttonUrl: string }; href: string }[] = [];
   let changed = false;
   for (const block of blocks) {
+    if (block?.type === "paragraph" && Array.isArray(block.children)) {
+      for (const child of block.children) {
+        if (child?.type !== "link" || typeof child.url !== "string" || !/^\/(?!\/)/.test(child.url))
+          continue;
+        child.url = siteUrl(child.url, origin);
+        changed = true;
+      }
+      continue;
+    }
+    if (block?.type === "email" && typeof block.html === "string" && /href/i.test(block.html)) {
+      const html = htmlLinks(block.html, origin, true);
+      if (html !== block.html) {
+        block.html = html;
+        changed = true;
+      }
+      continue;
+    }
     if (block?.type === "button" && typeof block.buttonUrl === "string") {
       const href = siteUrl(block.buttonUrl, origin);
       if (href !== block.buttonUrl) buttons.push({ block, href });
@@ -132,7 +163,7 @@ export function resolveCardUrls(serialized: string, origin: string) {
       }
     }
     if (typeof block.caption !== "string" || !/href/i.test(block.caption)) continue;
-    const caption = captionLinks(block.caption, origin);
+    const caption = htmlLinks(block.caption, origin);
     if (caption === block.caption) continue;
     block.caption = caption;
     changed = true;
@@ -164,6 +195,11 @@ function validate(node: DefaultTreeAdapterTypes.Element, origin: string, callout
   }
 }
 
+function nodeText(node: DefaultTreeAdapterTypes.ChildNode): string {
+  if ("value" in node) return node.value;
+  return "childNodes" in node ? node.childNodes.map(nodeText).join("") : "";
+}
+
 export function cardHtml(
   value: string,
   origin: string,
@@ -180,10 +216,14 @@ export function cardHtml(
       if (!("tagName" in node)) throw new Error("Unsupported card content");
       const href = node.attrs.find((attr) => attr.name === "href");
       if (replace && href) href.value = replace(href.value, true);
+      if (field === "email" && replace && node.tagName === "a") {
+        const title = node.attrs.find((attr) => attr.name === "title");
+        if (title) title.value = replace(title.value);
+      }
       validate(node, origin, field === "callout");
       // Koenig wraps email personalization helpers in inline code while editing.
       const helper =
-        field === "email" && node.tagName === "code" && /\{[^}]*\}/.test(serialize(node));
+        field === "email" && node.tagName === "code" && /\{[^}]*\}/.test(nodeText(node));
       node.childNodes = clean(node.childNodes);
       if (helper) return node.childNodes;
       if (field === "callout" && !inline.has(node.tagName)) return node.childNodes;

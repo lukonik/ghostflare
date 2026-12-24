@@ -403,39 +403,56 @@ function emailCardVisible(rules: z.infer<typeof visibility>, status: string | nu
 
 // Validate a rendering view. Persist the original JSON, including Koenig's
 // version, direction and editor metadata, without reserializing the view.
-export function renderLexical(serialized: string, origin: string, email?: EmailTarget) {
+function renderBlocks(serialized: string, origin: string, email?: EmailTarget) {
   const { root } = document.parse(JSON.parse(serialized));
   // Koenig saves a blank document as one empty paragraph. An empty root
   // cannot be reopened and must not replace a valid post or page.
   if (!email && !root.children.length) throw new Error("Empty Lexical root");
   const headingCounts = new Map<string, number>();
-  return root.children
-    .map((block, index) => {
-      if (block.type === "paywall") return "<!--members-only-->";
-      if (email && "visibility" in block && !emailCardVisible(block.visibility, email.status))
-        return "";
-      if (block.type === "email" || block.type === "email-cta")
-        return renderEmailCard(block, origin, email);
-      if (block.type === "image") return renderImage(block, origin, !!email);
-      if (block.type === "codeblock") return renderCode(block, origin, email);
-      if (block.type === "horizontalrule") return email ? emailDivider : "<hr>";
-      if (block.type === "button") return renderButton(block, origin, email);
-      if (block.type === "callout") return renderCallout(block, origin, email);
-      if (block.type === "list") return renderList(block, origin);
-      if (!("children" in block)) return renderMediaCard(block, origin, email?.postUrl);
-      if (block.type === "paragraph")
-        return renderParagraph(block, origin, index === root.children.length - 1);
-      if (!("tag" in block)) {
-        const text = renderInlineRuns(block.children, origin);
-        return `<blockquote>${email ? `<p>${text}</p>` : text}</blockquote>`;
-      }
-      const inner = block.children
-        .map((leaf) =>
-          "url" in leaf ? renderLink(leaf, origin, textContent) : renderInline(leaf, textContent),
-        )
-        .join("");
-      const tag = /^h\d+$/.test(block.tag) ? block.tag : "h2";
-      return `<${tag} id="${headingId(block, headingCounts)}">${inner}</${tag}>`;
-    })
-    .join("");
+  return root.children.map((block, index) => {
+    if (block.type === "paywall") return "<!--members-only-->";
+    if (email && "visibility" in block && !emailCardVisible(block.visibility, email.status))
+      return "";
+    if (block.type === "email" || block.type === "email-cta")
+      return renderEmailCard(block, origin, email);
+    if (block.type === "image") return renderImage(block, origin, !!email);
+    if (block.type === "codeblock") return renderCode(block, origin, email);
+    if (block.type === "horizontalrule") return email ? emailDivider : "<hr>";
+    if (block.type === "button") return renderButton(block, origin, email);
+    if (block.type === "callout") return renderCallout(block, origin, email);
+    if (block.type === "list") return renderList(block, origin);
+    if (!("children" in block)) return renderMediaCard(block, origin, email?.postUrl);
+    if (block.type === "paragraph")
+      return renderParagraph(block, origin, index === root.children.length - 1);
+    if (!("tag" in block)) {
+      const text = renderInlineRuns(block.children, origin);
+      return `<blockquote>${email ? `<p>${text}</p>` : text}</blockquote>`;
+    }
+    const inner = block.children
+      .map((leaf) =>
+        "url" in leaf ? renderLink(leaf, origin, textContent) : renderInline(leaf, textContent),
+      )
+      .join("");
+    const tag = /^h\d+$/.test(block.tag) ? block.tag : "h2";
+    return `<${tag} id="${headingId(block, headingCounts)}">${inner}</${tag}>`;
+  });
+}
+
+function blockHtml(block: string | { html: string }) {
+  return typeof block === "string" ? block : block.html;
+}
+
+export function renderLexical(serialized: string, origin: string, email?: EmailTarget) {
+  return renderBlocks(serialized, origin, email).map(blockHtml).join("");
+}
+
+// Only email content cards need a second representation. Leave the rest
+// of the post untouched and keep the same paywall in both views.
+export function renderNewsletter(serialized: string, origin: string, target: EmailTarget) {
+  const blocks = renderBlocks(serialized, origin, target);
+  const html = blocks.map(blockHtml).join("");
+  const template = blocks.some((block) => typeof block !== "string")
+    ? blocks.map((block) => (typeof block === "string" ? block : block.template)).join("")
+    : html;
+  return { html, template };
 }
