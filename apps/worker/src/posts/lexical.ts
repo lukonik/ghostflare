@@ -61,7 +61,7 @@ const list = z.object({
   },
 });
 // Only accept audiences the reader projection can enforce. A restricted
-// button needs both objects or Koenig interprets the settings as legacy.
+// current-format button needs both objects or Koenig treats it as legacy.
 const allMembers = "status:free,status:-free";
 const visibility = z
   .object({
@@ -89,6 +89,25 @@ const restrictedButton = visibility.unwrap().extend({
   ]),
   email: z.object({ memberSegment: z.string() }),
 });
+// Keep the two legacy formats separate. A partially specified current
+// audience must not fall through to legacy defaults. Only the rendering
+// view gets a web audience, so Admin reads retain the original flags.
+const legacySegment = z
+  .enum(["", "status:free", "status:paid", "status:-free", "status:-free+status:-paid", allMembers])
+  .optional();
+const legacyHiddenButton = z
+  .union([
+    z.strictObject({ emailOnly: z.literal(true), segment: legacySegment }),
+    z.strictObject({
+      showOnWeb: z.literal(false),
+      showOnEmail: z.boolean(),
+      segment: legacySegment,
+    }),
+  ])
+  .transform((rules) => ({
+    web: { nonMember: false, memberSegment: "" } as const,
+    email: { memberSegment: emailSegment(rules) },
+  }));
 const codeblock = z.object({
   type: z.literal("codeblock"),
   code: z.string().nullish(),
@@ -101,7 +120,7 @@ const button = z.object({
   buttonText: z.string().nullish(),
   buttonUrl: z.string().nullish(),
   alignment: z.enum(["left", "center", "right", ""]).nullish(),
-  visibility: visibility.or(restrictedButton),
+  visibility: visibility.or(restrictedButton).or(legacyHiddenButton),
 });
 const callout = z.object({
   type: z.literal("callout"),

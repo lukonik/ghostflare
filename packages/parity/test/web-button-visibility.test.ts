@@ -15,19 +15,13 @@ const invitation = { label: "Coral invitation", path: "harbor-welcome" };
 const members = "status:free,status:-free";
 type Audience = "anonymous" | "free" | "paid";
 
-function webButton(
-  link: typeof timetable,
-  nonMember: boolean,
-  memberSegment: string,
-  emailSegment: string,
-) {
+function buttonCard(link: typeof timetable, visibility: object, marker = "") {
   const url = `https://example.test/${link.path}/`;
-  const marker = `<!--kg-gated-block:begin nonMember:${nonMember} memberSegment:"${memberSegment}" -->`;
   const card = `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${link.label}</a></div>`;
   return {
     ...link,
     url,
-    html: `\n${marker}${card}<!--kg-gated-block:end-->\n`,
+    html: marker ? `\n${marker}${card}<!--kg-gated-block:end-->\n` : "",
     card,
     node: {
       type: "button",
@@ -35,12 +29,26 @@ function webButton(
       alignment: "center",
       buttonText: link.label,
       buttonUrl: url,
-      visibility: {
-        web: { nonMember, memberSegment },
-        email: { memberSegment: emailSegment },
-      },
+      visibility,
     },
   };
+}
+
+function webButton(
+  link: typeof timetable,
+  nonMember: boolean,
+  memberSegment: string,
+  emailSegment: string,
+) {
+  const marker = `<!--kg-gated-block:begin nonMember:${nonMember} memberSegment:"${memberSegment}" -->`;
+  return buttonCard(
+    link,
+    {
+      web: { nonMember, memberSegment },
+      email: { memberSegment: emailSegment },
+    },
+    marker,
+  );
 }
 
 const freeOnly = webButton(timetable, false, "status:free", members);
@@ -50,10 +58,22 @@ const guestsOnly = webButton(invitation, true, "", "status:-free");
 const guestsAndPaid = webButton(timetable, true, "status:-free", "status:free");
 const guestsAndFree = webButton(invitation, true, "status:free", "status:-free");
 // A newsletter-only button contributes neither a marker nor its surrounding newlines.
-const newsletterOnly = { ...webButton(timetable, false, "", "status:free"), html: "" };
-type Button = ReturnType<typeof webButton>;
+const newsletterOnly = buttonCard(timetable, {
+  web: { nonMember: false, memberSegment: "" },
+  email: { memberSegment: "status:free" },
+});
+type Button = ReturnType<typeof buttonCard>;
 
 test.each([
+  {
+    name: "legacy hidden",
+    directory: "web-button-legacy",
+    buttons: [
+      buttonCard(timetable, { emailOnly: true, segment: "status:free" }),
+      buttonCard(invitation, { showOnWeb: false, showOnEmail: true, segment: "status:paid" }),
+    ],
+    visibleTo: { anonymous: [], free: [], paid: [] },
+  },
   {
     name: "hidden",
     directory: "web-button-hidden",

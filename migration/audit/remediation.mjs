@@ -2173,6 +2173,58 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 91,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/generate-decorator-node.ts",
+        "Import the two legacy newsletter-only button formats for rendering",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Convert emailOnly and showOnWeb flags to independent button audiences",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Omit legacy newsletter-only buttons after validating their destinations",
+      ],
+    ],
+  },
+  {
+    issue: 91,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Retain legacy button flags and derive post and page text without newsletter links",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Keep legacy newsletter-only links off the web through a grant and revocation",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Omit both legacy newsletter links from guest, free and paid draft bodies",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Keep keyed text projections empty after replacing a sole public button with legacy flags",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Apply legacy subscriber segments before deriving newsletter links and preheaders",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver separate legacy newsletter buttons to free and complimentary subscribers",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

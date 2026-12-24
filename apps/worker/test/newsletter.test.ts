@@ -153,6 +153,40 @@ test("a button without web readers still validates its destination and respects 
   expect(() => invalid.html).toThrow("Unsupported card link");
 });
 
+test("legacy hidden buttons select newsletter readers without adding web content", () => {
+  const free = {
+    ...card("Free sailing", ""),
+    visibility: { emailOnly: true, segment: "status:free" },
+  };
+  const paid = {
+    ...card("Paid sailing", ""),
+    visibility: { showOnWeb: false, showOnEmail: true, segment: "status:paid" },
+  };
+  const draft = post(paragraph("Before"), free, paid, paragraph("After"));
+  expect(draft.html).toBe("<p>Before</p><p>After</p>");
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail(draft, { ...options, status });
+    for (const body of [mail.html, mail.plaintext]) {
+      expect(body.includes("Free sailing")).toBe(status === "free");
+      expect(body.includes("Paid sailing")).toBe(status === "paid");
+    }
+  }
+  const invalid = post({ ...free, buttonUrl: "file&colon;///notes" });
+  expect(() => invalid.html).toThrow("Unsupported card link");
+});
+
+test("legacy hidden flags cannot bypass validation of incomplete or mixed audiences", () => {
+  for (const visibility of [
+    { emailOnly: true, web: { nonMember: true } },
+    { showOnWeb: false, showOnEmail: true, email: { memberSegment: "status:free" } },
+    { emailOnly: false, showOnWeb: false, showOnEmail: true },
+    { showOnWeb: false, segment: "status:paid" },
+  ]) {
+    const draft = post({ ...card("Mixed flags", ""), visibility });
+    expect(() => draft.html).toThrow();
+  }
+});
+
 test("empty callout links contribute their destination without brackets", () => {
   const draft = post({
     type: "callout",

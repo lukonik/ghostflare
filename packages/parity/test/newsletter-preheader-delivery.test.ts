@@ -3,7 +3,7 @@ import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
 import { admin, type MailPublication, withMemberPublication } from "../member-helpers";
-import { newsletterButtons } from "../newsletter-buttons";
+import { buttonAudiences, newsletterButtons } from "../newsletter-buttons";
 import type { BulkAttempt } from "../staff-mail";
 
 const changed = import.meta.env.MODE === "changed";
@@ -215,7 +215,7 @@ test.each([
   },
 );
 
-test.each(["complementary", "shared guest", "hidden web"] as const)(
+test.each(buttonAudiences)(
   "Delivered newsletters select %s buttons by email segment",
   async (audience) => {
     await withDeliveries(async (send, { origin, read }) => {

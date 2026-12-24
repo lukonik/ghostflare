@@ -3,7 +3,7 @@ import { content } from "../../database/test/content";
 import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
 import { before, formats, withLegacyEmail } from "../legacy-email";
 import { admin } from "../member-helpers";
-import { newsletterButtons } from "../newsletter-buttons";
+import { buttonAudiences, newsletterButtons } from "../newsletter-buttons";
 
 const changed = import.meta.env.MODE === "changed";
 const everyone = "status:free,status:-free";
@@ -154,7 +154,7 @@ test.each([
   },
 );
 
-test.each(["complementary", "shared guest", "hidden web"] as const)(
+test.each(buttonAudiences)(
   "Newsletter previews filter %s buttons by email segment",
   async (audience) => {
     await withLegacyEmail(37400, async ({ staff, preview }) => {
@@ -168,7 +168,7 @@ test.each(["complementary", "shared guest", "hidden web"] as const)(
           data: { posts: [{ title, lexical: JSON.stringify({ root }), visibility: "public" }] },
         }),
       );
-      if (audience === "hidden web") {
+      if (audience === "hidden web" || audience === "legacy hidden") {
         expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
         expect(posts[0]).toMatchObject({ html: `<p>${before}</p>`, plaintext: before });
       }
@@ -206,41 +206,60 @@ test.each(["complementary", "shared guest", "hidden web"] as const)(
   },
 );
 
-test("A sole hidden web button leaves the newsletter preheader at the title", async () => {
-  await withLegacyEmail(38000, async ({ staff, preview }) => {
-    for (const memberSegment of [everyone, ""]) {
-      const title = memberSegment ? "All crossings" : "No crossings";
-      const visibility = { web: { nonMember: false, memberSegment: "" }, email: { memberSegment } };
-      const button = { type: "button", version: 1, buttonText, buttonUrl, visibility };
-      const lexical = JSON.stringify({ root: { type: "root", version: 1, children: [button] } });
-      const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
-        staff.post(admin + "posts/", {
-          params: { formats },
-          data: { posts: [{ title, lexical }] },
-        }),
-      );
-      expect(posts[0]).toMatchObject({ html: null, excerpt: null });
-      expect(posts[0]).not.toHaveProperty("plaintext");
-      for (const status of ["free", "paid", "all"] as const) {
-        const { article, preheader, html, plaintext } = await preview(posts[0], status);
-        const observed = changed && memberSegment && status === "paid" ? link : preheader;
-        expect.soft(observed, title + " " + status).toBe(title + " – ");
-        const buttons = article.locator(".kg-button-card a");
-        if (memberSegment) {
-          expect(await buttons.allTextContents()).toEqual([buttonText]);
-          expect(await buttons.getAttribute("href")).toBe(buttonUrl);
-          expect(plaintext).toContain(link);
-        } else {
-          expect(await buttons.count()).toBe(0);
-          for (const output of [html, plaintext]) {
-            expect(output).not.toContain(buttonText);
-            expect(output).not.toContain(buttonUrl);
+const hiddenWeb = { nonMember: false, memberSegment: "" };
+const soleButtons = {
+  "hidden web": [
+    ["All crossings", { web: hiddenWeb, email: { memberSegment: everyone } }, "everyone"],
+    ["No crossings", { web: hiddenWeb, email: { memberSegment: "" } }, "none"],
+  ],
+  "legacy hidden": [
+    ["All crossings", { emailOnly: true, segment: "" }, "everyone"],
+    ["No crossings", { showOnWeb: false, showOnEmail: false, segment: "status:paid" }, "none"],
+    ["Default audience", { emailOnly: true }, "everyone"],
+    ["Paid crossings", { emailOnly: true, segment: "status:-free" }, "paid"],
+    ["Explicit exclusion", { emailOnly: true, segment: "status:-free+status:-paid" }, "none"],
+    ["Old combined segment", { showOnWeb: false, showOnEmail: true, segment: everyone }, "none"],
+  ],
+} as const;
+
+test.each(["hidden web", "legacy hidden"] as const)(
+  "A sole %s button leaves the newsletter preheader at the title",
+  async (audience) => {
+    await withLegacyEmail(38000, async ({ staff, preview }) => {
+      for (const [title, visibility, recipient] of soleButtons[audience]) {
+        const button = { type: "button", version: 1, buttonText, buttonUrl, visibility };
+        const lexical = JSON.stringify({ root: { type: "root", version: 1, children: [button] } });
+        const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
+          staff.post(admin + "posts/", {
+            params: { formats },
+            data: { posts: [{ title, lexical }] },
+          }),
+        );
+        expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual([button]);
+        expect(posts[0]).toMatchObject({ html: null, excerpt: null });
+        expect(posts[0]).not.toHaveProperty("plaintext");
+        for (const status of ["free", "paid", "all"] as const) {
+          const { article, preheader, html, plaintext } = await preview(posts[0], status);
+          const observed =
+            changed && title === "All crossings" && status === "paid" ? link : preheader;
+          expect.soft(observed, title + " " + status).toBe(title + " – ");
+          const buttons = article.locator(".kg-button-card a");
+          if (recipient === "everyone" || status === recipient) {
+            expect(await buttons.allTextContents()).toEqual([buttonText]);
+            expect(await buttons.getAttribute("href")).toBe(buttonUrl);
+            expect(plaintext).toContain(link);
+          } else {
+            expect(await buttons.count()).toBe(0);
+            for (const output of [html, plaintext]) {
+              expect(output).not.toContain(buttonText);
+              expect(output).not.toContain(buttonUrl);
+            }
           }
         }
       }
-    }
-  });
-});
+    });
+  },
+);
 
 test("code and horizontal rules follow the post gate even with button visibility metadata", async () => {
   await withLegacyEmail(37500, async ({ staff, preview }) => {

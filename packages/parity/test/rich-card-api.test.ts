@@ -16,7 +16,7 @@ const documentWith = (...cards: object[]) =>
 
 test.each(["free", "paid"] as const)(
   "A %s-only button can be the entire body of a public post or page",
-  compareButtonEdit,
+  (audience) => compareButtonEdit(audience),
 );
 
 test("A public post or page can have complementary member and guest buttons", () =>
@@ -28,8 +28,18 @@ test("A public post or page can have shared guest buttons for opposite member se
 test("A hidden web button can be the entire body of a public post or page", () =>
   compareButtonEdit("hidden web"));
 
+test.each([
+  ["emailOnly", { emailOnly: true, segment: "status:free" }],
+  ["showOnWeb", { showOnWeb: false, showOnEmail: true, segment: "status:paid" }],
+] as const)("A legacy hidden button using %s stays editable on a public post or page", (_, rules) =>
+  compareButtonEdit("hidden web", rules),
+);
+
 async function compareButtonEdit(
   audience: "free" | "paid" | "complementary" | "shared guest" | "hidden web",
+  legacy?:
+    | { emailOnly: true; segment: string }
+    | { showOnWeb: false; showOnEmail: true; segment: string },
 ) {
   const segment = {
     free: "status:free",
@@ -65,7 +75,10 @@ async function compareButtonEdit(
           email: { memberSegment: "status:-free" },
         },
       };
-      const lexical = documentWith({ ...button, visibility }, ...(paired ? [guest] : []));
+      const lexical = documentWith(
+        { ...button, visibility: legacy ?? visibility },
+        ...(paired ? [guest] : []),
+      );
       const guestHtml =
         '<div class="kg-card kg-button-card kg-align-center"><a href="https://example.com/day-pass?ref=port" class="kg-btn kg-btn-accent">Guest timetable</a></div>';
       const guestBlock = paired
@@ -159,6 +172,14 @@ async function compareButtonEdit(
             { web: visibility.web },
             ...(shared ? [{ web: guest.visibility.web }] : []),
             { web: { nonMember: shared, memberSegment: "unknown" }, email: visibility.email },
+            ...(legacy
+              ? [
+                  { ...legacy, segment: "unknown" },
+                  "emailOnly" in legacy
+                    ? { ...legacy, emailOnly: "true" }
+                    : { ...legacy, showOnWeb: "false" },
+                ]
+              : []),
           ]) {
             const rejected = await api.put(path, {
               data: {
