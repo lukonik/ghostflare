@@ -80,7 +80,7 @@ const restrictedButton = visibility.unwrap().extend({
   web: z.discriminatedUnion("nonMember", [
     z.object({
       nonMember: z.literal(false),
-      memberSegment: z.enum(["status:free", "status:-free", allMembers]),
+      memberSegment: z.enum(["", "status:free", "status:-free", allMembers]),
     }),
     z.object({
       nonMember: z.literal(true),
@@ -147,7 +147,10 @@ function renderButton(node: z.infer<typeof button>, origin: string, email?: Emai
   const html = `<div class="kg-card kg-button-card kg-align-${alignment}">${link}</div>`;
   const web = node.visibility?.web;
   if (!web || (web.nonMember && web.memberSegment === allMembers)) return html;
-  return gatedWebCard(html, web);
+  if (web.nonMember) return gatedWebCard(html, web);
+  // A button with no web audience leaves no marker or whitespace in the saved HTML.
+  if (web.memberSegment === "") return "";
+  return gatedWebCard(html, { nonMember: false, memberSegment: web.memberSegment });
 }
 
 function renderCallout(node: z.infer<typeof callout>, origin: string, email?: EmailTarget) {

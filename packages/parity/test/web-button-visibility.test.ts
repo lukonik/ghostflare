@@ -49,9 +49,17 @@ const membersOnly = webButton(timetable, false, members, "status:free");
 const guestsOnly = webButton(invitation, true, "", "status:-free");
 const guestsAndPaid = webButton(timetable, true, "status:-free", "status:free");
 const guestsAndFree = webButton(invitation, true, "status:free", "status:-free");
+// A newsletter-only button contributes neither a marker nor its surrounding newlines.
+const newsletterOnly = { ...webButton(timetable, false, "", "status:free"), html: "" };
 type Button = ReturnType<typeof webButton>;
 
 test.each([
+  {
+    name: "hidden",
+    directory: "web-button-hidden",
+    buttons: [newsletterOnly],
+    visibleTo: { anonymous: [], free: [], paid: [] },
+  },
   {
     name: "free-only",
     directory: "web-button",
@@ -80,7 +88,7 @@ test.each([
       paid: [guestsAndPaid],
     },
   },
-])("A public article shows $name web buttons as reader grants change", compareWebButtons);
+])("A public article respects $name web buttons as reader grants change", compareWebButtons);
 
 async function compareWebButtons({
   name,
@@ -99,12 +107,13 @@ async function compareWebButtons({
   const html = `<p>${lead}</p>${buttons.map((button) => button.html).join("")}<p>${end}</p>`;
   // Each block retains its surrounding newlines even when the link disappears.
   // Adjacent saved buttons have just two line breaks between their labels.
-  const labels = buttons.map((button) => button.label).join("\n\n");
-  const storedText = [lead, labels, end].join("\n\n\n");
+  const rendered = buttons.filter((button) => button.html);
+  const labels = rendered.map((button) => button.label).join("\n\n");
+  const storedText = rendered.length ? [lead, labels, end].join("\n\n\n") : `${lead}\n\n${end}`;
   function excerpt(visible: Button[]) {
-    if (visible.length === buttons.length) return storedText;
+    if (visible.length === rendered.length) return storedText;
     if (!visible.length) return `${lead}\n\n\n\n${end}`;
-    return visible[0] === buttons[0]
+    return visible[0] === rendered[0]
       ? `${lead}\n\n\n${visible[0].label}\n\n\n\n\n${end}`
       : `${lead}\n\n\n\n\n${visible[0].label}\n\n\n${end}`;
   }
@@ -166,7 +175,7 @@ async function compareWebButtons({
       const browse = api + "?" + new URLSearchParams({ key, fields: "slug,plaintext,excerpt" });
       const search = "/ghost/api/content/search-index/posts/?key=" + key;
       const attributed = (url: string) => url + "?ref=" + new URL(origin).hostname;
-      const publicButtons = buttons.map((button) => {
+      const publicButtons = rendered.map((button) => {
         const card = visibleTo.anonymous.includes(button)
           ? button.card.replace(button.url, attributed(button.url))
           : "";
@@ -236,7 +245,7 @@ async function compareWebButtons({
         if (changed && address === browse) row.excerpt += buttons[0].label;
         // G06b remains open. The pinned search index includes the label of a
         // hidden button. Require the Worker to omit it while a decision is pending.
-        if (address === search && !worker) {
+        if (address === search && !worker && rendered.length) {
           for (const button of buttons) expect.soft(raw).not.toContain(button.path);
           expect.soft(row).toMatchObject({ slug: draft.slug, excerpt: storedText });
           return;
@@ -261,7 +270,7 @@ async function compareWebButtons({
           // Excerpts include a visible label without its destination.
           expect.soft(raw, surface).not.toContain("kg-gated-block");
           for (const button of buttons) expect.soft(raw, surface).not.toContain(button.path);
-          if (address === search && !worker) return;
+          if (address === search && !worker && rendered.length) return;
           for (const button of buttons) {
             if (visibleTo.anonymous.includes(button))
               expect.soft(raw, surface).toContain(button.label);

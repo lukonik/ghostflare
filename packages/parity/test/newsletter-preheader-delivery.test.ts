@@ -215,8 +215,8 @@ test.each([
   },
 );
 
-test.each(["complementary", "shared guest"] as const)(
-  "Delivered newsletters select %s web buttons by email segment",
+test.each(["complementary", "shared guest", "hidden web"] as const)(
+  "Delivered newsletters select %s buttons by email segment",
   async (audience) => {
     await withDeliveries(async (send, { origin, read }) => {
       const { forFree, forPaid } = newsletterButtons(audience);
@@ -229,6 +229,7 @@ test.each(["complementary", "shared guest"] as const)(
         const observed = changed && paid ? preheader + hidden.buttonText : preheader;
         expect.soft(observed, label + " preheader").toBe([opening, note, link].join("\n\n"));
         expect.soft(article, label + " article").toContain(note);
+        expect.soft(article, label + " article").toContain(visible.buttonText);
         expect.soft(plaintext, label + " plaintext").toContain(opening + "\n\n" + note);
         for (const output of [html, plaintext]) {
           expect.soft(output, label + " hidden label").not.toContain(hidden.buttonText);

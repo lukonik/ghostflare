@@ -2105,6 +2105,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 90,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Save a newsletter button hidden from all web readers on posts and pages",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Omit the web button entirely when neither guests nor members can see it",
+      ],
+    ],
+  },
+  {
+    issue: 90,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Retain a hidden web button in the editable document while deriving staff text from web output",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Keep the hidden web button out of every reader view across grant changes",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Omit the hidden web button from anonymous, free and paid draft previews",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Omit the hidden web button from keyed post and page bodies",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Derive text and excerpts without the hidden web button when HTML is omitted",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Exclude hidden web button labels from live sharing and Article descriptions",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Exclude the hidden web button from public feed items",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare search excerpts for a button omitted from all web output",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select hidden web buttons independently for free and paid email previews",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Submit hidden web buttons to local subscribers by their email settings",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+        "Keep hidden web button destinations out of public output",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

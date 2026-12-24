@@ -133,6 +133,26 @@ test("saving a button validates the decoded newsletter destination as well as th
   expect(() => renderEmail(draft, options)).toThrow("Unsupported card link");
 });
 
+test("a button without web readers still validates its destination and respects its email audience", () => {
+  const web = { nonMember: false, memberSegment: "" };
+  const button = (label: string, memberSegment: string) => ({
+    ...card(label, memberSegment),
+    visibility: { web, email: { memberSegment } },
+  });
+  const everyone = button("All departures", "status:free,status:-free");
+  const draft = post(everyone, button("Cancelled departure", ""));
+  expect(draft.html).toBe("");
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail(draft, { ...options, status });
+    for (const body of [mail.html, mail.plaintext]) {
+      expect(body).toContain("All departures");
+      expect(body).not.toContain("Cancelled departure");
+    }
+  }
+  const invalid = post({ ...everyone, buttonUrl: "file&colon;///notes" });
+  expect(() => invalid.html).toThrow("Unsupported card link");
+});
+
 test("empty callout links contribute their destination without brackets", () => {
   const draft = post({
     type: "callout",

@@ -154,8 +154,8 @@ test.each([
   },
 );
 
-test.each(["complementary", "shared guest"] as const)(
-  "Newsletter previews filter %s web buttons by email segment",
+test.each(["complementary", "shared guest", "hidden web"] as const)(
+  "Newsletter previews filter %s buttons by email segment",
   async (audience) => {
     await withLegacyEmail(37400, async ({ staff, preview }) => {
       const { forFree, forPaid } = newsletterButtons(audience);
@@ -164,9 +164,14 @@ test.each(["complementary", "shared guest"] as const)(
       const title = "Pier access";
       const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
         staff.post(admin + "posts/", {
+          params: { formats },
           data: { posts: [{ title, lexical: JSON.stringify({ root }), visibility: "public" }] },
         }),
       );
+      if (audience === "hidden web") {
+        expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
+        expect(posts[0]).toMatchObject({ html: `<p>${before}</p>`, plaintext: before });
+      }
       const freeLink = [forFree.buttonText, forFree.buttonUrl];
       const paidLink = [forPaid.buttonText, forPaid.buttonUrl];
       for (const [status, expected, hidden] of [
@@ -182,6 +187,7 @@ test.each(["complementary", "shared guest"] as const)(
         expect.soft(links, status + " links").toEqual(expected);
         const body = await article.textContent();
         expect.soft(body, status + " article").toContain(note);
+        for (const [label] of expected) expect.soft(body, status + " article").toContain(label);
         const text = [
           before,
           note,
@@ -199,6 +205,42 @@ test.each(["complementary", "shared guest"] as const)(
     });
   },
 );
+
+test("A sole hidden web button leaves the newsletter preheader at the title", async () => {
+  await withLegacyEmail(38000, async ({ staff, preview }) => {
+    for (const memberSegment of [everyone, ""]) {
+      const title = memberSegment ? "All crossings" : "No crossings";
+      const visibility = { web: { nonMember: false, memberSegment: "" }, email: { memberSegment } };
+      const button = { type: "button", version: 1, buttonText, buttonUrl, visibility };
+      const lexical = JSON.stringify({ root: { type: "root", version: 1, children: [button] } });
+      const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
+        staff.post(admin + "posts/", {
+          params: { formats },
+          data: { posts: [{ title, lexical }] },
+        }),
+      );
+      expect(posts[0]).toMatchObject({ html: null, excerpt: null });
+      expect(posts[0]).not.toHaveProperty("plaintext");
+      for (const status of ["free", "paid", "all"] as const) {
+        const { article, preheader, html, plaintext } = await preview(posts[0], status);
+        const observed = changed && memberSegment && status === "paid" ? link : preheader;
+        expect.soft(observed, title + " " + status).toBe(title + " – ");
+        const buttons = article.locator(".kg-button-card a");
+        if (memberSegment) {
+          expect(await buttons.allTextContents()).toEqual([buttonText]);
+          expect(await buttons.getAttribute("href")).toBe(buttonUrl);
+          expect(plaintext).toContain(link);
+        } else {
+          expect(await buttons.count()).toBe(0);
+          for (const output of [html, plaintext]) {
+            expect(output).not.toContain(buttonText);
+            expect(output).not.toContain(buttonUrl);
+          }
+        }
+      }
+    }
+  });
+});
 
 test("code and horizontal rules follow the post gate even with button visibility metadata", async () => {
   await withLegacyEmail(37500, async ({ staff, preview }) => {
