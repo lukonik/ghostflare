@@ -41,6 +41,118 @@ test.each([
   compareButtonEdit("hidden web", { web, email: { memberSegment: "status:free,status:-free" } }),
 );
 
+test("A missing email object can change who sees a published button", () =>
+  withMemberPublication(
+    async ({ page, password, read, origin }) => {
+      const api = page.request;
+      const session = await api.post(admin + "session/", {
+        data: { username: fixture.email, password },
+      });
+      expect(session.status()).toBe(201);
+      const key = (await (await read("/")).text()).match(/data-key="([a-f0-9]+)"/)?.[1];
+      assert(key);
+      const params = { formats: "lexical,html,plaintext" };
+      const everyone = "status:free,status:-free";
+      for (const type of ["posts", "pages"]) {
+        for (const [index, web] of [
+          { nonMember: false, memberSegment: "status:-free" },
+          { nonMember: false, memberSegment: "" },
+          { nonMember: true, memberSegment: "status:gold" },
+          { nonMember: true, memberSegment: everyone },
+        ].entries()) {
+          // Source can also show excerpts of other published posts.
+          const buttonText = `Cabin timetable ${type} ${index}`;
+          const buttonUrl = `https://example.test/cabins/${type}/${index}/`;
+          const button = { type: "button", buttonText, buttonUrl };
+          const markup = `<div class="kg-card kg-button-card kg-align-center"><a href="${buttonUrl}" class="kg-btn kg-btn-accent">${buttonText}</a></div>`;
+          const attributed = markup.replace(
+            buttonUrl,
+            buttonUrl + "?ref=" + new URL(origin).hostname,
+          );
+          const title = `Cabins ${type} ${index}`;
+          const visibility = { web, email: { memberSegment: "status:-free" } };
+          const original = documentWith({ ...button, visibility });
+          const lexical = documentWith({ ...button, visibility: { web } });
+          const created = await api.post(admin + type + "/", {
+            params,
+            data: { [type]: [{ title, status: "published", lexical: original }] },
+          });
+          expect(created.status(), title).toBe(201);
+          const [initial] = (await created.json())[type];
+          const path = admin + type + "/" + initial.id + "/";
+          const slug = "/" + initial.slug + "/";
+          const query =
+            "/ghost/api/content/" + type + "/slug" + slug + "?formats=html,plaintext&key=" + key;
+          const paid = web.memberSegment === "status:-free";
+          const publicWeb = web.memberSegment === everyone;
+          const gated =
+            '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:-free" -->' +
+            markup +
+            "<!--kg-gated-block:end-->\n";
+          function expectedBody(visible: boolean, staff: boolean) {
+            if (visible) return { html: staff ? markup : attributed, text: buttonText };
+            if (!paid) return { html: null, text: null };
+            if (staff) return { html: gated, text: "\n" + buttonText + "\n" };
+            return { html: "\n\n", text: "\n\n" };
+          }
+          function checkBody(row: Record<string, unknown>, visible: boolean, staff: boolean) {
+            const { html, text } = expectedBody(visible, staff);
+            expect.soft(row.html, title).toBe(html);
+            expect.soft(row.excerpt, title).toBe(text);
+            if (text === null) expect.soft(row, title).not.toHaveProperty("plaintext");
+            else expect.soft(row.plaintext, title).toBe(text);
+          }
+          async function checkGuest(visible: boolean, edited: boolean) {
+            for (const warm of [false, true]) {
+              const response = await read(slug);
+              expect(response.status).toBe(200);
+              if (worker && warm) expect(response.headers.get("x-ghostflare-cache")).toBe("HIT");
+              const raw = await response.text();
+              expect(raw).toContain(title);
+              for (const value of [buttonText, buttonUrl])
+                expect.soft(raw.includes(value), title + " " + value).toBe(visible);
+              const result = await read(query);
+              expect(result.status).toBe(200);
+              const [row] = JSON.parse(await result.text())[type];
+              if (import.meta.env.MODE === "changed" && edited && warm && type === "pages" && paid)
+                row.html = visible ? null : attributed;
+              checkBody(row, visible, false);
+            }
+          }
+          expect(JSON.parse(initial.lexical)).toEqual(JSON.parse(original));
+          checkBody(initial, publicWeb, true);
+          await checkGuest(publicWeb, false);
+          const edit = await api.put(path, {
+            params,
+            data: { [type]: [{ updated_at: initial.updated_at, lexical }] },
+          });
+          // G03e remains open. Ghost treats incomplete settings as legacy.
+          // The Worker refuses edits that would turn a restriction into public access.
+          const refused = worker && !publicWeb;
+          expect(edit.status(), title).toBe(refused ? 422 : 200);
+          const saved = await api.get(path, { params });
+          expect(saved.status()).toBe(200);
+          const [current] = (await saved.json())[type];
+          if (refused) {
+            expect((await edit.json()).errors[0].type).toBe("ValidationError");
+            expect(current.updated_at).toBe(initial.updated_at);
+            expect(current.lexical).toBe(initial.lexical);
+          } else {
+            const [updated] = (await edit.json())[type];
+            expect(JSON.parse(updated.lexical)).toEqual(JSON.parse(lexical));
+            expect(current.updated_at).toBe(updated.updated_at);
+            expect(current.lexical).toBe(updated.lexical);
+            checkBody(updated, true, true);
+          }
+          expect(current.status).toBe("published");
+          checkBody(current, !refused, true);
+          await checkGuest(!refused, true);
+        }
+      }
+    },
+    { port: 37900, secondReader: true },
+  ));
+
 test.each([
   ["emailOnly", { emailOnly: true, segment: "status:free" }],
   ["showOnWeb", { showOnWeb: false, showOnEmail: true, segment: "status:paid" }],

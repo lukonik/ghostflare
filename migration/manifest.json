@@ -2212,7 +2212,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103
+          101, 102, 103, 104
         ],
         "operations": [
           {
@@ -6195,6 +6195,62 @@
             "target": "apps/worker/src/posts/admin.ts replies with a private slugs array containing the selected value.",
             "gaps": ["G12"],
             "issues": [103]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Persist or reject a post or page button edit that omits email settings",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts validates the incoming document before storage. On a refusal the prior Lexical, HTML, text, status and revision survive.",
+            "gaps": ["G03", "G06"],
+            "issues": [104]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Preview the saved draft after removing a paid button’s email object",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts uses the retained paid web setting for the three preview audiences after a refused edit.",
+            "gaps": ["G03", "G06"],
+            "issues": [104]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Apply reader grants to the accepted button revision after an incomplete edit",
+            "classification": "port",
+            "target": "packages/database/src/index.ts applies the paid web setting through a complimentary grant and revocation. Ghost loses that restriction at render time.",
+            "gaps": ["G03", "G06"],
+            "issues": [104]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Return keyed post and page bodies after a button edit omits the email object",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts and packages/database/src/index.ts project the last accepted body to anonymous readers.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [104]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Include only the saved public button output in RSS after an incomplete edit",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts excludes the retained paid button. Ghost includes the link after accepting the edit.",
+            "gaps": ["G05", "G06"],
+            "issues": [104]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Select newsletter button links and preheaders after omitting the email object",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts uses the retained paid settings for rejected edits. The accepted public control reaches all three preview audiences on both systems.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [104]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Deliver the accepted button revision after an attempt to remove its email object",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts submits both subscribed messages. Only the complimentary recipient receives the link on the Worker after the refused edit.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [104]
           }
         ],
         "status": "in-progress",
@@ -6291,7 +6347,8 @@
           "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Three simulated readers, seven live reader states, three newsletter previews, two isolated submissions and 16 tracked redirects. Known upload URLs remain public.",
           "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Neither button appeared in three draft simulations, seven live reader states or public projections. Nine email previews, two isolated submissions and two redirects agreed.",
           "#102 · G12d · migration/remediation/G12d-draft-slugs.md · packages/parity/test/draft-slugs.test.ts and packages/database/test/pages.test.ts · Both APIs assigned suffix 33 and retained the earlier drafts. One indexed local D1 statement reached suffix 10001.",
-          "#103 · G12d · migration/remediation/G12d-title-edits.md · packages/parity/test/title-only-drafts.test.ts, packages/parity/test/admin-tokens.test.ts and packages/database/test/pages.test.ts · Eight title-only saves retained their URLs on each site. Staff suggestions reused only the owning ID. Anonymous and integration requests returned 403."
+          "#103 · G12d · migration/remediation/G12d-title-edits.md · packages/parity/test/title-only-drafts.test.ts, packages/parity/test/admin-tokens.test.ts and packages/database/test/pages.test.ts · Eight title-only saves retained their URLs on each site. Staff suggestions reused only the owning ID. Anonymous and integration requests returned 403.",
+          "#104 · G03e and G06b · migration/remediation/G03e-missing-button-email.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · The paid control stayed restricted. Removing email opened the web and newsletter link on Ghost. The Worker retained the paid revision."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6385,7 +6442,8 @@
           "#100 · Independent code review checked all 32 audience combinations alone and together. Seven desktop pairs agreed on player visibility and placement. Restricted search, draft metadata, native preview controls and typography remain open.",
           "#101 · All seven desktop pairs agreed on button omission and paragraph spacing. Lettering and draft metadata differences remain open.",
           "#102 · Independent review found a page title regression. Punctuation and a literal numbered title now retain the saved URL. The revised D1 query matched 49,152 independent SQLite cases.",
-          "#103 · Independent review checked the ID lookup and covering slug index. The query matched 49,152 SQLite cases and a 10,000-record run with six reuse choices. Hosted costs and simultaneous writes remain open."
+          "#103 · Independent review checked the ID lookup and covering slug index. The query matched 49,152 SQLite cases and a 10,000-record run with six reuse choices. Hosted costs and simultaneous writes remain open.",
+          "#104 · Independent review checked the saved revision used for publication, preview and delivery. All seven desktop controls agreed. Six of seven edited pairs showed the difference in access. No exception was approved."
         ]
       }
     },
@@ -6792,7 +6850,7 @@
         "gaps": ["G03", "G04", "G08"],
         "issues": [
           11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87,
-          88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101
+          88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 104
         ],
         "status": "in-progress",
         "evidence": [
@@ -6831,7 +6889,8 @@
           "#98 · G03e and G06b · migration/remediation/G03e-file-visibility.md · packages/parity/test/rich-card-api.test.ts · Ghost accepted two edits and three creates refused on the previous Worker. Both now preserve the paid web and free email audiences. Eight invalid Worker edits left the winning revisions intact.",
           "#99 · G03e and G06b · migration/remediation/G03e-audio-visibility.md · packages/parity/test/rich-card-api.test.ts · Both sites accepted the post and page visibility edits after the Worker schema change. Staff retained editable paid web and all-member email settings. Ten invalid Worker edits preserved the published revisions.",
           "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/rich-card-api.test.ts · Both sites retained the paid web and all-member email settings for the tested post and page. Twelve invalid Worker edits preserved the published revisions. Fifty local layouts matched on player text spacing after correction.",
-          "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/rich-card-api.test.ts · Ghost and the Worker preserved both guest settings with status:gold and a separate unknown string across six post and page edits. Twelve refused Worker edits preserved the published revisions."
+          "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/rich-card-api.test.ts · Ghost and the Worker preserved both guest settings with status:gold and a separate unknown string across six post and page edits. Twelve refused Worker edits preserved the published revisions.",
+          "#104 · G03e and G06b · migration/remediation/G03e-missing-button-email.md · packages/parity/test/rich-card-api.test.ts · Ghost accepted all eight post and page edits. The Worker accepted two public controls and refused six edits without changing the last saved revision."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -6869,7 +6928,8 @@
           "#98 · Independent code review confirmed the web gate and email destination choice. Additional unit checks cover guest access and member segment restrictions separately. Incomplete settings and other media remain separate.",
           "#99 · Independent review verified the full player gate and all five links per card and clarified the recording destination in media-cards.ts. Incomplete settings, other media and insertion controls remain separate.",
           "#100 · Independent review identified the extra paragraph break before a gated video. Rechecked starts, adjacent cards and public controls. Older settings, nesting and editor controls remain separate.",
-          "#101 · Independent review checked 242 complete settings individually and together, including unknown web and email segments. Incomplete settings, editor controls and nested cards remain separate."
+          "#101 · Independent review checked 242 complete settings individually and together, including unknown web and email segments. Incomplete settings, editor controls and nested cards remain separate.",
+          "#104 · Independent review traced the missing email object to Ghost’s legacy defaults. The Worker refusal remains an open difference."
         ],
         "operations": [
           {
@@ -7751,6 +7811,22 @@
             "target": "apps/worker/src/posts/lexical.ts maps unrecognized strings to an empty web audience for rendering and keeps the email segment.",
             "gaps": ["G03", "G08"],
             "issues": [101]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Interpret a button web audience without an email object or legacy flags",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/lexical.ts accepts the public web default but rejects restricted and unknown web settings without email. Ghost renders these as public. The difference needs a decision.",
+            "gaps": ["G03", "G08"],
+            "issues": [104]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+            "operation": "Render the saved button after an edit removes the email object",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts renders the last accepted revision. Only the public control saved the incomplete settings on both targets.",
+            "gaps": ["G03"],
+            "issues": [104]
           }
         ]
       }

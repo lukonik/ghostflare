@@ -2,8 +2,13 @@ import { expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
 import { before, formats, withLegacyEmail } from "../legacy-email";
-import { admin } from "../member-helpers";
-import { buttonAudiences, newsletterButtons } from "../newsletter-buttons";
+import { admin, worker } from "../member-helpers";
+import {
+  buttonAudiences,
+  newsletterButtons,
+  paidButton,
+  removeButtonEmail,
+} from "../newsletter-buttons";
 
 const changed = import.meta.env.MODE === "changed";
 const everyone = "status:free,status:-free";
@@ -194,6 +199,61 @@ test.each([
     });
   },
 );
+
+test("Newsletter previews compare paid and public buttons with a missing email object", () =>
+  withLegacyEmail(37400, async ({ staff, preview }) => {
+    async function draft(title: string, button: object) {
+      const { root } = JSON.parse(content(before).lexical);
+      root.children.push({ type: "email", version: 1, html: `<p>${note}</p>` }, button);
+      const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
+        staff.post(admin + "posts/", {
+          params: { formats },
+          data: { posts: [{ title, lexical: JSON.stringify({ root }), visibility: "public" }] },
+        }),
+      );
+      expect(JSON.parse(posts[0].lexical ?? "").root).toEqual(root);
+      return posts[0];
+    }
+    const control = await draft("An evening departure", paidButton);
+    const publicButton = {
+      ...paidButton,
+      visibility: { web: { nonMember: true, memberSegment: everyone } },
+    };
+    for (const phase of ["control", "edited", "public"] as const) {
+      let post = control;
+      if (phase === "edited") post = await removeButtonEmail(staff, control);
+      if (phase === "public") post = await draft("An open crossing", publicButton);
+      const restricted = phase === "control" || (phase === "edited" && worker);
+      for (const status of ["free", "paid", "all"] as const) {
+        const { article, html, preheader, plaintext } = await preview(post, status);
+        const label = phase + " " + status;
+        const visible = !restricted || status === "paid";
+        const links = await article
+          .locator(".kg-button-card a")
+          .evaluateAll((nodes) => nodes.map((a) => [a.textContent, a.getAttribute("href")]));
+        if (changed && phase !== "control" && status === "free") {
+          if (links.length) links.pop();
+          else links.push([buttonText, buttonUrl]);
+        }
+        expect.soft(links, label + " links").toEqual(visible ? [[buttonText, buttonUrl]] : []);
+        const body = await article.textContent();
+        expect.soft(body, label + " article").toContain(note);
+        expect.soft(body?.includes(buttonText), label + " label").toBe(visible);
+        const text = [before, note, ...(visible ? [link] : [])].join("\n\n");
+        expect.soft(plaintext, label + " plaintext").toContain(text);
+        if (!visible) {
+          for (const output of [html, plaintext]) {
+            expect.soft(output, label + " hidden link").not.toContain(buttonUrl);
+            expect.soft(output, label + " hidden label").not.toContain(buttonText);
+          }
+        }
+        const webText = before + "\n\n" + buttonText;
+        expect
+          .soft(preheader, label + " preheader")
+          .toBe(restricted || status === "free" ? text : webText);
+      }
+    }
+  }));
 
 test.each(buttonAudiences)(
   "Newsletter previews filter %s buttons by email segment",

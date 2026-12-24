@@ -1,3 +1,51 @@
+import type { APIRequestContext } from "playwright";
+import { expect } from "vitest";
+import { checkedAdminJson, type AdminPost } from "./admin-client-helpers";
+import { admin, worker } from "./member-helpers";
+
+const paid = "status:-free";
+export const paidButton = {
+  type: "button",
+  version: 1,
+  buttonText: "Reserve a berth",
+  buttonUrl: "https://example.test/berths/",
+  visibility: {
+    web: { nonMember: false, memberSegment: paid },
+    email: { memberSegment: paid },
+  },
+};
+
+// Preview and send the actual saved revision. Ghost converts the partial
+// settings at render time. The Worker refuses the edit and keeps the draft.
+export async function removeButtonEmail(api: APIRequestContext, draft: AdminPost) {
+  const path = admin + "posts/" + draft.id + "/?formats=lexical,html,plaintext";
+  const read = async () => {
+    const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>("Read audience", 200, () =>
+      api.get(path),
+    );
+    return posts[0];
+  };
+  const original = await read();
+  const { root } = JSON.parse(original.lexical ?? "");
+  const buttons = root.children.filter((card: { type: string }) => card.type === "button");
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0].visibility).toEqual(paidButton.visibility);
+  buttons[0].visibility = { web: buttons[0].visibility.web };
+  const edit = await api.put(path, {
+    data: { posts: [{ updated_at: original.updated_at, lexical: JSON.stringify({ root }) }] },
+  });
+  expect(edit.status()).toBe(worker ? 422 : 200);
+  if (worker) expect((await edit.json()).errors[0].type).toBe("ValidationError");
+  const saved = await read();
+  if (worker) {
+    expect(saved.updated_at).toBe(original.updated_at);
+    expect(saved.lexical).toBe(original.lexical);
+  } else {
+    expect(JSON.parse(saved.lexical ?? "").root).toEqual(root);
+  }
+  return saved;
+}
+
 export const buttonAudiences = [
   "complementary",
   "shared guest",

@@ -5,6 +5,7 @@ import { content } from "../../database/test/content";
 import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
 import { createResponsiveImage, responsiveImage, imageSizeUrl } from "../responsive-fixture";
 import { fixture } from "../fixture";
+import { removeButtonEmail } from "../newsletter-buttons";
 import { checkDownloadHover, publicFile, withIconTitle } from "../web-files";
 import { checkAudioPlayer, publicAudio, withAudioControls } from "../web-audio";
 import { checkVideoPlayer, publicVideo, withVideoControls } from "../web-video";
@@ -72,6 +73,7 @@ function webButton(
 
 const freeOnly = webButton(timetable, false, "status:free", members);
 const paidOnly = webButton(timetable, false, "status:-free", "status:free");
+const paidBoth = webButton(timetable, false, "status:-free", "status:-free");
 const membersOnly = webButton(timetable, false, members, "status:free");
 const guestsOnly = webButton(invitation, true, "", "status:-free");
 const guestsAndPaid = webButton(timetable, true, "status:-free", "status:free");
@@ -197,6 +199,12 @@ test.each([
     visibleTo: { anonymous: [], free: [], paid: [paidOnly] },
   },
   {
+    name: "paid-only with a paid email segment on",
+    directory: "web-button-paid-both",
+    cards: [paidBoth],
+    visibleTo: { anonymous: [], free: [], paid: [paidBoth] },
+  },
+  {
     name: "complementary member and guest",
     directory: "web-button-complementary",
     cards: [membersOnly, guestsOnly],
@@ -213,6 +221,25 @@ test.each([
     },
   },
 ])("A public article respects $name web buttons as reader grants change", compareWebCards);
+
+test("A missing email object affects a paid web button through publication and grant changes", () => {
+  const incomplete = buttonCard(
+    timetable,
+    { web: { nonMember: false, memberSegment: "status:-free" } },
+    "everyone",
+  );
+  // On the Worker the rejected edit leaves the complete paid-only draft in place.
+  // Ghost stores the web restriction but renders the button for everyone.
+  return compareWebCards({
+    name: "missing email object",
+    directory: "web-button-missing-email",
+    removeEmailFrom: paidBoth,
+    cards: worker ? [paidBoth] : [incomplete],
+    visibleTo: worker
+      ? { anonymous: [], free: [], paid: [paidBoth] }
+      : { anonymous: [incomplete], free: [incomplete], paid: [incomplete] },
+  });
+});
 
 const offer = { ...timetable, emphasis: "Saffron" };
 const welcome = { ...invitation, emphasis: "Orchid" };
@@ -380,10 +407,15 @@ type Scenario = {
   visibleTo: Record<Audience, Card[]>;
 };
 
-function webDocument({ cards, visibleTo }: Scenario) {
+function webContent(cards: Card[]) {
   const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
   const children = [paragraph(lead), ...cards.map((card) => card.node), paragraph(end)];
   const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
+  return { children, lexical };
+}
+
+function webDocument({ cards, visibleTo }: Scenario) {
+  const { children, lexical } = webContent(cards);
   const html = `<p>${lead}</p>${cards.map((card) => card.html).join("")}<p>${end}</p>`;
   // Public cards have no markers or intervening whitespace. Gated cards
   // retain their surrounding newlines even when the link disappears.
@@ -446,7 +478,7 @@ function webDocument({ cards, visibleTo }: Scenario) {
 }
 
 async function compareWebCards(
-  options: { name: string; directory: string } & (
+  options: { name: string; directory: string; removeEmailFrom?: Card } & (
     | Scenario
     | { port: number; prepare: (page: Page, origin: string) => Promise<Scenario> }
   ),
@@ -473,14 +505,18 @@ async function compareWebCards(
         gated,
         searchIncludesHiddenText,
       } = webDocument({ cards, visibleTo });
+      const initial = options.removeEmailFrom
+        ? webContent([options.removeEmailFrom]).lexical
+        : lexical;
       const {
-        posts: [draft],
+        posts: [created],
       } = await checkedAdminJson<{ posts: AdminPost[] }>("Save " + name + " web cards", 201, () =>
         staff.post(admin + "posts/", {
           params: { formats },
-          data: { posts: [{ title, lexical }] },
+          data: { posts: [{ title, lexical: initial }] },
         }),
       );
+      const draft = options.removeEmailFrom ? await removeButtonEmail(staff, created) : created;
       const path = admin + "posts/" + draft.id + "/";
       async function verify(post: AdminPost, status: string) {
         const {

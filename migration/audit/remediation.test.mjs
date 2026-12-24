@@ -227,6 +227,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G12d", 103, "clients/admin", ["editor-draft-slugs.test.ts"], 2],
   ["G12d", 103, "clients/admin-x-framework", [], 1],
   ["G12d", 103, "ghost", ["title-only-drafts.test.ts"], 5],
+  ["G03e", 104, "koenig/kg-default-nodes", [], 2],
+  ["G06b", 104, "ghost", [], 7],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

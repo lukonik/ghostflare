@@ -1,9 +1,15 @@
-import type { APIResponse } from "playwright";
+import type { APIRequestContext, APIResponse } from "playwright";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
-import { admin, type MailPublication, withMemberPublication } from "../member-helpers";
-import { buttonAudiences, newsletterButtons } from "../newsletter-buttons";
+import type { AdminPost } from "../admin-client-helpers";
+import { admin, type MailPublication, withMemberPublication, worker } from "../member-helpers";
+import {
+  buttonAudiences,
+  newsletterButtons,
+  paidButton,
+  removeButtonEmail,
+} from "../newsletter-buttons";
 import { newsletterImages, imageCards, checkNewsletterImages } from "../newsletter-images";
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
 import { newsletterAudio, audioCards, checkNewsletterAudio } from "../newsletter-audio";
@@ -39,6 +45,7 @@ type Send = (
   title: string,
   blocks: object[],
   visibility?: "public" | "paid",
+  edit?: (api: APIRequestContext, draft: AdminPost) => Promise<AdminPost>,
 ) => Promise<Delivery[]>;
 
 async function withDeliveries(
@@ -88,18 +95,19 @@ async function withDeliveries(
 
       const mailbox = new URL("/bulk-mail/attempts/", mailUrl);
       let count = 0;
-      const send: Send = async (title, blocks, visibility = "public") => {
+      const send: Send = async (title, blocks, visibility = "public", edit) => {
         const { root } = JSON.parse(content(opening).lexical);
         root.children.push({ type: "email", version: 1, html: `<p>${note}</p>` });
         root.children.push(...blocks);
         const {
-          posts: [draft],
+          posts: [created],
         } = await checked(
           await api.post(admin + "posts/", {
             data: { posts: [{ title, lexical: JSON.stringify({ root }) }] },
           }),
           201,
         );
+        const draft = edit ? await edit(api, created) : created;
         const {
           posts: [published],
         } = await checked(
@@ -423,6 +431,51 @@ test.each([
     });
   },
 );
+
+test("Local newsletter delivery after a paid button edit with a missing email object", async () => {
+  await withDeliveries(async (send, { origin, read }) => {
+    for (const phase of ["control", "edited"] as const) {
+      const edit = phase === "edited" ? removeButtonEmail : undefined;
+      const restricted = phase === "control" || worker;
+      const sent = await send("Evening departure " + phase, [paidButton], "public", edit);
+      const { buttonText, buttonUrl } = paidButton;
+      for (const { paid, article, html, buttons, plaintext, preheader } of sent) {
+        const label = phase + (paid ? " complimentary" : " free");
+        const visible = !restricted || paid;
+        const text = [opening, note, ...(visible ? [buttonText + " [" + buttonUrl + "]"] : [])];
+        const observed = changed && edit && !paid ? preheader + buttonText : preheader;
+        expect
+          .soft(observed, label + " preheader")
+          .toBe(restricted ? text.join("\n\n") : opening + "\n\n" + buttonText);
+        expect.soft(article, label + " article").toContain(note);
+        expect.soft(article.includes(buttonText), label + " label").toBe(visible);
+        expect.soft(plaintext, label + " plaintext").toContain(opening + "\n\n" + note);
+        expect(
+          buttons.map((a) => a.text),
+          label + " buttons",
+        ).toEqual(visible ? [buttonText] : []);
+        if (visible) {
+          const url = new URL(buttons[0].href);
+          assert(url.origin === origin && url.pathname.startsWith("/r/"), "Expected a local link");
+          expect
+            .soft(plaintext, label + " plaintext link")
+            .toContain(buttonText + " [" + url.href + "]");
+          const redirect = await read(url.pathname + url.search);
+          expect(redirect.status, label + " redirect").toBe(302);
+          const destination = new URL(redirect.headers.get("location")!);
+          expect
+            .soft(destination.href, label + " destination")
+            .toBe(buttonUrl + "?ref=" + new URL(origin).hostname);
+        } else {
+          for (const output of [html, plaintext]) {
+            expect.soft(output, label + " hidden link").not.toContain(buttonUrl);
+            expect.soft(output, label + " hidden label").not.toContain(buttonText);
+          }
+        }
+      }
+    }
+  });
+});
 
 test.each(buttonAudiences)(
   "Delivered newsletters select %s buttons by email segment",

@@ -3010,6 +3010,58 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 104,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Interpret a button web audience without an email object or legacy flags",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Render the saved button after an edit removes the email object",
+      ],
+    ],
+  },
+  {
+    issue: 104,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Persist or reject a post or page button edit that omits email settings",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Preview the saved draft after removing a paid button’s email object",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Apply reader grants to the accepted button revision after an incomplete edit",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Return keyed post and page bodies after a button edit omits the email object",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Include only the saved public button output in RSS after an incomplete edit",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select newsletter button links and preheaders after omitting the email object",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver the accepted button revision after an attempt to remove its email object",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
