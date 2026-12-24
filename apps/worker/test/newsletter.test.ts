@@ -436,3 +436,79 @@ test("newsletter file cards respect the audience and never substitute an unrelat
     expect(() => renderEmail(bad, options)).toThrow("Invalid asset URL");
   }
 });
+
+const recording = {
+  type: "audio",
+  src: origin + "/content/media/2026/12/harbor.wav",
+  title: "High &amp; <b>low</b>",
+  duration: 3610.75,
+};
+
+test("newsletter audio uses total minutes and keeps escaped titles and paragraph breaks", () => {
+  const draft = post(paragraph("Start"), recording, paragraph("End"));
+  const web = renderLexical(draft.lexical, origin);
+  expect(web).toContain("High &amp;amp; &lt;b&gt;low&lt;/b&gt;");
+  expect(web).toContain('class="kg-audio-duration">3610.75</span>');
+  const email = renderEmail(draft, { ...options, status: "free" });
+  expect(email.html).toContain(">High &amp; &lt;b&gt;low&lt;/b&gt;</a>");
+  expect(email.html).not.toContain(recording.src);
+  const url = origin + "/p/draft-id/";
+  expect(email.plaintext).toContain("Start" + "\n".repeat(14) + url);
+  expect(email.plaintext).toContain("High & <b>low</b> [" + url + "]");
+  expect(email.plaintext).toContain(
+    "60:10 • Click to play audio [" + url + "]" + "\n".repeat(14) + "End",
+  );
+});
+
+test("newsletter audio omits blank and hidden clips and validates local media", () => {
+  const draft = post(
+    { ...recording, src: "  ", title: "No source" },
+    { ...recording, title: "Paid recording", visibility: card("link", "status:-free").visibility },
+  );
+  const preview = renderEmail(draft, { ...options, status: "free" });
+  for (const part of [preview.html, preview.plaintext])
+    expect(part).not.toMatch(/No source|Paid recording|Click to play audio/);
+  expect(renderEmail(draft, options).plaintext).toContain("Paid recording");
+  for (const invalid of [
+    { src: origin + "/content/media/2026/12/clip.mp4" },
+    { thumbnailSrc: "/content/files/2026/12/notes.txt" },
+    { thumbnailSrc: "https://other.example.test/content/media/2026/12/harbor_thumb.png" },
+    { src: "", thumbnailSrc: "/other.png" },
+  ]) {
+    const bad = post({ ...recording, ...invalid });
+    expect(() => renderLexical(bad.lexical, origin)).toThrow();
+    expect(() => renderEmail(bad, options)).toThrow();
+  }
+});
+
+test("audio newsletter text follows each link after tracking, leaving the preheader unchanged", async () => {
+  const member = {
+    name: "Test Reader",
+    email: "local@example.test",
+    uuid: crypto.randomUUID(),
+    status: "free" as const,
+    tiers: [],
+  };
+  const result = await renderTrackedEmail(
+    { ...post(recording), id: "report", status: "published" },
+    {
+      member,
+      origin,
+      site: options.site,
+      newsletter: options.newsletter,
+      unsubscribe: options.unsubscribe,
+    },
+    async (urls) => new Map(urls.map((_, index) => [index, "link-" + index])),
+  );
+  const table =
+    result.html.match(/<table [^>]*class="kg-audio-card"[\s\S]*?kg-audio-link/)?.[0] ?? "";
+  const links = [...table.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+  expect(new Set(links).size).toBe(5);
+  for (const href of links) {
+    expect(href).toContain(origin + "/r/link-");
+    expect(result.plaintext).toContain(href);
+  }
+  const preheader = result.html.match(/class="preheader" hidden>([\s\S]*?)<\/span>/)?.[1];
+  expect(preheader).toContain("Click to play audio [" + origin + "/news/]");
+  expect(preheader).not.toContain(member.uuid);
+});

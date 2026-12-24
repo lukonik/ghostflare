@@ -2,21 +2,20 @@ import { decodeHTMLStrict } from "entities";
 import { z } from "zod";
 import { isUploadedAsset } from "../media/assets";
 import { isUploadedImage } from "../media/path";
-import { cardHtml, escapeHtml, textContent } from "./card-html";
+import { cardHtml, escapeHtml, siteUrl, textContent } from "./card-html";
 
-const src = z.string().default("");
-// Apply FileNode defaults only to the rendering view. Older documents can
+// Apply card defaults only to the rendering view. Older documents can
 // explicitly store null in place of any of these optional properties.
-const fileText = z
+const mediaText = z
   .string()
   .nullish()
   .transform((value) => value ?? "");
 const file = z.object({
   type: z.literal("file"),
-  src: fileText,
-  fileTitle: fileText,
-  fileCaption: fileText,
-  fileName: fileText,
+  src: mediaText,
+  fileTitle: mediaText,
+  fileCaption: mediaText,
+  fileName: mediaText,
   fileSize: z
     .number()
     .int()
@@ -24,20 +23,24 @@ const file = z.object({
     .nullish()
     .transform((value) => value ?? 0),
 });
-const playback = {
-  src,
-  duration: z.number().nonnegative().default(0),
-  thumbnailSrc: src,
-};
 const audio = z.object({
   type: z.literal("audio"),
-  ...playback,
-  title: z.string().default(""),
+  src: mediaText,
+  title: mediaText,
+  thumbnailSrc: mediaText,
+  duration: z
+    .number()
+    .nonnegative()
+    .nullish()
+    .transform((value) => value ?? 0),
 });
+const src = z.string().default("");
 const dimension = z.number().int().positive().nullable().default(null);
 const video = z.object({
   type: z.literal("video"),
-  ...playback,
+  src,
+  duration: z.number().nonnegative().default(0),
+  thumbnailSrc: src,
   customThumbnailSrc: src,
   caption: z.string().default(""),
   cardWidth: z.enum(["regular", "wide", "full"]).default("regular"),
@@ -180,6 +183,42 @@ function renderAudio(node: z.infer<typeof audio>) {
   );
 }
 
+// The newsletter has no player. Its five links open the same article,
+// even when there is no title or custom artwork.
+function emailAudio(node: z.infer<typeof audio>, postUrl: string) {
+  const href = escapeHtml(postUrl);
+  const title = textContent(decodeHTMLStrict(node.title));
+  const duration =
+    Math.floor(node.duration / 60) + ":" + String(Math.floor(node.duration % 60)).padStart(2, "0");
+  const thumbnail = node.thumbnailSrc
+    ? `<img src="${escapeHtml(node.thumbnailSrc)}" class="kg-audio-thumbnail" width="60" height="60" style="width: 60px; height: 60px; object-fit: cover; border: 0; border-radius: 2px;">`
+    : '<img src="https://static.ghost.org/v4.0.0/images/audio-file-icon.png" class="kg-audio-thumbnail placeholder" width="24" height="24" style="border: none; width: 24px; height: 24px; padding: 18px; border-radius: 2px; background-color: #ff1a75;">';
+  const table = '<table cellspacing="0" cellpadding="0" border="0" width="100%"><tbody><tr>';
+  const end = "</tr></tbody></table>";
+  return (
+    '<table cellspacing="0" cellpadding="0" border="0" class="kg-audio-card" width="100%" style="border-collapse: separate; margin: 0 auto 1.5em; border-radius: 3px; background-color: rgba(255,255,255,.25); border: 1px solid rgba(0,0,0,.12);">' +
+    '<tbody><tr><td valign="top" style="font-size: 18px;">' +
+    table +
+    '<td width="60" valign="top">' +
+    `<a href="${href}" style="display: block; width: 60px; height: 60px; padding: 4px 16px 4px 4px; border-radius: 2px;">${thumbnail}</a></td>` +
+    '<td valign="middle" style="position: relative;">' +
+    `<a href="${href}" style="position: absolute; display: block; top: 0; right: 0; bottom: 0; left: 0;"></a>` +
+    table +
+    `<td valign="top"><a href="${href}" class="kg-audio-title" style="display: block; padding: 4px 20px 4px 0; font-size: 16px; font-weight: 600; line-height: 1.125; overflow-wrap: anywhere; text-decoration: none; color: #15212a;">${title}</a></td>` +
+    '</tr><tr><td valign="top">' +
+    table +
+    `<td width="24" valign="middle"><a href="${href}" class="kg-audio-play-button" style="display: block; box-sizing: border-box; width: 16px; height: 16px; border-style: solid; border-width: 8px 0 8px 16px; border-color: transparent transparent transparent currentColor; color: #15212a;"></a></td>` +
+    `<td valign="middle"><a href="${href}" class="kg-audio-duration" style="display: block; font-size: 13px; text-decoration: none; color: rgba(0,0,0,.6);">${duration}<span class="kg-audio-link"> • Click to play audio</span></a></td>` +
+    end +
+    "</td>" +
+    end +
+    "</td>" +
+    end +
+    "</td>" +
+    end
+  );
+}
+
 // A transparent poster leaves the real thumbnail visible until playback.
 const poster = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 function renderVideo(node: z.infer<typeof video>, origin: string) {
@@ -204,21 +243,33 @@ function renderVideo(node: z.infer<typeof video>, origin: string) {
 }
 
 export function renderMediaCard(node: MediaCard, origin: string, postUrl?: string) {
+  // Only src is a URL field on AudioNode. Ghost expands root-relative
+  // artwork in web HTML but retains the original path in Lexical and email.
+  // Validate the local asset even when the card has no playable source.
+  if (node.type === "audio") {
+    const thumbnailSrc = siteUrl(node.thumbnailSrc, origin);
+    if (
+      thumbnailSrc &&
+      !isUploadedAsset(thumbnailSrc, origin, "thumbnail") &&
+      !isUploadedImage(thumbnailSrc, origin)
+    )
+      throw new Error("Invalid media thumbnail");
+    if (!node.src.trim()) return "";
+    if (!isUploadedAsset(node.src, origin, "audio")) throw new Error("Invalid asset URL");
+    return postUrl ? emailAudio(node, postUrl) : renderAudio({ ...node, thumbnailSrc });
+  }
   if (!node.src.trim()) {
     // Even an omitted web card is reopened by Admin from the saved JSON.
-    if (
-      (node.type !== "file" && node.thumbnailSrc) ||
-      (node.type === "video" && (node.customThumbnailSrc || node.caption))
-    )
+    if (node.type === "video" && (node.thumbnailSrc || node.customThumbnailSrc || node.caption))
       throw new Error("Incomplete media card");
     return "";
   }
   if (!isUploadedAsset(node.src, origin, node.type)) throw new Error("Invalid asset URL");
   if (node.type === "file") return postUrl ? emailFile(node, postUrl) : renderFile(node);
-  // Only canonical local paths can enter image attributes and CSS url().
-  for (const url of [node.thumbnailSrc, node.type === "video" && node.customThumbnailSrc]) {
+  // Only canonical local paths can enter CSS url().
+  for (const url of [node.thumbnailSrc, node.customThumbnailSrc]) {
     if (url && !isUploadedAsset(url, origin, "thumbnail") && !isUploadedImage(url, origin))
       throw new Error("Invalid media thumbnail");
   }
-  return node.type === "audio" ? renderAudio(node) : renderVideo(node, origin);
+  return renderVideo(node, origin);
 }

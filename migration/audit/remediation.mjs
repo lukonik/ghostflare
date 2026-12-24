@@ -1373,6 +1373,86 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 78,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-audio.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Keep legacy audio metadata and adjacent blank audio sections on direct post and page writes",
+      ],
+    ],
+  },
+  {
+    issue: 78,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/audio/AudioNode.ts",
+        "Expand the audio source and retain the submitted artwork path and null fields in Lexical",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/audio/audio-renderer.ts",
+        "Omit blank recordings and display the web player or newsletter artwork and formatted duration",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Select the draft or public article for each unrestricted newsletter audio link",
+      ],
+    ],
+  },
+  {
+    issue: 78,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve converted recordings on renames and rejected post and page writes and replace them on a valid integration edit",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Keep audio destinations and table line breaks in free newsletter preheaders and plain text",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-templates/partials/styles.hbs",
+        "Display the audio table, thumbnail or placeholder, title, play control and duration in the default newsletter",
+      ],
+      [
+        "ghost/core/frontend/src/cards/js/audio.js",
+        "Control the volume and play and pause a recording published from a legacy draft",
+      ],
+    ],
+  },
+  {
+    issue: 78,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-audio-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save and publish an edited recording after reopening the converted post in Admin",
+      ],
+    ],
+  },
+  {
+    issue: 78,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/AudioNodeComponent.tsx",
+        "Edit the converted audio title in Koenig and retain its source and neighboring paragraphs",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

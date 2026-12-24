@@ -139,6 +139,34 @@ function fileTableText(table: DefaultTreeAdapterTypes.Element, text: (nodes: Nod
   return result;
 }
 
+// Ghost's audio table has five linked regions, including an empty overlay.
+// The table indentation survives as line breaks around their destinations.
+function audioTableText(table: DefaultTreeAdapterTypes.Element, text: (nodes: Node[]) => string) {
+  const links: string[] = [];
+  function visit(nodes: Node[]) {
+    for (const node of nodes) {
+      if (!("tagName" in node)) continue;
+      if (node.tagName === "a") links.push(normalizeLines(text([node])));
+      else visit(node.childNodes);
+    }
+  }
+  visit(table.childNodes);
+  const [art, overlay, title, play, duration] = links;
+  return (
+    "\n".repeat(12) +
+    art +
+    "\n".repeat(3) +
+    overlay +
+    "\n".repeat(6) +
+    title +
+    "\n".repeat(10) +
+    play +
+    "\n".repeat(3) +
+    duration +
+    "\n".repeat(12)
+  );
+}
+
 // Ghost separates major headings from preceding blocks with an extra
 // newline. Keep explicit breaks inside a quote distinct from block spacing.
 export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => string) {
@@ -191,6 +219,12 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
           else blocks.push(caption.replace(/[ \t]/g, ""));
         }
       }
+      from = index + 1;
+      continue;
+    }
+    if (emailText && node.tagName === "table" && hasClass(node, "kg-audio-card")) {
+      flush(index);
+      append(audioTableText(node, emailText));
       from = index + 1;
       continue;
     }

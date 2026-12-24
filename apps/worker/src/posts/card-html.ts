@@ -97,7 +97,7 @@ function captionLinks(html: string, origin: string) {
 
 export function resolveCardUrls(serialized: string, origin: string) {
   const original = { lexical: serialized, rendering: serialized };
-  if (!/image|codeblock|button|file|\\u/.test(serialized)) return original;
+  if (!/image|codeblock|button|file|audio|\\u/.test(serialized)) return original;
   const document = JSON.parse(serialized);
   const blocks = document?.root?.children;
   if (!Array.isArray(blocks)) return original;
@@ -109,7 +109,7 @@ export function resolveCardUrls(serialized: string, origin: string) {
       if (href !== block.buttonUrl) buttons.push({ block, href });
       continue;
     }
-    if (block?.type === "file" && typeof block.src === "string") {
+    if ((block?.type === "file" || block?.type === "audio") && typeof block.src === "string") {
       const href = siteUrl(block.src, origin);
       if (href !== block.src) {
         block.src = href;
