@@ -2183,7 +2183,7 @@
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
-          79, 80, 81
+          79, 80, 81, 82
         ],
         "operations": [
           {
@@ -4622,6 +4622,30 @@
             "target": "apps/worker/src/posts/card-html.ts visits both fields on a single node.",
             "gaps": ["G03"],
             "issues": [81]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Choose the custom excerpt, stored web text, filtered email text or title for the newsletter preheader",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts selects the source by preview audience, tier access and card restrictions, then expands marked helpers after the text cutoff.",
+            "gaps": ["G08"],
+            "issues": [82]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Distinguish a shared newsletter preheader from the free and paid variants for individual deliveries",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/email.ts derives the render variant for each local delivery from the publication snapshot, divider and card audiences.",
+            "gaps": ["G08"],
+            "issues": [82]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Use the saved web rendering for a full-access preheader after a metadata-only edit",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/plaintext.ts derives web text from the saved HTML independently of the current email rendering.",
+            "gaps": ["G08"],
+            "issues": [82]
           }
         ],
         "status": "in-progress",
@@ -4696,7 +4720,8 @@
           "#78 · G03b · migration/remediation/G03b-audio.md · packages/parity/test/mobiledoc-audio.test.ts · Admin edits, refused replacements, UUID previews, Source, Content and free newsletter links agreed. Both readers played and paused the clip after lowering the volume with the slider.",
           "#79 · G03b · migration/remediation/G03b-video.md · packages/parity/test/mobiledoc-video.test.ts · Both sites kept the latest post and page after stale and malformed edits. UUID, Source, Content, media bytes and free newsletter comparisons passed.",
           "#80 · G03b · migration/remediation/G03b-email.md · packages/parity/test/mobiledoc-email.test.ts · Both sites preserved the winning revision on refusal. The linked public paragraph stayed separate from the personalized newsletter. The title fallback and free preheader cutoff agreed.",
-          "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta.test.ts · Post and page edits retained the latest revision after 409 and 422. Neither site exposed the CTA in web reads. The free preheader and newsletter article agreed on the tested cases."
+          "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta.test.ts · Post and page edits retained the latest revision after 409 and 422. Neither site exposed the CTA in web reads. The free preheader and newsletter article agreed on the tested cases.",
+          "#82 · G08b · migration/remediation/G08b-preheaders.md · packages/parity/test/newsletter-preheaders.test.ts, stored-rendering.test.ts and newsletter-preheader-delivery.test.ts · 29 preview preheaders and six local submissions agreed, including tier denial, saved web text, filtered mail, excerpts, fallback and cutoff."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -4768,7 +4793,8 @@
           "#78 · Independent review verified the 500-character cutoff on adjacent audio cards. The desktop slider check uses reader input. Paid and inbox previews remain open.",
           "#79 · Review checked the web text, excerpt and decoded free preheader. Header and footer spacing and some fallback attributes differ. Inbox rendering remains open.",
           "#80 · Independent review checked 64 draft pairs and 15 additional link cases. A malformed hostname after full-name substitution stays open under G08b. Paid preheaders and inbox rendering remain open.",
-          "#81 · Independent review confirmed the free results and the separate G08b differences in the paid preheader and whitespace before the footer."
+          "#81 · Independent review confirmed the free results and the separate G08b differences in the paid preheader and whitespace before the footer.",
+          "#82 · Independent review checked recipient selection, shared sends and the tracked media assertions. Its suggestion to distinguish earlier web HTML from the editable post passed on both targets."
         ]
       }
     },
@@ -5173,7 +5199,7 @@
         "classification": "adapt",
         "target": "Reuse Koenig nodes in Admin. Port the supported web renderers to typed Worker functions. Unverified families and email output remain open in G03 and G08.",
         "gaps": ["G03", "G04", "G08"],
-        "issues": [11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81],
+        "issues": [11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82],
         "status": "in-progress",
         "evidence": [
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata.",
@@ -5192,7 +5218,8 @@
           "#78 · G03b · migration/remediation/G03b-audio.md · packages/parity/test/mobiledoc-audio.test.ts · Both sites expand the recording path, omit empty players and keep separate thumbnail paths for web and email. Free newsletters show the recording title and duration.",
           "#79 · G03b · migration/remediation/G03b-video.md · packages/parity/test/mobiledoc-video.test.ts · Both sites expanded the local video and poster URLs and linked caption. A blank source yielded no player. A custom poster took precedence on the web and in free email.",
           "#80 · G03b · migration/remediation/G03b-email.md · packages/parity/test/mobiledoc-email.test.ts · The free newsletter on both sites retained emphasis, example personalization, ordinary code and links. Admin web text, UUID views, Source and Content omitted the email card.",
-          "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta.test.ts · Both sites expanded the CTA body and button links. Only the free preview showed the default and blank-segment invitations, with matching rules, alignment, text and destinations."
+          "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta.test.ts · Both sites expanded the CTA body and button links. Only the free preview showed the default and blank-segment invitations, with matching rules, alignment, text and destinations.",
+          "#82 · G08b · migration/remediation/G08b-preheaders.md · packages/parity/test/newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Restricted descendants forced filtered preheaders. A paid CTA split delivery without forcing a paid email preheader."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -5211,7 +5238,8 @@
           "#78 · Review confirmed the five links and their targets with artwork and a placeholder. Web icon shapes and some fallback email attributes differ.",
           "#79 · Review confirmed the player flags, duration, caption, dimensions and newsletter destinations. Different empty attribute syntax produced the same DOM value.",
           "#80 · Review exposed duplicate edits on reconstructed anchors and validation of temporary helper markers. The focused checks now pass.",
-          "#81 · Review checked default values, hidden buttons, template helpers and linked cards at the start and end of a draft. Newsletter designs remain open."
+          "#81 · Review checked default values, hidden buttons, template helpers and linked cards at the start and end of a draft. Newsletter designs remain open.",
+          "#82 · Independent review checked CTA presence and saved visibility. A separate mixed legacy visibility comparison confirmed a button audience difference under G03e."
         ],
         "operations": [
           {
@@ -5701,6 +5729,22 @@
             "target": "apps/worker/src/posts/email-cards.ts uses decodeHTMLStrict and the shared card link checks.",
             "gaps": ["G03", "G08"],
             "issues": [81]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Check the saved node tree for card restrictions before selecting newsletter preheader text",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts checks visibility on saved descendants, including metadata omitted from the rendering view. Mixed legacy visibility remains open.",
+            "gaps": ["G08"],
+            "issues": [82]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/email-cta/email-cta-renderer.ts",
+            "operation": "Recognize a nonempty free or paid email CTA before choosing the delivery preheader",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email-cards.ts distinguishes CTAs that split the send from empty cards and unrecognized segments.",
+            "gaps": ["G08"],
+            "issues": [82]
           }
         ]
       }

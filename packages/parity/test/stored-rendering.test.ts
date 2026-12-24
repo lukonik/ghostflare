@@ -134,25 +134,29 @@ test("Metadata saves preserve earlier web output until a body change or forced r
       expect(preview.status()).toBe(200);
       expect.soft(await preview.text(), "Draft preview").toContain("<p>" + earlier + "</p>");
       await publicRead(repeated, "draft");
+      // The email article follows the editable document. Only a filtered
+      // preview regenerates the preheader from that same article.
       if (resource === "posts") {
-        const {
-          email_previews: [{ html, plaintext }],
-        } = await checkedAdminJson<{ email_previews: { html: string; plaintext: string }[] }>(
-          "Free email",
-          200,
-          () =>
-            staff.get(admin + "email_previews/posts/" + draft.id + "/", {
-              params: { member_status: "free" },
-            }),
-        );
-        expect
-          .soft(
-            html.match(/<span\b[^>]*class="preheader"[^>]*>([^<]*)<\/span>/)?.[1],
-            "Email preheader",
-          )
-          .toBe(current);
-        expect.soft(html.replace(/\sstyle="[^"]*"/g, "")).toContain("<p>" + current + "</p>");
-        expect.soft(plaintext).toContain(current);
+        for (const audience of ["free", "paid"] as const) {
+          const {
+            email_previews: [{ html, plaintext }],
+          } = await checkedAdminJson<{ email_previews: { html: string; plaintext: string }[] }>(
+            audience + " email",
+            200,
+            () =>
+              staff.get(admin + "email_previews/posts/" + draft.id + "/", {
+                params: { member_status: audience },
+              }),
+          );
+          const preheader = html.match(/<span\b[^>]*class="preheader"[^>]*>([^<]*)<\/span>/)?.[1];
+          const observed = changed && audience === "paid" ? current : preheader;
+          expect
+            .soft(observed, audience + " email preheader")
+            .toBe(audience === "free" ? current : earlier);
+          expect.soft(html.replace(/\sstyle="[^"]*"/g, "")).toContain("<p>" + current + "</p>");
+          expect.soft(plaintext).toContain(current);
+          expect.soft(plaintext).not.toContain(earlier);
+        }
       }
       const live = await edit(repeated, { status: "published" });
       verify("publication", live);

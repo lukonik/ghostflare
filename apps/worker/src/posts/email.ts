@@ -153,7 +153,11 @@ function compose(
     unsubscribe: options.unsubscribe,
     directLinks,
   };
-  const { html, template } = renderNewsletter(post.lexical, origin, target);
+  const { html, template, restrictedCards, segmentedCta } = renderNewsletter(
+    post.lexical,
+    origin,
+    target,
+  );
 
   // EmailRenderer.getSegmentForAudience uses the post's own tiers for a
   // general paid preview. The unsegmented preview renders the full article.
@@ -170,21 +174,28 @@ function compose(
   const boundary = html.indexOf("<!--members-only-->");
   const locked = !hasAccess && boundary !== -1;
   const fragment = parseArticle(locked ? html.slice(0, boundary) : html);
-  // Ghost checks for stored web text first, then takes the first 500
-  // characters of the filtered newsletter before resolving links or helpers.
   function previewText() {
     if (post.custom_excerpt) return post.custom_excerpt;
-    if (!contentText(post.html)) return post.title + " – ";
+    const web = contentText(post.html);
+    if (!web) return post.title + " – ";
+    // Ghost sends one unsegmented render when there is no divider or
+    // audience-specific card, even for a free-only recipient list. Explicit
+    // previews always use the requested audience.
+    const sharedDelivery = member && boundary === -1 && !segmentedCta;
+    if (!restrictedCards && (sharedDelivery || (hasAccess && status !== "free"))) {
+      return web.slice(0, 500);
+    }
+    // Filter before truncating so neither gated text nor an excluded
+    // card can enter the preheader. Count helper markers before expansion.
     const source =
       template === html
         ? fragment
         : parseArticle(
             locked ? template.slice(0, template.indexOf("<!--members-only-->")) : template,
           );
-    const text = articleText(source.childNodes, plaintext).slice(0, 500);
-    return template === html ? text : replacements(target, origin)(text);
+    return articleText(source.childNodes, plaintext).slice(0, 500);
   }
-  const preheader = previewText();
+  const preheader = replacements(target, origin)(previewText());
   emailLinks(fragment.childNodes, postUrl, directLinks);
   const site = escapeHtml(options.site);
   const title = escapeHtml(post.title);

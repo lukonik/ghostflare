@@ -11,6 +11,7 @@ import {
   emailDivider,
   emailFigure,
   renderEmailCard,
+  splitsNewsletter,
   type EmailTarget,
 } from "./email-cards";
 import { mediaCards, renderMediaCard } from "./media-cards";
@@ -388,23 +389,55 @@ function renderList(node: List, origin: string): string {
   return html + (open ? "</li>" : "") + `</${tag}>`;
 }
 
+const allMembers = "status:free,status:-free";
+type CardRules = Pick<NonNullable<z.infer<typeof visibility>>, "email" | "showOnEmail" | "segment">;
+
 // Email card visibility is independent of access to the post. An
 // unsegmented preview omits cards aimed exclusively at one status.
-function emailCardVisible(rules: z.infer<typeof visibility>, status: string | null) {
+function emailCardVisible(rules: CardRules | undefined, status: string | null) {
   if (!rules) return true;
   if (!rules.email && rules.showOnEmail === false) return false;
-  const segment = rules.email?.memberSegment ?? (rules.segment || "status:free,status:-free");
-  if (segment === "status:free,status:-free") return true;
+  const segment = rules.email?.memberSegment ?? (rules.segment || allMembers);
+  if (segment === allMembers) return true;
   if (status === "free") return segment === "status:free";
   return (
     status === "paid" && (segment === "status:-free" || (!rules.email && segment === "status:paid"))
   );
 }
 
+// Ghost checks the saved tree, including metadata outside the rendering
+// schema and cards that have already disappeared from this audience's HTML.
+type SavedNode = {
+  visibility?: CardRules & {
+    web?: { nonMember?: boolean; memberSegment?: string };
+    emailOnly?: boolean;
+    showOnWeb?: boolean;
+  };
+  children?: SavedNode[];
+};
+
+function hasRestrictedCards(nodes?: SavedNode[]): boolean {
+  return (
+    Array.isArray(nodes) &&
+    nodes.some((node) => {
+      const rules = node?.visibility;
+      if (
+        rules &&
+        (rules.emailOnly ||
+          rules.showOnWeb === false ||
+          rules.web?.nonMember === false ||
+          (rules.web?.memberSegment ?? allMembers) !== allMembers ||
+          !emailCardVisible(rules, null))
+      )
+        return true;
+      return hasRestrictedCards(node?.children);
+    })
+  );
+}
+
 // Validate a rendering view. Persist the original JSON, including Koenig's
 // version, direction and editor metadata, without reserializing the view.
-function renderBlocks(serialized: string, origin: string, email?: EmailTarget) {
-  const { root } = document.parse(JSON.parse(serialized));
+function renderBlocks({ root }: z.infer<typeof document>, origin: string, email?: EmailTarget) {
   // Koenig saves a blank document as one empty paragraph. An empty root
   // cannot be reopened and must not replace a valid post or page.
   if (!email && !root.children.length) throw new Error("Empty Lexical root");
@@ -443,16 +476,23 @@ function blockHtml(block: string | { html: string }) {
 }
 
 export function renderLexical(serialized: string, origin: string, email?: EmailTarget) {
-  return renderBlocks(serialized, origin, email).map(blockHtml).join("");
+  return renderBlocks(document.parse(JSON.parse(serialized)), origin, email)
+    .map(blockHtml)
+    .join("");
 }
 
 // Only email content cards need a second representation. Leave the rest
 // of the post untouched and keep the same paywall in both views.
 export function renderNewsletter(serialized: string, origin: string, target: EmailTarget) {
-  const blocks = renderBlocks(serialized, origin, target);
+  const saved = JSON.parse(serialized);
+  const view = document.parse(saved);
+  const blocks = renderBlocks(view, origin, target);
   const html = blocks.map(blockHtml).join("");
   const template = blocks.some((block) => typeof block !== "string")
     ? blocks.map((block) => (typeof block === "string" ? block : block.template)).join("")
     : html;
-  return { html, template };
+  const segmentedCta = view.root.children.some(
+    (block) => block.type === "email-cta" && splitsNewsletter(block),
+  );
+  return { html, template, segmentedCta, restrictedCards: hasRestrictedCards(saved.root.children) };
 }

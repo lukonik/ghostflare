@@ -487,37 +487,48 @@ test("newsletter audio omits blank and hidden clips and validates local media", 
   }
 });
 
-test("audio newsletter text follows each link after tracking, leaving the preheader unchanged", async () => {
-  const member = {
-    name: "Test Reader",
-    email: "local@example.test",
-    uuid: crypto.randomUUID(),
-    status: "free" as const,
-    tiers: [],
-  };
-  const result = await renderTrackedEmail(
-    { ...post(recording), id: "report", status: "published" },
-    {
-      member,
-      origin,
-      site: options.site,
-      newsletter: options.newsletter,
-      unsubscribe: options.unsubscribe,
-    },
-    async (urls) => new Map(urls.map((_, index) => [index, "link-" + index])),
-  );
-  const table =
-    result.html.match(/<table [^>]*class="kg-audio-card"[\s\S]*?kg-audio-link/)?.[0] ?? "";
-  const links = [...table.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
-  expect(new Set(links).size).toBe(5);
-  for (const href of links) {
-    expect(href).toContain(origin + "/r/link-");
-    expect(result.plaintext).toContain(href);
-  }
-  const preheader = result.html.match(/class="preheader" hidden>([\s\S]*?)<\/span>/)?.[1];
-  expect(preheader).toContain("Click to play audio [" + origin + "/news/]");
-  expect(preheader).not.toContain(member.uuid);
-});
+const paidNotice = {
+  type: "email-cta",
+  html: "<p>Cabin upgrade</p>",
+  segment: "status:-free",
+};
+
+test.each([false, true])(
+  "tracked audio uses the preheader for its delivery segment (split %s)",
+  async (split) => {
+    const member = {
+      name: "Test Reader",
+      email: "local@example.test",
+      uuid: crypto.randomUUID(),
+      status: "free" as const,
+      tiers: [],
+    };
+    const result = await renderTrackedEmail(
+      { ...post(recording, ...(split ? [paidNotice] : [])), id: "report", status: "published" },
+      {
+        member,
+        origin,
+        site: options.site,
+        newsletter: options.newsletter,
+        unsubscribe: options.unsubscribe,
+      },
+      async (urls) => new Map(urls.map((_, index) => [index, "link-" + index])),
+    );
+    const table =
+      result.html.match(/<table [^>]*class="kg-audio-card"[\s\S]*?kg-audio-link/)?.[0] ?? "";
+    const links = [...table.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    expect(new Set(links).size).toBe(5);
+    for (const href of links) {
+      expect(href).toContain(origin + "/r/link-");
+      expect(result.plaintext).toContain(href);
+    }
+    const preheader = result.html.match(/class="preheader" hidden>([\s\S]*?)<\/span>/)?.[1];
+    if (split) expect(preheader).toContain("Click to play audio [" + origin + "/news/]");
+    else expect(preheader).toBe("High &amp;amp; &lt;b&gt;low&lt;/b&gt;0:00/3610.751×");
+    expect(result.html).not.toContain("Cabin upgrade");
+    expect(preheader).not.toContain(member.uuid);
+  },
+);
 
 const crossing = {
   type: "video",
@@ -578,42 +589,53 @@ test("legacy video dimensions select the web ratio independently of newsletter s
   }
 });
 
-test("tracked video and caption links reach message text while the preheader keeps direct links", async () => {
-  const member = {
-    name: "Test Reader",
-    email: "local@example.test",
-    uuid: crypto.randomUUID(),
-    status: "free" as const,
-    tiers: [],
-  };
-  // Admin expands the site link before the newsletter reads this saved card.
-  const result = await renderTrackedEmail(
-    {
-      ...post({ ...crossing, caption: `<a href="${origin}/pier/">Board here</a>` }),
-      id: "report",
-      status: "published",
-    },
-    {
-      member,
-      origin,
-      site: options.site,
-      newsletter: options.newsletter,
-      unsubscribe: options.unsubscribe,
-    },
-    async (urls) => new Map(urls.map((_, index) => [index, "link-" + index])),
-  );
-  const preview = result.html.match(/class="kg-video-preview" href="([^"]+)"/)?.[1];
-  const caption = result.html.match(/href="([^"]+)" target="_blank">Board here/)?.[1];
-  expect(preview).toContain(origin + "/r/link-");
-  expect(caption).toContain(origin + "/r/link-");
-  expect(preview).not.toBe(caption);
-  expect(result.plaintext).toContain("[" + preview + "]");
-  expect(result.plaintext).toContain("Board here [" + caption + "]");
-  const preheader = result.html.match(/class="preheader" hidden>([\s\S]*?)<\/span>/)?.[1];
-  expect(preheader).toContain("[" + origin + "/news/]");
-  expect(preheader).toContain("Board here [" + origin + "/pier/]");
-  expect(preheader).not.toContain(member.uuid);
-});
+test.each([false, true])(
+  "tracked video uses the preheader for its delivery segment (split %s)",
+  async (split) => {
+    const member = {
+      name: "Test Reader",
+      email: "local@example.test",
+      uuid: crypto.randomUUID(),
+      status: "free" as const,
+      tiers: [],
+    };
+    // Admin expands the site link before the newsletter reads this saved card.
+    const result = await renderTrackedEmail(
+      {
+        ...post(
+          { ...crossing, caption: `<a href="${origin}/pier/">Board here</a>` },
+          ...(split ? [paidNotice] : []),
+        ),
+        id: "report",
+        status: "published",
+      },
+      {
+        member,
+        origin,
+        site: options.site,
+        newsletter: options.newsletter,
+        unsubscribe: options.unsubscribe,
+      },
+      async (urls) => new Map(urls.map((_, index) => [index, "link-" + index])),
+    );
+    const preview = result.html.match(/class="kg-video-preview" href="([^"]+)"/)?.[1];
+    const caption = result.html.match(/href="([^"]+)" target="_blank">Board here/)?.[1];
+    expect(preview).toContain(origin + "/r/link-");
+    expect(caption).toContain(origin + "/r/link-");
+    expect(preview).not.toBe(caption);
+    expect(result.plaintext).toContain("[" + preview + "]");
+    expect(result.plaintext).toContain("Board here [" + caption + "]");
+    const preheader = result.html.match(/class="preheader" hidden>([\s\S]*?)<\/span>/)?.[1];
+    if (split) {
+      expect(preheader).toContain("[" + origin + "/news/]");
+      expect(preheader).toContain("Board here [" + origin + "/pier/]");
+    } else {
+      expect(preheader).toBe("\n".repeat(23) + "0:00\n\n/61:01\n\n\n1×" + "\n".repeat(16));
+    }
+    expect(result.html).not.toContain("Cabin upgrade");
+    expect(preheader).not.toContain(member.uuid);
+  },
+);
 
 test("a post with no web text uses the title in the preheader and keeps the email body", () => {
   const draft = post({ type: "email", html: null }, { type: "email", html: "<p>Private note</p>" });

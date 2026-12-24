@@ -70,6 +70,15 @@ export const emailDivider =
   "</td></tr></tbody></table>";
 
 type EmailCard = z.infer<typeof email> | z.infer<typeof cta>;
+
+// A nonempty CTA splits delivery even when this recipient won't see it.
+// Ghost decides this before trimming the HTML or filtering the audience.
+export function splitsNewsletter(node: z.infer<typeof cta>) {
+  const segment = node.segment || "status:free";
+  if (segment !== "status:free" && segment !== "status:-free") return false;
+  return !!(node.html || (node.showButton && node.buttonText && node.buttonUrl));
+}
+
 export type EmailTarget = {
   status: "free" | "paid" | null;
   postUrl: string;

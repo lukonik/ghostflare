@@ -1689,6 +1689,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 82,
+    finding: "G08b",
+    group: "ghost",
+    tests: ["newsletter-preheaders.test.ts", "newsletter-preheader-delivery.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Choose the custom excerpt, stored web text, filtered email text or title for the newsletter preheader",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Distinguish a shared newsletter preheader from the free and paid variants for individual deliveries",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Use the saved web rendering for a full-access preheader after a metadata-only edit",
+      ],
+    ],
+  },
+  {
+    issue: 82,
+    finding: "G08b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Check the saved node tree for card restrictions before selecting newsletter preheader text",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/email-cta/email-cta-renderer.ts",
+        "Recognize a nonempty free or paid email CTA before choosing the delivery preheader",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
