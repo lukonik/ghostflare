@@ -973,6 +973,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 72,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-cards.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Map legacy code and hr sections to codeblock and horizontalrule on direct Admin writes",
+      ],
+    ],
+  },
+  {
+    issue: 72,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/codeblock/codeblock-renderer.ts",
+        "Omit empty samples and render converted code with optional language and caption",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/horizontalrule/horizontalrule-renderer.ts",
+        "Distinguish a web divider from the bordered email table for a converted hr card",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/codeblock/CodeBlockNode.ts",
+        "Resolve publication-relative links in code captions without rewriting the sample",
+      ],
+    ],
+  },
+  {
+    issue: 72,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve converted code samples across metadata edits and keep preformatted text in API excerpts",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Render email code captions as divs and keep sample indentation and divider text in the free preview",
+      ],
+    ],
+  },
+  {
+    issue: 72,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-cards-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save and reopen an edited code sample without dropping the converted caption or divider",
+      ],
+    ],
+  },
+  {
+    issue: 72,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/CodeBlockNode.tsx",
+        "Reopen and edit a converted code card in Koenig with the saved language and caption",
+      ],
+      [
+        "koenig/koenig-lexical/src/nodes/HorizontalRuleNode.tsx",
+        "Keep the converted divider visible when an adjacent code card changes",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

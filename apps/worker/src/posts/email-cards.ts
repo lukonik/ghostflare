@@ -14,6 +14,16 @@ const cta = z.object({
 });
 export const emailCards = [email, cta] as const;
 
+// Outlook needs the border on a table cell. The hidden rule supplies the
+// plain-text separator in clients that understand hr.
+export const emailDivider =
+  '<table class="kg-card kg-hr-card" role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">' +
+  '<tbody><tr><td style="padding-top: 1.5em; padding-bottom: 3em;">' +
+  '<!--[if !mso]><!-- --><hr style="display: none;"><!--<![endif]-->' +
+  '<table class="kg-hr" role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">' +
+  '<tbody><tr><td style="padding: 0; border-top: 1px solid #e0e7eb; font-size: 0; line-height: 0;">&nbsp;</td></tr></tbody></table>' +
+  "</td></tr></tbody></table>";
+
 type EmailCard = z.infer<typeof email> | z.infer<typeof cta>;
 export type EmailTarget = {
   status: "free" | "paid" | null;

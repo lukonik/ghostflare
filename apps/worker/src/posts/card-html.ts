@@ -43,6 +43,47 @@ export function checkLink(value: string, origin: string) {
     throw new Error("Unsupported card link");
 }
 
+// A code caption is an HTML URL field in Ghost. Only expand root-relative
+// anchors. Preserve the author's markup, including entities and code samples.
+function captionLinks(html: string, origin: string) {
+  const fragment = parseFragment(html, { sourceCodeLocationInfo: true });
+  const offsets = new Set<number>();
+  const nodes = [...fragment.childNodes];
+  for (const node of nodes) {
+    if (!("tagName" in node)) continue;
+    for (const child of node.childNodes) nodes.push(child);
+    const attr = node.sourceCodeLocation?.attrs?.href;
+    if (node.tagName !== "a" || !attr) continue;
+    const match = /^href\s*=\s*["']?(?=\/(?!\/))/i.exec(
+      html.slice(attr.startOffset, attr.endOffset),
+    );
+    if (match) offsets.add(attr.startOffset + match[0].length);
+  }
+  let result = "";
+  let from = 0;
+  for (const offset of [...offsets].sort((a, b) => a - b)) {
+    result += html.slice(from, offset) + origin;
+    from = offset;
+  }
+  return result + html.slice(from);
+}
+
+export function resolveCodeCaptions(serialized: string, origin: string) {
+  if (!serialized.includes("codeblock") || !/href/i.test(serialized)) return serialized;
+  const document = JSON.parse(serialized);
+  const blocks = document?.root?.children;
+  if (!Array.isArray(blocks)) return serialized;
+  let changed = false;
+  for (const block of blocks) {
+    if (block?.type !== "codeblock" || typeof block.caption !== "string") continue;
+    const caption = captionLinks(block.caption, origin);
+    if (caption === block.caption) continue;
+    block.caption = caption;
+    changed = true;
+  }
+  return changed ? JSON.stringify(document) : serialized;
+}
+
 function validate(node: DefaultTreeAdapterTypes.Element, origin: string) {
   const tag = node.tagName;
   if (!inline.has(tag) && tag !== "span" && tag !== "p") throw new Error("Unsupported card HTML");

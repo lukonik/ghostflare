@@ -2,6 +2,17 @@ import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 
 type Node = DefaultTreeAdapterTypes.ChildNode;
 
+// HTML parsing normally folds CRLF and CR to LF. The model keeps the
+// original line endings in preformatted code, including in newsletter text.
+export function parseArticle(html: string) {
+  if (html.includes("\r")) {
+    html = html.replace(/<pre\b[^>]*><code\b[^>]*>[^<]*/g, (sample) =>
+      sample.replaceAll("\r", "&#13;"),
+    );
+  }
+  return parseFragment(html);
+}
+
 function isList(node: Node): node is DefaultTreeAdapterTypes.Element & { tagName: "ol" | "ul" } {
   return "tagName" in node && (node.tagName === "ul" || node.tagName === "ol");
 }
@@ -91,6 +102,10 @@ function prose(nodes: Node[], preserveBreaks = false) {
     .trim();
 }
 
+function hasClass(node: DefaultTreeAdapterTypes.Element, name: string) {
+  return node.attrs.some((attr) => attr.name === "class" && attr.value.split(/\s+/).includes(name));
+}
+
 // Ghost separates major headings from preceding blocks with an extra
 // newline. Keep explicit breaks inside a quote distinct from block spacing.
 export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => string) {
@@ -108,6 +123,32 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
   }
   for (const [index, node] of childNodes.entries()) {
     if (!("tagName" in node)) continue;
+    // Preserve every space inside pre, including indentation and trailing
+    // blank lines. Web excerpts omit the caption. Email includes it.
+    const pre = hasClass(node, "kg-code-card") ? node.childNodes[0] : node;
+    if (pre && "tagName" in pre && pre.tagName === "pre") {
+      flush(index);
+      append(rawText(pre.childNodes));
+      if (emailText && pre !== node) {
+        const wrapper = node.childNodes[1];
+        if (wrapper && "tagName" in wrapper) {
+          const caption = emailText(wrapper.childNodes);
+          // A blank paragraph or break still contributes its line breaks.
+          if (caption.trim()) append(caption.trim());
+          else blocks.push(caption.replace(/[ \t]/g, ""));
+        }
+      }
+      from = index + 1;
+      continue;
+    }
+    if (emailText && node.tagName === "table" && hasClass(node, "kg-hr-card")) {
+      flush(index);
+      // The nested presentation cell contributes a nonbreaking space.
+      append(emailText([node]).trim());
+      append("\u00a0");
+      from = index + 1;
+      continue;
+    }
     const heading = /^h[1-3]$/.test(node.tagName);
     if (!heading && !["ul", "ol", "blockquote", "p"].includes(node.tagName)) continue;
     flush(index);
@@ -138,5 +179,5 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
 // Pass only HTML already authorized for this caller. The public API uses
 // the anonymous projection, while Admin can read the full post.
 export function contentText(html: string) {
-  return articleText(parseFragment(html).childNodes);
+  return articleText(parseArticle(html).childNodes);
 }

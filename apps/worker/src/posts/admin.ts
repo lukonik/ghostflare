@@ -17,6 +17,7 @@ import { adminPostFields, publishedTime } from "./admin-fields";
 import { notifyPostChange } from "../webhooks/delivery";
 import { failure, forbidden, readBody, respond } from "../auth/http";
 import { blankDocument, lexicalFromHtml, lexicalFromMobiledoc, renderLexical } from "./lexical";
+import { resolveCodeCaptions } from "./card-html";
 import { emptyLexicalError, invalidPost, postSchemaError } from "./post-validation";
 import { listingOptions, listingPagination, listingError, projectListing } from "./listing";
 import { contentText } from "./plaintext";
@@ -403,6 +404,11 @@ export async function adminPosts(
     authorIds = await createAuthorRepository(env.DB).resolve(input.authors);
   }
   const title = (input.title ?? existing?.title)?.trim() || "(Untitled)";
+  // Compare the submitted revision before expanding URLs. A stale relative
+  // caption differs from the absolute one returned by the last save.
+  if (input.lexical && input.lexical !== existing?.lexical) {
+    input.lexical = resolveCodeCaptions(input.lexical, origin);
+  }
   const lexical =
     input.lexical === null ? blankDocument : (input.lexical ?? existing?.lexical ?? blankDocument);
   // Even email-only cards count toward the D1 row limit. Reject oversized

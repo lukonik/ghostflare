@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { newsletterFilter } from "../src/auth/newsletter-filter";
 import { renderEmail, renderTrackedEmail } from "../src/posts/email";
 import { renderLexical } from "../src/posts/lexical";
+import { contentText } from "../src/posts/plaintext";
 
 const scope = "newsletters.slug:'weekly'+email_disabled:0";
 test("parse the picker counts and recipient unions without dropping unknown constraints", () => {
@@ -67,6 +68,58 @@ function post(...children: unknown[]) {
     lexical: JSON.stringify({ root: { type: "root", children } }),
   } as const;
 }
+
+test("adjacent code blocks keep their whitespace with separate web and email captions", () => {
+  const code = "\n  list(1,  2);\n\n\n\treturn 1;  ";
+  const draft = post(
+    paragraph("Start"),
+    { type: "codeblock", code },
+    { type: "horizontalrule" },
+    { type: "codeblock", code, caption: "<p>Second <strong>sample</strong></p>" },
+    paragraph("End"),
+  );
+  expect(contentText(renderLexical(draft.lexical, origin))).toBe(
+    ["Start", code, code, "End"].join("\n\n"),
+  );
+  const email = renderEmail(draft, options);
+  expect(email.plaintext).toContain(
+    ["Start", code, "-".repeat(40), "\u00a0", code, "Second sample", "End"].join("\n\n"),
+  );
+});
+
+test("an empty code sample still validates the caption before omitting the card", () => {
+  const blank = { type: "codeblock", code: null, language: null };
+  expect(renderLexical(post({ ...blank, caption: null }).lexical, origin)).toBe("");
+  const invalid = post({ ...blank, caption: '<a href="file:///notes">Notes</a>' });
+  expect(() => renderLexical(invalid.lexical, origin)).toThrow("Unsupported card link");
+});
+
+test("tracking keeps code line endings and leaves empty and email links direct", async () => {
+  const code = "if (ready) {\r\n  leave();\r}";
+  const caption = '<a href="mailto:desk@example.test">desk@example.test</a> <a href="">blank</a>';
+  const article = post({ type: "codeblock", code, caption });
+  const member = {
+    name: null,
+    email: "reader@example.test",
+    uuid: "reader",
+    status: "free" as const,
+    tiers: [],
+  };
+  const result = await renderTrackedEmail(
+    { ...article, id: "post", status: "published" },
+    {
+      member,
+      origin,
+      site: options.site,
+      newsletter: options.newsletter,
+      unsubscribe: options.unsubscribe,
+    },
+    async () => new Map(),
+  );
+  expect(result.html).toContain('href="mailto:desk@example.test" target="_blank"');
+  expect(result.html).toContain('href="" target="_blank"');
+  expect(result.plaintext).toContain(code + "\n\ndesk@example.test blank\n");
+});
 
 test("resolve links against the draft and published URL without click tracking or markup injection", () => {
   const draft = post({

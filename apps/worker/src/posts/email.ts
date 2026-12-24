@@ -1,11 +1,11 @@
 import type { Post } from "@ghostflare/database";
 import type { Newsletter } from "@ghostflare/database/members";
-import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
+import { serialize, type DefaultTreeAdapterTypes } from "parse5";
 import { escapeHtml, checkLink } from "./card-html";
 import type { EmailTarget } from "./email-cards";
 import { renderLexical } from "./lexical";
 import { tagged } from "./outbound-links";
-import { articleText, listText } from "./plaintext";
+import { articleText, listText, parseArticle } from "./plaintext";
 
 type EmailPost = Pick<
   Post,
@@ -45,8 +45,10 @@ function emailLinks(nodes: Node[], postUrl: string) {
     if (node.tagName === "a") {
       const href = node.attrs.find((attr) => attr.name === "href");
       if (href && href.value !== "#") {
-        checkLink(href.value, postUrl);
-        href.value = new URL(href.value, postUrl).href;
+        if (href.value) {
+          checkLink(href.value, postUrl);
+          href.value = new URL(href.value, postUrl).href;
+        }
         node.attrs = node.attrs.filter((attr) => attr.name !== "target");
         node.attrs.push({ name: "target", value: "_blank" });
       }
@@ -66,7 +68,7 @@ function plaintext(nodes: Node[]): string {
         return "\n\n" + listText(node, plaintext) + "\n\n";
       const text = plaintext(node.childNodes);
       if (node.tagName === "a") {
-        const url = node.attrs.find((attr) => attr.name === "href")?.value;
+        const url = node.attrs.find((attr) => attr.name === "href")?.value.replace(/^mailto:/i, "");
         return url && url !== "#" && url !== text ? text + " [" + url + "]" : text;
       }
       if (node.tagName === "br") return "\n";
@@ -162,7 +164,7 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
         )));
   const boundary = raw.indexOf("<!--members-only-->");
   const locked = !hasAccess && boundary !== -1;
-  const fragment = parseFragment(locked ? raw.slice(0, boundary) : raw);
+  const fragment = parseArticle(locked ? raw.slice(0, boundary) : raw);
   emailLinks(fragment.childNodes, postUrl);
   // An empty quote still has a marker in email text, but no excerpt.
   const preheader =
@@ -215,7 +217,7 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
 }
 
 function messageText(body: string) {
-  const [main] = parseFragment(body).childNodes;
+  const [main] = parseArticle(body).childNodes;
   if (!("tagName" in main) || main.tagName !== "main") return plaintext([main]).trim();
   return main.childNodes
     .map((node) => {
@@ -282,7 +284,7 @@ export async function renderTrackedEmail(
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
   const ref = name.endsWith("newsletter") ? name : name + "-newsletter";
-  const fragment = parseFragment(message.body);
+  const fragment = parseArticle(message.body);
   const targets: { href: { value: string }; to: string }[] = [];
   function collect(nodes: Node[]) {
     for (const node of nodes) {

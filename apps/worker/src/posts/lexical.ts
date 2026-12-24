@@ -3,7 +3,7 @@ import { slugify } from "@tryghost/kg-utils";
 import { z } from "zod";
 import { contentImageWidths, defaultMaxWidth, isUploadedImage, resizedUrl } from "../media/path";
 import { cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
-import { emailCards, renderEmailCard, type EmailTarget } from "./email-cards";
+import { emailCards, emailDivider, renderEmailCard, type EmailTarget } from "./email-cards";
 import { mediaCards, renderMediaCard } from "./media-cards";
 
 const text = z.object({
@@ -129,9 +129,9 @@ function renderImage(node: z.infer<typeof image>, origin: string) {
 }
 const codeblock = z.object({
   type: z.literal("codeblock"),
-  code: z.string().default(""),
-  language: z.string().default(""),
-  caption: z.string().default(""),
+  code: z.string().nullish(),
+  language: z.string().nullish(),
+  caption: z.string().nullish(),
   visibility,
 });
 const button = z.object({
@@ -150,10 +150,27 @@ const callout = z.object({
 });
 const divider = z.object({ type: z.literal("horizontalrule"), visibility });
 
-function renderCode(node: z.infer<typeof codeblock>, origin: string) {
+function renderCode(node: z.infer<typeof codeblock>, origin: string, email?: EmailTarget) {
   const caption = node.caption && cardHtml(node.caption, origin, "caption");
-  if (!node.code.trim()) return "";
-  const language = node.language ? ' class="language-' + escapeHtml(node.language) + '"' : "";
+  if (!node.code?.trim()) return "";
+  const language = node.language
+    ? ' class="language-' + textContent(node.language).replaceAll('"', "&quot;") + '"'
+    : "";
+  if (email) {
+    // Ghost's newsletter renderer replaces figure and figcaption with divs
+    // so that Outlook applies the margins.
+    const pre =
+      '<pre style="white-space: pre-wrap; overflow: auto; background: #15212A; padding: 15px; border-radius: 3px; line-height: 1.2; color: #ffffff;">' +
+      `<code${language} style="font-size: 0.9em;">${textContent(node.code)}</code></pre>`;
+    if (!caption) return pre;
+    return (
+      '<div class="kg-card kg-code-card" style="margin: 0 0 1.5em; padding: 0;">' +
+      pre +
+      '<div class="kg-card-figcaption" style="text-align: center; padding: 10px 0; line-height: 1.5; color: rgba(0, 0, 0, 0.6); font-size: 13px;">' +
+      caption +
+      "</div></div>"
+    );
+  }
   const pre = `<pre><code${language}>${textContent(node.code)}</code></pre>`;
   return caption
     ? `<figure class="kg-card kg-code-card">${pre}<figcaption>${caption}</figcaption></figure>`
@@ -446,8 +463,8 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
       if (block.type === "email" || block.type === "email-cta")
         return renderEmailCard(block, origin, email);
       if (block.type === "image") return renderImage(block, origin);
-      if (block.type === "codeblock") return renderCode(block, origin);
-      if (block.type === "horizontalrule") return "<hr>";
+      if (block.type === "codeblock") return renderCode(block, origin, email);
+      if (block.type === "horizontalrule") return email ? emailDivider : "<hr>";
       if (block.type === "button") return renderButton(block, origin);
       if (block.type === "callout") return renderCallout(block, origin);
       if (block.type === "list") return renderList(block, origin);
