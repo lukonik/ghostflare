@@ -1,0 +1,153 @@
+import { expect, test } from "vitest";
+import { content } from "../../database/test/content";
+import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
+import { before, formats, withLegacyEmail } from "../legacy-email";
+import { admin } from "../member-helpers";
+
+const changed = import.meta.env.MODE === "changed";
+const everyone = "status:free,status:-free";
+const web = { nonMember: true, memberSegment: everyone };
+const note = "Your sailing reminder.";
+const buttonText = "Reserve a berth";
+const buttonUrl = "https://example.test/berths/";
+const link = buttonText + " [" + buttonUrl + "]";
+const webButton = `<div class="kg-card kg-button-card kg-align-center"><a href="${buttonUrl}" class="kg-btn kg-btn-accent">${buttonText}</a></div>`;
+
+// One button per post lets the email-only note distinguish a preheader
+// derived from stored web text from one rebuilt after audience filtering.
+const cases = [
+  ["Explicit combined", { showOnEmail: true, segment: everyone }, "none"],
+  ["Implicit free", { segment: "status:free" }, "everyone"],
+  ["Explicit free", { showOnEmail: true, segment: "status:free" }, "free"],
+  ["Disabled", { showOnEmail: false, segment: "status:free" }, "none"],
+  ["Unknown", { showOnEmail: true, segment: "unknown" }, "none"],
+  ["Implicit unknown", { segment: "unknown" }, "everyone"],
+  ["Implicit paid", { segment: "status:-free" }, "everyone"],
+  ["Legacy exclusion", { showOnEmail: true, segment: "status:-free+status:-paid" }, "none"],
+  ["Legacy blank", { showOnEmail: true, segment: "" }, "everyone"],
+  ["Legacy emailOnly", { emailOnly: false, segment: "status:free" }, "free"],
+  ["Legacy paid", { showOnEmail: true, segment: "status:paid" }, "paid"],
+  ["Current blank", { email: { memberSegment: "" } }, "none"],
+  ["Current paid alias", { email: { memberSegment: "status:paid" } }, "none"],
+  ["Current all", { email: { memberSegment: everyone }, showOnEmail: false }, "everyone"],
+  ["Current paid", { email: { memberSegment: "status:-free" }, segment: "status:free" }, "paid"],
+  ["Paid divider", { segment: "status:free" }, "everyone", true],
+] as const;
+
+test("saved button audiences govern newsletter links and preheaders", async () => {
+  await withLegacyEmail(37400, async ({ staff, preview }) => {
+    const path = admin + "posts/";
+    const first = JSON.parse(content(before).lexical).root.children[0];
+    const message = { type: "email", version: 1, html: `<p>${note}</p>` };
+    const divider = { type: "paywall", version: 1 };
+    for (const [title, fields, audience, gated = false] of cases) {
+      const visibility = { web, ...fields };
+      const button = {
+        type: "button",
+        version: 1,
+        alignment: "center",
+        buttonText,
+        buttonUrl,
+        visibility,
+      };
+      const children = [first, message, ...(gated ? [divider] : []), button];
+      const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
+      const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
+        staff.post(path, {
+          params: { formats },
+          data: { posts: [{ title, lexical, visibility: gated ? "paid" : "public" }] },
+        }),
+      );
+      const { posts: saved } = await checkedAdminJson<{ posts: AdminPost[] }>(
+        title + " read",
+        200,
+        () => staff.get(path + posts[0].id + "/", { params: { formats } }),
+      );
+      const html = `<p>${before}</p>` + (gated ? "<!--members-only-->" : "") + webButton;
+      for (const post of [posts[0], saved[0]]) {
+        expect
+          .soft(JSON.parse(post.lexical ?? "").root.children, title + " saved cards")
+          .toEqual(children);
+        expect.soft(post.html, title + " web").toBe(html);
+        expect
+          .soft(post, title + " web text")
+          .toMatchObject({ plaintext: before + "\n\n" + buttonText });
+      }
+
+      for (const status of ["free", "paid", "all"] as const) {
+        const { article, plaintext, preheader } = await preview(saved[0], status);
+        const label = title + " " + status;
+        const visible =
+          (audience === "everyone" || audience === status) && !(gated && status === "free");
+        const links = await article
+          .locator(".kg-button-card a")
+          .evaluateAll((nodes) => nodes.map((a) => [a.textContent, a.getAttribute("href")]));
+        if (changed && title === "Explicit combined" && status === "free")
+          links.push([buttonText, buttonUrl]);
+        expect.soft(links, label + " links").toEqual(visible ? [[buttonText, buttonUrl]] : []);
+        const body = await article.textContent();
+        expect.soft(body, label + " article").toContain(note);
+        expect.soft(body?.includes(buttonText), label + " button").toBe(visible);
+        expect.soft(plaintext, label + " plaintext").toContain(before + "\n\n" + note);
+        if (visible) expect.soft(plaintext, label + " plaintext link").toContain(link);
+        else {
+          expect.soft(plaintext, label + " hidden label").not.toContain(buttonText);
+          expect.soft(plaintext, label + " hidden URL").not.toContain(buttonUrl);
+        }
+        const email = [before, note, ...(visible ? [link] : [])].join("\n\n");
+        const webText = before + "\n\n" + buttonText;
+        const filtered = status === "free" || audience !== "everyone";
+        const observed = changed && gated && status === "free" ? preheader + link : preheader;
+        expect.soft(observed, label + " preheader").toBe(filtered ? email : webText);
+      }
+    }
+  });
+});
+
+test("code and horizontal rules follow the post gate even with button visibility metadata", async () => {
+  await withLegacyEmail(37500, async ({ staff, preview }) => {
+    const sample = "print(42)";
+    for (const [title, fields, gated = false] of [
+      ["Combined", { showOnEmail: true, segment: everyone }],
+      ["Disabled", { showOnEmail: false }],
+      ["Current blank", { email: { memberSegment: "" } }],
+      ["Behind divider", { showOnEmail: true, segment: everyone }, true],
+    ] as const) {
+      const visibility = { web, ...fields };
+      const { root } = JSON.parse(content(before).lexical);
+      root.children.push({ type: "email", version: 1, html: `<p>${note}</p>` });
+      if (gated) root.children.push({ type: "paywall", version: 1 });
+      root.children.push(
+        { type: "codeblock", version: 1, code: sample, visibility },
+        { type: "horizontalrule", version: 1, visibility },
+        { type: "button", version: 1, buttonText, buttonUrl, visibility },
+      );
+      const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
+        staff.post(admin + "posts/", {
+          params: { formats },
+          data: {
+            posts: [
+              { title, lexical: JSON.stringify({ root }), visibility: gated ? "paid" : "public" },
+            ],
+          },
+        }),
+      );
+      const [post] = posts;
+      expect(post.html).toContain("<pre><code>" + sample + "</code></pre><hr>" + webButton);
+      expect(JSON.parse(post.lexical ?? "").root.children).toEqual(root.children);
+      for (const status of ["free", "paid", "all"] as const) {
+        const { article, plaintext, preheader } = await preview(post, status);
+        const label = title + " " + status;
+        const access = !gated || status !== "free";
+        const rules = await article.locator(".kg-hr-card").count();
+        const observed = changed && label === "Combined free" ? 0 : rules;
+        expect.soft(observed, label + " rule").toBe(access ? 1 : 0);
+        for (const text of [await article.textContent(), plaintext, preheader]) {
+          expect.soft(text, label).toContain(note);
+          expect.soft(text, label).not.toContain(buttonText);
+          expect.soft(text?.includes(sample), label + " code").toBe(access);
+        }
+      }
+    }
+  });
+});

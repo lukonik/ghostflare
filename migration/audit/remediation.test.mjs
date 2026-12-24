@@ -26,6 +26,7 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
       "G01b",
       "G03b",
       "G03d",
+      "G03e",
       "G04d",
       "G05b",
       "G06c",
@@ -183,6 +184,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
     3,
   ],
   ["G08b", 82, "koenig/kg-default-nodes", []],
+  ["G03e", 83, "koenig/kg-default-nodes", ["newsletter-button-visibility.test.ts"], 4],
+  ["G03e", 83, "ghost", [], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

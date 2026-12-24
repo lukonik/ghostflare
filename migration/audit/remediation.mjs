@@ -1725,6 +1725,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 83,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: ["newsletter-button-visibility.test.ts"],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Resolve mixed legacy flags and segments before testing a card's email audience",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Apply the resolved email audience to button links and labels independently of saved web HTML",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/codeblock/codeblock-renderer.ts",
+        "Render a code sample with card metadata for readers with post access",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/horizontalrule/horizontalrule-renderer.ts",
+        "Render the horizontal rule independently of button visibility while honoring the post gate",
+      ],
+    ],
+  },
+  {
+    issue: 83,
+    finding: "G03e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Retain the submitted button visibility fields while storing a public web button and omitting the email note",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Apply the preview audience and post access to mixed-format buttons before deriving the preheader",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Select the shared or filtered preheader and button for each free and complimentary delivery",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

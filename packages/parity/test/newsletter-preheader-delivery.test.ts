@@ -17,7 +17,22 @@ async function checked(response: APIResponse, status = 200) {
   return response.json();
 }
 
-test("Newsletter delivery selects the preheader for the rendered audience", async () => {
+type Delivery = {
+  paid: boolean;
+  html: string;
+  article: string;
+  buttons: (string | null)[];
+  plaintext: string;
+  preheader: string;
+};
+
+type Send = (
+  title: string,
+  blocks: object[],
+  visibility?: "public" | "paid",
+) => Promise<Delivery[]>;
+
+async function withDeliveries(run: (send: Send) => Promise<void>) {
   await withMemberPublication(
     async ({ page, password, mailUrl }) => {
       const api = page.request;
@@ -58,33 +73,12 @@ test("Newsletter delivery selects the preheader for the rendered audience", asyn
         }
       }
 
-      // A shared send uses web text for both recipients. A paid CTA or a
-      // paywall splits the send, so the free variant uses filtered email text.
-      const editions = [
-        { title: "Pier news", kind: "shared" },
-        { title: "Cabin news", kind: "cta" },
-        { title: "Boarding details", kind: "paywall" },
-      ] as const;
       const mailbox = new URL("/bulk-mail/attempts/", mailUrl);
       let count = 0;
-      for (const { title, kind } of editions) {
+      await run(async (title, blocks, visibility = "public") => {
         const { root } = JSON.parse(content(opening).lexical);
         root.children.push({ type: "email", version: 1, html: `<p>${note}</p>` });
-        if (kind === "paywall") {
-          root.children.push(
-            { type: "paywall", version: 1 },
-            ...JSON.parse(content(offer).lexical).root.children,
-          );
-        } else if (kind === "cta") {
-          root.children.push({
-            type: "email-cta",
-            version: 1,
-            segment: "status:-free",
-            html: `<p>${offer}</p>`,
-            showButton: false,
-            showDividers: false,
-          });
-        }
+        root.children.push(...blocks);
         const {
           posts: [draft],
         } = await checked(
@@ -103,7 +97,7 @@ test("Newsletter delivery selects the preheader for the rendered audience", asyn
                 {
                   status: "published",
                   updated_at: draft.updated_at,
-                  visibility: kind === "paywall" ? "paid" : "public",
+                  visibility,
                 },
               ],
             },
@@ -128,33 +122,145 @@ test("Newsletter delivery selects the preheader for the rendered audience", asyn
         count += 2;
         expect(attempts).toHaveLength(count);
         expect(sent.map(({ to }) => to).sort()).toEqual([comped, free]);
+        const messages: Delivery[] = [];
         for (const { to, subject, outcome, html, plaintext } of sent) {
           expect(outcome).toBe("accepted");
           expect(subject).toBe(title);
-          const { preheader, article } = await page.evaluate((source) => {
+          const { preheader, article, buttons } = await page.evaluate((source) => {
             const document = new DOMParser().parseFromString(source, "text/html");
+            const body = document.querySelector('[data-testid="email-preview-content"]');
             return {
               preheader: document.querySelector(".preheader")?.textContent,
-              article: document.querySelector('[data-testid="email-preview-content"]')?.textContent,
+              article: body?.textContent,
+              buttons: Array.from(
+                body?.querySelectorAll(".kg-button-card a[href]") ?? [],
+                (a) => a.textContent,
+              ),
             };
           }, html);
-          assert(article);
-          const paid = to === comped;
-          for (const text of [article, plaintext]) {
-            expect(text.includes(opening)).toBe(true);
-            expect(text.includes(note)).toBe(true);
-            expect(text.includes(offer)).toBe(kind !== "shared" && paid);
-          }
-          if (!paid) expect(html).not.toContain(offer);
-          const actual = changed && kind === "paywall" && !paid ? preheader + offer : preheader;
-          const web = kind === "paywall" ? opening + "\n\n" + offer : opening;
-          const expected = kind !== "shared" && !paid ? opening + "\n\n" + note : web;
-          expect
-            .soft(actual, title + (paid ? " paid preheader" : " free preheader"))
-            .toBe(expected);
+          assert(article && preheader);
+          messages.push({ paid: to === comped, html, article, buttons, plaintext, preheader });
         }
-      }
+        return messages;
+      });
     },
     { port: 37300, acceptBulk: true, complimentaryTiers: true },
   );
+}
+
+test("Newsletter delivery selects the preheader for the rendered audience", async () => {
+  await withDeliveries(async (send) => {
+    // A shared send uses web text for both recipients. A paid CTA or a
+    // paywall splits the send, so the free variant uses filtered email text.
+    const cta = {
+      type: "email-cta",
+      version: 1,
+      segment: "status:-free",
+      html: `<p>${offer}</p>`,
+      showButton: false,
+      showDividers: false,
+    };
+    const gated = [
+      { type: "paywall", version: 1 },
+      ...JSON.parse(content(offer).lexical).root.children,
+    ];
+    const editions = [
+      { title: "Pier news", kind: "shared", blocks: [] },
+      { title: "Cabin news", kind: "cta", blocks: [cta] },
+      { title: "Boarding details", kind: "paywall", blocks: gated },
+    ];
+    for (const { title, kind, blocks } of editions) {
+      const sent = await send(title, blocks, kind === "paywall" ? "paid" : "public");
+      for (const { paid, article, plaintext, html, preheader } of sent) {
+        for (const text of [article, plaintext]) {
+          expect(text.includes(opening)).toBe(true);
+          expect(text.includes(note)).toBe(true);
+          expect(text.includes(offer)).toBe(kind !== "shared" && paid);
+        }
+        if (!paid) expect(html).not.toContain(offer);
+        const actual = changed && kind === "paywall" && !paid ? preheader + offer : preheader;
+        const web = kind === "paywall" ? opening + "\n\n" + offer : opening;
+        const expected = kind !== "shared" && !paid ? opening + "\n\n" + note : web;
+        expect.soft(actual, title + (paid ? " paid preheader" : " free preheader")).toBe(expected);
+      }
+    }
+  });
+});
+
+test("Button audiences in delivered mail follow the saved visibility fields", async () => {
+  await withDeliveries(async (send) => {
+    const all = "status:free,status:-free";
+    const web = { nonMember: true, memberSegment: all };
+    const buttonText = "Reserve a cabin";
+    const buttonUrl = "https://ferry.example.test/reserve/";
+    const filtered = opening + "\n\n" + note;
+    const included = filtered + "\n\n" + buttonText + " [" + buttonUrl + "]";
+    const shared = opening + "\n\n" + buttonText;
+    // One button per edition. Even an omitted restricted card changes
+    // the source of the preheader for the whole message.
+    const editions = [
+      ["Combined", { showOnEmail: true, segment: all }, filtered, filtered],
+      ["No flag", { segment: "status:free" }, shared, shared],
+      ["Walkups", { showOnEmail: true, segment: "status:free" }, included, filtered],
+      ["Disabled", { showOnEmail: false, segment: "status:free" }, filtered, filtered],
+      ["Unknown", { showOnEmail: true, segment: "unknown" }, filtered, filtered],
+      ["Implicit unknown", { segment: "unknown" }, shared, shared],
+      ["Implicit paid", { segment: "status:-free" }, shared, shared],
+      ["Members", { emailOnly: false, segment: "status:paid" }, filtered, included],
+      ["Current", { showOnEmail: false, email: { memberSegment: all } }, shared, shared],
+      ["Paid divider", { segment: "status:free" }, filtered, shared, true],
+    ] as const;
+    for (const [title, fields, freeHeader, paidHeader, gated = false] of editions) {
+      const button = {
+        type: "button",
+        version: 1,
+        buttonText,
+        buttonUrl,
+        visibility: { web, ...fields },
+      };
+      const sent = gated
+        ? await send(title, [{ type: "paywall", version: 1 }, button], "paid")
+        : await send(title, [button]);
+      for (const { paid, article, buttons, plaintext, html, preheader } of sent) {
+        const label = title + (paid ? " paid" : " free");
+        const expected = paid ? paidHeader : freeHeader;
+        const visible = expected !== filtered;
+        const body = changed && title === "Combined" && !paid ? article + buttonText : article;
+        expect.soft(preheader, label + " preheader").toBe(expected);
+        expect.soft(buttons, label + " links").toEqual(visible ? [buttonText] : []);
+        expect.soft(body.includes(buttonText), label + " article").toBe(visible);
+        expect.soft(plaintext.includes(buttonText), label + " plaintext").toBe(visible);
+        for (const text of [html, plaintext]) {
+          expect(text.includes(opening) && text.includes(note), label).toBe(true);
+          if (!visible)
+            expect
+              .soft(text.includes(buttonUrl) || text.includes(buttonText), label + " hidden button")
+              .toBe(false);
+        }
+      }
+    }
+
+    // The same metadata hides the button, but does not give code or
+    // horizontal rules their own audience. The post gate still applies.
+    const visibility = { web, showOnEmail: true, segment: all };
+    const code = "print(42)";
+    const blocks = [
+      { type: "codeblock", version: 1, code, visibility },
+      { type: "horizontalrule", version: 1, visibility },
+      { type: "button", version: 1, buttonText, buttonUrl, visibility },
+    ];
+    for (const gated of [false, true]) {
+      const sent = gated
+        ? await send("Paid sample", [{ type: "paywall", version: 1 }, ...blocks], "paid")
+        : await send("Public sample", blocks);
+      for (const { paid, article, html, plaintext, preheader } of sent) {
+        const access = !gated || paid;
+        expect.soft(html.includes("kg-hr-card")).toBe(access);
+        for (const text of [article, plaintext, preheader]) {
+          expect.soft(text.includes(code)).toBe(access);
+          expect.soft(text.includes(buttonText)).toBe(false);
+        }
+      }
+    }
+  });
 });

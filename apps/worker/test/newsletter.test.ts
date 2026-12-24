@@ -314,6 +314,35 @@ test("post access and email card audiences are separate, including the hidden pr
   }
 });
 
+test("legacy card flags distinguish an omitted audience from an explicit combined segment", () => {
+  const { web } = card("", "").visibility;
+  const draft = post(
+    paragraph("Departure board"),
+    {
+      type: "callout",
+      calloutText: "Web announcement",
+      visibility: { web, showOnEmail: true, segment: web.memberSegment },
+    },
+    {
+      ...card("All crossings", ""),
+      visibility: { web, segment: "status:free" },
+    },
+    {
+      ...card("Last crossing", ""),
+      visibility: { web, emailOnly: false, segment: "status:paid" },
+    },
+  );
+  expect(draft.html).toContain("Web announcement");
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail(draft, { ...options, status });
+    for (const part of [mail.html, mail.plaintext]) {
+      expect(part).not.toContain("Web announcement");
+      expect(part).toContain("All crossings");
+      expect(part.includes("Last crossing")).toBe(status === "paid");
+    }
+  }
+});
+
 test("personalize the delivery for one reader and check all their tiers before revealing gated text", () => {
   const article = post(
     { type: "email", html: '<p>{first_name, "Friend"} • {email} • {status}</p>' },

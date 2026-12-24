@@ -390,19 +390,34 @@ function renderList(node: List, origin: string): string {
 }
 
 const allMembers = "status:free,status:-free";
-type CardRules = Pick<NonNullable<z.infer<typeof visibility>>, "email" | "showOnEmail" | "segment">;
+type CardRules = Pick<
+  NonNullable<z.infer<typeof visibility>>,
+  "email" | "showOnEmail" | "segment"
+> & {
+  emailOnly?: boolean;
+};
+
+// Koenig only interprets a legacy segment when a flag is present, even
+// emailOnly: false. The old format used a blank segment for everyone.
+// The combined segment is valid only in the current email object.
+function emailSegment({ email, showOnEmail, emailOnly, segment }: CardRules) {
+  if (email) return email.memberSegment;
+  if (showOnEmail == null && emailOnly == null) return allMembers;
+  if (showOnEmail === false) return "";
+  if (!segment) return allMembers;
+  if (segment === "status:free") return segment;
+  if (segment === "status:paid" || segment === "status:-free") return "status:-free";
+  return "";
+}
 
 // Email card visibility is independent of access to the post. An
 // unsegmented preview omits cards aimed exclusively at one status.
 function emailCardVisible(rules: CardRules | undefined, status: string | null) {
   if (!rules) return true;
-  if (!rules.email && rules.showOnEmail === false) return false;
-  const segment = rules.email?.memberSegment ?? (rules.segment || allMembers);
+  const segment = emailSegment(rules);
   if (segment === allMembers) return true;
   if (status === "free") return segment === "status:free";
-  return (
-    status === "paid" && (segment === "status:-free" || (!rules.email && segment === "status:paid"))
-  );
+  return status === "paid" && segment === "status:-free";
 }
 
 // Ghost checks the saved tree, including metadata outside the rendering
@@ -410,7 +425,6 @@ function emailCardVisible(rules: CardRules | undefined, status: string | null) {
 type SavedNode = {
   visibility?: CardRules & {
     web?: { nonMember?: boolean; memberSegment?: string };
-    emailOnly?: boolean;
     showOnWeb?: boolean;
   };
   children?: SavedNode[];
@@ -444,13 +458,16 @@ function renderBlocks({ root }: z.infer<typeof document>, origin: string, email?
   const headingCounts = new Map<string, number>();
   return root.children.map((block, index) => {
     if (block.type === "paywall") return "<!--members-only-->";
+    // Koenig doesn't give code or horizontal rules a card audience. Their
+    // saved metadata still counts when choosing a preheader, and the post
+    // paywall applies to the whole rendered article.
+    if (block.type === "codeblock") return renderCode(block, origin, email);
+    if (block.type === "horizontalrule") return email ? emailDivider : "<hr>";
     if (email && "visibility" in block && !emailCardVisible(block.visibility, email.status))
       return "";
     if (block.type === "email" || block.type === "email-cta")
       return renderEmailCard(block, origin, email);
     if (block.type === "image") return renderImage(block, origin, !!email);
-    if (block.type === "codeblock") return renderCode(block, origin, email);
-    if (block.type === "horizontalrule") return email ? emailDivider : "<hr>";
     if (block.type === "button") return renderButton(block, origin, email);
     if (block.type === "callout") return renderCallout(block, origin, email);
     if (block.type === "list") return renderList(block, origin);
