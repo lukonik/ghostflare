@@ -202,6 +202,17 @@ function audioTableText(table: DefaultTreeAdapterTypes.Element, text: (nodes: No
 // Ghost separates major headings from preceding blocks with an extra
 // newline. Keep explicit breaks inside a quote distinct from block spacing.
 export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => string) {
+  // The outer div on an email CTA controls alignment. Its rules, body,
+  // button and spacer paragraph contribute separate text blocks.
+  if (emailText) {
+    childNodes = childNodes.flatMap((node) =>
+      "tagName" in node &&
+      node.tagName === "div" &&
+      (!node.attrs.length || hasClass(node, "align-center"))
+        ? node.childNodes
+        : [node],
+    );
+  }
   const text = emailText ?? prose;
   const blocks: string[] = [];
   function append(value: string, heading = false) {
@@ -276,7 +287,13 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
       from = index + 1;
       continue;
     }
-    if (emailText && hasClass(node, "kg-button-card")) {
+    if (emailText && node.tagName === "hr") {
+      flush(index);
+      append(emailText([node]).trim());
+      from = index + 1;
+      continue;
+    }
+    if (emailText && (hasClass(node, "kg-button-card") || hasClass(node, "btn-accent"))) {
       flush(index);
       append(normalizeLines(emailText(node.childNodes).trim()));
       from = index + 1;

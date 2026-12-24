@@ -182,7 +182,7 @@ function compose(
             locked ? template.slice(0, template.indexOf("<!--members-only-->")) : template,
           );
     const text = articleText(source.childNodes, plaintext).slice(0, 500);
-    return template === html ? text : replacements(target, origin, true)(text);
+    return template === html ? text : replacements(target, origin)(text);
   }
   const preheader = previewText();
   emailLinks(fragment.childNodes, postUrl, directLinks);

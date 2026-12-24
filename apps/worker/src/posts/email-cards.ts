@@ -1,16 +1,17 @@
+import { decodeHTMLStrict } from "entities";
 import { z } from "zod";
-import { cardHtml, checkLink, escapeHtml } from "./card-html";
+import { cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
 
 const email = z.object({ type: z.literal("email"), html: z.string().nullish() });
 const cta = z.object({
   type: z.literal("email-cta"),
-  html: z.string().default(""),
-  segment: z.string().default("status:free"),
-  buttonText: z.string().default(""),
-  buttonUrl: z.string().default(""),
-  alignment: z.enum(["left", "center"]).default("left"),
-  showButton: z.boolean().default(false),
-  showDividers: z.boolean().default(true),
+  html: z.string().nullish(),
+  segment: z.string().nullish(),
+  buttonText: z.string().nullish(),
+  buttonUrl: z.string().nullish(),
+  alignment: z.enum(["left", "center", "right", ""]).nullish(),
+  showButton: z.boolean().nullish(),
+  showDividers: z.boolean().nullish(),
 });
 export const emailCards = [email, cta] as const;
 
@@ -86,7 +87,7 @@ export type EmailTarget = {
 // The preview uses Ghost's example identity even if the publication has
 // members. Substitute before validating links, so a replacement cannot
 // turn an otherwise relative URL into a disallowed destination.
-export function replacements(target: EmailTarget, origin: string, markedOnly = false) {
+export function replacements(target: EmailTarget, origin: string) {
   const { member } = target;
   const name = member ? (member.name ?? "") : "Jamie Larson";
   const values = new Map([
@@ -100,9 +101,7 @@ export function replacements(target: EmailTarget, origin: string, markedOnly = f
   ]);
   return (source: string, isLink = false) => {
     const value = source.replace(
-      markedOnly
-        ? /%%\{(\w+)(?:,? *"([^"]*)")?\}%%/g
-        : /(?:%%)?\{(\w+)(?:,? *"([^"]*)")?\}(?:%%)?/g,
+      /%%\{(\w+)(?:,? *"([^"]*)")?\}%%/g,
       (token: string, key: string, fallback = "") =>
         values.has(key) ? values.get(key) || fallback : token,
     );
@@ -113,8 +112,8 @@ export function replacements(target: EmailTarget, origin: string, markedOnly = f
       // Ghost substitutes after resolving the URL. Preserve the literal
       // name in an absolute destination or a document-relative query.
       let href = url.href;
-      if (markedOnly && URL.canParse(value)) href = value;
-      else if (markedOnly && value.includes("?") && url.search)
+      if (URL.canParse(value)) href = value;
+      else if (value.includes("?") && url.search)
         href = url.href.slice(0, url.href.indexOf("?")) + value.slice(value.indexOf("?"));
       target.directLinks?.add(href);
       return href;
@@ -131,40 +130,58 @@ function markHelpers(value: string) {
   );
 }
 
+// A CTA uses a full-width table with a centered link and an empty
+// paragraph for spacing, even when the author switches off the rules.
+function ctaMarkup(node: z.infer<typeof cta>, html: string, href: string, label: string) {
+  const alignment = node.alignment || "left";
+  const center = alignment === "center" ? ' class="align-center" style="text-align: center;"' : "";
+  const rule =
+    node.showDividers === false
+      ? ""
+      : '<hr style="width: 100%; margin: 3em 0; padding: 0; height: 1px; border: 0; border-top: 1px solid #e0e7eb;">';
+  const button =
+    node.showButton && node.buttonUrl && node.buttonText
+      ? '<div class="btn btn-accent">' +
+        `<table border="0" cellspacing="0" cellpadding="0" align="${alignment}" width="100%" style="width: 100%;">` +
+        '<tbody><tr><td align="center" valign="top" style="font-size: 18px;">' +
+        `<a href="${escapeHtml(href)}" style="color: #FF1A75; text-decoration: underline;">${textContent(label)}</a>` +
+        "</td></tr></tbody></table></div><p></p>"
+      : "";
+  // Ghost decides whether to keep the dividers before trimming whitespace.
+  if (!node.html && !button) return "";
+  return `<div${center}>${rule}${html}${button}${rule}</div>`;
+}
+
 export function renderEmailCard(node: EmailCard, origin: string, target?: EmailTarget) {
-  // Validate on save as well as on preview. Neither the HTML nor the link
-  // should reach a nested Koenig editor unchecked, even on a hidden card.
-  if (target && node.type === "email-cta" && node.segment) {
+  // Import defaults affect rendering only. Even an explicit empty segment
+  // means free subscribers. Filter before building the preheader or links.
+  if (target && node.type === "email-cta") {
     const segment =
       target.status === "free" ? "status:free" : target.status === "paid" ? "status:-free" : null;
-    if (node.segment !== segment) return "";
+    if ((node.segment || "status:free") !== segment) return "";
   }
   const source = (node.html ?? "").replace(/\s+/g, " ").trim();
-  if (node.type === "email") {
-    // Validate authored links and personalized links separately. %% markers
-    // are internal and can temporarily make a hostname unparsable.
-    const template = markHelpers(cardHtml(source, origin, "email"));
-    if (!target) return "";
-    if (!template.includes("%%{")) return template;
-    const replace = replacements(target, origin, true);
-    return { template, html: cardHtml(template, origin, "email", replace) };
+  // Validate authored and personalized URLs separately. Temporary helper
+  // markers can make an otherwise valid hostname unparsable.
+  const body = markHelpers(cardHtml(source, origin, "email"));
+  let href = "";
+  let label = "";
+  if (node.type === "email-cta" && node.buttonUrl) {
+    checkLink(node.buttonUrl, origin);
+    href = decodeHTMLStrict(node.buttonUrl).replace(/\s+/g, " ");
+    checkLink(href, origin);
+    if (node.showButton && node.buttonText) {
+      href = markHelpers(href);
+      label = markHelpers(decodeHTMLStrict(node.buttonText).replace(/\s+/g, " "));
+    }
   }
-  const personalize = target ? replacements(target, origin) : undefined;
-  const html = cardHtml(source, origin, "email", personalize);
-  const href = personalize?.(node.buttonUrl, true) ?? node.buttonUrl;
-  if (href) checkLink(href, origin);
-  if (!target || !personalize) return "";
-  const button =
-    node.showButton && href && node.buttonText
-      ? '<a class="kg-btn" href="' +
-        escapeHtml(href) +
-        '">' +
-        escapeHtml(personalize(node.buttonText)) +
-        "</a>"
-      : "";
-  if (!html && !button) return "";
-  const divider = node.showDividers ? "<hr>" : "";
-  return (
-    '<div class="kg-align-' + node.alignment + '">' + divider + html + button + divider + "</div>"
-  );
+  if (!target) return "";
+  const template = node.type === "email" ? body : ctaMarkup(node, body, href, label);
+  if (!template.includes("%%{")) return template;
+  const replace = replacements(target, origin);
+  const personalized = cardHtml(body, origin, "email", replace);
+  if (node.type === "email") return { template, html: personalized };
+  const destination = label ? replace(href, true) : "";
+  if (destination) checkLink(destination, origin);
+  return { template, html: ctaMarkup(node, personalized, destination, replace(label)) };
 }

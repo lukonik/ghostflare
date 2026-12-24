@@ -701,3 +701,138 @@ test("newsletter helper links validate before and after substitution and stay ou
   expect(renderLexical(invalid.lexical, origin)).toBe("");
   expect(() => renderEmail(invalid, options)).toThrow();
 });
+
+const invitation = {
+  type: "email-cta",
+  html: '<p>For <code>{first_name}</code>. <a href="/trip//today">Trip</a>.</p>',
+  showButton: true,
+  buttonText: "Join &amp; board",
+  buttonUrl: "/dock//passes/?for={name}",
+  segment: "",
+};
+
+test("CTA defaults apply at render time while both editable site links expand on save", () => {
+  const draft = post(paragraph("Start"), invitation, paragraph("End"));
+  const { lexical } = resolveCardUrls(draft.lexical, origin);
+  expect(JSON.parse(lexical).root.children[1]).toEqual({
+    ...invitation,
+    html: invitation.html.replace("/trip//today", origin + "/trip/today"),
+    buttonUrl: origin + "/dock/passes/?for={name}",
+  });
+  expect(renderLexical(lexical, origin)).toBe("<p>Start</p><p>End</p>");
+  const preview = renderEmail({ ...draft, lexical }, { ...options, status: "free" });
+  const rule = "-".repeat(40);
+  const text = [
+    "Start",
+    rule,
+    `For Jamie. Trip [${origin}/trip/today].`,
+    `Join & board [${origin}/dock/passes/?for=Jamie Larson]`,
+    "",
+    rule,
+    "End",
+  ].join("\n\n");
+  expect(preview.plaintext).toContain(text);
+  expect(preview.html).toContain(text.replace("&", "&amp;") + "</span>");
+  expect(preview.html).toContain('align="left"');
+});
+
+test("empty and null CTA segments are free only in previews and tracked messages", async () => {
+  const member = {
+    email: "reader@example.test",
+    name: "Alex Lee",
+    uuid: "reader",
+    status: "paid" as const,
+    tiers: ["harbor"],
+  };
+  for (const segment of ["", null, undefined]) {
+    const draft = post(paragraph("Open"), { ...invitation, segment }, paragraph("Close"));
+    const registered: string[] = [];
+    const send = await renderTrackedEmail(
+      { ...draft, id: "trip" },
+      {
+        origin,
+        site: options.site,
+        newsletter: options.newsletter,
+        unsubscribe: options.unsubscribe,
+        member,
+      },
+      async (urls) => {
+        registered.push(...urls);
+        return new Map();
+      },
+    );
+    expect(registered.join(" ")).not.toMatch(/trip\/\/today|dock\/\/passes/);
+    for (const mail of [
+      send,
+      renderEmail(draft, options),
+      renderEmail(draft, { ...options, status: null }),
+    ]) {
+      for (const body of [mail.html, mail.plaintext])
+        expect(body).not.toMatch(/Join|Trip|passes|Alex|Jamie/);
+    }
+  }
+});
+
+test("CTA button validation covers decoded destinations even when the button is hidden", () => {
+  const draft = post({ ...invitation, showButton: false, buttonUrl: "file&colon;///notes" });
+  expect(() => renderLexical(draft.lexical, origin)).toThrow("Unsupported card link");
+});
+
+test("only shared CTA links enter click tracking", async () => {
+  const member = {
+    email: "reader@example.test",
+    name: "Alex Lee",
+    uuid: "reader",
+    status: "free" as const,
+    tiers: [],
+  };
+  const draft = post(paragraph("Ready"), {
+    ...invitation,
+    segment: null,
+    buttonUrl: origin + "/passes/?for={name}",
+    html: '<p>For {name}. <a href="/today/">Map</a>.</p>',
+    showDividers: false,
+  });
+  const registered: string[] = [];
+  const mail = await renderTrackedEmail(
+    { ...draft, id: "trip" },
+    {
+      origin,
+      site: options.site,
+      newsletter: options.newsletter,
+      unsubscribe: options.unsubscribe,
+      member,
+    },
+    async (urls) => {
+      registered.push(...urls);
+      return new Map([[urls.findIndex((url) => url.startsWith(origin + "/today/")), "map"]]);
+    },
+  );
+  expect(registered.some((url) => url.startsWith(origin + "/today/"))).toBe(true);
+  expect(registered.join(" ")).not.toMatch(/passes|Alex/);
+  for (const body of [mail.html, mail.plaintext]) {
+    expect(body).toContain(origin + "/passes/?for=Alex Lee");
+    expect(body).toContain(origin + "/r/map?m=reader");
+  }
+});
+
+test("free CTA preheaders retain the final spacer and count helper markers before substitution", () => {
+  const free = { ...options, status: "free" } as const;
+  const last = post(paragraph("Ready"), {
+    type: "email-cta",
+    showDividers: false,
+    showButton: true,
+    buttonText: "Join",
+    buttonUrl: "desk/",
+  });
+  expect(renderEmail(last, free).html).toContain("Ready\n\nJoin [desk/]\n\n</span>");
+  const long = post(paragraph("A".repeat(475)), {
+    ...invitation,
+    html: "<p>Hello {first_name}! Extra</p>",
+    showButton: false,
+    showDividers: false,
+  });
+  const preview = renderEmail(long, free);
+  expect(preview.html).toContain("Hello Jamie!</span>");
+  expect(preview.plaintext).toContain("Hello Jamie! Extra");
+});

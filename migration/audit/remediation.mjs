@@ -1609,6 +1609,86 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 81,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-email-cta.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Convert legacy email CTA fields between two public paragraphs without adding missing defaults",
+      ],
+    ],
+  },
+  {
+    issue: 81,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/email-cta/EmailCtaNode.ts",
+        "Resolve quoted site anchors and the separate email CTA button destination on Admin writes",
+      ],
+      [
+        "koenig/kg-default-nodes/src/generate-decorator-node.ts",
+        "Apply free status and alignment defaults to blank CTA strings and preserve explicit false flags",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/email-cta/email-cta-renderer.ts",
+        "Render CTA rules, aligned button table and spacer only in the selected newsletter",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/escape-html.ts",
+        "Decode complete CTA button entities once before escaping link text and validating the destination",
+      ],
+    ],
+  },
+  {
+    issue: 81,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Retain email CTA fields through metadata edits and publication and preserve the winning document on refused writes",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Filter default and blank-segment calls to action before computing free, paid and unfiltered newsletter previews",
+      ],
+      [
+        "ghost/core/server/lib/lexical.js",
+        "Keep the CTA button URL independent of anchor expansion in the editable HTML field",
+      ],
+    ],
+  },
+  {
+    issue: 81,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-email-cta-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save and publish a converted post after editing the newsletter CTA message and button label",
+      ],
+    ],
+  },
+  {
+    issue: 81,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/EmailCtaNode.tsx",
+        "Reopen converted email CTA content with the nested editor, button and free subscriber label intact",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

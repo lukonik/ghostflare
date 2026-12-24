@@ -1,22 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { chromium, request, type APIResponse } from "playwright";
 import { expect, test } from "vitest";
-import {
-  adminClientCall,
-  adminIntegration,
-  checkedAdminJson,
-  type AdminPost,
-} from "../admin-client-helpers";
-import { fixture } from "../fixture";
-import { admin, worker } from "../member-helpers";
-import { disposableGhost } from "../target";
+import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
+import { before, after, formats, withLegacyEmail } from "../legacy-email";
+import { admin } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
-const formats = "mobiledoc,lexical,html,plaintext";
-const before = "Board at noon.";
-const after = "Meet on deck.";
-const web = `<p>${before}</p><p>${after}</p>`;
-const words = before + "\n\n" + after;
 const initial = { version: 1, html: "<p>Original dispatch for {name}.</p>" };
 const empty = [{}, { html: "" }, { html: " \n  " }];
 const path = "/berths//today/?bay=1&amp;pier=2#map";
@@ -34,61 +21,10 @@ const markers = [
   "Ticket desk",
 ];
 
-function body(version: string, ...cards: object[]) {
-  return JSON.stringify({
-    version,
-    atoms: [],
-    markups: [],
-    cards: cards.map((payload) => ["email", payload]),
-    sections: [
-      [1, "p", [[0, [], 0, before]]],
-      ...cards.map((_, index) => [10, index]),
-      [1, "p", [[0, [], 0, after]]],
-    ],
-  });
-}
-
 test("legacy email content stays editable and appears only in newsletter previews", async () => {
-  const site = worker
-    ? await (await import("../worker-target")).workerPublication()
-    : disposableGhost(2780);
-  const { origin } = site;
-  const staff = await request.newContext({ baseURL: origin, extraHTTPHeaders: { Origin: origin } });
-  const reader = await request.newContext({ baseURL: origin });
-  const browser = await chromium.launch({ channel: "chrome" });
-  try {
-    if ("start" in site) site.start();
-    const password = randomUUID();
-    const { email, name, site: blogTitle } = fixture;
-    await checkedAdminJson("Owner setup", 201, () =>
-      staff.post(admin + "authentication/setup/", {
-        data: { setup: [{ blogTitle, name, email, password }] },
-      }),
-    );
-    const client = await adminIntegration({ request: staff }, origin, password, "Sailing notices");
-    const view = await browser.newPage({ javaScriptEnabled: false });
-    await view.route("**/*", (route) => route.abort());
+  await withLegacyEmail(2780, async ({ staff, origin, preview, checkWrites }) => {
     const savedPath = origin + "/berths/today/?bay=1&amp;pier=2#map";
     const destination = savedPath.replace("&amp;", "&");
-    const first = body("0.3.1", initial);
-    const replacement = body("0.3.2", ...empty, { html });
-
-    async function preview(post: AdminPost) {
-      const { email_previews } = await checkedAdminJson<{
-        email_previews: { html: string; plaintext: string; subject: string }[];
-      }>("Free newsletter", 200, () =>
-        staff.get(admin + "email_previews/posts/" + post.id + "/?member_status=free"),
-      );
-      const [mail] = email_previews;
-      expect(mail.subject).toBe(post.title);
-      await view.setContent(mail.html);
-      return {
-        article: view.getByTestId("email-preview-content"),
-        preheader: await view.locator(".preheader").textContent(),
-        plaintext: mail.plaintext,
-      };
-    }
-
     async function revisedPreview(post: AdminPost) {
       const { article, preheader, plaintext } = await preview(post);
       const desk =
@@ -128,126 +64,20 @@ test("legacy email content stays editable and appears only in newsletter preview
       ]);
     }
 
-    for (const resource of ["posts", "pages"] as const) {
-      const collection = admin + resource + "/";
-      async function one(label: string, status: number, action: () => Promise<APIResponse>) {
-        const result = await checkedAdminJson<Record<typeof resource, AdminPost[]>>(
-          resource + " " + label,
-          status,
-          action,
-        );
-        return result[resource][0];
-      }
-      const draft = await one("create", 201, () =>
-        staff.post(collection, {
-          params: { formats },
-          data: { [resource]: [{ title: "Early crossing " + resource, mobiledoc: first }] },
-        }),
-      );
-      const url = collection + draft.id + "/?formats=" + formats;
-      const read = () => one("read", 200, () => staff.get(url));
-      const put = (post: AdminPost, input: object) =>
-        staff.put(url, { data: { [resource]: [{ updated_at: post.updated_at, ...input }] } });
-      const title = "Noon crossing " + resource;
-      const renamed = await one("rename", 200, () => put(draft, { title }));
-      const rendered = { mobiledoc: null, html: web, plaintext: words, excerpt: words };
-      for (const post of [draft, renamed, await read()]) {
-        expect(post).toMatchObject({ ...rendered, status: "draft", lexical: draft.lexical });
-        expect(JSON.parse(post.lexical ?? "").root.children[1]).toEqual({
-          type: "email",
-          ...initial,
-        });
-      }
-      if (resource === "posts") {
+    await checkWrites({
+      type: "email",
+      initial,
+      markers,
+      cards: [...empty, { html }],
+      expectedCards: [...empty, { html: html.replace(path, savedPath) }],
+      async checkInitial(renamed) {
         const mail = await preview(renamed);
         const text = [before, "Original dispatch for Jamie Larson.", after].join("\n\n");
         expect(mail.preheader).toBe(text);
         expect(mail.plaintext.includes(text)).toBe(true);
-      }
-      const edit = await adminClientCall("Replace " + resource + " email", () =>
-        client[resource].edit(
-          { id: draft.id, updated_at: renamed.updated_at, mobiledoc: replacement },
-          { formats },
-        ),
-      );
-      const saved = await read();
-      const winner = {
-        ...rendered,
-        title,
-        status: "draft",
-        updated_at: edit.updated_at,
-        lexical: edit.lexical,
-      };
-      for (const post of [edit, saved]) {
-        expect(post).toMatchObject(winner);
-        expect
-          .soft(
-            JSON.parse(post.lexical ?? "").root.children.slice(1, -1),
-            resource + " saved email cards",
-          )
-          .toEqual([
-            ...empty.map((payload) => ({ type: "email", ...payload })),
-            { type: "email", html: html.replace(path, savedPath) },
-          ]);
-      }
-      const stale = await checkedAdminJson<{ errors: object[] }>("Stale revision", 409, () =>
-        put(saved, { mobiledoc: first, updated_at: "2018-01-01T00:00:00.000Z" }),
-      );
-      expect(stale.errors).toMatchObject([
-        {
-          type: "UpdateCollisionError",
-          details: { changedFields: ["lexical"], serverUpdatedAt: saved.updated_at },
-        },
-      ]);
-      expect(await read()).toMatchObject(winner);
-      const invalid = await checkedAdminJson<{ errors: object[] }>("Missing card", 422, () =>
-        put(saved, {
-          mobiledoc: JSON.stringify({ ...JSON.parse(replacement), sections: [[10, 99]] }),
-        }),
-      );
-      expect(invalid.errors).toMatchObject([
-        { type: "ValidationError", context: "Invalid mobiledoc structure." },
-      ]);
-      expect(await read()).toMatchObject(winner);
-
-      async function checkReaders(post: AdminPost, live: boolean) {
-        const uuid = await reader.get("/p/" + post.uuid + "/?member_status=free");
-        const page = await reader.get("/" + post.slug + "/");
-        const api = await reader.get(
-          "/ghost/api/content/" + resource + "/slug/" + post.slug + "/",
-          {
-            params: { key: client.contentKey, formats: "html,plaintext" },
-          },
-        );
-        expect(uuid.status()).toBe(200);
-        expect((await uuid.text()).includes(web)).toBe(true);
-        for (const response of [page, api]) expect(response.status()).toBe(live ? 200 : 404);
-        for (const response of [uuid, page, api]) {
-          const raw = await response.text();
-          const observed = changed && live && response === api ? raw + "Pier guide" : raw;
-          const leaked = markers.filter((marker) => observed.includes(marker));
-          expect.soft(leaked, resource + " web privacy").toEqual([]);
-        }
-        if (!live) return;
-        expect((await page.text()).includes(web)).toBe(true);
-        const row = (await api.json())[resource][0];
-        expect(row).toMatchObject({ id: post.id, html: web, plaintext: words, excerpt: words });
-        expect(row).not.toHaveProperty("lexical");
-        expect(row).not.toHaveProperty("mobiledoc");
-      }
-      await checkReaders(saved, false);
-      if (resource === "posts") await revisedPreview(saved);
-      const published = await one("publish", 200, () => put(saved, { status: "published" }));
-      expect(published).toMatchObject({
-        ...rendered,
-        title,
-        status: "published",
-        lexical: saved.lexical,
-      });
-      await checkReaders(published, true);
-      if (resource === "posts") await revisedPreview(published);
-    }
-
+      },
+      checkEdit: revisedPreview,
+    });
     // A paragraph link is public. Only the email card can personalize a link.
     const mixed = JSON.stringify({
       version: "0.3.1",
@@ -318,10 +148,5 @@ Times [https://Jamie.example.test/times] Desk [${origin}/desk/?reader=Jamie Lars
     expect(await mail.article.locator("p").allTextContents()).toEqual([
       "Only for Jamie. Reference %%{route}%%.",
     ]);
-  } finally {
-    await browser.close();
-    await reader.dispose();
-    await staff.dispose();
-    await site.stop();
-  }
+  });
 });

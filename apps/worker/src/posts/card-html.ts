@@ -127,11 +127,20 @@ export function resolveCardUrls(serialized: string, origin: string) {
       }
       continue;
     }
-    if (block?.type === "email" && typeof block.html === "string" && /href/i.test(block.html)) {
-      const html = htmlLinks(block.html, origin, true);
-      if (html !== block.html) {
-        block.html = html;
-        changed = true;
+    if (block?.type === "email" || block?.type === "email-cta") {
+      if (typeof block.html === "string" && /href/i.test(block.html)) {
+        const html = htmlLinks(block.html, origin, true);
+        if (html !== block.html) {
+          block.html = html;
+          changed = true;
+        }
+      }
+      if (block.type === "email-cta" && typeof block.buttonUrl === "string") {
+        const href = siteUrl(block.buttonUrl, origin);
+        if (href !== block.buttonUrl) {
+          block.buttonUrl = href;
+          changed = true;
+        }
       }
       continue;
     }
