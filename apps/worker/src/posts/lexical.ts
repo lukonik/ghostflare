@@ -161,9 +161,15 @@ function renderCode(node: z.infer<typeof codeblock>, origin: string, email?: Ema
 
 type WebAudience = NonNullable<z.infer<typeof currentVisibility>>["web"];
 
+function restrictedWeb(web?: WebAudience) {
+  if (!web || (web.nonMember && web.memberSegment === allMembers)) return;
+  return web;
+}
+
 // Render and validate the entire card first, even if only email readers can see it.
-function renderWebCard(html: string, web?: WebAudience) {
-  if (!web || (web.nonMember && web.memberSegment === allMembers)) return html;
+function renderWebCard(html: string, audience?: WebAudience) {
+  const web = restrictedWeb(audience);
+  if (!html || !web) return html;
   if (web.nonMember) return gatedWebCard(html, web);
   if (web.memberSegment === "") return "";
   return gatedWebCard(html, { nonMember: false, memberSegment: web.memberSegment });
@@ -220,7 +226,9 @@ const document = z.object({
         button,
         callout,
         ...emailCards,
-        ...mediaCards.map((card) => card.extend({ visibility })),
+        mediaCards.file.extend({ visibility: currentVisibility }),
+        mediaCards.audio.extend({ visibility }),
+        mediaCards.video.extend({ visibility }),
       ]),
     ),
   }),
@@ -522,12 +530,18 @@ function renderBlocks({ root }: z.infer<typeof document>, origin: string, email?
       return renderEmailCard(block, origin, email);
     if (block.type === "image") {
       const html = renderImage(block, origin, !!email);
-      return email || !html ? html : renderWebCard(html, block.visibility?.web);
+      return email ? html : renderWebCard(html, block.visibility?.web);
     }
     if (block.type === "button") return renderButton(block, origin, email);
     if (block.type === "callout") return renderCallout(block, origin, email);
     if (block.type === "list") return renderList(block, origin);
-    if (!("children" in block)) return renderMediaCard(block, origin, email?.postUrl);
+    if (!("children" in block)) {
+      const web = block.visibility?.web;
+      // A newsletter recipient may have no access to the download on the site.
+      const href = email && restrictedWeb(web) ? block.src : email?.postUrl;
+      const html = renderMediaCard(block, origin, href);
+      return email ? html : renderWebCard(html, web);
+    }
     if (block.type === "paragraph")
       return renderParagraph(block, origin, index === root.children.length - 1);
     if (!("tag" in block)) {

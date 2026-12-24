@@ -703,6 +703,52 @@ test("file labels are plain text on the web and decode entities once in the news
   expect(email.plaintext).toContain(url + "\n".repeat(8) + "End");
 });
 
+test("a restricted file links directly to the upload in the selected newsletter", () => {
+  const file = {
+    type: "file",
+    src: origin + "/content/files/2026/12/ferry.txt",
+    fileName: "ferry.txt",
+    fileTitle: "Timetable",
+    fileCaption: "Departures",
+  };
+  const web = { nonMember: false, memberSegment: "status:-free" };
+  const email = { memberSegment: "status:free" };
+  const draft = post({ ...file, visibility: { web, email } });
+  expect(draft.html).toBe(
+    '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:-free" -->' +
+      post(file).html +
+      "<!--kg-gated-block:end-->\n",
+  );
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail({ ...draft, visibility: "public" }, { ...options, status });
+    expect(mail.html.split(`href="${file.src}"`).length - 1).toBe(status === "free" ? 4 : 0);
+    for (const body of [mail.html, mail.plaintext]) {
+      expect(body).not.toContain("kg-gated-block");
+      for (const token of [file.src, file.fileTitle, file.fileCaption, file.fileName])
+        expect(body.includes(token), token).toBe(status === "free");
+    }
+  }
+  expect(post({ ...file, src: " ", visibility: { web, email } }).html).toBe("");
+  const hidden = { web: { nonMember: false, memberSegment: "" }, email };
+  expect(post({ ...file, visibility: hidden }).html).toBe("");
+  expect(() => post({ ...file, visibility: hidden, src: origin + "/other.txt" }).html).toThrow(
+    "Invalid asset URL",
+  );
+  // Restricting either guests or a single member segment changes the destination.
+  for (const audience of [
+    { nonMember: false, memberSegment: "status:free,status:-free" },
+    { nonMember: true, memberSegment: "status:-free" },
+    hidden.web,
+  ]) {
+    const restricted = post({ ...file, visibility: { web: audience, email } });
+    const mail = renderEmail(
+      { ...restricted, visibility: "public" },
+      { ...options, status: "free" },
+    );
+    expect(mail.plaintext).toContain(`Timetable [${file.src}]`);
+  }
+});
+
 test("newsletter file cards respect the audience and never substitute an unrelated asset", () => {
   const src = origin + "/content/files/2026/12/notes.txt";
   const file = {

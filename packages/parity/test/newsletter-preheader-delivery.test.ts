@@ -6,6 +6,7 @@ import { admin, type MailPublication, withMemberPublication } from "../member-he
 import { buttonAudiences, newsletterButtons } from "../newsletter-buttons";
 import { newsletterImages, imageCards, checkNewsletterImages } from "../newsletter-images";
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
+import { newsletterFiles, fileCards, checkNewsletterFiles } from "../newsletter-files";
 import type { BulkAttempt } from "../staff-mail";
 
 const changed = import.meta.env.MODE === "changed";
@@ -22,6 +23,8 @@ async function checked(response: APIResponse, status = 200) {
 
 type Delivery = {
   paid: boolean;
+  postId: string;
+  postUrl: string;
   html: string;
   article: string;
   buttons: { text: string | null; href: string }[];
@@ -153,6 +156,8 @@ async function withDeliveries(
           assert(article && preheader);
           messages.push({
             paid: to === comped,
+            postId: published.id,
+            postUrl: origin + "/" + published.slug + "/",
             html,
             article,
             buttons,
@@ -168,6 +173,45 @@ async function withDeliveries(
     { port: 37300, acceptBulk: true, complimentaryTiers: true },
   );
 }
+
+test("delivered file newsletters track downloads and the public article separately", async () => {
+  await withDeliveries(async (send, { page, origin, read }) => {
+    const files = await newsletterFiles(page.request, origin);
+    for (const message of await send("Charts", files)) {
+      const status = message.paid ? "paid" : "free";
+      const cards = await page.evaluate(fileCards, message.html);
+      const links = checkNewsletterFiles(
+        files,
+        status,
+        opening + "\n\n" + note,
+        message.postUrl,
+        message,
+        cards,
+      );
+      for (const { hrefs, destination } of links) {
+        for (const href of hrefs) {
+          const url = new URL(href);
+          assert(
+            url.origin === origin && url.pathname.startsWith("/r/"),
+            "Expected a local file link",
+          );
+          const redirect = await read(url.pathname + url.search);
+          expect(redirect.status).toBe(302);
+          const expected = new URL(destination);
+          expected.searchParams.set("ref", "ferry-journal-newsletter");
+          expected.searchParams.set("attribution_id", message.postId);
+          expected.searchParams.set("attribution_type", "post");
+          const location = redirect.headers.get("location");
+          const actual =
+            changed && !message.paid && destination !== message.postUrl
+              ? message.postUrl
+              : location;
+          expect.soft(actual, status + " file destination").toBe(expected.href);
+        }
+      }
+    }
+  });
+});
 
 test("delivered image newsletters track only each recipient’s visible images", async () => {
   await withDeliveries(async (send, { page, origin, read }) => {

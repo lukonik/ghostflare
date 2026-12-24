@@ -1,9 +1,12 @@
+import { readFile } from "node:fs/promises";
 import type { Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
 import { createResponsiveImage, responsiveImage, imageSizeUrl } from "../responsive-fixture";
 import { fixture } from "../fixture";
+import { checkDownloadHover, publicFile, withIconTitle } from "../web-files";
+import { file, fileCaption, fileTitle } from "../media-fixture";
 import { admin, followLink, requestLink, withMemberPublication, worker } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
@@ -20,6 +23,7 @@ type Web = { nonMember: boolean; memberSegment: string };
 type Destination = typeof timetable & {
   emphasis?: string;
   image?: { src: string; alt: string; title: string; candidates: string };
+  download?: string;
 };
 
 const destination = (link: Destination) => `https://example.test/${link.path}/`;
@@ -280,6 +284,18 @@ async function imageCards(page: Page) {
 test("A public article respects restricted images as reader grants change", () =>
   compareWebCards({ name: "restricted images", directory: "web-image", prepare: imageCards }));
 
+async function fileCards(page: Page, origin: string) {
+  const { node, html, text, link: src } = await publicFile(page, origin);
+  const web = { nonMember: false, memberSegment: "status:-free" };
+  const visibility = { web, email: { memberSegment: "status:free" } };
+  const link = { label: fileTitle, path: new URL(src).pathname, download: src };
+  const card = { ...webCard(link, web, html, { ...node, visibility }), text };
+  return { cards: [card], visibleTo: { anonymous: [], free: [], paid: [card] } };
+}
+
+test("A public article respects a paid-only file as reader grants change", () =>
+  compareWebCards({ name: "paid-only file", directory: "web-file", prepare: fileCards }));
+
 type Scenario = {
   cards: Card[];
   visibleTo: Record<Audience, Card[]>;
@@ -313,6 +329,7 @@ function webDocument({ cards, visibleTo }: Scenario) {
   function checkCards(raw: string, visible: Card[], surface: string) {
     for (const card of cards) {
       const needles = [card.label.split(" ")[0], card.path];
+      if (card.download) needles.push(fileCaption, file.name, "kg-file-card", "download-circle");
       if (card.image)
         needles.push(
           card.image.alt,
@@ -345,7 +362,7 @@ function webDocument({ cards, visibleTo }: Scenario) {
 async function compareWebCards(
   options: { name: string; directory: string } & (
     | Scenario
-    | { prepare: (page: Page) => Promise<Scenario> }
+    | { prepare: (page: Page, origin: string) => Promise<Scenario> }
   ),
 ) {
   const { name, directory } = options;
@@ -356,7 +373,8 @@ async function compareWebCards(
         data: { username: fixture.email, password },
       });
       expect(session.status()).toBe(201);
-      const { cards, visibleTo } = "prepare" in options ? await options.prepare(page) : options;
+      const { cards, visibleTo } =
+        "prepare" in options ? await options.prepare(page, origin) : options;
       const {
         children,
         lexical,
@@ -386,7 +404,8 @@ async function compareWebCards(
         );
         for (const row of [post, saved]) {
           expect.soft(JSON.parse(row.lexical ?? "").root.children).toEqual(children);
-          expect.soft(row).toMatchObject({
+          const body = cards[0].download ? withIconTitle(row.html ?? "") : row.html;
+          expect.soft({ ...row, html: body }).toMatchObject({
             id: draft.id,
             status,
             visibility: "public",
@@ -446,6 +465,29 @@ async function compareWebCards(
         for (const text of [lead, end])
           expect(await body.getByText(text, { exact: true }).isVisible(), audience).toBe(true);
         for (const card of cards) {
+          if (card.download) {
+            const box = body.locator(".kg-file-card");
+            expect(await box.count(), audience).toBe(visible.includes(card) ? 1 : 0);
+            if (!visible.includes(card)) continue;
+            const link = box.getByRole("link");
+            expect(await link.isVisible(), audience).toBe(true);
+            expect(await link.getAttribute("href")).toBe(card.download);
+            expect(await link.getAttribute("download")).toBe("");
+            expect(await link.getAttribute("title")).toBe("Download");
+            for (const [key, value] of Object.entries({
+              title: fileTitle,
+              caption: fileCaption,
+              filename: file.name,
+              filesize: "24 Bytes",
+            })) {
+              expect(await box.locator(".kg-file-card-" + key).innerText()).toBe(value);
+            }
+            await checkDownloadHover(link);
+            const [download] = await Promise.all([viewer.waitForEvent("download"), link.click()]);
+            expect(download.suggestedFilename()).toBe(file.name);
+            expect(await readFile(await download.path())).toEqual(file.buffer);
+            continue;
+          }
           if (card.emphasis) {
             const highlight = body
               .locator(".kg-callout-text strong")
@@ -511,7 +553,8 @@ async function compareWebCards(
           (post: { slug: string }) => post.slug === draft.slug,
         );
         assert(row, "Published article in keyed reader output");
-        if (changed && address === browse) row.excerpt += cards[0].label;
+        if (changed && address === browse)
+          row.excerpt += cards[0].download ? file.name : cards[0].label;
         // G06b remains open. The pinned search index includes the label of a
         // hidden card. Require the Worker to omit it while a decision is pending.
         if (address === search && searchIncludesHiddenText) {
@@ -541,6 +584,11 @@ async function compareWebCards(
           for (const card of cards) expect.soft(raw, surface).not.toContain(card.path);
           if (address === search && searchIncludesHiddenText) return;
           for (const card of cards) {
+            if (card.download) {
+              expect.soft(raw, surface).not.toContain(fileCaption);
+              expect.soft(raw, surface).not.toContain(file.name);
+              expect.soft(raw, surface).not.toContain("download-circle");
+            }
             if (card.image) {
               expect.soft(raw, surface).not.toContain(card.image.alt);
               expect.soft(raw, surface).not.toContain(card.image.title);
@@ -643,6 +691,12 @@ async function compareWebCards(
         await member.check(grant, grant ? "Comped" : "Free again");
         await other.check(false, grant ? "Second during grant" : "Second after revocation");
         await article(reader, slug, "anonymous", "Anonymous");
+        // The card controls discovery. The underlying upload stays public by URL.
+        if (cards[0].download) {
+          const asset = await reader.request.get(cards[0].download);
+          expect(asset.status()).toBe(200);
+          expect(await asset.body()).toEqual(file.buffer);
+        }
         for (const address of [bySlug, browse, search]) {
           const result = await member.page.request.get(address);
           expect(result.status()).toBe(200);
@@ -654,7 +708,7 @@ async function compareWebCards(
       }
     },
     {
-      port: "prepare" in options ? 38160 : 37800,
+      port: directory === "web-file" ? 38260 : "prepare" in options ? 38160 : 37800,
       secondReader: true,
       complimentaryTiers: true,
       useStructuredData: true,

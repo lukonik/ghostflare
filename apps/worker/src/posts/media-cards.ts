@@ -52,8 +52,8 @@ const video = z.object({
   height: dimension,
   loop: z.boolean().nullish(),
 });
-export const mediaCards = [file, audio, video] as const;
-type MediaCard = z.infer<(typeof mediaCards)[number]>;
+export const mediaCards = { file, audio, video };
+type MediaCard = z.infer<typeof file | typeof audio | typeof video>;
 
 // Koenig FileNode.formattedFileSize uses binary units, rounded to whole numbers.
 function fileSize(bytes: number) {
@@ -81,10 +81,8 @@ function renderFile(node: z.infer<typeof file>) {
   );
 }
 
-// Unrestricted file cards in a newsletter take the reader back to the
-// article. Only the web card downloads the asset directly.
-function emailFile(node: z.infer<typeof file>, postUrl: string) {
-  const href = escapeHtml(postUrl);
+function emailFile(node: z.infer<typeof file>, destination: string) {
+  const href = escapeHtml(destination);
   const label = (value: string) => textContent(decodeHTMLStrict(value));
   const table = '<table cellspacing="0" cellpadding="0" border="0" width="100%"><tbody><tr>';
   function row(name: string, content: string, style: string) {
@@ -292,7 +290,7 @@ function renderVideo(node: z.infer<typeof video>, origin: string, postUrl?: stri
   );
 }
 
-export function renderMediaCard(node: MediaCard, origin: string, postUrl?: string) {
+export function renderMediaCard(node: MediaCard, origin: string, emailHref?: string) {
   // Only src is a URL field on AudioNode. Ghost expands root-relative
   // artwork in web HTML but retains the original path in Lexical and email.
   // Validate the local asset even when the card has no playable source.
@@ -306,10 +304,10 @@ export function renderMediaCard(node: MediaCard, origin: string, postUrl?: strin
       throw new Error("Invalid media thumbnail");
     if (!node.src.trim()) return "";
     if (!isUploadedAsset(node.src, origin, "audio")) throw new Error("Invalid asset URL");
-    return postUrl ? emailAudio(node, postUrl) : renderAudio({ ...node, thumbnailSrc });
+    return emailHref ? emailAudio(node, emailHref) : renderAudio({ ...node, thumbnailSrc });
   }
-  if (node.type === "video") return renderVideo(node, origin, postUrl);
+  if (node.type === "video") return renderVideo(node, origin, emailHref);
   if (!node.src.trim()) return "";
   if (!isUploadedAsset(node.src, origin, "file")) throw new Error("Invalid asset URL");
-  return postUrl ? emailFile(node, postUrl) : renderFile(node);
+  return emailHref ? emailFile(node, emailHref) : renderFile(node);
 }

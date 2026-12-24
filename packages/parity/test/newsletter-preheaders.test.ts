@@ -6,10 +6,34 @@ import { file } from "../media-fixture";
 import { admin } from "../member-helpers";
 import { newsletterImages, imageCards, checkNewsletterImages } from "../newsletter-images";
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
+import { newsletterFiles, fileCards, checkNewsletterFiles } from "../newsletter-files";
 
 const changed = import.meta.env.MODE === "changed";
 const audience = ["free", "paid", "all"] as const;
 const publicWords = before + "\n\n" + after;
+
+test("file newsletter previews link to the upload when the web card is restricted", async () => {
+  await withLegacyEmail(38342, async ({ staff, origin, preview }) => {
+    const { root } = JSON.parse(content(before).lexical);
+    const files = await newsletterFiles(staff, origin);
+    root.children.push({ type: "email", version: 1, html: `<p>${after}</p>` }, ...files);
+    const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>("Files", 201, () =>
+      staff.post(admin + "posts/", {
+        params: { formats },
+        data: { posts: [{ title: "Charts", lexical: JSON.stringify({ root }) }] },
+      }),
+    );
+    const draft = origin + "/p/" + posts[0].uuid + "/";
+    for (const status of audience) {
+      const message = await preview(posts[0], status);
+      const cards = await message.article.evaluate(fileCards);
+      if (changed && status === "free" && cards[0]) cards[0][0].href = draft;
+      const links = checkNewsletterFiles(files, status, publicWords, draft, message, cards);
+      for (const { hrefs, destination } of links)
+        expect.soft(hrefs, status + " file destinations").toEqual(Array(4).fill(destination));
+    }
+  });
+});
 
 test("image newsletter previews select cards by email audience independently of web access", async () => {
   await withLegacyEmail(38340, async ({ staff, preview }) => {

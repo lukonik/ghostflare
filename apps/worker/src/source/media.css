@@ -33,11 +33,10 @@
   color: inherit;
   text-decoration: none;
   padding: 0.6em;
-  transition: border-color 0.35s;
+  transition: all 0.35s ease-in-out;
 }
 .kg-file-card a.kg-file-card-container:hover {
   border-color: rgb(124 139 154 / 35%);
-  opacity: 1;
 }
 .kg-file-card-contents {
   display: flex;
@@ -88,6 +87,7 @@
   min-width: 80px;
   min-height: 80px;
   background: rgb(34 34 34 / 6%);
+  transition: background-color 0.35s ease-in-out;
   border-radius: 3px;
 }
 .kg-file-card-icon svg {

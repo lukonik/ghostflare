@@ -2649,6 +2649,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 98,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/file/FileNode.ts",
+        "Retain the complete web and email audiences on an editable file",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/file/file-renderer.ts",
+        "Gate the entire validated file card and render its download links",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Select file links and email visibility independently of web access",
+      ],
+    ],
+  },
+  {
+    issue: 98,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/cards/css/file.css",
+        "Fade the download link and icon background when a reader hovers over a visible file",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Restrict a previously public file on a published post and page",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Resolve file visibility for guests and two members through a grant change",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Simulate guest, free and paid views of restricted file cards",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Omit restricted file details and destinations from keyed post and page HTML",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project file plaintext and excerpts after a visibility edit",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Match live descriptions to the visible file cards for each reader",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Omit restricted file destinations from the public feed",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare search excerpts for file cards hidden from guests",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select file links and preheaders for free, paid and unfiltered email previews",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver selected file links and track each subscriber’s destinations",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

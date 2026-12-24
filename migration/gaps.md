@@ -65,6 +65,8 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03e · Restricted files · [#98](https://github.com/lukonik/ghostflare/issues/98) · 25 December 2026.** Ghost accepted two edits and three draft creates that the Worker refused with 422. The [post and page comparison](remediation/G03e-file-visibility.md#post-and-page-edits) now preserves both audiences, the download and its labels inside the paid gate. Eight invalid Worker edits left the published revisions intact. A blank file renders no gate. Legacy and incomplete settings and other media remain separate.
+
 **G03e · Restricted images · [#97](https://github.com/lukonik/ghostflare/issues/97) · 25 December 2026.** The Worker refused two edits and three draft creates accepted by Ghost. The [post and page comparison](remediation/G03e-image-visibility.md#post-and-page-edits) now preserves complete visibility settings and keeps the responsive figure, alt, title, caption and link together. The original document survives. Ten Worker refusals kept the last good revision. Older and incomplete formats, nested cards and insertion controls remain open.
 
 **G03e · Restricted callouts · [#96](https://github.com/lukonik/ghostflare/issues/96) · 25 December 2026.** The Worker returned 422 on two edits and six draft creates accepted by Ghost. The [callout checks](remediation/G03e-callout-visibility.md#edits-and-reader-checks) now cover complete current settings, including seven restricted web audiences, and [independent newsletter selection](remediation/G03e-callout-visibility.md#newsletter-checks). Both publications retained the editable card. All six refused Worker edits preserved the saved revision. Legacy callout settings, incomplete inputs, nested cards and editor controls remain open.
@@ -187,6 +189,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05f · Download icon · [#98](https://github.com/lukonik/ghostflare/issues/98) · 25 December 2026.** Independent visual review saw a darker tile on the Worker immediately after the download. The [paid draft and complimentary reader checks](remediation/G03e-file-visibility.md#download-icon) measured a 350 ms fade on Ghost and an immediate change on the Worker. Matching the tile alone left the hovered card darker. The Worker also forced the link to remain opaque while Ghost faded it to 80%. Both layers now use the same easing and endpoints. The separate article lettering comparison remains open.
+
 **G05f · Adjacent captioned images · [#97](https://github.com/lukonik/ghostflare/issues/97) · 25 December 2026.** When a grant revealed a second panorama, the Worker left 48px above it and Ghost left 28px. The [paired measurements and visual review](remediation/G03e-image-visibility.md#readers-and-source) agree after the correction. Captionless and full-width pairs need separate comparisons, including the mobile gap in the [pinned styles](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/frontend/src/cards/css/gallery.css#L6-L48).
 
 **G05f · Article lettering · Open observation from [#86](https://github.com/lukonik/ghostflare/issues/86).** [Independent visual review](remediation/G03e-web-buttons.md#open-differences) found slightly heavier Worker text in four otherwise matching article body captures. Compare loaded fonts and weight at both widths before attributing the difference to a theme setting.
@@ -224,6 +228,8 @@ The original tests covered anonymous and free-member sessions, short paragraphs 
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**G06b · Paid file · [#98](https://github.com/lukonik/ghostflare/issues/98) · 25 December 2026.** The [reader checks](remediation/G03e-file-visibility.md#reader-access) verified the paid draft download and an existing member session as a grant was added and removed. A second member and the guest never saw the download. The guest could fetch the bytes by a known URL. Both sites omitted file details from public article responses and RSS. [Search and draft sharing metadata](remediation/G03e-file-visibility.md#review-and-limits) remain open.
 
 **G06b · Image access · [#97](https://github.com/lukonik/ghostflare/issues/97) · 25 December 2026.** The [three draft bodies and live article](remediation/G03e-image-visibility.md#readers-and-source) matched for a guest and two members as one reader gained and lost a complimentary grant. Public responses omitted restricted assets and links. Neither search excerpt included an image caption. [Other restricted text and draft sharing metadata](remediation/G03e-web-buttons.md#open-differences) still need decisions. These checks cover article output only. They do not restrict downloads at known asset URLs.
 
@@ -297,6 +303,8 @@ The Worker uses the current UTC publication setting. Its native date field follo
 
 ### G08
 
+**G08b · File links · [#98](https://github.com/lukonik/ghostflare/issues/98) · 25 December 2026.** Both sites [selected the same files](remediation/G03e-file-visibility.md#newsletter-selection-and-links) for three previews and two local submissions. The four links per visible file point to the upload when web access is restricted and to the article for the public control. The preheaders retained the original links. Delivered plaintext and 16 tracked redirects agreed, including attribution. No message went to the unsubscribed member.
+
 **G08b · Adjacent newsletter images · [#97](https://github.com/lukonik/ghostflare/issues/97) · 25 December 2026.** Both sites [selected the same images](remediation/G03e-image-visibility.md#newsletter-text-and-delivery) in three audience previews and two local submissions. The Worker inserted extra line breaks between links and captions. A fourth preview confirmed that a paragraph starts after the image link. Preheaders and plaintext now preserve the tested boundaries. The existing footer and hostname cases remain open.
 
 **G03e · Newsletter access with two dividers · [#85](https://github.com/lukonik/ghostflare/issues/85).** The [newsletter checks](remediation/G03e-preview-dividers.md#newsletter-previews-and-delivery) cover public and paid editions. A free subscriber gets the email-only note in the preheader of both editions. The paid edition stops at the first divider for that subscriber. The complimentary subscriber gets the full article and the web text in both preheaders. The earlier #34 limits below describe the original comparison.
@@ -366,6 +374,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12b and G06b · File details in public search · [#98](https://github.com/lukonik/ghostflare/issues/98).** The [keyed search comparison](remediation/G03e-file-visibility.md#review-and-limits) extends the open [#86 decision](remediation/G03e-web-buttons.md#open-differences). Ghost included the paid file title, caption, filename, size and icon name in the public excerpt. The Worker omitted those details. Neither returned the download path. Keep the Worker filter pending a decision about public disclosure. No exception was approved.
 
 **G12b and G06b · Public callout excerpts · [#96](https://github.com/lukonik/ghostflare/issues/96).** The [search comparison](remediation/G03e-callout-visibility.md#review-and-limits) extends the open [#86 decision](remediation/G03e-web-buttons.md#open-differences). Ghost included restricted callout text in public search with and without a member cookie. The Worker omitted that text. Neither returned the link destinations. Matching Ghost would disclose restricted text to anonymous clients. Keeping filtered excerpts changes search results.
 

@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
+import { publicFile, withIconTitle } from "../web-files";
 import { admin, withMemberPublication, worker } from "../member-helpers";
 import { createResponsiveImage, imageSizeUrl } from "../responsive-fixture";
 
@@ -363,11 +364,13 @@ async function publicImage(page: Page) {
 }
 
 test.each([
-  ["callout", "posts"],
-  ["callout", "pages"],
-  ["image", "posts"],
-  ["image", "pages"],
-])("A members-only %s replaces the public one on %s", (card, type) =>
+  ["members", "callout", "posts"],
+  ["members", "callout", "pages"],
+  ["members", "image", "posts"],
+  ["members", "image", "pages"],
+  ["paid", "file", "posts"],
+  ["paid", "file", "pages"],
+] as const)("A %s-only %s replaces the public one on %s", (audience, card, type) =>
   withMemberPublication(
     async ({ page, password, read, origin }) => {
       const api = page.request;
@@ -379,8 +382,8 @@ test.each([
       assert(key);
       const params = { formats: "lexical,html,plaintext" };
       const title = "Boarding " + type;
-      const { node, html, text, link, tokens, invalid } =
-        card === "image" ? await publicImage(page) : publicCallout();
+      const prepare = { file: publicFile, image: publicImage, callout: publicCallout };
+      const { node, html, text, link, tokens, invalid } = await prepare[card](page, origin);
       function checkText(row: object, value: string) {
         expect.soft(row).toMatchObject({ excerpt: value || null });
         if (value) expect.soft(row).toMatchObject({ plaintext: value });
@@ -392,8 +395,13 @@ test.each([
       });
       expect(create.status()).toBe(201);
       const [initial] = (await create.json())[type];
-      expect(initial.html).toBe(html);
+      const initialHtml: string = initial.html;
+      expect(card === "file" ? withIconTitle(initialHtml) : initialHtml).toBe(html);
       checkText(initial, text);
+      const publicHtml =
+        card === "file"
+          ? initialHtml
+          : html.replace(link, link + "?ref=" + new URL(origin).hostname);
       const path = admin + type + "/" + initial.id + "/";
       const slug = "/" + initial.slug + "/";
       const keyed = "/ghost/api/content/" + type + "/slug" + slug + "?key=" + key;
@@ -425,15 +433,16 @@ test.each([
             else
               expect(row).toMatchObject({
                 access: true,
-                html: visible
-                  ? html.replace(link, link + "?ref=" + new URL(origin).hostname)
-                  : "\n\n",
+                html: visible ? publicHtml : "\n\n",
               });
           }
         }
       }
       await checkPublic(true);
-      const web = { nonMember: false, memberSegment: "status:free,status:-free" };
+      const web = {
+        nonMember: false,
+        memberSegment: audience === "paid" ? "status:-free" : "status:free,status:-free",
+      };
       const email = { memberSegment: "status:free" };
       const lexical = documentWith({ ...node, visibility: { web, email } });
       const edit = (updated_at: string, lexical: string) =>
@@ -445,8 +454,8 @@ test.each([
       expect(current).toMatchObject({
         status: "published",
         html:
-          '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:free,status:-free" -->' +
-          html +
+          `\n<!--kg-gated-block:begin nonMember:false memberSegment:"${web.memberSegment}" -->` +
+          initialHtml +
           "<!--kg-gated-block:end-->\n",
         plaintext: "\n" + text + "\n",
         excerpt: "\n" + text + "\n",
