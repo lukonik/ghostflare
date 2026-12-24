@@ -2,6 +2,7 @@ export const buttonAudiences = [
   "complementary",
   "shared guest",
   "hidden web",
+  "unknown web",
   "legacy hidden",
   "legacy public",
   "legacy omitted email",
@@ -18,6 +19,11 @@ export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
   const publicWeb = audience === "legacy public" || audience === "legacy omitted email" || omitWeb;
   const legacy = audience === "legacy hidden" || publicWeb;
   const webFlag = omitWeb ? {} : { showOnWeb: publicWeb };
+  // An unrecognized segment hides the card even when guests are allowed.
+  const web = (nonMember: boolean, memberSegment: string) => ({
+    nonMember,
+    memberSegment: audience === "unknown web" ? "status:gold" : memberSegment,
+  });
   const forFree = {
     type: "button",
     version: 1,
@@ -27,11 +33,8 @@ export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
       ? { emailOnly: !publicWeb, segment: "status:free" }
       : {
           web: hidden
-            ? { nonMember: false, memberSegment: "" }
-            : {
-                nonMember: shared,
-                memberSegment: shared ? "status:-free" : "status:free,status:-free",
-              },
+            ? web(false, "")
+            : web(shared, shared ? "status:-free" : "status:free,status:-free"),
           email: { memberSegment: "status:free" },
         },
   };
@@ -43,7 +46,7 @@ export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
     visibility: legacy
       ? { ...webFlag, showOnEmail: true, segment: "status:paid" }
       : {
-          web: { nonMember: !hidden, memberSegment: shared ? "status:free" : "" },
+          web: web(!hidden, shared ? "status:free" : ""),
           email: { memberSegment: "status:-free" },
         },
   };

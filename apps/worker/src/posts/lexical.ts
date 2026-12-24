@@ -90,6 +90,13 @@ const restrictedVisibility = visibility.unwrap().extend({
   email: z.object({ memberSegment: z.string() }),
 });
 const currentVisibility = visibility.or(restrictedVisibility);
+// After the known audiences, Koenig hides an unrecognized segment even
+// from guests. Only normalize the rendering view, keeping email independent.
+const unknownButtonAudience = restrictedVisibility.extend({
+  web: z
+    .object({ nonMember: z.boolean(), memberSegment: z.string() })
+    .transform(() => ({ nonMember: false, memberSegment: "" }) as const),
+});
 // Keep the two legacy formats separate. A partially specified current
 // audience must not fall through to legacy defaults. Only the rendering
 // view gets a web audience, so Admin reads retain the original flags.
@@ -128,7 +135,7 @@ const button = z.object({
   buttonText: z.string().nullish(),
   buttonUrl: z.string().nullish(),
   alignment: z.enum(["left", "center", "right", ""]).nullish(),
-  visibility: currentVisibility.or(legacyButton),
+  visibility: currentVisibility.or(unknownButtonAudience).or(legacyButton),
 });
 const callout = z.object({
   type: z.literal("callout"),

@@ -2865,6 +2865,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 101,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Preserve an unrecognized web segment on an editable button with complete email settings",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Hide a button with an unknown segment even when the guest flag is true",
+      ],
+    ],
+  },
+  {
+    issue: 101,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Remove previously public button output on post and page edits to an unknown segment",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Keep buttons with unrecognized web segments hidden through grant changes",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Omit buttons with unrecognized web segments from three simulated draft audiences",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Exclude buttons with unknown web segments from keyed post and page bodies",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project plaintext and excerpts after omitting buttons with unknown segments",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Derive live descriptions without the labels of buttons with unknown segments",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Exclude buttons with unknown web segments from RSS",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Check search text after omitting buttons with unrecognized web segments",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select newsletter buttons and preheaders independently of unknown web segments",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver and track the selected newsletter links despite unknown web segments",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+        "Omit destinations of buttons with unknown web segments from public projections",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

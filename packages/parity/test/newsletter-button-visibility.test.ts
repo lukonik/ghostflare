@@ -210,7 +210,7 @@ test.each(buttonAudiences)(
           data: { posts: [{ title, lexical: JSON.stringify({ root }), visibility: "public" }] },
         }),
       );
-      if (audience === "hidden web" || audience === "legacy hidden") {
+      if (audience === "hidden web" || audience === "unknown web" || audience === "legacy hidden") {
         expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
         expect(posts[0]).toMatchObject({ html: `<p>${before}</p>`, plaintext: before });
       }
@@ -273,10 +273,19 @@ test.each(buttonAudiences)(
 );
 
 const hiddenWeb = { nonMember: false, memberSegment: "" };
+const unknownWeb = { nonMember: true, memberSegment: "status:gold" };
 const soleButtons = {
   "hidden web": [
     ["All crossings", { web: hiddenWeb, email: { memberSegment: everyone } }, "everyone"],
     ["No crossings", { web: hiddenWeb, email: { memberSegment: "" } }, "none"],
+  ],
+  "unknown web": [
+    ["All crossings", { web: unknownWeb, email: { memberSegment: everyone } }, "everyone"],
+    [
+      "No crossings",
+      { web: { ...unknownWeb, nonMember: false }, email: { memberSegment: "" } },
+      "none",
+    ],
   ],
   "legacy hidden": [
     ["All crossings", { emailOnly: true, segment: "" }, "everyone"],
@@ -295,7 +304,7 @@ const soleButtons = {
   ],
 } as const;
 
-test.each(["hidden web", "legacy hidden", "legacy omitted email"] as const)(
+test.each(["hidden web", "unknown web", "legacy hidden", "legacy omitted email"] as const)(
   "A sole %s button leaves the newsletter preheader at the title",
   async (audience) => {
     await withLegacyEmail(38000, async ({ staff, preview }) => {

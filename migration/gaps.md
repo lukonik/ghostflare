@@ -65,6 +65,8 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03e · Buttons with an unrecognized web segment · [#101](https://github.com/lukonik/ghostflare/issues/101) · 25 December 2026.** The [four draft edits](remediation/G03e-unknown-web-buttons.md#reproduction) returned 200 on Ghost and 422 on the Worker. The Admin API now retains the saved string and both guest choices. The renderer omits the button from web output and selects it independently for newsletters. Six published edits, nine email previews and two local submissions matched. A missing email object still has separate [legacy defaults](remediation/G03e-unknown-web-buttons.md#review-and-limits).
+
 **G03e · Restricted video · [#100](https://github.com/lukonik/ghostflare/issues/100) · 25 December 2026.** Ghost accepted two edits and three drafts that the Worker rejected with 422. The [Admin comparison](remediation/G03e-video-visibility.md#edits-and-readback) now preserves both audience settings, the video, both poster paths and the caption. Twelve invalid Worker edits left the published revisions intact. Both sites also agree on [text around players](remediation/G03e-video-visibility.md#player-text) at the start of a document and next to other cards.
 
 **G03e · Restricted recordings · [#99](https://github.com/lukonik/ghostflare/issues/99) · 25 December 2026.** Ghost accepted two edits and three drafts that the Worker rejected with 422. The [post and page comparison](remediation/G03e-audio-visibility.md#post-and-page-edits) now preserves the complete paid web and all-member email settings on a local Lexical audio card. Both sites kept the entire player inside the web gate. Ten invalid Worker edits left the saved revisions unchanged. Other card types, older settings, nesting and insertion controls remain separate.
@@ -236,6 +238,8 @@ The original tests covered anonymous and free-member sessions, short paragraphs 
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**G06b · Unrecognized button audiences · [#101](https://github.com/lukonik/ghostflare/issues/101) · 25 December 2026.** Neither of the [two buttons](remediation/G03e-unknown-web-buttons.md#reader-access) appeared in a draft simulation, a live article, a listing, the feed or a keyed read. The changing member stayed unable to see either button through a complimentary grant and revocation. Search agreed for this empty web output. The [earlier search decision](remediation/G03e-web-buttons.md#open-differences) still concerns restricted text stored inside a marker.
 
 **G06b · Paid video · [#100](https://github.com/lukonik/ghostflare/issues/100) · 25 December 2026.** In the [reader comparison](remediation/G03e-video-visibility.md#reader-access), only the paid simulation and the member with an active grant could see the caption and play the clip. Revocation hid the card on the next read. The other member stayed free. A guest could still retrieve the bytes by known URL. Public article projections, live descriptions and the feed agreed. [Search excerpts and draft sharing metadata](remediation/G03e-video-visibility.md#review-and-limits) remain open.
 

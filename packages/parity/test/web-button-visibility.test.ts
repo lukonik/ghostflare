@@ -115,6 +115,29 @@ type Card = ReturnType<typeof webCard>;
 
 test.each([
   {
+    name: "unknown web segments on",
+    directory: "web-button-unknown",
+    cards: [
+      buttonCard(
+        timetable,
+        {
+          web: { nonMember: true, memberSegment: "status:gold" },
+          email: { memberSegment: "status:free" },
+        },
+        "nobody",
+      ),
+      buttonCard(
+        invitation,
+        {
+          web: { nonMember: false, memberSegment: "status:gold" },
+          email: { memberSegment: "status:-free" },
+        },
+        "nobody",
+      ),
+    ],
+    visibleTo: { anonymous: [], free: [], paid: [] },
+  },
+  {
     name: "default visibility with no legacy flags on",
     directory: "web-button-no-legacy-flags",
     cards: noLegacyFlags,

@@ -34,6 +34,14 @@ test("A hidden web button can be the entire body of a public post or page", () =
   compareButtonEdit("hidden web"));
 
 test.each([
+  { nonMember: true, memberSegment: "status:gold" },
+  { nonMember: false, memberSegment: "status:gold" },
+  { nonMember: false, memberSegment: "unknown" },
+] as const)("A button with an unknown web segment stays hidden on posts and pages (%j)", (web) =>
+  compareButtonEdit("hidden web", { web, email: { memberSegment: "status:free,status:-free" } }),
+);
+
+test.each([
   ["emailOnly", { emailOnly: true, segment: "status:free" }],
   ["showOnWeb", { showOnWeb: false, showOnEmail: true, segment: "status:paid" }],
 ] as const)("A legacy hidden button using %s stays editable on a public post or page", (_, rules) =>
@@ -81,7 +89,8 @@ test.each([
 
 async function compareButtonEdit(
   audience: "free" | "paid" | "complementary" | "shared guest" | "hidden web" | "public",
-  legacy?:
+  rules?:
+    | { web: { nonMember: boolean; memberSegment: string }; email: { memberSegment: string } }
     | { emailOnly: boolean; segment: string }
     | { showOnWeb?: boolean; showOnEmail?: boolean; segment?: string },
 ) {
@@ -114,10 +123,14 @@ async function compareButtonEdit(
         buttonUrl: "https://example.com/boarding",
         buttonText: "Boarding times",
       };
-      const visibility = {
-        web: { nonMember: shared, memberSegment: segment },
-        email: { memberSegment: paired ? "status:free" : "status:free,status:-free" },
-      };
+      const legacy = rules && !("web" in rules) ? rules : undefined;
+      const visibility =
+        rules && "web" in rules
+          ? rules
+          : {
+              web: { nonMember: shared, memberSegment: segment },
+              email: { memberSegment: paired ? "status:free" : "status:free,status:-free" },
+            };
       const guest = {
         type: "button",
         buttonUrl: "https://example.com/day-pass?ref=port",
@@ -238,7 +251,7 @@ async function compareButtonEdit(
           for (const invalid of [
             { web: visibility.web },
             ...(shared ? [{ web: guest.visibility.web }] : []),
-            { web: { nonMember: shared, memberSegment: "unknown" }, email: visibility.email },
+            { web: { ...visibility.web, memberSegment: null }, email: visibility.email },
             ...(legacy
               ? [
                   { ...legacy, segment: "unknown" },
@@ -647,7 +660,7 @@ test("Card defaults, empty output and failed edits preserve the saved document",
             type: "button",
             buttonUrl: link,
             visibility: {
-              web: { nonMember: false, memberSegment: "unknown" },
+              web: { nonMember: false, memberSegment: ["unknown"] },
               email: { memberSegment: "status:free,status:-free" },
             },
           },

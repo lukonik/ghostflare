@@ -203,20 +203,28 @@ test("saving a button validates the decoded newsletter destination as well as th
   expect(() => renderEmail(draft, options)).toThrow("Unsupported card link");
 });
 
-test("a button without web readers still validates its destination and respects its email audience", () => {
-  const web = { nonMember: false, memberSegment: "" };
+test.each([
+  { nonMember: false, memberSegment: "" },
+  { nonMember: true, memberSegment: "status:gold" },
+  { nonMember: false, memberSegment: "status:paid" },
+])("a button hidden on the web (%j) still validates its link and respects email access", (web) => {
   const button = (label: string, memberSegment: string) => ({
     ...card(label, memberSegment),
     visibility: { web, email: { memberSegment } },
   });
   const everyone = button("All departures", "status:free,status:-free");
-  const draft = post(everyone, button("Cancelled departure", ""));
+  const draft = post(
+    everyone,
+    button("Cancelled departure", ""),
+    button("Invalid audience", "status:gold"),
+  );
   expect(draft.html).toBe("");
   for (const status of ["free", "paid", null] as const) {
     const mail = renderEmail(draft, { ...options, status });
     for (const body of [mail.html, mail.plaintext]) {
       expect(body).toContain("All departures");
       expect(body).not.toContain("Cancelled departure");
+      expect(body).not.toContain("Invalid audience");
     }
   }
   const invalid = post({ ...everyone, buttonUrl: "file&colon;///notes" });
@@ -347,6 +355,9 @@ test("buttons with no legacy flags use both public defaults even with a segment"
 
 test("legacy flags cannot bypass validation of incomplete or mixed audiences", () => {
   for (const visibility of [
+    { web: { nonMember: true, memberSegment: "status:gold" } },
+    { web: { nonMember: "yes", memberSegment: "status:gold" }, email: { memberSegment: "" } },
+    { web: { nonMember: true, memberSegment: "status:gold" }, email: {} },
     { segment: "unknown" },
     { segment: null },
     { segment: "status:paid", unknown: false },

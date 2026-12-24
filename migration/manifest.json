@@ -2183,7 +2183,8 @@
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
-          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100
+          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
+          101
         ],
         "operations": [
           {
@@ -6006,6 +6007,94 @@
             "target": "apps/worker/src/posts/delivery.ts submits to an isolated provider and email.ts tracks poster and caption links.",
             "gaps": ["G03", "G06", "G08"],
             "issues": [100]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Remove previously public button output on post and page edits to an unknown segment",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and plaintext.ts preserve the document and derive text without the hidden label.",
+            "gaps": ["G03", "G06"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Keep buttons with unrecognized web segments hidden through grant changes",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/lexical.ts omits the web output before reader filtering.",
+            "gaps": ["G03", "G06"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Omit buttons with unrecognized web segments from three simulated draft audiences",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts uses the saved web body for previews.",
+            "gaps": ["G03", "G06"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Exclude buttons with unknown web segments from keyed post and page bodies",
+            "classification": "port",
+            "target": "packages/database/src/index.ts supplies the public projection for keyed reads.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+            "operation": "Project plaintext and excerpts after omitting buttons with unknown segments",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and public.ts derive projections from web output.",
+            "gaps": ["G06", "G12"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/frontend/meta/excerpt.js",
+            "operation": "Derive live descriptions without the labels of buttons with unknown segments",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.ts and metadata.ts derive descriptions from the web body.",
+            "gaps": ["G05", "G06"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Exclude buttons with unknown web segments from RSS",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts uses the public web body.",
+            "gaps": ["G05", "G06"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/search-index-public.js",
+            "operation": "Check search text after omitting buttons with unrecognized web segments",
+            "classification": "port",
+            "target": "packages/database/src/index.ts derives the public search excerpt from a body with no button or marker.",
+            "gaps": ["G06", "G12"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Select newsletter buttons and preheaders independently of unknown web segments",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts uses recipient visibility and the title fallback when the web body is empty.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Deliver and track the selected newsletter links despite unknown web segments",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts submits each message and email.ts tracks the selected links.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+            "operation": "Omit destinations of buttons with unknown web segments from public projections",
+            "classification": "port",
+            "target": "apps/worker/src/posts/outbound-links.ts receives only the rendered web body from content.ts, public.ts and rss.ts.",
+            "gaps": ["G03", "G05", "G06"],
+            "issues": [101]
           }
         ],
         "status": "in-progress",
@@ -6099,7 +6188,8 @@
           "#97 · G03e and G06b · migration/remediation/G03e-image-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Three simulated readers, two members through a grant change, a guest, three email audiences, a mixed-caption preview and two local submissions. UUID metadata remains open.",
           "#98 · G03e and G06b · migration/remediation/G03e-file-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Ghost and the Worker agreed on three draft bodies, live grants, three newsletter previews, two local submissions and 16 redirects. Public search and draft metadata remain open.",
           "#99 · G03e and G06b · migration/remediation/G03e-audio-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Both sites matched on three draft bodies, playback, grants, three previews, two local submissions and 30 redirects. The known recording URL remained public.",
-          "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Three simulated readers, seven live reader states, three newsletter previews, two isolated submissions and 16 tracked redirects. Known upload URLs remain public."
+          "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Three simulated readers, seven live reader states, three newsletter previews, two isolated submissions and 16 tracked redirects. Known upload URLs remain public.",
+          "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Neither button appeared in three draft simulations, seven live reader states or public projections. Nine email previews, two isolated submissions and two redirects agreed."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6190,7 +6280,8 @@
           "#97 · Independent review found a line break before the second image link when its caption starts a paragraph. The fourth preview now checks both text outputs. Visual review found a 20px spacing difference in the complimentary view. After the correction, all seven desktop pairs matched. Captionless and full-width pairs remain open.",
           "#98 · Independent code review verified all 32 complete audience settings in memory. Visual review identified a darker download tile and a second difference in the opacity of the hovered link. The comparison now waits for both fades. See migration/remediation/G03e-file-visibility.md for coverage and limits.",
           "#99 · Independent code review checked 32 audience combinations separately and together. Visual review confirmed placement and visibility in seven desktop pairs. Search, draft metadata, native preview controls and small typography and glyph differences remain open.",
-          "#100 · Independent code review checked all 32 audience combinations alone and together. Seven desktop pairs agreed on player visibility and placement. Restricted search, draft metadata, native preview controls and typography remain open."
+          "#100 · Independent code review checked all 32 audience combinations alone and together. Seven desktop pairs agreed on player visibility and placement. Restricted search, draft metadata, native preview controls and typography remain open.",
+          "#101 · All seven desktop pairs agreed on button omission and paragraph spacing. Lettering and draft metadata differences remain open."
         ]
       }
     },
@@ -6597,7 +6688,7 @@
         "gaps": ["G03", "G04", "G08"],
         "issues": [
           11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87,
-          88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100
+          88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101
         ],
         "status": "in-progress",
         "evidence": [
@@ -6635,7 +6726,8 @@
           "#97 · G03e and G06b · migration/remediation/G03e-image-visibility.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted post and page edits that the previous Worker refused. Both now keep the original image and separate settings. Ten refused Worker edits preserved the saved revisions.",
           "#98 · G03e and G06b · migration/remediation/G03e-file-visibility.md · packages/parity/test/rich-card-api.test.ts · Ghost accepted two edits and three creates refused on the previous Worker. Both now preserve the paid web and free email audiences. Eight invalid Worker edits left the winning revisions intact.",
           "#99 · G03e and G06b · migration/remediation/G03e-audio-visibility.md · packages/parity/test/rich-card-api.test.ts · Both sites accepted the post and page visibility edits after the Worker schema change. Staff retained editable paid web and all-member email settings. Ten invalid Worker edits preserved the published revisions.",
-          "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/rich-card-api.test.ts · Both sites retained the paid web and all-member email settings for the tested post and page. Twelve invalid Worker edits preserved the published revisions. Fifty local layouts matched on player text spacing after correction."
+          "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/rich-card-api.test.ts · Both sites retained the paid web and all-member email settings for the tested post and page. Twelve invalid Worker edits preserved the published revisions. Fifty local layouts matched on player text spacing after correction.",
+          "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/rich-card-api.test.ts · Ghost and the Worker preserved both guest settings with status:gold and a separate unknown string across six post and page edits. Twelve refused Worker edits preserved the published revisions."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -6672,7 +6764,8 @@
           "#97 · Independent code review confirmed that web access covers the entire validated figure and that email uses a separate audience. The comparison covers complete visibility objects on top-level images.",
           "#98 · Independent code review confirmed the web gate and email destination choice. Additional unit checks cover guest access and member segment restrictions separately. Incomplete settings and other media remain separate.",
           "#99 · Independent review verified the full player gate and all five links per card and clarified the recording destination in media-cards.ts. Incomplete settings, other media and insertion controls remain separate.",
-          "#100 · Independent review identified the extra paragraph break before a gated video. Rechecked starts, adjacent cards and public controls. Older settings, nesting and editor controls remain separate."
+          "#100 · Independent review identified the extra paragraph break before a gated video. Rechecked starts, adjacent cards and public controls. Older settings, nesting and editor controls remain separate.",
+          "#101 · Independent review checked 242 complete settings individually and together, including unknown web and email segments. Incomplete settings, editor controls and nested cards remain separate."
         ],
         "operations": [
           {
@@ -7538,6 +7631,22 @@
             "target": "apps/worker/src/posts/lexical.ts selects the newsletter segment and passes the play link to media-cards.ts.",
             "gaps": ["G03", "G08"],
             "issues": [100]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+            "operation": "Preserve an unrecognized web segment on an editable button with complete email settings",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts validates the button and its link without rewriting the saved visibility.",
+            "gaps": ["G03"],
+            "issues": [101]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Hide a button with an unknown segment even when the guest flag is true",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts maps unrecognized strings to an empty web audience for rendering and keeps the email segment.",
+            "gaps": ["G03", "G08"],
+            "issues": [101]
           }
         ]
       }
