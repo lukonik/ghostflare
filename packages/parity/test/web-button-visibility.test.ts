@@ -73,9 +73,29 @@ const legacyPublic = [
     "everyone",
   ),
 ];
+const publicWithOmittedEmail = buttonCard(
+  timetable,
+  { showOnWeb: true, segment: "status:paid" },
+  "everyone",
+);
+const hiddenWithOmittedEmail = buttonCard(
+  invitation,
+  { showOnWeb: false, segment: "status:paid" },
+  "nobody",
+);
 type Button = ReturnType<typeof buttonCard>;
 
 test.each([
+  {
+    name: "an omitted email flag on legacy",
+    directory: "web-button-omitted-email",
+    buttons: [publicWithOmittedEmail, hiddenWithOmittedEmail],
+    visibleTo: {
+      anonymous: [publicWithOmittedEmail],
+      free: [publicWithOmittedEmail],
+      paid: [publicWithOmittedEmail],
+    },
+  },
   {
     name: "legacy public",
     directory: "web-button-legacy-public",

@@ -35,14 +35,25 @@ const cases = [
   ["Paid divider", { segment: "status:free" }, "everyone", true],
 ] as const;
 
-test("saved button audiences govern newsletter links and preheaders", async () => {
+test("saved button audiences govern newsletter links and preheaders", () =>
+  compareButtonPreheaders(cases));
+
+test("a public button with an omitted email flag leaves the paid preheader unrestricted", () =>
+  compareButtonPreheaders([
+    ["Public sailings", { showOnWeb: true, segment: "status:paid" }, "everyone"],
+    ["Public timetable", { showOnWeb: true }, "everyone"],
+  ]));
+
+async function compareButtonPreheaders(
+  scenarios: ReadonlyArray<readonly [string, object, string, boolean?]>,
+) {
   await withLegacyEmail(37400, async ({ staff, preview }) => {
     const path = admin + "posts/";
     const first = JSON.parse(content(before).lexical).root.children[0];
     const message = { type: "email", version: 1, html: `<p>${note}</p>` };
     const divider = { type: "paywall", version: 1 };
-    for (const [title, fields, audience, gated = false] of cases) {
-      const visibility = { web, ...fields };
+    for (const [title, fields, audience, gated = false] of scenarios) {
+      const visibility = "showOnWeb" in fields ? fields : { web, ...fields };
       const button = {
         type: "button",
         version: 1,
@@ -98,12 +109,14 @@ test("saved button audiences govern newsletter links and preheaders", async () =
         const email = [before, note, ...(visible ? [link] : [])].join("\n\n");
         const webText = before + "\n\n" + buttonText;
         const filtered = status === "free" || audience !== "everyone";
-        const observed = changed && gated && status === "free" ? preheader + link : preheader;
+        const alter =
+          (gated && status === "free") || (title === "Public sailings" && status === "paid");
+        const observed = changed && alter ? preheader + link : preheader;
         expect.soft(observed, label + " preheader").toBe(filtered ? email : webText);
       }
     }
   });
-});
+}
 
 test.each([
   { audience: "Free", webSegment: "status:free", emailSegment: "status:-free", recipient: "paid" },
@@ -158,9 +171,9 @@ test.each(buttonAudiences)(
   "Newsletter previews filter %s buttons by email segment",
   async (audience) => {
     await withLegacyEmail(37400, async ({ staff, preview }) => {
-      const { forFree, forPaid, webOnly } = newsletterButtons(audience);
+      const { forFree, forPaid, webOnly, sharedButtons } = newsletterButtons(audience);
       const { root } = JSON.parse(content(before).lexical);
-      const cards = [forFree, forPaid, ...webOnly];
+      const cards = [...sharedButtons, forFree, forPaid, ...webOnly];
       root.children.push({ type: "email", version: 1, html: `<p>${note}</p>` }, ...cards);
       const title = "Pier access";
       const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
@@ -180,19 +193,29 @@ test.each(buttonAudiences)(
           expect(posts[0].html).toContain(card.buttonText);
         }
       }
+      if (audience === "legacy omitted email") {
+        expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
+        for (const card of sharedButtons) {
+          expect(posts[0].html?.includes(card.buttonUrl)).toBe(card.visibility.showOnWeb);
+        }
+      }
+      const sharedLinks = sharedButtons.map((card) => [card.buttonText, card.buttonUrl]);
       const freeLink = [forFree.buttonText, forFree.buttonUrl];
       const paidLink = [forPaid.buttonText, forPaid.buttonUrl];
       const excluded = webOnly.map((card) => [card.buttonText, card.buttonUrl]);
       for (const [status, expected, hidden] of [
-        ["free", [freeLink], [paidLink, ...excluded]],
-        ["paid", [paidLink], [freeLink, ...excluded]],
-        ["all", [], [freeLink, paidLink, ...excluded]],
+        ["free", [...sharedLinks, freeLink], [paidLink, ...excluded]],
+        ["paid", [...sharedLinks, paidLink], [freeLink, ...excluded]],
+        ["all", sharedLinks, [freeLink, paidLink, ...excluded]],
       ] as const) {
         const { article, html, preheader, plaintext } = await preview(posts[0], status);
         const links = await article
           .locator(".kg-button-card a")
           .evaluateAll((nodes) => nodes.map((a) => [a.textContent, a.getAttribute("href")]));
-        if (changed && status === "all") links.push(paidLink);
+        if (changed && status === "all") {
+          if (sharedLinks.length) links.shift();
+          else links.push(paidLink);
+        }
         expect.soft(links, status + " links").toEqual(expected);
         const body = await article.textContent();
         expect.soft(body, status + " article").toContain(note);
@@ -229,9 +252,16 @@ const soleButtons = {
     ["Explicit exclusion", { emailOnly: true, segment: "status:-free+status:-paid" }, "none"],
     ["Old combined segment", { showOnWeb: false, showOnEmail: true, segment: everyone }, "none"],
   ],
+  "legacy omitted email": [
+    ["Empty segment", { showOnWeb: false, segment: "" }, "everyone"],
+    ["Free segment", { showOnWeb: false, segment: "status:free" }, "everyone"],
+    ["Non-free segment", { showOnWeb: false, segment: "status:-free" }, "everyone"],
+    ["Exclusion segment", { showOnWeb: false, segment: "status:-free+status:-paid" }, "everyone"],
+    ["Combined segment", { showOnWeb: false, segment: everyone }, "everyone"],
+  ],
 } as const;
 
-test.each(["hidden web", "legacy hidden"] as const)(
+test.each(["hidden web", "legacy hidden", "legacy omitted email"] as const)(
   "A sole %s button leaves the newsletter preheader at the title",
   async (audience) => {
     await withLegacyEmail(38000, async ({ staff, preview }) => {
@@ -250,7 +280,9 @@ test.each(["hidden web", "legacy hidden"] as const)(
         for (const status of ["free", "paid", "all"] as const) {
           const { article, preheader, html, plaintext } = await preview(posts[0], status);
           const observed =
-            changed && title === "All crossings" && status === "paid" ? link : preheader;
+            changed && (title === "All crossings" || title === "Free segment") && status === "paid"
+              ? link
+              : preheader;
           expect.soft(observed, title + " " + status).toBe(title + " – ");
           const buttons = article.locator(".kg-button-card a");
           if (recipient === "everyone" || status === recipient) {

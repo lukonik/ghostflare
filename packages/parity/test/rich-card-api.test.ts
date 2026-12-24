@@ -43,11 +43,21 @@ test.each([
   compareButtonEdit("public", rules),
 );
 
+test.each([
+  ["hidden web", { showOnWeb: false, segment: "status:paid" }],
+  ["public", { showOnWeb: true, segment: "status:paid" }],
+  ["hidden web", { showOnWeb: false }],
+  ["public", { showOnWeb: true }],
+] as const)(
+  "A %s button with an omitted email flag stays editable on posts and pages (%j)",
+  (audience, rules) => compareButtonEdit(audience, rules),
+);
+
 async function compareButtonEdit(
   audience: "free" | "paid" | "complementary" | "shared guest" | "hidden web" | "public",
   legacy?:
     | { emailOnly: boolean; segment: string }
-    | { showOnWeb: boolean; showOnEmail: boolean; segment: string },
+    | { showOnWeb: boolean; showOnEmail?: boolean; segment?: string },
 ) {
   const segment = {
     free: "status:free",
@@ -209,6 +219,9 @@ async function compareButtonEdit(
                   "emailOnly" in legacy
                     ? { ...legacy, emailOnly: "true" }
                     : { ...legacy, showOnWeb: "false" },
+                  ...("showOnWeb" in legacy && !("showOnEmail" in legacy)
+                    ? [{ ...legacy, showOnEmail: "false" }]
+                    : []),
                 ]
               : []),
           ]) {

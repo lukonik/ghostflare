@@ -219,17 +219,18 @@ test.each(buttonAudiences)(
   "Delivered newsletters select %s buttons by email segment",
   async (audience) => {
     await withDeliveries(async (send, { origin, read }) => {
-      const { forFree, forPaid, webOnly } = newsletterButtons(audience);
-      const sent = await send("Pier access", [forFree, forPaid, ...webOnly]);
+      const { forFree, forPaid, webOnly, sharedButtons } = newsletterButtons(audience);
+      const sent = await send("Pier access", [...sharedButtons, forFree, forPaid, ...webOnly]);
       for (const { paid, article, html, buttons, plaintext, preheader } of sent) {
         const label = paid ? "complimentary" : "free";
-        const visible = paid ? forPaid : forFree;
+        const visible = [...sharedButtons, paid ? forPaid : forFree];
         const hidden = paid ? forFree : forPaid;
-        const link = visible.buttonText + " [" + visible.buttonUrl + "]";
-        const observed = changed && paid ? preheader + hidden.buttonText : preheader;
-        expect.soft(observed, label + " preheader").toBe([opening, note, link].join("\n\n"));
+        const links = visible.map((card) => card.buttonText + " [" + card.buttonUrl + "]");
+        let observed = preheader;
+        if (changed && paid) observed += hidden.buttonText;
+        if (changed && !paid && sharedButtons.length) observed = preheader.replace(links[0], "");
+        expect.soft(observed, label + " preheader").toBe([opening, note, ...links].join("\n\n"));
         expect.soft(article, label + " article").toContain(note);
-        expect.soft(article, label + " article").toContain(visible.buttonText);
         expect.soft(plaintext, label + " plaintext").toContain(opening + "\n\n" + note);
         for (const excluded of [hidden, ...webOnly]) {
           for (const output of [html, plaintext]) {
@@ -240,18 +241,21 @@ test.each(buttonAudiences)(
         expect(
           buttons.map((a) => a.text),
           label + " links",
-        ).toEqual([visible.buttonText]);
-        const url = new URL(buttons[0].href);
-        assert(url.origin === origin && url.pathname.startsWith("/r/"), "Expected a local link");
-        expect
-          .soft(plaintext, label + " text link")
-          .toContain(visible.buttonText + " [" + url.href + "]");
-        const redirect = await read(url.pathname + url.search);
-        expect(redirect.status, label + " redirect").toBe(302);
-        const destination = new URL(redirect.headers.get("location")!);
-        expect
-          .soft(destination.href, label + " destination")
-          .toBe(visible.buttonUrl + "?ref=" + new URL(origin).hostname);
+        ).toEqual(visible.map((card) => card.buttonText));
+        for (const [index, card] of visible.entries()) {
+          expect.soft(article, label + " article").toContain(card.buttonText);
+          const url = new URL(buttons[index].href);
+          assert(url.origin === origin && url.pathname.startsWith("/r/"), "Expected a local link");
+          expect
+            .soft(plaintext, label + " text link")
+            .toContain(card.buttonText + " [" + url.href + "]");
+          const redirect = await read(url.pathname + url.search);
+          expect(redirect.status, label + " redirect").toBe(302);
+          const destination = new URL(redirect.headers.get("location")!);
+          expect
+            .soft(destination.href, label + " destination")
+            .toBe(card.buttonUrl + "?ref=" + new URL(origin).hostname);
+        }
       }
     });
   },

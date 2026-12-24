@@ -100,7 +100,8 @@ const legacyButton = z
     z.strictObject({ emailOnly: z.boolean(), segment: legacySegment }),
     z.strictObject({
       showOnWeb: z.boolean(),
-      showOnEmail: z.boolean(),
+      // Omission shows the button to every newsletter recipient, even with a paid segment.
+      showOnEmail: z.boolean().optional(),
       segment: legacySegment,
     }),
   ])
@@ -442,8 +443,8 @@ type CardRules = Pick<
   emailOnly?: boolean;
 };
 
-// Koenig only interprets a legacy segment when a flag is present, even
-// emailOnly: false. The old format used a blank segment for everyone.
+// Koenig only interprets a legacy segment with showOnEmail or emailOnly,
+// even emailOnly: false. The old format used a blank segment for everyone.
 // The combined segment is valid only in the current email object.
 function emailSegment({ email, showOnEmail, emailOnly, segment }: CardRules) {
   if (email) return email.memberSegment;

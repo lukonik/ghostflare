@@ -4,6 +4,7 @@ export const buttonAudiences = [
   "hidden web",
   "legacy hidden",
   "legacy public",
+  "legacy omitted email",
 ] as const;
 
 // Keep each recipient's email button fixed while the web audiences change.
@@ -11,8 +12,8 @@ export const buttonAudiences = [
 export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
   const shared = audience === "shared guest";
   const hidden = audience === "hidden web";
-  const legacy = audience === "legacy hidden" || audience === "legacy public";
-  const publicWeb = audience === "legacy public";
+  const publicWeb = audience === "legacy public" || audience === "legacy omitted email";
+  const legacy = audience === "legacy hidden" || publicWeb;
   const forFree = {
     type: "button",
     version: 1,
@@ -52,5 +53,22 @@ export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
       visibility: { showOnWeb: true, showOnEmail: false, segment: "status:paid" },
     });
   }
-  return { forFree, forPaid, webOnly };
+  // Without showOnEmail, even a saved paid segment reaches both subscribers.
+  const forEveryone =
+    audience === "legacy omitted email"
+      ? ([
+          ["Bay", { showOnWeb: false, segment: "status:paid" }],
+          ["Dock", { showOnWeb: true, segment: "status:paid" }],
+          ["Cove", { showOnWeb: false }],
+          ["Port", { showOnWeb: true }],
+        ] as const)
+      : [];
+  const sharedButtons = forEveryone.map(([buttonText, visibility]) => ({
+    type: "button",
+    version: 1,
+    buttonText,
+    buttonUrl: `https://example.test/${buttonText.toLowerCase()}/`,
+    visibility,
+  }));
+  return { forFree, forPaid, webOnly, sharedButtons };
 }

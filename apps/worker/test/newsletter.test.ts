@@ -203,13 +203,47 @@ test("legacy public buttons keep their web links when email is segmented or disa
   expect(() => invalid.html).toThrow("Unsupported card link");
 });
 
+test.each([false, true])(
+  "an omitted email flag ignores the legacy segment with showOnWeb %s",
+  (showOnWeb) => {
+    const button = (buttonText: string, visibility: object) => ({
+      ...card(buttonText, ""),
+      visibility: { showOnWeb, ...visibility },
+    });
+    const shared = button("All sailings", { segment: "status:paid" });
+    const draft = post(
+      shared,
+      button("No segment", {}),
+      button("Paid sailing", { showOnEmail: true, segment: "status:paid" }),
+      button("No mail", { showOnEmail: false, segment: "status:paid" }),
+    );
+    expect(contentText(draft.html)).toBe(
+      showOnWeb ? "All sailingsNo segmentPaid sailingNo mail" : "",
+    );
+    for (const status of ["free", "paid", null] as const) {
+      const mail = renderEmail(draft, { ...options, status });
+      for (const body of [mail.html, mail.plaintext]) {
+        expect(body).toContain("All sailings");
+        expect(body).toContain("No segment");
+        expect(body.includes("Paid sailing")).toBe(status === "paid");
+        expect(body).not.toContain("No mail");
+      }
+    }
+    const invalid = post({ ...shared, buttonUrl: "file&colon;///notes" });
+    expect(() => invalid.html).toThrow("Unsupported card link");
+  },
+);
+
 test("legacy flags cannot bypass validation of incomplete or mixed audiences", () => {
   for (const visibility of [
     { emailOnly: true, web: { nonMember: true } },
     { showOnWeb: false, showOnEmail: true, email: { memberSegment: "status:free" } },
     { emailOnly: false, showOnWeb: false, showOnEmail: true },
-    { showOnWeb: false, segment: "status:paid" },
-    { showOnWeb: true, segment: "status:paid" },
+    { showOnWeb: false, segment: "unknown" },
+    { showOnWeb: true, showOnEmail: null },
+    { showOnWeb: false, email: { memberSegment: "status:paid" } },
+    { showOnWeb: true, web: { nonMember: false } },
+    { segment: "status:paid" },
     { emailOnly: false, email: { memberSegment: "status:paid" } },
     { showOnWeb: true, showOnEmail: true, web: { nonMember: false } },
   ]) {

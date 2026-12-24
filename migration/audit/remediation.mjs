@@ -2301,6 +2301,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 93,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/generate-decorator-node.ts",
+        "Import a legacy web flag without adding an email flag to stored Lexical",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Default legacy buttons to all newsletter recipients when both email flags are absent",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Honor showOnWeb independently of the omitted email flag",
+      ],
+    ],
+  },
+  {
+    issue: 93,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Save and reread post and page buttons with showOnWeb alone or with a paid segment",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Keep the same one of two legacy links visible across a complimentary grant and revocation",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Show only the public button without an email flag in all three simulated draft bodies",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Exclude hidden buttons with omitted email flags from keyed post and page HTML",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project public text and excerpts for legacy buttons with no email flag",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Use only the public label in live descriptions when neither button sets showOnEmail",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Include only the public attributed link in a feed item when email flags are absent",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Keep hidden legacy labels out of search when both buttons omit the email flag",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Compare default legacy newsletter audiences and preheaders with explicit button flags",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver shared buttons without email flags alongside explicit free and paid links",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
