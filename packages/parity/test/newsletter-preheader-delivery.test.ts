@@ -149,6 +149,40 @@ async function withDeliveries(run: (send: Send) => Promise<void>, compedName?: s
   );
 }
 
+test("Delivered newsletters use the first of two repeated dividers for free readers on paid posts", async () => {
+  await withDeliveries(async (send) => {
+    const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
+    const middle = "The cabin number is seven.";
+    const end = "The cabin code is violet.";
+    const divider = { type: "paywall", version: 1 };
+    const blocks = [divider, paragraph(middle), divider, paragraph(end)];
+    for (const visibility of ["public", "paid"] as const) {
+      const sent = await send("Pier details " + visibility, blocks, visibility);
+      for (const { paid, html, article, plaintext, preheader } of sent) {
+        const label = visibility + (paid ? " complimentary" : " free");
+        const locked = visibility === "paid" && !paid;
+        const lines = locked ? [opening, note] : [opening, note, middle, end];
+        // A divider splits even a public send into free and paid renders.
+        const header = paid ? [opening, middle, end] : lines;
+        const observed = changed && locked ? preheader + end : preheader;
+        expect.soft(observed, label + " preheader").toBe(header.join("\n\n"));
+        expect.soft(plaintext, label + " plaintext").toContain(lines.join("\n\n"));
+        expect
+          .soft(html.match(/Become a paid member/g) ?? [], label + " upgrade")
+          .toHaveLength(locked ? 1 : 0);
+        for (const line of lines) expect.soft(article, label + " article").toContain(line);
+        if (locked) {
+          for (const marker of [middle, end]) {
+            expect.soft(html.includes(marker), label + " raw HTML " + marker).toBe(false);
+            expect.soft(article, label + " article").not.toContain(marker);
+            expect.soft(plaintext.includes(marker), label + " plaintext " + marker).toBe(false);
+          }
+        }
+      }
+    }
+  });
+});
+
 test("Paragraph greetings use each subscriber's details and respect the post gate", async () => {
   await withDeliveries(async (send) => {
     const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];

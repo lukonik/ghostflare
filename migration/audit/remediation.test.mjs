@@ -187,6 +187,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G03e", 83, "koenig/kg-default-nodes", ["newsletter-button-visibility.test.ts"], 4],
   ["G03e", 83, "ghost", [], 3],
   ["G08b", 84, "ghost", ["newsletter-paragraph-helpers.test.ts"], 4],
+  ["G03e", 85, "koenig/kg-default-nodes", [], 1],
+  ["G03e", 85, "ghost", ["preview-dividers.test.ts", "newsletter-dividers.test.ts"], 7],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

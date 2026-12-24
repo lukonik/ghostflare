@@ -29,6 +29,7 @@ type Preview = (
   audience?: "free" | "paid" | "all",
 ) => Promise<{
   article: Locator;
+  html: string;
   preheader: string | null;
   plaintext: string;
 }>;
@@ -90,6 +91,7 @@ export async function withLegacyEmail(
       await view.setContent(mail.html);
       return {
         article: view.getByTestId("email-preview-content"),
+        html: mail.html,
         preheader: await view.locator(".preheader").textContent(),
         plaintext: mail.plaintext,
       };

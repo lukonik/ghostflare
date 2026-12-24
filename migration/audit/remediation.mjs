@@ -1793,6 +1793,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 85,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/paywall/paywall-renderer.ts",
+        "Keep both public preview markers in order, including a marker at the start of the post",
+      ],
+    ],
+  },
+  {
+    issue: 85,
+    finding: "G03e",
+    group: "ghost",
+    tests: ["preview-dividers.test.ts", "newsletter-dividers.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve both dividers and the complete article through publication and an audience change",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Apply simulated anonymous, free and paid tier access to a draft with two dividers",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Limit the article and derived text to the first divider after a change in visibility or entitlement",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Protect the middle and final paragraphs when a Content API projection omits HTML and access",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Retain the feed item with only the allowed preview when two dividers precede protected text",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Apply only the first of two dividers before composing the newsletter article, plaintext and preheader",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Select the free and complimentary email variants for public and paid editions with repeated dividers",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

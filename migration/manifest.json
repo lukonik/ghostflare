@@ -2183,7 +2183,7 @@
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
-          79, 80, 81, 82, 83, 84
+          79, 80, 81, 82, 83, 84, 85
         ],
         "operations": [
           {
@@ -4702,6 +4702,62 @@
             "target": "apps/worker/src/posts/email.ts serializes personalized text nodes separately from plaintext before each local delivery. No recipient variables are sent to a live provider.",
             "gaps": ["G08"],
             "issues": [84]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Preserve both dividers and the complete article through publication and an audience change",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts and packages/database/src/index.ts keep the original Lexical document and the full rendering available to staff.",
+            "gaps": ["G03"],
+            "issues": [85]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Apply simulated anonymous, free and paid tier access to a draft with two dividers",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts selects the first marker for the denied UUID preview and retains the complete body for eligible viewers.",
+            "gaps": ["G03", "G06"],
+            "issues": [85]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Limit the article and derived text to the first divider after a change in visibility or entitlement",
+            "classification": "port",
+            "target": "packages/database/src/index.ts applies the reader grant before returning article or listing HTML. apps/worker/src/posts/content.ts derives text from that result.",
+            "gaps": ["G03", "G06"],
+            "issues": [85]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+            "operation": "Protect the middle and final paragraphs when a Content API projection omits HTML and access",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts selects plaintext and excerpt from gated HTML before applying the fields list.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [85]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Retain the feed item with only the allowed preview when two dividers precede protected text",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts requests the anonymous listing from the repository before emitting RSS items.",
+            "gaps": ["G03", "G06"],
+            "issues": [85]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Apply only the first of two dividers before composing the newsletter article, plaintext and preheader",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts uses the first marker when a subscriber lacks post access and adds a single upgrade prompt.",
+            "gaps": ["G03", "G08"],
+            "issues": [85]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Select the free and complimentary email variants for public and paid editions with repeated dividers",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts renders each subscriber’s message through email.ts with that subscriber’s post access.",
+            "gaps": ["G03", "G08"],
+            "issues": [85]
           }
         ],
         "status": "in-progress",
@@ -4779,7 +4835,8 @@
           "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta.test.ts · Post and page edits retained the latest revision after 409 and 422. Neither site exposed the CTA in web reads. The free preheader and newsletter article agreed on the tested cases.",
           "#82 · G08b · migration/remediation/G08b-preheaders.md · packages/parity/test/newsletter-preheaders.test.ts, stored-rendering.test.ts and newsletter-preheader-delivery.test.ts · 29 preview preheaders and six local submissions agreed, including tier denial, saved web text, filtered mail, excerpts, fallback and cutoff.",
           "#83 · G03e · migration/remediation/G03e-button-visibility.md · packages/parity/test/newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both targets preserved the saved fields and web output. All 60 email previews and 24 local submissions agreed on the tested audiences, button visibility and preheaders.",
-          "#84 · G08b · migration/remediation/G08b-paragraph-helpers.md · packages/parity/test/newsletter-paragraph-helpers.test.ts and newsletter-preheader-delivery.test.ts · Three Admin previews and four local submissions agreed on paragraph personalization, bare and unknown helpers, preheaders, plaintext and paid access. Saved web HTML and Lexical retained the markers."
+          "#84 · G08b · migration/remediation/G08b-paragraph-helpers.md · packages/parity/test/newsletter-paragraph-helpers.test.ts and newsletter-preheader-delivery.test.ts · Three Admin previews and four local submissions agreed on paragraph personalization, bare and unknown helpers, preheaders, plaintext and paid access. Saved web HTML and Lexical retained the markers.",
+          "#85 · G03e · migration/remediation/G03e-preview-dividers.md · packages/parity/test/preview-dividers.test.ts, newsletter-dividers.test.ts and newsletter-preheader-delivery.test.ts · Ten draft web previews, two changes from public to restricted access, six newsletter previews and four local deliveries agreed on the first boundary. Revoking complimentary access hid both protected paragraphs."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -4854,7 +4911,8 @@
           "#81 · Independent review confirmed the free results and the separate G08b differences in the paid preheader and whitespace before the footer.",
           "#82 · Independent review checked recipient selection, shared sends and the tracked media assertions. Its suggestion to distinguish earlier web HTML from the editable post passed on both targets.",
           "#83 · Independent review checked original failures and the distinction between card filtering and the post paywall. Free readers did not receive the sample, horizontal rule or button behind the paid divider.",
-          "#84 · Independent review identified collapsed whitespace around an absent name in two deliveries. Substituting after plaintext cleanup restored the spaces. Re-review found no blocker for the tested greetings."
+          "#84 · Independent review identified collapsed whitespace around an absent name in two deliveries. Substituting after plaintext cleanup restored the spaces. Re-review found no blocker for the tested greetings.",
+          "#85 · Independent review requested checks that the article remains listed with an empty preview and that decoded newsletter text also omits protected paragraphs. Both checks were added."
         ]
       }
     },
@@ -5259,7 +5317,7 @@
         "classification": "adapt",
         "target": "Reuse Koenig nodes in Admin. Port the supported web renderers to typed Worker functions. Unverified families and email output remain open in G03 and G08.",
         "gaps": ["G03", "G04", "G08"],
-        "issues": [11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83],
+        "issues": [11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85],
         "status": "in-progress",
         "evidence": [
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata.",
@@ -5280,7 +5338,8 @@
           "#80 · G03b · migration/remediation/G03b-email.md · packages/parity/test/mobiledoc-email.test.ts · The free newsletter on both sites retained emphasis, example personalization, ordinary code and links. Admin web text, UUID views, Source and Content omitted the email card.",
           "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta.test.ts · Both sites expanded the CTA body and button links. Only the free preview showed the default and blank-segment invitations, with matching rules, alignment, text and destinations.",
           "#82 · G08b · migration/remediation/G08b-preheaders.md · packages/parity/test/newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Restricted descendants forced filtered preheaders. A paid CTA split delivery without forcing a paid email preheader.",
-          "#83 · G03e · migration/remediation/G03e-button-visibility.md · packages/parity/test/newsletter-button-visibility.test.ts and apps/worker/test/newsletter.test.ts · The paired button cases distinguish absent, disabled and enabled legacy flags, current email fields and paid access. A Worker unit check also covers a callout."
+          "#83 · G03e · migration/remediation/G03e-button-visibility.md · packages/parity/test/newsletter-button-visibility.test.ts and apps/worker/test/newsletter.test.ts · The paired button cases distinguish absent, disabled and enabled legacy flags, current email fields and paid access. A Worker unit check also covers a callout.",
+          "#85 · G03e · migration/remediation/G03e-preview-dividers.md · packages/parity/test/preview-dividers.test.ts and newsletter-dividers.test.ts · Both publications kept two paywall nodes and their web comments. The email-only note stayed out of saved web text."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -5301,7 +5360,8 @@
           "#80 · Review exposed duplicate edits on reconstructed anchors and validation of temporary helper markers. The focused checks now pass.",
           "#81 · Review checked default values, hidden buttons, template helpers and linked cards at the start and end of a draft. Newsletter designs remain open.",
           "#82 · Independent review checked CTA presence and saved visibility. A separate mixed legacy visibility comparison confirmed a button audience difference under G03e.",
-          "#83 · Independent review found that the first fix hid code and horizontal rules in 11 allowed previews. The corrected filter preserves those nodes and withholds the adjacent button. The reviewer cleared the correction."
+          "#83 · Independent review found that the first fix hid code and horizontal rules in 11 allowed previews. The corrected filter preserves those nodes and withholds the adjacent button. The reviewer cleared the correction.",
+          "#85 · Independent review checked the leading divider and the separate paragraphs between and after markers. Editor insertion and nested card visibility remain open."
         ],
         "operations": [
           {
@@ -5839,6 +5899,14 @@
             "target": "apps/worker/src/posts/lexical.ts renders this node before filtering cards by audience. Its saved metadata still informs the preheader.",
             "gaps": ["G03", "G08"],
             "issues": [83]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/paywall/paywall-renderer.ts",
+            "operation": "Keep both public preview markers in order, including a marker at the start of the post",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts emits a members-only comment for each top-level paywall in the web and newsletter rendering passes.",
+            "gaps": ["G03", "G08"],
+            "issues": [85]
           }
         ]
       }
