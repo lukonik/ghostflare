@@ -134,9 +134,7 @@ function pageFields(
 ) {
   const listing = "page" in options ? options : undefined;
   const identifier = "identifier" in options ? options.identifier : undefined;
-  // Unlike flattened Source labels, page API text keeps quote boundaries and list markers.
-  const hasBlocks = /<(?:[ou]l|blockquote|h[1-3])\b/.test(post.html);
-  const text = listing || hasBlocks ? contentText(post.html) : paragraphText(post.html);
+  const text = contentText(post.html);
   const { access } = post;
   const { fields } = options;
   const formats = listing?.formats ?? url.searchParams.get("formats")?.split(",") ?? ["html"];
@@ -144,33 +142,20 @@ function pageFields(
   const data = {
     ...entryFields(post, url.origin),
     uuid: post.uuid,
-    ...(formats.includes("html") ? { html: readerHtml(post.html, url.origin) } : {}),
+    ...(formats.includes("html")
+      ? { html: access && !post.html ? null : readerHtml(post.html, url.origin) }
+      : {}),
     ...(formats.includes("plaintext") || (!listing && fields?.includes("plaintext"))
       ? { plaintext: access && !text ? undefined : text }
       : {}),
-    excerpt: access
-      ? post.custom_excerpt ||
-        (hasBlocks ? text.slice(0, 500) : text.split(" ", 50).join(" ")) ||
-        null
-      : post.html
-        ? post.custom_excerpt || text.slice(0, 500)
-        : "",
+    excerpt:
+      !access && !post.html
+        ? ""
+        : post.custom_excerpt || text.slice(0, 500) || (access ? null : ""),
     ...relations,
     show_title_and_feature_image: post.showTitleAndFeatureImage,
   };
-  if (listing) {
-    // An empty public page has no plaintext. A gated page has an explicit
-    // empty preview when no part of its body is available to the reader.
-    return projectListing(
-      {
-        ...data,
-        comment_id: post.id,
-        html: access && data.html === "" ? null : data.html,
-        excerpt: access ? post.custom_excerpt || text.slice(0, 500) || null : data.excerpt,
-      },
-      listing,
-    );
-  }
+  if (listing) return projectListing({ ...data, comment_id: post.id }, listing);
   if (!fields) return data;
   // Page reads retain the identifier used to resolve the URL.
   return Object.fromEntries(

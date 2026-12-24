@@ -21,6 +21,13 @@ export function listText(list: DefaultTreeAdapterTypes.Element, text: (nodes: No
     .join("\n");
 }
 
+function normalizeLines(value: string) {
+  return value
+    .split("\n")
+    .map((line) => line.trim().replace(/[ \t]+/g, " "))
+    .join("\n");
+}
+
 function prose(nodes: Node[], preserveBreaks = false) {
   const parts: string[] = [];
   function visit(nodes: Node[]) {
@@ -36,12 +43,7 @@ function prose(nodes: Node[], preserveBreaks = false) {
     }
   }
   visit(nodes);
-  if (preserveBreaks)
-    return parts
-      .join("")
-      .split("\n")
-      .map((line) => line.trim().replace(/[ \t]+/g, " "))
-      .join("\n");
+  if (preserveBreaks) return normalizeLines(parts.join(""));
   return parts
     .join("")
     .replace(/[ \t]+/g, " ")
@@ -67,10 +69,13 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
   for (const [index, node] of childNodes.entries()) {
     if (!("tagName" in node)) continue;
     const heading = /^h[1-3]$/.test(node.tagName);
-    if (!heading && !["ul", "ol", "blockquote"].includes(node.tagName)) continue;
+    if (!heading && !["ul", "ol", "blockquote", "p"].includes(node.tagName)) continue;
     flush(index);
     if (heading) {
       append(text(node.childNodes).trim(), true);
+    } else if (node.tagName === "p") {
+      // A retained empty paragraph still contributes a block boundary.
+      append(emailText ? normalizeLines(emailText(node.childNodes)) : prose(node.childNodes, true));
     } else if (node.tagName === "blockquote") {
       if (emailText) {
         const lines = text(node.childNodes)

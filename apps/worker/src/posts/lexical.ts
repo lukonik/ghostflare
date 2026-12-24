@@ -23,6 +23,13 @@ const paragraph = z.object({
   type: z.literal("paragraph"),
   children: z.array(z.union([inline, link])),
 });
+// Only paragraphs accept nested paragraphs on direct Admin writes. The
+// editor lifts these into siblings before saving a pasted document.
+const bodyParagraph = paragraph.extend({
+  get children() {
+    return z.array(z.union([inline, link, bodyParagraph]));
+  },
+});
 const heading = paragraph.extend({
   type: z.enum(["heading", "extended-heading"]),
   tag: z.string(),
@@ -168,7 +175,7 @@ const document = z.object({
     type: z.literal("root"),
     children: z.array(
       z.discriminatedUnion("type", [
-        paragraph,
+        bodyParagraph,
         heading,
         quote,
         list,
@@ -278,6 +285,27 @@ function renderLink(node: z.infer<typeof link>, origin: string, encode: typeof t
   );
 }
 
+function renderParagraph(block: z.infer<typeof bodyParagraph>, origin: string, last: boolean) {
+  let blank = true;
+  function children(node: z.infer<typeof bodyParagraph>): string {
+    return node.children
+      .map((leaf) => {
+        if (leaf.type === "paragraph") return children(leaf);
+        if ("url" in leaf) {
+          if (leaf.children.some((child) => inlineText(child).trim())) blank = false;
+          return renderLink(leaf, origin, escapeHtml);
+        }
+        if (inlineText(leaf).trim()) blank = false;
+        if (leaf.type !== "linebreak" && !leaf.text) return "";
+        return renderInline(leaf, escapeHtml);
+      })
+      .join("");
+  }
+  // Even an omitted paragraph must pass link validation.
+  const html = children(block);
+  return last && blank ? "" : "<p>" + html + "</p>";
+}
+
 type InlineChildren = z.infer<typeof paragraph>["children"];
 
 // Open formats used again soonest on the outside, as in Koenig TextContent.
@@ -365,29 +393,24 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
       if (block.type === "button") return renderButton(block, origin);
       if (block.type === "callout") return renderCallout(block, origin);
       if (block.type === "list") return renderList(block, origin);
-      if (block.type === "quote" || block.type === "extended-quote") {
-        const text = renderInlineRuns(block.children, origin);
-        return `<blockquote>${email ? `<p>${text}</p>` : text}</blockquote>`;
-      }
       if (email && (block.type === "audio" || block.type === "video")) {
         const label = block.type === "audio" ? block.title || "Listen to audio" : "Watch video";
         return '<p><a href="' + escapeHtml(email.postUrl) + '">' + escapeHtml(label) + "</a></p>";
       }
       if (!("children" in block)) return renderMediaCard(block, origin);
-      // Koenig serializes heading labels as DOM text. Preserve the existing
-      // paragraph representation on status-only writes of older posts.
-      const encode = block.type === "paragraph" ? escapeHtml : textContent;
+      if (block.type === "paragraph")
+        return renderParagraph(block, origin, index === root.children.length - 1);
+      if (!("tag" in block)) {
+        const text = renderInlineRuns(block.children, origin);
+        return `<blockquote>${email ? `<p>${text}</p>` : text}</blockquote>`;
+      }
       const inner = block.children
         .map((leaf) =>
-          "url" in leaf ? renderLink(leaf, origin, encode) : renderInline(leaf, encode),
+          "url" in leaf ? renderLink(leaf, origin, textContent) : renderInline(leaf, textContent),
         )
         .join("");
-      if ("tag" in block) {
-        const tag = /^h\d+$/.test(block.tag) ? block.tag : "h2";
-        return `<${tag} id="${headingId(block, headingCounts)}">${inner}</${tag}>`;
-      }
-      if (!block.children.length && index === root.children.length - 1) return "";
-      return "<p>" + inner + "</p>";
+      const tag = /^h\d+$/.test(block.tag) ? block.tag : "h2";
+      return `<${tag} id="${headingId(block, headingCounts)}">${inner}</${tag}>`;
     })
     .join("");
 }

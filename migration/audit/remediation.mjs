@@ -737,6 +737,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 68,
+    finding: "G03d",
+    group: "koenig/kg-default-transforms",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-transforms/src/transforms/denest.ts",
+        "Lift a pasted paragraph and preserve inline text on either side",
+      ],
+    ],
+  },
+  {
+    issue: 68,
+    finding: "G03d",
+    group: "koenig/koenig-lexical",
+    tests: ["paragraph-editor.test.ts"],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/plugins/KoenigBehaviourPlugin.tsx",
+        "Edit and reopen paragraphs after a nested clipboard paste",
+      ],
+    ],
+  },
+  {
+    issue: 68,
+    finding: "G03d",
+    group: "koenig/kg-lexical-html-renderer",
+    tests: ["paragraph-api.test.ts"],
+    operations: [
+      [
+        "koenig/kg-lexical-html-renderer/src/convert-to-html-string.ts",
+        "Omit one trailing blank paragraph after validating its descendants",
+      ],
+      [
+        "koenig/kg-lexical-html-renderer/src/transformers/element/paragraph.ts",
+        "Render nested paragraph text inside one outer paragraph on direct writes",
+      ],
+    ],
+  },
+  {
+    issue: 68,
+    finding: "G03d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Keep original paragraph trees and derive text with blank block boundaries",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/extra-attrs.js",
+        "Project empty and spaced paragraph output for posts and pages",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Preserve paragraph breaks and the empty article fallback in free previews",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Keep blank public paragraph previews separate from the members-only text",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

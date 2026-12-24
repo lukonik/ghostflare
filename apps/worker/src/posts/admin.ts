@@ -66,13 +66,14 @@ function serialize(
   directory: Tier[],
   newsletters: Awaited<ReturnType<typeof postNewsletters>>,
 ) {
+  // Listings can omit the body. A loaded but empty body has a null excerpt.
+  const text = post.html === undefined ? undefined : contentText(post.html);
   return {
     ...adminPostFields(post, origin, writers, directory),
     lexical: formats.includes("lexical") ? post.lexical : undefined,
     html: formats.includes("html") ? post.html || null : undefined,
-    plaintext: formats.includes("plaintext")
-      ? contentText(post.html ?? "") || undefined
-      : undefined,
+    plaintext: formats.includes("plaintext") ? text || undefined : undefined,
+    excerpt: text === undefined ? undefined : post.custom_excerpt || text.slice(0, 500) || null,
     mobiledoc: formats.includes("mobiledoc") ? null : undefined,
     ...(post.type === "page"
       ? {
@@ -279,20 +280,7 @@ export async function adminPosts(
       return respond(200, {
         [resource]: rows.map((row) => {
           const data = serialize(row, origin, writers, options.formats, directory, newsletters);
-          return projectListing(
-            {
-              ...data,
-              comment_id: row.id,
-              plaintext: data.plaintext || undefined,
-              ...(excerpt && {
-                excerpt:
-                  row.custom_excerpt ||
-                  (data.plaintext ?? contentText(row.html ?? "")).slice(0, 500) ||
-                  null,
-              }),
-            },
-            options,
-          );
+          return projectListing({ ...data, comment_id: row.id }, options);
         }),
         meta: { pagination: listingPagination(page, limit, total) },
       });

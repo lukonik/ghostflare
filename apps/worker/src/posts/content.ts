@@ -349,9 +349,15 @@ function serializePost(
     uuid: post.uuid,
     comment_id: post.id,
     comments: selected("access") && post.access && commentsEnabled,
-    html: formats.includes("html") ? readerHtml(post.html, origin) : undefined,
+    // Keep the empty preview string for a reader without access.
+    html: formats.includes("html")
+      ? post.access && !post.html
+        ? null
+        : readerHtml(post.html, origin)
+      : undefined,
     plaintext: formats.includes("plaintext") && (text || !post.access) ? text : undefined,
-    excerpt: !post.access && !post.html ? "" : excerpt || text.slice(0, 500) || null,
+    excerpt:
+      !post.access && !post.html ? "" : excerpt || text.slice(0, 500) || (post.access ? null : ""),
     reading_time: post.readingTime,
     email_subject: loaded ? post.email_subject : null,
     codeinjection_head: null,
