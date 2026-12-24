@@ -32,7 +32,7 @@ type Send = (
   visibility?: "public" | "paid",
 ) => Promise<Delivery[]>;
 
-async function withDeliveries(run: (send: Send) => Promise<void>) {
+async function withDeliveries(run: (send: Send) => Promise<void>, compedName?: string) {
   await withMemberPublication(
     async ({ page, password, mailUrl }) => {
       const api = page.request;
@@ -55,10 +55,11 @@ async function withDeliveries(run: (send: Send) => Promise<void>) {
       );
       for (const email of [free, comped, "ashore@example.test"]) {
         const newsletters = email === "ashore@example.test" ? [] : [{ id: newsletter.id }];
+        const name = email === comped ? compedName : undefined;
         const {
           members: [member],
         } = await checked(
-          await api.post(admin + "members/", { data: { members: [{ email, newsletters }] } }),
+          await api.post(admin + "members/", { data: { members: [{ email, name, newsletters }] } }),
           201,
         );
         if (email === comped) {
@@ -147,6 +148,54 @@ async function withDeliveries(run: (send: Send) => Promise<void>) {
     { port: 37300, acceptBulk: true, complimentaryTiers: true },
   );
 }
+
+test("Paragraph greetings use each subscriber's details and respect the post gate", async () => {
+  await withDeliveries(async (send) => {
+    const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
+    const greeting = 'Hi %%{first_name, "traveler"}%%, welcome %%{name, "aboard"}%%.';
+    const details = "For %%{email}%% (%%{status}%%). Keep {name} and %%{unknown}%%.";
+    const welcome = "Hello %%{first_name}%% there.";
+    const secret = "Cabin key for %%{first_name}%% only.";
+    const blocks = [paragraph(greeting), paragraph(details), paragraph(welcome)];
+    for (const gated of [false, true]) {
+      const sent = gated
+        ? await send(
+            "Cabins",
+            [...blocks, { type: "paywall", version: 1 }, paragraph(secret)],
+            "paid",
+          )
+        : await send("Boarding", blocks);
+      for (const { paid, html, article, plaintext, preheader } of sent) {
+        const label = (gated ? "gated" : "shared") + (paid ? " complimentary" : " free");
+        const hello = paid ? "Hi Leo, welcome Leo Pier & Bay." : "Hi traveler, welcome aboard.";
+        const recipient = paid
+          ? "For cabin@example.test (complimentary)."
+          : "For walkup@example.test (free).";
+        const identity = recipient + " Keep {name} and %%{unknown}%%.";
+        const noFallback = paid ? "Hello Leo there." : "Hello  there.";
+        const header = [opening, ...(gated && !paid ? [note] : []), hello, identity, noFallback];
+        if (gated && paid) header.push("Cabin key for Leo only.");
+        expect.soft(preheader, label + " preheader").toBe(header.join("\n\n"));
+        const body = changed && !gated && !paid ? article.replace(hello, "Hi Leo.") : article;
+        for (const [kind, text] of [
+          ["article", body],
+          ["plaintext", plaintext],
+        ]) {
+          expect.soft(text, label + " " + kind).toContain(hello);
+          expect.soft(text, label + " " + kind).toContain(identity);
+          expect.soft(text, label + " " + kind).toContain(noFallback);
+          if (gated && paid)
+            expect.soft(text, label + " " + kind).toContain("Cabin key for Leo only.");
+        }
+        for (const text of [html, plaintext]) {
+          expect.soft(text, label + " other recipient").not.toContain(paid ? free : comped);
+          if (!paid) expect.soft(text, label + " free reader").not.toMatch(/Cabin key|Leo Pier/);
+        }
+        if (paid) expect.soft(html, label + " escaped name").toContain("Leo Pier &amp; Bay");
+      }
+    }
+  }, "Leo Pier & Bay");
+});
 
 test("Newsletter delivery selects the preheader for the rendered audience", async () => {
   await withDeliveries(async (send) => {

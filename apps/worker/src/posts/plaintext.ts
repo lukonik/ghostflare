@@ -201,7 +201,11 @@ function audioTableText(table: DefaultTreeAdapterTypes.Element, text: (nodes: No
 
 // Ghost separates major headings from preceding blocks with an extra
 // newline. Keep explicit breaks inside a quote distinct from block spacing.
-export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => string) {
+export function articleText(
+  childNodes: Node[],
+  emailText?: (nodes: Node[]) => string,
+  paragraphText?: (node: DefaultTreeAdapterTypes.Element, text: string) => string,
+) {
   // The outer div on an email CTA controls alignment. Its rules, body,
   // button and spacer paragraph contribute separate text blocks.
   if (emailText) {
@@ -343,7 +347,10 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
       append(text(node.childNodes).trim(), true);
     } else if (node.tagName === "p") {
       // A retained empty paragraph still contributes a block boundary.
-      append(emailText ? normalizeLines(emailText(node.childNodes)) : prose(node.childNodes, true));
+      const value = emailText
+        ? normalizeLines(emailText(node.childNodes))
+        : prose(node.childNodes, true);
+      append(paragraphText ? paragraphText(node, value) : value);
     } else if (node.tagName === "blockquote") {
       if (emailText) {
         const lines = text(node.childNodes)

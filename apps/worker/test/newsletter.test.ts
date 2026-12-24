@@ -685,6 +685,55 @@ test("the free preheader truncates the marked template before substituting a nam
   expect(preview.plaintext).toContain("Hi Jamie " + "x".repeat(500));
 });
 
+test("paragraph greetings count the original marker against the preheader cutoff", () => {
+  const draft = post(paragraph("Hello %%{first_name}%% " + "x".repeat(500)));
+  const mail = renderEmail(draft, { ...options, status: "free" });
+  const budget = 500 - "Hello %%{first_name}%% ".length;
+  expect(mail.html).toContain("Hello Jamie " + "x".repeat(budget) + "</span>");
+  expect(mail.plaintext).toContain("Hello Jamie " + "x".repeat(500));
+});
+
+test("paragraph and email card names are text and expand only once", () => {
+  const draft = post(
+    paragraph("Hello %%{name}%%"),
+    { type: "email", html: "<p>Ticket for {name}</p>" },
+    {
+      type: "paragraph",
+      children: [
+        { type: "link", url: "/desk/", children: [{ type: "text", text: "%%{first_name}%%" }] },
+      ],
+    },
+  );
+  const name = "Lee <b>%%{email}%%</b> & Co";
+  const mail = renderEmail(draft, {
+    origin,
+    site: options.site,
+    newsletter: options.newsletter,
+    unsubscribe: options.unsubscribe,
+    member: { name, email: "private@example.test", uuid: "member", status: "free", tiers: [] },
+  });
+  expect(mail.html).toContain("<p>Hello Lee &lt;b&gt;%%{email}%%&lt;/b&gt; &amp; Co</p>");
+  expect(mail.html).toContain('<a href="' + origin + '/desk/" target="_blank">Lee</a>');
+  expect(mail.html).not.toContain("data-email-helpers");
+  expect(mail.html).not.toContain("private@example.test");
+  expect(mail.plaintext).toContain(
+    "Hello " + name + "\n\nTicket for " + name + "\n\nLee [" + origin + "/desk/]",
+  );
+});
+
+test("plaintext cleans up author spacing before inserting a missing name", () => {
+  const draft = post(paragraph("Welcome   %%{first_name}%%   aboard."));
+  const mail = renderEmail(draft, {
+    origin,
+    site: options.site,
+    newsletter: options.newsletter,
+    unsubscribe: options.unsubscribe,
+    member: { name: null, email: "reader@example.test", uuid: "member", status: "free", tiers: [] },
+  });
+  expect(mail.plaintext).toContain("Welcome  aboard.");
+  expect(mail.html).toContain("<p>Welcome      aboard.</p>");
+});
+
 test("helper code uses the visible text and keeps ordinary code and unsupported markers", () => {
   const draft = post(paragraph("Start"), {
     type: "email",

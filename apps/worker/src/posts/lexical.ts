@@ -498,13 +498,22 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
     .join("");
 }
 
-// Only email content cards need a second representation. Leave the rest
-// of the post untouched and keep the same paywall in both views.
+// Preserve helper markers until the preheader cutoff. The template and
+// personalized article must have the same paywall.
 export function renderNewsletter(serialized: string, origin: string, target: EmailTarget) {
   const saved = JSON.parse(serialized);
   const view = document.parse(saved);
   const blocks = renderBlocks(view, origin, target);
-  const html = blocks.map(blockHtml).join("");
+  // Defer ordinary paragraph helpers until after link tracking and plaintext
+  // conversion. Email cards have already applied their own substitutions.
+  const html = blocks
+    .map((block, index) => {
+      const value = blockHtml(block);
+      return view.root.children[index].type === "paragraph" && value.includes("%%{")
+        ? value.replace("<p>", "<p data-email-helpers>")
+        : value;
+    })
+    .join("");
   const template = blocks.some((block) => typeof block !== "string")
     ? blocks.map((block) => (typeof block === "string" ? block : block.template)).join("")
     : html;

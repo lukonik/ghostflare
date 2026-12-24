@@ -195,7 +195,8 @@ function compose(
           );
     return articleText(source.childNodes, plaintext).slice(0, 500);
   }
-  const preheader = replacements(target, origin)(previewText());
+  const replace = replacements(target, origin);
+  const preheader = replace(previewText());
   emailLinks(fragment.childNodes, postUrl, directLinks);
   const site = escapeHtml(options.site);
   const title = escapeHtml(post.title);
@@ -238,16 +239,18 @@ function compose(
       <a class="badge" href="https://ghost.org/?via=pbg-newsletter" target="_blank">Powered by Ghost</a>
     </footer>
   </main>`;
-  return { subject: post.email_subject || post.title, title, preheader, body };
+  return { subject: post.email_subject || post.title, title, preheader, body, replace };
 }
 
-function messageText(body: string) {
-  const [main] = parseArticle(body).childNodes;
+function messageText(
+  main: Node,
+  paragraphText: (node: DefaultTreeAdapterTypes.Element, text: string) => string,
+) {
   if (!("tagName" in main) || main.tagName !== "main") return plaintext([main]).trim();
   return main.childNodes
     .map((node) => {
       if ("tagName" in node && node.tagName === "article")
-        return articleText(node.childNodes, plaintext);
+        return articleText(node.childNodes, plaintext, paragraphText);
       return plaintext([node])
         .replace(/\n{3,}/g, "\n\n")
         .trim();
@@ -256,11 +259,33 @@ function messageText(body: string) {
     .join("\n\n");
 }
 
-function format({ subject, title, preheader, body }: ReturnType<typeof compose>) {
+function format({ subject, title, preheader, body, replace }: ReturnType<typeof compose>) {
+  const fragment = parseArticle(body);
+  const paragraphs: DefaultTreeAdapterTypes.Element[] = [];
+  // Ghost normalizes the template before substitution. An empty first name
+  // can leave two spaces in plaintext and a recipient can supply literal markers.
+  const text = messageText(fragment.childNodes[0], (node, value) => {
+    if (!node.attrs.some((attr) => attr.name === "data-email-helpers")) return value;
+    paragraphs.push(node);
+    return replace(value);
+  });
+  if (paragraphs.length) {
+    // Adjacent Lexical leaves can form one text node. Only replace text,
+    // so subscriber data stays escaped and cannot change link attributes.
+    function personalize(node: Node) {
+      if ("value" in node) node.value = replace(node.value);
+      if ("childNodes" in node) node.childNodes.forEach(personalize);
+    }
+    for (const paragraph of paragraphs) {
+      paragraph.attrs = paragraph.attrs.filter((attr) => attr.name !== "data-email-helpers");
+      personalize(paragraph);
+    }
+    body = serialize(fragment);
+  }
   return {
     subject,
     html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${styles}</style></head><body data-testid="email-preview-body"><span class="preheader" hidden>${escapeHtml(preheader)}</span>${body}</body></html>`,
-    plaintext: messageText(body),
+    plaintext: text,
   };
 }
 

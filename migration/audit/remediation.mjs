@@ -1769,6 +1769,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 84,
+    finding: "G08b",
+    group: "ghost",
+    tests: ["newsletter-paragraph-helpers.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Recognize marked helpers in ordinary newsletter paragraphs and retain literal braces and unknown names",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-service.js",
+        "Expand the preview identity once in visible paragraph text for free, paid and unfiltered email",
+      ],
+      [
+        "ghost/core/server/services/email-service/sending-service.js",
+        "Resolve subscriber names, fallback text, email and membership status for each delivered greeting",
+      ],
+      [
+        "ghost/core/server/lib/mailgun/mailgun-recipient-variables.ts",
+        "Keep subscriber data escaped in paragraph HTML and literal in the plaintext message",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
