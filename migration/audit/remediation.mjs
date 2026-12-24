@@ -1149,6 +1149,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 75,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-callouts.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Convert a legacy translucent callout to white while preserving inline markup and absent fields",
+      ],
+    ],
+  },
+  {
+    issue: 75,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/callout/CalloutNode.ts",
+        "Render null callout fields with the default lightbulb and blue background without changing saved fields",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/callout/callout-renderer.ts",
+        "Unwrap nested callout blocks and retain formatting on converted web and newsletter cards",
+      ],
+    ],
+  },
+  {
+    issue: 75,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve the converted callout across renames and rejected edits and expand links in web HTML",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Keep callout emoji and text together and resolve preview links after deriving the free preheader",
+      ],
+      [
+        "ghost/core/server/lib/email-rendering/partials/card-styles.hbs",
+        "Apply the default newsletter callout palette and the border on the white card",
+      ],
+    ],
+  },
+  {
+    issue: 75,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-callouts-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save the revised callout text and reopen the converted post before publishing",
+      ],
+    ],
+  },
+  {
+    issue: 75,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/CalloutNode.tsx",
+        "Reopen the converted white callout and keep the bold text when editing its nested content",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

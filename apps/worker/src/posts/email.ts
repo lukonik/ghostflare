@@ -5,7 +5,7 @@ import { escapeHtml, checkLink } from "./card-html";
 import type { EmailTarget } from "./email-cards";
 import { renderLexical } from "./lexical";
 import { tagged } from "./outbound-links";
-import { articleText, listText, parseArticle } from "./plaintext";
+import { articleText, isCallout, listText, parseArticle } from "./plaintext";
 
 type EmailPost = Pick<
   Post,
@@ -69,7 +69,8 @@ function plaintext(nodes: Node[]): string {
       const text = plaintext(node.childNodes);
       if (node.tagName === "a") {
         const url = node.attrs.find((attr) => attr.name === "href")?.value.replace(/^mailto:/i, "");
-        return url && url !== "#" && url !== text ? text + " [" + url + "]" : text;
+        if (!url || url.startsWith("#") || url === text) return text;
+        return text.trim() ? text + " [" + url + "]" : text + url;
       }
       if (node.tagName === "br") return "\n";
       if (node.tagName === "hr") return "\n----------------------------------------\n";
@@ -104,8 +105,8 @@ p,figure,pre,.kg-card{margin:0 0 1.5em;line-height:1.6}
 img{max-width:100%;height:auto}
 .feature-image{margin-bottom:24px}
 figcaption{text-align:center}
-pre,.kg-callout-card{padding:16px;background:#f4f6f8;border-radius:5px;white-space:pre-wrap}
-.kg-callout-emoji{float:left;margin-right:12px}
+pre{padding:16px;background:#f4f6f8;border-radius:5px;white-space:pre-wrap}
+.kg-callout-card-accent a{color:#fff}
 .kg-align-center{text-align:center}
 .kg-button-card{font-size:18px}
 .kg-file-card{padding:16px;border:1px solid #e0e7eb;border-radius:5px}
@@ -165,13 +166,18 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
   const boundary = raw.indexOf("<!--members-only-->");
   const locked = !hasAccess && boundary !== -1;
   const fragment = parseArticle(locked ? raw.slice(0, boundary) : raw);
-  emailLinks(fragment.childNodes, postUrl);
-  // An empty quote still has a marker in email text, but no excerpt.
+  // Unlike button and image URLs, links inside calloutText are still
+  // relative when Ghost derives the preheader from the filtered article.
+  emailLinks(
+    fragment.childNodes.filter((node) => !isCallout(node)),
+    postUrl,
+  );
   const preheader =
     post.custom_excerpt ||
     (plaintext(fragment.childNodes).trim()
       ? articleText(fragment.childNodes, plaintext).slice(0, 500)
       : post.title + " – ");
+  emailLinks(fragment.childNodes.filter(isCallout), postUrl);
   const site = escapeHtml(options.site);
   const title = escapeHtml(post.title);
   const url = escapeHtml(postUrl);

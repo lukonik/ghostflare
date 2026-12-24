@@ -14,6 +14,28 @@ const cta = z.object({
 });
 export const emailCards = [email, cta] as const;
 
+// The default newsletter palette is opaque, unlike the Source web colors.
+const calloutColors = new Map([
+  ["grey", "#f1f2f4"],
+  ["white", "#fff"],
+  ["blue", "#E9F6FB"],
+  ["green", "#E8F8EA"],
+  ["yellow", "#FCF4E3"],
+  ["red", "#FBE9E9"],
+  ["pink", "#FCEEF8"],
+  ["purple", "#F2EDFC"],
+  ["accent", "#FF1A75"],
+]);
+
+export function emailCalloutStyle(color: string) {
+  const background = calloutColors.get(color);
+  let style = "display: flex; margin: 0 0 1.5em 0; padding: 24px; border-radius: 8px;";
+  if (background) style += " background: " + background + ";";
+  if (color === "white") style += " border: 1px solid #dddedf;";
+  if (color === "accent") style += " color: #fff;";
+  return ` style="${style}"`;
+}
+
 // Ghost converts figures to divs after inlining CSS for Outlook.
 export function emailFigure(classes: string, content: string, caption?: string | null) {
   const label = caption

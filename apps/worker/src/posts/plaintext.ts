@@ -106,6 +106,10 @@ function hasClass(node: DefaultTreeAdapterTypes.Element, name: string) {
   return node.attrs.some((attr) => attr.name === "class" && attr.value.split(/\s+/).includes(name));
 }
 
+export function isCallout(node: Node | undefined) {
+  return !!node && "tagName" in node && hasClass(node, "kg-callout-card");
+}
+
 // Ghost separates major headings from preceding blocks with an extra
 // newline. Keep explicit breaks inside a quote distinct from block spacing.
 export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => string) {
@@ -118,7 +122,27 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
   let from = 0;
   function flush(end: number) {
     if (from === end) return;
-    const value = text(childNodes.slice(from, end)).trim();
+    const run = childNodes.slice(from, end);
+    // The emoji and text divs are inline in Ghost's text conversion. Adjacent
+    // callouts also share a line. Only literal breaks introduce newlines.
+    if (run.some(isCallout)) {
+      const inline = run.flatMap((node) => {
+        if (!("tagName" in node)) return [node];
+        if (emailText && hasClass(node, "kg-image-card")) {
+          const [image, caption] = node.childNodes;
+          return caption && "childNodes" in caption ? [image, ...caption.childNodes] : [image];
+        }
+        if (!isCallout(node)) return [node];
+        return node.childNodes.flatMap((part) => ("childNodes" in part ? part.childNodes : [part]));
+      });
+      const value = (emailText ?? rawText)(inline)
+        .replace(/[ \t]+/g, " ")
+        .replace(/^ | $/gm, "");
+      if (value.replaceAll("\n", "")) append(value);
+      else if (value) blocks.push(value);
+      return;
+    }
+    const value = text(run).trim();
     if (value) append(value);
   }
   for (const [index, node] of childNodes.entries()) {
@@ -141,21 +165,32 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
       from = index + 1;
       continue;
     }
+    if (emailText && hasClass(node, "kg-button-card")) {
+      flush(index);
+      append(emailText(node.childNodes).trim());
+      from = index + 1;
+      continue;
+    }
     if (emailText && hasClass(node, "kg-image-card")) {
+      const [image, caption] = node.childNodes;
+      const first = caption && "tagName" in caption ? caption.childNodes[0] : undefined;
+      const paragraph = first && "tagName" in first && first.tagName === "p";
+      // An inline caption continues adjacent callouts. A caption that
+      // starts a paragraph still has a block boundary of its own.
+      if (!paragraph && (isCallout(childNodes[index - 1]) || isCallout(childNodes[index + 1])))
+        continue;
       flush(index);
       // An image contributes no text of its own. A linked image contributes
       // its destination immediately before an inline caption.
-      const [image, caption] = node.childNodes;
       const href =
         image && "tagName" in image && image.tagName === "a"
           ? image.attrs.find((attr) => attr.name === "href")?.value
           : undefined;
       const link = href && href !== "#" ? href.replace(/^mailto:/i, "") : "";
       if (caption && "tagName" in caption) {
-        const first = caption.childNodes[0];
         const line = emailText(caption.childNodes).replace(/[ \t]+/g, " ");
         if (line.trim()) {
-          const gap = first && "tagName" in first && first.tagName === "p" ? "\n\n" : "";
+          const gap = paragraph ? "\n\n" : "";
           append((link + gap + line).trim());
         } else {
           if (link) append(link);

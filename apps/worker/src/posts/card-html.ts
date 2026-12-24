@@ -36,6 +36,22 @@ const inline = new Set([
   "sub",
 ]);
 const formatting = new Set(["italic", "underline", "line-through"]);
+// Older callouts can contain block markup from pasted text. The renderer
+// unwraps these elements, retaining only their validated inline children.
+const calloutBlocks = new Set([
+  "div",
+  "section",
+  "blockquote",
+  "ul",
+  "ol",
+  "li",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+]);
 
 export function checkLink(value: string, origin: string) {
   const url = new URL(value, origin);
@@ -94,9 +110,10 @@ export function resolveCardUrls(serialized: string, origin: string) {
   return changed ? JSON.stringify(document) : serialized;
 }
 
-function validate(node: DefaultTreeAdapterTypes.Element, origin: string) {
+function validate(node: DefaultTreeAdapterTypes.Element, origin: string, callout: boolean) {
   const tag = node.tagName;
-  if (!inline.has(tag) && tag !== "span" && tag !== "p") throw new Error("Unsupported card HTML");
+  if (!inline.has(tag) && tag !== "span" && tag !== "p" && !(callout && calloutBlocks.has(tag)))
+    throw new Error("Unsupported card HTML");
   for (const { name, value } of node.attrs) {
     if (tag === "a") {
       if (name === "href") {
@@ -129,13 +146,12 @@ export function cardHtml(
       if (!("tagName" in node)) throw new Error("Unsupported card content");
       const href = node.attrs.find((attr) => attr.name === "href");
       if (replace && href) href.value = replace(href.value, true);
-      validate(node, origin);
+      validate(node, origin, field === "callout");
       // Koenig wraps email personalization helpers in inline code while editing.
       const helper =
         field === "email" && node.tagName === "code" && /\{[^}]*\}/.test(serialize(node));
       node.childNodes = clean(node.childNodes);
       if (helper) return node.childNodes;
-      // Callout's cleanDOM unwraps the nested editor's paragraph and span.
       if (field === "callout" && !inline.has(node.tagName)) return node.childNodes;
       return [node];
     });

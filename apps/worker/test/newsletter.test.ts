@@ -69,6 +69,72 @@ function post(...children: unknown[]) {
   } as const;
 }
 
+test("callout links stay relative in the free preheader and resolve in the web and email bodies", () => {
+  const draft = post({
+    type: "callout",
+    calloutEmoji: null,
+    calloutText:
+      '<section>Take  <a href="/desk//tickets">tickets</a><br>  <a href="#pier">here</a></section>',
+  });
+  const html = renderLexical(draft.lexical, origin);
+  expect(html).toContain(
+    `Take  <a href="${origin}/desk/tickets">tickets</a><br>  <a href="#pier">here</a>`,
+  );
+  expect(contentText(html)).toBe("💡Take tickets\nhere");
+  const preview = renderEmail(draft, { ...options, status: "free" });
+  expect(preview.html).toContain("💡Take tickets [/desk//tickets]\nhere</span>");
+  expect(preview.plaintext).toContain(
+    `💡Take tickets [${origin}/desk//tickets]\nhere [${origin}/p/draft-id/#pier]`,
+  );
+});
+
+test("adjacent callouts keep explicit breaks, nonbreaking spaces and the empty emoji choice", () => {
+  const draft = post(
+    paragraph("Start"),
+    { type: "callout", calloutEmoji: "", calloutText: "<br>Line<br><br><br>Next" },
+    { type: "callout", calloutEmoji: "", calloutText: "&nbsp;<mark>time</mark><br>" },
+    paragraph("End"),
+  );
+  const expected = "Start\n\n\nLine\n\n\nNext\u00a0time\n\n\nEnd";
+  expect(contentText(renderLexical(draft.lexical, origin))).toBe(expected);
+  expect(renderEmail(draft, options).plaintext).toContain(expected);
+});
+
+test("email separates buttons from callouts and keeps inline image captions on the same line", () => {
+  const first = { type: "callout", calloutEmoji: "", calloutText: "One" };
+  const button = { type: "button", buttonText: "Button", buttonUrl: "/times/" };
+  const image = { type: "image", src: origin + "/ferry.jpg", caption: "Caption" };
+  const draft = post(first, button, first, image, { ...first, calloutText: "Two" });
+  const preview = renderEmail(draft, { ...options, status: "free" });
+  const expected = `One\n\nButton [${origin}/times/]\n\nOneCaptionTwo`;
+  expect(preview.html).toContain(expected + "</span>");
+  expect(preview.plaintext).toContain(expected);
+});
+
+test("empty callout links contribute their destination without brackets", () => {
+  const draft = post({
+    type: "callout",
+    calloutEmoji: "",
+    calloutText: 'Go <a href="/x//y?q=a//b"> </a>',
+  });
+  expect(renderLexical(draft.lexical, origin)).toContain(`href="${origin}/x/y?q=a/b"`);
+  const preview = renderEmail(draft, { ...options, status: "free" });
+  expect(preview.html).toContain("Go /x//y?q=a//b</span>");
+  expect(preview.plaintext).toContain(`Go ${origin}/x//y?q=a//b`);
+});
+
+test("unwrapping callout blocks still validates nested links and leaves caption rules unchanged", () => {
+  const badLink = post({
+    type: "callout",
+    calloutText: '<div><a href="file:///notes">Notes</a></div>',
+  });
+  expect(() => renderLexical(badLink.lexical, origin)).toThrow("Unsupported card link");
+  const badAttribute = post({ type: "callout", calloutText: '<h2 id="header">Notes</h2>' });
+  expect(() => renderLexical(badAttribute.lexical, origin)).toThrow("Unsupported card attribute");
+  const code = post({ type: "codeblock", code: "sample", caption: "<h2>Notes</h2>" });
+  expect(() => renderLexical(code.lexical, origin)).toThrow("Unsupported card HTML");
+});
+
 test("adjacent code blocks keep their whitespace with separate web and email captions", () => {
   const code = "\n  list(1,  2);\n\n\n\treturn 1;  ";
   const draft = post(

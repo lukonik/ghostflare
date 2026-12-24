@@ -5,6 +5,7 @@ import { imageCard, renderImage } from "./image-card";
 import { cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
 import {
   emailCards,
+  emailCalloutStyle,
   emailDivider,
   emailFigure,
   renderEmailCard,
@@ -86,9 +87,9 @@ const button = z.object({
 });
 const callout = z.object({
   type: z.literal("callout"),
-  calloutText: z.string().default(""),
-  calloutEmoji: z.string().default("💡"),
-  backgroundColor: z.string().default("blue"),
+  calloutText: z.string().nullish(),
+  calloutEmoji: z.string().nullish(),
+  backgroundColor: z.string().nullish(),
   visibility,
 });
 const divider = z.object({ type: z.literal("horizontalrule"), visibility });
@@ -121,14 +122,22 @@ function renderButton(node: z.infer<typeof button>, origin: string) {
   return `<div class="kg-card kg-button-card kg-align-${node.alignment || "center"}">${link}</div>`;
 }
 
-function renderCallout(node: z.infer<typeof callout>, origin: string) {
+function renderCallout(node: z.infer<typeof callout>, origin: string, email?: EmailTarget) {
   const background = node.backgroundColor || "blue";
   const color = /^[a-zA-Z\d-]+$/.test(background) ? background : "white";
-  const emoji = node.calloutEmoji
-    ? `<div class="kg-callout-emoji">${textContent(node.calloutEmoji)}</div>`
-    : "";
-  const body = cardHtml(node.calloutText, origin, "callout");
-  return `<div class="kg-card kg-callout-card kg-callout-card-${color}">${emoji}<div class="kg-callout-text">${body}</div></div>`;
+  const icon = node.calloutEmoji ?? "💡";
+  const iconStyle = email ? ' style="padding-right: 12px; font-size: 20px;"' : "";
+  const emoji = icon ? `<div class="kg-callout-emoji"${iconStyle}>${textContent(icon)}</div>` : "";
+  // Ghost expands root-relative anchors in web HTML only. The saved card
+  // and the newsletter preheader retain the author's original destination.
+  function webLink(value: string, isLink?: boolean) {
+    if (!isLink || !/^\/(?!\/)/.test(value)) return value;
+    // The web URL join also folds repeated slashes in query parameters.
+    return new URL(value, origin).href.replace(/([^:/])\/{2,}/g, "$1/");
+  }
+  const body = cardHtml(node.calloutText ?? "", origin, "callout", email ? undefined : webLink);
+  const style = email ? emailCalloutStyle(color) : "";
+  return `<div class="kg-card kg-callout-card kg-callout-card-${color}"${style}>${emoji}<div class="kg-callout-text">${body}</div></div>`;
 }
 
 const document = z.object({
@@ -402,7 +411,7 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
       if (block.type === "codeblock") return renderCode(block, origin, email);
       if (block.type === "horizontalrule") return email ? emailDivider : "<hr>";
       if (block.type === "button") return renderButton(block, origin);
-      if (block.type === "callout") return renderCallout(block, origin);
+      if (block.type === "callout") return renderCallout(block, origin, email);
       if (block.type === "list") return renderList(block, origin);
       if (email && (block.type === "audio" || block.type === "video")) {
         const label = block.type === "audio" ? block.title || "Listen to audio" : "Watch video";
