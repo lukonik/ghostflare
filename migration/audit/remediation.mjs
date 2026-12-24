@@ -604,6 +604,63 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 66,
+    finding: "G03d",
+    group: "koenig/kg-default-transforms",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-transforms/src/transforms/merge-list-nodes.ts",
+        "Merge adjacent lists of the same type in the editor",
+      ],
+    ],
+  },
+  {
+    issue: 66,
+    finding: "G03d",
+    group: "koenig/koenig-lexical",
+    tests: ["list-editor.test.ts"],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/plugins/KoenigBehaviourPlugin.tsx",
+        "Edit adjacent bullet and numbered lists across reloads",
+      ],
+    ],
+  },
+  {
+    issue: 66,
+    finding: "G03d",
+    group: "koenig/kg-lexical-html-renderer",
+    tests: ["list-api.test.ts"],
+    operations: [
+      [
+        "koenig/kg-lexical-html-renderer/src/transformers/element/list.ts",
+        "Render flat list items in document order with their original list boundaries",
+      ],
+      [
+        "koenig/kg-lexical-html-renderer/src/utils/TextContent.ts",
+        "Keep shared inline formats open across adjacent list text nodes",
+      ],
+    ],
+  },
+  {
+    issue: 66,
+    finding: "G03d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve flat lists in post and page HTML and plaintext",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Preserve list markers and item boundaries in email previews",
+      ],
+      ["ghost/content/themes/source", "Style adjacent lists on desktop and mobile Source articles"],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

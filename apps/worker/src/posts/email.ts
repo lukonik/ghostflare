@@ -5,6 +5,7 @@ import { escapeHtml, checkLink } from "./card-html";
 import type { EmailTarget } from "./email-cards";
 import { renderLexical } from "./lexical";
 import { tagged } from "./outbound-links";
+import { listText } from "./plaintext";
 
 type EmailPost = Pick<
   Post,
@@ -54,11 +55,24 @@ function emailLinks(nodes: Node[], postUrl: string) {
   }
 }
 
+function emailSummary(nodes: Node[]) {
+  const summary = plaintext(nodes);
+  // Only remove surrounding block breaks for lists. A leading space is
+  // part of the first item marker.
+  if (nodes.some((node) => "tagName" in node && (node.tagName === "ol" || node.tagName === "ul")))
+    return summary.replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");
+  return summary.trim();
+}
+
 function plaintext(nodes: Node[]): string {
   return nodes
     .map((node) => {
-      if ("value" in node) return node.value;
+      // Remove template indentation before adding the list markers, whose
+      // alignment must survive the final newline cleanup.
+      if ("value" in node) return node.value.replace(/[ \t]*\n[ \t]*/g, "\n");
       if (!("tagName" in node)) return "";
+      if (node.tagName === "ul" || node.tagName === "ol")
+        return "\n\n" + listText(node, plaintext) + "\n\n";
       const text = plaintext(node.childNodes);
       if (node.tagName === "a") {
         const url = node.attrs.find((attr) => attr.name === "href")?.value;
@@ -70,7 +84,7 @@ function plaintext(nodes: Node[]): string {
         /^h[1-6]$/.test(node.tagName) ||
         ["p", "div", "pre", "figure", "section", "footer"].includes(node.tagName)
       )
-        return text + "\n\n";
+        return text.replace(/[ \t]*\n[ \t]*/g, "\n") + "\n\n";
       return text;
     })
     .join("");
@@ -153,7 +167,7 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
   const locked = !hasAccess && boundary !== -1;
   const fragment = parseFragment(locked ? raw.slice(0, boundary) : raw);
   emailLinks(fragment.childNodes, postUrl);
-  const preheader = post.custom_excerpt || plaintext(fragment.childNodes).trim().slice(0, 500);
+  const preheader = post.custom_excerpt || emailSummary(fragment.childNodes).slice(0, 500);
   const site = escapeHtml(options.site);
   const title = escapeHtml(post.title);
   const url = escapeHtml(postUrl);
@@ -203,7 +217,6 @@ function format({ subject, title, preheader, body }: ReturnType<typeof compose>)
     subject,
     html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${styles}</style></head><body data-testid="email-preview-body"><span class="preheader" hidden>${escapeHtml(preheader)}</span>${body}</body></html>`,
     plaintext: plaintext(parseFragment(body).childNodes)
-      .replace(/[ \t]*\n[ \t]*/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim(),
   };

@@ -2072,7 +2072,7 @@
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
-          55, 56, 57, 58, 59, 62, 63, 64, 65
+          55, 56, 57, 58, 59, 62, 63, 64, 65, 66
         ],
         "operations": [
           {
@@ -4071,6 +4071,30 @@
             "target": "apps/worker/src/posts/listing.ts matches the page query errors and default field selection after boolean conversion.",
             "gaps": ["G12"],
             "issues": [65]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Preserve flat lists in post and page HTML and plaintext",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts stores the submitted document and rendered HTML. apps/worker/src/posts/plaintext.ts preserves list markers on authorized reads.",
+            "gaps": ["G03"],
+            "issues": [66]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Preserve list markers and item boundaries in email previews",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts formats the list after selecting the audience. Check free preview HTML and plaintext.",
+            "gaps": ["G03", "G08"],
+            "issues": [66]
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Style adjacent lists on desktop and mobile Source articles",
+            "classification": "port",
+            "target": "apps/worker/src/source/screen.css preserves the Source list indentation, item spacing and markers.",
+            "gaps": ["G03", "G05"],
+            "issues": [66]
           }
         ],
         "status": "in-progress",
@@ -4129,7 +4153,8 @@
           "#62 · G06c · migration/remediation/G06c.md · The Worker at c08a1a0 missed 21 page UUID assertions. packages/parity/test/page-uuid.test.ts checks anonymous API reads, protected text, live redirects and fresh draft previews after withdrawal against Ghost 6.85.0. packages/database/test/content-query.test.ts separates keyed and theme projections.",
           "#63 · G06c · migration/remediation/G06c-comments.md · The Worker at 72826b9 omitted published post UUIDs and returned the old permalink in moderation after withdrawal. packages/parity/test/comment-post.test.ts and comment-access.test.ts compare anonymous, member and staff reads with Ghost 6.85.0. packages/database/test/comments.test.ts checks restricted data and withdrawal.",
           "#64 · G06c and G10a · migration/remediation/G06c-reports.md · The Worker at 6e2ba41 returned the provider key in eight staff report checks. packages/parity/test/report-uuid.test.ts compares tracked visits, Admin identifiers, filters, counts and previews for live and withdrawn posts and pages. publication-analytics.test.ts and admin-tokens.test.ts cover staff and denied callers.",
-          "#65 · G12c · migration/remediation/G12c-page-relations.md · packages/parity/test/page-relations.test.ts compares page tags and authors across ID, slug and browse on Ghost 6.85.0 and the local Worker. The original Worker at bef7026 omitted projected tags by ID and added authors by slug."
+          "#65 · G12c · migration/remediation/G12c-page-relations.md · packages/parity/test/page-relations.test.ts compares page tags and authors across ID, slug and browse on Ghost 6.85.0 and the local Worker. The original Worker at bef7026 omitted projected tags by ID and added authors by slug.",
+          "#66 · migration/remediation/G03d-lists.md · Admin and Content compare post and page HTML, plaintext and excerpts. Free email preview retains numbering and marker spacing. Source styles are checked in the private preview and published article at two widths."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -4185,7 +4210,8 @@
           "#62 · Independent checks matched UUIDs and protected text in all 36 requests and public Source layouts at two widths. Private-site redirect caching needs a decision. Comment relations and reporting IDs remain open under G06c.",
           "#63 · Independent review confirmed the staff preview and protected reader responses. Corrected pin and count handling on projected comments. All 225 final requests per site agreed. Returning withdrawn discussions to readers still needs a decision.",
           "#64 · Independent review confirmed that only the matched staff row changes and provider requests retain a separate key. Distinct text checks both previews. Seven desktop pairs confirmed report values and existing G15f differences. Direct provider identifiers need a decision.",
-          "#65 · Independent review found that a single author and projected browse could mask ordering or missing default relations. The expanded page comparison covers two writers, default browse, an internal first tag and repeat cache hits. Hosted cache invalidation remains open."
+          "#65 · Independent review found that a single author and projected browse could mask ordering or missing default relations. The expanded page comparison covers two writers, default browse, an internal first tag and repeat cache hits. Hosted cache invalidation remains open.",
+          "#66 · Review exposed truncated page excerpts and incorrect preheader spacing. The list margin reset also overrode Source block spacing. See the paired results and review."
         ]
       }
     },
@@ -4793,10 +4819,24 @@
         "classification": "reuse",
         "target": "Shared Lexical transforms. Check nested paragraphs, adjacent lists and alignment after save and reopen.",
         "gaps": ["G03"],
-        "issues": [11, 24],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "issues": [11, 24, 66],
+        "status": "in-progress",
+        "evidence": [
+          "#66 · migration/remediation/G03d-lists.md · packages/parity/test/list-editor.test.ts exercises deletion between like and mixed lists, saved item values and order."
+        ],
+        "review": [
+          "#66 · Review confirmed the merge belongs to Koenig. Alignment, nested paragraphs and nested lists remain separate obligations."
+        ],
+        "operations": [
+          {
+            "path": "koenig/kg-default-transforms/src/transforms/merge-list-nodes.ts",
+            "operation": "Merge adjacent lists of the same type in the editor",
+            "classification": "reuse",
+            "target": "The default Koenig transforms used in apps/worker/src/admin/editor/body.tsx combine neighboring bullet lists while retaining mixed list boundaries.",
+            "gaps": ["G03"],
+            "issues": [66]
+          }
+        ]
       }
     },
     {
@@ -4868,7 +4908,7 @@
         "classification": "replace",
         "target": "apps/worker/src/posts/lexical.ts dispatches supported web and email nodes without jsdom. Verify each markup, media and access branch. General renderer equivalence remains open.",
         "gaps": ["G03", "G04", "G06", "G08"],
-        "issues": [11, 16, 17, 24, 25, 26, 34, 51],
+        "issues": [11, 16, 17, 24, 25, 26, 34, 51, 66],
         "status": "in-progress",
         "evidence": [
           "#11 Paragraph and extended-text rendering only → apps/worker/src/posts/lexical.ts. Shared preview compared in packages/parity/test/draft.test.ts. G03 retains other nodes and transforms.",
@@ -4878,7 +4918,8 @@
           "#25 · migration/sessions/phase-7.md · The shared responsive-images comparison checked raw attributes, DOM and network requests. apps/worker/test/image-html.test.ts covers old, linked and already upgraded cards.",
           "#26 · migration/sessions/phase-7.md · packages/parity/test/media-api.test.ts compares public and restricted reads. Removing the observed poster URL in media-cards.test.ts failed the Source assertion on both targets.",
           "#34 · migration/sessions/phase-7.md · packages/parity/test/newsletter-{cards,preview}.test.ts compare email and public output on both targets. apps/worker/test/newsletter.test.ts covers web-only blocks, filtered cards, inline formatting and invalid nested markup.",
-          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-api.test.ts compares exact post and page HTML, edits, stale rejection, an empty heading, fallback, H7, formatted labels, breaks, fragment links and duplicate numbering. Both sites accepted the H2 refused on f7ab491."
+          "#51 · migration/remediation/G03d.md · packages/parity/test/heading-api.test.ts compares exact post and page HTML, edits, stale rejection, an empty heading, fallback, H7, formatted labels, breaks, fragment links and duplicate numbering. Both sites accepted the H2 refused on f7ab491.",
+          "#66 · migration/remediation/G03d-lists.md · packages/parity/test/list-api.test.ts checks original post and page documents, stale rejection, adjacent lists, inline wrappers and ordered starts. The original Worker failed to create the draft with 422."
         ],
         "review": [
           "Independent review checked the pilot scope. Unhandled nodes are refused before persistence.",
@@ -4889,7 +4930,8 @@
           "#26 · Independent review found partial card input could bypass validation. Reject unsafe or incomplete media before writing. Native controls also support the scriptless preview.",
           "#34 · The comparison deliberately leaked the protected paragraph into a free HTML response and failed on both targets. G03 and G08 retain the remaining card formats and visibility combinations.",
           "#44 · apps/worker/src/posts/lexical.ts implements a subset of rendering. G03 and G04e cover unverified blocks and captions. Current checks do not demonstrate the proposed general renderer reuse.",
-          "#51 · Review identified quote and nonbreaking space differences. Expanded checks passed on both targets after correction. Advanced inline behavior remains open under G03h."
+          "#51 · Review identified quote and nonbreaking space differences. Expanded checks passed on both targets after correction. Advanced inline behavior remains open under G03h.",
+          "#66 · Independent review identified split wrappers across formatted text. The comparison now covers both directions of overlapping bold and italic runs. Advanced link behavior remains under G03h."
         ],
         "operations": [
           {
@@ -4939,6 +4981,22 @@
             "target": "apps/worker/src/posts/lexical.ts counts slug occurrences across heading levels in a single render.",
             "gaps": ["G03"],
             "issues": [51]
+          },
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/transformers/element/list.ts",
+            "operation": "Render flat list items in document order with their original list boundaries",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts selects the tag by list type and renders inline items and integer start attributes. The original Lexical remains editable.",
+            "gaps": ["G03"],
+            "issues": [66]
+          },
+          {
+            "path": "koenig/kg-lexical-html-renderer/src/utils/TextContent.ts",
+            "operation": "Keep shared inline formats open across adjacent list text nodes",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts preserves shared wrappers across list text runs and closes them at links and list item boundaries.",
+            "gaps": ["G03"],
+            "issues": [66]
           }
         ]
       }
@@ -5083,7 +5141,7 @@
         "classification": "reuse",
         "target": "Browser Koenig editor in React Admin. Check card insertion, deletion, uploads, autosave and editable reopening.",
         "gaps": ["G03", "G04", "G15", "G18"],
-        "issues": [11, 12, 17, 20, 24, 26, 30, 32, 51, 60, 61],
+        "issues": [11, 12, 17, 20, 24, 26, 30, 32, 51, 60, 61, 66],
         "status": "in-progress",
         "evidence": [
           "#11 Reused published 2.5.5 in apps/worker/src/admin/editor/body.tsx. packages/parity/test/draft.test.ts preserved the same paragraph across edits and reopen.",
@@ -5096,7 +5154,8 @@
           "#32 · migration/sessions/phase-7.md · apps/worker/src/admin/editor/body.tsx enables the packaged public preview feature. packages/parity/test/tier-access.test.ts supplies the node shape via Admin on both targets.",
           "#51 · migration/remediation/G03d.md · packages/parity/test/heading-editor.test.ts verifies Owner conversion, reopening and subsequent edits against Ghost. The initial Worker save failed with 422. Both sites now return 200 and show the new label and ID.",
           "#60 · G04d · migration/remediation/G04d-recovery.md · packages/parity/test/media-recovery.test.ts and media-cancellation.test.ts check saved post and page video sources before and after replacement, preview metadata and retained objects. The old Worker dropped the video after a thumbnail failure.",
-          "#61 · G04d · migration/remediation/G04d-selection.md · packages/parity/test/media-selection.test.ts · Automatic selection, focus, editable fields, the 2px outline and deselection agreed on both targets. packages/parity/test/media-cards.test.ts checks edit mode before entering text without additional clicks."
+          "#61 · G04d · migration/remediation/G04d-selection.md · packages/parity/test/media-selection.test.ts · Automatic selection, focus, editable fields, the 2px outline and deselection agreed on both targets. packages/parity/test/media-cards.test.ts checks edit mode before entering text without additional clicks.",
+          "#66 · migration/remediation/G03d-lists.md · packages/parity/test/list-editor.test.ts follows keyboard insertion, saving, reopening, revision and publication. The original Worker returned 422 at the editor save."
         ],
         "review": [
           "Independent #11 review verified the pending-edit flush fix. Card support and complete editor comparisons remain open.",
@@ -5109,7 +5168,8 @@
           "#32 · The comparison verifies stored content and gating. Manual divider insertion and keyboard editing remain open in G03.",
           "#51 · Visual review found the same heading in the reopened editors. The private preview matched after correcting Source styles. Mobile editor and focused states remain unverified.",
           "#60 · Independent review confirmed source validation and deletion guards remain. Four pairs show matching recovery controls. Selection, panel presentation and automatic edit mode remain open. The chooser returns an empty selection in Playwright.",
-          "#61 · Independent review prompted checking rendered visibility. The selected outline and panel states matched across 26 pairs. Wider editor layout remains under G15g."
+          "#61 · Independent review prompted checking rendered visibility. The selected outline and panel states matched across 26 pairs. Wider editor layout remains under G15g.",
+          "#66 · Specialist review identified a misplaced separator after clicking into the list on Ghost. The test navigates between items with arrow keys and verifies the caret before editing."
         ],
         "operations": [
           {
@@ -5231,6 +5291,14 @@
             "target": "Koenig 2.5.5 builds visibility controls from the host configuration. Video shows its design panel once a thumbnail is available.",
             "gaps": ["G04"],
             "issues": [61]
+          },
+          {
+            "path": "koenig/koenig-lexical/src/plugins/KoenigBehaviourPlugin.tsx",
+            "operation": "Edit adjacent bullet and numbered lists across reloads",
+            "classification": "reuse",
+            "target": "Koenig 2.5.5 registers the default transforms in the Admin editor. Save the resulting Lexical through the shared post API.",
+            "gaps": ["G03"],
+            "issues": [66]
           }
         ]
       }

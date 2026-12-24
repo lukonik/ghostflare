@@ -134,7 +134,9 @@ function pageFields(
 ) {
   const listing = "page" in options ? options : undefined;
   const identifier = "identifier" in options ? options.identifier : undefined;
-  const text = listing ? contentText(post.html) : paragraphText(post.html);
+  // Unlike flattened Source labels, a page's API text retains list markers.
+  const hasList = /<[ou]l\b/.test(post.html);
+  const text = listing || hasList ? contentText(post.html) : paragraphText(post.html);
   const { access } = post;
   const { fields } = options;
   const formats = listing?.formats ?? url.searchParams.get("formats")?.split(",") ?? ["html"];
@@ -147,7 +149,7 @@ function pageFields(
       ? { plaintext: text }
       : {}),
     excerpt: access
-      ? post.custom_excerpt || text.split(" ", 50).join(" ")
+      ? post.custom_excerpt || (hasList ? text.slice(0, 500) : text.split(" ", 50).join(" "))
       : post.html
         ? post.custom_excerpt || text.slice(0, 500)
         : "",

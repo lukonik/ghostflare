@@ -27,6 +27,12 @@ const heading = paragraph.extend({
   type: z.enum(["heading", "extended-heading"]),
   tag: z.string(),
 });
+const list = z.object({
+  type: z.literal("list"),
+  listType: z.enum(["bullet", "number"]),
+  start: z.unknown().optional(),
+  children: z.array(paragraph.extend({ type: z.literal("listitem") })),
+});
 // One HTML body is stored per post. Refuse a restricted web audience before
 // saving until individual cards can be gated for each reader.
 const visibility = z
@@ -163,6 +169,7 @@ const document = z.object({
       z.discriminatedUnion("type", [
         paragraph,
         heading,
+        list,
         z.object({ type: z.literal("paywall") }),
         image,
         codeblock,
@@ -234,16 +241,20 @@ function headingId(block: z.infer<typeof heading>, counts: Map<string, number>) 
   return count ? id + "-" + count : id;
 }
 
+const formats = [
+  [1, "strong"],
+  [2, "em"],
+  [4, "s"],
+  [8, "u"],
+  [16, "code"],
+] as const;
+
+const insideOut = [...formats].reverse();
+
 function renderInline(leaf: z.infer<typeof inline>, encode: typeof textContent) {
   if (leaf.type === "linebreak") return "<br>";
   let value = encode(leaf.text);
-  for (const [flag, tag] of [
-    [16, "code"],
-    [8, "u"],
-    [4, "s"],
-    [2, "em"],
-    [1, "strong"],
-  ] as const) {
+  for (const [flag, tag] of insideOut) {
     if (leaf.format & flag) value = "<" + tag + ">" + value + "</" + tag + ">";
   }
   return value;
@@ -263,6 +274,62 @@ function renderLink(node: z.infer<typeof link>, origin: string, encode: typeof t
     node.children.map((leaf) => renderInline(leaf, encode)).join("") +
     "</a>"
   );
+}
+
+type InlineChildren = z.infer<typeof paragraph>["children"];
+
+// Open formats used again soonest on the outside, as in Koenig TextContent.
+// Look ahead only until the same flag recurs or a link starts a fresh run.
+function nextUse(children: InlineChildren, index: number, flag: number) {
+  for (let i = index + 1; i < children.length; i++) {
+    const node = children[i];
+    if ("url" in node) break;
+    if ("format" in node && node.format & flag) return i;
+  }
+  return Infinity;
+}
+
+function renderListItem(children: InlineChildren, origin: string) {
+  let html = "";
+  const open: (typeof formats)[number][] = [];
+  for (const [index, node] of children.entries()) {
+    if ("url" in node) {
+      checkLink(node.url, origin);
+      html += `<a href="${escapeHtml(node.url)}">${renderListItem(node.children, origin)}</a>`;
+      continue;
+    }
+    if (node.type === "linebreak") {
+      html += "<br>";
+      continue;
+    }
+    const added = formats.filter((format) => node.format & format[0] && !open.includes(format));
+    added.sort(([a], [b]) => nextUse(children, index, a) - nextUse(children, index, b));
+    for (const format of added) {
+      html += `<${format[1]}>`;
+      open.push(format);
+    }
+    html += textContent(node.text);
+    let next = index + 1;
+    while (children[next]?.type === "linebreak") next++;
+    const sibling = children[next];
+    const keep = sibling && "format" in sibling ? sibling.format : 0;
+    const close = open.findIndex(([flag]) => !(keep & flag));
+    if (close >= 0) {
+      for (const [, tag] of open.splice(close).reverse()) html += `</${tag}>`;
+    }
+  }
+  return html;
+}
+
+// Koenig merges adjacent lists in the editor. A document submitted directly
+// through Admin keeps the author's list boundaries and numbering resets.
+function renderList(node: z.infer<typeof list>, origin: string) {
+  const tag = node.listType === "number" ? "ol" : "ul";
+  const start = Number.isInteger(node.start) && node.start !== 1 ? ` start="${node.start}"` : "";
+  const items = node.children
+    .map((item) => `<li>${renderListItem(item.children, origin)}</li>`)
+    .join("");
+  return `<${tag}${start}>${items}</${tag}>`;
 }
 
 // Email card visibility is independent of access to the post. An
@@ -295,6 +362,7 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
       if (block.type === "horizontalrule") return "<hr>";
       if (block.type === "button") return renderButton(block, origin);
       if (block.type === "callout") return renderCallout(block, origin);
+      if (block.type === "list") return renderList(block, origin);
       if (email && (block.type === "audio" || block.type === "video")) {
         const label = block.type === "audio" ? block.title || "Listen to audio" : "Watch video";
         return '<p><a href="' + escapeHtml(email.postUrl) + '">' + escapeHtml(label) + "</a></p>";

@@ -998,8 +998,19 @@ button.gh-form-input {
   font-size: 17px;
   letter-spacing: -0.01em;
 }
+.gh-content :where(ul, ol) {
+  margin: 0;
+  padding-left: 28px;
+}
+.gh-content li + li {
+  margin-top: 8px;
+}
 .gh-content > * + * {
   margin-top: 1.5em;
+}
+.gh-content > * + :is(ul, ol),
+.gh-content > :is(ul, ol) + p {
+  margin-top: 28px;
 }
 .has-serif-title .gh-content {
   --heading-factor: 1.15;
