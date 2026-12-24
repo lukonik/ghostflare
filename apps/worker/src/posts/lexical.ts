@@ -227,7 +227,7 @@ const document = z.object({
         callout,
         ...emailCards,
         mediaCards.file.extend({ visibility: currentVisibility }),
-        mediaCards.audio.extend({ visibility }),
+        mediaCards.audio.extend({ visibility: currentVisibility }),
         mediaCards.video.extend({ visibility }),
       ]),
     ),
@@ -537,7 +537,7 @@ function renderBlocks({ root }: z.infer<typeof document>, origin: string, email?
     if (block.type === "list") return renderList(block, origin);
     if (!("children" in block)) {
       const web = block.visibility?.web;
-      // A newsletter recipient may have no access to the download on the site.
+      // A newsletter recipient may not see the download or player on the site.
       const href = email && restrictedWeb(web) ? block.src : email?.postUrl;
       const html = renderMediaCard(block, origin, href);
       return email ? html : renderWebCard(html, web);

@@ -780,6 +780,44 @@ const recording = {
   duration: 3610.75,
 };
 
+test("a paid web player links to the recording for every newsletter member", () => {
+  const web = { nonMember: false, memberSegment: "status:-free" };
+  const email = { memberSegment: "status:free,status:-free" };
+  const draft = post({ ...recording, visibility: { web, email } });
+  expect(draft.html).toBe(
+    '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:-free" -->' +
+      post(recording).html +
+      "<!--kg-gated-block:end-->\n",
+  );
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail({ ...draft, visibility: "public" }, { ...options, status });
+    expect(mail.html.split(`href="${recording.src}"`).length - 1).toBe(5);
+    expect(mail.plaintext).toContain(`60:10 • Click to play audio [${recording.src}]`);
+    expect(mail.html).not.toContain("kg-gated-block");
+  }
+});
+
+test("a hidden player still validates the recording and artwork before omission", () => {
+  const visibility = {
+    web: { nonMember: false, memberSegment: "" },
+    email: { memberSegment: "status:free" },
+  };
+  const clip = { ...recording, visibility };
+  expect(post(clip).html).toBe("");
+  expect(() => post({ ...clip, src: origin + "/other.wav" }).html).toThrow("Invalid asset URL");
+  expect(() => post({ ...clip, src: "", thumbnailSrc: "/bad.png" }).html).toThrow(
+    "Invalid media thumbnail",
+  );
+  const draft = { ...post(clip), visibility: "public" } as const;
+  const free = renderEmail(draft, { ...options, status: "free" });
+  expect(free.plaintext).toContain(recording.src);
+  const paid = renderEmail(draft, options);
+  for (const body of [paid.html, paid.plaintext]) {
+    expect(body).not.toContain(recording.src);
+    expect(body).not.toContain("Click to play audio");
+  }
+});
+
 test("newsletter audio uses total minutes and keeps escaped titles and paragraph breaks", () => {
   const draft = post(paragraph("Start"), recording, paragraph("End"));
   const web = renderLexical(draft.lexical, origin);

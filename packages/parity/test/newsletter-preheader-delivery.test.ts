@@ -6,6 +6,7 @@ import { admin, type MailPublication, withMemberPublication } from "../member-he
 import { buttonAudiences, newsletterButtons } from "../newsletter-buttons";
 import { newsletterImages, imageCards, checkNewsletterImages } from "../newsletter-images";
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
+import { newsletterAudio, audioCards, checkNewsletterAudio } from "../newsletter-audio";
 import { newsletterFiles, fileCards, checkNewsletterFiles } from "../newsletter-files";
 import type { BulkAttempt } from "../staff-mail";
 
@@ -173,6 +174,46 @@ async function withDeliveries(
     { port: 37300, acceptBulk: true, complimentaryTiers: true },
   );
 }
+
+test("delivered audio newsletters track recording and public article links separately", async () => {
+  await withDeliveries(async (send, { page, origin, read }) => {
+    const recordings = await newsletterAudio(page.request, origin);
+    for (const message of await send("Soundings", recordings)) {
+      const status = message.paid ? "paid" : "free";
+      const cards = await page.evaluate(audioCards, message.html);
+      const links = checkNewsletterAudio(
+        recordings,
+        status,
+        opening + "\n\n" + note,
+        message.postUrl,
+        message,
+        cards,
+      );
+      for (const { hrefs, destination } of links) {
+        expect(new Set(hrefs).size, status + " distinct player links").toBe(5);
+        for (const href of hrefs) {
+          const url = new URL(href);
+          assert(
+            url.origin === origin && url.pathname.startsWith("/r/"),
+            "Expected a local recording link",
+          );
+          const redirect = await read(url.pathname + url.search);
+          expect(redirect.status).toBe(302);
+          const expected = new URL(destination);
+          expected.searchParams.set("ref", "ferry-journal-newsletter");
+          expected.searchParams.set("attribution_id", message.postId);
+          expected.searchParams.set("attribution_type", "post");
+          const location = redirect.headers.get("location");
+          const actual =
+            changed && message.paid && href === hrefs[4] && destination !== message.postUrl
+              ? message.postUrl
+              : location;
+          expect.soft(actual, status + " audio destination").toBe(expected.href);
+        }
+      }
+    }
+  });
+});
 
 test("delivered file newsletters track downloads and the public article separately", async () => {
   await withDeliveries(async (send, { page, origin, read }) => {

@@ -2721,6 +2721,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 99,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/audio/AudioNode.ts",
+        "Retain the complete web and email audiences on an editable audio card",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/audio/audio-renderer.ts",
+        "Gate the audio player and render its newsletter links",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Select audio links and email visibility independently of web access",
+      ],
+    ],
+  },
+  {
+    issue: 99,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/cards/js/audio.js",
+        "Play and pause the recording on a visible audio card",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Restrict a previously public audio card on a published post and page",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Resolve audio visibility for guests and two members through a grant change",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Simulate guest, free and paid views of restricted audio cards",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Omit restricted audio details and destinations from keyed post and page HTML",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project audio plaintext and excerpts after a visibility edit",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Match live descriptions to the visible audio cards for each reader",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Omit restricted audio destinations from the public feed",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare search excerpts for audio cards hidden from guests",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select audio links and preheaders for free, paid and unfiltered email previews",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver selected audio links and track each subscriber’s destinations",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

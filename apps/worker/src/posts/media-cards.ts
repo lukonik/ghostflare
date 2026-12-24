@@ -185,10 +185,10 @@ function renderAudio(node: z.infer<typeof audio>) {
   );
 }
 
-// The newsletter has no player. Its five links open the same article,
-// even when there is no title or custom artwork.
-function emailAudio(node: z.infer<typeof audio>, postUrl: string) {
-  const href = escapeHtml(postUrl);
+// All five links open the article for a public player or the recording
+// itself when the web audience is restricted.
+function emailAudio(node: z.infer<typeof audio>, destination: string) {
+  const href = escapeHtml(destination);
   const title = textContent(decodeHTMLStrict(node.title));
   const duration =
     Math.floor(node.duration / 60) + ":" + String(Math.floor(node.duration % 60)).padStart(2, "0");

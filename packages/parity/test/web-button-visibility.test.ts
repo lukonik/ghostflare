@@ -6,7 +6,8 @@ import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
 import { createResponsiveImage, responsiveImage, imageSizeUrl } from "../responsive-fixture";
 import { fixture } from "../fixture";
 import { checkDownloadHover, publicFile, withIconTitle } from "../web-files";
-import { file, fileCaption, fileTitle } from "../media-fixture";
+import { checkAudioPlayer, publicAudio, withAudioControls } from "../web-audio";
+import { audio, file, fileCaption, fileTitle } from "../media-fixture";
 import { admin, followLink, requestLink, withMemberPublication, worker } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
@@ -24,6 +25,7 @@ type Destination = typeof timetable & {
   emphasis?: string;
   image?: { src: string; alt: string; title: string; candidates: string };
   download?: string;
+  recording?: { src: string; cover: string };
 };
 
 const destination = (link: Destination) => `https://example.test/${link.path}/`;
@@ -282,7 +284,12 @@ async function imageCards(page: Page) {
 }
 
 test("A public article respects restricted images as reader grants change", () =>
-  compareWebCards({ name: "restricted images", directory: "web-image", prepare: imageCards }));
+  compareWebCards({
+    name: "restricted images",
+    directory: "web-image",
+    port: 38160,
+    prepare: imageCards,
+  }));
 
 async function fileCards(page: Page, origin: string) {
   const { node, html, text, link: src } = await publicFile(page, origin);
@@ -294,7 +301,33 @@ async function fileCards(page: Page, origin: string) {
 }
 
 test("A public article respects a paid-only file as reader grants change", () =>
-  compareWebCards({ name: "paid-only file", directory: "web-file", prepare: fileCards }));
+  compareWebCards({
+    name: "paid-only file",
+    directory: "web-file",
+    port: 38260,
+    prepare: fileCards,
+  }));
+
+async function audioCards(page: Page, origin: string) {
+  const { node, html, text, link: src } = await publicAudio(page, origin);
+  const web = { nonMember: false, memberSegment: "status:-free" };
+  const visibility = { web, email: { memberSegment: members } };
+  const link = {
+    label: node.title,
+    path: new URL(src).pathname,
+    recording: { src, cover: node.thumbnailSrc },
+  };
+  const card = { ...webCard(link, web, html, { ...node, visibility }), text };
+  return { cards: [card], visibleTo: { anonymous: [], free: [], paid: [card] } };
+}
+
+test("A public article respects paid-only audio as reader grants change", () =>
+  compareWebCards({
+    name: "paid-only audio",
+    directory: "web-audio",
+    port: 38560,
+    prepare: audioCards,
+  }));
 
 type Scenario = {
   cards: Card[];
@@ -330,6 +363,7 @@ function webDocument({ cards, visibleTo }: Scenario) {
     for (const card of cards) {
       const needles = [card.label.split(" ")[0], card.path];
       if (card.download) needles.push(fileCaption, file.name, "kg-file-card", "download-circle");
+      if (card.recording) needles.push("kg-audio-card", new URL(card.recording.cover).pathname);
       if (card.image)
         needles.push(
           card.image.alt,
@@ -362,7 +396,7 @@ function webDocument({ cards, visibleTo }: Scenario) {
 async function compareWebCards(
   options: { name: string; directory: string } & (
     | Scenario
-    | { prepare: (page: Page, origin: string) => Promise<Scenario> }
+    | { port: number; prepare: (page: Page, origin: string) => Promise<Scenario> }
   ),
 ) {
   const { name, directory } = options;
@@ -404,7 +438,9 @@ async function compareWebCards(
         );
         for (const row of [post, saved]) {
           expect.soft(JSON.parse(row.lexical ?? "").root.children).toEqual(children);
-          const body = cards[0].download ? withIconTitle(row.html ?? "") : row.html;
+          let body = row.html ?? "";
+          if (cards[0].download) body = withIconTitle(body);
+          if (cards[0].recording) body = withAudioControls(body);
           expect.soft({ ...row, html: body }).toMatchObject({
             id: draft.id,
             status,
@@ -465,6 +501,20 @@ async function compareWebCards(
         for (const text of [lead, end])
           expect(await body.getByText(text, { exact: true }).isVisible(), audience).toBe(true);
         for (const card of cards) {
+          if (card.recording) {
+            const count = await body.locator(".kg-audio-card").count();
+            expect(count, audience).toBe(visible.includes(card) ? 1 : 0);
+            if (visible.includes(card)) {
+              await checkAudioPlayer(
+                body,
+                card.recording.src,
+                card.recording.cover,
+                card.label,
+                address !== slug,
+              );
+            }
+            continue;
+          }
           if (card.download) {
             const box = body.locator(".kg-file-card");
             expect(await box.count(), audience).toBe(visible.includes(card) ? 1 : 0);
@@ -581,7 +631,13 @@ async function compareWebCards(
         if (address === "/" || address === browse || address === search) {
           // Excerpts include a visible label without its destination.
           expect.soft(raw, surface).not.toContain("kg-gated-block");
-          for (const card of cards) expect.soft(raw, surface).not.toContain(card.path);
+          for (const card of cards) {
+            expect.soft(raw, surface).not.toContain(card.path);
+            if (card.recording) {
+              expect.soft(raw, surface).not.toContain("kg-audio-card");
+              expect.soft(raw, surface).not.toContain(new URL(card.recording.cover).pathname);
+            }
+          }
           if (address === search && searchIncludesHiddenText) return;
           for (const card of cards) {
             if (card.download) {
@@ -692,10 +748,11 @@ async function compareWebCards(
         await other.check(false, grant ? "Second during grant" : "Second after revocation");
         await article(reader, slug, "anonymous", "Anonymous");
         // The card controls discovery. The underlying upload stays public by URL.
-        if (cards[0].download) {
-          const asset = await reader.request.get(cards[0].download);
+        const assetUrl = cards[0].download ?? cards[0].recording?.src;
+        if (assetUrl) {
+          const asset = await reader.request.get(assetUrl);
           expect(asset.status()).toBe(200);
-          expect(await asset.body()).toEqual(file.buffer);
+          expect(await asset.body()).toEqual(cards[0].download ? file.buffer : audio.buffer);
         }
         for (const address of [bySlug, browse, search]) {
           const result = await member.page.request.get(address);
@@ -708,7 +765,7 @@ async function compareWebCards(
       }
     },
     {
-      port: directory === "web-file" ? 38260 : "prepare" in options ? 38160 : 37800,
+      port: "prepare" in options ? options.port : 37800,
       secondReader: true,
       complimentaryTiers: true,
       useStructuredData: true,

@@ -2183,7 +2183,7 @@
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
-          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98
+          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99
         ],
         "operations": [
           {
@@ -5830,6 +5830,94 @@
             "target": "apps/worker/src/posts/delivery.ts submits the selected file links to the isolated provider and email.ts tracks their destinations.",
             "gaps": ["G03", "G06", "G08"],
             "issues": [98]
+          },
+          {
+            "path": "ghost/core/frontend/src/cards/js/audio.js",
+            "operation": "Play and pause the recording on a visible audio card",
+            "classification": "port",
+            "target": "apps/worker/src/source/media.js handles playback and duration for the player that survives the web filter.",
+            "gaps": ["G04", "G05", "G06"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Restrict a previously public audio card on a published post and page",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts saves the audio settings and preserves the prior revision on invalid edits.",
+            "gaps": ["G03", "G06"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Resolve audio visibility for guests and two members through a grant change",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts resolves reader access before web-cards.ts filters the whole player.",
+            "gaps": ["G03", "G06"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Simulate guest, free and paid views of restricted audio cards",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts selects the permitted audio card for each draft preview.",
+            "gaps": ["G03", "G06"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Omit restricted audio details and destinations from keyed post and page HTML",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and public.ts expose the filtered article to keyed clients.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+            "operation": "Project audio plaintext and excerpts after a visibility edit",
+            "classification": "port",
+            "target": "apps/worker/src/posts/plaintext.ts preserves line breaks around the gated player and derives text from the permitted HTML.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/frontend/meta/excerpt.js",
+            "operation": "Match live descriptions to the visible audio cards for each reader",
+            "classification": "port",
+            "target": "apps/worker/src/source/metadata.ts uses the article text after applying reader access.",
+            "gaps": ["G05", "G06"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Omit restricted audio destinations from the public feed",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts uses the anonymous projection of the published article.",
+            "gaps": ["G05", "G06"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/search-index-public.js",
+            "operation": "Compare search excerpts for audio cards hidden from guests",
+            "classification": "port",
+            "target": "packages/database/src/index.ts keeps the restricted title and player details out of public search pending the search decision.",
+            "gaps": ["G06", "G12"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Select audio links and preheaders for free, paid and unfiltered email previews",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts selects audio cards for each newsletter audience and email.ts renders the preheader.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [99]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Deliver selected audio links and track each subscriber’s destinations",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts submits the selected audio links to a local provider and email.ts tracks their destinations.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [99]
           }
         ],
         "status": "in-progress",
@@ -5921,7 +6009,8 @@
           "#95 · G03e and G06b · migration/remediation/G03e-no-legacy-flags.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both links remained public before, during and after a complimentary grant. Both sites matched on 24 previews, two isolated submissions and eight redirects. The unsubscribed member received nothing.",
           "#96 · G03e and G06b · migration/remediation/G03e-callout-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Both publications matched on 12 draft bodies, live reader grants, three newsletter previews, two isolated submissions and four redirects. Public search and UUID metadata differences remain open.",
           "#97 · G03e and G06b · migration/remediation/G03e-image-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Three simulated readers, two members through a grant change, a guest, three email audiences, a mixed-caption preview and two local submissions. UUID metadata remains open.",
-          "#98 · G03e and G06b · migration/remediation/G03e-file-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Ghost and the Worker agreed on three draft bodies, live grants, three newsletter previews, two local submissions and 16 redirects. Public search and draft metadata remain open."
+          "#98 · G03e and G06b · migration/remediation/G03e-file-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Ghost and the Worker agreed on three draft bodies, live grants, three newsletter previews, two local submissions and 16 redirects. Public search and draft metadata remain open.",
+          "#99 · G03e and G06b · migration/remediation/G03e-audio-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Both sites matched on three draft bodies, playback, grants, three previews, two local submissions and 30 redirects. The known recording URL remained public."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6010,7 +6099,8 @@
           "#95 · Independent code and visual review confirmed the web and email defaults. Seven desktop article pairs matched for order, placement and spacing. Heavier lettering, UUID metadata and restricted search labels remain open.",
           "#96 · Independent review confirmed separate web and email selection. All 28 desktop pairs matched for visible callouts, link labels, placement and spacing. Heavier lettering remains under G05f.",
           "#97 · Independent review found a line break before the second image link when its caption starts a paragraph. The fourth preview now checks both text outputs. Visual review found a 20px spacing difference in the complimentary view. After the correction, all seven desktop pairs matched. Captionless and full-width pairs remain open.",
-          "#98 · Independent code review verified all 32 complete audience settings in memory. Visual review identified a darker download tile and a second difference in the opacity of the hovered link. The comparison now waits for both fades. See migration/remediation/G03e-file-visibility.md for coverage and limits."
+          "#98 · Independent code review verified all 32 complete audience settings in memory. Visual review identified a darker download tile and a second difference in the opacity of the hovered link. The comparison now waits for both fades. See migration/remediation/G03e-file-visibility.md for coverage and limits.",
+          "#99 · Independent code review checked 32 audience combinations separately and together. Visual review confirmed placement and visibility in seven desktop pairs. Search, draft metadata, native preview controls and small typography and glyph differences remain open."
         ]
       }
     },
@@ -6417,7 +6507,7 @@
         "gaps": ["G03", "G04", "G08"],
         "issues": [
           11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87,
-          88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98
+          88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99
         ],
         "status": "in-progress",
         "evidence": [
@@ -6453,7 +6543,8 @@
           "#95 · G03e and G06b · migration/remediation/G03e-no-legacy-flags.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · The original Worker refused seven edits and four draft creates accepted by Ghost. Both sites now retain all seven settings across 14 post and page edits. The Worker preserved the saved revision after 84 refused writes.",
           "#96 · G03e and G06b · migration/remediation/G03e-callout-visibility.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted two edits and six draft creates that the original Worker refused. Both now preserve the complete callout settings. Six refused edits left Worker revisions intact.",
           "#97 · G03e and G06b · migration/remediation/G03e-image-visibility.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted post and page edits that the previous Worker refused. Both now keep the original image and separate settings. Ten refused Worker edits preserved the saved revisions.",
-          "#98 · G03e and G06b · migration/remediation/G03e-file-visibility.md · packages/parity/test/rich-card-api.test.ts · Ghost accepted two edits and three creates refused on the previous Worker. Both now preserve the paid web and free email audiences. Eight invalid Worker edits left the winning revisions intact."
+          "#98 · G03e and G06b · migration/remediation/G03e-file-visibility.md · packages/parity/test/rich-card-api.test.ts · Ghost accepted two edits and three creates refused on the previous Worker. Both now preserve the paid web and free email audiences. Eight invalid Worker edits left the winning revisions intact.",
+          "#99 · G03e and G06b · migration/remediation/G03e-audio-visibility.md · packages/parity/test/rich-card-api.test.ts · Both sites accepted the post and page visibility edits after the Worker schema change. Staff retained editable paid web and all-member email settings. Ten invalid Worker edits preserved the published revisions."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -6488,7 +6579,8 @@
           "#95 · Independent review confirmed the strict legacy branch accepts an empty object or a recognized segment by itself. Mixed and incomplete inputs stay guarded. The #94 target now describes the surviving web default.",
           "#96 · Independent review confirmed validation of the complete callout before web filtering, including the link when the web audience is empty. Invalid edits are Worker safeguards.",
           "#97 · Independent code review confirmed that web access covers the entire validated figure and that email uses a separate audience. The comparison covers complete visibility objects on top-level images.",
-          "#98 · Independent code review confirmed the web gate and email destination choice. Additional unit checks cover guest access and member segment restrictions separately. Incomplete settings and other media remain separate."
+          "#98 · Independent code review confirmed the web gate and email destination choice. Additional unit checks cover guest access and member segment restrictions separately. Incomplete settings and other media remain separate.",
+          "#99 · Independent review verified the full player gate and all five links per card and clarified the recording destination in media-cards.ts. Incomplete settings, other media and insertion controls remain separate."
         ],
         "operations": [
           {
@@ -7306,6 +7398,30 @@
             "target": "apps/worker/src/posts/lexical.ts selects the email audience and chooses the direct upload or article link that media-cards.ts renders.",
             "gaps": ["G03", "G08"],
             "issues": [98]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/audio/AudioNode.ts",
+            "operation": "Retain the complete web and email audiences on an editable audio card",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts validates the rendering view and keeps both audience settings in the saved Lexical.",
+            "gaps": ["G03"],
+            "issues": [99]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/audio/audio-renderer.ts",
+            "operation": "Gate the audio player and render its newsletter links",
+            "classification": "port",
+            "target": "apps/worker/src/posts/media-cards.ts validates the local recording and artwork before lexical.ts gates the whole player.",
+            "gaps": ["G03", "G04"],
+            "issues": [99]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Select audio links and email visibility independently of web access",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts selects the email audience and chooses the direct recording or article link for media-cards.ts.",
+            "gaps": ["G03", "G08"],
+            "issues": [99]
           }
         ]
       }

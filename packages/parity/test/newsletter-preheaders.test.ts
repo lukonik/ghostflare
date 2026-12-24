@@ -6,11 +6,35 @@ import { file } from "../media-fixture";
 import { admin } from "../member-helpers";
 import { newsletterImages, imageCards, checkNewsletterImages } from "../newsletter-images";
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
+import { newsletterAudio, audioCards, checkNewsletterAudio } from "../newsletter-audio";
 import { newsletterFiles, fileCards, checkNewsletterFiles } from "../newsletter-files";
 
 const changed = import.meta.env.MODE === "changed";
 const audience = ["free", "paid", "all"] as const;
 const publicWords = before + "\n\n" + after;
+
+test("audio newsletter previews link to the recording whenever web access is restricted", async () => {
+  await withLegacyEmail(38343, async ({ staff, origin, preview }) => {
+    const { root } = JSON.parse(content(before).lexical);
+    const recordings = await newsletterAudio(staff, origin);
+    root.children.push({ type: "email", version: 1, html: `<p>${after}</p>` }, ...recordings);
+    const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>("Recordings", 201, () =>
+      staff.post(admin + "posts/", {
+        params: { formats },
+        data: { posts: [{ title: "Soundings", lexical: JSON.stringify({ root }) }] },
+      }),
+    );
+    const draft = origin + "/p/" + posts[0].uuid + "/";
+    for (const status of audience) {
+      const message = await preview(posts[0], status);
+      const cards = await message.article.evaluate(audioCards);
+      if (changed && status === "free" && cards[0]) cards[0][3].href = draft;
+      const links = checkNewsletterAudio(recordings, status, publicWords, draft, message, cards);
+      for (const { hrefs, destination } of links)
+        expect.soft(hrefs, status + " audio destinations").toEqual(Array(5).fill(destination));
+    }
+  });
+});
 
 test("file newsletter previews link to the upload when the web card is restricted", async () => {
   await withLegacyEmail(38342, async ({ staff, origin, preview }) => {

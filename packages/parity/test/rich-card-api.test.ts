@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
+import { publicAudio, withAudioControls } from "../web-audio";
 import { publicFile, withIconTitle } from "../web-files";
 import { admin, withMemberPublication, worker } from "../member-helpers";
 import { createResponsiveImage, imageSizeUrl } from "../responsive-fixture";
@@ -370,6 +371,8 @@ test.each([
   ["members", "image", "pages"],
   ["paid", "file", "posts"],
   ["paid", "file", "pages"],
+  ["paid", "audio", "posts"],
+  ["paid", "audio", "pages"],
 ] as const)("A %s-only %s replaces the public one on %s", (audience, card, type) =>
   withMemberPublication(
     async ({ page, password, read, origin }) => {
@@ -382,7 +385,12 @@ test.each([
       assert(key);
       const params = { formats: "lexical,html,plaintext" };
       const title = "Boarding " + type;
-      const prepare = { file: publicFile, image: publicImage, callout: publicCallout };
+      const prepare = {
+        file: publicFile,
+        audio: publicAudio,
+        image: publicImage,
+        callout: publicCallout,
+      };
       const { node, html, text, link, tokens, invalid } = await prepare[card](page, origin);
       function checkText(row: object, value: string) {
         expect.soft(row).toMatchObject({ excerpt: value || null });
@@ -396,10 +404,11 @@ test.each([
       expect(create.status()).toBe(201);
       const [initial] = (await create.json())[type];
       const initialHtml: string = initial.html;
-      expect(card === "file" ? withIconTitle(initialHtml) : initialHtml).toBe(html);
+      if (card === "audio") expect(withAudioControls(initialHtml)).toBe(html);
+      else expect(card === "file" ? withIconTitle(initialHtml) : initialHtml).toBe(html);
       checkText(initial, text);
       const publicHtml =
-        card === "file"
+        card === "file" || card === "audio"
           ? initialHtml
           : html.replace(link, link + "?ref=" + new URL(origin).hostname);
       const path = admin + type + "/" + initial.id + "/";
@@ -419,6 +428,8 @@ test.each([
                 visible && (address !== projection || !!text),
               );
             expect(raw.includes(link)).toBe(visible && address !== projection);
+            if ("thumbnailSrc" in node)
+              expect(raw.includes(node.thumbnailSrc)).toBe(visible && address !== projection);
             expect(raw.includes("kg-gated-block")).toBe(false);
             if (address === slug) {
               expect(raw).toContain(title);
@@ -443,7 +454,9 @@ test.each([
         nonMember: false,
         memberSegment: audience === "paid" ? "status:-free" : "status:free,status:-free",
       };
-      const email = { memberSegment: "status:free" };
+      const email = {
+        memberSegment: card === "audio" ? "status:free,status:-free" : "status:free",
+      };
       const lexical = documentWith({ ...node, visibility: { web, email } });
       const edit = (updated_at: string, lexical: string) =>
         api.put(path, { params, data: { [type]: [{ updated_at, lexical }] } });

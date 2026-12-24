@@ -1,5 +1,5 @@
-// Only validated top-level buttons, callouts, images and files write these markers. Keep
-// Koenig's surrounding line breaks in both the stored and reader HTML.
+// Only validated top-level cards write these markers. Keep Koenig's
+// surrounding line breaks in both the stored and reader HTML.
 const begin = "<!--kg-gated-block:begin nonMember:";
 const end = "<!--kg-gated-block:end-->";
 type Segment = "status:free" | "status:-free";
