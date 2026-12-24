@@ -19,9 +19,9 @@ import {
 import { content } from "./content";
 import {
   databaseRuntime,
-  migrate,
   migrateThroughAnalytics,
   migrateThroughAuthors,
+  migrateThroughWebhooks,
   type TestDatabase,
 } from "./d1";
 
@@ -44,7 +44,7 @@ beforeEach(async () => {
 afterEach(async () => runtime.dispose());
 
 async function upgrade(readers = 0) {
-  await migrate(db, "0022_newsletter_performance.sql");
+  await migrateThroughWebhooks(db);
   for (let i = 0; i < readers; i++) {
     await addAdminMember(
       db,

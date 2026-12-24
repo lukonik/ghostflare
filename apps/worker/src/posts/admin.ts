@@ -1,4 +1,5 @@
 import {
+  confirmDraftSave,
   createAuthorRepository,
   createPostRepository,
   listTiers,
@@ -205,6 +206,34 @@ function editCollision(input: PostInput, current: Post) {
   });
 }
 
+// Compare after converting Mobiledoc but before expanding caption URLs.
+// A root-relative link differs from the saved absolute link. A different
+// primary tag or byline is also an edit, even with the same set of IDs.
+function repeatsSavedFields(input: PostInput, existing: Post) {
+  return Object.keys(input).every((field) => {
+    if (field === "tags" || field === "authors") {
+      const refs = input[field];
+      const saved = existing[field];
+      return (
+        refs?.length === saved.length &&
+        refs.every(
+          (ref, i) => "id" in ref && ref.id === saved[i].id && Object.keys(ref).length === 1,
+        )
+      );
+    }
+    return (
+      field === "updated_at" ||
+      ((field === "title" ||
+        field === "slug" ||
+        field === "lexical" ||
+        field === "featured" ||
+        field === "status" ||
+        field === "visibility") &&
+        input[field] === existing[field])
+    );
+  });
+}
+
 function invalidatePreviews(response: Response, uuid: string) {
   const path = "/p/" + uuid + "/";
   response.headers.set(
@@ -247,6 +276,10 @@ export async function adminPosts(
         serialize(post, origin, writers, formats, await listTiers(env.DB, true), newsletters),
       ],
     });
+  }
+  async function concurrentEdit(input: PostInput) {
+    const winner = await repo.findById(id);
+    return winner ? editCollision(input, winner) : collision();
   }
   if (request.method === "DELETE" && existing) {
     const blocked = postPermission(staff, resource, existing);
@@ -335,38 +368,19 @@ export async function adminPosts(
   delete input.mobiledoc;
   // Ghost parses the literal "false" as a boolean. Other nonempty strings
   // (including "0") and arrays of repeated options are truthy.
-  const force = searchParams.getAll("force_rerender");
-  const forceRender = force.length > 1 || (!!force[0] && force[0] !== "false");
+  const enabled = (key: string) => {
+    const values = searchParams.getAll(key);
+    return values.length > 1 || (!!values[0] && values[0] !== "false");
+  };
+  const forceRender = enabled("force_rerender");
   if (
     existing &&
     (!input.updated_at || Date.parse(input.updated_at) !== Date.parse(existing.updatedAt))
   ) {
-    // A stale retry can return the saved post without writing. Only accept
-    // exact, ordered IDs here. A different primary tag or byline is an edit.
-    const unchanged = Object.keys(input).every((field) => {
-      if (field === "tags" || field === "authors") {
-        const refs = input[field];
-        const saved = existing[field];
-        return (
-          refs?.length === saved.length &&
-          refs.every(
-            (ref, i) => "id" in ref && ref.id === saved[i].id && Object.keys(ref).length === 1,
-          )
-        );
-      }
-      return (
-        field === "updated_at" ||
-        ((field === "title" ||
-          field === "slug" ||
-          field === "lexical" ||
-          field === "featured" ||
-          field === "status" ||
-          field === "visibility") &&
-          input[field] === existing[field])
-      );
-    });
     const retry =
-      unchanged && !searchParams.has("newsletter") && !searchParams.has("email_segment");
+      repeatsSavedFields(input, existing) &&
+      !searchParams.has("newsletter") &&
+      !searchParams.has("email_segment");
     if (retry && !forceRender && input.updated_at) {
       const response = await show(existing);
       if (existing.status === "draft") invalidatePreviews(response, existing.uuid);
@@ -404,8 +418,16 @@ export async function adminPosts(
     authorIds = await createAuthorRepository(env.DB).resolve(input.authors);
   }
   const title = (input.title ?? existing?.title)?.trim() || "(Untitled)";
-  // Compare the submitted revision before expanding URLs. A stale relative
-  // caption differs from the absolute one returned by the last save.
+  // A current draft save can still be due for a recovery snapshot. Keep
+  // explicit revision requests and relation changes on the regular path.
+  const repeatedDraft =
+    existing?.status === "draft" &&
+    input.lexical === existing.lexical &&
+    !forceRender &&
+    !enabled("save_revision") &&
+    !input.tags &&
+    !input.authors &&
+    repeatsSavedFields(input, existing);
   if (input.lexical && input.lexical !== existing?.lexical) {
     input.lexical = resolveCodeCaptions(input.lexical, origin);
   }
@@ -480,6 +502,12 @@ export async function adminPosts(
       staff.role === "Admin Integration"
         ? await createAuthorRepository(env.DB).ownerId()
         : staff.id;
+    if (existing && repeatedDraft) {
+      if (!(await confirmDraftSave(env.DB, existing, writerId))) return concurrentEdit(input);
+      const response = await show(existing);
+      invalidatePreviews(response, existing.uuid);
+      return response;
+    }
     const saved = existing
       ? await repo.edit(id, existing.updatedAt, {
           ...fields,
@@ -505,10 +533,7 @@ export async function adminPosts(
           },
           input.status === "published" ? writerId : undefined,
         );
-    if (!saved) {
-      const winner = await repo.findById(id);
-      return winner ? editCollision(input, winner) : collision();
-    }
+    if (!saved) return concurrentEdit(input);
     if (type === "post" && env.WEBHOOK_ORIGINS)
       execution.waitUntil(notifyPostChange(env, existing, saved, input.tiers !== undefined));
     if (

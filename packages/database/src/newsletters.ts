@@ -68,12 +68,7 @@ const recipients = sqliteTable("newsletter_recipients", {
 
 // Must immediately follow the versioned UPDATE. Every dependent write uses
 // the new email ID, so a stale save or republication cannot add recipients.
-export function queueNewsletter(
-  db: DrizzleD1Database,
-  postId: string,
-  send: NewsletterSend,
-  now: string,
-) {
+export function queueNewsletter(db: DrizzleD1Database, postId: string, send: NewsletterSend) {
   const id = crypto.randomUUID().replaceAll("-", "").slice(-24);
   const { audience } = send;
   return [
@@ -85,7 +80,7 @@ export function queueNewsletter(
           from posts_authors a join staff_user u on u.id = a.author_id where a.post_id = p.id),
         (select json_group_array(t.slug order by pt.sort_order)
           from posts_tiers pt join tiers t on t.id = pt.tier_id where pt.post_id = p.id),
-        ${now}, ${now}, ${Date.parse(now)}, 0, 1, 1
+        p.updated_at, p.updated_at, cast(round(unixepoch(p.updated_at, 'subsec') * 1000) as integer), 0, 1, 1
       from posts p where p.id = ${postId} and changes() = 1
         and not exists (select 1 from post_emails where post_id = p.id)`),
     db.insert(content)

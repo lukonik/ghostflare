@@ -77,11 +77,17 @@ export async function migrateThroughAnalytics(db: TestDatabase) {
   await migrate(db, "0021_analytics.sql");
 }
 
-export async function migrateAfterAuthors(db: TestDatabase) {
-  await migrateThroughAnalytics(db);
+// Current post edits must also order their version after any recovery
+// snapshot, including in tier and newsletter upgrade fixtures.
+export async function migrateThroughWebhooks(db: TestDatabase) {
   await migrate(db, "0022_newsletter_performance.sql");
   await migrate(db, "0023_api_keys.sql");
   await migrate(db, "0024_webhooks.sql");
+}
+
+export async function migrateAfterAuthors(db: TestDatabase) {
+  await migrateThroughAnalytics(db);
+  await migrateThroughWebhooks(db);
   await migrate(db, "0025_private_site.sql");
   await migrate(db, "0026_content_newsletters.sql");
   await migrate(db, "0027_content_recommendations.sql");

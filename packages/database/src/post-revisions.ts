@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { Post } from "./index";
 import { lexicalColumn } from "./lexical-storage";
 
 const revisions = sqliteTable("post_revisions", {
@@ -18,6 +19,54 @@ const revisions = sqliteTable("post_revisions", {
   reason: text().notNull(),
 });
 
+// An unchanged save can still back up an earlier edit. Mirror the draft
+// branch of post_revision_saved without touching posts.updated_at. Copy
+// the stored bytes directly so large or legacy documents never need to be
+// rebound. Both the version check and the latest snapshot are read in D1.
+export async function confirmDraftSave(
+  binding: D1Database,
+  draft: Pick<Post, "id" | "type" | "updatedAt">,
+  writerId: string,
+) {
+  const { id, type, updatedAt } = draft;
+  const current = "p.id = ? AND p.updated_at = ? AND p.type = ? AND p.status = 'draft'";
+  const guard = binding.prepare(`SELECT 1 FROM posts p WHERE ${current}`).bind(id, updatedAt, type);
+  // Page saves use the same collision check but have no webhook history.
+  if (type === "page") return (await guard.first()) !== null;
+  // Only wall time determines eligibility. Order a new snapshot after
+  // the saved edit so an earlier webhook cannot pick it up.
+  const now = new Date();
+  const createdAt = new Date(Math.max(now.getTime(), Date.parse(updatedAt) + 1)).toISOString();
+  const [match] = await binding.batch([
+    guard,
+    binding
+      .prepare(`INSERT INTO post_revisions (post_id, created_at, author_id, title, lexical,
+          feature_image, feature_image_alt, custom_excerpt, post_status, reason)
+        SELECT p.id, ?, ?, p.title, p.lexical, p.feature_image, p.feature_image_alt,
+          p.custom_excerpt, p.status, CASE WHEN last.id IS NULL THEN 'initial_revision'
+            ELSE 'background_save' END
+        FROM posts p LEFT JOIN post_revisions last ON last.rowid = (
+          SELECT rowid FROM post_revisions WHERE post_id = p.id ORDER BY created_at DESC LIMIT 1
+        )
+        WHERE ${current} AND (last.id IS NULL OR (
+          ? > strftime('%Y-%m-%dT%H:%M:%fZ', last.created_at, '+10 minutes')
+          AND (last.title IS NOT p.title OR last.feature_image IS NOT p.feature_image
+            OR last.custom_excerpt IS NOT p.custom_excerpt OR last.lexical IS NOT p.lexical)))`)
+      .bind(createdAt, writerId, id, updatedAt, type, now.toISOString()),
+  ]);
+  return match.results.length === 1;
+}
+
+// A recovery snapshot can be newer than the draft's last edit. Choose
+// the next version inside the guarded UPDATE so a concurrent snapshot
+// never collides with publication or gets credited to the next writer.
+export function nextPostVersion(id: string, proposed: string) {
+  return sql<string>`case when status = 'draft' then max(${proposed}, coalesce((
+    select strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+0.001 seconds')
+    from post_revisions where post_id = ${id} order by created_at desc limit 1
+  ), '')) else ${proposed} end`;
+}
+
 // This statement follows the guarded post write. A stale writer must never
 // change the winner's attribution, even if both proposed the same timestamp.
 // Every successful publication creates exactly one revision, preserving
@@ -25,10 +74,11 @@ const revisions = sqliteTable("post_revisions", {
 export function revisionAuthor(
   db: DrizzleD1Database,
   id: string,
-  version: string,
   authorId?: string,
+  createdAt?: string,
 ) {
   if (!authorId) return [];
+  const version = createdAt ?? sql`(select updated_at from posts where id = ${id})`;
   return [
     db
       .update(revisions)

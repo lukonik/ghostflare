@@ -1049,6 +1049,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 73,
+    finding: "G01b",
+    group: "ghost",
+    tests: ["unchanged-draft.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/base/plugins/events.js",
+        "Keep the current draft timestamp when the submitted document and editorial fields are unchanged",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Distinguish an unchanged draft from a changed caption link and suppress redundant edit notifications",
+      ],
+      [
+        "ghost/core/server/services/posts/posts-service.js",
+        "Invalidate all draft preview variants on an unchanged post or page save",
+      ],
+      [
+        "ghost/core/server/lib/post-revisions.ts",
+        "Back up an earlier draft change when an unchanged save crosses the recovery interval",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

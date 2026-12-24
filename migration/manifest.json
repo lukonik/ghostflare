@@ -2102,7 +2102,7 @@
         "issues": [
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
-          55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72
+          55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73
         ],
         "operations": [
           {
@@ -4301,6 +4301,38 @@
             "target": "apps/worker/src/posts/lexical.ts selects the newsletter wrappers. email.ts and plaintext.ts keep indentation and include the caption and separator.",
             "gaps": ["G03"],
             "issues": [72]
+          },
+          {
+            "path": "ghost/core/server/models/base/plugins/events.js",
+            "operation": "Keep the current draft timestamp when the submitted document and editorial fields are unchanged",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts compares the converted Lexical and supplied fields before resolving caption URLs. Real edits retain the D1 version guard.",
+            "gaps": ["G01"],
+            "issues": [73]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Distinguish an unchanged draft from a changed caption link and suppress redundant edit notifications",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts returns the saved draft without dispatching an edit webhook. A root-relative link that differs from the saved absolute URL still enters the edit path.",
+            "gaps": ["G01", "G09"],
+            "issues": [73]
+          },
+          {
+            "path": "ghost/core/server/services/posts/posts-service.js",
+            "operation": "Invalidate all draft preview variants on an unchanged post or page save",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts returns the saved document in the requested formats with the four preview URLs.",
+            "gaps": ["G01"],
+            "issues": [73]
+          },
+          {
+            "path": "ghost/core/server/lib/post-revisions.ts",
+            "operation": "Back up an earlier draft change when an unchanged save crosses the recovery interval",
+            "classification": "port",
+            "target": "packages/database/src/post-revisions.ts checks the current draft and copies the stored post into history when due. The next real save uses a later timestamp, including for newsletter publication.",
+            "gaps": ["G01", "G09"],
+            "issues": [73]
           }
         ],
         "status": "in-progress",
@@ -4366,7 +4398,8 @@
           "#69 · migration/remediation/G03d-nested-lists.md · Admin revisions, stale writes, Content detail and browse, Source and free post email previews are compared on disposable Ghost and Worker publications.",
           "#70 · G03b · migration/remediation/G03b-stored-rendering.md · packages/parity/test/stored-rendering.test.ts · Compare title, access, publication, withdrawal, force and body edits with earlier web HTML and unchanged Lexical on Ghost and the Worker.",
           "#71 · G03b · migration/remediation/G03b-mobiledoc.md · packages/parity/test/mobiledoc.test.ts · Compare metadata edits, replacement, unchanged retries, stale changes, previews and publication of converted posts and pages against Ghost 6.85.0.",
-          "#72 · G03b · migration/remediation/G03b-code-cards.md · packages/parity/test/mobiledoc-cards.test.ts · Both sites keep the saved revision and body after stale and invalid replacements. Code indentation survives Admin, Content and the free email preview."
+          "#72 · G03b · migration/remediation/G03b-code-cards.md · packages/parity/test/mobiledoc-cards.test.ts · Both sites keep the saved revision and body after stale and invalid replacements. Code indentation survives Admin, Content and the free email preview.",
+          "#73 · G01b · migration/remediation/G01b-unchanged-drafts.md · packages/parity/test/unchanged-draft.test.ts, publication-webhooks.test.ts and stale-relations.test.ts. The original Worker advanced eight unchanged timestamps. Both sites now keep those revisions, accept the second writer’s rename and preserve a due background snapshot without an edit notification."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -4429,7 +4462,8 @@
           "#69 · Code review found lost nonbreaking spaces and an extra blank line after an empty first branch. All 15 additional free preview cases now match. Prior HTML on status-only edits remains unverified under G03b.",
           "#70 · Independent review identified forced retries with identical fields and page edits retaining source=html. Both now pass. Supplemental checks match web HTML and status on 44 drafts. Two reformatted Lexical strings differ under G03h.",
           "#71 · Review exposed stale retries carrying generated HTML and invalid empty conversions on stale revisions. Both are covered by the shared comparison.",
-          "#72 · Review caught carriage returns in preformatted text and line breaks from blank email captions. Regression cases cover both APIs and free email. Delivery and other audiences remain separate."
+          "#72 · Review caught carriage returns in preformatted text and line breaks from blank email captions. Regression cases cover both APIs and free email. Delivery and other audiences remain separate.",
+          "#73 · Independent review prompted an integration read and edit on pages, a version check for competing page saves and tests for false and empty revision options. Explicit revision requests, full relation payloads and hosted contention remain open."
         ]
       }
     },

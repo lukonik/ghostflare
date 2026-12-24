@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { ghostFixtureSql } from "./target";
 
 export function webhookGhostPublication(allowInternal: boolean) {
   const project = "ghostflare-webhook-parity-" + randomUUID();
@@ -45,6 +46,7 @@ export function webhookGhostPublication(allowInternal: boolean) {
     origin,
     receiver,
     destination,
+    fixtureSql: ghostFixtureSql(compose),
     start() {
       console.log("Temporary Compose project", project);
       compose("up", "-d", "--wait");

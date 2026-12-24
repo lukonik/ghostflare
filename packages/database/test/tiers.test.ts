@@ -23,6 +23,7 @@ import {
   migrate,
   migrateThroughAuthors,
   migrateThroughPreferences,
+  migrateThroughWebhooks,
   type TestDatabase,
 } from "./d1";
 
@@ -52,7 +53,7 @@ async function upgrade() {
   await migrate(db, "0019_newsletter_delivery.sql");
   await migrate(db, "0020_comments.sql");
   await migrate(db, "0021_analytics.sql");
-  await migrate(db, "0022_newsletter_performance.sql");
+  await migrateThroughWebhooks(db);
 }
 
 beforeEach(async () => {

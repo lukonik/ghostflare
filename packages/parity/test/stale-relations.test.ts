@@ -99,10 +99,15 @@ test("Stale tag and byline changes conflict, but unchanged assignments can be re
       }
       expect((await staff.get(admin + "tags/slug/refused-tag/")).status()).toBe(404);
 
-      const denied = await authorPage.request.put(path, data({ updated_at, tags: winner.tags }));
-      expect(denied.status(), "An unrelated Author cannot retry this draft").toBe(403);
-      expect(denied.headers()["x-cache-invalidate"]).toBeUndefined();
-      expect(await read()).toEqual(winner);
+      for (const retry of [
+        { updated_at, tags: winner.tags },
+        { updated_at: winner.updated_at, lexical },
+      ]) {
+        const denied = await authorPage.request.put(path, data(retry));
+        expect(denied.status(), "An unrelated Author cannot retry this draft").toBe(403);
+        expect(denied.headers()["x-cache-invalidate"]).toBeUndefined();
+        expect(await read()).toEqual(winner);
+      }
 
       const preview = "/p/" + draft.uuid + "/";
       const previews = [

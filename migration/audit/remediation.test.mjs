@@ -133,6 +133,7 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G03b", 72, "ghost", [], 2],
   ["G03b", 72, "clients/admin", ["mobiledoc-cards-editor.test.ts"], 1],
   ["G03b", 72, "koenig/koenig-lexical", [], 2],
+  ["G01b", 73, "ghost", ["unchanged-draft.test.ts"], 4],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

@@ -104,6 +104,7 @@ async function withPublication(
     origin: string,
     destination: string,
     read: () => Promise<Delivery[]>,
+    fixtureSql: (sql: string) => Promise<void>,
   ) => Promise<void>,
 ) {
   const receiver = worker ? await webhookReceiver() : undefined;
@@ -139,14 +140,19 @@ async function withPublication(
         expect(
           (await staff.post("session/", { data: { username: email, password } })).status(),
         ).toBe(201);
-        await exercise(staff, target.origin, destination, async () => {
+        const read = async () => {
           const response = await fetch(receiverOrigin + "/deliveries", {
             redirect: "error",
             signal: AbortSignal.timeout(3000),
           });
           expect(response.status, "Read captured deliveries").toBe(200);
           return response.json();
-        });
+        };
+        const fixtureSql = async (sql: string) => {
+          if ("db" in target) await target.db.prepare(sql).run();
+          else target.fixtureSql(sql);
+        };
+        await exercise(staff, target.origin, destination, read, fixtureSql);
       } finally {
         await staff.dispose();
       }
@@ -238,6 +244,7 @@ async function pollDelivery(read: () => Promise<Delivery[]>, path: string, count
 function verifyRevisions(
   delivery: Delivery,
   history: readonly { post: Post; lexical: string; reason: string }[],
+  latest: "appended" | "existing" = "appended",
 ) {
   const { current } = JSON.parse(delivery.body).post;
   const revisions = current.post_revisions;
@@ -265,7 +272,8 @@ function verifyRevisions(
     );
     expect(Math.abs(revision.created_at_ts - Date.parse(revision.created_at))).toBeLessThan(1000);
     priorTime = revision.created_at_ts;
-    if (index === history.length - 1) {
+    // Only a new snapshot appended by this save omits the author relation.
+    if (latest === "appended" && index === history.length - 1) {
       expect(revision).not.toHaveProperty("author");
     } else {
       expect(revision.author).toMatchObject({
@@ -345,6 +353,88 @@ function verifyPost(
   });
   expect(before).toEqual(previous);
 }
+
+test("An unchanged draft sends no edit webhook before the next real change", async () => {
+  await withPublication(true, async (staff, origin, destination, read, fixtureSql) => {
+    const integration = await configure(staff, destination);
+    await integration.add("post.edited", "/update");
+    const draft = await createPost(staff);
+    await pause(1100);
+    const repeated = await editPost(staff, draft, {
+      title,
+      status: "draft",
+      lexical: document.lexical,
+    });
+    await pause(1100);
+    const captured = await read();
+    const count = import.meta.env.MODE === "changed" ? captured.length + 1 : captured.length;
+    expect.soft(count, "No delivery for unchanged draft").toBe(0);
+    expect.soft(repeated.updated_at).toBe(draft.updated_at);
+
+    const saved = await editPost(staff, repeated, { title: revised, lexical: document.lexical });
+    const delivery = await pollDelivery(read, "/update");
+    verifyDelivery(delivery, 204);
+    verifyPost(
+      delivery,
+      "post.edited",
+      saved,
+      { title, updated_at: draft.updated_at },
+      `${origin}/p/${draft.uuid}/`,
+    );
+    verifyRevisions(
+      delivery,
+      [{ post: draft, lexical: document.lexical, reason: "initial_revision" }],
+      "existing",
+    );
+    expect(await read()).toHaveLength(1);
+
+    // The rename has not been backed up yet. A repeated save can create a
+    // recovery snapshot without changing the version used by other editors.
+    expect(draft.id).toMatch(/^[a-f0-9]{24}$/);
+    const age = worker
+      ? "created_at = strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '-11 minutes')"
+      : "created_at_ts = created_at_ts - 660000";
+    await fixtureSql(`UPDATE post_revisions SET ${age} WHERE post_id = '${draft.id}'`);
+    await pause(1100);
+    const repeat = { title: revised, lexical: document.lexical };
+    const path = `posts/${draft.id}/`;
+    await fixtureSql(`CREATE TRIGGER reject_snapshot AFTER INSERT ON post_revisions
+      WHEN NEW.reason = 'background_save' BEGIN SELECT RAISE(ABORT, 'Fixture rollback'); END`);
+    const failed = await staff.put(path, {
+      data: { posts: [{ updated_at: saved.updated_at, ...repeat }] },
+    });
+    expect(failed.status(), "Recovery snapshot failed").toBe(500);
+    await fixtureSql("DROP TRIGGER reject_snapshot");
+    const reopened = await json<{ posts: Post[] }>(
+      await staff.get(path),
+      200,
+      "Read after rollback",
+    );
+    expect(reopened.posts[0]).toMatchObject({ ...repeat, updated_at: saved.updated_at });
+    const backedUp = await editPost(staff, saved, repeat);
+    expect.soft(backedUp.updated_at).toBe(saved.updated_at);
+    await pause(1100);
+    expect(await read()).toHaveLength(1);
+    const last = await editPost(staff, backedUp, { title: "Winter hours" });
+    const next = await pollDelivery(read, "/update", 2);
+    verifyPost(
+      next,
+      "post.edited",
+      last,
+      { title: revised, updated_at: saved.updated_at },
+      `${origin}/p/${draft.uuid}/`,
+    );
+    const snapshots = JSON.parse(next.body).post.current.post_revisions;
+    const observed = import.meta.env.MODE === "changed" ? snapshots.slice(0, 1) : snapshots;
+    expect(
+      observed.map(({ reason, title }: { reason: string; title: string }) => [reason, title]),
+      "One recovery snapshot for the renamed draft",
+    ).toEqual([
+      ["initial_revision", title],
+      ["background_save", revised],
+    ]);
+  });
+});
 
 test("Signed webhook deliveries follow publication, published edits and withdrawal", async () => {
   await withPublication(true, async (staff, origin, destination, read) => {

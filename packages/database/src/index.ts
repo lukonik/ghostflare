@@ -5,8 +5,8 @@ import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text, type SQLiteSelect } from "drizzle-orm/sqlite-core";
 import { lexicalColumn, storeLexical } from "./lexical-storage";
 import { queueNewsletter, type NewsletterSend } from "./newsletters";
-import { revisionAuthor } from "./post-revisions";
-export { listPostRevisions } from "./post-revisions";
+import { nextPostVersion, revisionAuthor } from "./post-revisions";
+export { confirmDraftSave, listPostRevisions } from "./post-revisions";
 import { contentQuery, listingQuery, type ContentBrowse, type ListingQuery } from "./content-query";
 import { readingTime } from "./reading-time";
 export { readingTime } from "./reading-time";
@@ -266,7 +266,7 @@ const publicFields = {
 };
 
 // Post.onSaving changes the publisher only on transition to published.
-function publicationFields(patch: PostEdit, updatedAt: string) {
+function publicationFields(patch: PostEdit, updatedAt: string | SQL) {
   const date = patch.publishedAt;
   if (patch.status === "published") {
     return {
@@ -469,7 +469,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           tierRows(db, input.id),
         ] as const;
         const attribution =
-          type === "post" ? revisionAuthor(db, input.id, now, input.revisionAuthorId) : [];
+          type === "post" ? revisionAuthor(db, input.id, input.revisionAuthorId, now) : [];
         const results = await db
           .batch([insert, ...attribution, assign, ...tags, ...selection, ...finish] as const)
           .catch(tierWriteError);
@@ -582,9 +582,10 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         throw new Error("Newsletter publication requires published status");
       }
       // Even saves within one clock tick must invalidate the previous timestamp.
-      const updatedAt = new Date(
+      const proposed = new Date(
         Math.max(Date.now(), Date.parse(expectedUpdatedAt) + 1),
       ).toISOString();
+      const updatedAt = type === "post" ? nextPostVersion(id, proposed) : proposed;
       const match = and(
         scope,
         eq(posts.id, id),
@@ -626,9 +627,8 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       // Read the replacement relations before the post timestamp advances.
       // Only revision attribution may intervene between the guarded UPDATE
       // and the newsletter's changes() check.
-      const attribution =
-        type === "post" ? revisionAuthor(db, id, updatedAt, patch.revisionAuthorId) : [];
-      const queue = patch.newsletter ? queueNewsletter(db, id, patch.newsletter, updatedAt) : [];
+      const attribution = type === "post" ? revisionAuthor(db, id, patch.revisionAuthorId) : [];
+      const queue = patch.newsletter ? queueNewsletter(db, id, patch.newsletter) : [];
       const guard = exists(db.select({ id: posts.id }).from(posts).where(match));
       const writers = authorIds ? replaceAuthors(db, id, authorIds, guard) : ([] as const);
       const selection = patch.visibility && patch.visibility !== "tiers" ? [] : patch.tiers;

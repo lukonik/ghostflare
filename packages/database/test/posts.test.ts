@@ -2,6 +2,7 @@ import { content } from "./content";
 import { databaseRuntime, newsletterFixture, migratePosts, type TestDatabase } from "./d1";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
+  confirmDraftSave,
   createPostRepository,
   listPostRevisions,
   publicRevision,
@@ -110,6 +111,134 @@ test("only changed drafts older than ten minutes get background revisions, with 
     Array.from({ length: 25 }, (_, i) => String(i + 1)),
   );
 });
+
+test("backing up a prior edit preserves the draft timestamp and public cache revision", async () => {
+  const start = Date.parse("2027-01-01T00:00:00.000Z");
+  vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(start);
+  const saved = await repository.create(draft);
+  const newsletter = await newsletterFixture(binding);
+  // A retry in the same millisecond as an edit at the ten-minute boundary
+  // must wait until the interval has actually elapsed.
+  vi.setSystemTime(start + 600_000);
+  const edited = (await repository.edit(draft.id, saved.updatedAt, { title: "Renamed" }))!;
+  const cache = await publicRevision(binding);
+  const backup = (writer = "guest") => confirmDraftSave(binding, edited, writer);
+  const history = () => listPostRevisions(binding, draft.id, "9999-01-01");
+  expect(await backup()).toBe(true);
+  expect(await history()).toHaveLength(1);
+  vi.setSystemTime(start + 600_001);
+  expect(await confirmDraftSave(binding, saved, "owner")).toBe(false);
+  await expect(backup("missing")).rejects.toThrow(/FOREIGN KEY/);
+  expect(await history()).toHaveLength(1);
+  expect(await repository.findById(draft.id)).toEqual(edited);
+
+  expect(await Promise.all([backup(), backup()])).toEqual([true, true]);
+  expect(await backup("writer")).toBe(true);
+  expect(await repository.findById(draft.id)).toEqual(edited);
+  expect(await publicRevision(binding)).toBe(cache);
+  expect(await listPostRevisions(binding, draft.id, edited.updatedAt)).toHaveLength(1);
+  expect(await history()).toMatchObject([
+    { title: draft.title, reason: "initial_revision" },
+    { title: edited.title, author_id: "guest", reason: "background_save" },
+  ]);
+
+  // The snapshot and publication occupy the same wall-clock millisecond.
+  const live = (await repository.edit(draft.id, edited.updatedAt, {
+    status: "published",
+    newsletter,
+    revisionAuthorId: "writer",
+  }))!;
+  expect(live.updatedAt).toBe(new Date(start + 600_002).toISOString());
+  expect(live.publishedAt).toBe(live.updatedAt);
+  expect(await backup()).toBe(false);
+  expect(await confirmDraftSave(binding, live, "owner")).toBe(false);
+  expect(await history()).toMatchObject([
+    { author_id: "owner" },
+    { author_id: "guest", created_at_ts: start + 600_001 },
+    { author_id: "writer", reason: "published", created_at: live.updatedAt },
+  ]);
+  expect(await binding.prepare("SELECT created_at, requested_at FROM post_emails").first()).toEqual(
+    {
+      created_at: live.updatedAt,
+      requested_at: Date.parse(live.updatedAt),
+    },
+  );
+});
+
+test("a concurrent draft edit and a due snapshot never swap authors or duplicate history", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const saved = await repository.create(draft);
+  const edited = (await repository.edit(draft.id, saved.updatedAt, { title: "Earlier edit" }))!;
+  vi.setSystemTime(Date.now() + 660_000);
+  const [current, winner] = await Promise.all([
+    confirmDraftSave(binding, edited, "guest"),
+    repository.edit(draft.id, edited.updatedAt, { title: "Next edit", revisionAuthorId: "writer" }),
+  ]);
+  expect(winner?.title).toBe("Next edit");
+  expect(await repository.findById(draft.id)).toEqual(winner);
+  expect(await confirmDraftSave(binding, edited, "owner")).toBe(false);
+  const history = await listPostRevisions(binding, draft.id, "9999-01-01");
+  expect(history).toMatchObject([
+    { reason: "initial_revision" },
+    {
+      reason: "background_save",
+      title: current ? "Earlier edit" : "Next edit",
+      author_id: current ? "guest" : "writer",
+    },
+  ]);
+  if (current) expect(history[1].created_at_ts).toBeLessThan(Date.parse(winner!.updatedAt));
+});
+
+test("confirming a draft page checks edits, deletions and type without writing history", async () => {
+  const pages = createPostRepository(binding, "page");
+  const page = await pages.create(draft);
+  expect(await confirmDraftSave(binding, page, "guest")).toBe(true);
+  expect(await confirmDraftSave(binding, { ...page, type: "post" }, "guest")).toBe(false);
+  const renamed = (await pages.edit(page.id, page.updatedAt, { title: "Winter hours" }))!;
+  expect(await confirmDraftSave(binding, page, "guest")).toBe(false);
+  expect(await confirmDraftSave(binding, renamed, "guest")).toBe(true);
+  expect(await listPostRevisions(binding, page.id, "9999-01-01")).toEqual([]);
+  await pages.remove(page.id, renamed.updatedAt);
+  expect(await confirmDraftSave(binding, renamed, "guest")).toBe(false);
+});
+
+test("only a current draft post can gain a missing initial snapshot", async () => {
+  const post = await repository.create(draft);
+  await binding.prepare("DELETE FROM post_revisions WHERE post_id = ?").bind(post.id).run();
+  expect(await confirmDraftSave(binding, post, "writer")).toBe(true);
+  expect(await confirmDraftSave(binding, post, "guest")).toBe(true);
+  expect(await listPostRevisions(binding, post.id, "9999-01-01")).toMatchObject([
+    { reason: "initial_revision", author_id: "writer", lexical: post.lexical },
+  ]);
+});
+
+test.each([false, true])(
+  "a due snapshot copies the stored large document unchanged (legacy %s)",
+  async (legacy) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const large = content("Šibenik ⛴ ".repeat(60), 1140);
+    const saved = await repository.create({ ...draft, ...large });
+    if (legacy) {
+      await binding.batch([
+        binding.prepare("UPDATE posts SET lexical = ? WHERE id = ?").bind(large.lexical, draft.id),
+        binding
+          .prepare("UPDATE post_revisions SET lexical = ? WHERE post_id = ?")
+          .bind(large.lexical, draft.id),
+      ]);
+    }
+    const edited = (await repository.edit(draft.id, saved.updatedAt, { title: "Winter hours" }))!;
+    vi.setSystemTime(Date.now() + 660_000);
+    expect(await confirmDraftSave(binding, edited, "writer")).toBe(true);
+    vi.setSystemTime(Date.now() + 660_000);
+    expect(await confirmDraftSave(binding, edited, "guest")).toBe(true);
+    const history = await listPostRevisions(binding, draft.id, "9999-01-01");
+    expect(history).toHaveLength(2);
+    expect(history[1].lexical === large.lexical).toBe(true);
+    expect(history[1].author_id).toBe("writer");
+    expect(history[1].title).toBe(edited.title);
+    expect((await repository.findById(draft.id))?.updatedAt).toBe(edited.updatedAt);
+  },
+);
 
 test("a newsletter subject follows versioned post edits and stays out of public and sharing fields", async () => {
   const saved = await repository.create({ ...draft, email_subject: "Harbor news" });

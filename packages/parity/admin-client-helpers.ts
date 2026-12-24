@@ -51,7 +51,7 @@ const GhostAdminAPI = createRequire(import.meta.url)("@tryghost/admin-api") as n
   url: string;
   key: string;
   version: string;
-}) => { posts: AdminPosts };
+}) => { posts: AdminPosts; pages: Pick<AdminPosts, "read" | "edit"> };
 
 export async function adminClientCall<T>(label: string, action: () => Promise<T>): Promise<T> {
   try {
@@ -66,13 +66,17 @@ export async function adminClientCall<T>(label: string, action: () => Promise<T>
   }
 }
 
-export function adminPosts(origin: string, key: string) {
+function adminClient(origin: string, key: string) {
   assert(/^[a-f0-9]{24}:[a-f0-9]{64}$/.test(key), "Expected a publication-issued Admin key");
   try {
-    return new GhostAdminAPI({ url: origin, key, version: adminVersion }).posts;
+    return new GhostAdminAPI({ url: origin, key, version: adminVersion });
   } catch {
     throw new Error("Construct Admin client failed");
   }
+}
+
+export function adminPosts(origin: string, key: string) {
+  return adminClient(origin, key).posts;
 }
 
 export async function checkedAdminJson<T>(
@@ -106,5 +110,6 @@ export async function adminIntegration(
   assert(key && key.user_id === null, "Expected an Admin integration key");
   const contentKey = keys.find(({ type }) => type === "content")?.secret;
   assert(contentKey && /^[a-f0-9]{26}$/.test(contentKey), "Expected an integration Content key");
-  return { posts: adminPosts(origin, key.secret), adminKey: key.secret, contentKey };
+  const { posts, pages } = adminClient(origin, key.secret);
+  return { posts, pages, adminKey: key.secret, contentKey };
 }
