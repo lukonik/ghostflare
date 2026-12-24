@@ -1453,6 +1453,86 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 79,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-video.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Convert local video cards including a blank source followed by a playable clip on new Admin writes",
+      ],
+    ],
+  },
+  {
+    issue: 79,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/video/VideoNode.ts",
+        "Resolve all three local video URLs and root-relative caption links while preserving null metadata in saved Lexical",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/video/video-renderer.ts",
+        "Omit blank video cards and select the thumbnail, width, duration, ratio, loop controls and caption for each view",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Link unrestricted video posters to the draft preview or published post in a free newsletter",
+      ],
+    ],
+  },
+  {
+    issue: 79,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Keep converted video through renames and refusals and replace the post or page body on a valid integration edit",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Keep the video poster destination, caption links and table breaks in the free preheader and message text",
+      ],
+      [
+        "ghost/core/server/lib/email-rendering/partials/card-styles.hbs",
+        "Display the linked video poster and play button with the default newsletter styles",
+      ],
+      [
+        "ghost/core/frontend/src/cards/js/video.js",
+        "Play and pause a video published from a converted draft with an edited caption",
+      ],
+    ],
+  },
+  {
+    issue: 79,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-video-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save and publish a reopened converted video after an edit in the caption editor",
+      ],
+    ],
+  },
+  {
+    issue: 79,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/VideoNodeComponent.tsx",
+        "Edit the formatted caption of a converted video without dropping the uploaded poster, clip or adjacent text",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

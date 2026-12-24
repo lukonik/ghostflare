@@ -164,7 +164,7 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
   const boundary = raw.indexOf("<!--members-only-->");
   const locked = !hasAccess && boundary !== -1;
   const fragment = parseArticle(locked ? raw.slice(0, boundary) : raw);
-  // The preheader uses the saved button and callout destinations. Only
+  // The preheader uses the saved button, callout and video destinations. Only
   // the message body resolves their remaining links against the post URL.
   emailLinks(
     fragment.childNodes.filter((node) => !resolveAfterPreheader(node)),

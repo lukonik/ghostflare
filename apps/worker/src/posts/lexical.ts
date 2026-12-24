@@ -422,8 +422,6 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
       if (block.type === "button") return renderButton(block, origin, email);
       if (block.type === "callout") return renderCallout(block, origin, email);
       if (block.type === "list") return renderList(block, origin);
-      if (email && block.type === "video")
-        return '<p><a href="' + escapeHtml(email.postUrl) + '">Watch video</a></p>';
       if (!("children" in block)) return renderMediaCard(block, origin, email?.postUrl);
       if (block.type === "paragraph")
         return renderParagraph(block, origin, index === root.children.length - 1);

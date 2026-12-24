@@ -2,6 +2,7 @@ import { decodeHTMLStrict } from "entities";
 import { z } from "zod";
 import { isUploadedAsset } from "../media/assets";
 import { isUploadedImage } from "../media/path";
+import { emailFigure } from "./email-cards";
 import { cardHtml, escapeHtml, siteUrl, textContent } from "./card-html";
 
 // Apply card defaults only to the rendering view. Older documents can
@@ -23,30 +24,33 @@ const file = z.object({
     .nullish()
     .transform((value) => value ?? 0),
 });
+const duration = z
+  .number()
+  .nonnegative()
+  .nullish()
+  .transform((value) => value ?? 0);
 const audio = z.object({
   type: z.literal("audio"),
   src: mediaText,
   title: mediaText,
   thumbnailSrc: mediaText,
-  duration: z
-    .number()
-    .nonnegative()
-    .nullish()
-    .transform((value) => value ?? 0),
+  duration,
 });
-const src = z.string().default("");
-const dimension = z.number().int().positive().nullable().default(null);
+const dimension = z.number().nullable().default(null);
 const video = z.object({
   type: z.literal("video"),
-  src,
-  duration: z.number().nonnegative().default(0),
-  thumbnailSrc: src,
-  customThumbnailSrc: src,
-  caption: z.string().default(""),
-  cardWidth: z.enum(["regular", "wide", "full"]).default("regular"),
+  src: mediaText,
+  duration,
+  thumbnailSrc: mediaText,
+  customThumbnailSrc: mediaText,
+  caption: mediaText,
+  cardWidth: z
+    .enum(["regular", "wide", "full", ""])
+    .nullish()
+    .transform((value) => value || "regular"),
   width: dimension,
   height: dimension,
-  loop: z.boolean().default(false),
+  loop: z.boolean().nullish(),
 });
 export const mediaCards = [file, audio, video] as const;
 type MediaCard = z.infer<(typeof mediaCards)[number]>;
@@ -219,14 +223,60 @@ function emailAudio(node: z.infer<typeof audio>, postUrl: string) {
   );
 }
 
+// The default newsletter is 600px wide. A transparent spacer reserves
+// the frame height even in clients that ignore CSS aspect-ratio. Ghost
+// uses a truthy size pair here, and only positive dimensions on the web.
+function videoPreview(
+  postUrl: string,
+  background: string,
+  width: number | null,
+  height: number | null,
+) {
+  const ratio = width && height ? width / height : 16 / 9;
+  const frame = Math.round(600 / ratio);
+  const href = escapeHtml(postUrl);
+  const spacer = `https://img.spacergif.org/v1/150x${frame}/0a/spacer.png`;
+  return (
+    "<!--[if !mso !vml]-->" +
+    `<a class="kg-video-preview" href="${href}" aria-label="Play video" style="display: block; background-color: #1d1f21; background-image: radial-gradient(circle at center, #5b5f66, #1d1f21); text-decoration: none; mso-hide: all;">` +
+    `<table cellpadding="0" cellspacing="0" border="0" width="100%" background="${background}" role="presentation" style="border-collapse: separate; width: 100%; min-height: 200px; overflow: hidden; background: url('${background}') left top / cover; mso-hide: all;">` +
+    '<tbody><tr><td width="25%" valign="top" style="visibility: hidden;">' +
+    `<img src="${spacer}" alt="" width="100%" border="0" style="display: block; height: auto; opacity: 0; visibility: hidden;"></td>` +
+    '<td width="50%" align="center" valign="middle" style="font-size: 18px; vertical-align: middle;">' +
+    '<div class="kg-video-play-button" style="height: 2em; width: 3em; margin: 0 auto; border-radius: 10px; padding: 1em 0.8em 0.6em 1em; background-color: rgba(0,0,0,0.85);">' +
+    '<div style="width: 0; height: 0; margin: 0 auto; line-height: 0; border-color: transparent transparent transparent white; border-style: solid; border-width: 0.8em 0 0.8em 1.5em;"></div></div>' +
+    '</td><td width="25%">&nbsp;</td></tr></tbody></table></a><!--[endif]-->' +
+    // Outlook renders a separate frame and play icon instead of the CSS background.
+    `<!--[if vml]><v:group xmlns:v="urn:schemas-microsoft-com:vml" coordsize="600,${frame}" coordorigin="0,0" href="${href}" style="width:600px;height:${frame}px;">` +
+    `<v:rect fill="t" stroked="f" style="position:absolute;width:600;height:${frame};"><v:fill src="${background}" type="frame"/></v:rect>` +
+    `<v:oval fill="t" strokecolor="white" strokeweight="4px" style="position:absolute;left:261;top:${Math.round(frame / 2 - 39)};width:78;height:78"><v:fill color="black" opacity="30%"/></v:oval>` +
+    `<v:shape coordsize="24,32" path="m,l,32,24,16,xe" fillcolor="white" stroked="f" style="position:absolute;left:289;top:${Math.round(frame / 2 - 17)};width:30;height:34;"/></v:group><![endif]-->`
+  );
+}
+
 // A transparent poster leaves the real thumbnail visible until playback.
 const poster = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-function renderVideo(node: z.infer<typeof video>, origin: string) {
+function renderVideo(node: z.infer<typeof video>, origin: string, postUrl?: string) {
+  // Blank sources can still carry metadata that Admin reopens. Validate
+  // both local posters and the caption even if no player will be shown.
+  for (const url of [node.thumbnailSrc, node.customThumbnailSrc]) {
+    if (url && !isUploadedAsset(url, origin, "thumbnail") && !isUploadedImage(url, origin))
+      throw new Error("Invalid media thumbnail");
+  }
   const caption = node.caption && cardHtml(node.caption, origin, "caption");
+  if (!node.src.trim()) return "";
+  if (!isUploadedAsset(node.src, origin, "video")) throw new Error("Invalid asset URL");
   const classes = `kg-card kg-video-card kg-width-${node.cardWidth}${caption ? " kg-card-hascaption" : ""}`;
   const thumb = escapeHtml(node.thumbnailSrc);
   const custom = escapeHtml(node.customThumbnailSrc);
-  const ratio = node.width && node.height ? `${node.width} / ${node.height}` : "16 / 9";
+  if (postUrl) {
+    const preview = videoPreview(postUrl, custom || thumb, node.width, node.height);
+    return emailFigure(classes, preview, caption);
+  }
+  const ratio =
+    node.width && node.width > 0 && node.height && node.height > 0
+      ? `${node.width} / ${node.height}`
+      : "16 / 9";
   const loop = node.loop ? ' loop="" autoplay="" muted=""' : "";
   return (
     `<figure class="${classes}" data-kg-thumbnail="${thumb}" data-kg-custom-thumbnail="${custom}">` +
@@ -258,18 +308,8 @@ export function renderMediaCard(node: MediaCard, origin: string, postUrl?: strin
     if (!isUploadedAsset(node.src, origin, "audio")) throw new Error("Invalid asset URL");
     return postUrl ? emailAudio(node, postUrl) : renderAudio({ ...node, thumbnailSrc });
   }
-  if (!node.src.trim()) {
-    // Even an omitted web card is reopened by Admin from the saved JSON.
-    if (node.type === "video" && (node.thumbnailSrc || node.customThumbnailSrc || node.caption))
-      throw new Error("Incomplete media card");
-    return "";
-  }
-  if (!isUploadedAsset(node.src, origin, node.type)) throw new Error("Invalid asset URL");
-  if (node.type === "file") return postUrl ? emailFile(node, postUrl) : renderFile(node);
-  // Only canonical local paths can enter CSS url().
-  for (const url of [node.thumbnailSrc, node.customThumbnailSrc]) {
-    if (url && !isUploadedAsset(url, origin, "thumbnail") && !isUploadedImage(url, origin))
-      throw new Error("Invalid media thumbnail");
-  }
-  return renderVideo(node, origin);
+  if (node.type === "video") return renderVideo(node, origin, postUrl);
+  if (!node.src.trim()) return "";
+  if (!isUploadedAsset(node.src, origin, "file")) throw new Error("Invalid asset URL");
+  return postUrl ? emailFile(node, postUrl) : renderFile(node);
 }

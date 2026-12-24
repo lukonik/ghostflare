@@ -512,3 +512,99 @@ test("audio newsletter text follows each link after tracking, leaving the prehea
   expect(preheader).toContain("Click to play audio [" + origin + "/news/]");
   expect(preheader).not.toContain(member.uuid);
 });
+
+const crossing = {
+  type: "video",
+  src: origin + "/content/media/2026/12/crossing.mp4",
+  thumbnailSrc: origin + "/content/media/2026/12/crossing_thumb.png",
+  duration: 3661.82,
+};
+
+test("video captions follow the linked poster in free previews and stay out of web text", () => {
+  const caption = '<em>Board</em> at <a href="pier/">the pier</a>';
+  const draft = post(paragraph("Start"), { ...crossing, caption }, paragraph("End"));
+  const web = renderLexical(draft.lexical, origin);
+  expect(contentText(web)).toBe(
+    "Start" + "\n".repeat(25) + "0:00\n\n/61:01\n\n\n1×" + "\n".repeat(18) + "End",
+  );
+  const preview = renderEmail(draft, { ...options, status: "free" });
+  const article = origin + "/p/draft-id/";
+  const prefix =
+    "Start" + "\n".repeat(13) + "\u00a0" + "\n".repeat(5) + "[" + article + "]" + "\n".repeat(5);
+  expect(preview.html).toContain(prefix + "Board at the pier [pier/]\n\n\nEnd</span>");
+  expect(preview.plaintext).toContain(prefix + "Board at the pier [" + article + "pier/]\n\n\nEnd");
+  expect(preview.html).not.toContain(crossing.src);
+});
+
+test("video previews respect the audience, skip missing sources and validate both posters and captions", () => {
+  const draft = post(
+    { ...crossing, src: "  ", caption: "No source" },
+    { ...crossing, caption: "Paid clip", visibility: card("link", "status:-free").visibility },
+  );
+  const preview = renderEmail(draft, { ...options, status: "free" });
+  for (const part of [preview.html, preview.plaintext])
+    expect(part).not.toMatch(/No source|Paid clip|kg-video-preview|Watch video/);
+  expect(renderEmail(draft, options).plaintext).toContain("Paid clip");
+  for (const invalid of [
+    { src: origin + "/content/media/2026/12/clip.wav" },
+    { thumbnailSrc: crossing.src },
+    { customThumbnailSrc: "https://other.example.test/poster.png" },
+    { src: "", thumbnailSrc: origin + "/other.png" },
+    { src: "", caption: "<iframe></iframe>" },
+  ]) {
+    const bad = post({ ...crossing, ...invalid });
+    expect(() => renderLexical(bad.lexical, origin)).toThrow();
+    expect(() => renderEmail(bad, options)).toThrow();
+  }
+});
+
+test("legacy video dimensions select the web ratio independently of newsletter spacer sizing", () => {
+  for (const [width, height, ratio, spacer] of [
+    [0, 90, "16 / 9", 338],
+    [-10, 10, "16 / 9", -600],
+    [120.5, 30, "120.5 / 30", 149],
+  ] as const) {
+    const draft = post({ ...crossing, width, height, cardWidth: "" });
+    const web = renderLexical(draft.lexical, origin);
+    expect(web).toContain("kg-video-card kg-width-regular");
+    expect(web).toContain("aspect-ratio: " + ratio + ";");
+    expect(renderEmail(draft, options).html).toContain("150x" + spacer + "/0a/spacer.png");
+  }
+});
+
+test("tracked video and caption links reach message text while the preheader keeps direct links", async () => {
+  const member = {
+    name: "Test Reader",
+    email: "local@example.test",
+    uuid: crypto.randomUUID(),
+    status: "free" as const,
+    tiers: [],
+  };
+  // Admin expands the site link before the newsletter reads this saved card.
+  const result = await renderTrackedEmail(
+    {
+      ...post({ ...crossing, caption: `<a href="${origin}/pier/">Board here</a>` }),
+      id: "report",
+      status: "published",
+    },
+    {
+      member,
+      origin,
+      site: options.site,
+      newsletter: options.newsletter,
+      unsubscribe: options.unsubscribe,
+    },
+    async (urls) => new Map(urls.map((_, index) => [index, "link-" + index])),
+  );
+  const preview = result.html.match(/class="kg-video-preview" href="([^"]+)"/)?.[1];
+  const caption = result.html.match(/href="([^"]+)" target="_blank">Board here/)?.[1];
+  expect(preview).toContain(origin + "/r/link-");
+  expect(caption).toContain(origin + "/r/link-");
+  expect(preview).not.toBe(caption);
+  expect(result.plaintext).toContain("[" + preview + "]");
+  expect(result.plaintext).toContain("Board here [" + caption + "]");
+  const preheader = result.html.match(/class="preheader" hidden>([\s\S]*?)<\/span>/)?.[1];
+  expect(preheader).toContain("[" + origin + "/news/]");
+  expect(preheader).toContain("Board here [" + origin + "/pier/]");
+  expect(preheader).not.toContain(member.uuid);
+});

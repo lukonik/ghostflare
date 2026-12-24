@@ -111,7 +111,46 @@ function isCallout(node: Node | undefined) {
 }
 
 export function resolveAfterPreheader(node: Node) {
-  return isCallout(node) || ("tagName" in node && hasClass(node, "kg-button-card"));
+  return (
+    isCallout(node) ||
+    ("tagName" in node && (hasClass(node, "kg-button-card") || hasClass(node, "kg-video-card")))
+  );
+}
+
+// The web player contributes its labels but no caption. Ghost's template
+// indentation survives in API plaintext, even between adjacent players.
+function videoText(card: DefaultTreeAdapterTypes.Element) {
+  const controls = rawText(card.childNodes).replace(/\s+/g, "");
+  return (
+    "\n".repeat(23) + controls.replace("/", "\n\n/").replace(/1×$/, "\n\n\n1×") + "\n".repeat(16)
+  );
+}
+
+// The newsletter's spacer cell contributes a nonbreaking space and the
+// linked poster has no label. Read its final href after click tracking.
+function videoEmailText(card: DefaultTreeAdapterTypes.Element, text: (nodes: Node[]) => string) {
+  const preview = card.childNodes.find((node) => "tagName" in node && node.tagName === "a");
+  const href =
+    preview && "tagName" in preview
+      ? preview.attrs.find((attr) => attr.name === "href")?.value
+      : "";
+  const caption = card.childNodes.find(
+    (node) => "tagName" in node && hasClass(node, "kg-card-figcaption"),
+  );
+  const nodes = caption && "childNodes" in caption ? caption.childNodes : [];
+  const paragraph = nodes[0] && "tagName" in nodes[0] && nodes[0].tagName === "p";
+  const label = normalizeLines(text(nodes)).replace(/\n\n$/, "");
+  return (
+    "\n".repeat(13) +
+    "\u00a0" +
+    "\n".repeat(5) +
+    "[" +
+    href +
+    "]" +
+    "\n".repeat(paragraph ? 7 : 5) +
+    label +
+    "\n"
+  );
 }
 
 // The nested newsletter tables leave runs of newlines in both the plain
@@ -204,6 +243,16 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
   }
   for (const [index, node] of childNodes.entries()) {
     if (!("tagName" in node)) continue;
+    if (hasClass(node, "kg-video-card")) {
+      flush(index);
+      const previous = childNodes[index - 1];
+      if (emailText) blocks.push(videoEmailText(node, emailText));
+      else if (previous && "tagName" in previous && hasClass(previous, "kg-video-card"))
+        blocks.push(videoText(node));
+      else append(videoText(node));
+      from = index + 1;
+      continue;
+    }
     // Preserve every space inside pre, including indentation and trailing
     // blank lines. Web excerpts omit the caption. Email includes it.
     const pre = hasClass(node, "kg-code-card") ? node.childNodes[0] : node;

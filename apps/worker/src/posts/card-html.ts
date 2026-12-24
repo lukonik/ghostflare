@@ -70,7 +70,7 @@ export function siteUrl(value: string, origin: string) {
   return url?.origin === origin ? url.href : value;
 }
 
-// An image or code caption is an HTML URL field in Ghost. Only expand root-relative
+// An image, video or code caption is an HTML URL field in Ghost. Only expand root-relative
 // anchors. Preserve the author's markup, including entities and code samples.
 function captionLinks(html: string, origin: string) {
   const fragment = parseFragment(html, { sourceCodeLocationInfo: true });
@@ -97,7 +97,7 @@ function captionLinks(html: string, origin: string) {
 
 export function resolveCardUrls(serialized: string, origin: string) {
   const original = { lexical: serialized, rendering: serialized };
-  if (!/image|codeblock|button|file|audio|\\u/.test(serialized)) return original;
+  if (!/image|codeblock|button|file|audio|video|\\u/.test(serialized)) return original;
   const document = JSON.parse(serialized);
   const blocks = document?.root?.children;
   if (!Array.isArray(blocks)) return original;
@@ -109,15 +109,19 @@ export function resolveCardUrls(serialized: string, origin: string) {
       if (href !== block.buttonUrl) buttons.push({ block, href });
       continue;
     }
-    if ((block?.type === "file" || block?.type === "audio") && typeof block.src === "string") {
-      const href = siteUrl(block.src, origin);
-      if (href !== block.src) {
-        block.src = href;
+    if (block?.type === "file" || block?.type === "audio" || block?.type === "video") {
+      const fields =
+        block.type === "video" ? ["src", "thumbnailSrc", "customThumbnailSrc"] : ["src"];
+      for (const field of fields) {
+        const value = block[field];
+        if (typeof value !== "string") continue;
+        const href = siteUrl(value, origin);
+        if (href === value) continue;
+        block[field] = href;
         changed = true;
       }
-      continue;
-    }
-    if (block?.type !== "codeblock" && block?.type !== "image") continue;
+      if (block.type !== "video") continue;
+    } else if (block?.type !== "codeblock" && block?.type !== "image") continue;
     if (block.type === "image") {
       for (const field of ["src", "href"]) {
         const value = block[field];
