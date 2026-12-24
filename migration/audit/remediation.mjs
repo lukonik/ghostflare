@@ -2225,6 +2225,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 92,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/generate-decorator-node.ts",
+        "Import legacy public button flags for independent web and email rendering",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Convert legacy public button flags with free, paid and disabled email audiences",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Render legacy public button links for all web readers",
+      ],
+    ],
+  },
+  {
+    issue: 92,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve legacy public button flags and derive text for post and page edits",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Keep legacy public buttons visible through a complimentary grant and revocation",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Render legacy public buttons in anonymous, free and paid draft views",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Keep legacy public button links in keyed post and page bodies",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project legacy public button text and excerpts without the HTML field",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Derive live descriptions from legacy public button labels",
+      ],
+      [
+        "ghost/core/frontend/meta/description.js",
+        "Preserve paragraph breaks around public buttons in automatic social descriptions",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Include attributed legacy public button links in feed items",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare public search excerpts for legacy public button labels",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select legacy public buttons by email audience before deriving preheaders",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver legacy public buttons to local subscribers by email audience",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+        "Apply outbound attribution to legacy public button links",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

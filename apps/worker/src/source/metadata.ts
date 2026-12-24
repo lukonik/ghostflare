@@ -1,4 +1,5 @@
 import type { Author } from "@ghostflare/database";
+import { contentText } from "../posts/plaintext";
 import { sharingUrl } from "../posts/sharing";
 import type { SourceOptions } from "./index";
 
@@ -82,7 +83,7 @@ function cardExcerpt(text: string) {
   return last ? text.slice(0, last.index + last[0].length + 1).trim() : text;
 }
 
-export function sourceMetadata(options: SourceOptions, localUrl: string, text = "") {
+export function sourceMetadata(options: SourceOptions, localUrl: string) {
   const { origin, site, tag, author, post, page = 1 } = options;
   const archive = tag ?? author;
   const overrides = post ?? tag;
@@ -106,9 +107,9 @@ export function sourceMetadata(options: SourceOptions, localUrl: string, text = 
   };
   if (!options.useStructuredData || options.preview || page > 1) return base;
 
-  // The serializer receives only access-checked plaintext. Ghost's article
-  // schema keeps up to 500 characters, while social cards use 50 words.
-  const excerpt = post ? text.slice(0, 500) : "";
+  // Ghost derives both descriptions from the Content API excerpt, including
+  // paragraph breaks around cards. Only parse the reader's authorized HTML.
+  const excerpt = post && options.view !== "index" ? contentText(post.html).slice(0, 500) : "";
   const summary = post
     ? post.custom_excerpt || post.meta_description || cardExcerpt(excerpt) || site.description
     : description;

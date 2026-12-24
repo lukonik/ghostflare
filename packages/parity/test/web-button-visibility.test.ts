@@ -15,13 +15,22 @@ const invitation = { label: "Coral invitation", path: "harbor-welcome" };
 const members = "status:free,status:-free";
 type Audience = "anonymous" | "free" | "paid";
 
-function buttonCard(link: typeof timetable, visibility: object, marker = "") {
+function buttonCard(
+  link: typeof timetable,
+  visibility: object,
+  web: "everyone" | "nobody" | { nonMember: boolean; memberSegment: string },
+) {
   const url = `https://example.test/${link.path}/`;
   const card = `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${link.label}</a></div>`;
+  let html = web === "nobody" ? "" : card;
+  if (typeof web === "object") {
+    const marker = `<!--kg-gated-block:begin nonMember:${web.nonMember} memberSegment:"${web.memberSegment}" -->`;
+    html = `\n${marker}${card}<!--kg-gated-block:end-->\n`;
+  }
   return {
     ...link,
     url,
-    html: marker ? `\n${marker}${card}<!--kg-gated-block:end-->\n` : "",
+    html,
     card,
     node: {
       type: "button",
@@ -40,15 +49,8 @@ function webButton(
   memberSegment: string,
   emailSegment: string,
 ) {
-  const marker = `<!--kg-gated-block:begin nonMember:${nonMember} memberSegment:"${memberSegment}" -->`;
-  return buttonCard(
-    link,
-    {
-      web: { nonMember, memberSegment },
-      email: { memberSegment: emailSegment },
-    },
-    marker,
-  );
+  const web = { nonMember, memberSegment };
+  return buttonCard(link, { web, email: { memberSegment: emailSegment } }, web);
 }
 
 const freeOnly = webButton(timetable, false, "status:free", members);
@@ -58,19 +60,38 @@ const guestsOnly = webButton(invitation, true, "", "status:-free");
 const guestsAndPaid = webButton(timetable, true, "status:-free", "status:free");
 const guestsAndFree = webButton(invitation, true, "status:free", "status:-free");
 // A newsletter-only button contributes neither a marker nor its surrounding newlines.
-const newsletterOnly = buttonCard(timetable, {
-  web: { nonMember: false, memberSegment: "" },
-  email: { memberSegment: "status:free" },
-});
+const newsletterOnly = buttonCard(
+  timetable,
+  { web: { nonMember: false, memberSegment: "" }, email: { memberSegment: "status:free" } },
+  "nobody",
+);
+const legacyPublic = [
+  buttonCard(timetable, { emailOnly: false, segment: "status:free" }, "everyone"),
+  buttonCard(
+    invitation,
+    { showOnWeb: true, showOnEmail: true, segment: "status:paid" },
+    "everyone",
+  ),
+];
 type Button = ReturnType<typeof buttonCard>;
 
 test.each([
   {
+    name: "legacy public",
+    directory: "web-button-legacy-public",
+    buttons: legacyPublic,
+    visibleTo: { anonymous: legacyPublic, free: legacyPublic, paid: legacyPublic },
+  },
+  {
     name: "legacy hidden",
     directory: "web-button-legacy",
     buttons: [
-      buttonCard(timetable, { emailOnly: true, segment: "status:free" }),
-      buttonCard(invitation, { showOnWeb: false, showOnEmail: true, segment: "status:paid" }),
+      buttonCard(timetable, { emailOnly: true, segment: "status:free" }, "nobody"),
+      buttonCard(
+        invitation,
+        { showOnWeb: false, showOnEmail: true, segment: "status:paid" },
+        "nobody",
+      ),
     ],
     visibleTo: { anonymous: [], free: [], paid: [] },
   },
@@ -125,11 +146,12 @@ async function compareWebButtons({
   const children = [paragraph(lead), ...buttons.map((button) => button.node), paragraph(end)];
   const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
   const html = `<p>${lead}</p>${buttons.map((button) => button.html).join("")}<p>${end}</p>`;
-  // Each block retains its surrounding newlines even when the link disappears.
-  // Adjacent saved buttons have just two line breaks between their labels.
+  // Public cards have no markers or intervening whitespace. Gated cards
+  // retain their surrounding newlines even when the link disappears.
   const rendered = buttons.filter((button) => button.html);
-  const labels = rendered.map((button) => button.label).join("\n\n");
-  const storedText = rendered.length ? [lead, labels, end].join("\n\n\n") : `${lead}\n\n${end}`;
+  const gated = rendered.some((button) => button.html !== button.card);
+  const labels = rendered.map((button) => button.label).join(gated ? "\n\n" : "");
+  const storedText = [lead, ...(labels ? [labels] : []), end].join(gated ? "\n\n\n" : "\n\n");
   function excerpt(visible: Button[]) {
     if (visible.length === rendered.length) return storedText;
     if (!visible.length) return `${lead}\n\n\n\n${end}`;
@@ -199,7 +221,7 @@ async function compareWebButtons({
         const card = visibleTo.anonymous.includes(button)
           ? button.card.replace(button.url, attributed(button.url))
           : "";
-        return "\n" + card + "\n";
+        return gated ? "\n" + card + "\n" : card;
       });
       const publicHtml = `<p>${lead}</p>${publicButtons.join("")}<p>${end}</p>`;
       async function article(viewer: Page, address: string, status: Audience, audience: string) {
@@ -210,15 +232,18 @@ async function compareWebButtons({
         checkButtons(await response.text(), visible, audience);
         checkButtons(await viewer.content(), visible, audience + " DOM");
         const metadata = viewer.locator('meta[property="og:description"]');
+        const twitter = viewer.locator('meta[name="twitter:description"]');
         const schema = viewer.locator('script[type="application/ld+json"]');
         if (address !== slug && worker) {
           // Draft previews on the Worker currently omit structured data.
           expect.soft(await metadata.count(), audience).toBe(0);
+          expect.soft(await twitter.count(), audience).toBe(0);
           expect.soft(await schema.count(), audience).toBe(0);
         } else {
           const expected = excerpt(visible);
           const description = await metadata.getAttribute("content");
           expect.soft(description, audience + " metadata").toBe(expected);
+          expect.soft(await twitter.getAttribute("content"), audience + " Twitter").toBe(expected);
           const article = JSON.parse((await schema.textContent())!);
           expect
             .soft(article, audience)
@@ -265,7 +290,7 @@ async function compareWebButtons({
         if (changed && address === browse) row.excerpt += buttons[0].label;
         // G06b remains open. The pinned search index includes the label of a
         // hidden button. Require the Worker to omit it while a decision is pending.
-        if (address === search && !worker && rendered.length) {
+        if (address === search && !worker && gated) {
           for (const button of buttons) expect.soft(raw).not.toContain(button.path);
           expect.soft(row).toMatchObject({ slug: draft.slug, excerpt: storedText });
           return;
@@ -290,7 +315,7 @@ async function compareWebButtons({
           // Excerpts include a visible label without its destination.
           expect.soft(raw, surface).not.toContain("kg-gated-block");
           for (const button of buttons) expect.soft(raw, surface).not.toContain(button.path);
-          if (address === search && !worker && rendered.length) return;
+          if (address === search && !worker && gated) return;
           for (const button of buttons) {
             if (visibleTo.anonymous.includes(button))
               expect.soft(raw, surface).toContain(button.label);

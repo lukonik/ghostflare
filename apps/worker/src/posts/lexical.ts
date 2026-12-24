@@ -95,19 +95,25 @@ const restrictedButton = visibility.unwrap().extend({
 const legacySegment = z
   .enum(["", "status:free", "status:paid", "status:-free", "status:-free+status:-paid", allMembers])
   .optional();
-const legacyHiddenButton = z
+const legacyButton = z
   .union([
-    z.strictObject({ emailOnly: z.literal(true), segment: legacySegment }),
+    z.strictObject({ emailOnly: z.boolean(), segment: legacySegment }),
     z.strictObject({
-      showOnWeb: z.literal(false),
+      showOnWeb: z.boolean(),
       showOnEmail: z.boolean(),
       segment: legacySegment,
     }),
   ])
-  .transform((rules) => ({
-    web: { nonMember: false, memberSegment: "" } as const,
-    email: { memberSegment: emailSegment(rules) },
-  }));
+  .transform((rules) => {
+    // Legacy segments select email recipients only. Web visibility is all or none.
+    const publicWeb = "emailOnly" in rules ? !rules.emailOnly : rules.showOnWeb;
+    return {
+      web: publicWeb
+        ? ({ nonMember: true, memberSegment: allMembers } as const)
+        : ({ nonMember: false, memberSegment: "" } as const),
+      email: { memberSegment: emailSegment(rules) },
+    };
+  });
 const codeblock = z.object({
   type: z.literal("codeblock"),
   code: z.string().nullish(),
@@ -120,7 +126,7 @@ const button = z.object({
   buttonText: z.string().nullish(),
   buttonUrl: z.string().nullish(),
   alignment: z.enum(["left", "center", "right", ""]).nullish(),
-  visibility: visibility.or(restrictedButton).or(legacyHiddenButton),
+  visibility: visibility.or(restrictedButton).or(legacyButton),
 });
 const callout = z.object({
   type: z.literal("callout"),

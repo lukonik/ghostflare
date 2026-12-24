@@ -35,11 +35,19 @@ test.each([
   compareButtonEdit("hidden web", rules),
 );
 
+test.each([
+  ["free mail", { emailOnly: false, segment: "status:free" }],
+  ["paid mail", { showOnWeb: true, showOnEmail: true, segment: "status:paid" }],
+  ["no mail", { showOnWeb: true, showOnEmail: false, segment: "status:paid" }],
+] as const)("A legacy public button with %s stays editable on a post or page", (_, rules) =>
+  compareButtonEdit("public", rules),
+);
+
 async function compareButtonEdit(
-  audience: "free" | "paid" | "complementary" | "shared guest" | "hidden web",
+  audience: "free" | "paid" | "complementary" | "shared guest" | "hidden web" | "public",
   legacy?:
-    | { emailOnly: true; segment: string }
-    | { showOnWeb: false; showOnEmail: true; segment: string },
+    | { emailOnly: boolean; segment: string }
+    | { showOnWeb: boolean; showOnEmail: boolean; segment: string },
 ) {
   const segment = {
     free: "status:free",
@@ -47,8 +55,10 @@ async function compareButtonEdit(
     complementary: "status:free,status:-free",
     "shared guest": "status:-free",
     "hidden web": "",
+    public: "status:free,status:-free",
   }[audience];
   const hidden = audience === "hidden web";
+  const unrestricted = audience === "public";
   const shared = audience === "shared guest";
   const paired = audience === "complementary" || shared;
   const secondSegment = shared ? "status:free" : "";
@@ -62,6 +72,12 @@ async function compareButtonEdit(
       const key = (await (await read("/")).text()).match(/data-key="([a-f0-9]+)"/)?.[1];
       assert(key);
       const button = { type: "button", buttonUrl: "https://example.com/sailings" };
+      // Change both label and destination so a cached copy cannot pass as a public edit.
+      const replacement = {
+        type: "button",
+        buttonUrl: "https://example.com/boarding",
+        buttonText: "Boarding times",
+      };
       const visibility = {
         web: { nonMember: shared, memberSegment: segment },
         email: { memberSegment: paired ? "status:free" : "status:free,status:-free" },
@@ -76,7 +92,7 @@ async function compareButtonEdit(
         },
       };
       const lexical = documentWith(
-        { ...button, visibility: legacy ?? visibility },
+        { ...(unrestricted ? replacement : button), visibility: legacy ?? visibility },
         ...(paired ? [guest] : []),
       );
       const guestHtml =
@@ -87,20 +103,38 @@ async function compareButtonEdit(
           "<!--kg-gated-block:end-->\n"
         : "";
       const label = "Button Title";
-      const stored = hidden ? null : "\n" + label + "\n" + (paired ? "\nGuest timetable\n" : "");
-      const publicText = shared || hidden ? stored : paired ? "\n\n\nGuest timetable\n" : "\n\n";
       function checkText(row: object, expected: string | null) {
         expect.soft(row).toMatchObject({ excerpt: expected });
         if (expected === null) expect.soft(row).not.toHaveProperty("plaintext");
         else expect.soft(row).toMatchObject({ plaintext: expected });
       }
-      const attributed = button.buttonUrl + "?ref=" + new URL(origin).hostname;
-      const firstHtml = shared
-        ? `<div class="kg-card kg-button-card kg-align-center"><a href="${attributed}" class="kg-btn kg-btn-accent">${label}</a></div>`
-        : "";
-      const publicHtml = hidden
-        ? null
-        : "\n" + firstHtml + "\n" + (paired ? "\n" + guestHtml + "\n" : "");
+      const attributed = (url: string) => url + "?ref=" + new URL(origin).hostname;
+      const cardHtml = (url: string, text: string) =>
+        `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${text}</a></div>`;
+      function expectedButton(initialHtml: string) {
+        if (hidden) return { stored: null, publicText: null, storedHtml: null, publicHtml: null };
+        if (unrestricted) {
+          const { buttonUrl, buttonText } = replacement;
+          return {
+            stored: buttonText,
+            publicText: buttonText,
+            storedHtml: cardHtml(buttonUrl, buttonText),
+            publicHtml: cardHtml(attributed(buttonUrl), buttonText),
+          };
+        }
+        const stored = "\n" + label + "\n" + (paired ? "\nGuest timetable\n" : "");
+        const firstHtml = shared ? cardHtml(attributed(button.buttonUrl), label) : "";
+        return {
+          stored,
+          publicText: shared ? stored : paired ? "\n\n\nGuest timetable\n" : "\n\n",
+          storedHtml:
+            `\n<!--kg-gated-block:begin nonMember:${shared} memberSegment:"${segment}" -->` +
+            initialHtml +
+            "<!--kg-gated-block:end-->\n" +
+            guestBlock,
+          publicHtml: "\n" + firstHtml + "\n" + (paired ? "\n" + guestHtml + "\n" : ""),
+        };
+      }
       const params = { formats: "lexical,html,plaintext" };
       for (const type of ["posts", "pages"]) {
         const title = "Departure " + type;
@@ -110,10 +144,11 @@ async function compareButtonEdit(
         });
         expect(created.status()).toBe(201);
         const [initial] = (await created.json())[type];
+        const { stored, publicText, storedHtml, publicHtml } = expectedButton(initial.html);
         const path = admin + type + "/" + initial.id + "/";
         const url = "/ghost/api/content/" + type + "/slug/" + initial.slug + "/?key=" + key;
         const query = url + "&formats=html,plaintext";
-        async function checkPublishedButton(visible: boolean) {
+        async function checkPublishedButton(beforeEdit: boolean) {
           for (const warm of [false, true]) {
             const response = await read("/" + initial.slug + "/");
             expect(response.status, type).toBe(200);
@@ -121,10 +156,12 @@ async function compareButtonEdit(
             const raw = await response.text();
             expect(raw).toContain(title);
             for (const value of [label, button.buttonUrl])
-              expect.soft(raw.includes(value), type + " " + value).toBe(visible);
+              expect.soft(raw.includes(value), type + " " + value).toBe(beforeEdit);
+            if (unrestricted && publicHtml)
+              expect.soft(raw.includes(publicHtml), type + " replacement").toBe(!beforeEdit);
           }
         }
-        if (hidden) await checkPublishedButton(true);
+        if (hidden || unrestricted) await checkPublishedButton(true);
         const prior = await read(query);
         expect(prior.status).toBe(200);
         expect(JSON.parse(await prior.text())[type][0]).toMatchObject({
@@ -136,18 +173,12 @@ async function compareButtonEdit(
           data: { [type]: [{ updated_at: initial.updated_at, lexical }] },
         });
         expect(edit.status(), type).toBe(200);
-        if (hidden) await checkPublishedButton(false);
+        if (hidden || unrestricted) await checkPublishedButton(false);
         const saved = await api.get(path, { params });
         expect(saved.status()).toBe(200);
         for (const response of [edit, saved]) {
           const [post] = (await response.json())[type];
           expect(JSON.parse(post.lexical)).toEqual(JSON.parse(lexical));
-          const storedHtml = hidden
-            ? null
-            : `\n<!--kg-gated-block:begin nonMember:${shared} memberSegment:"${segment}" -->` +
-              initial.html +
-              "<!--kg-gated-block:end-->\n" +
-              guestBlock;
           expect.soft(post.html).toBe(storedHtml);
           checkText(post, stored);
         }
@@ -167,7 +198,7 @@ async function compareButtonEdit(
         }
         const custom = "Public ticket information";
         const [current] = (await saved.json())[type];
-        if (worker && (shared || hidden)) {
+        if (worker && (shared || hidden || unrestricted)) {
           for (const invalid of [
             { web: visibility.web },
             ...(shared ? [{ web: guest.visibility.web }] : []),
@@ -215,7 +246,7 @@ async function compareButtonEdit(
           const [row] = JSON.parse(await response.text())[type];
           expect
             .soft(row.excerpt, type + " " + fields)
-            .toBe(fields === "excerpt" && !hidden ? publicText : custom);
+            .toBe(fields === "excerpt" && !hidden && !unrestricted ? publicText : custom);
         }
       }
     },

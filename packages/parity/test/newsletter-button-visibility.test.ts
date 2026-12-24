@@ -158,9 +158,10 @@ test.each(buttonAudiences)(
   "Newsletter previews filter %s buttons by email segment",
   async (audience) => {
     await withLegacyEmail(37400, async ({ staff, preview }) => {
-      const { forFree, forPaid } = newsletterButtons(audience);
+      const { forFree, forPaid, webOnly } = newsletterButtons(audience);
       const { root } = JSON.parse(content(before).lexical);
-      root.children.push({ type: "email", version: 1, html: `<p>${note}</p>` }, forFree, forPaid);
+      const cards = [forFree, forPaid, ...webOnly];
+      root.children.push({ type: "email", version: 1, html: `<p>${note}</p>` }, ...cards);
       const title = "Pier access";
       const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
         staff.post(admin + "posts/", {
@@ -172,12 +173,20 @@ test.each(buttonAudiences)(
         expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
         expect(posts[0]).toMatchObject({ html: `<p>${before}</p>`, plaintext: before });
       }
+      if (audience === "legacy public") {
+        expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
+        for (const card of cards) {
+          expect(posts[0].html).toContain(`href="${card.buttonUrl}"`);
+          expect(posts[0].html).toContain(card.buttonText);
+        }
+      }
       const freeLink = [forFree.buttonText, forFree.buttonUrl];
       const paidLink = [forPaid.buttonText, forPaid.buttonUrl];
+      const excluded = webOnly.map((card) => [card.buttonText, card.buttonUrl]);
       for (const [status, expected, hidden] of [
-        ["free", [freeLink], [paidLink]],
-        ["paid", [paidLink], [freeLink]],
-        ["all", [], [freeLink, paidLink]],
+        ["free", [freeLink], [paidLink, ...excluded]],
+        ["paid", [paidLink], [freeLink, ...excluded]],
+        ["all", [], [freeLink, paidLink, ...excluded]],
       ] as const) {
         const { article, html, preheader, plaintext } = await preview(posts[0], status);
         const links = await article

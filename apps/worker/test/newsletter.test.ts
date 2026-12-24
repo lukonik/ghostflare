@@ -175,12 +175,43 @@ test("legacy hidden buttons select newsletter readers without adding web content
   expect(() => invalid.html).toThrow("Unsupported card link");
 });
 
-test("legacy hidden flags cannot bypass validation of incomplete or mixed audiences", () => {
+test("legacy public buttons keep their web links when email is segmented or disabled", () => {
+  const button = (label: string, visibility: object) => ({ ...card(label, ""), visibility });
+  const free = button("Free sailing", { emailOnly: false, segment: "status:free" });
+  const paid = button("Paid sailing", {
+    showOnWeb: true,
+    showOnEmail: true,
+    segment: "status:paid",
+  });
+  const webOnly = button("Web timetable", {
+    showOnWeb: true,
+    showOnEmail: false,
+    segment: "status:paid",
+  });
+  const draft = post(free, paid, webOnly);
+  expect(contentText(draft.html)).toBe("Free sailingPaid sailingWeb timetable");
+  expect(draft.html).not.toContain("kg-gated-block");
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail(draft, { ...options, status });
+    for (const body of [mail.html, mail.plaintext]) {
+      expect(body.includes("Free sailing")).toBe(status === "free");
+      expect(body.includes("Paid sailing")).toBe(status === "paid");
+      expect(body).not.toContain("Web timetable");
+    }
+  }
+  const invalid = post({ ...webOnly, buttonUrl: "file&colon;///notes" });
+  expect(() => invalid.html).toThrow("Unsupported card link");
+});
+
+test("legacy flags cannot bypass validation of incomplete or mixed audiences", () => {
   for (const visibility of [
     { emailOnly: true, web: { nonMember: true } },
     { showOnWeb: false, showOnEmail: true, email: { memberSegment: "status:free" } },
     { emailOnly: false, showOnWeb: false, showOnEmail: true },
     { showOnWeb: false, segment: "status:paid" },
+    { showOnWeb: true, segment: "status:paid" },
+    { emailOnly: false, email: { memberSegment: "status:paid" } },
+    { showOnWeb: true, showOnEmail: true, web: { nonMember: false } },
   ]) {
     const draft = post({ ...card("Mixed flags", ""), visibility });
     expect(() => draft.html).toThrow();

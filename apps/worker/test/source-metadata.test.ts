@@ -124,6 +124,19 @@ test("the Article schema round-trips arbitrary text without closing the script",
   });
 });
 
+test("public buttons preserve paragraph breaks in automatic sharing descriptions", () => {
+  const button = (label: string) =>
+    `<div class="kg-card kg-button-card kg-align-center"><a href="/schedule/">${label}</a></div>`;
+  const html = "<p>First</p>" + button("Morning") + button("Evening") + "<p>Last</p>";
+  const description = "First\n\nMorningEvening\n\nLast";
+  for (const view of ["post", "page"] as const) {
+    const output = head({ view, post: { ...post, html } });
+    expect(output).toContain(`property="og:description" content="${description}"`);
+    expect(output).toContain(`name="twitter:description" content="${description}"`);
+    expect(schema(output).description).toBe(description);
+  }
+});
+
 test("custom canonical and card images leave the local schema URL and article image intact", () => {
   const overrides = {
     canonical_url: "https://other.example/notes/?a=1&b=2",

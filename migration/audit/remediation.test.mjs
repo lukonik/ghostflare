@@ -202,6 +202,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G06b", 90, "ghost", [], 11],
   ["G03e", 91, "koenig/kg-default-nodes", [], 3],
   ["G06b", 91, "ghost", [], 6],
+  ["G03e", 92, "koenig/kg-default-nodes", [], 3],
+  ["G06b", 92, "ghost", [], 12],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

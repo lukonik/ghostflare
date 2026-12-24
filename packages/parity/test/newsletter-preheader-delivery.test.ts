@@ -219,8 +219,8 @@ test.each(buttonAudiences)(
   "Delivered newsletters select %s buttons by email segment",
   async (audience) => {
     await withDeliveries(async (send, { origin, read }) => {
-      const { forFree, forPaid } = newsletterButtons(audience);
-      const sent = await send("Pier access", [forFree, forPaid]);
+      const { forFree, forPaid, webOnly } = newsletterButtons(audience);
+      const sent = await send("Pier access", [forFree, forPaid, ...webOnly]);
       for (const { paid, article, html, buttons, plaintext, preheader } of sent) {
         const label = paid ? "complimentary" : "free";
         const visible = paid ? forPaid : forFree;
@@ -231,9 +231,11 @@ test.each(buttonAudiences)(
         expect.soft(article, label + " article").toContain(note);
         expect.soft(article, label + " article").toContain(visible.buttonText);
         expect.soft(plaintext, label + " plaintext").toContain(opening + "\n\n" + note);
-        for (const output of [html, plaintext]) {
-          expect.soft(output, label + " hidden label").not.toContain(hidden.buttonText);
-          expect.soft(output, label + " hidden URL").not.toContain(hidden.buttonUrl);
+        for (const excluded of [hidden, ...webOnly]) {
+          for (const output of [html, plaintext]) {
+            expect.soft(output, label + " hidden label").not.toContain(excluded.buttonText);
+            expect.soft(output, label + " hidden URL").not.toContain(excluded.buttonUrl);
+          }
         }
         expect(
           buttons.map((a) => a.text),
