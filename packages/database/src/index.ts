@@ -9,8 +9,8 @@ import { nextPostVersion, revisionAuthor } from "./post-revisions";
 export { confirmDraftSave, listPostRevisions } from "./post-revisions";
 import { contentQuery, listingQuery, type ContentBrowse, type ListingQuery } from "./content-query";
 import { readingTime } from "./reading-time";
-import { filterWebCards } from "./web-cards";
-export { filterWebCards, freeMemberCard } from "./web-cards";
+import { filterWebCards, type CardAudience } from "./web-cards";
+export { filterWebCards, memberCard } from "./web-cards";
 export { readingTime } from "./reading-time";
 export { ContentQueryError, parseContentFilter } from "./content-query";
 export { browseContentRecommendations, RecommendationOrderError } from "./recommendations";
@@ -241,20 +241,25 @@ function readerFields(reader?: Reader) {
     else substr(${posts.html}, 1, max(0, instr(${posts.html}, '<!--members-only-->') - 1)) end`;
   // A grant for any tier takes a reader out of the free segment, even
   // when the current post is public or the query omitted tier relations.
-  const freeMember =
+  const cardAudience =
     typeof reader === "object"
-      ? sql`${member} and not exists (select 1 from member_access where member_uuid = ${reader.uuid})`
-      : member;
+      ? sql<CardAudience>`case when not ${member} then 'anonymous'
+          when exists (select 1 from member_access where member_uuid = ${reader.uuid}) then 'paid'
+          else 'free' end`
+      : sql<CardAudience>`${reader === "member" ? "free" : "anonymous"}`;
   return {
     ...publicFields,
     access: access.mapWith(Boolean),
     html,
-    freeMember: freeMember.mapWith(Boolean),
+    cardAudience,
   };
 }
 
-function readerBody<T extends { html: string; freeMember: boolean }>({ freeMember, ...post }: T) {
-  const html = filterWebCards(post.html, freeMember);
+function readerBody<T extends { html: string; cardAudience: CardAudience }>({
+  cardAudience,
+  ...post
+}: T) {
+  const html = filterWebCards(post.html, cardAudience);
   return { ...post, html, cardGated: html !== post.html };
 }
 const publicFields = {
@@ -438,7 +443,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         readingTime: body ? readingTime(html, !!post.featureImage) : undefined,
         ...readerBody({
           html: access ? html : html.slice(0, Math.max(0, html.indexOf("<!--members-only-->"))),
-          freeMember: false,
+          cardAudience: "anonymous",
         }),
       };
     });

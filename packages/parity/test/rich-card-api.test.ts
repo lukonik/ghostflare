@@ -14,7 +14,13 @@ const documentWith = (...cards: object[]) =>
     },
   });
 
-test("A free-only button can be the entire body of a public post or page", async () => {
+test.each(["free", "paid"] as const)(
+  "A %s-only button can be the entire body of a public post or page",
+  compareButtonEdit,
+);
+
+async function compareButtonEdit(audience: "free" | "paid") {
+  const segment = audience === "free" ? "status:free" : "status:-free";
   await withMemberPublication(
     async ({ page, password, read }) => {
       const api = page.request;
@@ -26,7 +32,7 @@ test("A free-only button can be the entire body of a public post or page", async
       assert(key);
       const button = { type: "button", buttonUrl: "https://example.com/sailings" };
       const visibility = {
-        web: { nonMember: false, memberSegment: "status:free" },
+        web: { nonMember: false, memberSegment: segment },
         email: { memberSegment: "status:free,status:-free" },
       };
       const lexical = documentWith({ ...button, visibility });
@@ -62,7 +68,7 @@ test("A free-only button can be the entire body of a public post or page", async
           expect
             .soft(post.html)
             .toBe(
-              '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:free" -->' +
+              `\n<!--kg-gated-block:begin nonMember:false memberSegment:"${segment}" -->` +
                 initial.html +
                 "<!--kg-gated-block:end-->\n",
             );
@@ -97,7 +103,7 @@ test("A free-only button can be the entire body of a public post or page", async
     },
     { port: 37900, secondReader: true },
   );
-});
+}
 
 // Adapted from kg-default-nodes/test/renderers. Check the saved representation
 // separately from what the renderer omits, unwraps or escapes for web readers.
@@ -242,11 +248,11 @@ test("Card defaults, empty output and failed edits preserve the saved document",
               email: { memberSegment: "status:free,status:-free" },
             },
           },
-          {
+          ...["status:free", "status:-free"].map((memberSegment) => ({
             type: "button",
             buttonUrl: link,
-            visibility: { web: { nonMember: false, memberSegment: "status:free" } },
-          },
+            visibility: { web: { nonMember: false, memberSegment } },
+          })),
         );
       }
       for (const card of rejected) {

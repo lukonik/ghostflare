@@ -13,34 +13,44 @@ const end = "The ferry departs at noon.";
 const label = "Turquoise timetable";
 const pathSegment = "lagoon-offer";
 const url = `https://example.test/${pathSegment}/`;
-const button = {
-  type: "button",
-  version: 1,
-  alignment: "center",
-  buttonText: label,
-  buttonUrl: url,
-  visibility: {
-    web: { nonMember: false, memberSegment: "status:free" },
-    email: { memberSegment: "status:free,status:-free" },
-  },
-};
-const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
-const children = [paragraph(lead), button, paragraph(end)];
-const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
-const marker = '<!--kg-gated-block:begin nonMember:false memberSegment:"status:free" -->';
-const card = `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${label}</a></div>`;
-const html = `<p>${lead}</p>\n${marker}${card}<!--kg-gated-block:end-->\n<p>${end}</p>`;
-const visibleText = [lead, label, end].join("\n\n\n");
-const publicText = [lead, end].join("\n\n\n\n");
 
-function checkButton(raw: string, visible: boolean, surface: string) {
-  for (const needle of [label.split(" ")[0], pathSegment]) {
-    expect.soft(raw.includes(needle), surface + " " + needle).toBe(visible);
+test.each(["free", "paid"] as const)(
+  "A public article shows its %s-only web button as reader grants change",
+  compareWebButton,
+);
+
+async function compareWebButton(cardAudience: "free" | "paid") {
+  const segment = cardAudience === "free" ? "status:free" : "status:-free";
+  const directory = cardAudience === "paid" ? "web-button-paid" : "web-button";
+  const button = {
+    type: "button",
+    version: 1,
+    alignment: "center",
+    buttonText: label,
+    buttonUrl: url,
+    visibility: {
+      web: { nonMember: false, memberSegment: segment },
+      email: {
+        memberSegment: cardAudience === "paid" ? "status:free" : "status:free,status:-free",
+      },
+    },
+  };
+  const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
+  const children = [paragraph(lead), button, paragraph(end)];
+  const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
+  const marker = `<!--kg-gated-block:begin nonMember:false memberSegment:"${segment}" -->`;
+  const card = `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${label}</a></div>`;
+  const html = `<p>${lead}</p>\n${marker}${card}<!--kg-gated-block:end-->\n<p>${end}</p>`;
+  const visibleText = [lead, label, end].join("\n\n\n");
+  const publicText = [lead, end].join("\n\n\n\n");
+
+  function checkButton(raw: string, visible: boolean, surface: string) {
+    for (const needle of [label.split(" ")[0], pathSegment]) {
+      expect.soft(raw.includes(needle), surface + " " + needle).toBe(visible);
+    }
+    expect.soft(raw.includes("kg-gated-block"), surface + " marker").toBe(false);
   }
-  expect.soft(raw.includes("kg-gated-block"), surface + " marker").toBe(false);
-}
 
-test("A public article shows its free-only web button as reader grants change", async () => {
   await withMemberPublication(
     async ({ page, password, openViewer, mailUrl, read }) => {
       const staff = page.request;
@@ -50,11 +60,14 @@ test("A public article shows its free-only web button as reader grants change", 
       expect(session.status()).toBe(201);
       const {
         posts: [draft],
-      } = await checkedAdminJson<{ posts: AdminPost[] }>("Save free-only button", 201, () =>
-        staff.post(admin + "posts/", {
-          params: { formats },
-          data: { posts: [{ title, lexical }] },
-        }),
+      } = await checkedAdminJson<{ posts: AdminPost[] }>(
+        "Save " + cardAudience + "-only button",
+        201,
+        () =>
+          staff.post(admin + "posts/", {
+            params: { formats },
+            data: { posts: [{ title, lexical }] },
+          }),
       );
       const path = admin + "posts/" + draft.id + "/";
       async function verify(post: AdminPost, status: string) {
@@ -116,17 +129,18 @@ test("A public article shows its free-only web button as reader grants change", 
         expect.soft(await link.count(), audience).toBe(visible ? 1 : 0);
         if (visible && (await link.count())) {
           expect.soft(await link.isVisible(), audience).toBe(true);
-          expect.soft(await link.getAttribute("href"), audience).toContain(url);
+          const href = new URL((await link.getAttribute("href"))!);
+          expect.soft(href.origin + href.pathname, audience).toBe(url);
         }
         if (!changed && address === slug) {
           await body.screenshot({
-            path: `test-results/web-button/${worker ? "worker" : "ghost"}-${audience}.png`,
+            path: `test-results/${directory}/${worker ? "worker" : "ghost"}-${audience}.png`,
           });
         }
       }
       const preview = "/p/" + draft.uuid + "/?member_status=";
       for (const status of ["anonymous", "free", "paid"]) {
-        await article(reader, preview + status, status === "free", "Draft " + status);
+        await article(reader, preview + status, status === cardAudience, "Draft " + status);
       }
       const {
         posts: [live],
@@ -184,23 +198,42 @@ test("A public article shows its free-only web button as reader grants change", 
         }
       }
       await anonymous();
+      async function signIn(email: string, count: number) {
+        const {
+          members: [member],
+        } = await checkedAdminJson<{ members: { id: string }[] }>("Free reader", 201, () =>
+          staff.post(admin + "members/", { data: { members: [{ email, newsletters: [] }] } }),
+        );
+        const viewer = await openViewer();
+        await viewer.goto("/");
+        await requestLink(viewer, "signin", email);
+        await followLink(viewer, mailUrl, "signin", count, email);
+        return {
+          id: member.id,
+          page: viewer,
+          async check(paid: boolean, role: string) {
+            const account = await viewer.request.get("/members/api/member/");
+            expect(account.status()).toBe(200);
+            expect(await account.json()).toMatchObject({
+              email,
+              paid,
+              status: paid ? "comped" : "free",
+            });
+            await article(viewer, slug, cardAudience === (paid ? "paid" : "free"), role);
+          },
+        };
+      }
       const email = "pier@example.test";
-      const {
-        members: [member],
-      } = await checkedAdminJson<{ members: { id: string }[] }>("Free reader", 201, () =>
-        staff.post(admin + "members/", { data: { members: [{ email, newsletters: [] }] } }),
-      );
+      const member = await signIn(email, 1);
+      const other = await signIn("quay@example.test", 2);
       const tier = { name: "Pier", monthly_price: 800, yearly_price: 8000, currency: "usd" };
       const { tiers } = await checkedAdminJson<{ tiers: { id: string }[] }>(
         "Create tier",
         201,
         () => staff.post(admin + "tiers/", { data: { tiers: [tier] } }),
       );
-      const memberPage = await openViewer();
-      await memberPage.goto("/");
-      await requestLink(memberPage, "signin", email);
-      await followLink(memberPage, mailUrl, "signin", 1, email);
-      await article(memberPage, slug, true, "Free");
+      await member.check(false, "Free");
+      await other.check(false, "Second free");
       for (const grant of [true, false]) {
         const result = await checkedAdminJson<{ members: { status: string }[] }>(
           "Change access",
@@ -211,10 +244,11 @@ test("A public article shows its free-only web button as reader grants change", 
             }),
         );
         expect(result.members[0].status).toBe(grant ? "comped" : "free");
-        await article(memberPage, slug, !grant, grant ? "Comped" : "Free again");
+        await member.check(grant, grant ? "Comped" : "Free again");
+        await other.check(false, grant ? "Second during grant" : "Second after revocation");
         await article(reader, slug, false, "Anonymous");
         for (const address of [bySlug, browse, search]) {
-          const result = await memberPage.request.get(address);
+          const result = await member.page.request.get(address);
           expect(result.status()).toBe(200);
           const raw = await result.text();
           if (address !== search || worker)
@@ -226,4 +260,4 @@ test("A public article shows its free-only web button as reader grants change", 
     },
     { port: 37800, secondReader: true, complimentaryTiers: true, useStructuredData: true },
   );
-});
+}

@@ -158,6 +158,43 @@ test("newsletter groups union overlapping tiers and use current access for paid,
   expect(await recipients(["free"])).toEqual([]);
 });
 
+test("a paid web button follows subscription entitlement on a public post", async () => {
+  const { member, send } = await setup();
+  const posts = createPostRepository(db);
+  const lead = "<p>Departure board</p>";
+  const link = '<a href="/cabins/">Choose a cabin</a>';
+  const block =
+    '<!--kg-gated-block:begin nonMember:false memberSegment:"status:-free" -->' +
+    link +
+    "<!--kg-gated-block:end-->";
+  const post = await posts.create(
+    {
+      id: "boarding",
+      title: "Boarding",
+      slug: "boarding",
+      authorId: "owner",
+      ...content("Departure board"),
+      html: lead + block,
+      visibility: "public",
+    },
+    "owner",
+  );
+  const check = async (visible: boolean) => {
+    expect(await posts.findPublicBySlug(post.slug, member)).toMatchObject({
+      access: true,
+      html: visible ? lead + link : lead,
+    });
+    expect(await posts.findContentById(post.id)).toMatchObject({ access: true, html: lead });
+  };
+  await check(false);
+  await send();
+  await check(true);
+  await send({ eventId: "cancel", cancelAtPeriodEnd: true });
+  await check(true);
+  await send({ eventId: "expired", status: "canceled" });
+  await check(false);
+});
+
 test("activation, cancellation at period end, renewal and expiry use live snapshots, including on retry", async () => {
   const { member, paid, event, send } = await setup();
   const posts = createPostRepository(db);

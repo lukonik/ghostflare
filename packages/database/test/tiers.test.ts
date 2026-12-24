@@ -321,8 +321,13 @@ test.each(["post", "page"] as const)(
     const begin = '<!--kg-gated-block:begin nonMember:false memberSegment:"status:free" -->';
     const card = '<a href="/free/">Free timetable</a>';
     const block = begin + card + "<!--kg-gated-block:end-->";
+    const paidCard = '<a href="/paid/">Cabin timetable</a>';
+    const paidBlock =
+      '<!--kg-gated-block:begin nonMember:false memberSegment:"status:-free" -->' +
+      paidCard +
+      "<!--kg-gated-block:end-->";
     const boundary = "<!--members-only-->";
-    const html = preview + block + boundary + block + "Cabin";
+    const html = preview + block + paidBlock + boundary + paidBlock + block + "Cabin";
     const saved = await repo.create({ ...draft, visibility: "paid", html }, "owner");
     expect((await repo.findById(saved.id))?.html).toBe(html);
     expect(await repo.findPublicById(saved.id, { uuid: "unknown" })).toMatchObject({
@@ -346,7 +351,7 @@ test.each(["post", "page"] as const)(
     };
     await check(false, preview + card);
     await setMemberTiers(db, member.id, [paid.id], "owner");
-    await check(true, preview + boundary + "Cabin");
+    await check(true, preview + paidCard + boundary + paidCard + "Cabin");
     await setMemberTiers(db, member.id, [], "owner");
     await check(false, preview + card);
   },

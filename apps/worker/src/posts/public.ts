@@ -64,10 +64,10 @@ export async function preview(request: Request, env: ThemeEnv) {
   if (!post) return missingPage({ headers });
   const statuses = url.searchParams.getAll("member_status");
   const tiers = url.searchParams.getAll("member_tier");
-  const status = statuses[0];
+  const status = statuses[0] ?? "";
   if (
     statuses.length > 1 ||
-    (status && !["anonymous", "free", "paid"].includes(status)) ||
+    (status !== "" && status !== "anonymous" && status !== "free" && status !== "paid") ||
     (status && (tiers.length > 1 || tiers[0] === ""))
   )
     return missingPage({ headers });
@@ -103,7 +103,7 @@ export async function preview(request: Request, env: ThemeEnv) {
           post.tiers.some((tier) => (tiers[0] ? tier.slug === tiers[0] : tier.active)))));
   const boundary = post.html.indexOf("<!--members-only-->");
   const body = access ? post.html : post.html.slice(0, Math.max(0, boundary));
-  const html = filterWebCards(body, status === "free");
+  const html = filterWebCards(body, status);
   const detail = {
     ...post,
     access,

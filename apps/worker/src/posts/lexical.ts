@@ -1,4 +1,4 @@
-import { freeMemberCard } from "@ghostflare/database";
+import { memberCard } from "@ghostflare/database";
 import { mobiledocToLexical } from "@tryghost/kg-converters";
 import { slugify } from "@tryghost/kg-utils";
 import { decodeHTMLStrict } from "entities";
@@ -75,8 +75,11 @@ const visibility = z
     segment: z.string().optional(),
   })
   .optional();
-const freeButton = visibility.unwrap().extend({
-  web: z.object({ nonMember: z.literal(false), memberSegment: z.literal("status:free") }),
+const memberButton = visibility.unwrap().extend({
+  web: z.object({
+    nonMember: z.literal(false),
+    memberSegment: z.enum(["status:free", "status:-free"]),
+  }),
   email: z.object({ memberSegment: z.string() }),
 });
 const codeblock = z.object({
@@ -91,7 +94,7 @@ const button = z.object({
   buttonText: z.string().nullish(),
   buttonUrl: z.string().nullish(),
   alignment: z.enum(["left", "center", "right", ""]).nullish(),
-  visibility: visibility.or(freeButton),
+  visibility: visibility.or(memberButton),
 });
 const callout = z.object({
   type: z.literal("callout"),
@@ -135,7 +138,8 @@ function renderButton(node: z.infer<typeof button>, origin: string, email?: Emai
   const href = siteUrl(textContent(node.buttonUrl).replaceAll('"', "&quot;"), origin);
   const link = `<a href="${href}" class="kg-btn kg-btn-accent">${textContent(label)}</a>`;
   const html = `<div class="kg-card kg-button-card kg-align-${alignment}">${link}</div>`;
-  return node.visibility?.web.memberSegment === "status:free" ? freeMemberCard(html) : html;
+  const web = node.visibility?.web;
+  return web?.nonMember === false ? memberCard(html, web.memberSegment) : html;
 }
 
 function renderCallout(node: z.infer<typeof callout>, origin: string, email?: EmailTarget) {
