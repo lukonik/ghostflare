@@ -2437,6 +2437,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 95,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/generate-decorator-node.ts",
+        "Preserve empty and segment-only button visibility on Lexical import",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Default both button audiences when the only legacy field is an optional segment",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Render buttons with neither flag as ordinary public links",
+      ],
+    ],
+  },
+  {
+    issue: 95,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Keep seven legacy settings with neither flag intact on post and page edits",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Keep buttons with empty and segment-only visibility public through a grant and revocation",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Show both buttons without legacy flags to each simulated draft viewer",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Return attributed public links for empty and segment-only settings on posts and pages",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project edited labels when no legacy flags are present",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Keep labels from empty and segment-only settings in sharing descriptions",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Include both links in RSS when neither button has a legacy flag",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Return both public labels without legacy flags in search excerpts",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Include buttons with only a legacy segment in every newsletter preview",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Send links with no legacy flags alongside explicitly segmented controls",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

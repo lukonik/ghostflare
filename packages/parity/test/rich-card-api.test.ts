@@ -62,12 +62,23 @@ test.each([
   compareButtonEdit("public", rules),
 );
 
+test.each([
+  {},
+  { segment: "" },
+  { segment: "status:free" },
+  { segment: "status:paid" },
+  { segment: "status:-free" },
+  { segment: "status:-free+status:-paid" },
+  { segment: "status:free,status:-free" },
+] as const)("A button with no legacy flags stays public on posts and pages (%j)", (rules) =>
+  compareButtonEdit("public", rules),
+);
+
 async function compareButtonEdit(
   audience: "free" | "paid" | "complementary" | "shared guest" | "hidden web" | "public",
   legacy?:
     | { emailOnly: boolean; segment: string }
-    | { showOnWeb: boolean; showOnEmail?: boolean; segment?: string }
-    | { showOnEmail: boolean; segment?: string },
+    | { showOnWeb?: boolean; showOnEmail?: boolean; segment?: string },
 ) {
   const segment = {
     free: "status:free",
@@ -233,7 +244,10 @@ async function compareButtonEdit(
                     ? [{ ...legacy, showOnEmail: "false" }]
                     : []),
                   ...("showOnEmail" in legacy && !("showOnWeb" in legacy)
-                    ? [{ ...legacy, showOnEmail: "false" }, { segment: "status:paid" }]
+                    ? [{ ...legacy, showOnEmail: "false" }, { segment: ["status:paid"] }]
+                    : []),
+                  ...(!("emailOnly" in legacy || "showOnWeb" in legacy || "showOnEmail" in legacy)
+                    ? [{ ...legacy, email: { memberSegment: "status:free" } }, { segment: null }]
                     : []),
                 ]
               : []),

@@ -59,6 +59,17 @@ test("buttons with an omitted web flag keep their email audience and public web 
     ["Combined segment", { showOnEmail: true, segment: everyone }, "none"],
   ]));
 
+test("buttons with no legacy flags reach everyone regardless of the saved segment", () =>
+  compareButtonPreheaders([
+    ["Empty visibility", {}, "everyone"],
+    ["Blank segment alone", { segment: "" }, "everyone"],
+    ["Free segment alone", { segment: "status:free" }, "everyone"],
+    ["Paid segment alone", { segment: "status:paid" }, "everyone"],
+    ["Non-free segment alone", { segment: "status:-free" }, "everyone"],
+    ["Exclusion alone", { segment: "status:-free+status:-paid" }, "everyone"],
+    ["Combined segment alone", { segment: everyone }, "everyone"],
+  ]));
+
 async function compareButtonPreheaders(
   scenarios: ReadonlyArray<readonly [string, object, string, boolean?]>,
 ) {
@@ -110,6 +121,7 @@ async function compareButtonPreheaders(
           .evaluateAll((nodes) => nodes.map((a) => [a.textContent, a.getAttribute("href")]));
         if (changed && title === "Explicit combined" && status === "free")
           links.push([buttonText, buttonUrl]);
+        if (changed && title === "Paid segment alone" && status === "free") links.length = 0;
         expect.soft(links, label + " links").toEqual(visible ? [[buttonText, buttonUrl]] : []);
         const body = await article.textContent();
         expect.soft(body, label + " article").toContain(note);
@@ -202,7 +214,11 @@ test.each(buttonAudiences)(
         expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
         expect(posts[0]).toMatchObject({ html: `<p>${before}</p>`, plaintext: before });
       }
-      if (audience === "legacy public" || audience === "legacy omitted web") {
+      if (
+        audience === "legacy public" ||
+        audience === "legacy omitted web" ||
+        audience === "no legacy flags"
+      ) {
         expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
         for (const card of cards) {
           expect(posts[0].html).toContain(`href="${card.buttonUrl}"`);

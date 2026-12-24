@@ -6,6 +6,7 @@ export const buttonAudiences = [
   "legacy public",
   "legacy omitted email",
   "legacy omitted web",
+  "no legacy flags",
 ] as const;
 
 // Keep each recipient's email button fixed while the web audiences change.
@@ -13,7 +14,7 @@ export const buttonAudiences = [
 export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
   const shared = audience === "shared guest";
   const hidden = audience === "hidden web";
-  const omitWeb = audience === "legacy omitted web";
+  const omitWeb = audience === "legacy omitted web" || audience === "no legacy flags";
   const publicWeb = audience === "legacy public" || audience === "legacy omitted email" || omitWeb;
   const legacy = audience === "legacy hidden" || publicWeb;
   const webFlag = omitWeb ? {} : { showOnWeb: publicWeb };
@@ -66,17 +67,24 @@ export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
     });
   }
   // Without showOnEmail, even a saved paid segment reaches both subscribers.
-  const forEveryone =
-    audience === "legacy omitted email"
-      ? ([
-          ["Bay", { showOnWeb: false, segment: "status:paid" }],
-          ["Dock", { showOnWeb: true, segment: "status:paid" }],
-          ["Cove", { showOnWeb: false }],
-          ["Port", { showOnWeb: true }],
-        ] as const)
-      : omitWeb
-        ? ([["Bay", { showOnEmail: true }]] as const)
-        : [];
+  const forEveryone: [string, { showOnWeb?: boolean; showOnEmail?: boolean; segment?: string }][] =
+    [];
+  if (audience === "legacy omitted email") {
+    forEveryone.push(
+      ["Bay", { showOnWeb: false, segment: "status:paid" }],
+      ["Dock", { showOnWeb: true, segment: "status:paid" }],
+      ["Cove", { showOnWeb: false }],
+      ["Port", { showOnWeb: true }],
+    );
+  } else if (audience === "legacy omitted web") {
+    forEveryone.push(["Bay", { showOnEmail: true }]);
+  } else if (audience === "no legacy flags") {
+    forEveryone.push(
+      ["Bay", { segment: "status:paid" }],
+      ["Dock", {}],
+      ["Cove", { segment: "status:-free+status:-paid" }],
+    );
+  }
   const sharedButtons = forEveryone.map(([buttonText, visibility]) => ({
     type: "button",
     version: 1,

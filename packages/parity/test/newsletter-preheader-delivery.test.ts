@@ -227,9 +227,13 @@ test.each(buttonAudiences)(
         const hidden = paid ? forFree : forPaid;
         const links = visible.map((card) => card.buttonText + " [" + card.buttonUrl + "]");
         let observed = preheader;
-        if (changed && paid)
+        if (changed && audience === "no legacy flags") {
+          // Drop the paid segment for the free reader and the empty setting for the other reader.
+          observed = preheader.replace(links[paid ? 1 : 0], "");
+        } else if (changed && paid)
           observed += audience === "legacy omitted web" ? webOnly[1].buttonText : hidden.buttonText;
-        if (changed && !paid && sharedButtons.length) observed = preheader.replace(links[0], "");
+        else if (changed && !paid && sharedButtons.length)
+          observed = preheader.replace(links[0], "");
         expect.soft(observed, label + " preheader").toBe([opening, note, ...links].join("\n\n"));
         expect.soft(article, label + " article").toContain(note);
         expect.soft(plaintext, label + " plaintext").toContain(opening + "\n\n" + note);

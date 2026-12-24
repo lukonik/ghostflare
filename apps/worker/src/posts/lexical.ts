@@ -98,13 +98,12 @@ const legacySegment = z
 const legacyButton = z
   .union([
     z.strictObject({ emailOnly: z.boolean(), segment: legacySegment }),
-    z
-      .strictObject({
-        showOnWeb: z.boolean().optional(),
-        showOnEmail: z.boolean().optional(),
-        segment: legacySegment,
-      })
-      .refine(({ showOnWeb, showOnEmail }) => showOnWeb !== undefined || showOnEmail !== undefined),
+    // Koenig defaults both audiences to everyone for {} or a segment alone.
+    z.strictObject({
+      showOnWeb: z.boolean().optional(),
+      showOnEmail: z.boolean().optional(),
+      segment: legacySegment,
+    }),
   ])
   .transform((rules) => {
     // A missing web flag defaults to public, even when email is disabled or segmented.

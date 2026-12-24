@@ -90,9 +90,19 @@ const omittedWeb = [
   buttonCard({ label: "Amber ticket", path: "pier-ticket" }, { showOnEmail: true }, "everyone"),
   buttonCard({ label: "Indigo route", path: "island-route" }, { showOnEmail: false }, "everyone"),
 ];
+const noLegacyFlags = [
+  buttonCard(timetable, {}, "everyone"),
+  buttonCard(invitation, { segment: "status:paid" }, "everyone"),
+];
 type Button = ReturnType<typeof buttonCard>;
 
 test.each([
+  {
+    name: "default visibility with no legacy flags on",
+    directory: "web-button-no-legacy-flags",
+    buttons: noLegacyFlags,
+    visibleTo: { anonymous: noLegacyFlags, free: noLegacyFlags, paid: noLegacyFlags },
+  },
   {
     name: "an omitted web flag on legacy",
     directory: "web-button-omitted-web",

@@ -2183,7 +2183,7 @@
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
-          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94
+          79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95
         ],
         "operations": [
           {
@@ -5486,6 +5486,86 @@
             "target": "apps/worker/src/posts/delivery.ts sends the shared and matching links to each subscriber and omits disabled links.",
             "gaps": ["G03", "G06", "G08"],
             "issues": [94]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Keep seven legacy settings with neither flag intact on post and page edits",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and plaintext.ts render HTML and text while preserving the submitted Lexical.",
+            "gaps": ["G03", "G06"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Keep buttons with empty and segment-only visibility public through a grant and revocation",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts checks article access for each reader. Neither button adds a restriction.",
+            "gaps": ["G03", "G06"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Show both buttons without legacy flags to each simulated draft viewer",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts serves the two public links in guest, free and paid preview bodies.",
+            "gaps": ["G03", "G06"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Return attributed public links for empty and segment-only settings on posts and pages",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and public.ts serve the edited button in keyed HTML.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+            "operation": "Project edited labels when no legacy flags are present",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and public.ts return text and excerpts independently of HTML.",
+            "gaps": ["G06", "G12"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/frontend/meta/excerpt.js",
+            "operation": "Keep labels from empty and segment-only settings in sharing descriptions",
+            "classification": "port",
+            "target": "apps/worker/src/source/metadata.ts uses both labels in live article descriptions.",
+            "gaps": ["G05", "G06"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Include both links in RSS when neither button has a legacy flag",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts preserves the public destinations in article order.",
+            "gaps": ["G05", "G06"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/search-index-public.js",
+            "operation": "Return both public labels without legacy flags in search excerpts",
+            "classification": "port",
+            "target": "packages/database/src/index.ts includes the labels without the destinations.",
+            "gaps": ["G06", "G12"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Include buttons with only a legacy segment in every newsletter preview",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and email.ts select the shared links and build the corresponding preheaders.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [95]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Send links with no legacy flags alongside explicitly segmented controls",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts submits the shared links and the applicable audience link to each local subscriber.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [95]
           }
         ],
         "status": "in-progress",
@@ -5573,7 +5653,8 @@
           "#91 · G03e and G06b · migration/remediation/G03e-legacy-hidden-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both sites omitted both buttons from preview bodies, live HTML, metadata, RSS, search and keyed output across a grant and revocation. The legacy email settings determined the links in 21 previews and two isolated submissions.",
           "#92 · G03e and G06b · migration/remediation/G03e-legacy-public-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both public links remained visible through grant changes. Source now preserves automatic description breaks. Three previews and two local submissions selected the free, paid and disabled email settings independently.",
           "#93 · G03e and G06b · migration/remediation/G03e-omitted-email.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Only the public link appeared on the web across a grant and revocation. Both publications matched on 24 previews, two local submissions and ten redirects. The unsubscribed reader received nothing.",
-          "#94 · G03e and G06b · migration/remediation/G03e-omitted-web.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · All four public links remained visible through a complimentary grant and revocation. Both targets matched on 30 previews, two isolated submissions and four redirects. The unsubscribed control received nothing."
+          "#94 · G03e and G06b · migration/remediation/G03e-omitted-web.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · All four public links remained visible through a complimentary grant and revocation. Both targets matched on 30 previews, two isolated submissions and four redirects. The unsubscribed control received nothing.",
+          "#95 · G03e and G06b · migration/remediation/G03e-no-legacy-flags.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both links remained public before, during and after a complimentary grant. Both sites matched on 24 previews, two isolated submissions and eight redirects. The unsubscribed member received nothing."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -5658,7 +5739,8 @@
           "#91 · Independent review checked reader and email selection. Seven desktop pairs matched for placement, spacing and omission. G05f lettering, G06b draft descriptions and the earlier search difference remain open.",
           "#92 · Independent review found the live description mismatch and verified the correction. Seven desktop pairs matched for visibility, order and spacing. Lettering, UUID descriptions and earlier search differences remain open.",
           "#93 · Independent review confirmed the default applies to recipients selected for the newsletter. Seven desktop pairs agreed on placement, visibility and spacing. Lettering, UUID metadata and the earlier search disclosure remain open.",
-          "#94 · Independent code and visual review confirmed the web and newsletter results. All seven desktop pairs matched for spacing and order. Heavier lettering, UUID metadata and the earlier search disclosure remain open."
+          "#94 · Independent code and visual review confirmed the web and newsletter results. All seven desktop pairs matched for spacing and order. Heavier lettering, UUID metadata and the earlier search disclosure remain open.",
+          "#95 · Independent code and visual review confirmed the web and email defaults. Seven desktop article pairs matched for order, placement and spacing. Heavier lettering, UUID metadata and restricted search labels remain open."
         ]
       }
     },
@@ -6065,7 +6147,7 @@
         "gaps": ["G03", "G04", "G08"],
         "issues": [
           11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87,
-          88, 89, 90, 91, 92, 93, 94
+          88, 89, 90, 91, 92, 93, 94, 95
         ],
         "status": "in-progress",
         "evidence": [
@@ -6097,7 +6179,8 @@
           "#91 · G03e and G06b · migration/remediation/G03e-legacy-hidden-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · The original Worker refused two edits and four creates that Ghost accepted. Both now retain emailOnly and showOnWeb flags on Admin writes and omit the web output. Sixteen refused Worker edits preserved the last saved revision.",
           "#92 · G03e and G06b · migration/remediation/G03e-legacy-public-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · Ghost accepted three post edits and three draft creates that returned 422 on the previous Worker. Both publications now preserve the original public flags, attributed links and text on posts and pages. All 24 refused Worker edits preserved the saved revision.",
           "#93 · G03e and G06b · migration/remediation/G03e-omitted-email.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted four edits and five draft creates that returned 422 on the previous Worker. Both sites retained the original settings on eight post and page edits. Forty refused Worker edits preserved the revision.",
-          "#94 · G03e and G06b · migration/remediation/G03e-omitted-web.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted four edits and four draft creates refused by the original Worker. Both sites retained the four settings across eight post and page edits. The Worker preserved the saved revision after 48 refusals."
+          "#94 · G03e and G06b · migration/remediation/G03e-omitted-web.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · Ghost accepted four edits and four draft creates refused by the original Worker. Both sites retained the four settings across eight post and page edits. The Worker preserved the saved revision after 48 refusals.",
+          "#95 · G03e and G06b · migration/remediation/G03e-no-legacy-flags.md · packages/parity/test/rich-card-api.test.ts and apps/worker/test/newsletter.test.ts · The original Worker refused seven edits and four draft creates accepted by Ghost. Both sites now retain all seven settings across 14 post and page edits. The Worker preserved the saved revision after 84 refused writes."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -6128,7 +6211,8 @@
           "#91 · Independent review confirmed that validation precedes omission and the legacy rules change only the rendering view. Missing showOnEmail, mixed objects, unknown segments, editor controls and nested cards remain open.",
           "#92 · Independent review confirmed that only the rendering view receives the legacy conversion. Link checks and strict legacy fields remain in place. Missing flags, mixed formats and nesting need separate checks.",
           "#93 · Independent review confirmed the omission is limited to a strict legacy button with boolean showOnWeb. The destination checks still run for hidden links. Missing web flags, mixed settings and nested cards remain open.",
-          "#94 · Independent review confirmed the strict legacy branch requires a boolean flag and keeps explicit false values. A segment by itself remains outside this change."
+          "#94 · Independent review confirmed the strict legacy branch requires a boolean flag and keeps explicit false values. A segment by itself remains outside this change.",
+          "#95 · Independent review confirmed the strict legacy branch accepts an empty object or a recognized segment by itself. Mixed and incomplete inputs stay guarded. The #94 target now describes the surviving web default."
         ],
         "operations": [
           {
@@ -6839,7 +6923,7 @@
             "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
             "operation": "Default legacy buttons to public web access when only the email flag is set",
             "classification": "port",
-            "target": "apps/worker/src/posts/lexical.ts requires at least one boolean flag while preserving the separate emailOnly format.",
+            "target": "apps/worker/src/posts/lexical.ts defaults web access to public when only showOnEmail is set and keeps the emailOnly format separate.",
             "gaps": ["G03", "G08"],
             "issues": [94]
           },
@@ -6850,6 +6934,30 @@
             "target": "apps/worker/src/posts/lexical.ts validates each destination and emits the public link independently of newsletter filtering.",
             "gaps": ["G03"],
             "issues": [94]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/generate-decorator-node.ts",
+            "operation": "Preserve empty and segment-only button visibility on Lexical import",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts builds a rendering view without adding flags to the stored document.",
+            "gaps": ["G03"],
+            "issues": [95]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Default both button audiences when the only legacy field is an optional segment",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts accepts an empty object or a known segment in the strict legacy branch. The segment alone does not select recipients.",
+            "gaps": ["G03", "G08"],
+            "issues": [95]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+            "operation": "Render buttons with neither flag as ordinary public links",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts checks the destination and emits the public link without a gating marker.",
+            "gaps": ["G03"],
+            "issues": [95]
           }
         ]
       }
