@@ -2184,7 +2184,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101
+          101, 102
         ],
         "operations": [
           {
@@ -6095,6 +6095,38 @@
             "target": "apps/worker/src/posts/outbound-links.ts receives only the rendered web body from content.ts, public.ts and rss.ts.",
             "gaps": ["G03", "G05", "G06"],
             "issues": [101]
+          },
+          {
+            "path": "ghost/core/server/models/base/plugins/generate-slug.js",
+            "operation": "Generate the first available slug for repeated post and page titles",
+            "classification": "port",
+            "target": "packages/database/src/index.ts availableSlug walks the shared unique index in one recursive D1 statement, ending at the first free candidate.",
+            "gaps": ["G01", "G12"],
+            "issues": [102]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Resolve duplicate slugs when saving post and page drafts",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts preserves saved suffixes and distinguishes a slug-only edit from a title change that can reuse the current URL.",
+            "gaps": ["G01", "G12"],
+            "issues": [102]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/posts.js",
+            "operation": "Create and edit posts with conflicting generated or explicit slugs",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts assigns a free post slug on create or explicit change after permission and revision checks. The existing unique constraint guards the write.",
+            "gaps": ["G01", "G12"],
+            "issues": [102]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/pages.js",
+            "operation": "Create and edit pages in the shared slug namespace",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts saves page drafts using the same lookup across types. Direct title edits with no slug still need a separate comparison with the editor.",
+            "gaps": ["G01", "G12"],
+            "issues": [102]
           }
         ],
         "status": "in-progress",
@@ -6189,7 +6221,8 @@
           "#98 · G03e and G06b · migration/remediation/G03e-file-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Ghost and the Worker agreed on three draft bodies, live grants, three newsletter previews, two local submissions and 16 redirects. Public search and draft metadata remain open.",
           "#99 · G03e and G06b · migration/remediation/G03e-audio-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Both sites matched on three draft bodies, playback, grants, three previews, two local submissions and 30 redirects. The known recording URL remained public.",
           "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/web-button-visibility.test.ts, newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Three simulated readers, seven live reader states, three newsletter previews, two isolated submissions and 16 tracked redirects. Known upload URLs remain public.",
-          "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Neither button appeared in three draft simulations, seven live reader states or public projections. Nine email previews, two isolated submissions and two redirects agreed."
+          "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Neither button appeared in three draft simulations, seven live reader states or public projections. Nine email previews, two isolated submissions and two redirects agreed.",
+          "#102 · G12d · migration/remediation/G12d-draft-slugs.md · packages/parity/test/draft-slugs.test.ts and packages/database/test/pages.test.ts · Both APIs assigned suffix 33 and retained the earlier drafts. One indexed local D1 statement reached suffix 10001."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6281,7 +6314,8 @@
           "#98 · Independent code review verified all 32 complete audience settings in memory. Visual review identified a darker download tile and a second difference in the opacity of the hovered link. The comparison now waits for both fades. See migration/remediation/G03e-file-visibility.md for coverage and limits.",
           "#99 · Independent code review checked 32 audience combinations separately and together. Visual review confirmed placement and visibility in seven desktop pairs. Search, draft metadata, native preview controls and small typography and glyph differences remain open.",
           "#100 · Independent code review checked all 32 audience combinations alone and together. Seven desktop pairs agreed on player visibility and placement. Restricted search, draft metadata, native preview controls and typography remain open.",
-          "#101 · All seven desktop pairs agreed on button omission and paragraph spacing. Lettering and draft metadata differences remain open."
+          "#101 · All seven desktop pairs agreed on button omission and paragraph spacing. Lettering and draft metadata differences remain open.",
+          "#102 · Independent review found a page title regression. Punctuation and a literal numbered title now retain the saved URL. The revised D1 query matched 49,152 independent SQLite cases."
         ]
       }
     },

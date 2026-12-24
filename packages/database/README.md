@@ -11,7 +11,9 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0028_content_offers.sql](migrations/0028_content_offers.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. The type scopes every operation except `slugOwner`. All statuses reserve their slugs across both types. Pages publish to the web only.
+Apply migrations through [0028_content_offers.sql](migrations/0028_content_offers.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
+
+[`availableSlug`](src/index.ts) looks up the first free candidate across that shared namespace in one statement. It tries the base, then `-2`, `-3` and so on, stopping at the first available number. A title change may reuse the current slug. An explicit slug change alone keeps the old slug occupied during lookup. The unique index still rejects a competing write that takes the same slug before the batch commits. See the [D1 tests](test/pages.test.ts) and [local read costs](../../migration/remediation/G12d-draft-slugs.md#database-cost).
 
 ### Content API offers
 

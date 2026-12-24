@@ -75,7 +75,7 @@ test("upgraded posts and new pages share slugs but cannot read or change one ano
     [pages, post],
     [posts, page],
   ] as const) {
-    expect(await repo.slugOwner(other.slug)).toBe(other.id);
+    expect(await repo.availableSlug(other.slug)).toBe(other.slug + "-2");
     expect(await repo.findById(other.id)).toBeNull();
     expect(await repo.findBySlug(other.slug)).toBeNull();
     expect(await repo.findByUuid(other.uuid)).toBeNull();
@@ -110,6 +110,28 @@ test("upgraded posts and new pages share slugs but cannot read or change one ano
   expect(
     await db.prepare("select status, id, requested_at from post_emails where post_id='1'").first(),
   ).toEqual({ status: "pending", id: null, requested_at: null });
+});
+
+test("slug selection stops at the first free number across posts and pages", async () => {
+  // The upgraded publication has a published post at /news/. Fill a long
+  // run of draft page slugs, including the transition from -999 to -1000.
+  const slugs = Array.from({ length: 999 }, (_, i) => "news-" + (i + 2));
+  slugs.push("news-010", "news-10-extra", "news-1002", "news-2-2");
+  await db
+    .prepare(`INSERT INTO posts
+      (id, uuid, title, slug, author_id, lexical, html, visibility, status, type, created_at, updated_at)
+      SELECT value, value, 'News', value, 'owner', ?, ?, 'public', 'draft', 'page', ?, ?
+      FROM json_each(?)`)
+    .bind(draft.lexical, draft.html, "2026-12-01", "2026-12-01", JSON.stringify(slugs))
+    .run();
+  expect(await posts.availableSlug("news")).toBe("news-1001");
+  expect(await pages.availableSlug("news-2")).toBe("news-2-3");
+  expect(await pages.availableSlug("news", "news-32")).toBe("news-32");
+
+  await db.prepare("DELETE FROM posts WHERE slug = 'news-10'").run();
+  expect(await pages.availableSlug("news")).toBe("news-10");
+  expect(await pages.availableSlug("news", "news-32")).toBe("news-10");
+  expect(await posts.availableSlug("news-10")).toBe("news-10");
 });
 
 test("page preview survives edits and withdrawal while public reads follow the current revision", async () => {

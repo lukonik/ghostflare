@@ -740,6 +740,20 @@ Follow the creation, update and collision cases in `ghost/test/e2e-api/admin/pos
 
 The client exposes the fields of the first Ghost error and discards the HTTP response. Replay each rejected PUT separately with the SDK token helper to verify status, private JSON, the error body and absence of cache invalidation. The competing writer waits for the next second because the reference can issue identical timestamps within one second. See [revision limits](../../migration/gaps.md#g01), [document limits](../../migration/gaps.md#g03) and [remaining API cases](../../migration/gaps.md#g12).
 
+## Compare duplicate draft slugs
+
+Run the [shared checks](test/draft-slugs.test.ts) from the repository root with Docker, Chrome, the frozen install and a current Worker build. Keep loopback ports 2727 and 31057–31058 free. Each owner fixture starts with a separate publication. The unchanged integration client receives its own publication-issued key.
+
+```sh
+pnpm build
+for target in 0 1; do
+  PARITY_WORKER=$target pnpm parity test/draft-slugs.test.ts --mode changed --reporter=verbose
+  PARITY_WORKER=$target pnpm parity test/draft-slugs.test.ts --reporter=verbose
+done
+```
+
+Expect three failures in changed mode. The checks substitute `-32` for the 33rd saved slug in both collections and the previous suffix for the integration’s published slug. The ordinary run must pass all three. See the [expected sequence, stale write and limits](../../migration/remediation/G12d-draft-slugs.md).
+
 ## Compare publication webhooks
 
 Run from the repository root with Docker and the frozen workspace install. Leave loopback ports 2393, 2394 and 2538 free. The [receiver](webhook-receiver.ts) runs beside [disposable Ghost](webhook-ghost-target.ts) in its network namespace, then on a temporary loopback port for the Worker. The [management test](test/webhook-permissions.test.ts) registers destinations without sending any posts. Keep raw captures private.

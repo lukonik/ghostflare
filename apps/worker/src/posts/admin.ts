@@ -451,20 +451,20 @@ export async function adminPosts(
       help: "https://docs.ghost.org/publishing/",
     });
   }
+  const titleChanged = existing && title !== existing.title;
   const automatic =
     type === "page" &&
-    existing &&
+    titleChanged &&
     !existing.publishedAt &&
     input.status !== "published" &&
     existing.slug === slugify(existing.title);
-  const desired = slugify(input.slug || (automatic ? title : existing?.slug) || title);
-  let slug = desired;
-  for (let suffix = 2; ; suffix++) {
-    const owner = await repo.slugOwner(slug);
-    if (!owner || owner === id) break;
-    if (suffix > 32) return failure(422, "ValidationError", "Choose another slug.");
-    slug = desired + "-" + suffix;
-  }
+  // Keep the saved suffix verbatim. A title change can reuse the draft's
+  // own URL, but a slug-only change counts the previous slug as occupied.
+  const requested = input.slug || (automatic ? title : existing?.slug) || title;
+  const slug =
+    requested === existing?.slug
+      ? requested
+      : await repo.availableSlug(slugify(requested), titleChanged ? existing.slug : null);
   const visibility = input.visibility ?? existing?.visibility ?? "public";
   const tiers = visibility === "tiers" ? input.tiers?.map((tier) => tier.id) : undefined;
   // Authors may round-trip the existing audience but cannot change its

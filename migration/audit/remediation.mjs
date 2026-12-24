@@ -2933,6 +2933,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 102,
+    finding: "G12d",
+    group: "ghost",
+    tests: ["draft-slugs.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/base/plugins/generate-slug.js",
+        "Generate the first available slug for repeated post and page titles",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Resolve duplicate slugs when saving post and page drafts",
+      ],
+      [
+        "ghost/core/server/api/endpoints/posts.js",
+        "Create and edit posts with conflicting generated or explicit slugs",
+      ],
+      [
+        "ghost/core/server/api/endpoints/pages.js",
+        "Create and edit pages in the shared slug namespace",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
