@@ -77,6 +77,22 @@ test("finds the first text after long markup and drops it on access changes", as
   expect(await posts.searchIndex(text)).toEqual([]);
 });
 
+test("search filters whole cards even when the prefix ends inside a restricted label", async () => {
+  for (const size of [5, 1500]) {
+    const html =
+      '<!--kg-gated-block:begin nonMember:false memberSegment:"status:free" -->' +
+      "<div>" +
+      "X".repeat(size) +
+      "</div><!--kg-gated-block:end--><p>Public</p>";
+    await posts.create({ ...draft("button-" + size), html }, "owner");
+  }
+  const index = await posts.searchIndex((html) => {
+    expect(html).not.toContain("X");
+    return html.replace(/<[^>]+>/g, "");
+  });
+  expect(index.map((row) => row.excerpt)).toEqual(["Public", "Public"]);
+});
+
 test("decodes a split character reference before truncating the excerpt", async () => {
   const image = '<img alt="' + "x".repeat(512) + '">';
   const lead = "A".repeat(497);

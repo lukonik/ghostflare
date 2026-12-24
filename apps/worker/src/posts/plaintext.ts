@@ -246,6 +246,19 @@ export function articleText(
       else if (value) blocks.push(value);
       return;
     }
+    // Koenig puts a literal newline on either side of a gated block.
+    // Removing the block leaves both newlines between the public paragraphs.
+    if (
+      !emailText &&
+      run.some(
+        (node) => node.nodeName === "#text" && "value" in node && node.value.startsWith("\n"),
+      )
+    ) {
+      const value = prose(run, true);
+      if (value.trim()) append(value);
+      else blocks.push(value);
+      return;
+    }
     const value = text(run).trim();
     if (value) append(value);
   }

@@ -14,6 +14,91 @@ const documentWith = (...cards: object[]) =>
     },
   });
 
+test("A free-only button can be the entire body of a public post or page", async () => {
+  await withMemberPublication(
+    async ({ page, password, read }) => {
+      const api = page.request;
+      const session = await api.post(admin + "session/", {
+        data: { username: fixture.email, password },
+      });
+      expect(session.status()).toBe(201);
+      const key = (await (await read("/")).text()).match(/data-key="([a-f0-9]+)"/)?.[1];
+      assert(key);
+      const button = { type: "button", buttonUrl: "https://example.com/sailings" };
+      const visibility = {
+        web: { nonMember: false, memberSegment: "status:free" },
+        email: { memberSegment: "status:free,status:-free" },
+      };
+      const lexical = documentWith({ ...button, visibility });
+      const params = { formats: "lexical,html,plaintext" };
+      for (const type of ["posts", "pages"]) {
+        const title = "Departure " + type;
+        const created = await api.post(admin + type + "/", {
+          params,
+          data: { [type]: [{ title, status: "published", lexical: documentWith(button) }] },
+        });
+        expect(created.status()).toBe(201);
+        const [initial] = (await created.json())[type];
+        const path = admin + type + "/" + initial.id + "/";
+        const url = "/ghost/api/content/" + type + "/slug/" + initial.slug + "/?key=" + key;
+        const query = url + "&formats=html,plaintext";
+        const label = "Button Title";
+        const prior = await read(query);
+        expect(prior.status).toBe(200);
+        expect(JSON.parse(await prior.text())[type][0]).toMatchObject({
+          plaintext: label,
+          excerpt: label,
+        });
+        const edit = await api.put(path, {
+          params,
+          data: { [type]: [{ updated_at: initial.updated_at, lexical }] },
+        });
+        expect(edit.status(), type).toBe(200);
+        const saved = await api.get(path, { params });
+        expect(saved.status()).toBe(200);
+        for (const response of [edit, saved]) {
+          const [post] = (await response.json())[type];
+          expect(JSON.parse(post.lexical)).toEqual(JSON.parse(lexical));
+          expect
+            .soft(post.html)
+            .toBe(
+              '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:free" -->' +
+                initial.html +
+                "<!--kg-gated-block:end-->\n",
+            );
+          const stored = "\n" + label + "\n";
+          expect.soft(post).toMatchObject({ plaintext: stored, excerpt: stored });
+        }
+        for (const address of [query, url + "&fields=plaintext,excerpt"]) {
+          const response = await read(address);
+          expect(response.status).toBe(200);
+          const [row] = JSON.parse(await response.text())[type];
+          if (import.meta.env.MODE === "changed" && type === "pages" && address !== query)
+            row.plaintext = label;
+          expect.soft(row, type).toMatchObject({ plaintext: "\n\n", excerpt: "\n\n" });
+          if (address === query) expect.soft(row).toMatchObject({ html: "\n\n", access: true });
+          else expect.soft(row).not.toHaveProperty("html");
+        }
+        const custom = "Public ticket information";
+        const [current] = (await saved.json())[type];
+        const update = await api.put(path, {
+          data: { [type]: [{ updated_at: current.updated_at, custom_excerpt: custom }] },
+        });
+        expect(update.status()).toBe(200);
+        for (const fields of ["excerpt", "excerpt,custom_excerpt"]) {
+          const response = await read(url + "&fields=" + fields);
+          expect(response.status).toBe(200);
+          const [row] = JSON.parse(await response.text())[type];
+          expect
+            .soft(row.excerpt, type + " " + fields)
+            .toBe(fields === "excerpt" ? "\n\n" : custom);
+        }
+      }
+    },
+    { port: 37900, secondReader: true },
+  );
+});
+
 // Adapted from kg-default-nodes/test/renderers. Check the saved representation
 // separately from what the renderer omits, unwraps or escapes for web readers.
 test("Card defaults, empty output and failed edits preserve the saved document", async () => {
@@ -153,9 +238,14 @@ test("Card defaults, empty output and failed edits preserve the saved document",
             type: "button",
             buttonUrl: link,
             visibility: {
-              web: { nonMember: false, memberSegment: "status:free" },
+              web: { nonMember: false, memberSegment: "unknown" },
               email: { memberSegment: "status:free,status:-free" },
             },
+          },
+          {
+            type: "button",
+            buttonUrl: link,
+            visibility: { web: { nonMember: false, memberSegment: "status:free" } },
           },
         );
       }

@@ -1,3 +1,4 @@
+import { freeMemberCard } from "@ghostflare/database";
 import { mobiledocToLexical } from "@tryghost/kg-converters";
 import { slugify } from "@tryghost/kg-utils";
 import { decodeHTMLStrict } from "entities";
@@ -59,8 +60,8 @@ const list = z.object({
     );
   },
 });
-// One HTML body is stored per post. Refuse a restricted web audience before
-// saving until individual cards can be gated for each reader.
+// Only accept audiences the reader projection can enforce. A restricted
+// button needs both objects or Koenig interprets the settings as legacy.
 const visibility = z
   .object({
     web: z.object({
@@ -74,6 +75,10 @@ const visibility = z
     segment: z.string().optional(),
   })
   .optional();
+const freeButton = visibility.unwrap().extend({
+  web: z.object({ nonMember: z.literal(false), memberSegment: z.literal("status:free") }),
+  email: z.object({ memberSegment: z.string() }),
+});
 const codeblock = z.object({
   type: z.literal("codeblock"),
   code: z.string().nullish(),
@@ -86,7 +91,7 @@ const button = z.object({
   buttonText: z.string().nullish(),
   buttonUrl: z.string().nullish(),
   alignment: z.enum(["left", "center", "right", ""]).nullish(),
-  visibility,
+  visibility: visibility.or(freeButton),
 });
 const callout = z.object({
   type: z.literal("callout"),
@@ -129,7 +134,8 @@ function renderButton(node: z.infer<typeof button>, origin: string, email?: Emai
   if (email) return emailButton(alignment, emailHref, decodeHTMLStrict(label));
   const href = siteUrl(textContent(node.buttonUrl).replaceAll('"', "&quot;"), origin);
   const link = `<a href="${href}" class="kg-btn kg-btn-accent">${textContent(label)}</a>`;
-  return `<div class="kg-card kg-button-card kg-align-${alignment}">${link}</div>`;
+  const html = `<div class="kg-card kg-button-card kg-align-${alignment}">${link}</div>`;
+  return node.visibility?.web.memberSegment === "status:free" ? freeMemberCard(html) : html;
 }
 
 function renderCallout(node: z.infer<typeof callout>, origin: string, email?: EmailTarget) {

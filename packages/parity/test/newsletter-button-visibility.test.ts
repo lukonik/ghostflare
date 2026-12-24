@@ -104,6 +104,48 @@ test("saved button audiences govern newsletter links and preheaders", async () =
   });
 });
 
+test("Free web buttons use their own email audience in newsletter previews", async () => {
+  await withLegacyEmail(37400, async ({ staff, preview }) => {
+    const web = { nonMember: false, memberSegment: "status:free" };
+    for (const memberSegment of [everyone, "status:-free"]) {
+      const visibility = { web, email: { memberSegment } };
+      const { root } = JSON.parse(content(before).lexical);
+      root.children.push(
+        { type: "email", version: 1, html: `<p>${note}</p>` },
+        { type: "button", version: 1, buttonText, buttonUrl, visibility },
+      );
+      const title = memberSegment === everyone ? "Shared crossing" : "Cabin crossing";
+      const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
+        staff.post(admin + "posts/", {
+          data: { posts: [{ title, lexical: JSON.stringify({ root }), visibility: "public" }] },
+        }),
+      );
+      for (const status of ["free", "paid", "all"] as const) {
+        const { article, html, preheader, plaintext } = await preview(posts[0], status);
+        const label = title + " " + status;
+        const visible = memberSegment === everyone || status === "paid";
+        const links = await article
+          .locator(".kg-button-card a")
+          .evaluateAll((nodes) => nodes.map((a) => [a.textContent, a.getAttribute("href")]));
+        const observed = changed && label === "Shared crossing paid" ? [] : links;
+        expect.soft(observed, label + " links").toEqual(visible ? [[buttonText, buttonUrl]] : []);
+        const body = await article.textContent();
+        expect.soft(body, label + " article").toContain(note);
+        expect.soft(body?.includes(buttonText), label + " label").toBe(visible);
+        const text = [before, note, ...(visible ? [link] : [])].join("\n\n");
+        expect.soft(preheader, label + " preheader").toBe(text);
+        expect.soft(plaintext, label + " plaintext").toContain(text);
+        if (!visible) {
+          for (const output of [html, plaintext]) {
+            expect.soft(output, label).not.toContain(buttonText);
+            expect.soft(output, label).not.toContain(buttonUrl);
+          }
+        }
+      }
+    }
+  });
+});
+
 test("code and horizontal rules follow the post gate even with button visibility metadata", async () => {
   await withLegacyEmail(37500, async ({ staff, preview }) => {
     const sample = "print(42)";

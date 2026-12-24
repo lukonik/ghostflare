@@ -342,7 +342,8 @@ function serializePost(
     directory,
   );
   const text = formats.includes("plaintext") || selected("excerpt") ? contentText(post.html) : "";
-  const excerpt = !post.access && !selected("custom_excerpt") ? null : post.custom_excerpt;
+  const excerpt =
+    (!post.access || post.cardGated) && !selected("custom_excerpt") ? null : post.custom_excerpt;
   const data = {
     ...entryFields(post, origin, loaded),
     // A published UUID is also the shareable /p/ identifier after withdrawal.

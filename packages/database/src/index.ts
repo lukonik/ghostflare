@@ -9,6 +9,8 @@ import { nextPostVersion, revisionAuthor } from "./post-revisions";
 export { confirmDraftSave, listPostRevisions } from "./post-revisions";
 import { contentQuery, listingQuery, type ContentBrowse, type ListingQuery } from "./content-query";
 import { readingTime } from "./reading-time";
+import { filterWebCards } from "./web-cards";
+export { filterWebCards, freeMemberCard } from "./web-cards";
 export { readingTime } from "./reading-time";
 export { ContentQueryError, parseContentFilter } from "./content-query";
 export { browseContentRecommendations, RecommendationOrderError } from "./recommendations";
@@ -237,7 +239,23 @@ function readerFields(reader?: Reader) {
     (${posts.visibility} = 'members' and ${member}) or ${granted}`;
   const html = sql<string>`case when ${access} then ${posts.html}
     else substr(${posts.html}, 1, max(0, instr(${posts.html}, '<!--members-only-->') - 1)) end`;
-  return { ...publicFields, access: access.mapWith(Boolean), html };
+  // A grant for any tier takes a reader out of the free segment, even
+  // when the current post is public or the query omitted tier relations.
+  const freeMember =
+    typeof reader === "object"
+      ? sql`${member} and not exists (select 1 from member_access where member_uuid = ${reader.uuid})`
+      : member;
+  return {
+    ...publicFields,
+    access: access.mapWith(Boolean),
+    html,
+    freeMember: freeMember.mapWith(Boolean),
+  };
+}
+
+function readerBody<T extends { html: string; freeMember: boolean }>({ freeMember, ...post }: T) {
+  const html = filterWebCards(post.html, freeMember);
+  return { ...post, html, cardGated: html !== post.html };
 }
 const publicFields = {
   id: posts.id,
@@ -331,7 +349,9 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       authorRows(db, ids),
       tierRows(db, ids),
     ]);
-    return withTiers(withAuthors(withTags(post, rows), authors), tiers).at(0) ?? null;
+    return (
+      withTiers(withAuthors(withTags(post.map(readerBody), rows), authors), tiers).at(0) ?? null
+    );
   }
 
   // Both keyed APIs always use the anonymous view, even with a member cookie.
@@ -380,7 +400,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       offset,
     );
     return {
-      posts: withTiers(withAuthors(withTags(items, relations), authors), tiers),
+      posts: withTiers(withAuthors(withTags(items.map(readerBody), relations), authors), tiers),
       total: summary.total,
     };
   }
@@ -416,7 +436,10 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         ...post,
         access,
         readingTime: body ? readingTime(html, !!post.featureImage) : undefined,
-        html: access ? html : html.slice(0, Math.max(0, html.indexOf("<!--members-only-->"))),
+        ...readerBody({
+          html: access ? html : html.slice(0, Math.max(0, html.indexOf("<!--members-only-->"))),
+          freeMember: false,
+        }),
       };
     });
     return {
@@ -724,7 +747,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       const index = rows.map(({ custom, html, bytes: _bytes, ...post }, i) => {
         let excerpt = post.visibility === "public" ? custom : "";
         if (html) {
-          const text = plaintext(html);
+          const text = plaintext(filterWebCards(html));
           if (html.length >= prefix && (text.length < 500 || /(?:<\/?|&[#a-z0-9]*)$/i.test(html)))
             pending.push(i);
           else excerpt = text.slice(0, 500) || null;
@@ -758,7 +781,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           );
         for (const { id, html } of bodies) {
           const post = batch.get(id);
-          if (post) post.excerpt = plaintext(html).slice(0, 500) || null;
+          if (post) post.excerpt = plaintext(filterWebCards(html)).slice(0, 500) || null;
         }
       }
       return index;
@@ -822,7 +845,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         tierRows(db, ids),
       ]);
       return {
-        posts: withTiers(withAuthors(withTags(items, relations), authors), tiers),
+        posts: withTiers(withAuthors(withTags(items.map(readerBody), relations), authors), tiers),
         total: summary.total,
       };
     },

@@ -310,6 +310,48 @@ test.each(["post", "page"] as const)(
   },
 );
 
+test.each(["post", "page"] as const)(
+  "%s card visibility follows the current reader independently of the post grant",
+  async (type) => {
+    await upgrade();
+    const repo = createPostRepository(db, type);
+    const [, paid] = await listTiers(db);
+    const member = (await addAdminMember(db, { ...person, tiers: [], newsletters: [] }, "owner"))!;
+    const reader = { uuid: member.uuid };
+    const begin = '<!--kg-gated-block:begin nonMember:false memberSegment:"status:free" -->';
+    const card = '<a href="/free/">Free timetable</a>';
+    const block = begin + card + "<!--kg-gated-block:end-->";
+    const boundary = "<!--members-only-->";
+    const html = preview + block + boundary + block + "Cabin";
+    const saved = await repo.create({ ...draft, visibility: "paid", html }, "owner");
+    expect((await repo.findById(saved.id))?.html).toBe(html);
+    expect(await repo.findPublicById(saved.id, { uuid: "unknown" })).toMatchObject({
+      access: false,
+      html: preview,
+    });
+    const check = async (access: boolean, expected: string) => {
+      const detail = await repo.findPublicById(saved.id, reader);
+      expect(detail).toMatchObject({ access, html: expected });
+      const list = await repo.listPublic({
+        page: 1,
+        limit: 1,
+        reader: { ...reader, omitTiers: true },
+      });
+      expect(list.posts).toEqual([detail]);
+      const keyed =
+        type === "post"
+          ? await repo.findContentById(saved.id)
+          : await repo.findContentPage({ id: saved.id });
+      expect(keyed).toMatchObject({ access: false, html: preview });
+    };
+    await check(false, preview + card);
+    await setMemberTiers(db, member.id, [paid.id], "owner");
+    await check(true, preview + boundary + "Cabin");
+    await setMemberTiers(db, member.id, [], "owner");
+    await check(false, preview + card);
+  },
+);
+
 test("a failed tier assignment rolls back content, tags, bylines, email and public revision", async () => {
   await upgrade();
   const newsletter = await newsletterFixture(db);

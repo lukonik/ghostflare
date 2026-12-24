@@ -3,6 +3,7 @@ import {
   createAuthorRepository,
   createPostRepository,
   createTagRepository,
+  filterWebCards,
   listTiers,
   readContentOffer,
   type Reader,
@@ -101,10 +102,13 @@ export async function preview(request: Request, env: ThemeEnv) {
         (post.visibility === "tiers" &&
           post.tiers.some((tier) => (tiers[0] ? tier.slug === tiers[0] : tier.active)))));
   const boundary = post.html.indexOf("<!--members-only-->");
+  const body = access ? post.html : post.html.slice(0, Math.max(0, boundary));
+  const html = filterWebCards(body, status === "free");
   const detail = {
     ...post,
     access,
-    html: access ? post.html : post.html.slice(0, Math.max(0, boundary)),
+    html,
+    cardGated: html !== body,
   };
   // An arbitrary uploaded document can replace the referrer policy. Keep
   // private URLs on reviewed Source templates until G05 covers other themes.
@@ -137,6 +141,8 @@ function pageFields(
   const text = contentText(post.html);
   const { access } = post;
   const { fields } = options;
+  const custom =
+    post.cardGated && fields && !fields.includes("custom_excerpt") ? null : post.custom_excerpt;
   const formats = listing?.formats ?? url.searchParams.get("formats")?.split(",") ?? ["html"];
   const { relations } = entryRelations(post, url.origin, options, identifier, directory);
   const data = {
@@ -148,10 +154,7 @@ function pageFields(
     ...(formats.includes("plaintext") || (!listing && fields?.includes("plaintext"))
       ? { plaintext: access && !text ? undefined : text }
       : {}),
-    excerpt:
-      !access && !post.html
-        ? ""
-        : post.custom_excerpt || text.slice(0, 500) || (access ? null : ""),
+    excerpt: !access && !post.html ? "" : custom || text.slice(0, 500) || (access ? null : ""),
     ...relations,
     show_title_and_feature_image: post.showTitleAndFeatureImage,
   };

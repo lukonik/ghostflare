@@ -2183,7 +2183,7 @@
           7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
-          79, 80, 81, 82, 83, 84, 85
+          79, 80, 81, 82, 83, 84, 85, 86
         ],
         "operations": [
           {
@@ -4758,6 +4758,86 @@
             "target": "apps/worker/src/posts/delivery.ts renders each subscriber’s message through email.ts with that subscriber’s post access.",
             "gaps": ["G03", "G08"],
             "issues": [85]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Retain a free-only button and its full stored text through post and page edits and publication",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts and plaintext.ts retain the editable document and the text of the marked web body for staff.",
+            "gaps": ["G03", "G06"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Reevaluate a free-only button after a grant or revocation without changing access to the article",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts reads current membership and grants in the post query. web-cards.ts filters the resulting body after the post gate.",
+            "gaps": ["G03", "G06"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Filter the free web button for anonymous, free and paid draft preview readers",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts uses the simulated reader for the body. The separate UUID metadata difference remains open.",
+            "gaps": ["G03", "G06"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Remove the free button from public keyed post and page HTML before deriving plaintext and excerpts",
+            "classification": "port",
+            "target": "packages/database/src/index.ts filters the keyed body for an anonymous reader even with a member cookie. apps/worker/src/posts/plaintext.ts keeps the surrounding line breaks.",
+            "gaps": ["G03", "G06", "G12"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+            "operation": "Derive a projected excerpt without exposing a hidden free button when the caller omits HTML",
+            "classification": "port",
+            "target": "apps/worker/src/posts/content.ts and public.ts use filtered text when the projection omits the custom excerpt.",
+            "gaps": ["G06", "G12"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/frontend/meta/excerpt.js",
+            "operation": "Derive live sharing and Article descriptions from the filtered free-button body",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.ts uses the filtered text for automatic descriptions and preserves its line breaks.",
+            "gaps": ["G05", "G06"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Keep the public feed item while omitting the free-only web button",
+            "classification": "port",
+            "target": "The anonymous feed uses the same filtered listing in packages/database/src/index.ts as other public readers.",
+            "gaps": ["G05", "G06"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/search-index-public.js",
+            "operation": "Check a free-only button label in the anonymous post search excerpt",
+            "classification": "port",
+            "target": "packages/database/src/index.ts filters both the prefix and full-body search fallback. Ghost includes the label. The discrepancy needs a decision under G06b and G12b.",
+            "gaps": ["G06", "G12"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Render a free web button in previews for the combined and paid email segments",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email.ts derives the message and preheader for each requested email audience.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [86]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Deliver the free web button according to each subscriber’s email eligibility",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts selects per-recipient content with email.ts and tracks only included links.",
+            "gaps": ["G03", "G06", "G08"],
+            "issues": [86]
           }
         ],
         "status": "in-progress",
@@ -4836,7 +4916,8 @@
           "#82 · G08b · migration/remediation/G08b-preheaders.md · packages/parity/test/newsletter-preheaders.test.ts, stored-rendering.test.ts and newsletter-preheader-delivery.test.ts · 29 preview preheaders and six local submissions agreed, including tier denial, saved web text, filtered mail, excerpts, fallback and cutoff.",
           "#83 · G03e · migration/remediation/G03e-button-visibility.md · packages/parity/test/newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Both targets preserved the saved fields and web output. All 60 email previews and 24 local submissions agreed on the tested audiences, button visibility and preheaders.",
           "#84 · G08b · migration/remediation/G08b-paragraph-helpers.md · packages/parity/test/newsletter-paragraph-helpers.test.ts and newsletter-preheader-delivery.test.ts · Three Admin previews and four local submissions agreed on paragraph personalization, bare and unknown helpers, preheaders, plaintext and paid access. Saved web HTML and Lexical retained the markers.",
-          "#85 · G03e · migration/remediation/G03e-preview-dividers.md · packages/parity/test/preview-dividers.test.ts, newsletter-dividers.test.ts and newsletter-preheader-delivery.test.ts · Ten draft web previews, two changes from public to restricted access, six newsletter previews and four local deliveries agreed on the first boundary. Revoking complimentary access hid both protected paragraphs."
+          "#85 · G03e · migration/remediation/G03e-preview-dividers.md · packages/parity/test/preview-dividers.test.ts, newsletter-dividers.test.ts and newsletter-preheader-delivery.test.ts · Ten draft web previews, two changes from public to restricted access, six newsletter previews and four local deliveries agreed on the first boundary. Revoking complimentary access hid both protected paragraphs.",
+          "#86 · G03e and G06b · migration/remediation/G03e-web-buttons.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · Granting complimentary access hid the button and revoking it restored the link. Six previews and four local deliveries followed the separate email segment."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -4912,7 +4993,8 @@
           "#82 · Independent review checked recipient selection, shared sends and the tracked media assertions. Its suggestion to distinguish earlier web HTML from the editable post passed on both targets.",
           "#83 · Independent review checked original failures and the distinction between card filtering and the post paywall. Free readers did not receive the sample, horizontal rule or button behind the paid divider.",
           "#84 · Independent review identified collapsed whitespace around an absent name in two deliveries. Substituting after plaintext cleanup restored the spaces. Re-review found no blocker for the tested greetings.",
-          "#85 · Independent review requested checks that the article remains listed with an empty preview and that decoded newsletter text also omits protected paragraphs. Both checks were added."
+          "#85 · Independent review requested checks that the article remains listed with an empty preview and that decoded newsletter text also omits protected paragraphs. Both checks were added.",
+          "#86 · Independent review found collapsed line breaks in live Article descriptions. The paired comparison now checks exact descriptions. Search labels and UUID preview metadata remain open."
         ]
       }
     },
@@ -5317,7 +5399,9 @@
         "classification": "adapt",
         "target": "Reuse Koenig nodes in Admin. Port the supported web renderers to typed Worker functions. Unverified families and email output remain open in G03 and G08.",
         "gaps": ["G03", "G04", "G08"],
-        "issues": [11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85],
+        "issues": [
+          11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86
+        ],
         "status": "in-progress",
         "evidence": [
           "#24 · migration/sessions/phase-7.md · packages/parity/test/rich-cards.test.ts and packages/parity/test/rich-card-api.test.ts exercise four web families, escaped samples, empty output, color and button defaults and saved card metadata.",
@@ -5339,7 +5423,8 @@
           "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta.test.ts · Both sites expanded the CTA body and button links. Only the free preview showed the default and blank-segment invitations, with matching rules, alignment, text and destinations.",
           "#82 · G08b · migration/remediation/G08b-preheaders.md · packages/parity/test/newsletter-preheaders.test.ts and newsletter-preheader-delivery.test.ts · Restricted descendants forced filtered preheaders. A paid CTA split delivery without forcing a paid email preheader.",
           "#83 · G03e · migration/remediation/G03e-button-visibility.md · packages/parity/test/newsletter-button-visibility.test.ts and apps/worker/test/newsletter.test.ts · The paired button cases distinguish absent, disabled and enabled legacy flags, current email fields and paid access. A Worker unit check also covers a callout.",
-          "#85 · G03e · migration/remediation/G03e-preview-dividers.md · packages/parity/test/preview-dividers.test.ts and newsletter-dividers.test.ts · Both publications kept two paywall nodes and their web comments. The email-only note stayed out of saved web text."
+          "#85 · G03e · migration/remediation/G03e-preview-dividers.md · packages/parity/test/preview-dividers.test.ts and newsletter-dividers.test.ts · Both publications kept two paywall nodes and their web comments. The email-only note stayed out of saved web text.",
+          "#86 · G03e and G06b · migration/remediation/G03e-web-buttons.md · packages/parity/test/rich-card-api.test.ts and web-button-visibility.test.ts · Both publications preserved the marked button and surrounding text, including a button as the only node."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -5361,7 +5446,8 @@
           "#81 · Review checked default values, hidden buttons, template helpers and linked cards at the start and end of a draft. Newsletter designs remain open.",
           "#82 · Independent review checked CTA presence and saved visibility. A separate mixed legacy visibility comparison confirmed a button audience difference under G03e.",
           "#83 · Independent review found that the first fix hid code and horizontal rules in 11 allowed previews. The corrected filter preserves those nodes and withholds the adjacent button. The reviewer cleared the correction.",
-          "#85 · Independent review checked the leading divider and the separate paragraphs between and after markers. Editor insertion and nested card visibility remain open."
+          "#85 · Independent review checked the leading divider and the separate paragraphs between and after markers. Editor insertion and nested card visibility remain open.",
+          "#86 · Independent review covered the complete free web shape and refusal of unsupported settings. Other web segments, editor controls and nested cards remain open."
         ],
         "operations": [
           {
@@ -5907,6 +5993,22 @@
             "target": "apps/worker/src/posts/lexical.ts emits a members-only comment for each top-level paywall in the web and newsletter rendering passes.",
             "gaps": ["G03", "G08"],
             "issues": [85]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+            "operation": "Save a complete free-member web audience on a top-level Lexical button in a post or page",
+            "classification": "port",
+            "target": "apps/worker/src/posts/lexical.ts accepts the free web segment with nonMember false and an explicit email segment. Unsupported web shapes still fail validation.",
+            "gaps": ["G03"],
+            "issues": [86]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/utils/visibility.ts",
+            "operation": "Wrap the web button in a free-member block independently of its newsletter segment",
+            "classification": "port",
+            "target": "packages/database/src/web-cards.ts emits the Koenig markers and surrounding line breaks. apps/worker/src/posts/lexical.ts selects the email audience separately.",
+            "gaps": ["G03", "G08"],
+            "issues": [86]
           }
         ]
       }

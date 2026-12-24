@@ -2,7 +2,7 @@ import type { APIResponse } from "playwright";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
-import { admin, withMemberPublication } from "../member-helpers";
+import { admin, type MailPublication, withMemberPublication } from "../member-helpers";
 import type { BulkAttempt } from "../staff-mail";
 
 const changed = import.meta.env.MODE === "changed";
@@ -21,7 +21,7 @@ type Delivery = {
   paid: boolean;
   html: string;
   article: string;
-  buttons: (string | null)[];
+  buttons: { text: string | null; href: string }[];
   plaintext: string;
   preheader: string;
 };
@@ -32,9 +32,12 @@ type Send = (
   visibility?: "public" | "paid",
 ) => Promise<Delivery[]>;
 
-async function withDeliveries(run: (send: Send) => Promise<void>, compedName?: string) {
+async function withDeliveries(
+  run: (send: Send, site: Pick<MailPublication, "origin" | "read">) => Promise<void>,
+  compedName?: string,
+) {
   await withMemberPublication(
-    async ({ page, password, mailUrl }) => {
+    async ({ page, password, mailUrl, origin, read }) => {
       const api = page.request;
       const session = await api.post(admin + "session/", {
         data: { username: fixture.email, password },
@@ -76,7 +79,7 @@ async function withDeliveries(run: (send: Send) => Promise<void>, compedName?: s
 
       const mailbox = new URL("/bulk-mail/attempts/", mailUrl);
       let count = 0;
-      await run(async (title, blocks, visibility = "public") => {
+      const send: Send = async (title, blocks, visibility = "public") => {
         const { root } = JSON.parse(content(opening).lexical);
         root.children.push({ type: "email", version: 1, html: `<p>${note}</p>` });
         root.children.push(...blocks);
@@ -134,8 +137,8 @@ async function withDeliveries(run: (send: Send) => Promise<void>, compedName?: s
               preheader: document.querySelector(".preheader")?.textContent,
               article: body?.textContent,
               buttons: Array.from(
-                body?.querySelectorAll(".kg-button-card a[href]") ?? [],
-                (a) => a.textContent,
+                body?.querySelectorAll<HTMLAnchorElement>(".kg-button-card a[href]") ?? [],
+                (a) => ({ text: a.textContent, href: a.href }),
               ),
             };
           }, html);
@@ -143,11 +146,64 @@ async function withDeliveries(run: (send: Send) => Promise<void>, compedName?: s
           messages.push({ paid: to === comped, html, article, buttons, plaintext, preheader });
         }
         return messages;
-      });
+      };
+      await run(send, { origin, read });
     },
     { port: 37300, acceptBulk: true, complimentaryTiers: true },
   );
 }
+
+test("Free web buttons use their own email audience in delivered newsletters", async () => {
+  await withDeliveries(async (send, { origin, read }) => {
+    const everyone = "status:free,status:-free";
+    const web = { nonMember: false, memberSegment: "status:free" };
+    const buttonText = "Reserve a berth";
+    const buttonUrl = "https://example.test/berths/";
+    const link = buttonText + " [" + buttonUrl + "]";
+    for (const memberSegment of [everyone, "status:-free"]) {
+      const visibility = { web, email: { memberSegment } };
+      const title = memberSegment === everyone ? "Shared crossing" : "Cabin crossing";
+      const sent = await send(title, [
+        { type: "button", version: 1, buttonText, buttonUrl, visibility },
+      ]);
+      for (const { paid, article, buttons, plaintext, html, preheader } of sent) {
+        const label = title + (paid ? " complimentary" : " free");
+        const visible = memberSegment === everyone || paid;
+        const expected = [opening, note, ...(visible ? [link] : [])].join("\n\n");
+        const observed = changed && label === "Cabin crossing free" ? preheader + link : preheader;
+        expect.soft(observed, label + " preheader").toBe(expected);
+        expect.soft(article, label + " article").toContain(note);
+        expect.soft(article.includes(buttonText), label + " label").toBe(visible);
+        expect.soft(plaintext, label + " plaintext").toContain(opening + "\n\n" + note);
+        expect
+          .soft(
+            buttons.map((a) => a.text),
+            label + " links",
+          )
+          .toEqual(visible ? [buttonText] : []);
+        if (visible) {
+          const url = new URL(buttons[0].href);
+          assert(url.origin === origin && url.pathname.startsWith("/r/"), "Expected a local link");
+          expect
+            .soft(plaintext.includes(buttonText + " [" + url.href + "]"), label + " text link")
+            .toBe(true);
+          const redirect = await read(url.pathname + url.search);
+          expect(redirect.status, label + " redirect").toBe(302);
+          const destination = new URL(redirect.headers.get("location")!);
+          expect
+            .soft(destination.origin + destination.pathname, label + " destination")
+            .toBe(buttonUrl);
+        } else {
+          for (const text of [html, plaintext]) {
+            expect
+              .soft(text.includes(buttonText) || text.includes(buttonUrl), label + " hidden link")
+              .toBe(false);
+          }
+        }
+      }
+    }
+  });
+});
 
 test("Delivered newsletters use the first of two repeated dividers for free readers on paid posts", async () => {
   await withDeliveries(async (send) => {
@@ -310,7 +366,12 @@ test("Button audiences in delivered mail follow the saved visibility fields", as
         const visible = expected !== filtered;
         const body = changed && title === "Combined" && !paid ? article + buttonText : article;
         expect.soft(preheader, label + " preheader").toBe(expected);
-        expect.soft(buttons, label + " links").toEqual(visible ? [buttonText] : []);
+        expect
+          .soft(
+            buttons.map((a) => a.text),
+            label + " links",
+          )
+          .toEqual(visible ? [buttonText] : []);
         expect.soft(body.includes(buttonText), label + " article").toBe(visible);
         expect.soft(plaintext.includes(buttonText), label + " plaintext").toBe(visible);
         for (const text of [html, plaintext]) {

@@ -6,6 +6,7 @@ import mono from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin
 import { Liquid } from "liquidjs";
 import type { Author, Tag, SharingFields } from "@ghostflare/database";
 import type { SourceSettings } from "../themes/settings";
+import { contentText } from "../posts/plaintext";
 import { defaultCover, socialLinks, sourceMetadata } from "./metadata";
 import metadata from "./metadata.liquid?raw";
 import header from "./header.liquid?raw";
@@ -36,6 +37,7 @@ export interface SourcePost extends Partial<SharingFields> {
   slug: string;
   /** Only access-checked HTML produced by the post renderer. */
   html: string;
+  cardGated?: boolean;
   visibility: "public" | "members" | "paid" | "tiers";
   access?: boolean;
   tiers?: { name: string }[];
@@ -226,7 +228,13 @@ function present(post: SourcePost, origin: string, member: boolean, listing = fa
     date: date.format(published).replace("Sept", "Sep"),
     day: published.toISOString().slice(0, 10),
     customExcerpt: post.custom_excerpt,
-    text: listing ? undefined : post.html.split("</p><p>").map(paragraphText).join("\n\n"),
+    // A filtered card leaves line breaks in Ghost's automatic excerpt.
+    // Sharing metadata uses that same text as the Content API.
+    text: listing
+      ? undefined
+      : post.cardGated
+        ? contentText(post.html)
+        : post.html.split("</p><p>").map(paragraphText).join("\n\n"),
     excerpt: post.custom_excerpt || text.split(" ", 50).join(" "),
   };
 }

@@ -1841,6 +1841,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 86,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Save a complete free-member web audience on a top-level Lexical button in a post or page",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Wrap the web button in a free-member block independently of its newsletter segment",
+      ],
+    ],
+  },
+  {
+    issue: 86,
+    finding: "G06b",
+    group: "ghost",
+    tests: ["web-button-visibility.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Retain a free-only button and its full stored text through post and page edits and publication",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Reevaluate a free-only button after a grant or revocation without changing access to the article",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Filter the free web button for anonymous, free and paid draft preview readers",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Remove the free button from public keyed post and page HTML before deriving plaintext and excerpts",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Derive a projected excerpt without exposing a hidden free button when the caller omits HTML",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Derive live sharing and Article descriptions from the filtered free-button body",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Keep the public feed item while omitting the free-only web button",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Check a free-only button label in the anonymous post search excerpt",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Render a free web button in previews for the combined and paid email segments",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Deliver the free web button according to each subscriber’s email eligibility",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
