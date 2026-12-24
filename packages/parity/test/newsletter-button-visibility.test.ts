@@ -36,12 +36,27 @@ const cases = [
 ] as const;
 
 test("saved button audiences govern newsletter links and preheaders", () =>
-  compareButtonPreheaders(cases));
+  compareButtonPreheaders(
+    cases.map(([title, fields, audience, gated]) => [title, { web, ...fields }, audience, gated]),
+  ));
 
 test("a public button with an omitted email flag leaves the paid preheader unrestricted", () =>
   compareButtonPreheaders([
     ["Public sailings", { showOnWeb: true, segment: "status:paid" }, "everyone"],
     ["Public timetable", { showOnWeb: true }, "everyone"],
+  ]));
+
+test("buttons with an omitted web flag keep their email audience and public web text", () =>
+  compareButtonPreheaders([
+    ["Paid sailings", { showOnEmail: true, segment: "status:paid" }, "paid"],
+    ["Disabled paid sailings", { showOnEmail: false, segment: "status:paid" }, "none"],
+    ["All sailings", { showOnEmail: true }, "everyone"],
+    ["Disabled sailings", { showOnEmail: false }, "none"],
+    ["Blank segment", { showOnEmail: true, segment: "" }, "everyone"],
+    ["Free sailings", { showOnEmail: true, segment: "status:free" }, "free"],
+    ["Non-free sailings", { showOnEmail: true, segment: "status:-free" }, "paid"],
+    ["Excluded sailings", { showOnEmail: true, segment: "status:-free+status:-paid" }, "none"],
+    ["Combined segment", { showOnEmail: true, segment: everyone }, "none"],
   ]));
 
 async function compareButtonPreheaders(
@@ -52,8 +67,7 @@ async function compareButtonPreheaders(
     const first = JSON.parse(content(before).lexical).root.children[0];
     const message = { type: "email", version: 1, html: `<p>${note}</p>` };
     const divider = { type: "paywall", version: 1 };
-    for (const [title, fields, audience, gated = false] of scenarios) {
-      const visibility = "showOnWeb" in fields ? fields : { web, ...fields };
+    for (const [title, visibility, audience, gated = false] of scenarios) {
       const button = {
         type: "button",
         version: 1,
@@ -110,7 +124,9 @@ async function compareButtonPreheaders(
         const webText = before + "\n\n" + buttonText;
         const filtered = status === "free" || audience !== "everyone";
         const alter =
-          (gated && status === "free") || (title === "Public sailings" && status === "paid");
+          (gated && status === "free") ||
+          (title === "Public sailings" && status === "paid") ||
+          (title === "Disabled sailings" && status === "paid");
         const observed = changed && alter ? preheader + link : preheader;
         expect.soft(observed, label + " preheader").toBe(filtered ? email : webText);
       }
@@ -186,7 +202,7 @@ test.each(buttonAudiences)(
         expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
         expect(posts[0]).toMatchObject({ html: `<p>${before}</p>`, plaintext: before });
       }
-      if (audience === "legacy public") {
+      if (audience === "legacy public" || audience === "legacy omitted web") {
         expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
         for (const card of cards) {
           expect(posts[0].html).toContain(`href="${card.buttonUrl}"`);
@@ -196,7 +212,9 @@ test.each(buttonAudiences)(
       if (audience === "legacy omitted email") {
         expect(JSON.parse(posts[0].lexical ?? "").root.children).toEqual(root.children);
         for (const card of sharedButtons) {
-          expect(posts[0].html?.includes(card.buttonUrl)).toBe(card.visibility.showOnWeb);
+          expect(posts[0].html?.includes(card.buttonUrl)).toBe(
+            "showOnWeb" in card.visibility && card.visibility.showOnWeb,
+          );
         }
       }
       const sharedLinks = sharedButtons.map((card) => [card.buttonText, card.buttonUrl]);

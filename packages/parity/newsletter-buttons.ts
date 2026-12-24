@@ -5,6 +5,7 @@ export const buttonAudiences = [
   "legacy hidden",
   "legacy public",
   "legacy omitted email",
+  "legacy omitted web",
 ] as const;
 
 // Keep each recipient's email button fixed while the web audiences change.
@@ -12,8 +13,10 @@ export const buttonAudiences = [
 export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
   const shared = audience === "shared guest";
   const hidden = audience === "hidden web";
-  const publicWeb = audience === "legacy public" || audience === "legacy omitted email";
+  const omitWeb = audience === "legacy omitted web";
+  const publicWeb = audience === "legacy public" || audience === "legacy omitted email" || omitWeb;
   const legacy = audience === "legacy hidden" || publicWeb;
+  const webFlag = omitWeb ? {} : { showOnWeb: publicWeb };
   const forFree = {
     type: "button",
     version: 1,
@@ -37,7 +40,7 @@ export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
     buttonText: "Visit the quay",
     buttonUrl: "https://example.test/quay/",
     visibility: legacy
-      ? { showOnWeb: publicWeb, showOnEmail: true, segment: "status:paid" }
+      ? { ...webFlag, showOnEmail: true, segment: "status:paid" }
       : {
           web: { nonMember: !hidden, memberSegment: shared ? "status:free" : "" },
           email: { memberSegment: "status:-free" },
@@ -50,7 +53,16 @@ export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
       version: 1,
       buttonText: "Check the tide",
       buttonUrl: "https://example.test/tide/",
-      visibility: { showOnWeb: true, showOnEmail: false, segment: "status:paid" },
+      visibility: { ...webFlag, showOnEmail: false, segment: "status:paid" },
+    });
+  }
+  if (omitWeb) {
+    webOnly.push({
+      type: "button",
+      version: 1,
+      buttonText: "Find the ferry",
+      buttonUrl: "https://example.test/ferry/",
+      visibility: { showOnEmail: false },
     });
   }
   // Without showOnEmail, even a saved paid segment reaches both subscribers.
@@ -62,7 +74,9 @@ export function newsletterButtons(audience: (typeof buttonAudiences)[number]) {
           ["Cove", { showOnWeb: false }],
           ["Port", { showOnWeb: true }],
         ] as const)
-      : [];
+      : omitWeb
+        ? ([["Bay", { showOnEmail: true }]] as const)
+        : [];
   const sharedButtons = forEveryone.map(([buttonText, visibility]) => ({
     type: "button",
     version: 1,

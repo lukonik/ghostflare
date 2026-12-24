@@ -2369,6 +2369,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 94,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/generate-decorator-node.ts",
+        "Import showOnEmail alone without inserting a web flag in saved Lexical",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Default legacy buttons to public web access when only the email flag is set",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Render public links without markers even when the sole flag disables email",
+      ],
+    ],
+  },
+  {
+    issue: 94,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve both showOnEmail values with no web flag across post and page edits",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Keep four links with omitted web flags visible through a grant and revocation",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Render buttons without web flags for all three simulated draft audiences",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Return attributed post and page links without web flags in keyed HTML",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project labels without URLs for buttons missing the web flag",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Keep all four labels without web flags in live article descriptions",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Include attributed links in RSS when the only legacy flag controls email",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Include labels of public buttons without web flags in the search excerpt",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Filter newsletter links and preheaders independently of the omitted web flag",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Submit newsletters with legacy email flags but no web flags to local subscribers",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

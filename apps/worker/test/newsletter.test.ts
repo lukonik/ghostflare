@@ -234,8 +234,39 @@ test.each([false, true])(
   },
 );
 
+test("an omitted web flag keeps legacy buttons public regardless of the email audience", () => {
+  const button = (label: string, visibility: object) => ({ ...card(label, ""), visibility });
+  const disabled = button("Harbor map", { showOnEmail: false, segment: "status:paid" });
+  const draft = post(
+    button("North pier", { showOnEmail: true, segment: "status:paid" }),
+    disabled,
+    button("Channel map", { showOnEmail: true }),
+    button("Sunday ferry", { showOnEmail: false }),
+  );
+  expect(contentText(draft.html)).toBe("North pierHarbor mapChannel mapSunday ferry");
+  expect(draft.html).not.toContain("kg-gated-block");
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail(draft, { ...options, status });
+    for (const body of [mail.html, mail.plaintext]) {
+      expect(body.includes("North pier")).toBe(status === "paid");
+      expect(body).toContain("Channel map");
+      expect(body).not.toContain("Harbor map");
+      expect(body).not.toContain("Sunday ferry");
+    }
+  }
+  const invalid = post({ ...disabled, buttonUrl: "file&colon;///notes" });
+  expect(() => invalid.html).toThrow("Unsupported card link");
+});
+
 test("legacy flags cannot bypass validation of incomplete or mixed audiences", () => {
   for (const visibility of [
+    {},
+    { showOnEmail: null },
+    { showOnEmail: "false" },
+    { showOnEmail: true, segment: "unknown" },
+    { showOnEmail: false, web: { nonMember: false } },
+    { showOnEmail: true, email: { memberSegment: "status:free" } },
+    { showOnEmail: true, emailOnly: true },
     { emailOnly: true, web: { nonMember: true } },
     { showOnWeb: false, showOnEmail: true, email: { memberSegment: "status:free" } },
     { emailOnly: false, showOnWeb: false, showOnEmail: true },

@@ -83,9 +83,22 @@ const hiddenWithOmittedEmail = buttonCard(
   { showOnWeb: false, segment: "status:paid" },
   "nobody",
 );
+// A legacy newsletter segment never restricts the default web audience.
+const omittedWeb = [
+  buttonCard(timetable, { showOnEmail: true, segment: "status:paid" }, "everyone"),
+  buttonCard(invitation, { showOnEmail: false, segment: "status:paid" }, "everyone"),
+  buttonCard({ label: "Amber ticket", path: "pier-ticket" }, { showOnEmail: true }, "everyone"),
+  buttonCard({ label: "Indigo route", path: "island-route" }, { showOnEmail: false }, "everyone"),
+];
 type Button = ReturnType<typeof buttonCard>;
 
 test.each([
+  {
+    name: "an omitted web flag on legacy",
+    directory: "web-button-omitted-web",
+    buttons: omittedWeb,
+    visibleTo: { anonymous: omittedWeb, free: omittedWeb, paid: omittedWeb },
+  },
   {
     name: "an omitted email flag on legacy",
     directory: "web-button-omitted-email",

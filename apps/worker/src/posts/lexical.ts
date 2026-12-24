@@ -98,16 +98,17 @@ const legacySegment = z
 const legacyButton = z
   .union([
     z.strictObject({ emailOnly: z.boolean(), segment: legacySegment }),
-    z.strictObject({
-      showOnWeb: z.boolean(),
-      // Omission shows the button to every newsletter recipient, even with a paid segment.
-      showOnEmail: z.boolean().optional(),
-      segment: legacySegment,
-    }),
+    z
+      .strictObject({
+        showOnWeb: z.boolean().optional(),
+        showOnEmail: z.boolean().optional(),
+        segment: legacySegment,
+      })
+      .refine(({ showOnWeb, showOnEmail }) => showOnWeb !== undefined || showOnEmail !== undefined),
   ])
   .transform((rules) => {
-    // Legacy segments select email recipients only. Web visibility is all or none.
-    const publicWeb = "emailOnly" in rules ? !rules.emailOnly : rules.showOnWeb;
+    // A missing web flag defaults to public, even when email is disabled or segmented.
+    const publicWeb = "emailOnly" in rules ? !rules.emailOnly : (rules.showOnWeb ?? true);
     return {
       web: publicWeb
         ? ({ nonMember: true, memberSegment: allMembers } as const)
