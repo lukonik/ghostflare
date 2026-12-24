@@ -1050,7 +1050,7 @@ button.gh-form-input {
 .gh-content > :is(h1, h2, h3, h4, h5, h6) + p {
   margin-top: 12px;
 }
-.gh-content > * + .kg-image-card,
+.gh-content > :where(:not(.kg-image-card.kg-card-hascaption)) + .kg-image-card,
 .gh-content > .kg-image-card + :where(:not(.kg-card, table, [id])) {
   margin-top: 48px;
 }

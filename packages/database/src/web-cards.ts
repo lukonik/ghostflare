@@ -1,4 +1,4 @@
-// Only validated top-level buttons and callouts write these markers. Keep
+// Only validated top-level buttons, callouts and images write these markers. Keep
 // Koenig's surrounding line breaks in both the stored and reader HTML.
 const begin = "<!--kg-gated-block:begin nonMember:";
 const end = "<!--kg-gated-block:end-->";

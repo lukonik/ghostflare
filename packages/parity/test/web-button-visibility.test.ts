@@ -2,6 +2,7 @@ import type { Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
+import { createResponsiveImage, responsiveImage, imageSizeUrl } from "../responsive-fixture";
 import { fixture } from "../fixture";
 import { admin, followLink, requestLink, withMemberPublication, worker } from "../member-helpers";
 
@@ -16,7 +17,10 @@ const members = "status:free,status:-free";
 type Audience = "anonymous" | "free" | "paid";
 
 type Web = { nonMember: boolean; memberSegment: string };
-type Destination = typeof timetable & { emphasis?: string };
+type Destination = typeof timetable & {
+  emphasis?: string;
+  image?: { src: string; alt: string; title: string; candidates: string };
+};
 
 const destination = (link: Destination) => `https://example.test/${link.path}/`;
 
@@ -231,17 +235,57 @@ test.each([
   },
 ])("A public article respects $name callouts as reader grants change", compareWebCards);
 
-async function compareWebCards({
-  name,
-  directory,
-  cards,
-  visibleTo,
-}: {
-  name: string;
-  directory: string;
+async function imageCards(page: Page) {
+  async function upload(link: typeof timetable, memberSegment: string, alt: string, title: string) {
+    const file = await createResponsiveImage(page, {
+      ...responsiveImage,
+      name: link.path + ".png",
+    });
+    const { images } = await checkedAdminJson<{ images: { url: string }[] }>(
+      "Upload panorama",
+      201,
+      () => page.request.post(admin + "images/upload/", { multipart: { file } }),
+    );
+    const src = images[0].url;
+    const candidates = [600, 1000, 1600]
+      .map((size) => imageSizeUrl(src, size) + " " + size + "w")
+      .concat(src + " 1800w")
+      .join(", ");
+    const href = destination(link);
+    const web = { nonMember: false, memberSegment };
+    const caption = `<span>${link.label}</span>`;
+    const markup = `<figure class="kg-card kg-image-card kg-card-hascaption"><a href="${href}"><img src="${src}" class="kg-image" alt="${alt}" loading="lazy" title="${title}" width="1800" height="700" srcset="${candidates}" sizes="(min-width: 720px) 720px"></a><figcaption>${caption}</figcaption></figure>`;
+    return webCard({ ...link, image: { src, alt, title, candidates } }, web, markup, {
+      type: "image",
+      version: 1,
+      src,
+      width: 1800,
+      height: 700,
+      alt,
+      title,
+      caption,
+      href,
+      cardWidth: "regular",
+      visibility: { web, email: { memberSegment: "status:free" } },
+    });
+  }
+  const club = await upload(timetable, members, "Sunrise ferry", "Eastern crossing");
+  const premium = await upload(invitation, "status:-free", "Evening ferry", "Western crossing");
+  return {
+    cards: [club, premium],
+    visibleTo: { anonymous: [], free: [club], paid: [club, premium] },
+  };
+}
+
+test("A public article respects restricted images as reader grants change", () =>
+  compareWebCards({ name: "restricted images", directory: "web-image", prepare: imageCards }));
+
+type Scenario = {
   cards: Card[];
   visibleTo: Record<Audience, Card[]>;
-}) {
+};
+
+function webDocument({ cards, visibleTo }: Scenario) {
   const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
   const children = [paragraph(lead), ...cards.map((card) => card.node), paragraph(end)];
   const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
@@ -251,10 +295,15 @@ async function compareWebCards({
   const rendered = cards.filter((card) => card.html);
   const gated = rendered.some((card) => card.html !== card.markup);
   const labels = rendered.map((card) => card.text).join(gated ? "\n\n" : "");
-  const storedText = [lead, ...(labels ? [labels] : []), end].join(gated ? "\n\n\n" : "\n\n");
+  // Ghost omits figure captions from plaintext, even for members who see both images.
+  const images = cards.every((card) => card.image);
+  const withoutLabels = lead + "\n\n".repeat(rendered.length + 1) + end;
+  const storedText = images
+    ? withoutLabels
+    : [lead, ...(labels ? [labels] : []), end].join(gated ? "\n\n\n" : "\n\n");
   function excerpt(visible: Card[]) {
     if (visible.length === rendered.length) return storedText;
-    if (!visible.length) return lead + "\n\n".repeat(rendered.length + 1) + end;
+    if (!visible.length || images) return withoutLabels;
     return visible[0] === rendered[0]
       ? `${lead}\n\n\n${visible[0].text}\n\n\n\n\n${end}`
       : `${lead}\n\n\n\n\n${visible[0].text}\n\n\n${end}`;
@@ -264,6 +313,12 @@ async function compareWebCards({
   function checkCards(raw: string, visible: Card[], surface: string) {
     for (const card of cards) {
       const needles = [card.label.split(" ")[0], card.path];
+      if (card.image)
+        needles.push(
+          card.image.alt,
+          card.image.title,
+          new URL(card.image.src).pathname.split("/").pop()!,
+        );
       if (card.emphasis) needles.push(card.emphasis);
       for (const needle of needles) {
         expect.soft(raw.includes(needle), surface + " " + needle).toBe(visible.includes(card));
@@ -272,6 +327,28 @@ async function compareWebCards({
     expect.soft(raw.includes("kg-gated-block"), surface + " marker").toBe(false);
   }
 
+  const searchIncludesHiddenText = !worker && gated && !images;
+  return {
+    children,
+    lexical,
+    html,
+    storedText,
+    excerpt,
+    publicText,
+    checkCards,
+    rendered,
+    gated,
+    searchIncludesHiddenText,
+  };
+}
+
+async function compareWebCards(
+  options: { name: string; directory: string } & (
+    | Scenario
+    | { prepare: (page: Page) => Promise<Scenario> }
+  ),
+) {
+  const { name, directory } = options;
   await withMemberPublication(
     async ({ page, password, openViewer, mailUrl, read, origin }) => {
       const staff = page.request;
@@ -279,6 +356,19 @@ async function compareWebCards({
         data: { username: fixture.email, password },
       });
       expect(session.status()).toBe(201);
+      const { cards, visibleTo } = "prepare" in options ? await options.prepare(page) : options;
+      const {
+        children,
+        lexical,
+        html,
+        storedText,
+        excerpt,
+        publicText,
+        checkCards,
+        rendered,
+        gated,
+        searchIncludesHiddenText,
+      } = webDocument({ cards, visibleTo });
       const {
         posts: [draft],
       } = await checkedAdminJson<{ posts: AdminPost[] }>("Save " + name + " web cards", 201, () =>
@@ -364,13 +454,37 @@ async function compareWebCards({
               .soft(await highlight.count(), audience + " emphasis")
               .toBe(visible.includes(card) ? 1 : 0);
           }
-          const link = body.getByRole("link", { name: card.label, exact: true });
+          if (card.image) {
+            const { src, candidates, title, alt } = card.image;
+            const figure = body.locator("figure.kg-image-card").filter({ hasText: card.label });
+            expect.soft(await figure.count(), audience).toBe(visible.includes(card) ? 1 : 0);
+            if (visible.includes(card) && (await figure.count())) {
+              const image = figure.getByRole("img", { name: alt, exact: true });
+              expect(await image.isVisible(), audience).toBe(true);
+              expect(await figure.locator("figcaption").innerText()).toBe(card.label);
+              expect(await image.getAttribute("title")).toBe(title);
+              expect(await image.getAttribute("src")).toBe(src);
+              expect(await image.getAttribute("srcset")).toBe(candidates);
+              expect(await image.getAttribute("sizes")).toBe("(min-width: 720px) 720px");
+              await image.scrollIntoViewIfNeeded();
+              await image.evaluate((img: HTMLImageElement) => img.decode());
+            }
+          }
+          const link = body.getByRole("link", { name: card.image?.alt ?? card.label, exact: true });
           const count = await link.count();
           expect.soft(count, audience + " " + card.label).toBe(visible.includes(card) ? 1 : 0);
           if (visible.includes(card) && count) {
             expect.soft(await link.isVisible(), audience).toBe(true);
             expect.soft(await link.getAttribute("href"), audience).toBe(attributed(card.url));
           }
+        }
+        if (cards[0].image) {
+          const margins = await body
+            .locator(":scope > .kg-image-card")
+            .evaluateAll((figures) => figures.map((figure) => getComputedStyle(figure).marginTop));
+          expect
+            .soft(margins, audience + " image spacing")
+            .toEqual(visible.map((_, index) => (index === 0 ? "48px" : "28px")));
         }
         if (!changed && address === slug) {
           await body.screenshot({
@@ -400,7 +514,7 @@ async function compareWebCards({
         if (changed && address === browse) row.excerpt += cards[0].label;
         // G06b remains open. The pinned search index includes the label of a
         // hidden card. Require the Worker to omit it while a decision is pending.
-        if (address === search && !worker && gated) {
+        if (address === search && searchIncludesHiddenText) {
           for (const card of cards) expect.soft(raw).not.toContain(card.path);
           expect.soft(row).toMatchObject({ slug: draft.slug, excerpt: storedText });
           return;
@@ -425,8 +539,13 @@ async function compareWebCards({
           // Excerpts include a visible label without its destination.
           expect.soft(raw, surface).not.toContain("kg-gated-block");
           for (const card of cards) expect.soft(raw, surface).not.toContain(card.path);
-          if (address === search && !worker && gated) return;
+          if (address === search && searchIncludesHiddenText) return;
           for (const card of cards) {
+            if (card.image) {
+              expect.soft(raw, surface).not.toContain(card.image.alt);
+              expect.soft(raw, surface).not.toContain(card.image.title);
+              expect.soft(raw, surface).not.toContain(new URL(card.image.src).pathname);
+            }
             if (visibleTo.anonymous.includes(card)) expect.soft(raw, surface).toContain(card.text);
             else {
               expect.soft(raw, surface).not.toContain(card.label.split(" ")[0]);
@@ -534,6 +653,11 @@ async function compareWebCards({
         await anonymous();
       }
     },
-    { port: 37800, secondReader: true, complimentaryTiers: true, useStructuredData: true },
+    {
+      port: "prepare" in options ? 38160 : 37800,
+      secondReader: true,
+      complimentaryTiers: true,
+      useStructuredData: true,
+    },
   );
 }

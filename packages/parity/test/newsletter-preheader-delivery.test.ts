@@ -4,6 +4,7 @@ import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
 import { admin, type MailPublication, withMemberPublication } from "../member-helpers";
 import { buttonAudiences, newsletterButtons } from "../newsletter-buttons";
+import { newsletterImages, imageCards, checkNewsletterImages } from "../newsletter-images";
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
 import type { BulkAttempt } from "../staff-mail";
 
@@ -36,7 +37,7 @@ type Send = (
 ) => Promise<Delivery[]>;
 
 async function withDeliveries(
-  run: (send: Send, site: Pick<MailPublication, "origin" | "read">) => Promise<void>,
+  run: (send: Send, site: Pick<MailPublication, "origin" | "read" | "page">) => Promise<void>,
   compedName?: string,
 ) {
   await withMemberPublication(
@@ -162,11 +163,36 @@ async function withDeliveries(
         }
         return messages;
       };
-      await run(send, { origin, read });
+      await run(send, { origin, read, page });
     },
     { port: 37300, acceptBulk: true, complimentaryTiers: true },
   );
 }
+
+test("delivered image newsletters track only each recipient’s visible images", async () => {
+  await withDeliveries(async (send, { page, origin, read }) => {
+    const images = await newsletterImages(page.request);
+    for (const message of await send("Ferries", images)) {
+      const status = message.paid ? "paid" : "free";
+      const cards = await page.evaluate(imageCards, message.html);
+      const links = checkNewsletterImages(images, status, opening + "\n\n" + note, message, cards);
+      for (const { link, destination } of links) {
+        assert(link);
+        const url = new URL(link);
+        assert(
+          url.origin === origin && url.pathname.startsWith("/r/"),
+          "Expected a local image link",
+        );
+        const redirect = await read(url.pathname + url.search);
+        expect(redirect.status).toBe(302);
+        const location = redirect.headers.get("location");
+        expect
+          .soft(changed && message.paid ? null : location, status + " image destination")
+          .toBe(destination + "?ref=" + new URL(origin).hostname);
+      }
+    }
+  });
+});
 
 test("delivered callout newsletters track only the recipient's email links", async () => {
   await withDeliveries(async (send, { origin, read }) => {

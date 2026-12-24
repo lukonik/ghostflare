@@ -4,11 +4,59 @@ import { checkedAdminJson, type AdminPost } from "../admin-client-helpers";
 import { before, after, formats, withLegacyEmail } from "../legacy-email";
 import { file } from "../media-fixture";
 import { admin } from "../member-helpers";
+import { newsletterImages, imageCards, checkNewsletterImages } from "../newsletter-images";
 import { checkCalloutEmail, newsletterCallouts } from "../newsletter-callouts";
 
 const changed = import.meta.env.MODE === "changed";
 const audience = ["free", "paid", "all"] as const;
 const publicWords = before + "\n\n" + after;
+
+test("image newsletter previews select cards by email audience independently of web access", async () => {
+  await withLegacyEmail(38340, async ({ staff, preview }) => {
+    const { root } = JSON.parse(content(before).lexical);
+    const images = await newsletterImages(staff);
+    root.children.push({ type: "email", version: 1, html: `<p>${after}</p>` }, ...images);
+    const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>("Image", 201, () =>
+      staff.post(admin + "posts/", {
+        params: { formats },
+        data: { posts: [{ title: "Ferries", lexical: JSON.stringify({ root }) }] },
+      }),
+    );
+    for (const status of audience) {
+      const { article, html, plaintext, preheader } = await preview(posts[0], status);
+      const cards = await article.evaluate(imageCards);
+      if (changed && status === "all" && cards[0]) cards[0].alt = "Wrong channel";
+      const links = checkNewsletterImages(
+        images,
+        status,
+        publicWords,
+        { html, plaintext, preheader },
+        cards,
+      );
+      for (const { link, destination } of links)
+        expect.soft(link, status + " image link").toBe(destination);
+    }
+  });
+});
+
+test("a paragraph caption starts a new line after the adjacent image links", async () => {
+  await withLegacyEmail(38341, async ({ staff, preview }) => {
+    const { root } = JSON.parse(content(before).lexical);
+    const [free, paid, common] = await newsletterImages(staff);
+    root.children.push(free, paid, { ...common, caption: "<p>Channel crossing</p>" });
+    const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>("Paragraph caption", 201, () =>
+      staff.post(admin + "posts/", {
+        params: { formats },
+        data: { posts: [{ title: "Channel", lexical: JSON.stringify({ root }) }] },
+      }),
+    );
+    const { preheader, plaintext } = await preview(posts[0], "free");
+    const expected =
+      before + "\n\n" + free.href + free.caption + common.href + "\n\nChannel crossing";
+    expect.soft(changed ? preheader?.replace(common.href, "") : preheader).toBe(expected);
+    expect.soft(plaintext.includes(expected), "Paragraph caption in plaintext").toBe(true);
+  });
+});
 
 test("callout newsletter previews filter links and preheaders independently of the web", async () => {
   await withLegacyEmail(38100, async ({ staff, preview }) => {

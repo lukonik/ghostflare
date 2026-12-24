@@ -106,8 +106,15 @@ function hasClass(node: DefaultTreeAdapterTypes.Element, name: string) {
   return node.attrs.some((attr) => attr.name === "class" && attr.value.split(/\s+/).includes(name));
 }
 
-function isCallout(node: Node | undefined) {
-  return !!node && "tagName" in node && hasClass(node, "kg-callout-card");
+function isCallout(node: Node) {
+  return "tagName" in node && hasClass(node, "kg-callout-card");
+}
+
+function isInlineImage(node: Node) {
+  return (
+    node.nodeName === "img" ||
+    ("tagName" in node && node.tagName === "a" && node.childNodes[0]?.nodeName === "img")
+  );
 }
 
 // The web player contributes its labels but no caption. Ghost's template
@@ -206,16 +213,20 @@ export function articleText(
   emailText?: (nodes: Node[]) => string,
   paragraphText?: (node: DefaultTreeAdapterTypes.Element, text: string) => string,
 ) {
-  // The outer div on an email CTA controls alignment. Its rules, body,
-  // button and spacer paragraph contribute separate text blocks.
   if (emailText) {
-    childNodes = childNodes.flatMap((node) =>
-      "tagName" in node &&
-      node.tagName === "div" &&
-      (!node.attrs.length || hasClass(node, "align-center"))
-        ? node.childNodes
-        : [node],
-    );
+    childNodes = childNodes.flatMap((node) => {
+      if (!("tagName" in node) || node.tagName !== "div") return [node];
+      // An email CTA wraps independent rules, body and spacer paragraphs.
+      if (!node.attrs.length || hasClass(node, "align-center")) return node.childNodes;
+      // Image wrappers are for presentation. Keep the anchor inline and
+      // let actual paragraphs in the caption start their own text blocks.
+      if (hasClass(node, "kg-image-card")) {
+        return node.childNodes.flatMap((part) =>
+          "tagName" in part && hasClass(part, "kg-card-figcaption") ? part.childNodes : [part],
+        );
+      }
+      return [node];
+    });
   }
   const text = emailText ?? prose;
   const blocks: string[] = [];
@@ -227,16 +238,11 @@ export function articleText(
   function flush(end: number) {
     if (from === end) return;
     const run = childNodes.slice(from, end);
-    // The emoji and text divs are inline in Ghost's text conversion. Adjacent
-    // callouts also share a line. Only literal breaks introduce newlines.
-    if (run.some(isCallout)) {
+    // Callouts and images with inline captions share a line in Ghost's
+    // newsletter text. Keep their links together after audience filtering.
+    if (run.some(isCallout) || (emailText && run.some(isInlineImage))) {
       const inline = run.flatMap((node) => {
-        if (!("tagName" in node)) return [node];
-        if (emailText && hasClass(node, "kg-image-card")) {
-          const [image, caption] = node.childNodes;
-          return caption && "childNodes" in caption ? [image, ...caption.childNodes] : [image];
-        }
-        if (!isCallout(node)) return [node];
+        if (!("tagName" in node) || !isCallout(node)) return [node];
         return node.childNodes.flatMap((part) => ("childNodes" in part ? part.childNodes : [part]));
       });
       const value = (emailText ?? rawText)(inline)
@@ -313,35 +319,6 @@ export function articleText(
     if (emailText && (hasClass(node, "kg-button-card") || hasClass(node, "btn-accent"))) {
       flush(index);
       append(normalizeLines(emailText(node.childNodes).trim()));
-      from = index + 1;
-      continue;
-    }
-    if (emailText && hasClass(node, "kg-image-card")) {
-      const [image, caption] = node.childNodes;
-      const first = caption && "tagName" in caption ? caption.childNodes[0] : undefined;
-      const paragraph = first && "tagName" in first && first.tagName === "p";
-      // An inline caption continues adjacent callouts. A caption that
-      // starts a paragraph still has a block boundary of its own.
-      if (!paragraph && (isCallout(childNodes[index - 1]) || isCallout(childNodes[index + 1])))
-        continue;
-      flush(index);
-      // An image contributes no text of its own. A linked image contributes
-      // its destination immediately before an inline caption.
-      const href =
-        image && "tagName" in image && image.tagName === "a"
-          ? image.attrs.find((attr) => attr.name === "href")?.value
-          : undefined;
-      const link = href && href !== "#" ? href.replace(/^mailto:/i, "") : "";
-      if (caption && "tagName" in caption) {
-        const line = emailText(caption.childNodes).replace(/[ \t]+/g, " ");
-        if (line.trim()) {
-          const gap = paragraph ? "\n\n" : "";
-          append((link + gap + line).trim());
-        } else {
-          if (link) append(link);
-          blocks.push(line.replaceAll(" ", ""));
-        }
-      } else if (link) append(link);
       from = index + 1;
       continue;
     }

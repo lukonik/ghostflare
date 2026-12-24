@@ -214,7 +214,7 @@ const document = z.object({
         quote,
         list,
         z.object({ type: z.literal("paywall") }),
-        imageCard.extend({ visibility }),
+        imageCard.extend({ visibility: currentVisibility }),
         codeblock,
         divider,
         button,
@@ -520,7 +520,10 @@ function renderBlocks({ root }: z.infer<typeof document>, origin: string, email?
       return "";
     if (block.type === "email" || block.type === "email-cta")
       return renderEmailCard(block, origin, email);
-    if (block.type === "image") return renderImage(block, origin, !!email);
+    if (block.type === "image") {
+      const html = renderImage(block, origin, !!email);
+      return email || !html ? html : renderWebCard(html, block.visibility?.web);
+    }
     if (block.type === "button") return renderButton(block, origin, email);
     if (block.type === "callout") return renderCallout(block, origin, email);
     if (block.type === "list") return renderList(block, origin);

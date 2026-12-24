@@ -2573,6 +2573,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 97,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/image/ImageNode.ts",
+        "Retain the original web and email audiences on an editable image",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/image/image-renderer.ts",
+        "Keep the full responsive figure and caption inside the web gate",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Select newsletter images independently of members-only, paid-only or hidden web output",
+      ],
+    ],
+  },
+  {
+    issue: 97,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Restrict a previously public image on a published post and page",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Show two image cards independently as one of two readers gains and loses a grant",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Simulate guest, free and paid draft views of adjacent images",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Remove restricted image sources, labels and destinations from public post and page HTML",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project plaintext and excerpts after an image visibility edit",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Keep image captions out of live sharing descriptions for each reader",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Keep member and paid images out of a public article in RSS",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare search excerpts for adjacent images restricted to members",
+      ],
+      [
+        "ghost/content/themes/source",
+        "Match Source spacing before and between two visible captioned images",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Select newsletter images for free, paid and unfiltered previews",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Keep adjacent image links and inline captions together in preheaders and plaintext",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Submit each subscriber’s selected images with tracked links to the local provider",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

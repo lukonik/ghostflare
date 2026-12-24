@@ -1,6 +1,8 @@
+import type { Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
 import { admin, withMemberPublication, worker } from "../member-helpers";
+import { createResponsiveImage, imageSizeUrl } from "../responsive-fixture";
 
 const documentWith = (...cards: object[]) =>
   JSON.stringify({
@@ -294,7 +296,78 @@ async function compareButtonEdit(
   );
 }
 
-test.each(["posts", "pages"])("A members-only callout replaces the public one on %s", (type) =>
+function publicCallout() {
+  const link = "https://example.test/boarding-slip/";
+  const node = {
+    type: "callout",
+    backgroundColor: "green",
+    calloutEmoji: "",
+    calloutText: `<strong>Board</strong> at <a href="${link}">Dock nine</a>`,
+  };
+  return {
+    node,
+    link,
+    html:
+      '<div class="kg-card kg-callout-card kg-callout-card-green"><div class="kg-callout-text">' +
+      node.calloutText +
+      "</div></div>",
+    text: "Board at Dock nine",
+    tokens: ["Dock nine"],
+    invalid: [{ calloutText: '<a href="file:///notes">Notes</a>' }],
+  };
+}
+
+async function publicImage(page: Page) {
+  const file = await createResponsiveImage(page);
+  const upload = await page.request.post(admin + "images/upload/", { multipart: { file } });
+  expect(upload.status()).toBe(201);
+  const src: string = (await upload.json()).images[0].url;
+  const link = "https://example.test/harbor-map/";
+  const node = {
+    type: "image",
+    src,
+    href: link,
+    width: 1800,
+    height: 700,
+    alt: "Ferry at Pier Nine",
+    title: "Sunrise panorama",
+    caption: "<strong>Upper deck</strong>",
+    cardWidth: "regular",
+  };
+  const sizes = [600, 1000, 1600];
+  const candidates = sizes.map((size) => imageSizeUrl(src, size) + " " + size + "w");
+  const srcset = [...candidates, src + " 1800w"].join(", ");
+  return {
+    node,
+    link,
+    html:
+      `<figure class="kg-card kg-image-card kg-card-hascaption"><a href="${link}">` +
+      `<img src="${src}" class="kg-image" alt="${node.alt}" loading="lazy" title="${node.title}" ` +
+      `width="1800" height="700" srcset="${srcset}" sizes="(min-width: 720px) 720px">` +
+      `</a><figcaption>${node.caption}</figcaption></figure>`,
+    // Web text omits the image and caption, even while the card is public.
+    text: "",
+    tokens: [
+      src,
+      ...sizes.map((size) => imageSizeUrl(src, size)),
+      node.alt,
+      node.title,
+      "Upper deck",
+    ],
+    invalid: [
+      { src: "file:///photo" },
+      { href: "file:///map" },
+      { caption: '<a href="file:///notes">Notes</a>' },
+    ],
+  };
+}
+
+test.each([
+  ["callout", "posts"],
+  ["callout", "pages"],
+  ["image", "posts"],
+  ["image", "pages"],
+])("A members-only %s replaces the public one on %s", (card, type) =>
   withMemberPublication(
     async ({ page, password, read, origin }) => {
       const api = page.request;
@@ -306,25 +379,21 @@ test.each(["posts", "pages"])("A members-only callout replaces the public one on
       assert(key);
       const params = { formats: "lexical,html,plaintext" };
       const title = "Boarding " + type;
-      const link = "https://example.test/boarding-slip/";
-      const text = "Board at Dock nine";
-      const callout = {
-        type: "callout",
-        backgroundColor: "green",
-        calloutEmoji: "",
-        calloutText: `<strong>Board</strong> at <a href="${link}">Dock nine</a>`,
-      };
-      const html =
-        '<div class="kg-card kg-callout-card kg-callout-card-green"><div class="kg-callout-text">' +
-        callout.calloutText +
-        "</div></div>";
+      const { node, html, text, link, tokens, invalid } =
+        card === "image" ? await publicImage(page) : publicCallout();
+      function checkText(row: object, value: string) {
+        expect.soft(row).toMatchObject({ excerpt: value || null });
+        if (value) expect.soft(row).toMatchObject({ plaintext: value });
+        else expect.soft(row).not.toHaveProperty("plaintext");
+      }
       const create = await api.post(admin + type + "/", {
         params,
-        data: { [type]: [{ title, status: "published", lexical: documentWith(callout) }] },
+        data: { [type]: [{ title, status: "published", lexical: documentWith(node) }] },
       });
       expect(create.status()).toBe(201);
       const [initial] = (await create.json())[type];
-      expect(initial).toMatchObject({ html, plaintext: text, excerpt: text });
+      expect(initial.html).toBe(html);
+      checkText(initial, text);
       const path = admin + type + "/" + initial.id + "/";
       const slug = "/" + initial.slug + "/";
       const keyed = "/ghost/api/content/" + type + "/slug" + slug + "?key=" + key;
@@ -337,7 +406,10 @@ test.each(["posts", "pages"])("A members-only callout replaces the public one on
             expect(result.status).toBe(200);
             if (worker && warm) expect(result.headers.get("x-ghostflare-cache")).toBe("HIT");
             const raw = await result.text();
-            expect(raw.includes("Dock nine")).toBe(visible);
+            for (const token of tokens)
+              expect(raw.includes(token), token).toBe(
+                visible && (address !== projection || !!text),
+              );
             expect(raw.includes(link)).toBe(visible && address !== projection);
             expect(raw.includes("kg-gated-block")).toBe(false);
             if (address === slug) {
@@ -346,9 +418,9 @@ test.each(["posts", "pages"])("A members-only callout replaces the public one on
             }
             const [row] = JSON.parse(raw)[type];
             if (import.meta.env.MODE === "changed" && !visible && address === projection)
-              row.excerpt = text;
+              row.excerpt = text || "Upper deck";
             const expected = visible ? text : "\n\n";
-            expect.soft(row).toMatchObject({ plaintext: expected, excerpt: expected });
+            checkText(row, expected);
             if (address === projection) expect(row).not.toHaveProperty("html");
             else
               expect(row).toMatchObject({
@@ -363,7 +435,7 @@ test.each(["posts", "pages"])("A members-only callout replaces the public one on
       await checkPublic(true);
       const web = { nonMember: false, memberSegment: "status:free,status:-free" };
       const email = { memberSegment: "status:free" };
-      const lexical = documentWith({ ...callout, visibility: { web, email } });
+      const lexical = documentWith({ ...node, visibility: { web, email } });
       const edit = (updated_at: string, lexical: string) =>
         api.put(path, { params, data: { [type]: [{ updated_at, lexical }] } });
       const saved = await edit(initial.updated_at, lexical);
@@ -389,15 +461,15 @@ test.each(["posts", "pages"])("A members-only callout replaces the public one on
       await checkRevision();
       await checkPublic(false);
       if (worker) {
-        for (const invalid of [
+        for (const change of [
           { visibility: { web } },
           { visibility: { web: { ...web, memberSegment: "unknown" }, email } },
-          {
+          ...invalid.map((fields) => ({
             visibility: { web: { ...web, memberSegment: "" }, email },
-            calloutText: '<a href="file:///notes">Notes</a>',
-          },
+            ...fields,
+          })),
         ]) {
-          const rejected = await edit(current.updated_at, documentWith({ ...callout, ...invalid }));
+          const rejected = await edit(current.updated_at, documentWith({ ...node, ...change }));
           expect(rejected.status()).toBe(422);
           expect((await rejected.json()).errors[0].type).toBe("ValidationError");
           await checkRevision();

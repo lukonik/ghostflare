@@ -120,6 +120,34 @@ test("the web gate encloses the whole callout and never enters the newsletter", 
   }
 });
 
+test("a web restriction covers the whole image but leaves the newsletter selection independent", () => {
+  const image = {
+    type: "image",
+    src: origin + "/ferry.jpg",
+    alt: "Deck view",
+    caption: "<strong>Sunset</strong>",
+    href: origin + "/trips/",
+  };
+  const email = { memberSegment: "status:free" };
+  const web = { nonMember: false, memberSegment: "status:-free" };
+  const draft = post({ ...image, visibility: { web, email } });
+  expect(draft.html).toBe(
+    '\n<!--kg-gated-block:begin nonMember:false memberSegment:"status:-free" -->' +
+      post(image).html +
+      "<!--kg-gated-block:end-->\n",
+  );
+  for (const status of ["free", "paid", null] as const) {
+    const mail = renderEmail({ ...draft, visibility: "public" }, { ...options, status });
+    expect(mail.html).not.toContain("kg-gated-block");
+    for (const token of [image.src, image.alt, image.href, "Sunset"])
+      expect(mail.html.includes(token), token).toBe(status === "free");
+  }
+  // An absent source produces no figure, so even a restricted image has no markers.
+  expect(post({ ...image, src: " ", visibility: { web, email } }).html).toBe("");
+  const hidden = { web: { nonMember: false, memberSegment: "" }, email };
+  expect(post({ ...image, visibility: hidden }).html).toBe("");
+});
+
 test("restricted web audiences require a supported card and complete current settings", () => {
   const web = { nonMember: false, memberSegment: "status:free" };
   const visibility = { web, email: { memberSegment: "" } };
@@ -616,6 +644,22 @@ test("email-only cards validate before save and keep example details out of web 
   ]) {
     expect(() => renderLexical(post(block).lexical, origin)).toThrow();
   }
+});
+
+test("adjacent inline image captions share a line after newsletter filtering", () => {
+  const image = { type: "image", src: origin + "/dock.png" };
+  const draft = post(
+    paragraph("Begin"),
+    { ...image, href: origin + "/dock/", caption: "<strong>Dock</strong>" },
+    { ...image, caption: "Hidden", visibility: card("", "").visibility },
+    { ...image, href: origin + "/bay/", caption: "Bay" },
+    paragraph("End"),
+  );
+  const mail = renderEmail(draft, options);
+  const line = origin + "/dock/Dock" + origin + "/bay/Bay";
+  const text = "Begin\n\n" + line + "\n\nEnd";
+  expect(mail.html).toContain(text + "</span>");
+  expect(mail.plaintext).toContain(text);
 });
 
 test("linked image captions keep destinations, inline spacing and blank lines in email", () => {
