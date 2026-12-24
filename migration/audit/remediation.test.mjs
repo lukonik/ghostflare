@@ -105,6 +105,9 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G03d", 68, "koenig/koenig-lexical", ["paragraph-editor.test.ts"], 1],
   ["G03d", 68, "koenig/kg-lexical-html-renderer", ["paragraph-api.test.ts"], 2],
   ["G03d", 68, "ghost", [], 4],
+  ["G03d", 69, "koenig/koenig-lexical", ["nested-list-editor.test.ts"], 1],
+  ["G03d", 69, "koenig/kg-lexical-html-renderer", ["nested-list-api.test.ts"], 2],
+  ["G03d", 69, "ghost", [], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

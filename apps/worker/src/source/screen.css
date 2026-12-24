@@ -1002,8 +1002,15 @@ button.gh-form-input {
   margin: 0;
   padding-left: 28px;
 }
-.gh-content li + li {
+.gh-content li + li,
+.gh-content li :is(ul, ol) {
   margin-top: 8px;
+}
+.gh-content ol ol li {
+  list-style-type: lower-alpha;
+}
+.gh-content ol ol ol li {
+  list-style-type: lower-roman;
 }
 .gh-content > * + * {
   margin-top: 28px;

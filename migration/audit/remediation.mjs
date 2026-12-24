@@ -801,6 +801,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 69,
+    finding: "G03d",
+    group: "koenig/koenig-lexical",
+    tests: ["nested-list-editor.test.ts"],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/plugins/KoenigBehaviourPlugin.tsx",
+        "Indent a list item and outdent it after reopening a draft",
+      ],
+    ],
+  },
+  {
+    issue: 69,
+    finding: "G03d",
+    group: "koenig/kg-lexical-html-renderer",
+    tests: ["nested-list-api.test.ts"],
+    operations: [
+      [
+        "koenig/kg-lexical-html-renderer/src/transformers/element/list.ts",
+        "Render nested list wrappers without inserting a marker or consuming a number",
+      ],
+      [
+        "koenig/kg-lexical-html-renderer/src/convert-to-html-string.ts",
+        "Render inline content around a list embedded after an item label",
+      ],
+    ],
+  },
+  {
+    issue: 69,
+    finding: "G03d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve original nested lists and align plaintext markers at each depth",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Keep nested markup and independent list numbering in free preview text and preheader",
+      ],
+      [
+        "ghost/content/themes/source",
+        "Match nested list spacing and ordered marker styles on Source articles",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

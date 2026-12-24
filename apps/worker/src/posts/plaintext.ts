@@ -2,23 +2,59 @@ import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 
 type Node = DefaultTreeAdapterTypes.ChildNode;
 
-// Ghost aligns continuation lines and item text to the widest marker in
-// each list. Keep this padding separate from prose whitespace cleanup.
-export function listText(list: DefaultTreeAdapterTypes.Element, text: (nodes: Node[]) => string) {
-  const start = Number(list.attrs.find(({ name }) => name === "start")?.value ?? 1);
-  const items = list.childNodes.filter(
-    (node): node is DefaultTreeAdapterTypes.Element => "tagName" in node && node.tagName === "li",
-  );
-  const marker = (index: number) => (list.tagName === "ol" ? ` ${start + index}. ` : " * ");
-  const width = Math.max(marker(0).length, marker(items.length - 1).length);
-  return items
-    .map((item, index) => {
-      const label = text(item.childNodes)
+function isList(node: Node): node is DefaultTreeAdapterTypes.Element & { tagName: "ol" | "ul" } {
+  return "tagName" in node && (node.tagName === "ul" || node.tagName === "ol");
+}
+
+// Only lists inside an li drop the leading space on their markers. A first
+// indented item can put a whole list directly inside another list instead.
+export function listText(
+  list: DefaultTreeAdapterTypes.Element,
+  text: (nodes: Node[]) => string,
+  nested = false,
+): string {
+  let number = Number(list.attrs.find(({ name }) => name === "start")?.value ?? 1);
+  const rows: { marker: string; label: string }[] = [];
+  let width = 0;
+  for (const item of list.childNodes) {
+    if (!("tagName" in item)) continue;
+    if (isList(item)) {
+      rows.push({ marker: "", label: listText(item, text) });
+      continue;
+    }
+    if (item.tagName !== "li") continue;
+    const marker = (nested ? "" : " ") + (list.tagName === "ol" ? number++ + ". " : "* ");
+    width = Math.max(width, marker.length);
+    const { childNodes } = item;
+    const parts: string[] = [];
+    let from = 0;
+    function flush(end: number) {
+      const nodes = childNodes.slice(from, end);
+      // Only ordinary spacing collapses. NBSP next to a break is content.
+      const label = text(nodes)
         .replace(/[ \t]+/g, " ")
-        .trim();
-      return marker(index).padEnd(width) + label.replaceAll("\n", "\n" + " ".repeat(width));
+        .replace(/^ | $/gm, "");
+      if (label) parts.push(label);
+    }
+    for (const [index, child] of childNodes.entries()) {
+      if (!isList(child)) continue;
+      flush(index);
+      const branch = listText(child, text, true);
+      if (branch) parts.push(branch);
+      from = index + 1;
+    }
+    flush(childNodes.length);
+    rows.push({ marker, label: parts.join("\n") });
+  }
+
+  const indent = " ".repeat(width);
+  return rows
+    .map(({ marker, label }, index) => {
+      const previous = rows[index - 1];
+      const separator = !previous ? "" : !previous.marker && previous.label ? "\n\n" : "\n";
+      return separator + marker.padEnd(width) + label.replaceAll("\n", "\n" + indent);
     })
-    .join("\n");
+    .join("");
 }
 
 function normalizeLines(value: string) {
@@ -28,7 +64,7 @@ function normalizeLines(value: string) {
     .join("\n");
 }
 
-function prose(nodes: Node[], preserveBreaks = false) {
+function rawText(nodes: Node[]) {
   const parts: string[] = [];
   function visit(nodes: Node[]) {
     for (const node of nodes) {
@@ -43,9 +79,13 @@ function prose(nodes: Node[], preserveBreaks = false) {
     }
   }
   visit(nodes);
-  if (preserveBreaks) return normalizeLines(parts.join(""));
-  return parts
-    .join("")
+  return parts.join("");
+}
+
+function prose(nodes: Node[], preserveBreaks = false) {
+  const value = rawText(nodes);
+  if (preserveBreaks) return normalizeLines(value);
+  return value
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -87,7 +127,7 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
         append(prose(node.childNodes, true));
       }
     } else {
-      append(listText(node, text));
+      append(listText(node, emailText ?? rawText));
     }
     from = index + 1;
   }

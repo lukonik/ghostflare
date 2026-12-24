@@ -39,7 +39,14 @@ const list = z.object({
   type: z.literal("list"),
   listType: z.enum(["bullet", "number"]),
   start: z.unknown().optional(),
-  children: z.array(paragraph.extend({ type: z.literal("listitem") })),
+  get children() {
+    return z.array(
+      z.object({
+        type: z.literal("listitem"),
+        children: z.array(z.union([inline, link, list])),
+      }),
+    );
+  },
 });
 // One HTML body is stored per post. Refuse a restricted web audience before
 // saving until individual cards can be gated for each reader.
@@ -351,15 +358,49 @@ function renderInlineRuns(children: InlineChildren, origin: string) {
   return html;
 }
 
-// Koenig merges adjacent lists in the editor. A document submitted directly
-// through Admin keeps the author's list boundaries and numbering resets.
-function renderList(node: z.infer<typeof list>, origin: string) {
+type List = z.infer<typeof list>;
+type ListItem = List["children"][number];
+
+// Direct writes can put a list after inline text in one item. Ghost exports
+// the descendants of that element without opening another list or item.
+function listItemContent(item: ListItem, origin: string): string {
+  let html = "";
+  let run: InlineChildren = [];
+  for (const child of item.children) {
+    if (child.type !== "list") {
+      run.push(child);
+      continue;
+    }
+    html += renderInlineRuns(run, origin);
+    run = [];
+    for (const nested of child.children) html += listItemContent(nested, origin);
+  }
+  return html + renderInlineRuns(run, origin);
+}
+
+// Koenig stores an indented branch in a sibling listitem. Keep the preceding
+// item open for that branch. A leading branch has no parent marker of its own.
+function renderList(node: List, origin: string): string {
   const tag = node.listType === "number" ? "ol" : "ul";
   const start = Number.isInteger(node.start) && node.start !== 1 ? ` start="${node.start}"` : "";
-  const items = node.children
-    .map((item) => `<li>${renderInlineRuns(item.children, origin)}</li>`)
-    .join("");
-  return `<${tag}${start}>${items}</${tag}>`;
+  let html = `<${tag}${start}>`;
+  let open = false;
+  for (const item of node.children) {
+    const first = item.children[0];
+    if (first?.type === "list") {
+      html += renderList(first, origin);
+      // Only the first child renders in a wrapper. Still validate any trailing links.
+      if (item.children.length > 1)
+        listItemContent({ ...item, children: item.children.slice(1) }, origin);
+      if (open) html += "</li>";
+      open = false;
+    } else {
+      if (open) html += "</li>";
+      html += "<li>" + listItemContent(item, origin);
+      open = true;
+    }
+  }
+  return html + (open ? "</li>" : "") + `</${tag}>`;
 }
 
 // Email card visibility is independent of access to the post. An
