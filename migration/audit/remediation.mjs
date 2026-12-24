@@ -849,6 +849,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 70,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["stored-rendering-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Reopen a saved paragraph and publish a title edit before updating the body",
+      ],
+    ],
+  },
+  {
+    issue: 70,
+    finding: "G03b",
+    group: "ghost",
+    tests: ["stored-rendering.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Keep stored post and page HTML until Lexical changes or a render is requested",
+      ],
+      [
+        "ghost/core/server/web/api/middleware/parse-query-booleans.ts",
+        "Interpret the force_rerender option for Admin post and page edits",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Render free email previews from the saved Lexical independently of earlier web markup",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Apply reader access to earlier post and page HTML after visibility changes",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

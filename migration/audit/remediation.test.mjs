@@ -20,7 +20,19 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
     modules,
     tests,
     published,
-    new Set(["G12g", "G01a", "G01b", "G03d", "G04d", "G05b", "G06c", "G12a", "G12b", "G12c"]),
+    new Set([
+      "G12g",
+      "G01a",
+      "G01b",
+      "G03b",
+      "G03d",
+      "G04d",
+      "G05b",
+      "G06c",
+      "G12a",
+      "G12b",
+      "G12c",
+    ]),
     later,
   );
 
@@ -108,6 +120,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G03d", 69, "koenig/koenig-lexical", ["nested-list-editor.test.ts"], 1],
   ["G03d", 69, "koenig/kg-lexical-html-renderer", ["nested-list-api.test.ts"], 2],
   ["G03d", 69, "ghost", [], 3],
+  ["G03b", 70, "clients/admin", ["stored-rendering-editor.test.ts"], 1],
+  ["G03b", 70, "ghost", ["stored-rendering.test.ts"], 4],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

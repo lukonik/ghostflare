@@ -420,6 +420,9 @@ function emailCardVisible(rules: z.infer<typeof visibility>, status: string | nu
 // version, direction and editor metadata, without reserializing the view.
 export function renderLexical(serialized: string, origin: string, email?: EmailTarget) {
   const { root } = document.parse(JSON.parse(serialized));
+  // Koenig saves a blank document as one empty paragraph. An empty root
+  // cannot be reopened and must not replace a valid post or page.
+  if (!email && !root.children.length) throw new Error("Empty Lexical root");
   const headingCounts = new Map<string, number>();
   return root.children
     .map((block, index) => {

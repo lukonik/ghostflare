@@ -297,27 +297,31 @@ export async function adminPosts(
   }
   const parsed = bodies[resource].safeParse(payload);
   if (!parsed.success) return failure(422, "ValidationError", `Invalid ${type}.`);
-  const [input] = "pages" in parsed.data ? parsed.data.pages : parsed.data.posts;
+  let [input] = "pages" in parsed.data ? parsed.data.pages : parsed.data.posts;
   const blocked = postPermission(staff, resource, existing, input);
   if (blocked) return blocked;
-  if (type === "post" && searchParams.has("source") && searchParams.get("source") !== "html")
-    return invalidPost(!!existing, "Validation (AllowedValues) failed for source");
-  if (
-    input.mobiledoc ||
-    (type === "page" && input.html && !input.lexical && !searchParams.has("source"))
-  )
+  const source = searchParams.get("source");
+  if (source !== null && source !== "html")
+    return type === "post"
+      ? invalidPost(!!existing, "Validation (AllowedValues) failed for source")
+      : failure(422, "ValidationError", "Only plain HTML paragraphs are supported.");
+  if (input.mobiledoc || (type === "page" && input.html && !input.lexical && !source))
     return failure(
       422,
       "ValidationError",
       "Use Lexical or supply plain paragraphs with source=html.",
     );
-  if (searchParams.has("source") && (type === "page" || input.html)) {
-    const converted =
-      searchParams.get("source") === "html" && input.html && lexicalFromHtml(input.html);
+  // Clients can keep source=html on an edit that supplies only metadata.
+  if (source && (input.html || (type === "page" && !existing))) {
+    const converted = input.html && lexicalFromHtml(input.html);
     if (!converted)
       return failure(422, "ValidationError", "Only plain HTML paragraphs are supported.");
     input.lexical = converted;
   }
+  // Ghost parses the literal "false" as a boolean. Other nonempty strings
+  // (including "0") and arrays of repeated options are truthy.
+  const force = searchParams.getAll("force_rerender");
+  const forceRender = force.length > 1 || (!!force[0] && force[0] !== "false");
   if (
     existing &&
     (!input.updated_at || Date.parse(input.updated_at) !== Date.parse(existing.updatedAt))
@@ -346,17 +350,22 @@ export async function adminPosts(
           input[field] === existing[field])
       );
     });
-    if (
-      type === "post" &&
-      unchanged &&
-      !searchParams.has("newsletter") &&
-      !searchParams.has("email_segment")
-    ) {
+    const retry =
+      unchanged && !searchParams.has("newsletter") && !searchParams.has("email_segment");
+    if (type === "post" && retry && !forceRender) {
       const response = await show(existing);
       if (existing.status === "draft") invalidatePreviews(response, existing.uuid);
       return response;
     }
-    return editCollision(input, existing);
+    // Ghost can refresh derived HTML on an unchanged retry. Render from the
+    // winning row and discard the stale payload, including relation IDs.
+    if (
+      !forceRender ||
+      !retry ||
+      !z.iso.datetime({ offset: true }).safeParse(input.updated_at).success
+    )
+      return editCollision(input, existing);
+    input = { updated_at: existing.updatedAt };
   }
   const newsletter = await publicationEmail(env, searchParams, existing, input.status);
   if (newsletter instanceof Response) return newsletter;
@@ -381,16 +390,19 @@ export async function adminPosts(
   }
   const title = (input.title ?? existing?.title)?.trim() || "(Untitled)";
   const lexical =
-    input.lexical === null && type === "post"
-      ? blankDocument
-      : (input.lexical ?? existing?.lexical ?? blankDocument);
+    input.lexical === null ? blankDocument : (input.lexical ?? existing?.lexical ?? blankDocument);
   // Even email-only cards count toward the D1 row limit. Reject oversized
   // documents before parsing nested HTML. D1 checks the complete row on write.
   if (lexical.length > 1_999_900 || new TextEncoder().encode(lexical).length > 1_999_900)
     return failure(422, "ValidationError", "This post exceeds the current storage limit.");
   let html: string;
   try {
-    html = renderLexical(lexical, origin);
+    // The stored web body may predate this renderer. A metadata edit or an
+    // exact resubmission must not rewrite it. Email renders independently.
+    html =
+      existing && lexical === existing.lexical && !forceRender
+        ? existing.html
+        : renderLexical(lexical, origin);
   } catch {
     if (type === "post") {
       return invalidPost(!!existing, "Invalid lexical structure.", {
