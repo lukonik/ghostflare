@@ -1221,6 +1221,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 76,
+    finding: "G03b",
+    group: "koenig/kg-converters",
+    tests: ["mobiledoc-buttons.test.ts"],
+    operations: [
+      [
+        "koenig/kg-converters/src/mobiledoc-to-lexical.ts",
+        "Convert standalone and adjacent legacy buttons without adding missing display fields",
+      ],
+    ],
+  },
+  {
+    issue: 76,
+    finding: "G03b",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/button/ButtonNode.ts",
+        "Resolve site paths in buttonUrl without filling in missing text or alignment in the saved document",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Omit blank converted buttons and render fallback labels and separate web and email wrappers",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/render-helpers/email-button.ts",
+        "Place the button link in a newsletter table with the saved alignment",
+      ],
+    ],
+  },
+  {
+    issue: 76,
+    finding: "G03b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Expand root-relative button paths on post and page writes and preserve the winner on stale and invalid edits",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Use saved button links in the free preheader before resolving document-relative destinations against the post",
+      ],
+      [
+        "ghost/core/server/lib/email-rendering/partials/card-styles.hbs",
+        "Apply the default newsletter button fill, text color, padding and radius",
+      ],
+    ],
+  },
+  {
+    issue: 76,
+    finding: "G03b",
+    group: "clients/admin",
+    tests: ["mobiledoc-buttons-editor.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Save the changed label and alignment of a converted button and publish the reopened document",
+      ],
+    ],
+  },
+  {
+    issue: 76,
+    finding: "G03b",
+    group: "koenig/koenig-lexical",
+    tests: [],
+    operations: [
+      [
+        "koenig/koenig-lexical/src/nodes/ButtonNodeComponent.tsx",
+        "Keep the converted button destination through label and alignment changes in Koenig",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

@@ -106,8 +106,12 @@ function hasClass(node: DefaultTreeAdapterTypes.Element, name: string) {
   return node.attrs.some((attr) => attr.name === "class" && attr.value.split(/\s+/).includes(name));
 }
 
-export function isCallout(node: Node | undefined) {
+function isCallout(node: Node | undefined) {
   return !!node && "tagName" in node && hasClass(node, "kg-callout-card");
+}
+
+export function resolveAfterPreheader(node: Node) {
+  return isCallout(node) || ("tagName" in node && hasClass(node, "kg-button-card"));
 }
 
 // Ghost separates major headings from preceding blocks with an extra
@@ -167,7 +171,7 @@ export function articleText(childNodes: Node[], emailText?: (nodes: Node[]) => s
     }
     if (emailText && hasClass(node, "kg-button-card")) {
       flush(index);
-      append(emailText(node.childNodes).trim());
+      append(normalizeLines(emailText(node.childNodes).trim()));
       from = index + 1;
       continue;
     }

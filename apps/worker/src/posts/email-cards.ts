@@ -14,6 +14,20 @@ const cta = z.object({
 });
 export const emailCards = [email, cta] as const;
 
+// The full-width outer cell provides spacing. Only the inner button table
+// follows the author's alignment. Keep the fill on the cell for mail clients.
+export function emailButton(alignment: "left" | "center" | "right", href: string, label: string) {
+  const text = label.trim() ? label.replace(/\n\s+/g, " ") : "";
+  return (
+    '<table class="kg-card kg-button-card" border="0" cellpadding="0" cellspacing="0" width="100%" style="width: 100%; margin: 0;">' +
+    '<tbody><tr><td class="kg-card-spacing" valign="top" style="font-size: 18px; padding: 0 0 1.5em;">' +
+    `<table class="btn" border="0" cellspacing="0" cellpadding="0" align="${alignment}" style="width: auto;">` +
+    '<tbody><tr><td align="center" valign="top" bgcolor="#FF1A75" style="padding: 8px 20px 9px; background-color: #FF1A75; border-radius: 6px; text-align: center;">' +
+    `<a href="${escapeHtml(href)}" style="color: #fff; display: inline-block; font-size: 15px; font-weight: 600; text-decoration: none;">${escapeHtml(text)}</a>` +
+    "</td></tr></tbody></table></td></tr></tbody></table>"
+  );
+}
+
 // The default newsletter palette is opaque, unlike the Source web colors.
 const calloutColors = new Map([
   ["grey", "#f1f2f4"],

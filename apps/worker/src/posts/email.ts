@@ -5,7 +5,7 @@ import { escapeHtml, checkLink } from "./card-html";
 import type { EmailTarget } from "./email-cards";
 import { renderLexical } from "./lexical";
 import { tagged } from "./outbound-links";
-import { articleText, isCallout, listText, parseArticle } from "./plaintext";
+import { articleText, listText, parseArticle, resolveAfterPreheader } from "./plaintext";
 
 type EmailPost = Pick<
   Post,
@@ -108,7 +108,7 @@ figcaption{text-align:center}
 pre{padding:16px;background:#f4f6f8;border-radius:5px;white-space:pre-wrap}
 .kg-callout-card-accent a{color:#fff}
 .kg-align-center{text-align:center}
-.kg-button-card{font-size:18px}
+.kg-button-card{font-size:inherit;line-height:1.5}
 .kg-file-card{padding:16px;border:1px solid #e0e7eb;border-radius:5px}
 .kg-file-card-icon{display:none}
 .kg-btn{background:#ff1a75;color:white;border-radius:6px;text-decoration:none;padding:8px 20px 9px;display:inline-block;font-size:15px;font-weight:600}
@@ -166,10 +166,10 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
   const boundary = raw.indexOf("<!--members-only-->");
   const locked = !hasAccess && boundary !== -1;
   const fragment = parseArticle(locked ? raw.slice(0, boundary) : raw);
-  // Unlike button and image URLs, links inside calloutText are still
-  // relative when Ghost derives the preheader from the filtered article.
+  // The preheader uses the saved button and callout destinations. Only
+  // the message body resolves their remaining links against the post URL.
   emailLinks(
-    fragment.childNodes.filter((node) => !isCallout(node)),
+    fragment.childNodes.filter((node) => !resolveAfterPreheader(node)),
     postUrl,
   );
   const preheader =
@@ -177,7 +177,7 @@ function compose(post: EmailPost, options: EmailOptions & Audience, directLinks?
     (plaintext(fragment.childNodes).trim()
       ? articleText(fragment.childNodes, plaintext).slice(0, 500)
       : post.title + " – ");
-  emailLinks(fragment.childNodes.filter(isCallout), postUrl);
+  emailLinks(fragment.childNodes.filter(resolveAfterPreheader), postUrl);
   const site = escapeHtml(options.site);
   const title = escapeHtml(post.title);
   const url = escapeHtml(postUrl);

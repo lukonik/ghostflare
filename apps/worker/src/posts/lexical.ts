@@ -1,9 +1,11 @@
 import { mobiledocToLexical } from "@tryghost/kg-converters";
 import { slugify } from "@tryghost/kg-utils";
+import { decodeHTMLStrict } from "entities";
 import { z } from "zod";
 import { imageCard, renderImage } from "./image-card";
-import { cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
+import { buttonUrl, cardHtml, checkLink, escapeHtml, textContent } from "./card-html";
 import {
+  emailButton,
   emailCards,
   emailCalloutStyle,
   emailDivider,
@@ -80,9 +82,9 @@ const codeblock = z.object({
 });
 const button = z.object({
   type: z.literal("button"),
-  buttonText: z.string().default(""),
-  buttonUrl: z.string().default(""),
-  alignment: z.enum(["left", "center", ""]).default("center"),
+  buttonText: z.string().nullish(),
+  buttonUrl: z.string().nullish(),
+  alignment: z.enum(["left", "center", "right", ""]).nullish(),
   visibility,
 });
 const callout = z.object({
@@ -114,12 +116,19 @@ function renderCode(node: z.infer<typeof codeblock>, origin: string, email?: Ema
     : pre;
 }
 
-function renderButton(node: z.infer<typeof button>, origin: string) {
-  if (!node.buttonUrl.trim()) return "";
+function renderButton(node: z.infer<typeof button>, origin: string, email?: EmailTarget) {
+  if (!node.buttonUrl?.trim()) return "";
   checkLink(node.buttonUrl, origin);
-  const label = textContent(node.buttonText || "Button Title");
-  const link = `<a href="${escapeHtml(node.buttonUrl)}" class="kg-btn kg-btn-accent">${label}</a>`;
-  return `<div class="kg-card kg-button-card kg-align-${node.alignment || "center"}">${link}</div>`;
+  // Koenig decodes complete entities for the email template. Check that
+  // destination on save, before a newsletter preview or delivery can use it.
+  const emailHref = decodeHTMLStrict(buttonUrl(node.buttonUrl, origin));
+  checkLink(emailHref, origin);
+  const label = node.buttonText || "Button Title";
+  const alignment = node.alignment || "center";
+  if (email) return emailButton(alignment, emailHref, decodeHTMLStrict(label));
+  const href = buttonUrl(textContent(node.buttonUrl).replaceAll('"', "&quot;"), origin);
+  const link = `<a href="${href}" class="kg-btn kg-btn-accent">${textContent(label)}</a>`;
+  return `<div class="kg-card kg-button-card kg-align-${alignment}">${link}</div>`;
 }
 
 function renderCallout(node: z.infer<typeof callout>, origin: string, email?: EmailTarget) {
@@ -410,7 +419,7 @@ export function renderLexical(serialized: string, origin: string, email?: EmailT
       if (block.type === "image") return renderImage(block, origin, !!email);
       if (block.type === "codeblock") return renderCode(block, origin, email);
       if (block.type === "horizontalrule") return email ? emailDivider : "<hr>";
-      if (block.type === "button") return renderButton(block, origin);
+      if (block.type === "button") return renderButton(block, origin, email);
       if (block.type === "callout") return renderCallout(block, origin, email);
       if (block.type === "list") return renderList(block, origin);
       if (email && (block.type === "audio" || block.type === "video")) {

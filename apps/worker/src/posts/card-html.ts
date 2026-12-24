@@ -59,6 +59,17 @@ export function checkLink(value: string, origin: string) {
     throw new Error("Unsupported card link");
 }
 
+// Fold repeated slashes in a site path before resolving dot segments.
+// An absolute site URL skips the join. External URLs stay as supplied.
+export function buttonUrl(value: string, origin: string) {
+  if (/^\/(?!\/)/.test(value)) {
+    const path = value.replace(/([^:/])\/{2,}/g, "$1/");
+    return new URL(origin + path).href;
+  }
+  const url = URL.parse(value);
+  return url?.origin === origin ? url.href : value;
+}
+
 // An image or code caption is an HTML URL field in Ghost. Only expand root-relative
 // anchors. Preserve the author's markup, including entities and code samples.
 function captionLinks(html: string, origin: string) {
@@ -85,12 +96,19 @@ function captionLinks(html: string, origin: string) {
 }
 
 export function resolveCardUrls(serialized: string, origin: string) {
-  if (!serialized.includes("image") && !serialized.includes("codeblock")) return serialized;
+  const original = { lexical: serialized, rendering: serialized };
+  if (!/image|codeblock|button|\\u/.test(serialized)) return original;
   const document = JSON.parse(serialized);
   const blocks = document?.root?.children;
-  if (!Array.isArray(blocks)) return serialized;
+  if (!Array.isArray(blocks)) return original;
+  const buttons: { block: { buttonUrl: string }; href: string }[] = [];
   let changed = false;
   for (const block of blocks) {
+    if (block?.type === "button" && typeof block.buttonUrl === "string") {
+      const href = buttonUrl(block.buttonUrl, origin);
+      if (href !== block.buttonUrl) buttons.push({ block, href });
+      continue;
+    }
     if (block?.type !== "codeblock" && block?.type !== "image") continue;
     if (block.type === "image") {
       for (const field of ["src", "href"]) {
@@ -107,7 +125,11 @@ export function resolveCardUrls(serialized: string, origin: string) {
     block.caption = caption;
     changed = true;
   }
-  return changed ? JSON.stringify(document) : serialized;
+  // The web renderer escapes the original button attribute before Ghost
+  // resolves it. The stored Lexical URL is resolved independently.
+  const rendering = changed ? JSON.stringify(document) : serialized;
+  for (const { block, href } of buttons) block.buttonUrl = href;
+  return { rendering, lexical: buttons.length ? JSON.stringify(document) : rendering };
 }
 
 function validate(node: DefaultTreeAdapterTypes.Element, origin: string, callout: boolean) {

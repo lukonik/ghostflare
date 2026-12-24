@@ -111,6 +111,24 @@ test("email separates buttons from callouts and keeps inline image captions on t
   expect(preview.plaintext).toContain(expected);
 });
 
+test("newsletter buttons decode complete entities once and keep literal query keys", () => {
+  const draft = post({
+    type: "button",
+    buttonText: "Go &lt;now&gt; &amp; wait",
+    buttonUrl: "/times/?pier=1&amp;day=2&copy-id=3",
+  });
+  const mail = renderEmail(draft, options);
+  expect(mail.html).toContain(`href="${origin}/times/?pier=1&amp;day=2&amp;copy-id=3"`);
+  expect(mail.html).toContain(">Go &lt;now&gt; &amp; wait</a>");
+  expect(mail.plaintext).toContain(`Go <now> & wait [${origin}/times/?pier=1&day=2&copy-id=3]`);
+});
+
+test("saving a button validates the decoded newsletter destination as well as the web URL", () => {
+  const draft = post({ type: "button", buttonUrl: "file&colon;///notes" });
+  expect(() => renderLexical(draft.lexical, origin)).toThrow("Unsupported card link");
+  expect(() => renderEmail(draft, options)).toThrow("Unsupported card link");
+});
+
 test("empty callout links contribute their destination without brackets", () => {
   const draft = post({
     type: "callout",

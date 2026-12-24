@@ -428,11 +428,14 @@ export async function adminPosts(
     !input.tags &&
     !input.authors &&
     repeatsSavedFields(input, existing);
-  if (input.lexical && input.lexical !== existing?.lexical) {
-    input.lexical = resolveCardUrls(input.lexical, origin);
-  }
-  const lexical =
+  // A resubmitted site path can be a real body edit even if it resolves
+  // to the same saved URL. Compare before expanding card destinations.
+  const submitted =
     input.lexical === null ? blankDocument : (input.lexical ?? existing?.lexical ?? blankDocument);
+  const unchanged = submitted === existing?.lexical;
+  const { lexical, rendering } = unchanged
+    ? { lexical: submitted, rendering: submitted }
+    : resolveCardUrls(submitted, origin);
   // Even email-only cards count toward the D1 row limit. Reject oversized
   // documents before parsing nested HTML. D1 checks the complete row on write.
   if (lexical.length > 1_999_900 || new TextEncoder().encode(lexical).length > 1_999_900)
@@ -441,10 +444,7 @@ export async function adminPosts(
   try {
     // The stored web body may predate this renderer. A metadata edit or an
     // exact resubmission must not rewrite it. Email renders independently.
-    html =
-      existing && lexical === existing.lexical && !forceRender
-        ? existing.html
-        : renderLexical(lexical, origin);
+    html = existing && unchanged && !forceRender ? existing.html : renderLexical(rendering, origin);
   } catch {
     return invalidPost(type, !!existing, "Invalid lexical structure.", {
       property: "lexical",
