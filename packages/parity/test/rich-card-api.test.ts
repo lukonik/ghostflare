@@ -19,8 +19,16 @@ test.each(["free", "paid"] as const)(
   compareButtonEdit,
 );
 
-async function compareButtonEdit(audience: "free" | "paid") {
-  const segment = audience === "free" ? "status:free" : "status:-free";
+test("A public post or page can have complementary member and guest buttons", () =>
+  compareButtonEdit("complementary"));
+
+async function compareButtonEdit(audience: "free" | "paid" | "complementary") {
+  const segment = {
+    free: "status:free",
+    paid: "status:-free",
+    complementary: "status:free,status:-free",
+  }[audience];
+  const paired = audience === "complementary";
   await withMemberPublication(
     async ({ page, password, read }) => {
       const api = page.request;
@@ -33,9 +41,26 @@ async function compareButtonEdit(audience: "free" | "paid") {
       const button = { type: "button", buttonUrl: "https://example.com/sailings" };
       const visibility = {
         web: { nonMember: false, memberSegment: segment },
-        email: { memberSegment: "status:free,status:-free" },
+        email: { memberSegment: paired ? "status:free" : "status:free,status:-free" },
       };
-      const lexical = documentWith({ ...button, visibility });
+      const guest = {
+        type: "button",
+        buttonUrl: "https://example.com/day-pass?ref=port",
+        buttonText: "Guest timetable",
+        visibility: {
+          web: { nonMember: true, memberSegment: "" },
+          email: { memberSegment: "status:-free" },
+        },
+      };
+      const lexical = documentWith({ ...button, visibility }, ...(paired ? [guest] : []));
+      const guestHtml =
+        '<div class="kg-card kg-button-card kg-align-center"><a href="https://example.com/day-pass?ref=port" class="kg-btn kg-btn-accent">Guest timetable</a></div>';
+      const guestBlock = paired
+        ? '\n<!--kg-gated-block:begin nonMember:true memberSegment:"" -->' +
+          guestHtml +
+          "<!--kg-gated-block:end-->\n"
+        : "";
+      const publicText = paired ? "\n\n\nGuest timetable\n" : "\n\n";
       const params = { formats: "lexical,html,plaintext" };
       for (const type of ["posts", "pages"]) {
         const title = "Departure " + type;
@@ -70,9 +95,10 @@ async function compareButtonEdit(audience: "free" | "paid") {
             .toBe(
               `\n<!--kg-gated-block:begin nonMember:false memberSegment:"${segment}" -->` +
                 initial.html +
-                "<!--kg-gated-block:end-->\n",
+                "<!--kg-gated-block:end-->\n" +
+                guestBlock,
             );
-          const stored = "\n" + label + "\n";
+          const stored = "\n" + label + "\n" + (paired ? "\nGuest timetable\n" : "");
           expect.soft(post).toMatchObject({ plaintext: stored, excerpt: stored });
         }
         for (const address of [query, url + "&fields=plaintext,excerpt"]) {
@@ -81,8 +107,12 @@ async function compareButtonEdit(audience: "free" | "paid") {
           const [row] = JSON.parse(await response.text())[type];
           if (import.meta.env.MODE === "changed" && type === "pages" && address !== query)
             row.plaintext = label;
-          expect.soft(row, type).toMatchObject({ plaintext: "\n\n", excerpt: "\n\n" });
-          if (address === query) expect.soft(row).toMatchObject({ html: "\n\n", access: true });
+          expect.soft(row, type).toMatchObject({ plaintext: publicText, excerpt: publicText });
+          if (address === query)
+            expect.soft(row).toMatchObject({
+              html: paired ? "\n\n\n" + guestHtml + "\n" : "\n\n",
+              access: true,
+            });
           else expect.soft(row).not.toHaveProperty("html");
         }
         const custom = "Public ticket information";
@@ -97,7 +127,7 @@ async function compareButtonEdit(audience: "free" | "paid") {
           const [row] = JSON.parse(await response.text())[type];
           expect
             .soft(row.excerpt, type + " " + fields)
-            .toBe(fields === "excerpt" ? "\n\n" : custom);
+            .toBe(fields === "excerpt" ? publicText : custom);
         }
       }
     },
@@ -248,11 +278,13 @@ test("Card defaults, empty output and failed edits preserve the saved document",
               email: { memberSegment: "status:free,status:-free" },
             },
           },
-          ...["status:free", "status:-free"].map((memberSegment) => ({
-            type: "button",
-            buttonUrl: link,
-            visibility: { web: { nonMember: false, memberSegment } },
-          })),
+          ...["status:free", "status:-free", "status:free,status:-free", ""].map(
+            (memberSegment) => ({
+              type: "button",
+              buttonUrl: link,
+              visibility: { web: { nonMember: memberSegment === "", memberSegment } },
+            }),
+          ),
         );
       }
       for (const card of rejected) {

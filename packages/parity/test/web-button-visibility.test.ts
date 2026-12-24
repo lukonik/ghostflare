@@ -10,49 +10,83 @@ const formats = "lexical,html,plaintext";
 const title = "Market day on the pier";
 const lead = "The terminal opens at sunrise.";
 const end = "The ferry departs at noon.";
-const label = "Turquoise timetable";
-const pathSegment = "lagoon-offer";
-const url = `https://example.test/${pathSegment}/`;
+const timetable = { label: "Turquoise timetable", path: "lagoon-offer" };
+const invitation = { label: "Coral invitation", path: "harbor-welcome" };
+const members = "status:free,status:-free";
+type Audience = "anonymous" | "free" | "paid";
 
 test.each(["free", "paid"] as const)(
   "A public article shows its %s-only web button as reader grants change",
   compareWebButton,
 );
 
-async function compareWebButton(cardAudience: "free" | "paid") {
-  const segment = cardAudience === "free" ? "status:free" : "status:-free";
-  const directory = cardAudience === "paid" ? "web-button-paid" : "web-button";
-  const button = {
-    type: "button",
-    version: 1,
-    alignment: "center",
-    buttonText: label,
-    buttonUrl: url,
-    visibility: {
-      web: { nonMember: false, memberSegment: segment },
-      email: {
-        memberSegment: cardAudience === "paid" ? "status:free" : "status:free,status:-free",
+test("A public article shows complementary member and guest buttons", () =>
+  compareWebButton("complementary"));
+
+function webButton(
+  link: typeof timetable,
+  nonMember: boolean,
+  memberSegment: string,
+  emailSegment: string,
+) {
+  const url = `https://example.test/${link.path}/`;
+  const marker = `<!--kg-gated-block:begin nonMember:${nonMember} memberSegment:"${memberSegment}" -->`;
+  const card = `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${link.label}</a></div>`;
+  return {
+    ...link,
+    url,
+    html: `\n${marker}${card}<!--kg-gated-block:end-->\n`,
+    card,
+    node: {
+      type: "button",
+      version: 1,
+      alignment: "center",
+      buttonText: link.label,
+      buttonUrl: url,
+      visibility: {
+        web: { nonMember, memberSegment },
+        email: { memberSegment: emailSegment },
       },
     },
   };
-  const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
-  const children = [paragraph(lead), button, paragraph(end)];
-  const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
-  const marker = `<!--kg-gated-block:begin nonMember:false memberSegment:"${segment}" -->`;
-  const card = `<div class="kg-card kg-button-card kg-align-center"><a href="${url}" class="kg-btn kg-btn-accent">${label}</a></div>`;
-  const html = `<p>${lead}</p>\n${marker}${card}<!--kg-gated-block:end-->\n<p>${end}</p>`;
-  const visibleText = [lead, label, end].join("\n\n\n");
-  const publicText = [lead, end].join("\n\n\n\n");
+}
 
-  function checkButton(raw: string, visible: boolean, surface: string) {
-    for (const needle of [label.split(" ")[0], pathSegment]) {
-      expect.soft(raw.includes(needle), surface + " " + needle).toBe(visible);
+async function compareWebButton(cardAudience: "free" | "paid" | "complementary") {
+  const pair = cardAudience === "complementary";
+  const directory = cardAudience === "free" ? "web-button" : "web-button-" + cardAudience;
+  const primary =
+    cardAudience === "free"
+      ? webButton(timetable, false, "status:free", members)
+      : webButton(timetable, false, pair ? members : "status:-free", "status:free");
+  const guest = webButton(invitation, true, "", "status:-free");
+  const buttons = pair ? [primary, guest] : [primary];
+  const paragraph = (text: string) => JSON.parse(content(text).lexical).root.children[0];
+  const children = [paragraph(lead), ...buttons.map((button) => button.node), paragraph(end)];
+  const lexical = JSON.stringify({ root: { type: "root", version: 1, children } });
+  const html = `<p>${lead}</p>${buttons.map((button) => button.html).join("")}<p>${end}</p>`;
+  // Each block retains its surrounding newlines even when the link disappears.
+  // Adjacent saved buttons have just two line breaks between their labels.
+  const labels = buttons.map((button) => button.label).join("\n\n");
+  const storedText = [lead, labels, end].join("\n\n\n");
+  const publicText = pair ? `${lead}\n\n\n\n\n${guest.label}\n\n\n${end}` : `${lead}\n\n\n\n${end}`;
+  const memberText = pair ? `${lead}\n\n\n${primary.label}\n\n\n\n\n${end}` : storedText;
+
+  function checkButtons(raw: string, visible: typeof primary | undefined, surface: string) {
+    for (const button of buttons) {
+      for (const needle of [button.label.split(" ")[0], button.path]) {
+        expect.soft(raw.includes(needle), surface + " " + needle).toBe(button === visible);
+      }
     }
     expect.soft(raw.includes("kg-gated-block"), surface + " marker").toBe(false);
   }
 
+  function visibleTo(status: Audience) {
+    if (pair) return status === "anonymous" ? guest : primary;
+    return status === cardAudience ? primary : undefined;
+  }
+
   await withMemberPublication(
-    async ({ page, password, openViewer, mailUrl, read }) => {
+    async ({ page, password, openViewer, mailUrl, read, origin }) => {
       const staff = page.request;
       const session = await staff.post(admin + "session/", {
         data: { username: fixture.email, password },
@@ -61,7 +95,7 @@ async function compareWebButton(cardAudience: "free" | "paid") {
       const {
         posts: [draft],
       } = await checkedAdminJson<{ posts: AdminPost[] }>(
-        "Save " + cardAudience + "-only button",
+        "Save " + cardAudience + " web buttons",
         201,
         () =>
           staff.post(admin + "posts/", {
@@ -83,8 +117,8 @@ async function compareWebButton(cardAudience: "free" | "paid") {
             status,
             visibility: "public",
             html,
-            plaintext: visibleText,
-            excerpt: visibleText,
+            plaintext: storedText,
+            excerpt: storedText,
           });
         }
       }
@@ -100,12 +134,17 @@ async function compareWebButton(cardAudience: "free" | "paid") {
         api + "slug" + slug + "?" + new URLSearchParams({ key, formats: "html,plaintext" });
       const browse = api + "?" + new URLSearchParams({ key, fields: "slug,plaintext,excerpt" });
       const search = "/ghost/api/content/search-index/posts/?key=" + key;
-      async function article(viewer: Page, address: string, visible: boolean, audience: string) {
+      const attributed = (url: string) => url + "?ref=" + new URL(origin).hostname;
+      const publicHtml = pair
+        ? `<p>${lead}</p>\n\n\n${guest.card.replace(guest.url, attributed(guest.url))}\n<p>${end}</p>`
+        : `<p>${lead}</p>\n\n<p>${end}</p>`;
+      async function article(viewer: Page, address: string, status: Audience, audience: string) {
+        const visible = visibleTo(status);
         const response = await viewer.goto(address, { waitUntil: "domcontentloaded" });
         assert(response);
         expect(response.status(), audience).toBe(200);
-        checkButton(await response.text(), visible, audience);
-        checkButton(await viewer.content(), visible, audience + " DOM");
+        checkButtons(await response.text(), visible, audience);
+        checkButtons(await viewer.content(), visible, audience + " DOM");
         const metadata = viewer.locator('meta[property="og:description"]');
         const schema = viewer.locator('script[type="application/ld+json"]');
         if (address !== slug && worker) {
@@ -113,7 +152,7 @@ async function compareWebButton(cardAudience: "free" | "paid") {
           expect.soft(await metadata.count(), audience).toBe(0);
           expect.soft(await schema.count(), audience).toBe(0);
         } else {
-          const excerpt = visible ? visibleText : publicText;
+          const excerpt = visible === primary ? memberText : publicText;
           const description = await metadata.getAttribute("content");
           expect.soft(description, audience + " metadata").toBe(excerpt);
           const article = JSON.parse((await schema.textContent())!);
@@ -125,12 +164,14 @@ async function compareWebButton(cardAudience: "free" | "paid") {
         expect(await body.locator(".gh-post-upgrade-cta").count(), audience).toBe(0);
         for (const text of [lead, end])
           expect(await body.getByText(text, { exact: true }).isVisible(), audience).toBe(true);
-        const link = body.getByRole("link", { name: label, exact: true });
-        expect.soft(await link.count(), audience).toBe(visible ? 1 : 0);
-        if (visible && (await link.count())) {
-          expect.soft(await link.isVisible(), audience).toBe(true);
-          const href = new URL((await link.getAttribute("href"))!);
-          expect.soft(href.origin + href.pathname, audience).toBe(url);
+        for (const button of buttons) {
+          const link = body.getByRole("link", { name: button.label, exact: true });
+          const count = await link.count();
+          expect.soft(count, audience + " " + button.label).toBe(visible === button ? 1 : 0);
+          if (visible === button && count) {
+            expect.soft(await link.isVisible(), audience).toBe(true);
+            expect.soft(await link.getAttribute("href"), audience).toBe(attributed(button.url));
+          }
         }
         if (!changed && address === slug) {
           await body.screenshot({
@@ -139,8 +180,8 @@ async function compareWebButton(cardAudience: "free" | "paid") {
         }
       }
       const preview = "/p/" + draft.uuid + "/?member_status=";
-      for (const status of ["anonymous", "free", "paid"]) {
-        await article(reader, preview + status, status === cardAudience, "Draft " + status);
+      for (const status of ["anonymous", "free", "paid"] as const) {
+        await article(reader, preview + status, status, "Draft " + status);
       }
       const {
         posts: [live],
@@ -157,12 +198,12 @@ async function compareWebButton(cardAudience: "free" | "paid") {
           (post: { slug: string }) => post.slug === draft.slug,
         );
         assert(row, "Published article in keyed reader output");
-        if (changed && address === browse) row.excerpt += label;
+        if (changed && address === browse) row.excerpt += primary.label;
         // G06b remains open. The pinned search index includes the label of a
         // hidden button. Require the Worker to omit it while a decision is pending.
         if (address === search && !worker) {
-          expect.soft(raw).not.toContain(pathSegment);
-          expect.soft(row).toMatchObject({ slug: draft.slug, excerpt: visibleText });
+          for (const button of buttons) expect.soft(raw).not.toContain(button.path);
+          expect.soft(row).toMatchObject({ slug: draft.slug, excerpt: storedText });
           return;
         }
         expect
@@ -171,13 +212,25 @@ async function compareWebButton(cardAudience: "free" | "paid") {
         if (address === bySlug) {
           expect.soft(row).toMatchObject({
             access: true,
-            html: `<p>${lead}</p>\n\n<p>${end}</p>`,
+            html: publicHtml,
             plaintext: publicText,
           });
         } else if (address === browse) {
           expect
             .soft(row)
             .toEqual({ slug: draft.slug, plaintext: publicText, excerpt: publicText });
+        }
+      }
+      function publicOutput(raw: string, address: string, surface: string) {
+        if (address === "/" || address === browse || address === search) {
+          // Excerpts include a visible label without its destination.
+          expect.soft(raw, surface).not.toContain("kg-gated-block");
+          for (const button of buttons) expect.soft(raw, surface).not.toContain(button.path);
+          if (address === search && !worker) return;
+          expect.soft(raw, surface).not.toContain(primary.label.split(" ")[0]);
+          if (pair) expect.soft(raw, surface).toContain(guest.label);
+        } else {
+          checkButtons(raw, visibleTo("anonymous"), surface);
         }
       }
       async function anonymous() {
@@ -187,8 +240,28 @@ async function compareWebButton(cardAudience: "free" | "paid") {
             expect(result.status).toBe(200);
             if (worker && warm) expect(result.headers.get("x-ghostflare-cache")).toBe("HIT");
             const raw = await result.text();
-            if (address !== search || worker)
-              checkButton(raw, false, "Public " + address.split("?")[0]);
+            publicOutput(raw, address, "Public " + address.split("?")[0]);
+            if (address === "/rss/" && pair) {
+              const links = await reader.evaluate(
+                ({ raw, title }) => {
+                  const parser = new DOMParser();
+                  const feed = parser.parseFromString(raw, "application/xml");
+                  const item = Array.from(feed.querySelectorAll("item")).find(
+                    (row) => row.querySelector("title")?.textContent === title,
+                  );
+                  const body = item?.getElementsByTagName("content:encoded")[0]?.textContent;
+                  const article = parser.parseFromString(body ?? "", "text/html");
+                  return Array.from(article.links, (link) => [
+                    link.textContent,
+                    link.getAttribute("href"),
+                  ]);
+                },
+                { raw, title },
+              );
+              expect
+                .soft(links, "Guest feed button")
+                .toEqual([[guest.label, attributed(guest.url)]]);
+            }
             if (address.startsWith("/ghost/")) checkApi(raw, address);
             else {
               expect(raw).toContain(title);
@@ -219,7 +292,7 @@ async function compareWebButton(cardAudience: "free" | "paid") {
               paid,
               status: paid ? "comped" : "free",
             });
-            await article(viewer, slug, cardAudience === (paid ? "paid" : "free"), role);
+            await article(viewer, slug, paid ? "paid" : "free", role);
           },
         };
       }
@@ -246,13 +319,12 @@ async function compareWebButton(cardAudience: "free" | "paid") {
         expect(result.members[0].status).toBe(grant ? "comped" : "free");
         await member.check(grant, grant ? "Comped" : "Free again");
         await other.check(false, grant ? "Second during grant" : "Second after revocation");
-        await article(reader, slug, false, "Anonymous");
+        await article(reader, slug, "anonymous", "Anonymous");
         for (const address of [bySlug, browse, search]) {
           const result = await member.page.request.get(address);
           expect(result.status()).toBe(200);
           const raw = await result.text();
-          if (address !== search || worker)
-            checkButton(raw, false, "Keyed read with cookie " + address.split("?")[0]);
+          publicOutput(raw, address, "Keyed read with cookie " + address.split("?")[0]);
           checkApi(raw, address);
         }
         await anonymous();

@@ -3,6 +3,7 @@ import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
 import { publicationSettings } from "@ghostflare/database/staff";
 import type { StaffEnv } from "../auth";
 import { escapeHtml } from "./card-html";
+import { readerHtml } from "./outbound-links";
 
 // Titles and HTML can contain both XML delimiters and a literal CDATA end.
 function cdata(value: string) {
@@ -67,7 +68,9 @@ export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag, wri
   ]);
   const items = posts.map((post) => {
     const author = post.primaryAuthor;
-    const html = feedHtml(post.html);
+    // Ghost builds the feed from the anonymous Content API representation,
+    // including attribution on links that survived the reader's access check.
+    const html = feedHtml(readerHtml(post.html, origin));
     const link = origin + "/" + encodeURIComponent(post.slug) + "/";
     const date = new Date(post.publishedAt ?? post.updatedAt).toUTCString();
     const categories = post.tags

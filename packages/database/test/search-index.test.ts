@@ -77,7 +77,7 @@ test("finds the first text after long markup and drops it on access changes", as
   expect(await posts.searchIndex(text)).toEqual([]);
 });
 
-test.each(["status:free", "status:-free"])(
+test.each(["status:free", "status:-free", "status:free,status:-free"])(
   "search filters %s cards even when the prefix ends inside a restricted label",
   async (segment) => {
     for (const size of [5, 1500]) {
@@ -85,14 +85,17 @@ test.each(["status:free", "status:-free"])(
         `<!--kg-gated-block:begin nonMember:false memberSegment:"${segment}" -->` +
         "<div>" +
         "X".repeat(size) +
-        "</div><!--kg-gated-block:end--><p>Public</p>";
+        "</div><!--kg-gated-block:end-->" +
+        '<!--kg-gated-block:begin nonMember:true memberSegment:"" -->Visitor<!--kg-gated-block:end-->' +
+        "<p>Public</p>";
       await posts.create({ ...draft("button-" + size), html }, "owner");
     }
     const index = await posts.searchIndex((html) => {
       expect(html).not.toContain("X");
+      expect(html).not.toContain("kg-gated-block");
       return html.replace(/<[^>]+>/g, "");
     });
-    expect(index.map((row) => row.excerpt)).toEqual(["Public", "Public"]);
+    expect(index.map((row) => row.excerpt)).toEqual(["VisitorPublic", "VisitorPublic"]);
   },
 );
 

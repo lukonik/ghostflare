@@ -1969,6 +1969,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 88,
+    finding: "G03e",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/button/button-renderer.ts",
+        "Save adjacent members-only and guest-only buttons on a public post or page",
+      ],
+      [
+        "koenig/kg-default-nodes/src/utils/visibility.ts",
+        "Mark the two complementary web audiences independently of the email audience",
+      ],
+    ],
+  },
+  {
+    issue: 88,
+    finding: "G06b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve both buttons and their full staff text through editing and publication",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Select only the guest button for visitors and only the member button before, during and after a grant",
+      ],
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Simulate guest, free and paid draft views of adjacent guest and member buttons",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Keep the guest button and omit the member button in keyed post and page bodies",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/gating.ts",
+        "Project public text and excerpts for the guest button without returning the HTML field",
+      ],
+      [
+        "ghost/core/frontend/meta/excerpt.js",
+        "Select live sharing and Article descriptions for complementary web buttons",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Include the guest button and omit the member button from the public feed item",
+      ],
+      [
+        "ghost/core/server/api/endpoints/search-index-public.js",
+        "Compare both labels in search excerpts for complementary web buttons with and without a member cookie",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Show the member button in free email previews, the guest button in paid previews and neither in unfiltered previews",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Submit the two different links to local subscribers according to the email audience of each button",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+        "Apply outbound attribution to the guest button in the RSS item after removing the member button",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra

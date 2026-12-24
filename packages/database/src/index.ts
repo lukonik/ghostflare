@@ -10,7 +10,7 @@ export { confirmDraftSave, listPostRevisions } from "./post-revisions";
 import { contentQuery, listingQuery, type ContentBrowse, type ListingQuery } from "./content-query";
 import { readingTime } from "./reading-time";
 import { filterWebCards, type CardAudience } from "./web-cards";
-export { filterWebCards, memberCard } from "./web-cards";
+export { filterWebCards, gatedWebCard } from "./web-cards";
 export { readingTime } from "./reading-time";
 export { ContentQueryError, parseContentFilter } from "./content-query";
 export { browseContentRecommendations, RecommendationOrderError } from "./recommendations";

@@ -1,4 +1,4 @@
-import { memberCard } from "@ghostflare/database";
+import { gatedWebCard } from "@ghostflare/database";
 import { mobiledocToLexical } from "@tryghost/kg-converters";
 import { slugify } from "@tryghost/kg-utils";
 import { decodeHTMLStrict } from "entities";
@@ -62,11 +62,12 @@ const list = z.object({
 });
 // Only accept audiences the reader projection can enforce. A restricted
 // button needs both objects or Koenig interprets the settings as legacy.
+const allMembers = "status:free,status:-free";
 const visibility = z
   .object({
     web: z.object({
       nonMember: z.literal(true),
-      memberSegment: z.literal("status:free,status:-free"),
+      memberSegment: z.literal(allMembers),
     }),
     emailOnly: z.literal(false).optional(),
     showOnWeb: z.literal(true).optional(),
@@ -75,11 +76,14 @@ const visibility = z
     segment: z.string().optional(),
   })
   .optional();
-const memberButton = visibility.unwrap().extend({
-  web: z.object({
-    nonMember: z.literal(false),
-    memberSegment: z.enum(["status:free", "status:-free"]),
-  }),
+const restrictedButton = visibility.unwrap().extend({
+  web: z.discriminatedUnion("nonMember", [
+    z.object({
+      nonMember: z.literal(false),
+      memberSegment: z.enum(["status:free", "status:-free", allMembers]),
+    }),
+    z.object({ nonMember: z.literal(true), memberSegment: z.literal("") }),
+  ]),
   email: z.object({ memberSegment: z.string() }),
 });
 const codeblock = z.object({
@@ -94,7 +98,7 @@ const button = z.object({
   buttonText: z.string().nullish(),
   buttonUrl: z.string().nullish(),
   alignment: z.enum(["left", "center", "right", ""]).nullish(),
-  visibility: visibility.or(memberButton),
+  visibility: visibility.or(restrictedButton),
 });
 const callout = z.object({
   type: z.literal("callout"),
@@ -139,7 +143,8 @@ function renderButton(node: z.infer<typeof button>, origin: string, email?: Emai
   const link = `<a href="${href}" class="kg-btn kg-btn-accent">${textContent(label)}</a>`;
   const html = `<div class="kg-card kg-button-card kg-align-${alignment}">${link}</div>`;
   const web = node.visibility?.web;
-  return web?.nonMember === false ? memberCard(html, web.memberSegment) : html;
+  if (!web || (web.nonMember && web.memberSegment === allMembers)) return html;
+  return gatedWebCard(html, web);
 }
 
 function renderCallout(node: z.infer<typeof callout>, origin: string, email?: EmailTarget) {
@@ -399,7 +404,6 @@ function renderList(node: List, origin: string): string {
   return html + (open ? "</li>" : "") + `</${tag}>`;
 }
 
-const allMembers = "status:free,status:-free";
 type CardRules = Pick<
   NonNullable<z.infer<typeof visibility>>,
   "email" | "showOnEmail" | "segment"

@@ -326,13 +326,34 @@ test.each(["post", "page"] as const)(
       '<!--kg-gated-block:begin nonMember:false memberSegment:"status:-free" -->' +
       paidCard +
       "<!--kg-gated-block:end-->";
+    const guest = '<a href="/visit/">Visitor pass</a>';
+    const guestBlock =
+      '<!--kg-gated-block:begin nonMember:true memberSegment:"" -->' +
+      guest +
+      "<!--kg-gated-block:end-->";
+    const members = '<a href="/account/">Member pass</a>';
+    const membersBlock =
+      '<!--kg-gated-block:begin nonMember:false memberSegment:"status:free,status:-free" -->' +
+      members +
+      "<!--kg-gated-block:end-->";
     const boundary = "<!--members-only-->";
-    const html = preview + block + paidBlock + boundary + paidBlock + block + "Cabin";
+    const html =
+      preview +
+      guestBlock +
+      membersBlock +
+      block +
+      paidBlock +
+      boundary +
+      paidBlock +
+      block +
+      membersBlock +
+      guestBlock +
+      "Cabin";
     const saved = await repo.create({ ...draft, visibility: "paid", html }, "owner");
     expect((await repo.findById(saved.id))?.html).toBe(html);
     expect(await repo.findPublicById(saved.id, { uuid: "unknown" })).toMatchObject({
       access: false,
-      html: preview,
+      html: preview + guest,
     });
     const check = async (access: boolean, expected: string) => {
       const detail = await repo.findPublicById(saved.id, reader);
@@ -347,13 +368,13 @@ test.each(["post", "page"] as const)(
         type === "post"
           ? await repo.findContentById(saved.id)
           : await repo.findContentPage({ id: saved.id });
-      expect(keyed).toMatchObject({ access: false, html: preview });
+      expect(keyed).toMatchObject({ access: false, html: preview + guest });
     };
-    await check(false, preview + card);
+    await check(false, preview + members + card);
     await setMemberTiers(db, member.id, [paid.id], "owner");
-    await check(true, preview + paidCard + boundary + paidCard + "Cabin");
+    await check(true, preview + members + paidCard + boundary + paidCard + members + "Cabin");
     await setMemberTiers(db, member.id, [], "owner");
-    await check(false, preview + card);
+    await check(false, preview + members + card);
   },
 );
 

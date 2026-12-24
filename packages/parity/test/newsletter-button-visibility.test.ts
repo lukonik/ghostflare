@@ -153,6 +153,70 @@ test.each([
   },
 );
 
+test("Newsletter previews filter complementary web buttons by email segment", async () => {
+  await withLegacyEmail(37400, async ({ staff, preview }) => {
+    const guestText = "Visit the quay";
+    const guestUrl = "https://example.test/quay/";
+    const { root } = JSON.parse(content(before).lexical);
+    root.children.push(
+      { type: "email", version: 1, html: `<p>${note}</p>` },
+      {
+        type: "button",
+        version: 1,
+        buttonText,
+        buttonUrl,
+        visibility: {
+          web: { nonMember: false, memberSegment: everyone },
+          email: { memberSegment: "status:free" },
+        },
+      },
+      {
+        type: "button",
+        version: 1,
+        buttonText: guestText,
+        buttonUrl: guestUrl,
+        visibility: {
+          web: { nonMember: true, memberSegment: "" },
+          email: { memberSegment: "status:-free" },
+        },
+      },
+    );
+    const title = "Pier access";
+    const { posts } = await checkedAdminJson<{ posts: AdminPost[] }>(title, 201, () =>
+      staff.post(admin + "posts/", {
+        data: { posts: [{ title, lexical: JSON.stringify({ root }), visibility: "public" }] },
+      }),
+    );
+    const member = [buttonText, buttonUrl];
+    const guest = [guestText, guestUrl];
+    for (const [status, expected, hidden] of [
+      ["free", [member], [guest]],
+      ["paid", [guest], [member]],
+      ["all", [], [member, guest]],
+    ] as const) {
+      const { article, html, preheader, plaintext } = await preview(posts[0], status);
+      const links = await article
+        .locator(".kg-button-card a")
+        .evaluateAll((nodes) => nodes.map((a) => [a.textContent, a.getAttribute("href")]));
+      if (changed && status === "all") links.push(guest);
+      expect.soft(links, status + " links").toEqual(expected);
+      const body = await article.textContent();
+      expect.soft(body, status + " article").toContain(note);
+      const text = [before, note, ...expected.map(([label, url]) => label + " [" + url + "]")].join(
+        "\n\n",
+      );
+      expect.soft(preheader, status + " preheader").toBe(text);
+      expect.soft(plaintext, status + " plaintext").toContain(text);
+      for (const [label, url] of hidden) {
+        for (const output of [html, plaintext]) {
+          expect.soft(output, status + " hidden label").not.toContain(label);
+          expect.soft(output, status + " hidden URL").not.toContain(url);
+        }
+      }
+    }
+  });
+});
+
 test("code and horizontal rules follow the post gate even with button visibility metadata", async () => {
   await withLegacyEmail(37500, async ({ staff, preview }) => {
     const sample = "print(42)";
