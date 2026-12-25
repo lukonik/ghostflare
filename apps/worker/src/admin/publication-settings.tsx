@@ -25,6 +25,8 @@ type PublicationAccess = {
   is_private: boolean;
   password: string;
   members_signup_access: string;
+  default_content_visibility: string;
+  default_content_visibility_tiers: string;
   comments_enabled: string;
 };
 type PublicationValues = PublicationDetails &
@@ -36,7 +38,14 @@ type SettingsEdit = {
 };
 
 const navigationPath = "/settings/navigation";
-const accessKeys = ["is_private", "password", "members_signup_access", "comments_enabled"] as const;
+const accessKeys = [
+  "is_private",
+  "password",
+  "members_signup_access",
+  "default_content_visibility",
+  "default_content_visibility_tiers",
+  "comments_enabled",
+] as const;
 
 function readPublication({ settings }: SettingsResponse): PublicationValues {
   const values = new Map(settings.map(({ key, value }) => [key, value]));
@@ -65,6 +74,8 @@ function readPublication({ settings }: SettingsResponse): PublicationValues {
     password: readText("password"),
     public_hash: readText("public_hash"),
     members_signup_access: readText("members_signup_access"),
+    default_content_visibility: readText("default_content_visibility"),
+    default_content_visibility_tiers: readText("default_content_visibility_tiers"),
     comments_enabled: readText("comments_enabled") || "off",
   };
 }
@@ -444,6 +455,17 @@ export function PublicationSettings({
                   accessDraft.members_signup_access ?? values.members_signup_access
                 }
                 onSubscriptionChange={(value) => changeAccess("members_signup_access", value)}
+                postAccess={
+                  accessDraft.default_content_visibility ?? values.default_content_visibility
+                }
+                onPostAccessChange={(value) => changeAccess("default_content_visibility", value)}
+                postTiers={
+                  accessDraft.default_content_visibility_tiers ??
+                  values.default_content_visibility_tiers
+                }
+                onPostTiersChange={(value) =>
+                  changeAccess("default_content_visibility_tiers", value)
+                }
                 onCodeChange={(value) => changeAccess("password", value)}
                 onRegenerate={() => regenerate.mutate()}
               />

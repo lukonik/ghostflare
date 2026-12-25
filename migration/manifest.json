@@ -678,7 +678,7 @@
         "issues": [
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
-          105
+          105, 107
         ],
         "operations": [
           {
@@ -1322,6 +1322,30 @@
             "target": "apps/worker/src/admin/publication-settings.tsx and publication-privacy.tsx submit only changed settings, retain a refused draft and reload all four options.",
             "gaps": ["G15"],
             "issues": [105]
+          },
+          {
+            "path": "clients/admin/src/settings/membership/access.tsx",
+            "operation": "Save the default audience and active or archived tier selections for new posts",
+            "classification": "port",
+            "target": "apps/worker/src/admin/publication-settings.tsx, publication-privacy.tsx and default-access-tiers.tsx save the two settings independently, retain refused changes and reopen the selected tiers.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/access-section.tsx",
+            "operation": "Show the default audience before the first save and start tier edits from it",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/index.tsx and tier-picker.tsx load new draft access through the publication query and keep saved articles independent.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "clients/admin/src/editor/session/editor-session.ts",
+            "operation": "Leave untouched access to the server and submit an explicit first audience edit",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/use-draft.ts distinguishes inherited access from a deliberate edit and accepts the returned visibility and tiers on create.",
+            "gaps": ["G15"],
+            "issues": [107]
           }
         ],
         "status": "in-progress",
@@ -1367,7 +1391,8 @@
           "#80 · G03b · migration/remediation/G03b-email.md · packages/parity/test/mobiledoc-email-editor.test.ts · Both Owners saved and reopened the post and published to the web. Only the newsletter contained the new sentence. The mailbox count stayed unchanged.",
           "#81 · G03b · migration/remediation/G03b-email-cta.md · packages/parity/test/mobiledoc-email-cta-editor.test.ts · Both Owners changed the message and button label, saved, reopened and published to the web. The local mailbox count stayed unchanged.",
           "#103 · G12d · migration/remediation/G12d-title-edits.md · packages/parity/test/editor-draft-slugs.test.ts · Both editors kept custom URLs, followed repeated title edits and retried a failed suggestion on a body edit. All eight drafts reopened and published on each site.",
-          "#105 · G15h · migration/remediation/G15h.md · packages/parity/test/subscription-access.test.ts · The Owner selected all four modes, cancelled a keyboard choice, retried a refused save and confirmed the saved values on reload."
+          "#105 · G15h · migration/remediation/G15h.md · packages/parity/test/subscription-access.test.ts · The Owner selected all four modes, cancelled a keyboard choice, retried a refused save and confirmed the saved values on reload.",
+          "#107 · G15i · migration/remediation/G15i.md · packages/parity/test/default-access.test.ts · packages/parity/test/default-drafts.test.ts · The Owner saved all four modes, selected active and archived tiers, retried a refused save and removed an archived tier. New drafts adopted the returned audience and sent explicit overrides."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1413,7 +1438,8 @@
           "#80 · Desktop review found minor header differences and a discussion section only in the Worker capture. Mobile editing remains unchecked.",
           "#81 · Desktop review found minor header and feature image control differences. The published Worker capture also included a discussion section.",
           "#103 · Independent review found ownership changed after a collision or a temporary failure. The corrected saves passed. Visual review of 16 pairs confirmed the titles and paragraphs. Feature image controls and the area below articles still differ.",
-          "#105 · Independent code and visual review covered the shared control. Seven screenshot pairs confirmed the updated menu, selected option and saved labels. New-post defaults remain separate."
+          "#105 · Independent code and visual review covered the shared control. Seven screenshot pairs confirmed the updated menu, selected option and saved labels. New-post defaults remain separate.",
+          "#107 · Independent review prompted immediate saves on explicit audience and tier changes, a readiness check and a correction to the free tier display. Editor tier chips and panel layout remain open."
         ]
       }
     },
@@ -2223,7 +2249,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103, 104, 105, 106
+          101, 102, 103, 104, 105, 106, 107
         ],
         "operations": [
           {
@@ -6342,6 +6368,70 @@
             "target": "apps/worker/src/private-page.css positions the inline error at the right edge of the code field and preserves the separate dialog layout.",
             "gaps": ["G12"],
             "issues": [106]
+          },
+          {
+            "path": "ghost/core/server/data/schema/default-settings/default-settings.json",
+            "operation": "Start new and upgraded publications with public access and an empty default tier list",
+            "classification": "port",
+            "target": "packages/database/migrations/0030_default_content_visibility.sql and packages/database/src/staff.ts preserve existing article audiences while adding both publication defaults.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Authorize default audience changes and return the saved members settings",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts returns both keys in the Admin members group, checks write access and keeps these fields out of keyed Content settings.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "ghost/core/server/models/settings.js",
+            "operation": "Persist default visibility independently of the selected tier IDs",
+            "classification": "replace",
+            "target": "packages/database/src/staff.ts applies partial D1 writes after rechecking the active staff role and reads both defaults together for creation.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Apply the publication audience to a new draft without changing existing articles",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts and default-access.ts apply the saved audience on create and reject an unknown mode. The effect of a shorter explicit tier list on create remains open under G15i.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/pages.js",
+            "operation": "Create a standalone page with inherited access and preserve an explicit public choice",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts shares the insert rules for posts and pages and preserves the saved audience during title edits.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "ghost/core/server/services/members/content-gating.js",
+            "operation": "Check access to articles published with inherited visibility and paid tier selections",
+            "classification": "port",
+            "target": "packages/database/src/index.ts evaluates the stored audience for guests, free members and two complimentary tiers. G15i records the narrower explicit Worker selection on first save.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+            "operation": "Return selected tiers on Admin and keyed Content reads after a default change",
+            "classification": "port",
+            "target": "apps/worker/src/auth/tiers.ts, posts/admin-fields.ts and posts/content.ts project the saved selection in Admin and keyed responses.",
+            "gaps": ["G15"],
+            "issues": [107]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+            "operation": "Limit keyed article previews to the public portion of inherited restricted posts",
+            "classification": "port",
+            "target": "packages/database/src/index.ts and apps/worker/src/posts/content.ts filter the keyed browse and slug results independently of the reader cookie.",
+            "gaps": ["G15"],
+            "issues": [107]
           }
         ],
         "status": "in-progress",
@@ -6441,7 +6531,8 @@
           "#103 · G12d · migration/remediation/G12d-title-edits.md · packages/parity/test/title-only-drafts.test.ts, packages/parity/test/admin-tokens.test.ts and packages/database/test/pages.test.ts · Eight title-only saves retained their URLs on each site. Staff suggestions reused only the owning ID. Anonymous and integration requests returned 403.",
           "#104 · G03e and G06b · migration/remediation/G03e-missing-button-email.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · The paid control stayed restricted. Removing email opened the web and newsletter link on Ghost. The Worker retained the paid revision.",
           "#105 · G15h · migration/remediation/G15h.md · packages/parity/test/subscription-policy.test.ts · Both sites refused new free signups under all three restrictions, preserved explicit sign-in and pending links, and accepted subscriptions after reopening. Admin and keyed Content flags agreed.",
-          "#106 · G12k · migration/remediation/G12k-restricted.md · packages/parity/test/private-restricted.test.ts · Ghost and the Worker required inline code entry from guests and signed-in members under paid, invite and none. A valid retry preserved the article query and separate site grant. Restoring Public offered guest signup."
+          "#106 · G12k · migration/remediation/G12k-restricted.md · packages/parity/test/private-restricted.test.ts · Ghost and the Worker required inline code entry from guests and signed-in members under paid, invite and none. A valid retry preserved the article query and separate site grant. Restoring Public offered guest signup.",
+          "#107 · G15i · migration/remediation/G15i.md · packages/parity/test/default-readers.test.ts · Admin and integration drafts inherited the saved audience. Across four defaults, Source and keyed Content reads matched. Ghost alone retained a removed default tier on a separate explicit create until a second edit."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6538,7 +6629,8 @@
           "#103 · Independent review checked the ID lookup and covering slug index. The query matched 49,152 SQLite cases and a 10,000-record run with six reuse choices. Hosted costs and simultaneous writes remain open.",
           "#104 · Independent review checked the saved revision used for publication, preview and delivery. All seven desktop controls agreed. Six of seven edited pairs showed the difference in access. No exception was approved.",
           "#105 · Independent review checked write-time role enforcement, validation, signup before account lookup, mail assertions and the migration fixtures. Dependent newsletter and Portal behavior remains open.",
-          "#106 · Independent reviewers verified the form selection and both G12k assignments. Visual review caught movement after rejection. All 12 updated guest pairs showed stable controls and aligned feedback. The footer mark and custom branding remain open."
+          "#106 · Independent reviewers verified the form selection and both G12k assignments. Visual review caught movement after rejection. All 12 updated guest pairs showed stable controls and aligned feedback. The footer mark and custom branding remain open.",
+          "#107 · Independent review checked the saved drafts and publication against reader access and confirmed the distinct first-save narrowing decision. No exception was approved."
         ]
       }
     },

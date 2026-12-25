@@ -3130,6 +3130,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 107,
+    finding: "G15i",
+    group: "clients/admin",
+    tests: ["default-access.test.ts", "default-drafts.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/membership/access.tsx",
+        "Save the default audience and active or archived tier selections for new posts",
+      ],
+      [
+        "clients/admin/src/editor/settings/access-section.tsx",
+        "Show the default audience before the first save and start tier edits from it",
+      ],
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Leave untouched access to the server and submit an explicit first audience edit",
+      ],
+    ],
+  },
+  {
+    issue: 107,
+    finding: "G15i",
+    group: "ghost",
+    tests: ["default-readers.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/data/schema/default-settings/default-settings.json",
+        "Start new and upgraded publications with public access and an empty default tier list",
+      ],
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Authorize default audience changes and return the saved members settings",
+      ],
+      [
+        "ghost/core/server/models/settings.js",
+        "Persist default visibility independently of the selected tier IDs",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Apply the publication audience to a new draft without changing existing articles",
+      ],
+      [
+        "ghost/core/server/api/endpoints/pages.js",
+        "Create a standalone page with inherited access and preserve an explicit public choice",
+      ],
+      [
+        "ghost/core/server/services/members/content-gating.js",
+        "Check access to articles published with inherited visibility and paid tier selections",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/posts.js",
+        "Return selected tiers on Admin and keyed Content reads after a default change",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/utils/post-gating.js",
+        "Limit keyed article previews to the public portion of inherited restricted posts",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

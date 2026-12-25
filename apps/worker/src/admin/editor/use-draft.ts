@@ -33,7 +33,11 @@ function sameTags(before = noTags, after = noTags) {
   );
 }
 
-function sameCanvas(before: Canvas, after: Canvas) {
+// Until the server creates the draft, the displayed publication default and
+// an explicit selection of the same audience have different save behavior.
+type DraftCanvas = Canvas & { inheritedAccess?: boolean };
+
+function sameCanvas(before: DraftCanvas, after: DraftCanvas) {
   return (
     before.title === after.title &&
     before.lexical === after.lexical &&
@@ -48,7 +52,8 @@ function paidTiers(tiers = noTiers) {
   return tiers.filter((tier) => tier.type !== "free");
 }
 
-function sameAccess(before: Canvas, after: Canvas) {
+function sameAccess(before: DraftCanvas, after: DraftCanvas) {
+  if (before.inheritedAccess !== after.inheritedAccess) return false;
   if (before.visibility !== after.visibility) return false;
   if (before.visibility !== "tiers") return true;
   const previous = paidTiers(before.tiers);
@@ -59,7 +64,7 @@ function sameAccess(before: Canvas, after: Canvas) {
   );
 }
 
-function accessChange(before: Canvas, after: Canvas, creating = false): Partial<Canvas> {
+function accessChange(before: DraftCanvas, after: DraftCanvas, creating = false): Partial<Canvas> {
   if (sameAccess(before, after)) return {};
   if (after.visibility === "tiers") {
     if (!after.tiers?.length) {
@@ -84,13 +89,14 @@ export function usePostEditor(
   title: string,
   writer: PostAuthor,
   revertOpen: boolean,
+  initialAccess: Pick<Canvas, "visibility" | "tiers">,
 ) {
   const queryClient = useQueryClient();
   const savedPost = useRef(initial);
   const [post, setPost] = useState(initial);
   const [access, setAccess] = useState({
-    visibility: initial?.visibility ?? "public",
-    tiers: paidTiers(initial?.tiers),
+    visibility: initialAccess.visibility,
+    tiers: paidTiers(initialAccess.tiers),
   });
   const [tags, setTags] = useState(initial?.tags ?? noTags);
   const [authors, setAuthors] = useState(
@@ -99,15 +105,16 @@ export function usePostEditor(
       : [writer],
   );
   const [showTitle, setShowTitle] = useState(initial?.show_title_and_feature_image ?? true);
-  const savedCanvas = useRef<Canvas>({
+  const savedCanvas = useRef<DraftCanvas>({
     title,
     lexical: initial?.lexical ?? null,
     ...access,
+    inheritedAccess: !initial,
     tags,
     authors,
     show_title_and_feature_image: type === "page" ? showTitle : undefined,
   });
-  const liveCanvas = useRef<Canvas>(savedCanvas.current);
+  const liveCanvas = useRef<DraftCanvas>(savedCanvas.current);
   const timer = useRef<number | undefined>(undefined);
   const pending = useRef<Promise<Post | undefined> | undefined>(undefined);
   const savingSettings = useRef(false);
@@ -213,7 +220,7 @@ export function usePostEditor(
     }) => writePost(type, canvas, post, status, publishedAt, send),
   });
 
-  function stage(canvas: Canvas) {
+  function stage(canvas: DraftCanvas) {
     liveCanvas.current = canvas;
     setDirty(!sameCanvas(canvas, savedCanvas.current));
   }
@@ -231,16 +238,14 @@ export function usePostEditor(
   function editVisibility(value: PostVisibility) {
     const tiers = value === "tiers" ? paidTiers(liveCanvas.current.tiers) : noTiers;
     setAccess({ visibility: value, tiers: [...tiers] });
-    stage({ ...liveCanvas.current, visibility: value, tiers });
-    if (savedPost.current && (value !== "tiers" || tiers.length))
-      void flushSettings().catch(() => {});
+    stage({ ...liveCanvas.current, visibility: value, tiers, inheritedAccess: false });
+    if (value !== "tiers" || tiers.length) void flushSettings().catch(() => {});
   }
 
   function editTiers(tiers: readonly TierReference[]) {
     setAccess({ visibility: "tiers", tiers: [...tiers] });
-    stage({ ...liveCanvas.current, visibility: "tiers", tiers });
-    if (tiers.length && savedPost.current && !usesManualUpdates(savedPost.current))
-      void flushSettings().catch(() => {});
+    stage({ ...liveCanvas.current, visibility: "tiers", tiers, inheritedAccess: false });
+    if (tiers.length && !usesManualUpdates(savedPost.current)) void flushSettings().catch(() => {});
   }
 
   function editShowTitle(value: boolean) {
@@ -360,7 +365,12 @@ export function usePostEditor(
       const incompleteAccess =
         creating && snapshot.visibility === "tiers" && !snapshot.tiers?.length;
       const savedSnapshot = incompleteAccess
-        ? { ...snapshot, visibility: baseline.visibility, tiers: baseline.tiers }
+        ? {
+            ...snapshot,
+            visibility: baseline.visibility,
+            tiers: baseline.tiers,
+            inheritedAccess: baseline.inheritedAccess,
+          }
         : snapshot;
       if (sameCanvas(savedSnapshot, baseline)) break;
       const tags = sameTags(snapshot.tags, savedCanvas.current.tags) ? undefined : snapshot.tags;
@@ -393,7 +403,7 @@ export function usePostEditor(
     return savedPost.current;
   }
 
-  function acknowledge(post: Post, canvas: Canvas, submittedTags?: readonly SelectedTag[]) {
+  function acknowledge(post: Post, canvas: DraftCanvas, submittedTags?: readonly SelectedTag[]) {
     const returnedTags = post.tags ?? canvas.tags;
     const liveTags = liveCanvas.current.tags;
     if (sameTags(liveTags, canvas.tags)) {
@@ -413,6 +423,7 @@ export function usePostEditor(
       setAuthors(returnedAuthors ?? noAuthors);
     }
     const returnedAccess = {
+      inheritedAccess: false,
       visibility: post.visibility,
       tiers: paidTiers(post.tiers ?? canvas.tiers),
     };

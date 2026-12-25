@@ -123,6 +123,10 @@ Remove-Item Env:PARITY_WORKER
 
 Match the ignored PNGs under `test-results/admin-interactions/` and `test-results/admin-editor/` by scene and width. Compare 1280 × 800 with 1280 × 800 and 390 × 844 with 390 × 844. Expect six navigation and form scenes per width plus the mobile drawer, and five editor scenes at each width. Both editors reuse the desktop draft for the mobile revision. Compare the same save state and article within each pair. Ignore publication ports, generated identifiers and clock values. See [G15](../../migration/gaps.md#g15) for the visual review and remaining limits.
 
+## Compare default post access
+
+Follow the [G15i reproduction steps](../../migration/remediation/G15i.md#reproduce) for the Owner form, Admin settings, first saves, publication and reader checks. The tests use local complimentary tiers. The [first-save comparison](../../migration/remediation/G15i.md#removing-a-default-tier-on-creation) records a difference in access for a removed tier that still needs a decision.
+
 ## Compare publication settings and navigation
 
 Use the owner-session prerequisites. Leave both target variables unset initially. The tests create disposable publications and use Chrome, a loopback mailbox and ports 2372, 2373 and 2379. No supplied publication is edited.

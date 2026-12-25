@@ -15,6 +15,8 @@ import {
 import type { KoenigAPI } from "@tryghost/koenig-lexical";
 import { postAnalyticsUrl } from "../analytics/newsletter-api";
 import { AdminError } from "../api";
+import { publicationQuery, type SettingsResponse } from "../publication-query";
+import { readDefaultAccess } from "../../posts/default-access";
 import { staffAccess, type StaffUser } from "../staff-access";
 import { PostSettings } from "./post-settings";
 import {
@@ -64,6 +66,16 @@ class EditorErrorBoundary extends Component<
 }
 
 type LeaveGuard = React.RefObject<(() => Promise<unknown>) | null>;
+function newPostAccess({ settings }: SettingsResponse) {
+  const read = (key: string) => settings.find((setting) => setting.key === key)?.value;
+  const access = readDefaultAccess(
+    read("default_content_visibility"),
+    read("default_content_visibility_tiers"),
+  );
+  if (!access) throw new Error("Check the default post access in Membership settings.");
+  return access;
+}
+
 export function Editor({
   staff,
   type,
@@ -78,7 +90,7 @@ export function Editor({
   beforeLeave: LeaveGuard;
 }) {
   const { plural, title } = editorialResources[type];
-  const { data, error, refetch } = useQuery({
+  const post = useQuery({
     queryKey: ["admin", type, postId],
     queryFn: () => loadPost(type, postId!),
     enabled: Boolean(postId),
@@ -87,7 +99,15 @@ export function Editor({
     refetchOnReconnect: false,
   });
 
-  if (postId && !data) {
+  const defaults = useQuery({
+    ...publicationQuery(staff.id),
+    enabled: !postId,
+    select: newPostAccess,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const { data, error, refetch } = postId ? post : defaults;
+  if (!data) {
     return (
       <main className="px-8 py-6">
         <a href={"#" + (returnTo ?? `/${plural}/`)} className="text-sm font-medium">
@@ -111,7 +131,8 @@ export function Editor({
       key={postId}
       staff={staff}
       type={type}
-      initial={data}
+      initial={post.data}
+      initialAccess={data}
       beforeLeave={beforeLeave}
       returnTo={returnTo}
     />
@@ -119,6 +140,7 @@ export function Editor({
 }
 
 function EditorAccess(props: {
+  initialAccess: Pick<Post, "visibility" | "tiers">;
   type: EditorialType;
   returnTo?: string;
   initial?: Post;
@@ -157,12 +179,14 @@ function initialSettings() {
 }
 
 function PostEditor({
+  initialAccess,
   type,
   returnTo,
   initial,
   beforeLeave,
   staff,
 }: {
+  initialAccess: Pick<Post, "visibility" | "tiers">;
   type: EditorialType;
   returnTo?: string;
   initial?: Post;
@@ -206,7 +230,7 @@ function PostEditor({
   const unpublishButton = useRef<HTMLButtonElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const access = staffAccess(staff);
-  const editor = usePostEditor(type, initialPost, title, staff, unpublishOpen);
+  const editor = usePostEditor(type, initialPost, title, staff, unpublishOpen, initialAccess);
   const editorRef = useRef(editor);
   editorRef.current = editor;
   const published = editor.post?.status === "published";

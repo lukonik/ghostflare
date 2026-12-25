@@ -103,6 +103,10 @@ async function browse(site: PublicationSettings, env: StaffContext["env"], group
     );
   }
   if (!groups || groups.includes("members")) {
+    settings.push(
+      { key: "default_content_visibility", value: site.default_content_visibility },
+      { key: "default_content_visibility_tiers", value: site.default_content_visibility_tiers },
+    );
     for (const [key, value] of Object.entries(signupSettings(site.members_signup_access))) {
       settings.push({ key, value });
     }
@@ -169,6 +173,18 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
       if (value === true || value === "1" || value === "true") patch.is_private = true;
       else if (value === false || value === "0" || value === "false") patch.is_private = false;
       else modelError ??= invalid("ValidationError: Validation (isIn) failed for is_private");
+    } else if (
+      (key === "default_content_visibility" || key === "default_content_visibility_tiers") &&
+      value !== undefined
+    ) {
+      // Ghost stores these as strings and resolves the audience on creation.
+      const text =
+        typeof value === "object" && value !== null ? JSON.stringify(value) : String(value ?? "");
+      if (Array.from(text).length > 65535)
+        modelError ??= invalid(
+          "Value in [settings.value] exceeds maximum length of 65535 characters. settings.value",
+        );
+      else patch[key] = text;
     } else if (key === "password" && value !== undefined) {
       const code =
         value === null ? null : typeof value === "object" ? JSON.stringify(value) : String(value);

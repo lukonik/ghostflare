@@ -19,6 +19,8 @@ export type NavigationItem = {
 const defaults = {
   title: "Ghost",
   members_signup_access: "all" as const,
+  default_content_visibility: "public",
+  default_content_visibility_tiers: "[]",
   comments_enabled: "all" as const,
   web_analytics: true,
   description: "Thoughts, stories and ideas.",
@@ -39,6 +41,10 @@ export const publication = sqliteTable("publication", {
   members_signup_access: text({ enum: signupPolicies })
     .notNull()
     .default(defaults.members_signup_access),
+  default_content_visibility: text().notNull().default(defaults.default_content_visibility),
+  default_content_visibility_tiers: text()
+    .notNull()
+    .default(defaults.default_content_visibility_tiers),
   web_analytics: integer({ mode: "boolean" }).notNull().default(defaults.web_analytics),
   comments_enabled: text({ enum: ["all", "paid", "off"] })
     .notNull()
@@ -82,7 +88,17 @@ export async function privateSiteSettings(db: D1Database) {
   return row ?? { is_private: false, password: null, public_hash: null };
 }
 
+const audienceFields = {
+  default_content_visibility: publication.default_content_visibility,
+  default_content_visibility_tiers: publication.default_content_visibility_tiers,
+};
+
+export function defaultPostAccess(db: D1Database) {
+  return drizzle(db).select(audienceFields).from(publication).get();
+}
+
 const settingsFields = {
+  ...audienceFields,
   title: publication.title,
   members_signup_access: publication.members_signup_access,
   comments_enabled: publication.comments_enabled,

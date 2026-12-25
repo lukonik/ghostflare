@@ -97,6 +97,12 @@ On a [private site](../migration/remediation/G12k-restricted.md), **Public** let
 
 The [signup comparison](../migration/remediation/G15h.md) covers ordinary free requests. Source and Portal can still offer signup under a restricted policy. **Nobody** does not yet disable every member feature or newsletter workflow on the Worker. Paid checkout and gift redemption remain separate work.
 
+## Set the default audience for new posts
+
+Apply [migration 0030](../packages/database/migrations/0030_default_content_visibility.sql) after 0029. In **Settings → Membership → Access**, set **Who should have access to new posts?** to **Public**, **Members only**, **Paid-members only** or **Specific tiers**. For the last option, select the tiers and save. Reload to check the selection. Changes to this setting leave existing articles and signup policy alone.
+
+Open a new post or page. An untouched audience follows the publication setting at the first save. A writer can also choose an audience before entering a title. Before publishing a restricted article, check the saved audience and tier list. [The comparison with Ghost](../migration/remediation/G15i.md#removing-a-default-tier-on-creation) found a difference when a writer removes one of two tiers on the first save.
+
 ## Restrict a post to a paid tier
 
 Apply [0016_tiers.sql](../packages/database/migrations/0016_tiers.sql) after 0015 as a single local D1 batch. Existing members start free. The default paid tier takes the site's name when available. Use a [disposable publication](../packages/parity/README.md#compare-paid-tiers-and-access) and two separate browsers for staff and readers.

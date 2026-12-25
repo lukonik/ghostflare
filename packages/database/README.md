@@ -11,9 +11,13 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0029_members_signup_access.sql](migrations/0029_members_signup_access.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
+Apply migrations through [0030_default_content_visibility.sql](migrations/0030_default_content_visibility.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
 
 [`availableSlug`](src/index.ts) looks up the first free candidate across that shared namespace in one statement. It tries the base, then `-2`, `-3` and so on, stopping at the first available number. Pass the record ID as the second argument when suggesting a slug or saving a title with a new slug. Only that record may reuse its own address. An edit with no slug retains the saved address. An explicit slug change alone keeps the old slug occupied during lookup. The unique index still rejects a competing write that takes the same slug before the batch commits. See the [D1 tests](test/pages.test.ts) and [local read costs](../../migration/remediation/G12d-draft-slugs.md#database-cost).
+
+### Default post access
+
+[Migration 0030](migrations/0030_default_content_visibility.sql) adds `default_content_visibility` and `default_content_visibility_tiers` to the publication. New and upgraded sites start with `public` and the JSON string `[]`. The [Admin endpoint](../../apps/worker/src/posts/admin.ts) reads both fields together on creation when it needs a default. Switching modes preserves the tier list. Only the `tiers` mode uses it. Existing posts and pages retain their saved audience. [Publication tests](test/publication.test.ts) cover migration, changes of staff role and independent edits.
 
 ### Subscription access
 

@@ -72,6 +72,8 @@ function head(overrides: Partial<SourceOptions>) {
       navigation: [],
       secondary_navigation: [],
       members_signup_access: "all",
+      default_content_visibility: "public",
+      default_content_visibility_tiers: "[]",
       comments_enabled: "all",
       web_analytics: true,
     },

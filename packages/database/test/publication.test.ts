@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { publicRevision } from "../src";
 import {
+  defaultPostAccess,
   privateSiteSettings,
   publication,
   publicationSettings,
@@ -14,6 +15,8 @@ let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
 
 const initial = {
+  default_content_visibility: "public",
+  default_content_visibility_tiers: "[]",
   members_signup_access: "all",
   comments_enabled: "all",
   web_analytics: true,
@@ -52,6 +55,7 @@ beforeEach(async () => {
   const beforePolicy = await publicRevision(db);
   await migrate(db, "0029_members_signup_access.sql");
   expect(await publicRevision(db)).not.toBe(beforePolicy);
+  await migrate(db, "0030_default_content_visibility.sql");
 });
 
 afterEach(async () => runtime.dispose());
@@ -73,6 +77,26 @@ test("an upgraded publication and a new owner setup use the same defaults", asyn
   const fresh = await privateSiteSettings(db);
   expect(fresh).toEqual({ ...upgraded, public_hash: expect.stringMatching(/^[a-f0-9]{30}$/) });
   expect(fresh.public_hash).not.toBe(upgraded.public_hash);
+});
+
+test("default post access retains tier selections and checks staff access on every edit", async () => {
+  const selected = {
+    default_content_visibility: "tiers",
+    default_content_visibility_tiers: '["one","two"]',
+  };
+  await updatePublicationSettings(db, "admin", selected);
+  expect(await defaultPostAccess(db)).toEqual(selected);
+  await db.prepare("UPDATE staff_user SET role = 'Editor' WHERE id = 'admin'").run();
+  expect(
+    await updatePublicationSettings(db, "admin", { default_content_visibility: "public" }),
+  ).toBeNull();
+  expect(await defaultPostAccess(db)).toEqual(selected);
+  await updatePublicationSettings(db, "owner", { default_content_visibility: "members" });
+  expect(await publicationSettings(db)).toEqual({
+    ...initial,
+    ...selected,
+    default_content_visibility: "members",
+  });
 });
 
 test("signup policy changes invalidate public settings and preserve site privacy", async () => {
@@ -195,8 +219,9 @@ test("a failed multi-field save leaves the previous settings and public revision
     comments_enabled: "off" as const,
     web_analytics: false,
   };
-  expect(await updatePublicationSettings(db, "owner", cleared)).toEqual(cleared);
-  expect(await publicationSettings(db)).toEqual(cleared);
+  const expected = { ...initial, ...cleared };
+  expect(await updatePublicationSettings(db, "owner", cleared)).toEqual(expected);
+  expect(await publicationSettings(db)).toEqual(expected);
 });
 
 test("a pending edit loses permission after demotion, suspension or account removal", async () => {

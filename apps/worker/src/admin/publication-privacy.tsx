@@ -10,6 +10,7 @@ import {
 } from "@ui-sdk/react/select";
 import { Check, ChevronDown, RefreshCw, TriangleAlert, X } from "lucide-react";
 import { useEffect } from "react";
+import { DefaultAccessTiers } from "./default-access-tiers";
 
 const visibility = [
   { value: "public", label: "Public", hint: "Anyone can visit and read the website" },
@@ -29,6 +30,17 @@ const subscriptions = [
     hint: "People can sign in but won't be able to sign up",
   },
   { value: "none", label: "Nobody", hint: "Disable all member features, including newsletters" },
+] as const;
+
+const postAudiences = [
+  { value: "public", label: "Public", hint: "All site visitors to your site, no login required" },
+  { value: "members", label: "Members only", hint: "All logged-in members" },
+  {
+    value: "paid",
+    label: "Paid-members only",
+    hint: "Only logged-in members with an active Stripe subscription",
+  },
+  { value: "tiers", label: "Specific tiers", hint: "Members with any of the selected tiers" },
 ] as const;
 
 function AccessSelect({
@@ -62,7 +74,9 @@ function AccessSelect({
           className="publication-input flex items-center justify-between gap-2 text-[13px]!"
           disabled={disabled}
         >
-          <SelectValue />
+          <SelectValue>
+            {options.find(({ value }) => value === selected)?.label ?? "Select..."}
+          </SelectValue>
           <ChevronDown className="text-[#888e92]" size={14} aria-hidden />
         </SelectTrigger>
         <SelectContent className="z-50 min-w-(--anchor-width) max-w-[calc(100vw-24px)] rounded-lg border border-black/5 bg-white p-1 shadow-md">
@@ -71,11 +85,13 @@ function AccessSelect({
               key={value}
               value={value}
               label={label}
-              className="relative flex cursor-pointer items-center rounded-md py-1.5 pr-9 pl-2 outline-none data-highlighted:bg-[#f7f7f8] forced-colors:focus-visible:outline-1"
+              className="relative flex cursor-pointer items-center rounded-md py-1.5 pr-9 pl-2 outline-none data-highlighted:bg-[#f7f7f8] forced-colors:focus-visible:outline-1 max-sm:pr-3 max-sm:aria-selected:pr-7"
             >
               <span>
                 <span className="block text-[13px]">{label}</span>
-                <span className="block text-xs leading-[18px] text-[#888e92]">{hint}</span>
+                <span className="block text-xs leading-[18px] text-[#888e92] max-sm:tracking-[-0.15px]">
+                  {hint}
+                </span>
               </span>
               <SelectItemIndicator className="absolute right-2">
                 <Check size={14} aria-hidden />
@@ -123,6 +139,10 @@ export function PublicationPrivacyFields({
   onVisibilityChange,
   subscriptionAccess,
   onSubscriptionChange,
+  postAccess,
+  onPostAccessChange,
+  postTiers,
+  onPostTiersChange,
   onCodeChange,
   onRegenerate,
 }: {
@@ -136,6 +156,10 @@ export function PublicationPrivacyFields({
   onVisibilityChange: (privateSite: boolean) => void;
   subscriptionAccess: string;
   onSubscriptionChange: (value: string) => void;
+  postAccess: string;
+  onPostAccessChange: (value: string) => void;
+  postTiers: string;
+  onPostTiersChange: (value: string) => void;
   onCodeChange: (code: string) => void;
   onRegenerate: () => void;
 }) {
@@ -211,6 +235,23 @@ export function PublicationPrivacyFields({
         onChange={onSubscriptionChange}
         disabled={disabled}
       />
+      <hr className="border-[#e2e4e6]" />
+      <AccessSelect
+        question="Who should have access to new posts?"
+        testId="default-post-access-select"
+        selected={postAccess}
+        options={postAudiences}
+        onChange={onPostAccessChange}
+        disabled={disabled}
+      />
+      {!postAudiences.some(({ value }) => value === postAccess) && (
+        <p role="alert" className="text-[13px] text-red-700">
+          The saved post access is invalid. Choose an audience for new posts.
+        </p>
+      )}
+      {postAccess === "tiers" && (
+        <DefaultAccessTiers value={postTiers} onChange={onPostTiersChange} disabled={disabled} />
+      )}
       {regenerationError && <RegenerationError onDismiss={onDismissRegenerationError} />}
     </div>
   );

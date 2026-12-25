@@ -9,6 +9,8 @@ import {
   type Tier,
   type Post,
 } from "@ghostflare/database";
+import { defaultPostAccess } from "@ghostflare/database/staff";
+import { postVisibility, readDefaultAccess } from "./default-access";
 import { adminWriters, authorAssignments } from "./authors";
 import ObjectId from "bson-objectid";
 import { z } from "zod";
@@ -37,7 +39,7 @@ const records = z
       tags: assignments,
       authors: authorAssignments,
       status: postStatus.optional(),
-      visibility: z.enum(["public", "members", "paid", "tiers"]).optional(),
+      visibility: postVisibility.optional(),
       tiers: z.array(z.object({ id: z.string().min(1) })).optional(),
       featured: z.boolean().optional(),
       ...sharingAttributes,
@@ -468,8 +470,30 @@ export async function adminPosts(
     requested === existing?.slug
       ? requested
       : await repo.availableSlug(slugify(requested), titleChanged ? existing.id : null);
-  const visibility = input.visibility ?? existing?.visibility ?? "public";
-  const tiers = visibility === "tiers" ? input.tiers?.map((tier) => tier.id) : undefined;
+  // Apply Post.defaults only on insert, after checking the writer's own
+  // fields. An untouched draft must use the policy at save time.
+  let visibility = input.visibility ?? existing?.visibility;
+  let selection = input.tiers;
+  if (!existing && (!visibility || (visibility === "tiers" && !selection))) {
+    const site = await defaultPostAccess(env.DB);
+    const defaults = readDefaultAccess(
+      site?.default_content_visibility,
+      site?.default_content_visibility_tiers,
+    );
+    if (!defaults)
+      return failure(
+        500,
+        "InternalServerError",
+        "Internal server error, cannot save " + type + ".",
+        {
+          context: "An unexpected error occurred, please try again.",
+          code: "UNEXPECTED_ERROR",
+        },
+      );
+    visibility ??= defaults.visibility;
+    if (defaults.visibility === "tiers") selection ??= defaults.tiers;
+  }
+  const tiers = visibility === "tiers" ? selection?.map((tier) => tier.id) : undefined;
   // Authors may round-trip the existing audience but cannot change its
   // membership by repeating an ID or omitting one of the saved tiers.
   if (staff.role === "Author" && tiers && existing) {

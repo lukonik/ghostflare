@@ -29,7 +29,7 @@ export function TierPicker({
     );
 
   const paid = query.data.filter(({ type }) => type === "paid");
-  const listed = new Set(paid.map(({ id }) => id));
+  const listed = new Set(query.data.map(({ id }) => id));
   const groups = [
     { label: "Active tiers", items: paid.filter(({ active }) => active) },
     { label: "Archived tiers", items: paid.filter(({ active }) => !active) },
