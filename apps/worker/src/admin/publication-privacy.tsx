@@ -16,6 +16,78 @@ const visibility = [
   { value: "private", label: "Private", hint: "Access code required" },
 ] as const;
 
+const subscriptions = [
+  { value: "all", label: "Public", hint: "Anyone can sign up and log in" },
+  {
+    value: "paid",
+    label: "Paid-members only",
+    hint: "A paid Stripe subscription is required to sign up",
+  },
+  {
+    value: "invite",
+    label: "Invite-only",
+    hint: "People can sign in but won't be able to sign up",
+  },
+  { value: "none", label: "Nobody", hint: "Disable all member features, including newsletters" },
+] as const;
+
+function AccessSelect({
+  question,
+  testId,
+  selected,
+  options,
+  onChange,
+  disabled,
+}: {
+  question: string;
+  testId: string;
+  selected: string;
+  options: readonly { value: string; label: string; hint: string }[];
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 sm:items-center sm:gap-x-[50px]">
+      <span id={testId + "-label"} className="text-[13px]">
+        {question}
+      </span>
+      <Select
+        value={selected}
+        items={[...options]}
+        onValueChange={(value) => value && onChange(value)}
+      >
+        <SelectTrigger
+          aria-labelledby={testId + "-label"}
+          data-testid={testId}
+          className="publication-input flex items-center justify-between gap-2 text-[13px]!"
+          disabled={disabled}
+        >
+          <SelectValue />
+          <ChevronDown className="text-[#888e92]" size={14} aria-hidden />
+        </SelectTrigger>
+        <SelectContent className="z-50 min-w-(--anchor-width) max-w-[calc(100vw-24px)] rounded-lg border border-black/5 bg-white p-1 shadow-md">
+          {options.map(({ value, label, hint }) => (
+            <SelectItem
+              key={value}
+              value={value}
+              label={label}
+              className="relative flex cursor-pointer items-center rounded-md py-1.5 pr-9 pl-2 outline-none data-highlighted:bg-[#f7f7f8] forced-colors:focus-visible:outline-1"
+            >
+              <span>
+                <span className="block text-[13px]">{label}</span>
+                <span className="block text-xs leading-[18px] text-[#888e92]">{hint}</span>
+              </span>
+              <SelectItemIndicator className="absolute right-2">
+                <Check size={14} aria-hidden />
+              </SelectItemIndicator>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function RegenerationError({ onDismiss }: { onDismiss: () => void }) {
   useEffect(() => {
     const id = window.setTimeout(onDismiss, 4000);
@@ -49,6 +121,8 @@ export function PublicationPrivacyFields({
   regenerationError,
   onDismissRegenerationError,
   onVisibilityChange,
+  subscriptionAccess,
+  onSubscriptionChange,
   onCodeChange,
   onRegenerate,
 }: {
@@ -60,49 +134,21 @@ export function PublicationPrivacyFields({
   regenerationError: boolean;
   onDismissRegenerationError: () => void;
   onVisibilityChange: (privateSite: boolean) => void;
+  subscriptionAccess: string;
+  onSubscriptionChange: (value: string) => void;
   onCodeChange: (code: string) => void;
   onRegenerate: () => void;
 }) {
   return (
     <div className="mt-4 grid gap-4 border-b border-[#e2e4e6] pb-4">
-      <div className="grid gap-4 sm:grid-cols-2 sm:items-center sm:gap-x-[50px]">
-        <span id="site-visibility-label" className="text-[13px]">
-          Who should be able to browse your site?
-        </span>
-        <Select
-          value={isPrivate ? "private" : "public"}
-          items={[...visibility]}
-          onValueChange={(value) => value && onVisibilityChange(value === "private")}
-        >
-          <SelectTrigger
-            aria-labelledby="site-visibility-label"
-            data-testid="site-visibility-select"
-            className="publication-input flex items-center justify-between gap-2 text-[13px]!"
-            disabled={disabled}
-          >
-            <SelectValue />
-            <ChevronDown className="text-[#888e92]" size={14} aria-hidden />
-          </SelectTrigger>
-          <SelectContent className="z-50 w-(--anchor-width) rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
-            {visibility.map(({ value, label, hint }) => (
-              <SelectItem
-                key={value}
-                value={value}
-                label={label}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded-md p-2 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-gray-500 data-highlighted:bg-[#f4f5f5]"
-              >
-                <span>
-                  <span className="block text-[13px]">{label}</span>
-                  <span className="block text-xs text-[#626d79]">{hint}</span>
-                </span>
-                <SelectItemIndicator>
-                  <Check size={14} aria-hidden />
-                </SelectItemIndicator>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <AccessSelect
+        question="Who should be able to browse your site?"
+        testId="site-visibility-select"
+        selected={isPrivate ? "private" : "public"}
+        options={visibility}
+        onChange={(value) => onVisibilityChange(value === "private")}
+        disabled={disabled}
+      />
       {isPrivate && (
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-x-[50px]">
           <label className="text-[13px] sm:pt-3" htmlFor="site-access-code">
@@ -156,6 +202,15 @@ export function PublicationPrivacyFields({
           </div>
         </div>
       )}
+      <hr className="border-[#e2e4e6]" />
+      <AccessSelect
+        question="Who should be able to subscribe to your site?"
+        testId="subscription-access-select"
+        selected={subscriptionAccess}
+        options={subscriptions}
+        onChange={onSubscriptionChange}
+        disabled={disabled}
+      />
       {regenerationError && <RegenerationError onDismiss={onDismissRegenerationError} />}
     </div>
   );

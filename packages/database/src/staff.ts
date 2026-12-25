@@ -18,6 +18,7 @@ export type NavigationItem = {
 
 const defaults = {
   title: "Ghost",
+  members_signup_access: "all" as const,
   comments_enabled: "all" as const,
   web_analytics: true,
   description: "Thoughts, stories and ideas.",
@@ -28,11 +29,16 @@ const defaults = {
   secondary_navigation: [{ label: "Sign up", url: "#/portal/" }],
 };
 
+export const signupPolicies = ["all", "paid", "invite", "none"] as const;
+
 export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
   is_private: integer({ mode: "boolean" }).notNull().default(false),
   password: text().default(""),
   public_hash: text(),
+  members_signup_access: text({ enum: signupPolicies })
+    .notNull()
+    .default(defaults.members_signup_access),
   web_analytics: integer({ mode: "boolean" }).notNull().default(defaults.web_analytics),
   comments_enabled: text({ enum: ["all", "paid", "off"] })
     .notNull()
@@ -54,6 +60,15 @@ export async function siteTitle(db: D1Database) {
   return row?.title ?? defaults.title;
 }
 
+// A link request only needs the current policy and the mail subject's title.
+export async function memberLinkSettings(db: D1Database) {
+  const row = await drizzle(db)
+    .select({ title: publication.title, members_signup_access: publication.members_signup_access })
+    .from(publication)
+    .get();
+  return row ?? { title: defaults.title, members_signup_access: defaults.members_signup_access };
+}
+
 // Only the Admin settings endpoint and the private-site gate need the code
 // and feed identifier. Never include them in the public settings projection.
 const privateFields = {
@@ -69,6 +84,7 @@ export async function privateSiteSettings(db: D1Database) {
 
 const settingsFields = {
   title: publication.title,
+  members_signup_access: publication.members_signup_access,
   comments_enabled: publication.comments_enabled,
   web_analytics: publication.web_analytics,
   description: publication.description,

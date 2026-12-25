@@ -14,6 +14,7 @@ const files = readdirSync(new URL("../../packages/parity/test/", import.meta.url
 const laterFindings = new Map([
   ["G12j", 47],
   ["G12k", 48],
+  ["G15h", 105],
 ]);
 const check = (modules = saved.modules, tests = files, later = laterFindings) =>
   checkRemediation(
@@ -229,6 +230,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G12d", 103, "ghost", ["title-only-drafts.test.ts"], 5],
   ["G03e", 104, "koenig/kg-default-nodes", [], 2],
   ["G06b", 104, "ghost", [], 7],
+  ["G15h", 105, "clients/admin", ["subscription-access.test.ts"], 1],
+  ["G15h", 105, "ghost", ["subscription-policy.test.ts"], 8],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     if (laterFindings.has(finding)) {

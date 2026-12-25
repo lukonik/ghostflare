@@ -13,6 +13,7 @@ import { publicationSettings } from "@ghostflare/database/staff";
 import { getMemberByUuid } from "@ghostflare/database/members";
 import { readAuthors } from "./authors";
 import { currentMember } from "../members";
+import { signupSettings } from "../members/signup-access";
 import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../themes";
 import { sourceDefaults, type SourceSettings } from "../themes/settings";
 import type { PostQuery } from "../themes/liquid";
@@ -251,8 +252,14 @@ export async function contentResponse(url: URL, env: StaffEnv) {
     });
   }
   if (pathname === "/ghost/api/content/settings/") {
-    const { title, description, navigation, secondary_navigation, comments_enabled } =
-      await publicationSettings(env.DB);
+    const {
+      title,
+      description,
+      navigation,
+      secondary_navigation,
+      comments_enabled,
+      members_signup_access,
+    } = await publicationSettings(env.DB);
     return respond(200, {
       settings: {
         title: title || null,
@@ -261,6 +268,7 @@ export async function contentResponse(url: URL, env: StaffEnv) {
         navigation,
         secondary_navigation,
         comments_enabled,
+        ...signupSettings(members_signup_access),
       },
       meta: {},
     });

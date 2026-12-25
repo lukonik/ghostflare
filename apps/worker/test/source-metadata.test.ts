@@ -71,6 +71,7 @@ function head(overrides: Partial<SourceOptions>) {
       description: "Daily dispatches",
       navigation: [],
       secondary_navigation: [],
+      members_signup_access: "all",
       comments_enabled: "all",
       web_analytics: true,
     },

@@ -10,7 +10,7 @@ import {
   useLink,
   verification,
 } from "@ghostflare/database/members";
-import { consumeBudget, resetLimit, siteTitle } from "@ghostflare/database/staff";
+import { consumeBudget, memberLinkSettings, resetLimit } from "@ghostflare/database/staff";
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
 import { memberAccount, portalNewsletters, signupNewsletters } from "./preferences";
@@ -111,6 +111,16 @@ async function sendLink(ctx: Members, input: object) {
   const requested = data.emailType || "subscribe";
   if (!["signin", "signup", "subscribe"].includes(requested))
     return new Response("Bad Request.", { status: 400, headers: privateHeaders });
+  // Check the requested action before looking up an existing account. Explicit
+  // sign-in stays available when the publication stops accepting new signups.
+  const { title, members_signup_access: policy } = await memberLinkSettings(ctx.env.DB);
+  if (requested !== "signin" && policy !== "all") {
+    return badRequest(
+      policy === "paid"
+        ? "This site only accepts paid members."
+        : "This site is invite-only, contact the owner for access.",
+    );
+  }
   const newsletters =
     requested === "signin" ? undefined : await signupNewsletters(ctx.env, data.newsletters);
   if (newsletters instanceof Response) return newsletters;
@@ -132,7 +142,6 @@ async function sendLink(ctx: Members, input: object) {
     value: JSON.stringify({ email, name: data.name || "", action, newsletters }),
     expiresAt: new Date(now + 86400000),
   });
-  const title = await siteTitle(ctx.env.DB);
   const subject =
     action === "signin"
       ? "🔑 Secure sign in link for " + title

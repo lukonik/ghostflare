@@ -24,6 +24,7 @@ type PublicationDetails = { title: string; description: string };
 type PublicationAccess = {
   is_private: boolean;
   password: string;
+  members_signup_access: string;
   comments_enabled: string;
 };
 type PublicationValues = PublicationDetails &
@@ -35,7 +36,7 @@ type SettingsEdit = {
 };
 
 const navigationPath = "/settings/navigation";
-const accessKeys = ["is_private", "password", "comments_enabled"] as const;
+const accessKeys = ["is_private", "password", "members_signup_access", "comments_enabled"] as const;
 
 function readPublication({ settings }: SettingsResponse): PublicationValues {
   const values = new Map(settings.map(({ key, value }) => [key, value]));
@@ -63,6 +64,7 @@ function readPublication({ settings }: SettingsResponse): PublicationValues {
     is_private: values.get("is_private") === true,
     password: readText("password"),
     public_hash: readText("public_hash"),
+    members_signup_access: readText("members_signup_access"),
     comments_enabled: readText("comments_enabled") || "off",
   };
 }
@@ -209,7 +211,7 @@ export function PublicationSettings({
       else next[key] = value;
       return next;
     });
-    if (key !== "comments_enabled") setAccessCodeError("");
+    if (key === "password" || key === "is_private") setAccessCodeError("");
     save.reset();
     regenerate.reset();
   }
@@ -391,7 +393,7 @@ export function PublicationSettings({
             </section>
             <h2 className="mt-12 mb-5 text-2xl font-bold tracking-tight">Membership</h2>
             <form
-              className="publication-card mb-4"
+              className="publication-card -mx-2 mb-4 sm:mx-0"
               data-testid="access"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -400,9 +402,9 @@ export function PublicationSettings({
             >
               <header className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-semibold">Access</h3>
+                  <h3 className="text-sm font-semibold">Access</h3>
                   <p className="mt-1 text-sm">
-                    Set up who can browse your site and comment on posts
+                    Set up who can browse your site, subscribe, read posts, and comment
                   </p>
                 </div>
                 {accessDirty && (
@@ -438,6 +440,10 @@ export function PublicationSettings({
                 regenerationError={regenerate.isError}
                 onDismissRegenerationError={regenerate.reset}
                 onVisibilityChange={(value) => changeAccess("is_private", value)}
+                subscriptionAccess={
+                  accessDraft.members_signup_access ?? values.members_signup_access
+                }
+                onSubscriptionChange={(value) => changeAccess("members_signup_access", value)}
                 onCodeChange={(value) => changeAccess("password", value)}
                 onRegenerate={() => regenerate.mutate()}
               />

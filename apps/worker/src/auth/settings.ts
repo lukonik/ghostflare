@@ -2,12 +2,14 @@ import { randomInt } from "node:crypto";
 import {
   privateSiteSettings,
   publicationSettings,
+  signupPolicies,
   updatePublicationSettings,
   type PublicationPatch,
   type PublicationSettings,
 } from "@ghostflare/database/staff";
 import { z } from "zod";
 import { analyticsConfig } from "../analytics/provider";
+import { signupSettings } from "../members/signup-access";
 import { failure, forbidden, readBody, respond } from "./http";
 import type { AdminIdentity } from "./roles";
 import type { StaffContext } from "./staff";
@@ -15,6 +17,7 @@ import type { StaffContext } from "./staff";
 const input = z.object({
   settings: z.array(z.object({ key: z.string(), value: z.unknown().optional() })).min(1),
 });
+const signupPolicy = z.enum(signupPolicies);
 
 function validIcon(value: string) {
   if (!value) return true;
@@ -99,6 +102,11 @@ async function browse(site: PublicationSettings, env: StaffContext["env"], group
       { key: "public_hash", value: privacy.public_hash },
     );
   }
+  if (!groups || groups.includes("members")) {
+    for (const [key, value] of Object.entries(signupSettings(site.members_signup_access))) {
+      settings.push({ key, value });
+    }
+  }
   if (!groups || groups.includes("comments"))
     settings.push({ key: "comments_enabled", value: site.comments_enabled });
   if (!groups || groups.includes("analytics")) {
@@ -173,6 +181,18 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
       if (typeof value !== "boolean" && value !== "true" && value !== "false")
         return invalid("Please select whether to track web analytics.", key);
       patch.web_analytics = value === true || value === "true";
+    } else if (key === "members_signup_access" && value !== undefined) {
+      const policy = signupPolicy.safeParse(value);
+      if (policy.success) patch.members_signup_access = policy.data;
+      else {
+        const empty =
+          value === "" || value === null
+            ? "ValidationError: Validation (isEmpty) failed for members_signup_access\n"
+            : "";
+        modelError ??= invalid(
+          empty + "ValidationError: Validation (isIn) failed for members_signup_access",
+        );
+      }
     } else if (key === "comments_enabled") {
       if (value !== "all" && value !== "paid" && value !== "off")
         return invalid("Please select who can comment.", key);

@@ -14,6 +14,7 @@ let runtime: ReturnType<typeof databaseRuntime>;
 let db: TestDatabase;
 
 const initial = {
+  members_signup_access: "all",
   comments_enabled: "all",
   web_analytics: true,
   title: "Harbor notes",
@@ -48,6 +49,9 @@ beforeEach(async () => {
   await migrate(db, "0021_analytics.sql");
   expect(await publicRevision(db)).not.toBe(before);
   await migrate(db, "0025_private_site.sql");
+  const beforePolicy = await publicRevision(db);
+  await migrate(db, "0029_members_signup_access.sql");
+  expect(await publicRevision(db)).not.toBe(beforePolicy);
 });
 
 afterEach(async () => runtime.dispose());
@@ -69,6 +73,25 @@ test("an upgraded publication and a new owner setup use the same defaults", asyn
   const fresh = await privateSiteSettings(db);
   expect(fresh).toEqual({ ...upgraded, public_hash: expect.stringMatching(/^[a-f0-9]{30}$/) });
   expect(fresh.public_hash).not.toBe(upgraded.public_hash);
+});
+
+test("signup policy changes invalidate public settings and preserve site privacy", async () => {
+  await updatePublicationSettings(db, "owner", { is_private: true, password: "harbor" });
+  const privacy = await privateSiteSettings(db);
+  for (const policy of ["invite", "paid", "none", "all"] as const) {
+    const before = await publicRevision(db);
+    const saved = await updatePublicationSettings(db, "admin", { members_signup_access: policy });
+    expect(saved).toEqual({ ...initial, members_signup_access: policy });
+    expect(await publicationSettings(db)).toEqual(saved);
+    expect(await privateSiteSettings(db)).toEqual(privacy);
+    expect(await publicRevision(db)).not.toBe(before);
+  }
+  const before = await publicRevision(db);
+  await expect(
+    db.prepare("UPDATE publication SET members_signup_access = 'public'").run(),
+  ).rejects.toThrow();
+  expect(await publicationSettings(db)).toEqual(initial);
+  expect(await publicRevision(db)).toBe(before);
 });
 
 test("privacy writes invalidate public reads without exposing the code or changing the feed URL", async () => {
@@ -168,6 +191,7 @@ test("a failed multi-field save leaves the previous settings and public revision
     description: "",
     navigation: [],
     secondary_navigation: [],
+    members_signup_access: "all" as const,
     comments_enabled: "off" as const,
     web_analytics: false,
   };
@@ -181,6 +205,7 @@ test("a pending edit loses permission after demotion, suspension or account remo
   const pending = () =>
     updatePublicationSettings(db, "admin", {
       title: "Denied",
+      members_signup_access: "invite",
       is_private: true,
       password: "harbor",
       navigation: [],

@@ -87,6 +87,14 @@ In Admin, an Owner, Administrator or Super Editor can open **Members**, search b
 
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
+## Set who can subscribe
+
+Apply [migration 0029](../packages/database/migrations/0029_members_signup_access.sql) after 0028. Existing publications keep **Public**. In **Settings → Membership → Access**, change **Who should be able to subscribe to your site?** and save. Reload to check the saved choice. The setting is independent of the private site code, post visibility and comment access.
+
+On a disposable publication with local mail capture, try a free signup while **Public** is selected. Then select **Invite-only**, **Paid-members only** or **Nobody**. New free signup requests are refused, including requests for existing addresses. Existing members can still use **Sign in**. A signup link issued before the change can still create a member. Returning to **Public** permits new requests.
+
+The [comparison](../migration/remediation/G15h.md) covers ordinary free signup. The Worker can still display signup forms after signup is restricted. **Nobody** does not yet disable every member feature or newsletter workflow on the Worker. Paid checkout and gift redemption remain separate work.
+
 ## Restrict a post to a paid tier
 
 Apply [0016_tiers.sql](../packages/database/migrations/0016_tiers.sql) after 0015 as a single local D1 batch. Existing members start free. The default paid tier takes the site's name when available. Use a [disposable publication](../packages/parity/README.md#compare-paid-tiers-and-access) and two separate browsers for staff and readers.

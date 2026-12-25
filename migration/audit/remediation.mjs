@@ -3062,6 +3062,58 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 105,
+    finding: "G15h",
+    group: "clients/admin",
+    tests: ["subscription-access.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/membership/access.tsx",
+        "Choose and save the subscription policy independently of site visibility",
+      ],
+    ],
+  },
+  {
+    issue: 105,
+    finding: "G15h",
+    group: "ghost",
+    tests: ["subscription-policy.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/data/schema/default-settings/default-settings.json",
+        "Default free signup to Public and validate the four subscription settings",
+      ],
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Authorize subscription policy edits and report invalid values to staff",
+      ],
+      [
+        "ghost/core/server/models/settings.js",
+        "Persist the subscription policy and invalidate earlier public settings",
+      ],
+      [
+        "ghost/core/server/services/settings/settings-service.js",
+        "Return the calculated membership flags in the Admin members group",
+      ],
+      [
+        "ghost/core/server/services/settings-helpers/settings-helpers.js",
+        "Derive membership, invitation and free signup eligibility from subscription access",
+      ],
+      [
+        "ghost/core/shared/settings-cache/public.js",
+        "Expose the subscription policy and derived flags to keyed settings readers",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/controllers/router-controller.js",
+        "Refuse restricted free signup and subscribe requests before account lookup",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Honor a pending free signup link after the subscription policy changes",
+      ],
+    ],
+  },
 ];
 
 // Return only the original records for the historical audit. Any extra
