@@ -2223,7 +2223,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103, 104, 105
+          101, 102, 103, 104, 105, 106
         ],
         "operations": [
           {
@@ -6326,6 +6326,22 @@
             "target": "apps/worker/src/members/index.ts redeems the original one-time challenge under its stored action and starts the member session through Better Auth.",
             "gaps": ["G02", "G15", "G16"],
             "issues": [105]
+          },
+          {
+            "path": "ghost/core/frontend/apps/private-blogging/lib/views/private.hbs",
+            "operation": "Show inline private access to all readers when self-signup is disabled",
+            "classification": "port",
+            "target": "apps/worker/src/private-site.ts uses the policy from members/signup-access.ts to select the inline code form in private-page.ts on first visit and after a rejected code.",
+            "gaps": ["G12", "G15"],
+            "issues": [106]
+          },
+          {
+            "path": "ghost/core/frontend/public/ghost.css",
+            "operation": "Align a rejected code message beneath the inline field without moving the form",
+            "classification": "port",
+            "target": "apps/worker/src/private-page.css positions the inline error at the right edge of the code field and preserves the separate dialog layout.",
+            "gaps": ["G12"],
+            "issues": [106]
           }
         ],
         "status": "in-progress",
@@ -6424,7 +6440,8 @@
           "#102 · G12d · migration/remediation/G12d-draft-slugs.md · packages/parity/test/draft-slugs.test.ts and packages/database/test/pages.test.ts · Both APIs assigned suffix 33 and retained the earlier drafts. One indexed local D1 statement reached suffix 10001.",
           "#103 · G12d · migration/remediation/G12d-title-edits.md · packages/parity/test/title-only-drafts.test.ts, packages/parity/test/admin-tokens.test.ts and packages/database/test/pages.test.ts · Eight title-only saves retained their URLs on each site. Staff suggestions reused only the owning ID. Anonymous and integration requests returned 403.",
           "#104 · G03e and G06b · migration/remediation/G03e-missing-button-email.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · The paid control stayed restricted. Removing email opened the web and newsletter link on Ghost. The Worker retained the paid revision.",
-          "#105 · G15h · migration/remediation/G15h.md · packages/parity/test/subscription-policy.test.ts · Both sites refused new free signups under all three restrictions, preserved explicit sign-in and pending links, and accepted subscriptions after reopening. Admin and keyed Content flags agreed."
+          "#105 · G15h · migration/remediation/G15h.md · packages/parity/test/subscription-policy.test.ts · Both sites refused new free signups under all three restrictions, preserved explicit sign-in and pending links, and accepted subscriptions after reopening. Admin and keyed Content flags agreed.",
+          "#106 · G12k · migration/remediation/G12k-restricted.md · packages/parity/test/private-restricted.test.ts · Ghost and the Worker required inline code entry from guests and signed-in members under paid, invite and none. A valid retry preserved the article query and separate site grant. Restoring Public offered guest signup."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6520,7 +6537,8 @@
           "#102 · Independent review found a page title regression. Punctuation and a literal numbered title now retain the saved URL. The revised D1 query matched 49,152 independent SQLite cases.",
           "#103 · Independent review checked the ID lookup and covering slug index. The query matched 49,152 SQLite cases and a 10,000-record run with six reuse choices. Hosted costs and simultaneous writes remain open.",
           "#104 · Independent review checked the saved revision used for publication, preview and delivery. All seven desktop controls agreed. Six of seven edited pairs showed the difference in access. No exception was approved.",
-          "#105 · Independent review checked write-time role enforcement, validation, signup before account lookup, mail assertions and the migration fixtures. Dependent newsletter and Portal behavior remains open."
+          "#105 · Independent review checked write-time role enforcement, validation, signup before account lookup, mail assertions and the migration fixtures. Dependent newsletter and Portal behavior remains open.",
+          "#106 · Independent reviewers verified the form selection and both G12k assignments. Visual review caught movement after rejection. All 12 updated guest pairs showed stable controls and aligned feedback. The footer mark and custom branding remain open."
         ]
       }
     },

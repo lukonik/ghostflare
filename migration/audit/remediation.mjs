@@ -3114,16 +3114,48 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 106,
+    finding: "G12k",
+    group: "ghost",
+    tests: ["private-restricted.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/apps/private-blogging/lib/views/private.hbs",
+        "Show inline private access to all readers when self-signup is disabled",
+      ],
+      [
+        "ghost/core/frontend/public/ghost.css",
+        "Align a rejected code message beneath the inline field without moving the form",
+      ],
+    ],
+  },
 ];
+
+// A later finding can have separate tickets for different reader flows.
+export function laterAssignments(register, proposals) {
+  const pairs = new Set();
+  for (const [, id, issue] of register.matchAll(
+    /^\*\*(G\d{2}[a-z]) · \[#(\d+)\]\(https:\/\/github\.com\/lukonik\/ghostflare\/issues\/\2\)/gm,
+  )) {
+    const pair = id + " #" + issue;
+    assert.ok(!proposals.has(id) && !pairs.has(pair), pair);
+    pairs.add(pair);
+  }
+  return pairs;
+}
 
 // Return only the original records for the historical audit. Any extra
 // reference, even in a group with a known assignment, must still fail.
 export function checkRemediation(modules, files, baselineTests, proposals, laterFindings) {
   const original = structuredClone(modules);
   const remaining = new Set(files);
+  const expected = new Set();
   for (const { issue, finding, group, tests, operations } of assignments) {
     if (!proposals.has(finding)) {
-      assert.equal(laterFindings.get(finding), issue, finding + " assignment");
+      const pair = finding + " #" + issue;
+      assert.ok(laterFindings.has(pair), "Missing assignment " + pair);
+      expected.add(pair);
     }
     const { work } = original.find(({ id }) => id === group);
     assert.equal(work.issues.filter((n) => n === issue).length, 1, "assignment #" + issue);
@@ -3141,6 +3173,7 @@ export function checkRemediation(modules, files, baselineTests, proposals, later
       assert.ok(!baselineTests.has(file) && remaining.delete(file), file);
     }
   }
+  assert.deepEqual(laterFindings, expected, "later assignments");
   assert.deepEqual([...remaining].sort(), [...baselineTests].sort(), "published comparison files");
   return original;
 }

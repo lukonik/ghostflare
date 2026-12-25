@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { checkRemediation } from "./remediation.mjs";
+import { checkRemediation, laterAssignments } from "./remediation.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const saved = JSON.parse(read("../manifest.json"));
@@ -11,11 +11,7 @@ const published = new Set(
 const files = readdirSync(new URL("../../packages/parity/test/", import.meta.url)).filter((f) =>
   f.endsWith(".test.ts"),
 );
-const laterFindings = new Map([
-  ["G12j", 47],
-  ["G12k", 48],
-  ["G15h", 105],
-]);
+const laterFindings = new Set(["G12j #47", "G12k #48", "G12k #106", "G15h #105"]);
 const check = (modules = saved.modules, tests = files, later = laterFindings) =>
   checkRemediation(
     modules,
@@ -40,6 +36,16 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
     ]),
     later,
   );
+
+test("the register keeps both G12k assignments and rejects duplicate or unexpected tickets", () => {
+  const register = read("../gaps.md");
+  const parse = (text) => laterAssignments(text, new Set(["G12g"]));
+  assert.deepEqual(parse(register), laterFindings);
+  const entry = (n) => `\n**G12k · [#${n}](https://github.com/lukonik/ghostflare/issues/${n})`;
+  assert.throws(() => parse(register + entry(48)), /G12k #48/);
+  assert.throws(() => check(undefined, files, parse(register + entry(999))), /later assignments/);
+  assert.throws(() => parse(entry(46).replace("G12k", "G12g")), /G12g #46/);
+});
 
 test("pending publication preserves the original scenarios, operations and files", () => {
   const modules = check();
@@ -232,14 +238,16 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G06b", 104, "ghost", [], 7],
   ["G15h", 105, "clients/admin", ["subscription-access.test.ts"], 1],
   ["G15h", 105, "ghost", ["subscription-policy.test.ts"], 8],
+  ["G12k", 106, "ghost", ["private-restricted.test.ts"], 2],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
-    if (laterFindings.has(finding)) {
-      const later = new Map(laterFindings);
-      later.delete(finding);
-      assert.throws(() => check(undefined, files, later), new RegExp(finding + " assignment"));
-      later.set(finding, 46);
-      assert.throws(() => check(undefined, files, later), new RegExp(finding + " assignment"));
+    const pair = finding + " #" + issue;
+    if (laterFindings.has(pair)) {
+      const later = new Set(laterFindings);
+      later.delete(pair);
+      assert.throws(() => check(undefined, files, later), new RegExp("Missing assignment " + pair));
+      later.add(finding + " #46");
+      assert.throws(() => check(undefined, files, later), new RegExp("Missing assignment " + pair));
     }
     const modules = structuredClone(saved.modules);
     const { work } = modules.find((m) => m.id === group);

@@ -3,6 +3,7 @@ import { privateSiteSettings, publicationSettings } from "@ghostflare/database/s
 import { limit } from "./auth/limits";
 import { staffContext, type StaffEnv } from "./auth/staff";
 import { currentMember } from "./members/session";
+import { signupSettings } from "./members/signup-access";
 import { privatePage } from "./private-page";
 
 const lifetime = 30 * 24 * 60 * 60;
@@ -91,12 +92,13 @@ async function accessPage(request: Request, env: StaffEnv, url: URL, code: strin
       return response;
     }
   }
-  // Membership changes which form is shown. Only a site grant unlocks the article.
+  // Signup eligibility changes the form. Only a site grant unlocks the article.
   const [site, member] = await Promise.all([
     publicationSettings(env.DB),
     request.headers.has("cookie") && currentMember(request, env),
   ]);
-  const html = privatePage(site, !member, post);
+  const showSignup = !member && signupSettings(site.members_signup_access).allow_self_signup;
+  const html = privatePage(site, showSignup, post);
   return new Response(request.method === "HEAD" ? null : html, {
     headers: {
       "Cache-Control": cacheControl,

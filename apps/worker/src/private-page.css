@@ -53,6 +53,7 @@ main > form {
 }
 
 main > .access-form .code-field {
+  position: relative;
   margin-bottom: 25px;
 }
 
@@ -247,11 +248,16 @@ nav a:focus-visible {
 }
 
 main > .access-form #code-error {
+  position: absolute;
+  right: 0;
   margin: 0;
   color: var(--muted);
+  font-size: 13.5px;
+  line-height: 28.5px;
+  text-align: center;
 }
 
-main > .access-form input[aria-invalid="true"] {
+main > .access-form input[aria-invalid="true"]:not(:focus) {
   border-color: #f50b23;
   box-shadow: 0 0 0 3px rgb(239 24 24 / 15%);
 }

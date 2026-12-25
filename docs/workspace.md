@@ -93,7 +93,9 @@ Apply [migration 0029](../packages/database/migrations/0029_members_signup_acces
 
 On a disposable publication with local mail capture, try a free signup while **Public** is selected. Then select **Invite-only**, **Paid-members only** or **Nobody**. New free signup requests are refused, including requests for existing addresses. Existing members can still use **Sign in**. A signup link issued before the change can still create a member. Returning to **Public** permits new requests.
 
-The [comparison](../migration/remediation/G15h.md) covers ordinary free signup. The Worker can still display signup forms after signup is restricted. **Nobody** does not yet disable every member feature or newsletter workflow on the Worker. Paid checkout and gift redemption remain separate work.
+On a [private site](../migration/remediation/G12k-restricted.md), **Public** lets visitors subscribe or open the access code dialog. Under the other three policies, visitors enter the code directly on the page. Signed-in members always see the inline code form until they have site access. Changing who can subscribe leaves the site code in place.
+
+The [signup comparison](../migration/remediation/G15h.md) covers ordinary free requests. Source and Portal can still offer signup under a restricted policy. **Nobody** does not yet disable every member feature or newsletter workflow on the Worker. Paid checkout and gift redemption remain separate work.
 
 ## Restrict a post to a paid tier
 

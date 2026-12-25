@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { generate, loadBaseline } from "../manifest/generate.mjs";
-import { checkRemediation } from "./remediation.mjs";
+import { checkRemediation, laterAssignments } from "./remediation.mjs";
 import { census } from "./routes.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -143,19 +143,12 @@ equalSets(
 );
 // Findings added after the audit must have their own assignment in the
 // gap register. Keep the historical proposal and release sets unchanged.
-const laterFindings = new Map();
-for (const [, id, issue] of read("../gaps.md").matchAll(
-  /^\*\*(G\d{2}[a-z]) · \[#(\d+)\]\(https:\/\/github\.com\/lukonik\/ghostflare\/issues\/\2\)/gm,
-)) {
-  assert.ok(!proposals.has(id) && !laterFindings.has(id), id);
-  laterFindings.set(id, Number(issue));
-}
 const original = checkRemediation(
   manifest.modules,
   readdirSync(root + "packages/parity/test").filter((file) => file.endsWith(".test.ts")),
   tests,
   proposals,
-  laterFindings,
+  laterAssignments(read("../gaps.md"), proposals),
 );
 let operations = 0;
 let unassigned = 0;
