@@ -1,4 +1,4 @@
-import type { APIResponse, Page } from "playwright";
+import type { APIRequestContext, APIResponse, Locator, Page } from "playwright";
 import { assert, expect } from "vitest";
 import { content } from "../database/test/content";
 import { admin, worker, type MailPublication } from "./member-helpers";
@@ -11,9 +11,62 @@ export const viewports = [
   { width: 390, height: 844 },
 ];
 
-export async function json(response: APIResponse, status = 200) {
-  expect(response.status()).toBe(status);
+export async function json(response: APIResponse, status = 200, action?: string) {
+  expect(response.status(), action).toBe(status);
   return response.json();
+}
+
+export const tiers = [
+  { name: "Harbor Pass", slug: "harbor-pass", monthly_price: 800, yearly_price: 8000 },
+  { name: "Channel Pass", slug: "channel-pass", monthly_price: 1200, yearly_price: 12000 },
+];
+
+export async function createPreviewTiers(api: APIRequestContext) {
+  const tierIds: string[] = [];
+  for (const tier of tiers) {
+    const created = await json(
+      await api.post(admin + "tiers/", { data: { tiers: [{ ...tier, currency: "usd" }] } }),
+      201,
+      "Create a paid tier",
+    );
+    expect(created.tiers[0].slug).toBe(tier.slug);
+    tierIds.push(created.tiers[0].id);
+  }
+
+  return tierIds;
+}
+
+export async function enablePaidPreview(api: APIRequestContext) {
+  // The local Stripe fixture exposes paid audiences without a payment.
+  if (!worker) {
+    await json(
+      await api.put(admin + "settings/", {
+        data: {
+          settings: [
+            { key: "stripe_secret_key", value: "sk_test_parity" },
+            { key: "stripe_publishable_key", value: "pk_test_parity" },
+          ],
+        },
+      }),
+      200,
+      "Enable Ghost's paid preview controls against the Stripe fake",
+    );
+  }
+}
+
+export async function select(page: Page, control: Locator, option: string | RegExp) {
+  await control.waitFor();
+  if (await control.evaluate((node) => node.tagName === "SELECT")) {
+    const options = await control.locator("option").allTextContents();
+    const label = options.find((value) =>
+      typeof option === "string" ? value === option : option.test(value),
+    );
+    assert(label, "The select contains the requested option");
+    await control.selectOption({ label });
+  } else {
+    await control.click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  }
 }
 
 export async function capture(page: Page, output: string, scene: string) {
@@ -42,7 +95,10 @@ export async function proofDraft(
   { page, mailUrl, editionIds, read }: MailPublication,
   title: string,
   viewers: Page[],
-  authorId?: string,
+  {
+    authorId,
+    restriction,
+  }: { authorId?: string; restriction?: { tierId: string; gated: string } } = {},
 ) {
   const owner = page.request;
   const [primary] = (await json(await owner.get(admin + "newsletters/"))).newsletters;
@@ -64,7 +120,15 @@ export async function proofDraft(
       201,
     )
   ).members;
-  const { lexical } = content(body);
+  let { lexical } = content(body);
+  if (restriction) {
+    const { root } = JSON.parse(lexical);
+    root.children.push(
+      { type: "paywall", version: 1 },
+      ...JSON.parse(content(restriction.gated).lexical).root.children,
+    );
+    lexical = JSON.stringify({ root });
+  }
   const key = (await (await read("/")).text()).match(/data-key="([a-f0-9]+)"/)?.[1];
   assert(key, "Expected a publication key");
   assert(editionIds);
@@ -75,14 +139,20 @@ export async function proofDraft(
         await owner.post(admin + "posts/", {
           data: {
             posts: [
-              { title, lexical: document, authors: authorId ? [{ id: authorId }] : undefined },
+              {
+                title,
+                lexical: document,
+                authors: authorId ? [{ id: authorId }] : undefined,
+                ...(restriction && { visibility: "tiers", tiers: [{ id: restriction.tierId }] }),
+              },
             ],
           },
         }),
         201,
       )
     ).posts;
-    const postPath = admin + "posts/" + draft.id + "/?include=email,newsletter&formats=lexical";
+    const postPath =
+      admin + "posts/" + draft.id + "/?include=email,newsletter,tiers&formats=lexical";
     const path = admin + "email_previews/posts/" + draft.id + "/";
     async function checkState(
       subject = draft.email_subject,
@@ -103,7 +173,19 @@ export async function proofDraft(
           post.updated_at,
           post.published_at,
           post.email_subject,
-        ]).toEqual([draft.id, savedTitle, draft.slug, "draft", "public", updatedAt, null, subject]);
+        ]).toEqual([
+          draft.id,
+          savedTitle,
+          draft.slug,
+          "draft",
+          restriction ? "tiers" : "public",
+          updatedAt,
+          null,
+          subject,
+        ]);
+        if (restriction) {
+          expect(post.tiers.map(({ id }: { id: string }) => id)).toEqual([restriction.tierId]);
+        }
         expect(JSON.parse(post.lexical)).toEqual(JSON.parse(document));
       }
       expect(await editions(draft.id)).toEqual([]);
@@ -133,6 +215,7 @@ export async function proofDraft(
           false,
         );
         if (subject) expect(text.includes(subject)).toBe(false);
+        if (restriction) expect(text.includes(restriction.gated)).toBe(false);
       }
     }
     return { draft, path, checkState };
@@ -172,6 +255,7 @@ export async function proofDraft(
       expect(Boolean(message.emailId)).toBe(false);
       expect(message.testDelivery).toEqual({ openTracking: false, clickTracking: false });
     }
+    return attempts;
   }
   for (const viewer of viewers) {
     viewer.on("request", (request) => {

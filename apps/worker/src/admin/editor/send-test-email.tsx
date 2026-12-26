@@ -109,7 +109,7 @@ export function SendTestEmail({
               value={address}
               onChange={(event) => setAddress(event.target.value)}
             />
-            <p className="text-[13px] leading-[18px] text-[#85888b]">
+            <p className="font-['Koenig_Inter',sans-serif] text-xs leading-[18px] tracking-[0.1px] text-[#85888b]">
               You’ll receive this as a {label}.
             </p>
             <Button

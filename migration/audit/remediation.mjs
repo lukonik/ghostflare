@@ -3851,6 +3851,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 125,
+    finding: "G15e",
+    group: "clients/admin",
+    tests: ["newsletter-editor-test-audiences.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/preview/post-preview-modal.tsx",
+        "Carry the chosen audience into Test across a resize and stop applying the chosen tier on return to free",
+      ],
+      [
+        "clients/admin/src/editor/preview/preview-url.ts",
+        "Describe paid and specific tier members by display name while using the tier slug for requests",
+      ],
+      [
+        "clients/admin/src/editor/preview/send-test-email.tsx",
+        "Wrap the audience description in Test using the small Admin text style",
+      ],
+    ],
+  },
+  {
+    issue: 125,
+    finding: "G15e",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/email-previews.ts",
+        "Match the newsletter and reader in the preview query and Test body through both tier changes",
+      ],
+    ],
+  },
+  {
+    issue: 125,
+    finding: "G15e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Distinguish a general paid preview from previews with and without the required tier",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-service.js",
+        "Render a proof for a nonmember using the chosen preview audience without creating an edition",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

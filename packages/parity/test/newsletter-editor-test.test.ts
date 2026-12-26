@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { assert, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { inviteAuthor } from "../author-helpers";
 import { fixture } from "../fixture";
 import { admin, withMemberPublication } from "../member-helpers";
@@ -8,6 +8,7 @@ import {
   capture as screenshot,
   preview,
   proofDraft,
+  select,
   viewports,
 } from "../newsletter-editor-helpers";
 
@@ -32,7 +33,7 @@ test("Owner sends a draft proof from Preview while the Author can only preview",
         site,
         title,
         [staff, page],
-        writer.id,
+        { authorId: writer.id },
       );
       const recipients: string[] = [];
       await checkState();
@@ -49,18 +50,11 @@ test("Owner sends a draft proof from Preview while the Author can only preview",
       for (const size of viewports) {
         await page.setViewportSize(size);
         const modal = await preview(page, draft.id);
-        const select = modal.getByRole("combobox", { name: "Newsletter" });
-        const option = /^Dockside Dispatch(?:\s|$)/;
-        if (await select.evaluate((node) => node.tagName === "SELECT")) {
-          const label = (await select.locator("option").allTextContents()).find((text) =>
-            option.test(text),
-          );
-          assert(label);
-          await select.selectOption({ label });
-        } else {
-          await select.click();
-          await page.getByRole("option", { name: option }).click();
-        }
+        await select(
+          page,
+          modal.getByRole("combobox", { name: "Newsletter" }),
+          /^Dockside Dispatch(?:\s|$)/,
+        );
         await modal
           .getByTestId("post-preview-email-frame")
           .contentFrame()

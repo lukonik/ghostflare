@@ -1,8 +1,9 @@
-import type { APIRequestContext, APIResponse, Locator, Page, Response } from "playwright";
+import type { APIRequestContext, APIResponse, Page, Response } from "playwright";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
 import { admin, withMemberPublication, worker } from "../member-helpers";
+import { createPreviewTiers, enablePaidPreview, select, tiers } from "../newsletter-editor-helpers";
 
 const changed = import.meta.env.MODE === "changed";
 const membersPath = admin + "members/";
@@ -15,10 +16,6 @@ const gated = "The last boat boards at the lantern pier.";
 const dispatch = "Dockside Dispatch";
 const timetableUrl = "https://example.test/timetable?boat=night#wharf";
 const routeUrl = "https://example.test/routes?line=harbor#map";
-const tiers = [
-  { name: "Harbor Pass", slug: "harbor-pass", monthly_price: 800, yearly_price: 8000 },
-  { name: "Channel Pass", slug: "channel-pass", monthly_price: 1200, yearly_price: 12000 },
-];
 const audience = [
   { email: "dock-reader@example.test", newsletters: [0, 1] },
   { email: "main-reader@example.test", newsletters: [0] },
@@ -67,15 +64,7 @@ async function seedAudience(api: APIRequestContext) {
   assert(primary && secondary);
   const newsletters = [primary, secondary];
 
-  const tierIds: string[] = [];
-  for (const tier of tiers) {
-    const created = await json(
-      await api.post(admin + "tiers/", { data: { tiers: [{ ...tier, currency: "usd" }] } }),
-      201,
-      "Create a paid tier",
-    );
-    tierIds.push(created.tiers[0].id);
-  }
+  const tierIds = await createPreviewTiers(api);
 
   for (const member of audience) {
     const subscriptions = member.newsletters.map((index) => ({ id: newsletters[index].id }));
@@ -246,20 +235,6 @@ async function capture(page: Page, scene: string) {
   });
 }
 
-async function select(page: Page, control: Locator, option: string | RegExp) {
-  if (await control.evaluate((node) => node.tagName === "SELECT")) {
-    const options = await control.locator("option").allTextContents();
-    const label = options.find((value) =>
-      typeof option === "string" ? value === option : option.test(value),
-    );
-    assert(label, "The select contains the requested option");
-    await control.selectOption({ label });
-  } else {
-    await control.click();
-    await page.getByRole("option", { name: option }).click();
-  }
-}
-
 test("Select a newsletter audience and preview the draft email without sending it", async () => {
   await withMemberPublication(
     async ({ page, password, mailUrl, openViewer }) => {
@@ -280,22 +255,7 @@ test("Select a newsletter audience and preview the draft email without sending i
       const baselineMail = await (await fetch(mailUrl)).json();
       const path = admin + "email_previews/posts/" + post.id + "/";
 
-      // Direct keys make the Ghost UI expose its paid controls. Stripe is routed to the
-      // existing loopback fake, and assignment used the isolated complimentary fixture.
-      if (!worker) {
-        await json(
-          await api.put(admin + "settings/", {
-            data: {
-              settings: [
-                { key: "stripe_secret_key", value: "sk_test_parity" },
-                { key: "stripe_publishable_key", value: "pk_test_parity" },
-              ],
-            },
-          }),
-          200,
-          "Enable Ghost's paid preview controls against the Stripe fake",
-        );
-      }
+      await enablePaidPreview(api);
 
       await checkRecipients(api, primary, "status:free,status:-free", [0, 1, 4]);
       await checkRecipients(api, secondary, "status:free,status:-free", [0, 2, 4, 5]);

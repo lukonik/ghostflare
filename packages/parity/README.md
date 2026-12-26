@@ -743,6 +743,26 @@ try {
 
 At each width expect four browser POSTs, one accepted test and zero editions. Changed mode substitutes another address in a copy of the observed retry. Both cases should fail at **Proof retry payload**. Compare [the results](../../migration/remediation/G15e-test-refusals.md) with the private captures under `test-results/newsletter-editor-test-refusals/`.
 
+## Compare Test audiences in Email preview
+
+Use [local delivery](#compare-newsletter-delivery), Docker, Chrome and ports 37570–37572. Leave `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [Owner comparison](test/newsletter-editor-test-audiences.test.ts) creates a Harbor Pass draft and a second newsletter with one subscriber. The tier controls use a loopback Stripe fixture. No payment is needed.
+
+```powershell
+pnpm build
+try {
+    foreach ($target in 0, 1) {
+        $env:PARITY_WORKER = "$target"
+        pnpm parity test/newsletter-editor-test-audiences.test.ts
+        pnpm parity test/newsletter-editor-test-audiences.test.ts --mode changed
+        pnpm parity test/newsletter-editor-test-audiences.test.ts
+    }
+} finally {
+    Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Choose the audience at 1280 pixels. Ghost hides the selectors at 390, so resize after each choice for the phone checks. Expect four local proofs per width. Paid and Harbor Pass include the protected paragraph. Channel Pass and free omit it. Changed mode adds the previous tier to a copy of the last free POST and should fail at **Test follows the selected preview audience**. Compare the [results](../../migration/remediation/G15e-test-audiences.md) with the private captures under `test-results/newsletter-editor-test-audiences/`.
+
 ## Compare newsletter performance
 
 ```powershell
