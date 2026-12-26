@@ -111,3 +111,5 @@ The new comparison uses HTTP. Two independent visual reviewers inspected 47 fres
 This evidence covers immediate publication, a definite refusal and an Owner retry with the article still published. Scheduled sends, complex filters, changes to the actual subscriptions during submission, ambiguous provider outcomes under Nobody and delivery beyond local acceptance remain separate. No exception was approved.
 
 **27 December 2026 follow-up.** [#115](G15h-scheduled.md) covers scheduled public articles with one selected newsletter under Public and Nobody. Cancellation, restarts and other [G08f cases](../gaps.md#g08) remain open.
+
+**27 December 2026 follow-up.** [#117](G08f-deadline.md) covers a later deadline without cancellation and an Owner retry after one of two scheduled submissions failed under Public and Nobody.

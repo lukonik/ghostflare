@@ -66,3 +66,5 @@ Independent code review also distinguished Ghost’s stale callback from the Wor
 - Of the four desktop delivery pairs, review contents agreed. Submitting, partial failure and submitted showed different screens. Ghost used analytics with a modal during submission. The Worker used its delivery panel. Both showed retry on failure. Static captures cannot establish keyboard focus. Keep [G07](../gaps.md#g07), [G15e and G15f](../gaps.md#g15) open.
 
 These cases establish local provider acceptance only. Direct deadline edits, failed scheduled submissions and retry, restarts, automatic timer wake-up, email-only editions, custom filters, editor scheduling with email, hosted timing and real transport remain outside this comparison. No exception was approved. Leave [#45](https://github.com/lukonik/ghostflare/issues/45) open.
+
+**27 December 2026 follow-up.** [#117](G08f-deadline.md) covers a later deadline without cancellation and an Owner retry after one of two scheduled submissions failed under Public and Nobody.

@@ -593,6 +593,8 @@ The [scheduled newsletter checks](../../migration/remediation/G15h-scheduled.md)
 
 Run `pnpm parity newsletter-delivery -t 'Cancel and reschedule a newsletter'` for the [two cancellation cases](../../migration/remediation/G08f-reschedule.md) using the same ports and MySQL fixture. With Public or Nobody saved, the Owner cancels a scheduled article, checks the former deadline and schedules the draft on another list. Changed mode adds one to the observed post count on the canceled list under Nobody.
 
+Run `pnpm parity newsletter-delivery -t 'Move a newsletter deadline'` for the [date change and retry cases](../../migration/remediation/G08f-deadline.md) with the same fixture. Under Public and Nobody, the Owner moves the deadline 25 minutes later and keeps the list. The receiver refuses one of two submissions. Changed mode substitutes the already successful reader for the retry recipient in the observation, preserving the request count.
+
 ```powershell
 node reference/checkout.mjs
 pnpm parity newsletter-delivery

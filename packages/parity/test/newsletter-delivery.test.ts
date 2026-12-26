@@ -1482,7 +1482,8 @@ test("Scheduled newsletter keeps the saved list on manual publication without qu
   );
 });
 
-async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
+async function timedNewsletter(policy: "all" | "none", scenario: "direct" | "cancel" | "move") {
+  const move = scenario === "move";
   await withMemberPublication(
     async ({ page, password, mailUrl, tick, read, origin }) => {
       assert(tick);
@@ -1491,7 +1492,7 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
       const provider = mailbox(mailUrl);
       const { primary, dispatch, verifyAudience, setPolicy } = await policyAudience(api);
       await verifyAudience("all");
-      if (reschedule && policy === "none") {
+      if (scenario !== "direct" && policy === "none") {
         await setPolicy(policy);
         await verifyAudience(policy);
       }
@@ -1501,7 +1502,7 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
       const minute = 60_000;
 
       const firstDue = Math.ceil(Date.now() / minute) * minute + 20 * minute;
-      const due = reschedule ? firstDue + 25 * minute : firstDue;
+      const due = scenario === "direct" ? firstDue : firstDue + 25 * minute;
       const draft = await addDraft(api, title);
       const path = postPath + draft.id + "/";
       const articleFields = {
@@ -1569,7 +1570,7 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
         }
       }
 
-      async function checkDelivery(live: boolean) {
+      async function checkDelivery(live: boolean, failed = false) {
         const slug = "/" + draft.slug + "/";
         const article = await read(slug);
         const result = await read("/ghost/api/content/posts/slug" + slug + "?key=" + key);
@@ -1591,15 +1592,23 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
         await verifyAudience(policy);
         const { attempts, waiting } = await provider.read();
         expect(waiting).toEqual([]);
-        expect(await provider.requestCount()).toBe(live ? 2 : 0);
-        const addresses = attempts.map(({ to }) => to).sort();
-        if (changed && !reschedule && live && policy === "none")
-          addresses.push(recipients.unsubscribed);
-        expect(addresses, "Scheduled newsletter recipients").toEqual(
-          live ? [recipients.first, recipients.comped].sort() : [],
+        const expected = live
+          ? [
+              [recipients.first, "accepted"],
+              [recipients.comped, move ? "rejected" : "accepted"],
+            ]
+          : [];
+        if (move && live && !failed) expected.push([recipients.comped, "accepted"]);
+        expect(await provider.requestCount()).toBe(expected.length);
+        const observed = attempts.map(({ to, outcome }) => [to, outcome]);
+        if (changed && scenario === "direct" && live && policy === "none")
+          observed.push([recipients.unsubscribed, "accepted"]);
+        // Keep the count at three but redirect the observed retry to the successful reader.
+        if (changed && move && live && !failed) observed[2] = [recipients.first, "accepted"];
+        expect(observed.sort(), "Scheduled newsletter recipients and outcomes").toEqual(
+          expected.sort(),
         );
         for (const message of attempts) {
-          expect(message.outcome).toBe("accepted");
           expect(message.subject).toBe(title);
           expect(message.html.includes(paragraph) && message.plaintext.includes(paragraph)).toBe(
             true,
@@ -1608,7 +1617,7 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
       }
 
       let pending = draft;
-      if (reschedule) {
+      if (scenario === "cancel") {
         const original = await schedule(draft, primary, firstDue);
         await checkCounts(primary);
         await checkDelivery(false);
@@ -1641,24 +1650,49 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
         pending = canceled;
       }
 
-      const scheduled = await schedule(pending, dispatch, due);
+      let scheduled = await schedule(pending, dispatch, move ? firstDue : due);
+      if (move) {
+        expect(scheduled.updated_at).toBeTruthy();
+        await checkCounts(dispatch);
+        await checkDelivery(false);
+        // Ghost's clock is frozen. Give the edit a distinct second without firing a job.
+        if (!worker) await tick(firstDue - 19 * minute, firstDue, 0);
+        const published_at = new Date(due).toISOString();
+        const {
+          posts: [saved],
+        } = await json(
+          await api.put(path, {
+            data: { posts: [{ published_at, updated_at: scheduled.updated_at }] },
+          }),
+          200,
+          "Move only the deadline of the selected newsletter",
+        );
+        expect(saved).toMatchObject({
+          ...selection(dispatch, due),
+          status: "scheduled",
+          email: null,
+        });
+        expect(Date.parse(saved.updated_at)).toBeGreaterThan(Date.parse(scheduled.updated_at));
+        scheduled = saved;
+      }
       const expected = selection(dispatch, due);
-      if (!reschedule && policy === "none") await setPolicy(policy);
+      if (scenario === "direct" && policy === "none") await setPolicy(policy);
 
-      async function observe(emailId?: string) {
+      async function observe(emailId?: string, failed = false) {
         const live = !!emailId;
+        const status = failed ? "failed" : "submitted";
         await checkCounts(dispatch);
         const post = await current();
         expect(post).toMatchObject({
           ...expected,
           status: live ? "published" : "scheduled",
-          email: live ? { id: emailId, subject: title, status: "submitted", email_count: 2 } : null,
+          email: live ? { id: emailId, subject: title, status, email_count: 2 } : null,
         });
         if (live) {
           const { emails } = await json(
             await api.get(emailPath + emailId + "/"),
             200,
-            "Read the submitted edition",
+            "Read the scheduled edition after publication",
           );
           expect(emails).toHaveLength(1);
           expect(emails[0]).toMatchObject({
@@ -1666,18 +1700,28 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
             post_id: draft.id,
             newsletter_id: dispatch.id,
             recipient_filter: "all",
-            status: "submitted",
+            status,
             email_count: 2,
             subject: title,
+          });
+          expect(await sending(api, emailId)).toMatchObject({
+            status,
+            progress: { completed: failed ? 1 : 2, total: 2 },
           });
         } else {
           expect(post.updated_at).toBe(scheduled.updated_at);
         }
 
-        await checkDelivery(live);
+        await checkDelivery(live, failed);
+        return post.updated_at;
       }
       await observe();
-      if (reschedule) {
+      if (move) {
+        const old = await tick(firstDue, firstDue, 1);
+        if (old) expect(old).toEqual([0]);
+        await observe();
+      }
+      if (scenario === "cancel") {
         const stale = await tick(firstDue + minute, firstDue, 1);
         if (stale) expect(stale).toEqual([0]);
         await observe();
@@ -1689,21 +1733,39 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
       // does not actually submit an early request at the one-minute mark.
       await tick(due - minute, due, worker ? 1 : 0);
       await observe();
+      if (move) await provider.control(recipients.comped, "rejected");
       const results = await tick(due, due, 1);
       if (results) expect(results).toEqual([1]);
       const published = await current();
       assert(published.email?.id, "The scheduler creates the edition");
       const id = published.email.id;
+      const revision = published.updated_at;
+      expect(Date.parse(revision)).toBeGreaterThan(Date.parse(scheduled.updated_at));
+      if (move) {
+        await expect
+          .poll(() => sending(api, id), { timeout: 15_000 })
+          .toMatchObject({
+            status: "failed",
+            retryable: true,
+            failed_during: "submitting",
+            progress: { completed: 1, total: 2, estimated_seconds_remaining: null },
+          });
+        expect(await observe(id, true)).toBe(revision);
+        await provider.control(recipients.comped, "accepted");
+        const { emails } = await json(
+          await api.put(emailPath + id + "/retry/"),
+          200,
+          "Owner retries the failed scheduled edition",
+        );
+        expect(emails[0]).toMatchObject({ id, status: "pending" });
+      }
       await expect
         .poll(() => sending(api, id), { timeout: 15_000 })
         .toMatchObject({ status: "submitted", progress: { completed: 2, total: 2 } });
-      const revision = (await current()).updated_at;
-      expect(revision).not.toBe(scheduled.updated_at);
-      await observe(id);
+      expect(await observe(id)).toBe(revision);
       const replay = await tick(due + minute, due, 1);
       if (replay) expect(replay).toEqual([0]);
-      await observe(id);
-      expect((await current()).updated_at).toBe(revision);
+      expect(await observe(id)).toBe(revision);
     },
     { port: 37480, acceptBulk: true, complimentaryTiers: true, controlClock: true },
   );
@@ -1711,9 +1773,12 @@ async function timedNewsletter(policy: "all" | "none", reschedule: boolean) {
 
 for (const policy of ["all", "none"] as const) {
   test("Scheduled newsletter with members_signup_access=" + policy, () =>
-    timedNewsletter(policy, false),
+    timedNewsletter(policy, "direct"),
   );
   test("Cancel and reschedule a newsletter with members_signup_access=" + policy, () =>
-    timedNewsletter(policy, true),
+    timedNewsletter(policy, "cancel"),
+  );
+  test("Move a newsletter deadline and retry a refusal with members_signup_access=" + policy, () =>
+    timedNewsletter(policy, "move"),
   );
 }

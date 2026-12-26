@@ -3559,6 +3559,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 117,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Retain the newsletter and default audience when only the scheduled date changes",
+      ],
+      [
+        "ghost/core/server/services/post-scheduling/post-scheduling.ts",
+        "Replace the original deadline when a newsletter post is rescheduled without returning to draft",
+      ],
+      [
+        "ghost/core/server/services/posts/post-scheduling.js",
+        "Ignore the former deadline and publish a newsletter post once at the revised time",
+      ],
+      [
+        "ghost/core/server/services/email-service/sending-status-service.ts",
+        "Report partial failure and final progress for the rescheduled edition",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-service.js",
+        "Retry a failed scheduled edition as Owner while keeping the same email and published post",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Skip the accepted submission when retrying a partially submitted scheduled newsletter",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -95,3 +95,5 @@ The new cases use HTTP. Independent visual review covered 46 adjacent pairs in t
 The timed evidence covers a public Admin API draft, one selected active list and the default audience. It does not establish editor scheduling with email, cancellation across both sites, more complex filters, email-only publication, restarts, partial submission retries, the MySQL relay, hosted timing or live provider behavior. Leave [#45](https://github.com/lukonik/ghostflare/issues/45) open.
 
 **27 December 2026 follow-up.** The [#116 comparison](G08f-reschedule.md) now covers cancellation before the deadline and a new schedule for a different list under Public and Nobody.
+
+**27 December 2026 follow-up.** [#117](G08f-deadline.md) covers a later deadline without cancellation and an Owner retry after one of two scheduled submissions failed under Public and Nobody.
