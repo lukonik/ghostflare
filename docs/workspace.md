@@ -147,6 +147,8 @@ On the [disposable delivery setup](#test-newsletter-delivery), an Owner, Adminis
 
 To change the [draft subject](../migration/remediation/G15e-subject.md), open **Preview → Email** and select the Desktop preview device. This also works in a narrow browser. Mobile displays the subject as text. Press Enter or move focus out of the field to save. Clear it to use the post title again. The limit is 300 characters. **Test** stays unavailable until edits are saved. If a long subject prevents Preview from opening, shorten it on the error screen and press Enter.
 
+If the server [refuses a subject save](../migration/remediation/G15e-refusals.md), the field keeps your text. Correct a validation error and press Enter again. If someone else edited the post, copy your changes before reloading to see the newer version. If the post was deleted, copy anything you want to keep into a new draft. In both cases, editing the subject again cannot overwrite or recreate the post.
+
 ## Test newsletter delivery
 
 Apply [migration 0032](../packages/database/migrations/0032_scheduled_newsletters.sql) after 0031. To [schedule an article with a newsletter](../migration/remediation/G15h-scheduled.md) on the disposable site, send `PUT /ghost/api/admin/posts/{id}/?newsletter={slug}` as Owner. In `posts[0]`, include the draft’s latest `updated_at`, `status` set to `scheduled` and a future `published_at` in UTC. Omit `email_segment` to select all eligible subscribers of that list. Check the saved `newsletter`, `email_segment` and null `email`. A manual publication or the due tick creates the edition. **Closing signup does not cancel this send.**

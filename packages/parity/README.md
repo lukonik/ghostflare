@@ -705,6 +705,24 @@ try {
 
 Expect ten ordinary field updates, one correction after reopening Preview, one accepted local proof with the saved subject and no edition. Changed mode substitutes the title in a copy of the observed proof and should fail at **Saved proof subject**. Compare [the results](../../migration/remediation/G15e-subject.md) with the captures under `test-results/newsletter-editor-subject/`. Keep screenshots and messages private.
 
+## Check refused draft subject saves
+
+Use the [local delivery setup](#compare-newsletter-delivery), Docker, Chrome and ports 37534 and 37535. Leave `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [browser comparison](test/newsletter-editor-refusals.test.ts) holds an Owner’s subject PUT while another request changes or deletes the draft. For the validation case it extends only the first outbound subject to 301 characters so that the server can refuse it.
+
+```powershell
+pnpm build
+try {
+    foreach ($target in 0, 1) {
+        $env:PARITY_WORKER = "$target"
+        pnpm parity test/newsletter-editor-refusals.test.ts
+        pnpm parity test/newsletter-editor-refusals.test.ts --mode changed
+        pnpm parity test/newsletter-editor-refusals.test.ts
+    }
+} finally { Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue }
+```
+
+Expect one PUT for each collision and deletion, two for the validation and correction, one corrected local proof and no edition per width. Changed mode increments the observed deletion count and should fail at **PUT counts after collision and deletion**. Compare [the results](../../migration/remediation/G15e-refusals.md) with the private captures under `test-results/newsletter-editor-refusals/`.
+
 ## Compare newsletter performance
 
 ```powershell

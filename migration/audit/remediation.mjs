@@ -3759,6 +3759,58 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 123,
+    finding: "G15e",
+    group: "clients/admin",
+    tests: ["newsletter-editor-refusals.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/preview/email-subject.tsx",
+        "Retain a refused subject, clear recoverable feedback on edit and restore the title on clearing",
+      ],
+      [
+        "clients/admin/src/editor/session/error-mapping.ts",
+        "Distinguish post deletion, a stale revision and a recoverable subject validation error",
+      ],
+      [
+        "clients/admin/src/editor/engine/save-engine.ts",
+        "Stop later draft field writes after a subject collision or deletion",
+      ],
+      [
+        "clients/admin/src/editor/session/editor-session.ts",
+        "Carry the saved title on draft subject edits and count a collision as unsaved after clearing",
+      ],
+      [
+        "clients/admin/src/editor/publish/completion-message.ts",
+        "Explain the failed subject save beside the input using the validation reason or collision guidance",
+      ],
+    ],
+  },
+  {
+    issue: 123,
+    finding: "G15e",
+    group: "packages/admin-api-schema",
+    tests: [],
+    operations: [
+      [
+        "packages/admin-api-schema/src/schemas/posts.json",
+        "Report the subject field and length limit on an overlong Admin post edit",
+      ],
+    ],
+  },
+  {
+    issue: 123,
+    finding: "G15e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/posts.js",
+        "Identify an edit of a deleted draft as a failed post edit in the Admin error response",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

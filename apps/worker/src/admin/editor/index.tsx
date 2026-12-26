@@ -493,15 +493,18 @@ function PostEditor({
                     className="mr-1.5 inline align-text-bottom"
                   />
                   <span role="alert">{saveMessage}</span>{" "}
-                  {!authorsInvalid && !tiersInvalid && !editor.subjectInvalid && (
-                    <Button
-                      type="button"
-                      className="hover:underline"
-                      onClick={() => void editor.retry().catch(() => {})}
-                    >
-                      Retry
-                    </Button>
-                  )}
+                  {!authorsInvalid &&
+                    !tiersInvalid &&
+                    !editor.subjectInvalid &&
+                    !editor.blockedBy && (
+                      <Button
+                        type="button"
+                        className="hover:underline"
+                        onClick={() => void editor.retry().catch(() => {})}
+                      >
+                        Retry
+                      </Button>
+                    )}
                 </span>
               ) : editor.uploading ? (
                 `Uploading ${editor.uploadLabel}…`
@@ -727,7 +730,9 @@ function PostEditor({
                   invalid: editor.subjectInvalid,
                   preparationError: subjectFailure,
                   saveError: editor.saveError ? saveMessage : undefined,
-                  pending: editor.dirty || editor.saving,
+                  // Ghost counts a conflict as an unsaved change even when
+                  // the writer clears the subject back to its original value.
+                  pending: editor.dirty || editor.saving || editor.blockedBy === "conflict",
                   change: editor.stageSubject,
                   commit: () => {
                     void editor

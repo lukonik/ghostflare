@@ -156,10 +156,14 @@ export async function writePost(
   send?: NewsletterSend,
 ): Promise<Post> {
   const { plural } = editorialResources[type];
+  // A draft subject save carries the saved title for collision reporting.
+  // Add it after slug selection so it cannot trigger a new suggestion.
+  const savedTitle =
+    previous?.status === "draft" && canvas.email_subject !== undefined ? previous.title : undefined;
   const body = {
     [plural]: [
       {
-        title: canvas.title === undefined ? undefined : canvas.title || "(Untitled)",
+        title: canvas.title === undefined ? savedTitle : canvas.title || "(Untitled)",
         email_subject: type === "post" ? canvas.email_subject : undefined,
         slug: canvas.slug,
         lexical: canvas.lexical,

@@ -65,65 +65,83 @@ export async function proofDraft(
     )
   ).members;
   const { lexical } = content(body);
-  const [draft] = (
-    await json(
-      await owner.post(admin + "posts/", {
-        data: { posts: [{ title, lexical, authors: authorId ? [{ id: authorId }] : undefined }] },
-      }),
-      201,
-    )
-  ).posts;
-  const postPath = admin + "posts/" + draft.id + "/?include=email,newsletter&formats=lexical";
-  const path = admin + "email_previews/posts/" + draft.id + "/";
   const key = (await (await read("/")).text()).match(/data-key="([a-f0-9]+)"/)?.[1];
   assert(key, "Expected a publication key");
   assert(editionIds);
   const editions = editionIds;
-  async function checkState(subject = draft.email_subject, updatedAt = draft.updated_at) {
-    const [post] = (await json(await owner.get(postPath))).posts;
-    expect(Boolean(post.email || post.newsletter)).toBe(false);
-    expect([
-      post.id,
-      post.title,
-      post.slug,
-      post.status,
-      post.visibility,
-      post.updated_at,
-      post.published_at,
-      post.email_subject,
-    ]).toEqual([draft.id, title, draft.slug, "draft", "public", updatedAt, null, subject]);
-    expect(JSON.parse(post.lexical)).toEqual(JSON.parse(lexical));
-    expect(await editions(draft.id)).toEqual([]);
-    const { meta } = await json(await owner.get(admin + "members/?limit=all"));
-    expect(meta.pagination.total).toBe(1);
-    const [saved] = (await json(await owner.get(admin + "members/" + member.id + "/"))).members;
-    expect(saved.status).toBe("free");
-    expect(saved.newsletters.map(({ id }: { id: string }) => id)).toEqual([secondary.id]);
-    const { newsletters } = await json(
-      await owner.get(admin + "newsletters/?include=count.active_members,count.posts"),
-    );
-    expect(newsletters.map(({ id }: { id: string }) => id).sort()).toEqual(
-      [primary.id, secondary.id].sort(),
-    );
-    for (const list of newsletters) {
-      expect(list.count).toMatchObject({
-        active_members: list.id === secondary.id ? 1 : 0,
-        posts: 0,
-      });
+  async function createDraft(title: string, document = lexical) {
+    const [draft] = (
+      await json(
+        await owner.post(admin + "posts/", {
+          data: {
+            posts: [
+              { title, lexical: document, authors: authorId ? [{ id: authorId }] : undefined },
+            ],
+          },
+        }),
+        201,
+      )
+    ).posts;
+    const postPath = admin + "posts/" + draft.id + "/?include=email,newsletter&formats=lexical";
+    const path = admin + "email_previews/posts/" + draft.id + "/";
+    async function checkState(
+      subject = draft.email_subject,
+      updatedAt = draft.updated_at,
+      savedTitle = title,
+    ) {
+      if (updatedAt === null) {
+        expect((await owner.get(postPath)).status()).toBe(404);
+      } else {
+        const [post] = (await json(await owner.get(postPath))).posts;
+        expect(Boolean(post.email || post.newsletter)).toBe(false);
+        expect([
+          post.id,
+          post.title,
+          post.slug,
+          post.status,
+          post.visibility,
+          post.updated_at,
+          post.published_at,
+          post.email_subject,
+        ]).toEqual([draft.id, savedTitle, draft.slug, "draft", "public", updatedAt, null, subject]);
+        expect(JSON.parse(post.lexical)).toEqual(JSON.parse(document));
+      }
+      expect(await editions(draft.id)).toEqual([]);
+      const { meta } = await json(await owner.get(admin + "members/?limit=all"));
+      expect(meta.pagination.total).toBe(1);
+      const [saved] = (await json(await owner.get(admin + "members/" + member.id + "/"))).members;
+      expect(saved.status).toBe("free");
+      expect(saved.newsletters.map(({ id }: { id: string }) => id)).toEqual([secondary.id]);
+      const { newsletters } = await json(
+        await owner.get(admin + "newsletters/?include=count.active_members,count.posts"),
+      );
+      expect(newsletters.map(({ id }: { id: string }) => id).sort()).toEqual(
+        [primary.id, secondary.id].sort(),
+      );
+      for (const list of newsletters) {
+        expect(list.count).toMatchObject({
+          active_members: list.id === secondary.id ? 1 : 0,
+          posts: 0,
+        });
+      }
+      const slug = "/" + draft.slug + "/";
+      for (const url of [slug, "/ghost/api/content/posts/slug" + slug + "?key=" + key]) {
+        const response = await read(url);
+        expect(response.status).toBe(404);
+        const text = await response.text();
+        expect(text.includes(body) || text.includes(title) || text.includes(savedTitle)).toBe(
+          false,
+        );
+        if (subject) expect(text.includes(subject)).toBe(false);
+      }
     }
-    const slug = "/" + draft.slug + "/";
-    for (const url of [slug, "/ghost/api/content/posts/slug" + slug + "?key=" + key]) {
-      const response = await read(url);
-      expect(response.status).toBe(404);
-      const text = await response.text();
-      expect(text.includes(body) || text.includes(title)).toBe(false);
-      if (subject) expect(text.includes(subject)).toBe(false);
-    }
+    return { draft, path, checkState };
   }
+  const initial = await createDraft(title);
   const provider = new URL("/bulk-mail/", mailUrl);
 
   let requests = 0;
-  async function checkMail(recipients: string[], subject = title) {
+  async function checkMail(recipients: string[], subject = title, changeProof = true) {
     expect(requests, "Preview POST count").toBe(recipients.length);
     const raw = await fetch(provider);
     expect(raw.status).toBe(200);
@@ -140,7 +158,7 @@ export async function proofDraft(
         "Only the proofreader received the proof",
       ).toBe(true);
       const observed = { subject: message.subject };
-      if (import.meta.env.MODE === "changed" && subject !== title)
+      if (changeProof && import.meta.env.MODE === "changed" && subject !== title)
         observed.subject = "[TEST] " + title;
       expect(observed.subject, "Saved proof subject").toBe("[TEST] " + subject);
       expect(message.html.includes(body) && message.plaintext.includes(body)).toBe(true);
@@ -160,5 +178,5 @@ export async function proofDraft(
       route.fulfill({ contentType: "text/css", body: "" }),
     );
   }
-  return { draft, path, primary, secondary, checkState, checkMail };
+  return { ...initial, primary, secondary, checkMail, createDraft };
 }

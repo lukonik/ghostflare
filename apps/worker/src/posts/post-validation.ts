@@ -108,6 +108,7 @@ export function postSchemaError(
       add(field, "format", { format: "date-time" }, 'must match format "date-time"');
   }
   checkString("custom_excerpt", true, 300);
+  if (type === "post") checkString("email_subject", true, 300);
   const required = edit ? "updated_at" : "title";
   if (!Object.hasOwn(input, required))
     details.push({

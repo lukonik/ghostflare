@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AdminError } from "../api";
 import { tagKey, tagsKey, type SelectedTag } from "../tags/api";
 import type { TierReference } from "../tiers/api";
 import {
@@ -26,6 +27,26 @@ const noTiers: readonly TierReference[] = [];
 export const authorsRequired = "At least one author is required.";
 export const tiersRequired = "Select at least one tier.";
 export const subjectTooLong = "Email subject cannot be longer than 300 characters.";
+
+class BlockedDraft extends Error {
+  constructor(readonly reason: "conflict" | "deleted") {
+    super(
+      reason === "conflict"
+        ? "Someone else has edited this post since you opened it. Reload the editor to get their changes before publishing."
+        : "This post has been deleted. Copy your content and paste it into a new post to keep it.",
+    );
+  }
+}
+
+function subjectSaveFailure(error: unknown) {
+  if (error instanceof AdminError) {
+    if (error.code === "UPDATE_COLLISION") return new BlockedDraft("conflict");
+    if (error.status === 404) return new BlockedDraft("deleted");
+    if (error.status === 422)
+      return new Error("Validation failed: " + (error.context || error.message));
+  }
+  return error;
+}
 
 function invalidSubject(value: string | null | undefined) {
   return !!value && Array.from(value).length > 300;
@@ -206,11 +227,22 @@ export function usePostEditor(
 
   // A saved title may still need a suggestion on the next body edit.
   const retrySlug = useRef(false);
+  // The open draft keeps its original revision until the editor is reloaded.
+  // A queued blur, shortcut or autosave must observe the same refusal.
+  const blockedDraft = useRef<BlockedDraft | null>(null);
   const save = useMutation({
     mutationFn: async (canvas: Partial<Canvas> & { saveRevision?: boolean }) => {
       const previous = savedPost.current;
       const proposal = await draftSlug(initial, previous, canvas.title, retrySlug.current);
-      const saved = await writePost(type, { ...canvas, slug: proposal?.slug }, previous);
+      let saved: Post;
+      try {
+        saved = await writePost(type, { ...canvas, slug: proposal?.slug }, previous);
+      } catch (error) {
+        if (previous?.status !== "draft" || canvas.email_subject === undefined) throw error;
+        const failure = subjectSaveFailure(error);
+        if (failure instanceof BlockedDraft) blockedDraft.current = failure;
+        throw failure;
+      }
       if (proposal) retrySlug.current = proposal.retry;
       return saved;
     },
@@ -247,6 +279,8 @@ export function usePostEditor(
   }
 
   function stageSubject(value: string) {
+    if (save.error && save.variables?.email_subject !== undefined && !blockedDraft.current)
+      save.reset();
     editingSubject.current = true;
     setSubject(value);
     stage({ ...liveCanvas.current, email_subject: value });
@@ -313,6 +347,7 @@ export function usePostEditor(
       setSubject(null);
       stage({ ...liveCanvas.current, email_subject: null });
     }
+    if (blockedDraft.current) return Promise.reject(blockedDraft.current);
     if (liveCanvas.current.authors?.length === 0) return Promise.reject(new Error(authorsRequired));
     if (uploads.current.size)
       return new Promise<void>((resolve) => idle.current.add(resolve)).then(() =>
@@ -590,6 +625,7 @@ export function usePostEditor(
     transitionTo,
     retry: () => (save.variables?.title === undefined ? flushSettings() : flush()),
     saveError: save.error,
+    blockedBy: save.error instanceof BlockedDraft ? save.error.reason : undefined,
     saving: save.isPending,
     showTitle,
     subject,

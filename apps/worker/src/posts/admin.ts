@@ -163,8 +163,8 @@ function postPermission(
   }
 }
 
-export function missingRecord(type: Post["type"]) {
-  return failure(404, "NotFoundError", `Resource not found error, cannot read ${type}.`, {
+export function missingRecord(type: Post["type"], action: "read" | "edit" = "read") {
+  return failure(404, "NotFoundError", `Resource not found error, cannot ${action} ${type}.`, {
     context: type === "page" ? "Page not found." : "Post not found.",
   });
 }
@@ -277,7 +277,8 @@ export async function adminPosts(
     : id
       ? await repo.findById(id)
       : null;
-  if ((id || bySlug) && !existing) return missingRecord(type);
+  if ((id || bySlug) && !existing)
+    return missingRecord(type, type === "post" && request.method === "PUT" ? "edit" : "read");
   const formats = searchParams.get("formats")?.toLowerCase().split(",") ?? ["mobiledoc", "lexical"];
   async function show(post: Post) {
     const writers = await adminWriters(env, origin, [post]);
