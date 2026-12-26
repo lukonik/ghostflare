@@ -97,7 +97,11 @@ On a [private site](../migration/remediation/G12k-restricted.md), **Public** let
 
 The [signup comparison](../migration/remediation/G15h.md) covers ordinary free requests, and the [reader comparison](../migration/remediation/G15h-readers.md) covers Source 1.7.7 and Portal controls without Stripe. Under **Invite-only**, Source shows guests only **Sign in** in navigation while Portal blocks signup with an invite-only notice and hides the sign-up switch. Under **Paid-members only** without Stripe, Source keeps **Subscribe** and inline signup forms (which report the paid-only error) while Portal blocks signup and hides the sign-up switch on sign-in. Under **Nobody**, Source omits member navigation, the Landing hero, footer signup and `#/portal*` navigation for both guests and signed-in members. Paid checkout and gift redemption remain separate work.
 
-**Nobody still allows immediate newsletter submissions through the Admin API.** In the [local delivery comparison](../migration/remediation/G15h-delivery.md), Ghost and the Worker kept existing subscriptions and submitted the selected newsletter to its subscribers. For web-only publication, omit both `newsletter` and `email_segment` on a fresh draft. Admin controls and scheduled sends need separate checks.
+Apply [migration 0031](../packages/database/migrations/0031_portal_and_email_settings.sql) after 0030. With **Public** saved, open **Signup portal → Customize**. Turn off **Display name in signup form**, save and reopen the signup form as a guest. It should ask for an email address alone. This build supports the name option in the Portal designer.
+
+Under **Email**, the **Newsletter sending** switch saves immediately. Turning it off clears the default recipient filter. Saving **Nobody** instead disables both **Customize** and the switch while preserving the saved name and recipient preferences. Select **Subscription access** in either warning to return to Membership. Saving **Public** restores the [previous controls](../migration/remediation/G15h-controls.md).
+
+**Nobody still allows immediate newsletter submissions through the Admin API.** Despite the settings warning, in the [local delivery comparison](../migration/remediation/G15h-delivery.md) Ghost and the Worker kept existing subscriptions and submitted the selected newsletter to its subscribers. For web-only publication, omit both `newsletter` and `email_segment` on a fresh draft. The editor’s publication options and scheduled sends need separate checks.
 
 ## Set the default audience for new posts
 

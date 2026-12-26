@@ -19,6 +19,8 @@ export type NavigationItem = {
 const defaults = {
   title: "Ghost",
   members_signup_access: "all" as const,
+  portal_name: true,
+  editor_default_email_recipients: "visibility" as const,
   default_content_visibility: "public",
   default_content_visibility_tiers: "[]",
   comments_enabled: "all" as const,
@@ -32,6 +34,8 @@ const defaults = {
 };
 
 export const signupPolicies = ["all", "paid", "invite", "none"] as const;
+export const emailRecipientModes = ["disabled", "visibility", "filter"] as const;
+const defaultRecipientFilter = "all";
 
 export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
@@ -41,6 +45,11 @@ export const publication = sqliteTable("publication", {
   members_signup_access: text({ enum: signupPolicies })
     .notNull()
     .default(defaults.members_signup_access),
+  portal_name: integer({ mode: "boolean" }).notNull().default(defaults.portal_name),
+  editor_default_email_recipients: text({ enum: emailRecipientModes })
+    .notNull()
+    .default(defaults.editor_default_email_recipients),
+  editor_default_email_recipients_filter: text().default(defaultRecipientFilter),
   default_content_visibility: text().notNull().default(defaults.default_content_visibility),
   default_content_visibility_tiers: text()
     .notNull()
@@ -101,23 +110,45 @@ const settingsFields = {
   ...audienceFields,
   title: publication.title,
   members_signup_access: publication.members_signup_access,
+  portal_name: publication.portal_name,
+  editor_default_email_recipients: publication.editor_default_email_recipients,
   comments_enabled: publication.comments_enabled,
   web_analytics: publication.web_analytics,
   description: publication.description,
   navigation: publication.navigation,
   secondary_navigation: publication.secondary_navigation,
 };
+// Ghost exposes the recipient mode to readers, but the saved filter can
+// identify internal member segments. Only Admin receives it.
+const adminFields = {
+  ...settingsFields,
+  editor_default_email_recipients_filter: publication.editor_default_email_recipients_filter,
+};
 export type PublicationSettings = Pick<
   typeof publication.$inferSelect,
   keyof typeof settingsFields
 >;
+export type AdminPublicationSettings = Pick<
+  typeof publication.$inferSelect,
+  keyof typeof adminFields
+>;
 export type PublicationPatch = Partial<
-  PublicationSettings & Pick<typeof publication.$inferSelect, "is_private" | "password">
+  AdminPublicationSettings & Pick<typeof publication.$inferSelect, "is_private" | "password">
 >;
 
 export async function publicationSettings(db: D1Database): Promise<PublicationSettings> {
   const row = await drizzle(db).select(settingsFields).from(publication).get();
   return row ?? structuredClone(defaults);
+}
+
+export async function adminPublicationSettings(db: D1Database): Promise<AdminPublicationSettings> {
+  const row = await drizzle(db).select(adminFields).from(publication).get();
+  return (
+    row ?? {
+      ...structuredClone(defaults),
+      editor_default_email_recipients_filter: defaultRecipientFilter,
+    }
+  );
 }
 
 // A concurrent role change must take effect before a delayed save. Only write
@@ -126,7 +157,7 @@ export async function updatePublicationSettings(
   binding: D1Database,
   actorId: string,
   patch: PublicationPatch,
-): Promise<PublicationSettings | null> {
+): Promise<AdminPublicationSettings | null> {
   const db = drizzle(binding);
   const permitted = exists(
     db
@@ -140,12 +171,7 @@ export async function updatePublicationSettings(
         ),
       ),
   );
-  const row = await db
-    .update(publication)
-    .set(patch)
-    .where(permitted)
-    .returning(settingsFields)
-    .get();
+  const row = await db.update(publication).set(patch).where(permitted).returning(adminFields).get();
   return row ?? null;
 }
 

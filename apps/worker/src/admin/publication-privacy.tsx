@@ -69,6 +69,7 @@ function AccessSelect({
         onValueChange={(value) => value && onChange(value)}
       >
         <SelectTrigger
+          id={testId}
           aria-labelledby={testId + "-label"}
           data-testid={testId}
           className="publication-input flex items-center justify-between gap-2 text-[13px]!"

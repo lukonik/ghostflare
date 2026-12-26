@@ -94,6 +94,7 @@ export async function migrateAfterAuthors(db: TestDatabase) {
   await migrate(db, "0028_content_offers.sql");
   await migrate(db, "0029_members_signup_access.sql");
   await migrate(db, "0030_default_content_visibility.sql");
+  await migrate(db, "0031_portal_and_email_settings.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

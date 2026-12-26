@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { publicRevision } from "../src";
 import {
+  adminPublicationSettings,
   defaultPostAccess,
   privateSiteSettings,
   publication,
@@ -18,6 +19,8 @@ const initial = {
   default_content_visibility: "public",
   default_content_visibility_tiers: "[]",
   members_signup_access: "all",
+  portal_name: true,
+  editor_default_email_recipients: "visibility",
   comments_enabled: "all",
   web_analytics: true,
   title: "Harbor notes",
@@ -28,6 +31,7 @@ const initial = {
   ],
   secondary_navigation: [{ label: "Sign up", url: "#/portal/" }],
 };
+const adminInitial = { ...initial, editor_default_email_recipients_filter: "all" };
 
 beforeEach(async () => {
   runtime = databaseRuntime();
@@ -56,12 +60,16 @@ beforeEach(async () => {
   await migrate(db, "0029_members_signup_access.sql");
   expect(await publicRevision(db)).not.toBe(beforePolicy);
   await migrate(db, "0030_default_content_visibility.sql");
+  const beforePortal = await publicRevision(db);
+  await migrate(db, "0031_portal_and_email_settings.sql");
+  expect(await publicRevision(db)).not.toBe(beforePortal);
 });
 
 afterEach(async () => runtime.dispose());
 
 test("an upgraded publication and a new owner setup use the same defaults", async () => {
   expect(await publicationSettings(db)).toEqual(initial);
+  expect(await adminPublicationSettings(db)).toEqual(adminInitial);
   const upgraded = await privateSiteSettings(db);
   expect(upgraded).toEqual({
     is_private: false,
@@ -71,12 +79,73 @@ test("an upgraded publication and a new owner setup use the same defaults", asyn
   await db.prepare("DELETE FROM publication").run();
   expect(await siteTitle(db)).toBe("Ghost");
   expect(await publicationSettings(db)).toEqual({ ...initial, title: "Ghost" });
+  expect(await adminPublicationSettings(db)).toEqual({ ...adminInitial, title: "Ghost" });
   expect(await updatePublicationSettings(db, "owner", { title: "Early" })).toBeNull();
   await drizzle(db).insert(publication).values({ id: 1, title: initial.title });
   expect(await publicationSettings(db)).toEqual(initial);
+  expect(await adminPublicationSettings(db)).toEqual(adminInitial);
   const fresh = await privateSiteSettings(db);
   expect(fresh).toEqual({ ...upgraded, public_hash: expect.stringMatching(/^[a-f0-9]{30}$/) });
   expect(fresh.public_hash).not.toBe(upgraded.public_hash);
+});
+
+test("signup edits preserve the Portal option and recipient settings without publishing the filter", async () => {
+  const portal = { portal_name: false };
+  const selection = {
+    editor_default_email_recipients: "filter" as const,
+    editor_default_email_recipients_filter: "label:internal",
+  };
+  const before = await publicRevision(db);
+  await Promise.all([
+    updatePublicationSettings(db, "admin", portal),
+    updatePublicationSettings(db, "owner", selection),
+  ]);
+  expect(await publicRevision(db)).not.toBe(before);
+  for (const policy of ["none", "all"] as const) {
+    const access = { members_signup_access: policy };
+    const saved = await updatePublicationSettings(db, "owner", access);
+    expect(saved).toEqual({ ...initial, ...portal, ...selection, ...access });
+    expect(await adminPublicationSettings(db)).toEqual(saved);
+    expect(await publicationSettings(db)).toEqual({
+      ...initial,
+      ...portal,
+      ...access,
+      editor_default_email_recipients: "filter",
+    });
+  }
+  const off = {
+    editor_default_email_recipients: "disabled" as const,
+    editor_default_email_recipients_filter: null,
+  };
+  expect(await updatePublicationSettings(db, "owner", off)).toEqual({
+    ...initial,
+    ...portal,
+    ...off,
+  });
+  await updatePublicationSettings(db, "owner", { editor_default_email_recipients: "visibility" });
+  expect(await adminPublicationSettings(db)).toEqual({
+    ...initial,
+    ...portal,
+    editor_default_email_recipients_filter: null,
+  });
+});
+
+test("D1 rejects invalid modes, invalid Portal flags and oversized filters atomically", async () => {
+  const filter = { editor_default_email_recipients_filter: "⛴".repeat(65535) };
+  await updatePublicationSettings(db, "owner", filter);
+  const before = await publicRevision(db);
+  await expect(db.prepare("UPDATE publication SET portal_name = 2").run()).rejects.toThrow();
+  await expect(
+    db.prepare("UPDATE publication SET editor_default_email_recipients = 'all'").run(),
+  ).rejects.toThrow();
+  await expect(
+    updatePublicationSettings(db, "owner", {
+      portal_name: false,
+      editor_default_email_recipients_filter: filter.editor_default_email_recipients_filter + "x",
+    }),
+  ).rejects.toThrow();
+  expect(await adminPublicationSettings(db)).toEqual({ ...initial, ...filter });
+  expect(await publicRevision(db)).toBe(before);
 });
 
 test("default post access retains tier selections and checks staff access on every edit", async () => {
@@ -105,8 +174,8 @@ test("signup policy changes invalidate public settings and preserve site privacy
   for (const policy of ["invite", "paid", "none", "all"] as const) {
     const before = await publicRevision(db);
     const saved = await updatePublicationSettings(db, "admin", { members_signup_access: policy });
-    expect(saved).toEqual({ ...initial, members_signup_access: policy });
-    expect(await publicationSettings(db)).toEqual(saved);
+    expect(saved).toEqual({ ...adminInitial, members_signup_access: policy });
+    expect(await publicationSettings(db)).toEqual({ ...initial, members_signup_access: policy });
     expect(await privateSiteSettings(db)).toEqual(privacy);
     expect(await publicRevision(db)).not.toBe(before);
   }
@@ -122,7 +191,7 @@ test("privacy writes invalidate public reads without exposing the code or changi
   const before = await publicRevision(db);
   const { public_hash } = await privateSiteSettings(db);
   const enabled = { is_private: true, password: "harbor" };
-  expect(await updatePublicationSettings(db, "owner", enabled)).toEqual(initial);
+  expect(await updatePublicationSettings(db, "owner", enabled)).toEqual(adminInitial);
   expect(await privateSiteSettings(db)).toEqual({ ...enabled, public_hash });
   const after = await publicRevision(db);
   expect(after).not.toBe(before);
@@ -146,7 +215,7 @@ test("a failed code update rolls back visibility and leaves the previous revisio
 test("toggling web analytics invalidates public pages and persists across unrelated edits", async () => {
   const before = await publicRevision(db);
   expect(await updatePublicationSettings(db, "admin", { web_analytics: false })).toEqual({
-    ...initial,
+    ...adminInitial,
     web_analytics: false,
   });
   expect(await publicRevision(db)).not.toBe(before);
@@ -187,7 +256,7 @@ test("overlapping partial updates preserve both menus in order and refresh publi
   expect(revised).not.toBe(before);
   const reversed = { navigation: menus.navigation.slice(0, 2).reverse() };
   expect(await updatePublicationSettings(db, "admin", reversed)).toEqual({
-    ...initial,
+    ...adminInitial,
     ...details,
     ...menus,
     ...reversed,
@@ -220,7 +289,10 @@ test("a failed multi-field save leaves the previous settings and public revision
     web_analytics: false,
   };
   const expected = { ...initial, ...cleared };
-  expect(await updatePublicationSettings(db, "owner", cleared)).toEqual(expected);
+  expect(await updatePublicationSettings(db, "owner", cleared)).toEqual({
+    ...adminInitial,
+    ...cleared,
+  });
   expect(await publicationSettings(db)).toEqual(expected);
 });
 
@@ -231,6 +303,9 @@ test("a pending edit loses permission after demotion, suspension or account remo
     updatePublicationSettings(db, "admin", {
       title: "Denied",
       members_signup_access: "invite",
+      portal_name: false,
+      editor_default_email_recipients: "disabled",
+      editor_default_email_recipients_filter: null,
       is_private: true,
       password: "harbor",
       navigation: [],
@@ -245,6 +320,7 @@ test("a pending edit loses permission after demotion, suspension or account remo
   await db.prepare("DELETE FROM staff_user WHERE id = 'admin'").run();
   expect(await pending()).toBeNull();
   expect(await publicationSettings(db)).toEqual(initial);
+  expect(await adminPublicationSettings(db)).toEqual(adminInitial);
   expect(await privateSiteSettings(db)).toEqual(original);
   expect(await publicRevision(db)).toBe(before);
 });

@@ -19,6 +19,7 @@ import {
 } from "./navigation-settings";
 import { PublicationPrivacyFields } from "./publication-privacy";
 import { publicationQuery, type Setting, type SettingsResponse } from "./publication-query";
+import { SubscriptionControls, type SubscriptionEdit } from "./subscription-controls";
 
 type PublicationDetails = { title: string; description: string };
 type PublicationAccess = {
@@ -31,11 +32,17 @@ type PublicationAccess = {
 };
 type PublicationValues = PublicationDetails &
   Record<NavigationKey, NavigationItem[]> &
-  PublicationAccess & { public_hash: string };
-type SettingsEdit = {
-  key: keyof PublicationDetails | NavigationKey | keyof PublicationAccess;
-  value: string | boolean;
-};
+  PublicationAccess & {
+    public_hash: string;
+    portal_name: boolean;
+    editor_default_email_recipients: string;
+  };
+type SettingsEdit =
+  | SubscriptionEdit
+  | {
+      key: keyof PublicationDetails | NavigationKey | keyof PublicationAccess;
+      value: string | boolean;
+    };
 
 const navigationPath = "/settings/navigation";
 const accessKeys = [
@@ -74,6 +81,8 @@ function readPublication({ settings }: SettingsResponse): PublicationValues {
     password: readText("password"),
     public_hash: readText("public_hash"),
     members_signup_access: readText("members_signup_access"),
+    portal_name: values.get("portal_name") === true,
+    editor_default_email_recipients: readText("editor_default_email_recipients"),
     default_content_visibility: readText("default_content_visibility"),
     default_content_visibility_tiers: readText("default_content_visibility_tiers"),
     comments_enabled: readText("comments_enabled") || "off",
@@ -103,6 +112,7 @@ export function PublicationSettings({
   const [accessCodeError, setAccessCodeError] = useState("");
   const [error, setError] = useState("");
   const [menuDirty, setMenuDirty] = useState(false);
+  const [portalDirty, setPortalDirty] = useState(false);
   const [destination, setDestination] = useState<string>();
   const skipGuard = useRef<string | null>(null);
   const customizeButton = useRef<HTMLButtonElement>(null);
@@ -116,7 +126,7 @@ export function PublicationSettings({
     return value !== undefined && value !== values?.[key] ? [{ key, value }] : [];
   });
   const accessDirty = accessEdits.length > 0;
-  const dirty = Boolean(menuDirty || accessDirty || Object.keys(draft ?? {}).length);
+  const dirty = Boolean(menuDirty || portalDirty || accessDirty || Object.keys(draft ?? {}).length);
 
   async function updateSavedSettings(edited: Setting[], submitted: SettingsEdit[] = []) {
     await queryClient.cancelQueries({ queryKey, exact: true });
@@ -133,13 +143,15 @@ export function PublicationSettings({
     }
   }
 
-  const save = useMutation({
+  const saveOptions = {
     mutationFn: async (settings: SettingsEdit[]) => {
       const response = await adminRequest("settings/", "PUT", { settings });
       return (JSON.parse(response) as SettingsResponse).settings;
     },
-    onSuccess: (edited, submitted) => updateSavedSettings(edited, submitted),
-  });
+    onSuccess: updateSavedSettings,
+  };
+  const save = useMutation(saveOptions);
+  const saveSubscription = useMutation(saveOptions);
   const regenerate = useMutation({
     mutationFn: async () => {
       const response = await adminRequest("settings/access_code/regenerate/", "POST");
@@ -156,7 +168,7 @@ export function PublicationSettings({
       setAccessCodeError("");
     },
   });
-  const busy = save.isPending || regenerate.isPending;
+  const busy = save.isPending || saveSubscription.isPending || regenerate.isPending;
 
   useLayoutEffect(() => {
     beforeLeave.current = (next) => {
@@ -201,7 +213,7 @@ export function PublicationSettings({
   }
 
   function saveTitle() {
-    if (!values || !draft || !Object.keys(draft).length || save.isPending || showNavigation) return;
+    if (!values || !draft || !Object.keys(draft).length || busy || showNavigation) return;
     const title = draft.title ?? values.title;
     if (!title) return setError("Please enter a site title.");
     if (title.length < 4) return setError("Please use a site title longer than 3 characters.");
@@ -292,7 +304,7 @@ export function PublicationSettings({
                     <Button
                       type="submit"
                       className="staff-button-primary publication-save"
-                      disabled={save.isPending || Object.keys(draft).length === 0}
+                      disabled={busy || Object.keys(draft).length === 0}
                     >
                       {save.isPending ? "Saving..." : "Save"}
                     </Button>
@@ -402,7 +414,9 @@ export function PublicationSettings({
                 </Button>
               </header>
             </section>
-            <h2 className="mt-12 mb-5 text-2xl font-bold tracking-tight">Membership</h2>
+            <h2 id="members" className="mt-12 mb-5 text-2xl font-bold tracking-tight">
+              Membership
+            </h2>
             <form
               className="publication-card -mx-2 mb-4 sm:mx-0"
               data-testid="access"
@@ -501,6 +515,18 @@ export function PublicationSettings({
                 Manage
               </a>
             </section>
+            <SubscriptionControls
+              screen={screen}
+              policy={values.members_signup_access}
+              displayName={values.portal_name}
+              recipientMode={values.editor_default_email_recipients}
+              busy={busy}
+              confirmOpen={Boolean(destination)}
+              onDirtyChange={setPortalDirty}
+              onSave={async (edits) => {
+                await saveSubscription.mutateAsync(edits);
+              }}
+            />
             {showNavigation && (
               <NavigationSettings
                 values={values}
@@ -557,6 +583,7 @@ export function PublicationSettings({
                   cancelTitle();
                   cancelAccess();
                   setMenuDirty(false);
+                  setPortalDirty(false);
                   setDestination(undefined);
                   if (destination) navigate(destination, true);
                 }}

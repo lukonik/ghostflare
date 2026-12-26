@@ -526,7 +526,7 @@ export function MemberPortal() {
               {signup ? site.title || action : action}
             </h2>
             <form className="member-auth" onSubmit={begin}>
-              {signup && (
+              {signup && site.portal_name && (
                 <label>
                   Name
                   <input

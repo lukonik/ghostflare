@@ -19,6 +19,7 @@ export type PortalSite = {
   title: string;
   comments_enabled: string;
   members_signup_access: "all" | "paid" | "invite" | "none";
+  portal_name: boolean;
   accent_color?: string;
   default_email_address?: string;
   newsletters: Newsletter[];

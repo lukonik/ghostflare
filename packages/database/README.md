@@ -11,9 +11,13 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0030_default_content_visibility.sql](migrations/0030_default_content_visibility.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
+Apply migrations through [0031_portal_and_email_settings.sql](migrations/0031_portal_and_email_settings.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
 
 [`availableSlug`](src/index.ts) looks up the first free candidate across that shared namespace in one statement. It tries the base, then `-2`, `-3` and so on, stopping at the first available number. Pass the record ID as the second argument when suggesting a slug or saving a title with a new slug. Only that record may reuse its own address. An edit with no slug retains the saved address. An explicit slug change alone keeps the old slug occupied during lookup. The unique index still rejects a competing write that takes the same slug before the batch commits. See the [D1 tests](test/pages.test.ts) and [local read costs](../../migration/remediation/G12d-draft-slugs.md#database-cost).
+
+### Portal and newsletter preferences
+
+[Migration 0031](migrations/0031_portal_and_email_settings.sql) gives new and existing publications a visible signup name field, recipient mode `visibility` and filter `all`. It refreshes the public revision. The keyed settings response includes `portal_name` and `editor_default_email_recipients`. Only [Admin settings](src/staff.ts) include `editor_default_email_recipients_filter`. The filter can contain internal member segments. Turning off the newsletter switch saves `disabled` and a null filter. Changing subscription access alone preserves all three values. See the [paired checks](../../migration/remediation/G15h-controls.md).
 
 ### Default post access
 

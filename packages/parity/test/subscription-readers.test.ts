@@ -1,16 +1,14 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import type { APIRequestContext, Locator, Page } from "playwright";
+import type { APIRequestContext, Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { json, settings, staffLogin } from "../comment-fixture";
 import { fixture } from "../fixture";
 import { admin, followLink, identity, withMemberPublication, worker } from "../member-helpers";
+import { portalRoot, routeAssets } from "../portal-fixture";
 import { singlePostFixture } from "../publication";
 
 type Policy = "all" | "paid" | "invite" | "none";
 
 const changed = import.meta.env.MODE === "changed";
-const cover = "https://static.ghost.org/v5.0.0/images/publication-cover.jpg";
 const existingEmail = "existing-reader@example.test";
 const paidOnlyMessage = "This site only accepts paid members.";
 const inviteOnlyMessage = "This site is invite-only, contact the owner for access.";
@@ -19,30 +17,6 @@ const viewports = [
   { width: 1280, height: 800 },
   { width: 390, height: 844 },
 ] as const;
-
-async function routeAssets(page: Page) {
-  await page.route(cover, (route) =>
-    route.fulfill({
-      contentType: "image/png",
-      body: readFileSync(new URL("../ferry.png", import.meta.url)),
-    }),
-  );
-  if (!worker) {
-    await page.route("https://cdn.jsdelivr.net/ghost/portal@~2.72/umd/portal.min.js", (route) =>
-      route.fulfill({
-        path: fileURLToPath(import.meta.resolve("@tryghost/portal/umd/portal.min.js")),
-        contentType: "application/javascript",
-        headers: { "access-control-allow-origin": "*" },
-      }),
-    );
-  }
-}
-
-function portalRoot(page: Page): Locator {
-  return worker
-    ? page.getByRole("dialog")
-    : page.frameLocator('iframe[title="portal-popup"]').locator("body");
-}
 
 async function capture(page: Page, scene: string) {
   if (process.env.PARITY_PRIVATE_SCREENSHOTS !== "1" || changed) return;

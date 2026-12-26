@@ -3266,6 +3266,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 110,
+    finding: "G15h",
+    group: "clients/admin",
+    tests: ["subscription-controls.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/membership/portal.tsx",
+        "Show Signup portal customization and its subscription warning",
+      ],
+      [
+        "clients/admin/src/settings/email/enable-newsletters.tsx",
+        "Show Newsletter sending status and control under subscription restrictions",
+      ],
+      [
+        "clients/admin/src/settings/membership/portal/signup-options.tsx",
+        "Save the Display name in signup form option",
+      ],
+      [
+        "clients/admin/src/settings/membership/portal/portal-modal.tsx",
+        "Open the signup portal customization dialog",
+      ],
+    ],
+  },
+  {
+    issue: 110,
+    finding: "G15h",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Show the signup name field only when the Portal name option is enabled",
+      ],
+    ],
+  },
+  {
+    issue: 110,
+    finding: "G15h",
+    group: "ghost",
+    tests: ["subscription-controls-api.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/data/schema/default-settings/default-settings.json",
+        "Default the Portal name and newsletter recipient preferences",
+      ],
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Authorize edits to Portal name and newsletter recipient settings",
+      ],
+      [
+        "ghost/core/server/models/settings.js",
+        "Persist newsletter recipient mode and Portal name across policy changes",
+      ],
+      [
+        "ghost/core/shared/settings-cache/public.js",
+        "Expose the Portal name and newsletter recipient mode to keyed settings readers",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

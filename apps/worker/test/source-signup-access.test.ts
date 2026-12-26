@@ -87,6 +87,8 @@ function renderBody(
       navigation: [],
       secondary_navigation: [],
       members_signup_access: policy,
+      portal_name: true,
+      editor_default_email_recipients: "visibility",
       default_content_visibility: "public",
       default_content_visibility_tiers: "[]",
       comments_enabled: "all",

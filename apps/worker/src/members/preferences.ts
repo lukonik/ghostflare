@@ -38,6 +38,7 @@ export async function portalNewsletters(env: StaffEnv) {
     title: site.title,
     default_email_address: z.email().safeParse(env.DEFAULT_EMAIL_ADDRESS).data,
     comments_enabled: site.comments_enabled,
+    portal_name: site.portal_name,
     ...signupSettings(site.members_signup_access),
     accent_color: "#ff1a75",
     newsletters: newsletters.map((item) => ({

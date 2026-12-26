@@ -59,7 +59,10 @@ export function Admin() {
   const themeScreen = screen === "/settings/design/change-theme" || designScreen;
   const tierScreen = screen === "/settings/tiers";
   const publicationScreen =
-    tierScreen || /^\/settings(?:\/general|\/navigation(?:\/edit)?)?$/.test(screen);
+    tierScreen ||
+    /^\/settings(?:\/general|\/members|\/(?:navigation|portal)(?:\/edit)?|\/enable-newsletters)?$/.test(
+      screen,
+    );
   const { data, isError, refetch } = useQuery({
     queryKey: ["session"],
     queryFn: loadSession,

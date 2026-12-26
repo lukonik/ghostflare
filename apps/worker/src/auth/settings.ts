@@ -1,11 +1,12 @@
 import { randomInt } from "node:crypto";
 import {
+  adminPublicationSettings,
+  emailRecipientModes,
   privateSiteSettings,
-  publicationSettings,
   signupPolicies,
   updatePublicationSettings,
+  type AdminPublicationSettings,
   type PublicationPatch,
-  type PublicationSettings,
 } from "@ghostflare/database/staff";
 import { z } from "zod";
 import { analyticsConfig } from "../analytics/provider";
@@ -18,6 +19,7 @@ const input = z.object({
   settings: z.array(z.object({ key: z.string(), value: z.unknown().optional() })).min(1),
 });
 const signupPolicy = z.enum(signupPolicies);
+const recipientMode = z.enum(emailRecipientModes);
 
 function validIcon(value: string) {
   if (!value) return true;
@@ -65,6 +67,14 @@ function invalid(context: string, property?: string) {
   });
 }
 
+function invalidChoice(key: string, value: unknown) {
+  const empty =
+    key !== "is_private" && (value === "" || value === null)
+      ? `ValidationError: Validation (isEmpty) failed for ${key}\n`
+      : "";
+  return invalid(empty + `ValidationError: Validation (isIn) failed for ${key}`);
+}
+
 function navigation(key: string, value: unknown, origin: string) {
   if (typeof value === "string") {
     try {
@@ -83,7 +93,11 @@ function navigation(key: string, value: unknown, origin: string) {
   return links.data;
 }
 
-async function browse(site: PublicationSettings, env: StaffContext["env"], group?: string | null) {
+async function browse(
+  site: AdminPublicationSettings,
+  env: StaffContext["env"],
+  group?: string | null,
+) {
   const groups = group?.split(",");
   const settings: { key: string; value: string | boolean | null }[] =
     !groups || groups.includes("site")
@@ -110,6 +124,17 @@ async function browse(site: PublicationSettings, env: StaffContext["env"], group
     for (const [key, value] of Object.entries(signupSettings(site.members_signup_access))) {
       settings.push({ key, value });
     }
+  }
+  if (!groups || groups.includes("portal"))
+    settings.push({ key: "portal_name", value: site.portal_name });
+  if (!groups || groups.includes("editor")) {
+    settings.push(
+      { key: "editor_default_email_recipients", value: site.editor_default_email_recipients },
+      {
+        key: "editor_default_email_recipients_filter",
+        value: site.editor_default_email_recipients_filter,
+      },
+    );
   }
   if (!groups || groups.includes("comments"))
     settings.push({ key: "comments_enabled", value: site.comments_enabled });
@@ -153,7 +178,7 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   const { request, env } = ctx;
   if (request.method === "GET") {
     const group = new URL(request.url).searchParams.get("group");
-    return browse(await publicationSettings(env.DB), env, group);
+    return browse(await adminPublicationSettings(env.DB), env, group);
   }
   if (request.method !== "PUT") return new Response(null, { status: 405 });
   const body = await readBody(request, 1024 * 1024);
@@ -169,10 +194,10 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   const patch: PublicationPatch = {};
   let modelError: Response | undefined;
   for (const { key, value } of parsed.data.settings) {
-    if (key === "is_private" && value !== undefined) {
-      if (value === true || value === "1" || value === "true") patch.is_private = true;
-      else if (value === false || value === "0" || value === "false") patch.is_private = false;
-      else modelError ??= invalid("ValidationError: Validation (isIn) failed for is_private");
+    if ((key === "is_private" || key === "portal_name") && value !== undefined) {
+      if (value === true || value === "1" || value === "true") patch[key] = true;
+      else if (value === false || value === "0" || value === "false") patch[key] = false;
+      else modelError ??= invalidChoice(key, value);
     } else if (
       (key === "default_content_visibility" || key === "default_content_visibility_tiers") &&
       value !== undefined
@@ -185,14 +210,21 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
           "Value in [settings.value] exceeds maximum length of 65535 characters. settings.value",
         );
       else patch[key] = text;
-    } else if (key === "password" && value !== undefined) {
-      const code =
+    } else if (
+      (key === "password" || key === "editor_default_email_recipients_filter") &&
+      value !== undefined
+    ) {
+      const text =
         value === null ? null : typeof value === "object" ? JSON.stringify(value) : String(value);
-      if (code && Array.from(code).length > 65535)
+      if (text && Array.from(text).length > 65535)
         modelError ??= invalid(
           "Value in [settings.value] exceeds maximum length of 65535 characters. settings.value",
         );
-      else patch.password = code;
+      else patch[key] = text;
+    } else if (key === "editor_default_email_recipients" && value !== undefined) {
+      const mode = recipientMode.safeParse(value);
+      if (mode.success) patch[key] = mode.data;
+      else modelError ??= invalidChoice(key, value);
     } else if (key === "web_analytics") {
       if (typeof value !== "boolean" && value !== "true" && value !== "false")
         return invalid("Please select whether to track web analytics.", key);
@@ -200,15 +232,7 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
     } else if (key === "members_signup_access" && value !== undefined) {
       const policy = signupPolicy.safeParse(value);
       if (policy.success) patch.members_signup_access = policy.data;
-      else {
-        const empty =
-          value === "" || value === null
-            ? "ValidationError: Validation (isEmpty) failed for members_signup_access\n"
-            : "";
-        modelError ??= invalid(
-          empty + "ValidationError: Validation (isIn) failed for members_signup_access",
-        );
-      }
+      else modelError ??= invalidChoice(key, value);
     } else if (key === "comments_enabled") {
       if (value !== "all" && value !== "paid" && value !== "off")
         return invalid("Please select who can comment.", key);
@@ -248,7 +272,7 @@ async function save(
   const write = Object.keys(patch).length > 0;
   const site = write
     ? await updatePublicationSettings(env.DB, actorId, patch)
-    : await publicationSettings(env.DB);
+    : await adminPublicationSettings(env.DB);
   if (!site) return forbidden("edit", "settings");
   if (modelError) return modelError;
   const response = await browse(site, env);

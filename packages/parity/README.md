@@ -123,6 +123,10 @@ Remove-Item Env:PARITY_WORKER
 
 Match the ignored PNGs under `test-results/admin-interactions/` and `test-results/admin-editor/` by scene and width. Compare 1280 × 800 with 1280 × 800 and 390 × 844 with 390 × 844. Expect six navigation and form scenes per width plus the mobile drawer, and five editor scenes at each width. Both editors reuse the desktop draft for the mobile revision. Compare the same save state and article within each pair. Ignore publication ports, generated identifiers and clock values. See [G15](../../migration/gaps.md#g15) for the visual review and remaining limits.
 
+## Compare Portal and newsletter controls
+
+Run the [G15h comparisons](../../migration/remediation/G15h-controls.md#reproduce) with Docker, Chrome and free loopback ports 2594–2595, 2598–2599 and 2606–2607. The [Owner workflow](test/subscription-controls.test.ts) checks the controls before and after saving Nobody, restores Public with each newsletter preference and edits the signup name option. The [API and reader check](test/subscription-controls-api.test.ts) verifies who can save the preferences, which settings are public and when a guest sees the name field. Keep captures private. See the separate [immediate submission check](../../migration/remediation/G15h-delivery.md) for what the Admin API still permits.
+
 ## Compare default post access
 
 Follow the [G15i reproduction steps](../../migration/remediation/G15i.md#reproduce) for the Owner form, Admin settings, first saves, publication and reader checks. The tests use local complimentary tiers. The [first-save comparison](../../migration/remediation/G15i.md#removing-a-default-tier-on-creation) records a difference in access for a removed tier that still needs a decision.

@@ -259,6 +259,8 @@ export async function contentResponse(url: URL, env: StaffEnv) {
       secondary_navigation,
       comments_enabled,
       members_signup_access,
+      portal_name,
+      editor_default_email_recipients,
     } = await publicationSettings(env.DB);
     return respond(200, {
       settings: {
@@ -268,6 +270,8 @@ export async function contentResponse(url: URL, env: StaffEnv) {
         navigation,
         secondary_navigation,
         comments_enabled,
+        portal_name,
+        editor_default_email_recipients,
         ...signupSettings(members_signup_access),
       },
       meta: {},
