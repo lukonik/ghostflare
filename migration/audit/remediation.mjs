@@ -3719,6 +3719,46 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 122,
+    finding: "G15e",
+    group: "clients/admin",
+    tests: ["newsletter-editor-subject.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/preview/email-subject.tsx",
+        "Offer the title as a fallback and commit or clear the draft subject on blur and Enter",
+      ],
+      [
+        "clients/admin/src/editor/session/settings-fields.ts",
+        "Enforce the email subject limit by Unicode code point before saving",
+      ],
+      [
+        "clients/admin/src/editor/editor-header-actions.tsx",
+        "Stage subject edits in the draft session and preserve newer changes during an earlier save",
+      ],
+      [
+        "clients/admin/src/editor/preview/email-preview.tsx",
+        "Edit the subject in the desktop device and show text on mobile while gating Test on saved edits",
+      ],
+      [
+        "clients/admin/src/editor/preview/post-preview-modal.tsx",
+        "Reveal an invalid subject on Publish and allow correction when preview preparation fails",
+      ],
+    ],
+  },
+  {
+    issue: 122,
+    finding: "G15e",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/post-contract.ts",
+        "Distinguish subject settings saves from an explicit preview retry in the post write query",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

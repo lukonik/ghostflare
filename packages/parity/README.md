@@ -687,6 +687,24 @@ try {
 
 Expect one acceptance per width for the edited address and no delivery to the subscriber. Changed mode substitutes the first newsletter in the observed phone request and should fail at **Selected newsletter and audience**. Compare the [results](../../migration/remediation/G15e-test-send.md) with the local captures in `test-results/newsletter-editor-test/`. Keep screenshots and messages private.
 
+## Edit a draft newsletter subject
+
+Use the [local delivery setup](#compare-newsletter-delivery) with Chrome, Docker and ports 37532 and 37533 free. Start with `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [browser comparison](test/newsletter-editor-subject.test.ts) uses a saved draft, an Owner and the [loopback receiver](staff-mail.ts).
+
+```powershell
+pnpm build
+try {
+    foreach ($target in 0, 1) {
+        $env:PARITY_WORKER = "$target"
+        pnpm parity test/newsletter-editor-subject.test.ts
+        pnpm parity test/newsletter-editor-subject.test.ts --mode changed
+        pnpm parity test/newsletter-editor-subject.test.ts
+    }
+} finally { Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue }
+```
+
+Expect ten ordinary field updates, one correction after reopening Preview, one accepted local proof with the saved subject and no edition. Changed mode substitutes the title in a copy of the observed proof and should fail at **Saved proof subject**. Compare [the results](../../migration/remediation/G15e-subject.md) with the captures under `test-results/newsletter-editor-subject/`. Keep screenshots and messages private.
+
 ## Compare newsletter performance
 
 ```powershell

@@ -50,6 +50,7 @@ export const editorialResources = {
 
 export interface Canvas {
   title: string;
+  email_subject?: string | null;
   lexical: string | null;
   visibility: PostVisibility;
   tiers?: readonly TierReference[];
@@ -148,7 +149,7 @@ export async function draftSlug(
 
 export async function writePost(
   type: EditorialType,
-  canvas: Partial<Canvas> & { slug?: string },
+  canvas: Partial<Canvas> & { slug?: string; saveRevision?: boolean },
   previous?: Post,
   status = previous?.status ?? "draft",
   publishedAt?: string | null,
@@ -159,6 +160,7 @@ export async function writePost(
     [plural]: [
       {
         title: canvas.title === undefined ? undefined : canvas.title || "(Untitled)",
+        email_subject: type === "post" ? canvas.email_subject : undefined,
         slug: canvas.slug,
         lexical: canvas.lexical,
         visibility: canvas.visibility,
@@ -174,6 +176,7 @@ export async function writePost(
     ],
   };
   const query = editorQuery(type);
+  if (canvas.saveRevision) query.set("save_revision", "true");
   if (send) {
     query.set("newsletter", send.slug);
     query.set("email_segment", send.segment);

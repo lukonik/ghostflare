@@ -25,6 +25,11 @@ const noAuthors: readonly PostAuthor[] = [];
 const noTiers: readonly TierReference[] = [];
 export const authorsRequired = "At least one author is required.";
 export const tiersRequired = "Select at least one tier.";
+export const subjectTooLong = "Email subject cannot be longer than 300 characters.";
+
+function invalidSubject(value: string | null | undefined) {
+  return !!value && Array.from(value).length > 300;
+}
 
 function sameTags(before = noTags, after = noTags) {
   return (
@@ -40,6 +45,7 @@ type DraftCanvas = Canvas & { inheritedAccess?: boolean };
 function sameCanvas(before: DraftCanvas, after: DraftCanvas) {
   return (
     before.title === after.title &&
+    before.email_subject === after.email_subject &&
     before.lexical === after.lexical &&
     sameAccess(before, after) &&
     sameTags(before.tags, after.tags) &&
@@ -105,8 +111,13 @@ export function usePostEditor(
       : [writer],
   );
   const [showTitle, setShowTitle] = useState(initial?.show_title_and_feature_image ?? true);
+  const [subject, setSubject] = useState(
+    type === "post" ? (initial?.email_subject ?? null) : undefined,
+  );
+  const editingSubject = useRef(false);
   const savedCanvas = useRef<DraftCanvas>({
     title,
+    email_subject: subject,
     lexical: initial?.lexical ?? null,
     ...access,
     inheritedAccess: !initial,
@@ -196,7 +207,7 @@ export function usePostEditor(
   // A saved title may still need a suggestion on the next body edit.
   const retrySlug = useRef(false);
   const save = useMutation({
-    mutationFn: async (canvas: Partial<Canvas>) => {
+    mutationFn: async (canvas: Partial<Canvas> & { saveRevision?: boolean }) => {
       const previous = savedPost.current;
       const proposal = await draftSlug(initial, previous, canvas.title, retrySlug.current);
       const saved = await writePost(type, { ...canvas, slug: proposal?.slug }, previous);
@@ -233,6 +244,12 @@ export function usePostEditor(
 
   function stageTitle(value: string) {
     stage({ ...liveCanvas.current, title: value.trim() });
+  }
+
+  function stageSubject(value: string) {
+    editingSubject.current = true;
+    setSubject(value);
+    stage({ ...liveCanvas.current, email_subject: value });
   }
 
   function editVisibility(value: PostVisibility) {
@@ -287,15 +304,25 @@ export function usePostEditor(
     }, delay);
   }
 
-  function flush(): Promise<Post | undefined> {
+  function flush(saveRevision = false): Promise<Post | undefined> {
     window.clearTimeout(timer.current);
+    if (invalidSubject(liveCanvas.current.email_subject))
+      return Promise.reject(new Error(subjectTooLong));
+    editingSubject.current = false;
+    if (liveCanvas.current.email_subject === "") {
+      setSubject(null);
+      stage({ ...liveCanvas.current, email_subject: null });
+    }
     if (liveCanvas.current.authors?.length === 0) return Promise.reject(new Error(authorsRequired));
     if (uploads.current.size)
-      return new Promise<void>((resolve) => idle.current.add(resolve)).then(flush);
+      return new Promise<void>((resolve) => idle.current.add(resolve)).then(() =>
+        flush(saveRevision),
+      );
     if (transition.current) return transition.current;
-    if (pending.current && savingSettings.current) return pending.current.then(flush);
+    if (pending.current && savingSettings.current)
+      return pending.current.then(() => flush(saveRevision));
     if (!pending.current) {
-      pending.current = saveChanges().finally(() => {
+      pending.current = saveChanges(saveRevision).finally(() => {
         pending.current = undefined;
       });
     }
@@ -355,7 +382,7 @@ export function usePostEditor(
     return pending.current;
   }
 
-  async function saveChanges() {
+  async function saveChanges(saveRevision: boolean) {
     while (!uploads.current.size && !sameCanvas(liveCanvas.current, savedCanvas.current)) {
       validateAuthors();
       const snapshot = liveCanvas.current;
@@ -373,9 +400,27 @@ export function usePostEditor(
           }
         : snapshot;
       if (sameCanvas(savedSnapshot, baseline)) break;
+      const subjectChanged = snapshot.email_subject !== baseline.email_subject;
+      // Changing just the subject must not replace the stored body with
+      // Koenig's possibly normalized serialization of the loaded document.
+      if (
+        subjectChanged &&
+        sameCanvas(snapshot, { ...baseline, email_subject: snapshot.email_subject })
+      ) {
+        const post = await save.mutateAsync({
+          email_subject: snapshot.email_subject,
+          saveRevision,
+        });
+        acknowledge(post, snapshot);
+        // A second edit may still have focus when this save returns.
+        if (editingSubject.current) break;
+        continue;
+      }
       const tags = sameTags(snapshot.tags, savedCanvas.current.tags) ? undefined : snapshot.tags;
       const post = await save.mutateAsync({
         ...snapshot,
+        saveRevision,
+        email_subject: subjectChanged ? snapshot.email_subject : undefined,
         visibility: undefined,
         tiers: undefined,
         ...accessPatch,
@@ -385,7 +430,9 @@ export function usePostEditor(
             ? undefined
             : snapshot.authors,
         lexical:
-          type === "page" && savedPost.current && snapshot.lexical === savedCanvas.current.lexical
+          (type === "page" || subjectChanged) &&
+          savedPost.current &&
+          snapshot.lexical === savedCanvas.current.lexical
             ? undefined
             : snapshot.lexical,
         show_title_and_feature_image:
@@ -397,6 +444,7 @@ export function usePostEditor(
         history.replaceState(history.state, "", editorUrl(type, post.id));
       }
       acknowledge(post, savedSnapshot, tags);
+      if (editingSubject.current) break;
       if (usesManualUpdates(post) || (incompleteAccess && sameCanvas(liveCanvas.current, snapshot)))
         break;
     }
@@ -544,6 +592,9 @@ export function usePostEditor(
     saveError: save.error,
     saving: save.isPending,
     showTitle,
+    subject,
+    subjectInvalid: invalidSubject(subject),
+    stageSubject,
     stageTitle,
     stageBody,
     tags,

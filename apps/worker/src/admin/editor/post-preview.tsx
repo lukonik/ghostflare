@@ -1,9 +1,10 @@
 import { Button } from "@ui-sdk/react/button";
 import { DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
-import { ExternalLink, Laptop, SlidersHorizontal, Smartphone } from "lucide-react";
-import { useState } from "react";
+import { ExternalLink, Laptop, SlidersHorizontal, Smartphone, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { EditorialType, Post } from "./content";
+import { EmailSubject, type SubjectEditor } from "./email-subject";
 import { newsletterSelect } from "./newsletter-audience";
 import {
   useDefaultEmailAddress,
@@ -25,6 +26,7 @@ export function PostPreview({
   post,
   newsletter,
   testEmail,
+  subject,
   finalFocus,
   onClose,
   onPublish,
@@ -35,6 +37,7 @@ export function PostPreview({
   post: Post | undefined;
   newsletter?: NewsletterOptions;
   testEmail?: string;
+  subject?: SubjectEditor;
   finalFocus: () => HTMLElement | null;
   onClose: () => void;
   onPublish?: () => void;
@@ -42,6 +45,10 @@ export function PostPreview({
 }) {
   const [controlsOpen, setControlsOpen] = useState(false);
   const [format, setFormat] = useState<"web" | "email">("web");
+  const preparationError = subject?.preparationError;
+  useEffect(() => {
+    if (preparationError) setFormat("email");
+  }, [preparationError]);
   const [device, setDevice] = useState<Device>("desktop");
   const [audience, setAudience] = useState<PreviewAudience>("free");
   const [pickedTier, setPickedTier] = useState<string>();
@@ -170,7 +177,7 @@ export function PostPreview({
               </div>
             )}
             <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
-              {url && !showEmail && (
+              {url && !showEmail && !preparationError && (
                 <a
                   href={url}
                   target="_blank"
@@ -193,14 +200,37 @@ export function PostPreview({
                   type="button"
                   className="rounded-full bg-[#15171a] px-4 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50"
                   disabled={!url}
-                  onClick={onPublish}
+                  onClick={() => {
+                    if (subject?.invalid || preparationError) setFormat("email");
+                    else onPublish();
+                  }}
                 >
                   {publishOpen ? "Back to publishing" : "Publish"}
                 </Button>
               )}
             </div>
           </header>
-          {!url ? (
+          {preparationError && subject ? (
+            <div className="flex grow items-center justify-center overflow-y-auto bg-[#f7f8f9] p-6">
+              <div
+                className="w-80 max-w-full text-center text-[13px] leading-[18px]"
+                data-testid="post-preview-save-failed"
+              >
+                <TriangleAlert size={16} aria-hidden className="mx-auto mb-7 text-gray-500" />
+                <h2 className="mb-1 text-sm font-medium">Couldn’t preview this post</h2>
+                <p role="alert" className="text-gray-500">
+                  {preparationError}
+                </p>
+                <div className="my-3 text-left">
+                  <span className="mb-1 block text-gray-500">Email subject</span>
+                  <EmailSubject editor={subject} />
+                </div>
+                <Button type="button" className="staff-button-outline" onClick={subject.commit}>
+                  Retry
+                </Button>
+              </div>
+            </div>
+          ) : !url ? (
             <p data-testid="post-preview-unavailable" className="m-auto p-4 text-sm text-gray-600">
               A {type} gets its preview link the first time it is saved.
             </p>
@@ -241,6 +271,7 @@ export function PostPreview({
                       post={post}
                       newsletter={newsletter}
                       testEmail={testEmail}
+                      subject={subject}
                       audience={audience}
                       tier={audience === "tier" ? tier : undefined}
                       mobile={showPhone}
@@ -260,6 +291,7 @@ function EmailPreview({
   post,
   newsletter,
   testEmail,
+  subject,
   audience,
   tier,
   mobile,
@@ -267,6 +299,7 @@ function EmailPreview({
   post: Post | undefined;
   newsletter: NewsletterOptions;
   testEmail?: string;
+  subject?: SubjectEditor;
   audience: PreviewAudience;
   tier: NewsletterOptions["tiers"][number] | undefined;
   mobile: boolean;
@@ -333,6 +366,7 @@ function EmailPreview({
               audience={audience}
               tier={tier}
               disabled={
+                subject?.pending ||
                 directory.isFetching ||
                 !!previewError ||
                 !preview.data ||
@@ -342,13 +376,18 @@ function EmailPreview({
             />
           )}
         </div>
-        <span className="text-[13px] text-gray-500">Subject</span>
-        <p
-          data-testid="post-preview-email-subject"
-          className="min-h-7 min-w-0 wrap-break-word leading-7"
-        >
-          {previewError ? null : preview.data?.subject}
-        </p>
+        <span className="self-start text-[13px] leading-7 text-gray-500">Subject</span>
+        {subject && !mobile ? (
+          <EmailSubject editor={subject} />
+        ) : (
+          <p data-testid="post-preview-email-subject" className="min-w-0 truncate">
+            {subject
+              ? subject.value || subject.fallback
+              : previewError
+                ? null
+                : preview.data?.subject}
+          </p>
+        )}
       </div>
       {directory.isFetching || pendingTier || preview.isFetching ? (
         <p role="status" className="m-auto p-4 text-sm text-gray-600">

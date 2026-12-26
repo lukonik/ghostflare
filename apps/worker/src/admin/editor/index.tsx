@@ -29,7 +29,7 @@ import {
   type Post,
 } from "./content";
 import { publicationKey, PublishDialog, UnpublishDialog, type Publication } from "./publish";
-import { authorsRequired, tiersRequired, usePostEditor } from "./use-draft";
+import { authorsRequired, subjectTooLong, tiersRequired, usePostEditor } from "./use-draft";
 import { useNewsletterOptions, type NewsletterSend } from "./newsletter";
 import { NewsletterDelivery, newsletterDeliveryKey } from "./newsletter-delivery";
 import { PostPreview } from "./post-preview";
@@ -217,6 +217,7 @@ function PostEditor({
   const [reverted, setReverted] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [openingPreview, setOpeningPreview] = useState(false);
+  const [subjectFailure, setSubjectFailure] = useState<string>();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [words, setWords] = useState(0);
@@ -324,12 +325,29 @@ function PostEditor({
 
   const openPreview = useCallback(async () => {
     setOpeningPreview(true);
+    setSubjectFailure(undefined);
     try {
       const post = await editorRef.current.beforeNavigation();
       if (post) setPreview("/p/" + encodeURIComponent(post.uuid) + "/");
       else setPreview("");
-    } catch {
-      // Save errors appear in the editor status.
+    } catch (error) {
+      // A subject can only be corrected inside Preview. Keep a failed edit
+      // reachable without displaying a stale preview or offering Test.
+      const current = editorRef.current;
+      if (
+        current.post &&
+        current.subject !== (current.post.email_subject ?? null) &&
+        current.subject !== undefined
+      ) {
+        setSubjectFailure(
+          current.subjectInvalid
+            ? "Validation failed: " + subjectTooLong
+            : error instanceof Error
+              ? error.message
+              : "Couldn’t save this post.",
+        );
+        setPreview("/p/" + encodeURIComponent(current.post.uuid) + "/");
+      }
     } finally {
       setOpeningPreview(false);
     }
@@ -378,8 +396,10 @@ function PostEditor({
         !openingPreview
       ) {
         event.preventDefault();
-        if (!event.repeat && !editorRef.current.uploading && requireSettings())
-          setPublishOpen(true);
+        if (!event.repeat && !editorRef.current.uploading && requireSettings()) {
+          if (editorRef.current.subjectInvalid) void openPreview();
+          else setPublishOpen(true);
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -411,9 +431,11 @@ function PostEditor({
     ? authorsRequired
     : tiersInvalid
       ? tiersRequired
-      : editor.saveError instanceof AdminError && editor.saveError.status === 409
-        ? `Saving failed! Someone else is editing this ${type}.`
-        : editor.saveError?.message;
+      : editor.subjectInvalid
+        ? subjectTooLong
+        : editor.saveError instanceof AdminError && editor.saveError.status === 409
+          ? `Saving failed! Someone else is editing this ${type}.`
+          : editor.saveError?.message;
 
   return (
     <main
@@ -471,7 +493,7 @@ function PostEditor({
                     className="mr-1.5 inline align-text-bottom"
                   />
                   <span role="alert">{saveMessage}</span>{" "}
-                  {!authorsInvalid && !tiersInvalid && (
+                  {!authorsInvalid && !tiersInvalid && !editor.subjectInvalid && (
                     <Button
                       type="button"
                       className="hover:underline"
@@ -576,6 +598,7 @@ function PostEditor({
                   }
                   onClick={() => {
                     if (!requireSettings()) return;
+                    if (editor.subjectInvalid) return void openPreview();
                     if (manualUpdate) save();
                     else setPublishOpen(true);
                   }}
@@ -694,6 +717,27 @@ function PostEditor({
           url={preview}
           post={editor.post}
           newsletter={audienceAvailable ? newsletter : undefined}
+          subject={
+            audienceAvailable &&
+            editor.subject !== undefined &&
+            (newsletter.settings.data?.available || subjectFailure)
+              ? {
+                  value: editor.subject,
+                  fallback: editor.post?.title ?? title,
+                  invalid: editor.subjectInvalid,
+                  preparationError: subjectFailure,
+                  saveError: editor.saveError ? saveMessage : undefined,
+                  pending: editor.dirty || editor.saving,
+                  change: editor.stageSubject,
+                  commit: () => {
+                    void editor
+                      .flush(!!subjectFailure)
+                      .then(() => setSubjectFailure(undefined))
+                      .catch(() => {});
+                  },
+                }
+              : undefined
+          }
           testEmail={
             access.canSendTestEmail && newsletter.settings.data?.available ? staff.email : undefined
           }

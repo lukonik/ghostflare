@@ -145,6 +145,8 @@ Open **Preview → Email** to compare free and paid views or select a tier. Swit
 
 On the [disposable delivery setup](#test-newsletter-delivery), an Owner, Administrator, Editor or Super Editor can choose **Test** beside **From**. The address starts with the signed-in staff email. Enter a single synthetic `@example.test` address and press Enter or **Send**. Check the confirmation and press Escape to return to **Test**. An Author can preview without sending. The [draft test comparison](../migration/remediation/G15e-test-send.md) checks the private draft, the selected list and the absence of a newsletter edition.
 
+To change the [draft subject](../migration/remediation/G15e-subject.md), open **Preview → Email** and select the Desktop preview device. This also works in a narrow browser. Mobile displays the subject as text. Press Enter or move focus out of the field to save. Clear it to use the post title again. The limit is 300 characters. **Test** stays unavailable until edits are saved. If a long subject prevents Preview from opening, shorten it on the error screen and press Enter.
+
 ## Test newsletter delivery
 
 Apply [migration 0032](../packages/database/migrations/0032_scheduled_newsletters.sql) after 0031. To [schedule an article with a newsletter](../migration/remediation/G15h-scheduled.md) on the disposable site, send `PUT /ghost/api/admin/posts/{id}/?newsletter={slug}` as Owner. In `posts[0]`, include the draft’s latest `updated_at`, `status` set to `scheduled` and a future `published_at` in UTC. Omit `email_segment` to select all eligible subscribers of that list. Check the saved `newsletter`, `email_segment` and null `email`. A manual publication or the due tick creates the edition. **Closing signup does not cancel this send.**
