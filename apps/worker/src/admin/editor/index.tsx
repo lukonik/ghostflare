@@ -243,6 +243,7 @@ function PostEditor({
   const newsletter = useNewsletterOptions(
     editor.post,
     audienceAvailable && (publishOpen || preview !== null),
+    staff.id,
   );
   const canCreditOthers = canEdit && !access.ownPostsOnly;
   const authorsInvalid = canCreditOthers && editor.authors.length === 0;

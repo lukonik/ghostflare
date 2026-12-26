@@ -37,7 +37,18 @@ export function defaultAudience(
   visibility: PostVisibility,
   tierIds: readonly string[],
   tiers: NewsletterOptions["tiers"] = [],
+  filter: unknown = null,
 ): Audience {
+  if (filter !== null) {
+    // Do not silently expand an unsupported saved filter to the post audience.
+    const all = filter === "all" || filter === `${freeSegment},${paidSegment}`;
+    return {
+      free: all || filter === freeSegment,
+      paid: all || filter === paidSegment,
+      specific: false,
+      tierSlugs: [],
+    };
+  }
   const all = visibility === "public" || visibility === "members";
   return {
     free: all,
@@ -77,7 +88,7 @@ function RecipientCheckbox({
   children: ReactNode;
 }) {
   return (
-    <label className="flex min-h-6 items-center gap-2">
+    <label className="flex min-h-4 items-center gap-2">
       <input
         type="checkbox"
         data-testid={testId}
@@ -196,6 +207,8 @@ function RecipientTierPicker({
 
 export function NewsletterAudience({
   options,
+  open,
+  onToggle,
   canCount,
   audience,
   selectedCount,
@@ -203,6 +216,8 @@ export function NewsletterAudience({
   onChange,
 }: {
   options: NewsletterOptions;
+  open: boolean;
+  onToggle: () => void;
   canCount: boolean;
   audience: Audience;
   selectedCount: ReturnType<typeof useRecipientCount>;
@@ -211,12 +226,21 @@ export function NewsletterAudience({
 }) {
   const details = useId();
   const newsletterLabel = useId();
-  const [open, setOpen] = useState(false);
   const { newsletters, tiers, directory, tierDirectory, selected } = options;
+  const showPaid = options.settings.data?.paid === true;
+  // The untouched default includes complimentary subscribers. Once the writer
+  // edits the selection, Ghost drops the paid segment when Stripe is absent.
+  function edit(patch: Partial<Audience>) {
+    onChange({ ...audience, ...patch, ...(!showPaid && { paid: false }) });
+  }
   const specificFilter = specificSegment(audience);
   const recipientFilter = audienceSegment(audience);
   const free = useRecipientCount(selected, freeSegment, canCount && open && !directory.isError);
-  const paid = useRecipientCount(selected, paidSegment, canCount && open && !directory.isError);
+  const paid = useRecipientCount(
+    selected,
+    paidSegment,
+    showPaid && canCount && open && !directory.isError,
+  );
   const specific = useRecipientCount(
     selected,
     specificFilter,
@@ -240,7 +264,7 @@ export function NewsletterAudience({
       ]
         .filter(Boolean)
         .join(" ")
-    : "No recipients selected";
+    : "Not sent as newsletter";
 
   return (
     <div data-testid="publish-setting-email-recipients">
@@ -248,8 +272,8 @@ export function NewsletterAudience({
         type="button"
         aria-expanded={open}
         aria-controls={details}
-        className="flex min-h-13 w-full items-center gap-3 rounded px-1 text-left hover:bg-gray-50"
-        onClick={() => setOpen(!open)}
+        className="flex min-h-14 w-full items-center gap-3 px-1 text-left"
+        onClick={onToggle}
       >
         <UsersRound size={16} aria-hidden className="shrink-0" />
         <span aria-live="polite" className="min-w-0 wrap-break-word">
@@ -263,7 +287,7 @@ export function NewsletterAudience({
           className={`ml-auto shrink-0 ${open ? "rotate-180" : ""}`}
         />
       </Button>
-      <div id={details} hidden={!open} className="space-y-4 pb-4 pl-8 pr-1 text-[13px]">
+      <div id={details} hidden={!open} className="space-y-4 pb-5 pl-8 pr-1 text-[13px] leading-4">
         {directory.isPending ? (
           <p role="status">Loading newsletters…</p>
         ) : directory.isError ? (
@@ -277,28 +301,30 @@ export function NewsletterAudience({
           <p>No active newsletters.</p>
         ) : (
           <>
-            <fieldset disabled={defaultTiersPending} className="min-w-0">
+            <fieldset disabled={defaultTiersPending} className="grid min-w-0 gap-3">
               <legend className="sr-only">Newsletter recipients</legend>
               {defaultTiersPending && <p role="status">Loading recipient tiers…</p>}
               <RecipientCheckbox
                 testId="publish-recipient-free"
                 checked={audience.free}
-                onChange={(free) => onChange({ ...audience, free })}
+                onChange={(free) => edit({ free })}
               >
                 Free {canCount && !free.isError && countLabel(free.data)}
               </RecipientCheckbox>
-              <RecipientCheckbox
-                testId="publish-recipient-paid"
-                checked={audience.paid}
-                onChange={(paid) => onChange({ ...audience, paid })}
-              >
-                Paid {canCount && !paid.isError && countLabel(paid.data)}
-              </RecipientCheckbox>
-              {tiers.length > 0 && (
+              {showPaid && (
+                <RecipientCheckbox
+                  testId="publish-recipient-paid"
+                  checked={audience.paid}
+                  onChange={(paid) => edit({ paid })}
+                >
+                  Paid {canCount && !paid.isError && countLabel(paid.data)}
+                </RecipientCheckbox>
+              )}
+              {(tiers.length > 1 || audience.specific) && (
                 <RecipientCheckbox
                   testId="publish-recipient-specific"
                   checked={audience.specific}
-                  onChange={(specific) => onChange({ ...audience, specific })}
+                  onChange={(specific) => edit({ specific })}
                 >
                   Specific people{" "}
                   {canCount && !specific.isError && specificFilter && countLabel(specific.data)}
@@ -308,7 +334,7 @@ export function NewsletterAudience({
                 <RecipientTierPicker
                   tiers={tiers}
                   selected={audience.tierSlugs}
-                  onChange={(tierSlugs) => onChange({ ...audience, tierSlugs })}
+                  onChange={(tierSlugs) => edit({ tierSlugs })}
                 />
               )}
               {tierDirectory.isError && (

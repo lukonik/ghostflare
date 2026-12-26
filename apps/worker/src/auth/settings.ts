@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import { analyticsConfig } from "../analytics/provider";
 import { signupSettings } from "../members/signup-access";
+import type { BillingEnv } from "../members/stripe";
 import { failure, forbidden, readBody, respond } from "./http";
 import type { AdminIdentity } from "./roles";
 import type { StaffContext } from "./staff";
@@ -95,7 +96,7 @@ function navigation(key: string, value: unknown, origin: string) {
 
 async function browse(
   site: AdminPublicationSettings,
-  env: StaffContext["env"],
+  env: StaffContext["env"] & BillingEnv,
   group?: string | null,
 ) {
   const groups = group?.split(",");
@@ -124,6 +125,12 @@ async function browse(
     for (const [key, value] of Object.entries(signupSettings(site.members_signup_access))) {
       settings.push({ key, value });
     }
+    settings.push({
+      key: "paid_members_enabled",
+      value:
+        site.members_signup_access !== "none" &&
+        Boolean(env.STRIPE_WEBHOOK_SECRET && (env.STRIPE_RESTRICTED_KEY || env.STRIPE_API_URL)),
+    });
   }
   if (!groups || groups.includes("portal"))
     settings.push({ key: "portal_name", value: site.portal_name });

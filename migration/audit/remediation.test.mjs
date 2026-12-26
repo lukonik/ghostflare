@@ -19,6 +19,7 @@ const laterFindings = new Set([
   "G15h #108",
   "G15h #109",
   "G15h #110",
+  "G15h #111",
   "G15i #107",
 ]);
 const check = (modules = saved.modules, tests = files, later = laterFindings) =>
@@ -256,6 +257,9 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G15h", 110, "clients/admin", ["subscription-controls.test.ts"], 4],
   ["G15h", 110, "clients/portal", [], 1],
   ["G15h", 110, "ghost", ["subscription-controls-api.test.ts"], 4],
+  ["G15h", 111, "clients/admin", [], 7],
+  ["G15h", 111, "clients/admin-x-framework", [], 1],
+  ["G15h", 111, "ghost", [], 1],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

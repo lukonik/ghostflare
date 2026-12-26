@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getAdmin } from "../api";
+import { publicationQuery, type SettingsResponse } from "../publication-query";
 import { useTiers } from "../tiers/api";
 import type { Post } from "./content";
 
@@ -52,7 +53,23 @@ function storePick(id: string, slug: string | undefined) {
   }
 }
 
-export function useNewsletterOptions(post: Post | undefined, enabled: boolean) {
+function publishSettings({ settings }: SettingsResponse) {
+  const read = (key: string) => settings.find((row) => row.key === key)?.value;
+  const access = read("members_signup_access");
+  const mode = read("editor_default_email_recipients");
+  const filter = mode === "filter" ? read("editor_default_email_recipients_filter") : null;
+  const useFilter = Boolean(filter && filter !== "none");
+  return {
+    available:
+      (access === "all" || access === "invite" || access === "paid") &&
+      (mode === "visibility" || mode === "filter"),
+    defaultToEmail: mode === "visibility" || useFilter,
+    filter: useFilter ? filter : null,
+    paid: read("paid_members_enabled") === true,
+  };
+}
+
+export function useNewsletterOptions(post: Post | undefined, enabled: boolean, staffId: string) {
   const draftId = post?.status === "draft" ? post.id : undefined;
   const [pick, setPick] = useState(() => ({
     draftId,
@@ -65,6 +82,12 @@ export function useNewsletterOptions(post: Post | undefined, enabled: boolean) {
       slug: draftId ? (readPicks().get(draftId)?.slug ?? unboundPick) : undefined,
     });
   }
+  const settings = useQuery({
+    ...publicationQuery(staffId),
+    enabled,
+    select: publishSettings,
+    refetchOnWindowFocus: false,
+  });
   const directory = useQuery({
     queryKey: ["admin", "editor-newsletters"],
     queryFn: () =>
@@ -103,6 +126,7 @@ export function useNewsletterOptions(post: Post | undefined, enabled: boolean) {
     selected,
     tiers,
     directory,
+    settings,
     tierDirectory,
     deliveryEnabled: directory.data?.meta?.newsletter_delivery_enabled === true,
     choose,

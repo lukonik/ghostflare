@@ -17,6 +17,28 @@ test("Authors and Editors can preview without receiving the member directory", a
           })
         ).status(),
       ).toBe(201);
+      // Specific people requires more than the default paid tier.
+      const tier = { name: "Harbor Pass", monthly_price: 800, yearly_price: 8000, currency: "usd" };
+      expect((await owner.post(admin + "tiers/", { data: { tiers: [tier] } })).status()).toBe(201);
+      if (!worker) {
+        // Use the same loopback billing fixture as the paid preview comparison.
+        expect(
+          (
+            await owner.put(admin + "settings/", {
+              data: {
+                settings: [
+                  { key: "stripe_secret_key", value: "sk_test_parity" },
+                  { key: "stripe_publishable_key", value: "pk_test_parity" },
+                ],
+              },
+            })
+          ).status(),
+        ).toBe(200);
+      }
+      const { settings } = await (await owner.get(admin + "settings/")).json();
+      expect(settings).toContainEqual(
+        expect.objectContaining({ key: "paid_members_enabled", value: true }),
+      );
       const staff = await openViewer();
       const author = await inviteAuthor(page, staff, mailUrl, origin);
       const directory = await staff.request.get(admin + "newsletters/?limit=all");
@@ -113,6 +135,7 @@ test("Authors and Editors can preview without receiving the member directory", a
       await free.uncheck();
       await free.check();
       expect(await free.isChecked()).toBe(true);
+      await staff.getByTestId("publish-recipient-paid").waitFor();
       if (worker) {
         // Admin returns all computed tiers for a public post. Opting into
         // specific recipients must not silently select that whole list.
@@ -122,10 +145,10 @@ test("Authors and Editors can preview without receiving the member directory", a
         const selection = staff.getByTestId("publish-recipient-segments");
         await selection.getByRole("combobox").waitFor();
         expect(await selection.getByRole("button", { name: /^Remove / }).count()).toBe(0);
-        await recipients.getByText("No recipients selected", { exact: true }).waitFor();
+        await recipients.getByText("Not sent as newsletter", { exact: true }).waitFor();
       }
       expect(memberReads).toEqual([]);
     },
-    { port: 2510, bulkMail: true },
+    { port: 2510, bulkMail: true, stripeSecret: "parity-fixture" },
   );
 });

@@ -3326,6 +3326,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 111,
+    finding: "G15h",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/publish/use-publish-inputs.ts",
+        "Read subscription policy for the publish flow",
+      ],
+      [
+        "clients/admin/src/editor/publish/publish-options.ts",
+        "Choose publish mode and recipients and construct the immediate publish command",
+      ],
+      [
+        "clients/admin/src/editor/publish/components/options-step.tsx",
+        "Show available publish choices and recipient controls",
+      ],
+      [
+        "clients/admin/src/editor/publish/components/confirm-step.tsx",
+        "Review the site publication and newsletter delivery before confirmation",
+      ],
+      [
+        "clients/admin/src/editor/publish/components/email-recipients-options.tsx",
+        "Determine paid recipient availability for the immediate publish flow",
+      ],
+      [
+        "clients/admin/src/editor/publish/components/recipient-select.tsx",
+        "Show free and available paid recipient choices for immediate publication",
+      ],
+      [
+        "clients/admin/src/editor/publish/use-publish-flow.ts",
+        "Capture and dispatch the confirmed publication intent",
+      ],
+    ],
+  },
+  {
+    issue: 111,
+    finding: "G15h",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/utils/recipient-filter.ts",
+        "Drop the unavailable paid segment after editing Free without Stripe",
+      ],
+    ],
+  },
+  {
+    issue: 111,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/settings-helpers/settings-helpers.js",
+        "Calculate whether paid members are enabled for recipient choices",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

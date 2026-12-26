@@ -488,6 +488,357 @@ test("Deliver the selected newsletter and retry only the failed recipient", asyn
   );
 });
 
+async function confirmPublication(page: Page, draft: Post) {
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === postPath + draft.id + "/" &&
+        r.request().method() === "PUT" &&
+        r.request().postDataJSON()?.posts?.[0]?.status === "published",
+    ),
+    page.getByTestId("publish-confirm").click(),
+  ]);
+  expect(response.status()).toBe(200);
+  expect(response.request().postDataJSON().posts[0].updated_at).toBe(draft.updated_at);
+  return response;
+}
+
+async function confirmFreePublication(page: Page, draft: Post) {
+  await page.getByTestId("publish-continue").click();
+  await expect
+    .poll(() => page.getByTestId("publish-flow-confirm").innerText())
+    .toContain("delivered to 1 free subscriber.");
+  const response = await confirmPublication(page, draft);
+  expect(new URL(response.url()).searchParams.getAll("email_segment")).toEqual(["status:free"]);
+  const {
+    posts: [post],
+  } = await response.json();
+  await expect
+    .poll(() => sending(page.request, post.email.id), { timeout: 15000 })
+    .toMatchObject({
+      status: "submitted",
+      progress: { completed: 1, total: 1 },
+    });
+}
+
+test("Owner editor publishes under Public, Nobody and restored Public", async () => {
+  await withMemberPublication(
+    async ({ page, password, mailUrl, openViewer }) => {
+      const api = page.request;
+      await signIn(api, password);
+      const viewer = await openViewer();
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const provider = mailbox(mailUrl);
+      const { newsletters } = await json(
+        await api.get(admin + "newsletters/"),
+        200,
+        "Read newsletter",
+      );
+      expect(newsletters).toHaveLength(1);
+      const [primary] = newsletters;
+      expect(primary.status).toBe("active");
+      await addMember(api, recipients.first, [primary]);
+      await addMember(api, recipients.retry, [primary]);
+      await addMember(api, recipients.unsubscribed, []);
+
+      async function scene(name: string) {
+        if (changed) return;
+        for (const width of [390, 1280]) {
+          await page.setViewportSize({ width, height: width === 1280 ? 800 : 844 });
+          await page.evaluate(() => document.fonts.ready.then(() => true));
+          await page.screenshot({
+            path: `test-results/newsletter-delivery/${worker ? "worker" : "ghost"}-${name}-${width}.png`,
+            animations: "disabled",
+          });
+        }
+      }
+
+      let attempts = 0;
+      for (const [edition, value] of [
+        ["Morning", "all"],
+        ["Midday", "none"],
+        ["Evening", "all"],
+      ] as const) {
+        const send = value === "all";
+        const key = "members_signup_access";
+        const settings = admin + "settings/";
+        if (edition !== "Morning") {
+          await json(
+            await api.put(settings, { data: { settings: [{ key, value }] } }),
+            200,
+            "Change signup policy",
+          );
+        }
+        const { settings: rows } = await json(await api.get(settings), 200, "Read signup policy");
+        expect(rows).toContainEqual(expect.objectContaining({ key, value }));
+        expect(rows).toContainEqual(
+          expect.objectContaining({ key: "paid_members_enabled", value: false }),
+        );
+        const name = edition + " crossings";
+        const body = "Boarding information for " + name + ".";
+        const draft = await addDraft(api, name, body);
+        const resource = postPath + draft.id + "/";
+        // Start a new Admin document so the editor fetches the current signup policy.
+        await page.goto("about:blank");
+        await page.goto("/ghost/#/editor/post/" + draft.id);
+        await page.getByRole("button", { name: "Publish", exact: true }).click();
+        const mode = page.getByTestId("publish-setting-publish-type").getByRole("button");
+        const audience = page.getByTestId("publish-setting-email-recipients");
+        const next = page.getByTestId("publish-continue");
+        await next.waitFor();
+        await expect.poll(() => next.isEnabled()).toBe(true);
+        await scene(edition + "-options");
+        expect(await mode.innerText(), name + " initial mode").toBe(
+          send ? "Publish and email" : "Publish on site",
+        );
+        expect(await mode.isEnabled()).toBe(send);
+        expect(await audience.count()).toBe(send ? 1 : 0);
+        if (send) {
+          const subscribers = audience.getByRole("button", {
+            name: "All 2 subscribers",
+            exact: true,
+          });
+          await subscribers.waitFor();
+          await mode.click();
+          const both = page.getByRole("radio", { name: "Publish and email" });
+          const web = page.getByRole("radio", { name: "Publish only" });
+          expect(await both.isChecked()).toBe(true);
+          expect(await both.isEnabled()).toBe(true);
+          expect(await web.isChecked()).toBe(false);
+          expect(await web.isEnabled()).toBe(true);
+          // Email-only editions remain a separate delivery gap (G08/G12).
+          expect(await page.getByRole("radio", { name: "Email only" }).count()).toBe(
+            worker ? 0 : 1,
+          );
+          await scene(edition + "-modes");
+          await web.click();
+          const disabled = audience.getByRole("button", { name: "Not sent as newsletter" });
+          await disabled.waitFor();
+          expect(await disabled.isDisabled()).toBe(true);
+          if (!(await both.isVisible())) await mode.click();
+          await both.click();
+          await subscribers.click();
+          const free = audience.getByRole("checkbox", { name: /^Free/ });
+          expect(await free.isChecked()).toBe(true);
+          expect(await free.isEnabled()).toBe(true);
+          expect(await audience.getByRole("checkbox").count()).toBe(1);
+          expect(await audience.innerText()).not.toMatch(/Paid|Specific/);
+          await expect.poll(() => audience.innerText()).toMatch(/Free\s*\(2\)/);
+          await scene(edition + "-recipients");
+        } else {
+          expect(await page.getByRole("radio").count()).toBe(0);
+        }
+        await next.click();
+        const confirm = page.getByTestId("publish-confirm");
+        await confirm.waitFor();
+        const review = page.getByTestId("publish-flow-confirm");
+        await scene(edition + "-review");
+        expect(await confirm.innerText()).toBe(
+          send ? "Publish & send, right now" : "Publish post, right now",
+        );
+        const summary = await review.innerText();
+        expect(summary).toContain(
+          send
+            ? "Your post will be published on your site, and delivered to all 2 subscribers."
+            : "Your post will be published on your site.",
+        );
+        if (!send) expect(summary).not.toMatch(/send|subscriber|deliver|email/i);
+        expect(await provider.requestCount()).toBe(attempts);
+        const response = await confirmPublication(page, draft);
+        const query = new URL(response.url()).searchParams;
+        expect(query.getAll("newsletter")).toEqual(send ? [primary.slug] : []);
+        expect(query.getAll("email_segment")).toEqual(send ? ["all"] : []);
+        const [submitted] = response.request().postDataJSON().posts;
+        expect(submitted.status).toBe("published");
+        if (submitted.title !== undefined) expect(submitted.title).toBe(name);
+        expect(submitted.email_only).toBeFalsy();
+        expect(submitted.newsletter).toBeUndefined();
+        expect(submitted.email_segment).toBeUndefined();
+        const {
+          posts: [published],
+        } = await response.json();
+        const expected = { id: draft.id, title: name, status: "published" };
+        expect(published).toMatchObject(expected);
+        if (send) {
+          expect(published.email_segment).toBe("all");
+          expect(published.newsletter).toMatchObject({ id: primary.id, slug: primary.slug });
+          assert(published.email?.id);
+          await expect
+            .poll(() => sending(api, published.email.id), { timeout: 15000 })
+            .toMatchObject({
+              status: "submitted",
+              progress: { completed: 2, total: 2 },
+            });
+        } else {
+          expect(published).toMatchObject({ email: null, newsletter: null });
+        }
+        const {
+          posts: [post],
+        } = await json(await api.get(resource), 200, "Read published post");
+        expect(post).toMatchObject(expected);
+        if (send) {
+          expect(post.email_segment).toBe("all");
+          expect(post.newsletter).toMatchObject({ id: primary.id, slug: primary.slug });
+          expect(post.email).toMatchObject({
+            id: published.email.id,
+            status: "submitted",
+            email_count: 2,
+            subject: name,
+          });
+        } else {
+          expect(post).toMatchObject({ email: null, newsletter: null });
+        }
+        const article = await viewer.request.get("/" + post.slug + "/");
+        expect(article.status()).toBe(200);
+        expect(await article.text()).toContain(body);
+        const { attempts: deliveries, waiting } = await provider.read();
+        expect(waiting).toEqual([]);
+        const messages = deliveries.slice(attempts);
+        if (send) attempts += 2;
+        expect(deliveries).toHaveLength(attempts);
+        expect(await provider.requestCount()).toBe(attempts);
+        const addresses = messages.map(({ to }) => to).sort();
+        if (changed && !send) addresses.push(recipients.unsubscribed);
+        expect(addresses, name + " editor provider recipients").toEqual(
+          send ? [recipients.first, recipients.retry].sort() : [],
+        );
+        for (const message of messages) {
+          expect(message.outcome).toBe("accepted");
+          expect(message.subject).toBe(name);
+          expect(message.html.includes(body) && message.plaintext.includes(body)).toBe(true);
+        }
+      }
+    },
+    { port: 37420, acceptBulk: true },
+  );
+});
+
+test("Editing Free without Stripe omits complimentary subscribers from the editor send", async () => {
+  await withMemberPublication(
+    async ({ page, password, mailUrl }) => {
+      const api = page.request;
+      await signIn(api, password);
+      const provider = mailbox(mailUrl);
+      const {
+        newsletters: [primary],
+      } = await json(await api.get(admin + "newsletters/"), 200, "Read newsletter");
+      await addMember(api, recipients.first, [primary]);
+      await addComplimentaryMember(api, primary);
+      const draft = await addDraft(api, "Free reader crossings");
+      await page.goto("/ghost/#/editor/post/" + draft.id);
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      const audience = page.getByTestId("publish-setting-email-recipients");
+      await audience.getByRole("button", { name: "All 2 subscribers" }).click();
+      expect(await audience.getByRole("checkbox", { name: /^Paid/ }).count()).toBe(0);
+      const free = audience.getByRole("checkbox", { name: /^Free/ });
+      await free.uncheck();
+      await audience.getByRole("button", { name: "Not sent as newsletter" }).waitFor();
+      await page
+        .getByText(
+          "No recipients are selected, so this post will be published without being emailed.",
+        )
+        .waitFor();
+      await page.getByTestId("publish-continue").click();
+      await page
+        .getByTestId("publish-confirm")
+        .filter({ hasText: "Publish post, right now" })
+        .waitFor();
+      expect(await page.getByTestId("publish-flow-confirm").innerText()).toContain(
+        "It won’t be sent as a newsletter, because no recipients are selected.",
+      );
+      await page.getByTestId("publish-back-to-settings").click();
+      if (!(await free.isVisible())) await audience.getByRole("button").first().click();
+      expect(await free.isChecked()).toBe(false);
+      await free.check();
+      await expect.poll(() => audience.innerText()).toMatch(/1 free subscriber/);
+      await confirmFreePublication(page, draft);
+      const addresses = (await provider.read()).attempts.map(({ to }) => to);
+      if (changed) addresses.push(recipients.comped);
+      expect(addresses, "Edited Free audience").toEqual([recipients.first]);
+      expect(await provider.requestCount()).toBe(1);
+
+      // The stored filter from #110 must survive disabling and reopening subscriptions.
+      const settings = admin + "settings/";
+      for (const values of [
+        {
+          editor_default_email_recipients: "filter",
+          editor_default_email_recipients_filter: "status:free",
+        },
+        { members_signup_access: "none" },
+        { members_signup_access: "all" },
+      ]) {
+        await json(
+          await api.put(settings, {
+            data: { settings: Object.entries(values).map(([key, value]) => ({ key, value })) },
+          }),
+          200,
+          "Save the default filter and restore access",
+        );
+      }
+      const filtered = await addDraft(api, "Saved free audience");
+      await page.goto("about:blank");
+      await page.goto("/ghost/#/editor/post/" + filtered.id);
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await audience.getByRole("button", { name: "1 free subscriber", exact: true }).waitFor();
+      await confirmFreePublication(page, filtered);
+      expect((await provider.read()).attempts.map(({ to }) => to)).toEqual([
+        recipients.first,
+        recipients.first,
+      ]);
+      expect(await provider.requestCount()).toBe(2);
+    },
+    { port: 37430, acceptBulk: true, complimentaryTiers: true },
+  );
+});
+
+test.skipIf(!worker || changed)(
+  "A failed publish input can be retried without changing the draft or sending",
+  async () => {
+    await withMemberPublication(
+      async ({ page, password, mailUrl }) => {
+        const api = page.request;
+        await signIn(api, password);
+        const {
+          newsletters: [primary],
+        } = await json(await api.get(admin + "newsletters/"), 200, "Read newsletter");
+        await addMember(api, recipients.first, [primary]);
+        const provider = mailbox(mailUrl);
+        const draft = await addDraft(api, "Review before departure");
+        await page.goto("/ghost/#/editor/post/" + draft.id);
+        const publish = page.getByRole("button", { name: "Publish", exact: true });
+        await publish.waitFor();
+        for (const input of ["settings/", "newsletters/"]) {
+          const path = (url: URL) => url.pathname === admin + input;
+          await page.route(path, (route) =>
+            route.fulfill({
+              status: 503,
+              json: { errors: [{ message: "Temporarily unavailable" }] },
+            }),
+          );
+          await publish.click();
+          const dialog = page.getByTestId("publish-flow-modal");
+          await dialog
+            .getByRole("alert")
+            .filter({ hasText: "Couldn’t load publication settings." })
+            .waitFor();
+          expect(await dialog.getByTestId("publish-continue").count()).toBe(0);
+          expect(await dialog.getByTestId("publish-confirm").count()).toBe(0);
+          await page.unroute(path);
+          await dialog.getByRole("button", { name: "Try again" }).click();
+          await dialog.getByRole("button", { name: "Publish and email" }).waitFor();
+          await dialog.getByRole("button", { name: "Close publishing" }).click();
+        }
+        const {
+          posts: [saved],
+        } = await json(await api.get(postPath + draft.id + "/"), 200, "Read untouched draft");
+        expect(saved).toMatchObject({ status: "draft", updated_at: draft.updated_at, email: null });
+        expect(await provider.requestCount()).toBe(0);
+      },
+      { port: 37440, acceptBulk: true },
+    );
+  },
+);
+
 test("Immediate Admin newsletter delivery reaches existing subscribers under Nobody", async () => {
   await withMemberPublication(
     async ({ page, password, mailUrl, openViewer }) => {
