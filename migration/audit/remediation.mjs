@@ -3647,6 +3647,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 120,
+    finding: "G08f",
+    group: "ghost",
+    tests: ["newsletter-test-send.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Apply the site test email budget before authorization on preview POST only",
+      ],
+      [
+        "ghost/core/server/web/shared/middleware/api/spam-prevention.ts",
+        "Share one test email wait across callers and failed requests",
+      ],
+      [
+        "ghost/core/server/api/endpoints/email-previews.js",
+        "Require test send permission and acknowledge a successful preview submission with an empty response",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-controller.js",
+        "Resolve the draft audience and require one address before sending a test newsletter",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-service.js",
+        "Personalize a test for an address outside the member directory without publishing or tracking",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Prefix the newsletter subject for a test while keeping preview and edition subjects unchanged",
+      ],
+      [
+        "ghost/core/server/lib/mailgun/mailgun-recipient-message-id.ts",
+        "Give each intentional newsletter test a fresh message identity without creating an edition",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

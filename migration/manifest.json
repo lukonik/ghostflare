@@ -2522,7 +2522,8 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119
+          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
+          120
         ],
         "operations": [
           {
@@ -7057,6 +7058,62 @@
             "target": "packages/database/src/newsletters.ts queues the selected newsletter and recipients with the winning publication update. A replay cannot save another edition for the published post.",
             "gaps": ["G08", "G15"],
             "issues": [119]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Apply the site test email budget before authorization on preview POST only",
+            "classification": "port",
+            "target": "apps/worker/src/auth/index.ts applies the shared test email limit before choosing the caller. GET preview does not consume this budget.",
+            "gaps": ["G08"],
+            "issues": [120]
+          },
+          {
+            "path": "ghost/core/server/web/shared/middleware/api/spam-prevention.ts",
+            "operation": "Share one test email wait across callers and failed requests",
+            "classification": "port",
+            "target": "apps/worker/src/auth/limits.ts and packages/database/src/staff.ts use a site-wide D1 counter. Ten free retries precede the request that opens a six-minute wait.",
+            "gaps": ["G08"],
+            "issues": [120]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/email-previews.js",
+            "operation": "Require test send permission and acknowledge a successful preview submission with an empty response",
+            "classification": "port",
+            "target": "apps/worker/src/auth/index.ts and apps/worker/src/posts/email-preview.ts check the current staff role and return 204 only after a local receipt.",
+            "gaps": ["G08"],
+            "issues": [120]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-controller.js",
+            "operation": "Resolve the draft audience and require one address before sending a test newsletter",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email-preview.ts reads POST options from JSON, resolves the newsletter and rejects a missing or multiple-address selection.",
+            "gaps": ["G08"],
+            "issues": [120]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-service.js",
+            "operation": "Personalize a test for an address outside the member directory without publishing or tracking",
+            "classification": "port",
+            "target": "apps/worker/src/posts/email-preview.ts and apps/worker/src/posts/email-cards.ts render the chosen audience and substitute the test address with an empty example name. Existing member details remain open.",
+            "gaps": ["G08"],
+            "issues": [120]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-renderer.js",
+            "operation": "Prefix the newsletter subject for a test while keeping preview and edition subjects unchanged",
+            "classification": "port",
+            "target": "apps/worker/src/posts/delivery.ts prefixes the subject from apps/worker/src/posts/email.ts only when submitting a test.",
+            "gaps": ["G08"],
+            "issues": [120]
+          },
+          {
+            "path": "ghost/core/server/lib/mailgun/mailgun-recipient-message-id.ts",
+            "operation": "Give each intentional newsletter test a fresh message identity without creating an edition",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts uses a fresh UUID as the local JSON provider’s idempotency key per test. Ordinary deliveries keep their saved job IDs.",
+            "gaps": ["G08"],
+            "issues": [120]
           }
         ],
         "status": "in-progress",
@@ -7168,7 +7225,8 @@
           "#116 · G08f and G15h · migration/remediation/G08f-reschedule.md · packages/parity/test/newsletter-delivery.test.ts · Under Public and Nobody, Ghost 6.85.0 with MySQL and the Worker left the returned draft private without a newsletter, edition or provider request at the canceled deadline. The new schedule published once with two acceptances on the replacement list and no additional attempts on replay.",
           "#117 · G08f and G15h · migration/remediation/G08f-deadline.md · packages/parity/test/newsletter-delivery.test.ts · With Public or Nobody saved, Ghost 6.85.0 on MySQL and the Worker retained the selected newsletter after a date-only edit. The old deadline produced no requests. At the new one the same edition went from one of two submitted to two of two after the Owner retried the refusal. Replay left three requests in total.",
           "#118 · G08f and G15h · migration/remediation/G08f-overlap.md · packages/parity/test/newsletter-delivery.test.ts · Under Public and Nobody, two simultaneous triggers on Ghost 6.85.0 with MySQL and the Worker produced one public article, one edition and one acceptance for each of the two selected subscribers. A later replay preserved the revision, edition and request count.",
-          "#119 · G08f and G15h · migration/remediation/G08f-restart.md · packages/parity/test/newsletter-delivery.test.ts · Under Public and Nobody, restarting Ghost 6.85.0 with MySQL and the Worker with local D1 preserved the private schedule. Each site published once and submitted one edition to the two selected readers. Replay left the same revision, edition and two local attempts."
+          "#119 · G08f and G15h · migration/remediation/G08f-restart.md · packages/parity/test/newsletter-delivery.test.ts · Under Public and Nobody, restarting Ghost 6.85.0 with MySQL and the Worker with local D1 preserved the private schedule. Each site published once and submitted one edition to the two selected readers. Replay left the same revision, edition and two local attempts.",
+          "#120 · G08f and G08g · migration/remediation/G08f-test-send.md · packages/parity/test/newsletter-test-send.test.ts · Ghost 6.85.0 and the Worker accepted five separate tests for a single synthetic address. Both refused Authors, Contributors, invalid inputs and a twelfth rapid POST. No publication, subscriber submission or edition occurred."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -7277,7 +7335,8 @@
           "#116 · Independent review prompted checks of both lists’ active subscriber counts alongside individual subscriptions and post counts. Both sites detected a canceled post added to the observed count. See migration/sessions/phase-8.5.md for the commit. A date change while still scheduled and partial submission retries remain open.",
           "#117 · Independent review checked the controlled clock and prompted a stricter publication revision check. Both sites caught the wrong retry recipient with the request count unchanged and passed the restored cases. See migration/sessions/phase-8.5.md for the commit. Concurrent newsletter triggers and restart recovery remain open.",
           "#118 · Independent review prompted a count of published Worker revisions alongside the edition IDs. Both sites caught an extra observed edition after replay. See migration/sessions/phase-8.5.md for the commit. Restart recovery, hosted contention and multi-recipient provider batches remain open.",
-          "#119 · Independent review prompted a check that the restarted Ghost scheduler has one matching job with no pending deletion. Both targets caught an extra observed edition after replay. See migration/sessions/phase-8.5.md for the commit. Automatic timer wake-up, interrupted sends and hosted timing remain open."
+          "#119 · Independent review prompted a check that the restarted Ghost scheduler has one matching job with no pending deletion. Both targets caught an extra observed edition after replay. See migration/sessions/phase-8.5.md for the commit. Automatic timer wake-up, interrupted sends and hosted timing remain open.",
+          "#120 · Independent review tightened the check for the personalized article paragraph so the hidden preheader cannot substitute for it. Both sites detected a duplicate observed message identity. See migration/sessions/phase-8.5.md for the commit. Existing members, refusal details and the G15e editor controls remain open."
         ]
       }
     },

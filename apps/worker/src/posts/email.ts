@@ -31,6 +31,7 @@ interface EmailOptions {
   site: string;
   newsletter: Pick<Newsletter, "name" | "slug">;
   unsubscribe: string;
+  testRecipient?: string;
 }
 type Audience =
   | { status: "free" | "paid" | null; tier: string | null; member?: never }
@@ -151,6 +152,7 @@ function compose(
     status,
     postUrl,
     unsubscribe: options.unsubscribe,
+    testRecipient: options.testRecipient,
     directLinks,
   };
   const { html, template, restrictedCards, segmentedCta } = renderNewsletter(

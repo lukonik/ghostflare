@@ -5,7 +5,12 @@ import { getPostEmail } from "@ghostflare/database/newsletters";
 import { afterEach, expect, test, vi } from "vitest";
 import { databaseRuntime, migratePosts } from "../../../packages/database/test/d1";
 import type { StaffEnv } from "../src/auth";
-import { deliveryEnabled, deliverEmails, recoverEmails } from "../src/posts/delivery";
+import {
+  deliveryEnabled,
+  deliverEmails,
+  recoverEmails,
+  submitTestEmail,
+} from "../src/posts/delivery";
 import { afterPublication, publicationEmail } from "../src/posts/newsletter";
 
 const local = {
@@ -32,6 +37,41 @@ test("only enable bulk mail for a configured local queue and a loopback test pro
     expect(deliveryEnabled({ ...env, BULK_MAIL_URL: url })).toBe(false);
   expect(deliveryEnabled({ ...env, ADMIN_ORIGIN: "https://publication.example.test" })).toBe(false);
   expect(deliveryEnabled({ ...env, NEWSLETTER_QUEUE: undefined })).toBe(false);
+});
+
+test("test sends stay on loopback and never retry a refusal or a missing receipt", async () => {
+  const env = { ...local, NEWSLETTER_QUEUE: {} } as StaffEnv;
+  const proof = { subject: "Proof", html: "<p>Draft</p>", plaintext: "Draft" };
+  const send = (settings: StaffEnv, to = "proof@example.test") =>
+    submitTestEmail(settings, to, proof, local.ADMIN_ORIGIN + "/unsubscribe/");
+  const submit = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", submit);
+  for (const to of [
+    "outside@example.org",
+    "one@example.test,two@example.test",
+    "a\nb@example.test",
+  ])
+    expect(await send(env, to)).toBe("unavailable");
+  expect(await send({ ...env, BULK_MAIL_URL: "https://mail.example.test/bulk-mail/" })).toBe(
+    "unavailable",
+  );
+  expect(await send({ ...env, ADMIN_ORIGIN: "https://publication.example.test" })).toBe(
+    "unavailable",
+  );
+  expect(submit).not.toHaveBeenCalled();
+  submit
+    .mockResolvedValueOnce(new Response(null, { status: 400 }))
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(Response.redirect("https://mail.example.test/"))
+    .mockResolvedValueOnce(Response.json({}))
+    .mockRejectedValueOnce(new Error("Lost receipt"));
+  for (const expected of ["failed", "retry", "unknown", "unknown", "unknown"])
+    expect(await send(env)).toBe(expected);
+  expect(submit).toHaveBeenCalledTimes(5);
+  for (const [url, request] of submit.mock.calls) {
+    expect(url).toBe(local.BULK_MAIL_URL);
+    expect(request?.redirect).toBe("manual");
+  }
 });
 
 test("recover a committed edition after enqueue failure, even with overlapping ticks", async () => {

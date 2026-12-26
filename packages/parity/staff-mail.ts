@@ -13,6 +13,7 @@ export interface BulkAttempt {
   unsubscribeUrl: string;
   messageId?: string;
   emailId?: string;
+  testDelivery?: { openTracking: boolean; clickTracking: boolean };
   outcome: Outcome;
 }
 
@@ -70,6 +71,10 @@ async function mailgunEnvelope(
   if (!unsubscribeUrl || form.get("h:List-Unsubscribe-Post") !== "List-Unsubscribe=One-Click") {
     throw new Error("Missing one-click unsubscribe headers");
   }
+  // Mailgun omits the edition ID on a test send. Observe tracking requests
+  // on the wire, independently of the links in the rendered body.
+  const tracking = (option: string) =>
+    form.getAll(option).some((value) => value !== "no" && value !== "false");
   return {
     to,
     subject: substitute(String(form.get("subject"))),
@@ -77,6 +82,12 @@ async function mailgunEnvelope(
     plaintext: substitute(String(form.get("text"))),
     unsubscribeUrl,
     messageId: substitute(String(form.get("h:Message-Id"))),
+    ...(!form.has("v:email-id") && {
+      testDelivery: {
+        openTracking: tracking("o:tracking") || tracking("o:tracking-opens"),
+        clickTracking: tracking("o:tracking") || tracking("o:tracking-clicks"),
+      },
+    }),
     ...(newsletterAnalytics && typeof form.get("v:email-id") === "string"
       ? { emailId: String(form.get("v:email-id")) }
       : {}),
@@ -173,9 +184,8 @@ function bulkMailbox(newsletterAnalytics: boolean) {
       if (request.url?.endsWith("/messages")) {
         envelope = await mailgunEnvelope(request, newsletterAnalytics);
       } else {
-        const { to, subject, html, plaintext, unsubscribeUrl, headers } = JSON.parse(
-          (await requestBody(request, 1_000_000)).toString(),
-        );
+        const data = JSON.parse((await requestBody(request, 1_000_000)).toString());
+        const { to, subject, html, plaintext, unsubscribeUrl, headers } = data;
         const messageId = request.headers["idempotency-key"];
         if (
           !syntheticAddress(to) ||
@@ -189,6 +199,16 @@ function bulkMailbox(newsletterAnalytics: boolean) {
           throw new Error("Invalid Worker envelope");
         }
         envelope = { to, subject, html, plaintext, unsubscribeUrl, messageId };
+        if (data.test === true) {
+          if (typeof data.trackOpens !== "boolean" || typeof data.trackClicks !== "boolean") {
+            throw new Error("Missing test tracking options");
+          }
+          envelope.testDelivery = {
+            openTracking: data.trackOpens,
+            clickTracking: data.trackClicks,
+          };
+          envelope.emailId = data.emailId;
+        }
       }
       const gate = held.get(envelope.to);
       if (gate) {

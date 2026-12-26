@@ -83,6 +83,7 @@ export type EmailTarget = {
   status: "free" | "paid" | null;
   postUrl: string;
   unsubscribe: string;
+  testRecipient?: string;
   directLinks?: Set<string>;
   member?: {
     name: string | null;
@@ -98,11 +99,11 @@ export type EmailTarget = {
 // turn an otherwise relative URL into a disallowed destination.
 export function replacements(target: EmailTarget, origin: string) {
   const { member } = target;
-  const name = member ? (member.name ?? "") : "Jamie Larson";
+  const name = member ? (member.name ?? "") : target.testRecipient ? "" : "Jamie Larson";
   const values = new Map([
     ["first_name", name.split(" ")[0]],
     ["name", name],
-    ["email", member?.email ?? "jamie@example.com"],
+    ["email", member?.email ?? target.testRecipient ?? "jamie@example.com"],
     ["uuid", member?.uuid ?? "example-uuid"],
     ["status", member?.status === "comped" ? "complimentary" : (target.status ?? "paid")],
     ["unsubscribe_url", target.unsubscribe],

@@ -631,15 +631,15 @@ try {
 Run from the repository root with the [owner-session prerequisites](#compare-owner-sessions). Leave ports 2500–2502, 2510–2512 and 2520–2521 free and unset `PARITY_TARGET` and `PARITY_WORKER` for the reference runs. Each run creates a disposable local publication. The Ghost fixture uses complimentary tiers, synthetic Stripe keys routed to the existing loopback fake and a local Mailgun endpoint that counts and rejects delivery requests.
 
 ```powershell
-pnpm parity newsletter-
-pnpm parity newsletter- --mode changed
-pnpm parity newsletter-
+pnpm parity test/newsletter-preview.test.ts test/newsletter-roles.test.ts test/newsletter-cards.test.ts
+pnpm parity test/newsletter-preview.test.ts test/newsletter-roles.test.ts test/newsletter-cards.test.ts --mode changed
+pnpm parity test/newsletter-preview.test.ts test/newsletter-roles.test.ts test/newsletter-cards.test.ts
 pnpm build
 $env:PARITY_WORKER = "1"
 try {
-    pnpm parity newsletter-
-    pnpm parity newsletter- --mode changed
-    pnpm parity newsletter-
+    pnpm parity test/newsletter-preview.test.ts test/newsletter-roles.test.ts test/newsletter-cards.test.ts
+    pnpm parity test/newsletter-preview.test.ts test/newsletter-roles.test.ts test/newsletter-cards.test.ts --mode changed
+    pnpm parity test/newsletter-preview.test.ts test/newsletter-roles.test.ts test/newsletter-cards.test.ts
 } finally { Remove-Item Env:PARITY_WORKER }
 ```
 
@@ -650,6 +650,24 @@ Each changed run should exit 1 with three failures. The checks insert the protec
 - [Role checks](test/newsletter-roles.test.ts) verify Author and Editor access to preview, member directory denial, invalid parameters and a relative link with query and fragment. The Editor changes the audience without a member lookup. The Worker also checks that a public post starts with no specific tiers selected.
 - [Email cards](test/newsletter-cards.test.ts) reopens saved Koenig cards, checks the sample name, status, formatted link and audience-specific buttons in HTML and plaintext, then checks the UUID preview, published page and keyed API for email-only content. The Worker also checks oversized documents and invalid links after personalization.
 - Compare `ghost` and `worker` screenshots in ignored `packages/parity/test-results/newsletter-preview/`. The audience and desktop email preview are 1280 × 800. The phone frame is captured at 390 × 844. All browser requests stay local. Compare the selected newsletter and tier, subscriber count, subject, formatting, links, and the mobile paywall.
+
+## Send a test newsletter without publishing
+
+Use the [local delivery setup](#compare-newsletter-delivery) with Docker, Chrome and ports 37520 and 37521 free. Leave `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [paired test](test/newsletter-test-send.test.ts) uses the controlled clock fixture to count editions in MySQL and D1. It never triggers publication.
+
+```powershell
+pnpm build
+try {
+    foreach ($target in 0, 1) {
+        $env:PARITY_WORKER = "$target"
+        pnpm parity test/newsletter-test-send.test.ts
+        pnpm parity test/newsletter-test-send.test.ts --mode changed
+        pnpm parity test/newsletter-test-send.test.ts
+    }
+} finally { Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue }
+```
+
+Expect five local submissions with distinct identities and no newsletter edition. The twelfth rapid POST returns 429. Preview GET still works. Changed mode copies the first observed identity over the second and should fail at **Distinct test message identities**. The [results](../../migration/remediation/G08f-test-send.md) cover the six staff roles, validation, draft and subscription checks. Keep messages, links and identifiers private.
 
 ## Compare newsletter performance
 

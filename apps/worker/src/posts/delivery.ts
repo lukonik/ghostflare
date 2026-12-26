@@ -56,6 +56,16 @@ export async function recoverEmails(env: StaffEnv) {
     await env.NEWSLETTER_QUEUE.sendBatch(ids.map((emailId) => ({ body: { emailId } })));
 }
 
+function unsubscribeHeaders(url: string) {
+  return {
+    unsubscribeUrl: url,
+    headers: {
+      "List-Unsubscribe": "<" + url + ">",
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
+  };
+}
+
 async function envelope(env: Configured, job: Delivery, site: string, newsletter: Newsletter) {
   const { post, member } = job;
   const link = new URL(unsubscribeUrl(env, member.uuid));
@@ -77,16 +87,35 @@ async function envelope(env: Configured, job: Delivery, site: string, newsletter
     to: member.email,
     trackOpens: job.track_opens,
     ...message,
-    unsubscribeUrl: link.href,
-    headers: {
-      "List-Unsubscribe": "<" + link.href + ">",
-      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-    },
+    ...unsubscribeHeaders(link.href),
   };
 }
 
+const syntheticAddress = (email: string) => /^[a-z0-9._+-]+@example\.test$/i.test(email);
+
+// Each deliberate test is a new, synchronous submission. It has no edition,
+// queue job, tracking record or automatic retry.
+export async function submitTestEmail(
+  env: StaffEnv,
+  to: string,
+  message: ReturnType<typeof renderEmail>,
+  unsubscribe: string,
+) {
+  if (!deliveryEnabled(env) || !syntheticAddress(to)) return "unavailable";
+  const body = JSON.stringify({
+    to,
+    test: true,
+    trackOpens: false,
+    trackClicks: false,
+    ...message,
+    subject: "[TEST] " + message.subject,
+    ...unsubscribeHeaders(unsubscribe),
+  });
+  return submitEnvelope(env, body, crypto.randomUUID());
+}
+
 async function submit(env: Configured, job: Delivery, site: string, newsletter?: Newsletter) {
-  if (!newsletter || !/^[a-z0-9._+-]+@example\.test$/i.test(job.member.email)) return "failed";
+  if (!newsletter || !syntheticAddress(job.member.email)) return "failed";
   let body: string;
   try {
     body = JSON.stringify(await envelope(env, job, site, newsletter));
@@ -94,11 +123,15 @@ async function submit(env: Configured, job: Delivery, site: string, newsletter?:
     // Rendering failed before any request was made.
     return "failed";
   }
+  return submitEnvelope(env, body, job.id);
+}
+
+async function submitEnvelope(env: Configured, body: string, messageId: string) {
   try {
     const response = await fetch(env.BULK_MAIL_URL, {
       method: "POST",
       body,
-      headers: { "Content-Type": "application/json", "Idempotency-Key": job.id },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": messageId },
       redirect: "manual",
       signal: AbortSignal.timeout(30_000),
     });

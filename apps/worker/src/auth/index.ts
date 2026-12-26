@@ -25,6 +25,8 @@ import { consumeCode, sendCode, verification } from "./verification";
 export type { StaffEnv } from "./staff";
 export type { AdminIdentity, StaffRole, StaffIdentity } from "./roles";
 
+const previewPath = /^\/ghost\/api\/admin\/email_previews\/posts\/([\w-]+)$/;
+
 const credentials = z.object({
   username: z.string().min(1),
   password: z.string().min(1),
@@ -156,6 +158,12 @@ export async function adminAccess(
     return response;
   }
   const action = request.method + " " + path;
+  // Ghost charges every test send attempt to one site-wide budget before
+  // authentication or validation. Reading the preview is independent.
+  if (request.method === "POST" && previewPath.test(path)) {
+    const blocked = await limit(ctx, "emailPreview", "site");
+    if (blocked) return blocked;
+  }
   if (action === "GET /ghost/api/admin/site") return setup(ctx, true);
   if (action === "GET /ghost/api/admin/authentication/setup") return setup(ctx);
   switch (action) {
@@ -223,8 +231,9 @@ export async function handleStaff(
   if (actor.role === "Admin Integration") return;
   if (action === "GET /ghost/api/admin/links") return adminLinks(ctx, actor);
   // Ghost grants email_preview.read to every staff role.
-  const preview = /^\/ghost\/api\/admin\/email_previews\/posts\/([\w-]+)$/.exec(path);
-  if (preview && request.method === "GET") return emailPreview(ctx, preview[1]);
+  const preview = previewPath.exec(path);
+  if (preview && (request.method === "GET" || request.method === "POST"))
+    return emailPreview(ctx, actor, preview[1]);
   const email = /^\/ghost\/api\/admin\/emails\/([\w-]+)(?:\/(status|retry))?$/.exec(path);
   if (email) return adminEmail(ctx, actor, email[1], email[2]);
   return manageKeys(ctx, actor, path);

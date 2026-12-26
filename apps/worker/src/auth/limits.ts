@@ -25,6 +25,8 @@ const policies = {
   global: { limit: 100, window: hour, start: hour, cap: hour },
   ip: { limit: 5, window: loginWindow(), start: tenMinutes, cap: week },
   email: { limit: 10, window: hour, start: tenMinutes, cap: hour },
+  // Ten free retries, then the eleventh request starts a six-minute wait.
+  emailPreview: { limit: 11, window: hour, start: 360_000, cap: 360_000 },
   send: { limit: 5, window: hour, start: hour, cap: hour },
   resend: { limit: 5, window: hour, start: hour, cap: hour },
   verify: { limit: 5, window: hour, start: hour, cap: hour },
@@ -68,6 +70,8 @@ export async function limit(ctx: StaffContext, policy: Policy, id = ctx.ip) {
             : `${Math.round(minutes / 60)} hours`;
   const type = "TooManyRequestsError";
   switch (policy) {
+    case "emailPreview":
+      return failure(429, type, "Only 10 test emails can be sent per hour");
     case "privateBlog":
       return failure(429, type, `Too many private sign-in attempts try again in ${wait}`);
     case "send":
