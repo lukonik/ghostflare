@@ -43,6 +43,7 @@ export function staffAccess(user: StaffUser) {
     staffSettings,
     ownPostsOnly: contributor || roles.has("Author"),
     canPublish: !contributor,
+    canSendTestEmail: staffSettings,
     canManagePostAccess: staffSettings,
   };
 }

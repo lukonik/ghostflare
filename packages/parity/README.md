@@ -669,6 +669,24 @@ try {
 
 Expect five local submissions with distinct identities and no newsletter edition. The twelfth rapid POST returns 429. Preview GET still works. Changed mode copies the first observed identity over the second and should fail at **Distinct test message identities**. The [results](../../migration/remediation/G08f-test-send.md) cover the six staff roles, validation, draft and subscription checks. Keep messages, links and identifiers private.
 
+## Send a draft test from the editor
+
+Use the [local delivery setup](#compare-newsletter-delivery) with Docker, Chrome and ports 37530 and 37531 free. Start with `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [browser comparison](test/newsletter-editor-test.test.ts) uses a fresh publication per run with two newsletters, one free subscriber and a loopback receiver. The controlled clock fixture supplies an independent edition count.
+
+```powershell
+pnpm build
+try {
+    foreach ($target in 0, 1) {
+        $env:PARITY_WORKER = "$target"
+        pnpm parity test/newsletter-editor-test.test.ts
+        pnpm parity test/newsletter-editor-test.test.ts --mode changed
+        pnpm parity test/newsletter-editor-test.test.ts
+    }
+} finally { Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue }
+```
+
+Expect one acceptance per width for the edited address and no delivery to the subscriber. Changed mode substitutes the first newsletter in the observed phone request and should fail at **Selected newsletter and audience**. Compare the [results](../../migration/remediation/G15e-test-send.md) with the local captures in `test-results/newsletter-editor-test/`. Keep screenshots and messages private.
+
 ## Compare newsletter performance
 
 ```powershell

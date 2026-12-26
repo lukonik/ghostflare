@@ -694,6 +694,9 @@ function PostEditor({
           url={preview}
           post={editor.post}
           newsletter={audienceAvailable ? newsletter : undefined}
+          testEmail={
+            access.canSendTestEmail && newsletter.settings.data?.available ? staff.email : undefined
+          }
           finalFocus={() => previewButton.current}
           publishOpen={publishOpen}
           onClose={() => {

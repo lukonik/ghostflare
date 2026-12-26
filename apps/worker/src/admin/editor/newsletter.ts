@@ -186,10 +186,22 @@ export function useRecipientCount(
   });
 }
 
+export type PreviewAudience = "free" | "paid" | "tier";
+
+// The preview GET and test POST must describe the same newsletter and reader.
+export function emailPreviewParams(newsletter: string, audience: PreviewAudience, tier?: string) {
+  const params: Record<string, string> = {
+    newsletter,
+    member_status: audience === "free" ? "free" : "paid",
+  };
+  if (audience === "tier" && tier) params.member_tier = tier;
+  return params;
+}
+
 export function useEmailPreview(
   post: Post | undefined,
   newsletter: Newsletter | undefined,
-  audience: "free" | "paid" | "tier",
+  audience: PreviewAudience,
   tier: string | undefined,
   enabled: boolean,
 ) {
@@ -204,11 +216,7 @@ export function useEmailPreview(
       tier,
     ],
     queryFn: async () => {
-      const query = new URLSearchParams({
-        newsletter: newsletter!.slug,
-        member_status: audience === "free" ? "free" : "paid",
-      });
-      if (audience === "tier" && tier) query.set("member_tier", tier);
+      const query = new URLSearchParams(emailPreviewParams(newsletter!.slug, audience, tier));
       const { email_previews } = await getAdmin<{
         email_previews: { html: string; subject: string }[];
       }>("email_previews/posts/" + encodeURIComponent(post!.id) + "/?" + query);

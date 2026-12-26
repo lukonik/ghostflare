@@ -5,9 +5,14 @@ import { ExternalLink, Laptop, SlidersHorizontal, Smartphone } from "lucide-reac
 import { useState } from "react";
 import type { EditorialType, Post } from "./content";
 import { newsletterSelect } from "./newsletter-audience";
-import { useDefaultEmailAddress, useEmailPreview, type NewsletterOptions } from "./newsletter";
+import {
+  useDefaultEmailAddress,
+  useEmailPreview,
+  type NewsletterOptions,
+  type PreviewAudience,
+} from "./newsletter";
+import { SendTestEmail } from "./send-test-email";
 
-type Audience = "free" | "paid" | "tier";
 type Device = "desktop" | "mobile";
 const segmentControl = "flex shrink-0 gap-0.5 rounded-full bg-[#f0f1f2] p-1";
 const segmentButton =
@@ -19,6 +24,7 @@ export function PostPreview({
   url,
   post,
   newsletter,
+  testEmail,
   finalFocus,
   onClose,
   onPublish,
@@ -28,6 +34,7 @@ export function PostPreview({
   url: string | null;
   post: Post | undefined;
   newsletter?: NewsletterOptions;
+  testEmail?: string;
   finalFocus: () => HTMLElement | null;
   onClose: () => void;
   onPublish?: () => void;
@@ -36,7 +43,7 @@ export function PostPreview({
   const [controlsOpen, setControlsOpen] = useState(false);
   const [format, setFormat] = useState<"web" | "email">("web");
   const [device, setDevice] = useState<Device>("desktop");
-  const [audience, setAudience] = useState<Audience>("free");
+  const [audience, setAudience] = useState<PreviewAudience>("free");
   const [pickedTier, setPickedTier] = useState<string>();
   const showEmail = format === "email" && Boolean(newsletter);
   const tier = pickedTier
@@ -118,7 +125,9 @@ export function PostPreview({
                         aria-label="Preview as"
                         className={newsletterSelect + " max-w-44"}
                         value={audience}
-                        onChange={(event) => setAudience(event.currentTarget.value as Audience)}
+                        onChange={(event) =>
+                          setAudience(event.currentTarget.value as PreviewAudience)
+                        }
                       >
                         <option value="free">Free member</option>
                         <option value="paid">Paid member</option>
@@ -231,8 +240,9 @@ export function PostPreview({
                     <EmailPreview
                       post={post}
                       newsletter={newsletter}
+                      testEmail={testEmail}
                       audience={audience}
-                      tier={audience === "tier" ? tier?.slug : undefined}
+                      tier={audience === "tier" ? tier : undefined}
                       mobile={showPhone}
                     />
                   )}
@@ -249,14 +259,16 @@ export function PostPreview({
 function EmailPreview({
   post,
   newsletter,
+  testEmail,
   audience,
   tier,
   mobile,
 }: {
   post: Post | undefined;
   newsletter: NewsletterOptions;
-  audience: Audience;
-  tier: string | undefined;
+  testEmail?: string;
+  audience: PreviewAudience;
+  tier: NewsletterOptions["tiers"][number] | undefined;
   mobile: boolean;
 }) {
   const { directory, newsletters, selected, choose, tierDirectory } = newsletter;
@@ -268,7 +280,7 @@ function EmailPreview({
     post,
     selected,
     audience,
-    tier,
+    tier?.slug,
     !directory.isFetching && !directory.isError && !tierError,
   );
   const previewError = directory.isError
@@ -287,32 +299,54 @@ function EmailPreview({
       className={`mx-auto flex h-full w-full flex-col overflow-hidden bg-white ${mobile ? `max-w-[396px] ${phone}` : "max-w-[720px] rounded-xl"}`}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b border-black/10 p-4 text-sm">
-        <span className="text-gray-500">From</span>
-        {selected && newsletters.length > 1 && !loadingSender ? (
-          <select
-            aria-label="Newsletter"
-            className={newsletterSelect + " justify-self-start truncate"}
-            title={sender ? `${selected.name} <${sender}>` : selected.name}
-            value={selected.slug}
-            onChange={(event) => choose(event.currentTarget.value)}
-          >
-            {newsletters.map((item) => {
-              const address = item.sender_email || defaultSender;
-              return (
-                <option value={item.slug} key={item.id}>
-                  {item.name}
-                  {address ? ` <${address}>` : ""}
-                </option>
-              );
-            })}
-          </select>
-        ) : (
-          <p data-testid="post-preview-email-from" className="truncate">
-            {selected?.name} {sender && <span className="text-gray-500">&lt;{sender}&gt;</span>}
-          </p>
-        )}
-        <span className="text-gray-500">Subject</span>
-        <p data-testid="post-preview-email-subject" className="min-h-6 min-w-0 wrap-break-word">
+        <span className="text-[13px] text-gray-500">From</span>
+        <div className="flex min-w-0 items-center justify-between gap-5">
+          {selected && newsletters.length > 1 && !loadingSender ? (
+            <select
+              aria-label="Newsletter"
+              className="h-7 min-w-0 max-w-full truncate rounded-lg border border-black/10 bg-white px-2 text-sm"
+              title={sender ? `${selected.name} <${sender}>` : selected.name}
+              value={selected.slug}
+              onChange={(event) => choose(event.currentTarget.value)}
+            >
+              {newsletters.map((item) => {
+                const address = item.sender_email || defaultSender;
+                return (
+                  <option value={item.slug} key={item.id}>
+                    {item.name}
+                    {address ? ` <${address}>` : ""}
+                  </option>
+                );
+              })}
+            </select>
+          ) : (
+            <p data-testid="post-preview-email-from" className="truncate">
+              {selected?.name} {sender && <span className="text-gray-500">&lt;{sender}&gt;</span>}
+            </p>
+          )}
+          {post && testEmail && (
+            <SendTestEmail
+              postId={post.id}
+              defaultAddress={testEmail}
+              deliveryEnabled={newsletter.deliveryEnabled}
+              newsletter={selected?.slug}
+              audience={audience}
+              tier={tier}
+              disabled={
+                directory.isFetching ||
+                !!previewError ||
+                !preview.data ||
+                preview.isFetching ||
+                (audience === "tier" && (!tier || tierDirectory.isFetching))
+              }
+            />
+          )}
+        </div>
+        <span className="text-[13px] text-gray-500">Subject</span>
+        <p
+          data-testid="post-preview-email-subject"
+          className="min-h-7 min-w-0 wrap-break-word leading-7"
+        >
           {previewError ? null : preview.data?.subject}
         </p>
       </div>

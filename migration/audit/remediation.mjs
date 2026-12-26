@@ -3683,6 +3683,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 121,
+    finding: "G15e",
+    group: "clients/admin",
+    tests: ["newsletter-editor-test.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/preview/post-preview-modal.tsx",
+        "Distinguish permission to send a test from permission to preview an email",
+      ],
+      [
+        "clients/admin/src/editor/preview/email-preview.tsx",
+        "Keep Test beside the selected newsletter on the From line at both widths",
+      ],
+      [
+        "clients/admin/src/editor/preview/send-test-email.tsx",
+        "Start with the staff address and validate one edited recipient before submitting a test",
+      ],
+      [
+        "clients/admin/src/editor/preview/preview-url.ts",
+        "Describe the preview audience in the test form and share its parameters with the preview",
+      ],
+    ],
+  },
+  {
+    issue: 121,
+    finding: "G15e",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/email-previews.ts",
+        "Send the selected newsletter and preview audience with one recipient and handle an empty success response",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
