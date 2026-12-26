@@ -1,4 +1,4 @@
-import type { Response } from "playwright";
+import type { Locator, Response } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
 import { admin, withMemberPublication } from "../member-helpers";
@@ -7,6 +7,7 @@ import {
   capture,
   createPreviewTiers,
   enablePaidPreview,
+  json,
   preview,
   proofDraft,
   select,
@@ -17,11 +18,12 @@ import {
 const title = "Late ferry connections";
 const gated = "The last boat leaves the harbor at midnight.";
 const output = "test-results/newsletter-editor-test-audiences";
+const free = { segment: "Free member", status: "free", tier: undefined, access: false };
 const readers = [
   { segment: "Paid member", status: "paid", tier: undefined, access: true },
   { segment: "Specific tier", status: "paid", tier: tiers[0], access: true },
   { segment: "Specific tier", status: "paid", tier: tiers[1], access: false },
-  { segment: "Free member", status: "free", tier: undefined, access: false },
+  free,
 ];
 
 function checkContent(html: string, plaintext: string, access: boolean) {
@@ -35,10 +37,26 @@ function checkContent(html: string, plaintext: string, access: boolean) {
   }
 }
 
-test(
-  "Owner previews and sends the second newsletter as paid, two tiers and free",
+async function checkFreeOnly(modal: Locator) {
+  const options = modal.getByRole("button", { name: "Preview options" });
+  const hasMenu = await options.isVisible();
+  if (hasMenu) {
+    await options.click();
+    await modal.getByRole("button", { name: "Desktop", exact: true }).waitFor();
+  }
+  for (const name of ["Preview as", "Tier"]) {
+    expect(await modal.getByRole("combobox", { name, exact: true }).count(), name).toBe(0);
+  }
+  if (hasMenu) await options.click();
+}
+
+test.each([
+  { paid: true, choices: readers, audience: "paid, two tiers and free" },
+  { paid: false, choices: [free], audience: "free with paid memberships disabled" },
+])(
+  "Owner previews and sends the second newsletter as $audience",
   { timeout: 150_000 },
-  async () => {
+  async ({ paid, choices }) => {
     await withMemberPublication(
       async (site) => {
         const { page, password } = site;
@@ -54,24 +72,37 @@ test(
           [page],
           { restriction: { tierId, gated } },
         );
-        await enablePaidPreview(api);
+        if (paid) await enablePaidPreview(api);
+        const { settings } = await json(await api.get(admin + "settings/"));
+        expect(settings).toContainEqual(
+          expect.objectContaining({ key: "paid_members_enabled", value: paid }),
+        );
 
         const recipients: string[] = [];
         await checkState();
         await checkMail(recipients);
         for (const size of viewports) {
-          await page.setViewportSize(viewports[0]);
+          await page.setViewportSize(paid ? viewports[0] : size);
           const modal = await preview(page, draft.id);
           const combo = (name: string) => modal.getByRole("combobox", { name, exact: true });
           const frame = modal.getByTestId("post-preview-email-frame").contentFrame();
           const trigger = modal.getByRole("button", { name: "Test", exact: true });
           const isProof = (response: Response) => new URL(response.url()).pathname === path;
-          await select(page, combo("Newsletter"), /^Dockside Dispatch(?:\s|$)/);
+          const newsletter = combo("Newsletter");
+          await newsletter.waitFor();
+          const pickDispatch = () => select(page, newsletter, /^Dockside Dispatch(?:\s|$)/);
+          if (paid) {
+            await pickDispatch();
+          } else if ((await newsletter.getAttribute("title"))?.startsWith("Dockside Dispatch ")) {
+            // A reopened draft can remember the last list. Make the next GET observable.
+            await select(page, newsletter, /^(?!Dockside Dispatch\b).+/);
+          }
           let selected = "Free member";
-          for (const { segment, status, tier, access } of readers) {
+          for (const { segment, status, tier, access } of choices) {
             // Ghost hides both audience controls on phones. Keep the selection across resize.
-            await page.setViewportSize(viewports[0]);
+            if (paid) await page.setViewportSize(viewports[0]);
             const chooseAudience = async () => {
+              if (!paid) return pickDispatch();
               if (selected !== segment) await select(page, combo("Preview as"), segment);
               selected = segment;
               if (tier) await select(page, combo("Tier"), tier.name);
@@ -81,6 +112,7 @@ test(
                 if (!isProof(response) || response.request().method() !== "GET") return false;
                 const query = new URL(response.url()).searchParams;
                 return (
+                  query.get("newsletter") === secondary.slug &&
                   query.get("member_status") === status &&
                   query.get("member_tier") === (tier?.slug ?? null)
                 );
@@ -111,6 +143,10 @@ test(
             expect(text).toContain(body);
             expect(text.includes(gated)).toBe(access);
             expect(text.includes("Become a paid member")).toBe(!access);
+            if (!paid) {
+              await capture(page, output, "disabled");
+              await checkFreeOnly(modal);
+            }
             await trigger.click();
             const label = tier ? tier.name + " tier member" : status + " member";
             const description = page.getByText("You’ll receive this as a " + label + ".", {
@@ -118,7 +154,7 @@ test(
             });
             await description.waitFor();
             const address = page.getByLabel("Send test email", { exact: true });
-            const scene = tier?.slug ?? status;
+            const scene = paid ? (tier?.slug ?? status) : "disabled-free";
             const recipient = scene + "-" + size.width + "@example.test";
             await address.fill(recipient);
             await capture(page, output, scene);
@@ -157,12 +193,12 @@ test(
         }
       },
       {
-        port: 37570,
+        port: paid ? 37570 : 37580,
         controlClock: true,
         bulkMail: true,
         acceptBulk: true,
-        complimentaryTiers: true,
-        stripeSecret: "parity-fixture",
+        complimentaryTiers: paid,
+        stripeSecret: paid ? "parity-fixture" : undefined,
       },
     );
   },

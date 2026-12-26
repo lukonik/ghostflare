@@ -50,9 +50,11 @@ export function PostPreview({
     if (preparationError) setFormat("email");
   }, [preparationError]);
   const [device, setDevice] = useState<Device>("desktop");
-  const [audience, setAudience] = useState<PreviewAudience>("free");
+  const [pickedAudience, setAudience] = useState<PreviewAudience>("free");
   const [pickedTier, setPickedTier] = useState<string>();
   const showEmail = format === "email" && Boolean(newsletter);
+  const paidEnabled = newsletter?.settings.data?.paid === true;
+  const audience = paidEnabled ? pickedAudience : "free";
   const tier = pickedTier
     ? newsletter?.tiers.find(({ slug }) => slug === pickedTier)
     : newsletter?.tiers[0];
@@ -126,7 +128,7 @@ export function PostPreview({
                       <Smartphone size={16} aria-hidden />
                     </Button>
                   </div>
-                  {showEmail && (
+                  {showEmail && paidEnabled && (
                     <>
                       <select
                         aria-label="Preview as"

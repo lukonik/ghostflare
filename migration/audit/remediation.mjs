@@ -3899,6 +3899,46 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 126,
+    finding: "G15e",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/preview/post-preview-modal.tsx",
+        "Hide the Email audience and tier selectors when free is the only choice, even with two saved tiers",
+      ],
+    ],
+  },
+  {
+    issue: 126,
+    finding: "G15e",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/settings.ts",
+        "Read the paid membership flag for Email preview independently of the saved tier list",
+      ],
+      [
+        "clients/admin-x-framework/src/api/email-previews.ts",
+        "Use the selected newsletter and a free audience without a tier in both requests when paid memberships are off",
+      ],
+    ],
+  },
+  {
+    issue: 126,
+    finding: "G15e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/settings/settings-service.js",
+        "Expose disabled paid memberships to the Owner when local tiers exist without a connected payment provider",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -745,7 +745,7 @@ At each width expect four browser POSTs, one accepted test and zero editions. Ch
 
 ## Compare Test audiences in Email preview
 
-Use [local delivery](#compare-newsletter-delivery), Docker, Chrome and ports 37570–37572. Leave `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [Owner comparison](test/newsletter-editor-test-audiences.test.ts) creates a Harbor Pass draft and a second newsletter with one subscriber. The tier controls use a loopback Stripe fixture. No payment is needed.
+Use [local delivery](#compare-newsletter-delivery), Docker, Chrome and ports 37570–37572 and 37580–37581. Leave `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [Owner comparison](test/newsletter-editor-test-audiences.test.ts) creates two tiers, a Harbor Pass draft and a second newsletter with one subscriber. Only the enabled publication uses the local Stripe fixture. Neither case requires payment.
 
 ```powershell
 pnpm build
@@ -761,7 +761,10 @@ try {
 }
 ```
 
-Choose the audience at 1280 pixels. Ghost hides the selectors at 390, so resize after each choice for the phone checks. Expect four local proofs per width. Paid and Harbor Pass include the protected paragraph. Channel Pass and free omit it. Changed mode adds the previous tier to a copy of the last free POST and should fail at **Test follows the selected preview audience**. Compare the [results](../../migration/remediation/G15e-test-audiences.md) with the private captures under `test-results/newsletter-editor-test-audiences/`.
+- [Paid memberships enabled](../../migration/remediation/G15e-test-audiences.md). Choose the audience at 1280 pixels. Ghost hides the selectors at 390, so resize after each choice for the phone checks. Expect four local proofs per width. Paid and Harbor Pass include the protected paragraph. Channel Pass and free omit it.
+- [Paid memberships disabled](../../migration/remediation/G15e-free-preview.md). Open Email at each width and select Dockside Dispatch. Check that neither the header nor the phone options offer an audience or tier selector. Preview and Test use the free audience. Expect one local proof per width without the protected paragraph.
+
+Changed mode adds Channel Pass to a copy of the final free POST in each case. Both should fail at **Test follows the selected preview audience**. Inspect the private captures under `test-results/newsletter-editor-test-audiences/`.
 
 ## Compare newsletter performance
 
