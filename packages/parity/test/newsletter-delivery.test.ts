@@ -926,7 +926,7 @@ test("Owner editor publishes under Public, Nobody and restored Public", async ()
         } else {
           expect(post).toMatchObject({ email: null, newsletter: null });
         }
-        const article = await viewer.request.get("/" + post.slug + "/");
+        const article = await viewer.request.get("/" + post.slug + "/", { maxRedirects: 0 });
         expect(article.status()).toBe(200);
         expect(await article.text()).toContain(body);
         const { attempts: deliveries, waiting } = await provider.read();
@@ -1077,6 +1077,48 @@ test.skipIf(!worker || changed)(
   },
 );
 
+async function policyAudience(api: APIRequestContext) {
+  const { primary, dispatch } = await seed(api);
+  const free = await addMember(api, recipients.first, [dispatch]);
+  const { comped } = await addComplimentaryMember(api, dispatch);
+  const other = await addMember(api, recipients.wrongList, [primary]);
+  const unsubscribed = await addMember(api, recipients.unsubscribed, []);
+  const members = [
+    [free, recipients.first, "free", [dispatch.id]],
+    [comped, recipients.comped, "comped", [dispatch.id]],
+    [other, recipients.wrongList, "free", [primary.id]],
+    [unsubscribed, recipients.unsubscribed, "free", []],
+  ] as const;
+  const settings = admin + "settings/";
+  const key = "members_signup_access";
+  async function verifyAudience(policy: "all" | "none") {
+    const { settings: rows } = await json(await api.get(settings), 200, "Read saved policy");
+    const read = (name: string) => rows.find((row: { key: string }) => row.key === name)?.value;
+    expect(read(key)).toBe(policy);
+    expect(read("members_enabled")).toBe(policy !== "none");
+    for (const [{ id }, email, status, ids] of members) {
+      const {
+        members: [member],
+      } = await json(
+        await api.get(admin + "members/" + id + "/"),
+        200,
+        "Read existing subscriptions",
+      );
+      expect(member).toMatchObject({ id, email, status });
+      expect(member.newsletters.map((n: Newsletter) => n.id)).toEqual(ids);
+    }
+  }
+
+  async function setPolicy(value: "all" | "none") {
+    await json(
+      await api.put(settings, { data: { settings: [{ key, value }] } }),
+      200,
+      "Set subscription policy",
+    );
+  }
+  return { dispatch, verifyAudience, setPolicy };
+}
+
 test("Immediate Admin newsletter delivery reaches existing subscribers under Nobody", async () => {
   await withMemberPublication(
     async ({ page, password, mailUrl, openViewer }) => {
@@ -1084,36 +1126,7 @@ test("Immediate Admin newsletter delivery reaches existing subscribers under Nob
       await signIn(api, password);
       const viewer = await openViewer();
       const provider = mailbox(mailUrl);
-      const { primary, dispatch } = await seed(api);
-      const free = await addMember(api, recipients.first, [dispatch]);
-      const { comped } = await addComplimentaryMember(api, dispatch);
-      const other = await addMember(api, recipients.wrongList, [primary]);
-      const unsubscribed = await addMember(api, recipients.unsubscribed, []);
-      const members = [
-        [free, recipients.first, "free", [dispatch.id]],
-        [comped, recipients.comped, "comped", [dispatch.id]],
-        [other, recipients.wrongList, "free", [primary.id]],
-        [unsubscribed, recipients.unsubscribed, "free", []],
-      ] as const;
-      const settings = admin + "settings/";
-      const key = "members_signup_access";
-      async function verifyAudience(policy: "all" | "none") {
-        const { settings: rows } = await json(await api.get(settings), 200, "Read saved policy");
-        const read = (name: string) => rows.find((row: { key: string }) => row.key === name)?.value;
-        expect(read(key)).toBe(policy);
-        expect(read("members_enabled")).toBe(policy !== "none");
-        for (const [{ id }, email, status, ids] of members) {
-          const {
-            members: [member],
-          } = await json(
-            await api.get(admin + "members/" + id + "/"),
-            200,
-            "Read existing subscriptions",
-          );
-          expect(member).toMatchObject({ id, email, status });
-          expect(member.newsletters.map((n: Newsletter) => n.id)).toEqual(ids);
-        }
-      }
+      const { dispatch, verifyAudience, setPolicy } = await policyAudience(api);
 
       let count = 0;
       const emailIds = new Set<string>();
@@ -1160,7 +1173,7 @@ test("Immediate Admin newsletter delivery reaches existing subscribers under Nob
           expect(post.email).toBeNull();
           expect(post.newsletter).toBeNull();
         }
-        const article = await viewer.request.get("/" + post.slug + "/");
+        const article = await viewer.request.get("/" + post.slug + "/", { maxRedirects: 0 });
         expect(article.status()).toBe(200);
         expect((await article.text()).includes(body)).toBe(true);
         await verifyAudience(policy);
@@ -1186,11 +1199,7 @@ test("Immediate Admin newsletter delivery reaches existing subscribers under Nob
       expect(await provider.requestCount()).toBe(0);
       await edition("Morning crossings", true, "all");
       for (const value of ["none", "all"] as const) {
-        await json(
-          await api.put(settings, { data: { settings: [{ key, value }] } }),
-          200,
-          "Set subscription policy",
-        );
+        await setPolicy(value);
         await verifyAudience(value);
         expect(await provider.requestCount()).toBe(count);
         if (value === "none") {
@@ -1202,6 +1211,131 @@ test("Immediate Admin newsletter delivery reaches existing subscribers under Nob
       }
     },
     { port: 37400, acceptBulk: true, complimentaryTiers: true },
+  );
+});
+
+test("Owner saves Nobody during immediate newsletter submission and retries a refusal", async () => {
+  await withMemberPublication(
+    async ({ page, password, mailUrl, openViewer }) => {
+      const api = page.request;
+      await signIn(api, password);
+      const viewer = await openViewer();
+      const provider = mailbox(mailUrl);
+      const { dispatch, verifyAudience, setPolicy } = await policyAudience(api);
+      const selected = [recipients.first, recipients.comped];
+      const history: string[][] = [];
+      const editions = new Set<string>();
+
+      for (const outcome of ["accepted", "rejected"] as const) {
+        if (outcome === "rejected") await setPolicy("all");
+        await verifyAudience("all");
+        const name =
+          outcome === "accepted" ? "Departures from pier one" : "Departures from pier two";
+        const body = name + " start at noon.";
+        const draft = await addDraft(api, name, body);
+        expect(await provider.requestCount()).toBe(history.length);
+        // Both addresses start on hold. Either one may reach the receiver first.
+        for (const to of selected) await provider.control(to, outcome, true);
+        try {
+          const published = await publish(api, draft, dispatch, "all");
+          assert(published.email?.id);
+          const id = published.email.id;
+          expect(editions.has(id)).toBe(false);
+          editions.add(id);
+          const post = {
+            id: draft.id,
+            title: name,
+            status: "published",
+            newsletter: { id: dispatch.id },
+          };
+          const email = { id, email_count: 2, subject: name };
+          expect(published).toMatchObject({ ...post, email });
+
+          await expect
+            .poll(async () => (await provider.read()).waiting.length, { timeout: 10_000 })
+            .toBeGreaterThan(0);
+          const {
+            waiting: [first],
+          } = await provider.read();
+          expect(selected).toContain(first);
+          const held = selected.find((to) => to !== first)!;
+          const accepted = [name, first, "accepted"];
+          await provider.control(first, "accepted");
+
+          async function checkState(
+            policy: "all" | "none",
+            status: "submitting" | "failed" | "submitted",
+          ) {
+            const done = status === "submitted";
+            await expect
+              .poll(() => sending(api, id), { timeout: 15_000 })
+              .toMatchObject({
+                status,
+                progress: {
+                  completed: done ? 2 : 1,
+                  total: 2,
+                  estimated_seconds_remaining: done ? 0 : null,
+                },
+                ...(status === "failed" ? { failed_during: "submitting", retryable: true } : {}),
+              });
+            const { posts } = await json(
+              await api.get(postPath + draft.id + "/"),
+              200,
+              "Read the current edition",
+            );
+            expect(posts[0]).toMatchObject({ ...post, email: { ...email, status } });
+            const article = await viewer.request.get("/" + published.slug + "/", {
+              maxRedirects: 0,
+            });
+            expect(article.status()).toBe(200);
+            expect((await article.text()).includes(body)).toBe(true);
+            await verifyAudience(policy);
+
+            const { attempts, waiting } = await provider.read();
+            expect(waiting).toEqual(status === "submitting" ? [held] : []);
+            expect(await provider.requestCount()).toBe(history.length + waiting.length);
+            const observed = attempts.map(({ subject, to, outcome }) => [subject, to, outcome]);
+            if (changed && done && outcome === "rejected") observed.push(accepted);
+            expect(observed, "Only the refused recipient is retried").toEqual(history);
+            for (const message of attempts.filter((attempt) => attempt.subject === name)) {
+              expect(message.html.includes(body) && message.plaintext.includes(body)).toBe(true);
+            }
+          }
+
+          await expect
+            .poll(async () => (await provider.read()).waiting, { timeout: 10_000 })
+            .toEqual([held]);
+          history.push(accepted);
+          await checkState("all", "submitting");
+          await setPolicy("none");
+          await checkState("none", "submitting");
+          await provider.control(held, outcome);
+          history.push([name, held, outcome]);
+
+          if (outcome === "rejected") {
+            await checkState("none", "failed");
+            await provider.control(held, "accepted", true);
+            const { emails } = await json(
+              await api.put(emailPath + id + "/retry/"),
+              200,
+              "Retry under Nobody",
+            );
+            expect(emails[0]).toMatchObject({ id, status: "pending" });
+            await expect
+              .poll(async () => (await provider.read()).waiting, { timeout: 10_000 })
+              .toEqual([held]);
+            await checkState("none", "submitting");
+            await provider.control(held, "accepted");
+            history.push([name, held, "accepted"]);
+          }
+          await checkState("none", "submitted");
+        } finally {
+          // Release waiting requests even when an observation fails.
+          for (const to of selected) await provider.control(to, outcome);
+        }
+      }
+    },
+    { port: 37460, acceptBulk: true, complimentaryTiers: true },
   );
 });
 

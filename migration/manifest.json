@@ -2522,7 +2522,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112
+          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114
         ],
         "operations": [
           {
@@ -6817,6 +6817,38 @@
             "target": "apps/worker/src/auth/audience.ts and packages/database/src/members.ts return directory counts from newsletterDirectory.",
             "gaps": ["G15"],
             "issues": [112]
+          },
+          {
+            "path": "ghost/core/server/services/posts/post-email-handler.js",
+            "operation": "Preserve an immediate newsletter request when signup closes during submission",
+            "classification": "port",
+            "target": "apps/worker/src/posts/newsletter.ts creates the requested edition independently of the signup policy.",
+            "gaps": ["G15"],
+            "issues": [114]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Record the outcome of a newsletter submission after the signup policy changes",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts and packages/database/src/newsletters.ts record each local submission outcome without changing the published article.",
+            "gaps": ["G15"],
+            "issues": [114]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-service.js",
+            "operation": "Retry a failed published edition without creating another email",
+            "classification": "port",
+            "target": "apps/worker/src/posts/newsletter.ts and packages/database/src/newsletters.ts retry only eligible failed recipients on the existing edition.",
+            "gaps": ["G15"],
+            "issues": [114]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/sending-status-service.ts",
+            "operation": "Report progress and retry eligibility for an in-flight edition",
+            "classification": "port",
+            "target": "apps/worker/src/posts/newsletter.ts reports stored progress and retry eligibility for the existing edition.",
+            "gaps": ["G15"],
+            "issues": [114]
           }
         ],
         "status": "in-progress",
@@ -6922,7 +6954,8 @@
           "#109 · G15h · migration/remediation/G15h-delivery.md · packages/parity/test/newsletter-delivery.test.ts · Public, Nobody and restored Public each submitted two messages to the intended subscribers on both sites. A web-only control under Nobody submitted none.",
           "#110 · G15h · migration/remediation/G15h-controls.md · packages/parity/test/subscription-controls-api.test.ts · Both sites retained the custom filter and name preference through Nobody and restored Public. The Editor received 403 and invalid values received 422. Keyed settings included the name option and recipient mode but omitted the audience filter.",
           "#111 · G15h · migration/remediation/G15h-editor.md · packages/parity/test/newsletter-delivery.test.ts · The paid flag was false across the three policy states without Stripe. The local billing fixture in packages/parity/test/newsletter-roles.test.ts returned true and exposed Paid while the Editor still had no member directory access.",
-          "#112 · G15h · migration/remediation/G15h-directory.md · packages/parity/test/newsletter-directory.test.ts · The default directory and the Add dialog agreed for the empty audience. packages/database/test/newsletters.test.ts also checks distinct subscribers, archived lists, disabled email and post deletion on D1."
+          "#112 · G15h · migration/remediation/G15h-directory.md · packages/parity/test/newsletter-directory.test.ts · The default directory and the Add dialog agreed for the empty audience. packages/database/test/newsletters.test.ts also checks distinct subscribers, archived lists, disabled email and post deletion on D1.",
+          "#114 · G15h · migration/remediation/G15h-in-flight.md · packages/parity/test/newsletter-delivery.test.ts · Both sites retain the published article, saved Nobody policy and subscriptions while the second local submission is held. Acceptance completes the same edition. Refusal and manual retry submit only the refused recipient."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -7025,7 +7058,8 @@
           "#109 · Independent review added raw provider request counts alongside parsed messages. Both targets caught the added unsubscribed reader and passed after restoration. Admin controls and scheduled sends remain separate.",
           "#110 · Independent review covered migration 0031, staff write guards, cache revision and public filter exclusion. The settings warning does not prohibit the immediate Admin API submissions verified for #109.",
           "#111 · Independent review checked recipient selection without Stripe. The Worker derives the flag from the subscription policy and its billing adapter configuration. Hosted billing remains unverified.",
-          "#112 · Review distinguished subscribed members from provider attempts. The Worker counts related posts through retained email records. Populated directories and wider Admin API projections still need paired checks."
+          "#112 · Review distinguished subscribed members from provider attempts. The Worker counts related posts through retained email records. Populated directories and wider Admin API projections still need paired checks.",
+          "#114 · Independent review prompted order-independent recipient checks and a direct article URL check. Both targets caught the deliberate changes and passed after restoration. Scheduled delivery and unknown provider outcomes remain separate."
         ]
       }
     },

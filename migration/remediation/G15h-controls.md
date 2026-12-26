@@ -76,4 +76,6 @@ The first Worker browser run after adding the panels also matched the unrelated 
 
 Independent visual review compared 12 panel pairs in the ignored `packages/parity/test-results/subscription-controls/` directory. Centering captures kept the mobile navigation bar clear of the warning. Reinspection after adjusting mobile Customize alignment, illustration spacing and desktop warning wrapping found clear labels, warnings, statuses and icons. Minor font and spacing differences remain. Ghost briefly displays Saved on the Access form. The Worker closes its edit controls directly. The Portal dialog displays Saved on both.
 
-These checks cover the settings panels and the signup name option. Full settings navigation, the rest of the designer, newsletter administration, editor choices, scheduled and in-flight sends and hosted behavior remain [open](../gaps.md#g15). No exception was approved.
+These checks cover the settings panels and the signup name option. Full settings navigation, the rest of the designer, newsletter administration, editor choices, scheduled and in-flight sends and hosted behavior were outside this comparison. No exception was approved.
+
+**26 December 2026 follow-up.** See the [editor comparison](G15h-editor.md), [directory checks](G15h-directory.md) and [#114 on changing policy during an immediate send](G15h-in-flight.md). Other settings, scheduled sends and hosted behavior remain [open](../gaps.md#g15).

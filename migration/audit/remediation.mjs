@@ -3479,6 +3479,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 114,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/posts/post-email-handler.js",
+        "Preserve an immediate newsletter request when signup closes during submission",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Record the outcome of a newsletter submission after the signup policy changes",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-service.js",
+        "Retry a failed published edition without creating another email",
+      ],
+      [
+        "ghost/core/server/services/email-service/sending-status-service.ts",
+        "Report progress and retry eligibility for an in-flight edition",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
