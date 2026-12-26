@@ -83,11 +83,37 @@ async function addMember(api: APIRequestContext, email: string, newsletters: New
   return member as { id: string; uuid: string };
 }
 
-async function addDraft(api: APIRequestContext, name: string): Promise<Post> {
+async function addComplimentaryMember(api: APIRequestContext, dispatch: Newsletter) {
+  const {
+    tiers: [tier],
+  } = await json(
+    await api.post(admin + "tiers/", {
+      data: {
+        tiers: [{ name: "Harbor Pass", monthly_price: 800, yearly_price: 8000, currency: "usd" }],
+      },
+    }),
+    201,
+    "Create a complimentary tier",
+  );
+  const comped = await addMember(api, recipients.comped, [dispatch]);
+  const {
+    members: [saved],
+  } = await json(
+    await api.put(admin + "members/" + comped.id + "/", {
+      data: { members: [{ email: recipients.comped, tiers: [{ id: tier.id }] }] },
+    }),
+    200,
+    "Assign a complimentary subscription",
+  );
+  expect(saved.status).toBe("comped");
+  return { comped, tier };
+}
+
+async function addDraft(api: APIRequestContext, name: string, body = paragraph): Promise<Post> {
   const {
     posts: [post],
   } = await json(
-    await api.post(postPath, { data: { posts: [{ title: name, ...content(paragraph) }] } }),
+    await api.post(postPath, { data: { posts: [{ title: name, ...content(body) }] } }),
     201,
     "Save a newsletter draft",
   );
@@ -98,6 +124,12 @@ async function addDraft(api: APIRequestContext, name: string): Promise<Post> {
 function mailbox(mailUrl: string) {
   const path = new URL("/bulk-mail/", mailUrl);
   return {
+    async requestCount(): Promise<number> {
+      // The receiver counts provider requests even when it cannot parse the envelope.
+      const response = await fetch(path);
+      expect(response.status).toBe(200);
+      return response.json();
+    },
     async read(): Promise<{ attempts: BulkAttempt[]; waiting: string[] }> {
       const response = await fetch(new URL("attempts/", path));
       expect(response.status).toBe(200);
@@ -380,30 +412,7 @@ test("Deliver the selected newsletter and retry only the failed recipient", asyn
       );
       expect(remaining.newsletters.map(({ id }: Newsletter) => id)).toEqual([primary.id]);
 
-      const {
-        tiers: [tier],
-      } = await json(
-        await api.post(admin + "tiers/", {
-          data: {
-            tiers: [
-              { name: "Harbor Pass", monthly_price: 800, yearly_price: 8000, currency: "usd" },
-            ],
-          },
-        }),
-        201,
-        "Create a complimentary tier",
-      );
-      const comped = await addMember(api, recipients.comped, [dispatch]);
-      const {
-        members: [saved],
-      } = await json(
-        await api.put(admin + "members/" + comped.id + "/", {
-          data: { members: [{ email: recipients.comped, tiers: [{ id: tier.id }] }] },
-        }),
-        200,
-        "Assign a complimentary subscription",
-      );
-      expect(saved.status).toBe("comped");
+      const { tier } = await addComplimentaryMember(api, dispatch);
       const next = await publish(
         api,
         await addDraft(api, "The following ferry bulletin"),
@@ -476,6 +485,134 @@ test("Deliver the selected newsletter and retry only the failed recipient", asyn
       }
     },
     { port: 2520, acceptBulk: true, complimentaryTiers: true },
+  );
+});
+
+test("Immediate Admin newsletter delivery reaches existing subscribers under Nobody", async () => {
+  await withMemberPublication(
+    async ({ page, password, mailUrl, openViewer }) => {
+      const api = page.request;
+      await signIn(api, password);
+      const viewer = await openViewer();
+      const provider = mailbox(mailUrl);
+      const { primary, dispatch } = await seed(api);
+      const free = await addMember(api, recipients.first, [dispatch]);
+      const { comped } = await addComplimentaryMember(api, dispatch);
+      const other = await addMember(api, recipients.wrongList, [primary]);
+      const unsubscribed = await addMember(api, recipients.unsubscribed, []);
+      const members = [
+        [free, recipients.first, "free", [dispatch.id]],
+        [comped, recipients.comped, "comped", [dispatch.id]],
+        [other, recipients.wrongList, "free", [primary.id]],
+        [unsubscribed, recipients.unsubscribed, "free", []],
+      ] as const;
+      const settings = admin + "settings/";
+      const key = "members_signup_access";
+      async function verifyAudience(policy: "all" | "none") {
+        const { settings: rows } = await json(await api.get(settings), 200, "Read saved policy");
+        const read = (name: string) => rows.find((row: { key: string }) => row.key === name)?.value;
+        expect(read(key)).toBe(policy);
+        expect(read("members_enabled")).toBe(policy !== "none");
+        for (const [{ id }, email, status, ids] of members) {
+          const {
+            members: [member],
+          } = await json(
+            await api.get(admin + "members/" + id + "/"),
+            200,
+            "Read existing subscriptions",
+          );
+          expect(member).toMatchObject({ id, email, status });
+          expect(member.newsletters.map((n: Newsletter) => n.id)).toEqual(ids);
+        }
+      }
+
+      let count = 0;
+      const emailIds = new Set<string>();
+      async function edition(name: string, send: boolean, policy: "all" | "none") {
+        const body = "Service update for " + name + ".";
+        const draft = await addDraft(api, name, body);
+        const published = send
+          ? await publish(api, draft, dispatch, "all")
+          : await publish(api, draft);
+        const expected = { id: draft.id, title: name, status: "published" };
+        expect(published).toMatchObject(expected);
+        if (send) {
+          expect(published).toMatchObject({
+            newsletter: { id: dispatch.id, slug: dispatch.slug },
+            email: { email_count: 2, subject: name },
+          });
+          assert(published.email?.id, "The Admin response identifies this edition");
+          const id = published.email.id;
+          expect(emailIds.has(id)).toBe(false);
+          emailIds.add(id);
+          await expect
+            .poll(() => sending(api, id), { timeout: 15_000 })
+            .toMatchObject({
+              status: "submitted",
+              progress: { completed: 2, total: 2 },
+            });
+        } else {
+          expect(published).toMatchObject({ email: null, newsletter: null });
+        }
+
+        const {
+          posts: [post],
+        } = await json(await api.get(postPath + draft.id + "/"), 200, "Read published edition");
+        expect(post).toMatchObject(expected);
+        if (send) {
+          expect(post.newsletter).toMatchObject({ id: dispatch.id, slug: dispatch.slug });
+          expect(post.email).toMatchObject({
+            id: published.email?.id,
+            status: "submitted",
+            email_count: 2,
+            subject: name,
+          });
+        } else {
+          expect(post.email).toBeNull();
+          expect(post.newsletter).toBeNull();
+        }
+        const article = await viewer.request.get("/" + post.slug + "/");
+        expect(article.status()).toBe(200);
+        expect((await article.text()).includes(body)).toBe(true);
+        await verifyAudience(policy);
+
+        const { attempts } = await provider.read();
+        const messages = attempts.slice(count);
+        if (send) count += 2;
+        expect(await provider.requestCount()).toBe(count);
+        expect(attempts).toHaveLength(count);
+        const addresses = messages.map(({ to }) => to).sort();
+        if (changed && policy === "none" && send) addresses.push(recipients.unsubscribed);
+        expect(addresses, name + " provider recipients").toEqual(
+          send ? [recipients.first, recipients.comped].sort() : [],
+        );
+        for (const message of messages) {
+          expect(message.outcome).toBe("accepted");
+          expect(message.subject).toBe(name);
+          expect(message.html.includes(body) && message.plaintext.includes(body)).toBe(true);
+        }
+      }
+
+      await verifyAudience("all");
+      expect(await provider.requestCount()).toBe(0);
+      await edition("Morning crossings", true, "all");
+      for (const value of ["none", "all"] as const) {
+        await json(
+          await api.put(settings, { data: { settings: [{ key, value }] } }),
+          200,
+          "Set subscription policy",
+        );
+        await verifyAudience(value);
+        expect(await provider.requestCount()).toBe(count);
+        if (value === "none") {
+          await edition("Web announcement", false, value);
+          await edition("Midday crossings", true, value);
+        } else {
+          await edition("Evening crossings", true, value);
+        }
+      }
+    },
+    { port: 37400, acceptBulk: true, complimentaryTiers: true },
   );
 });
 

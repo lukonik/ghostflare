@@ -2292,7 +2292,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103, 104, 105, 106, 107, 108
+          101, 102, 103, 104, 105, 106, 107, 108, 109
         ],
         "operations": [
           {
@@ -6499,6 +6499,46 @@
             "target": "apps/worker/src/source/default.liquid, header.liquid, index.liquid and screen.css omit member actions and signup areas under none, promote Sign in under invite and preserve desktop search and 15px mobile action alignment.",
             "gaps": ["G05", "G15"],
             "issues": [108]
+          },
+          {
+            "path": "ghost/core/server/services/posts/post-email-handler.js",
+            "operation": "Distinguish immediate newsletter requests from web-only publication under Nobody",
+            "classification": "port",
+            "target": "apps/worker/src/posts/newsletter.ts accepts a selected newsletter on first publication without requiring open signup. A fresh web-only draft creates no email.",
+            "gaps": ["G08", "G15"],
+            "issues": [109]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-service.js",
+            "operation": "Record a distinct edition for each selected publication across subscription policy changes",
+            "classification": "replace",
+            "target": "packages/database/src/newsletters.ts queues the edition and its initial audience with the published post in D1.",
+            "gaps": ["G08", "G15"],
+            "issues": [109]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-segmenter.js",
+            "operation": "Select existing subscribers to the requested newsletter while signup is disabled",
+            "classification": "port",
+            "target": "packages/database/src/members.ts selects eligible members by newsletter subscription and segment independently of signup access.",
+            "gaps": ["G08", "G15"],
+            "issues": [109]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Submit the selected edition to existing subscribers under Nobody",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/delivery.ts consumes the local queue and submits one message per eligible recipient to the loopback receiver.",
+            "gaps": ["G08", "G15"],
+            "issues": [109]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/sending-status-service.ts",
+            "operation": "Report submission progress for immediate editions before and after closing signup",
+            "classification": "port",
+            "target": "apps/worker/src/posts/newsletter.ts returns the stored email ID, submission state and recipient counts to the Owner.",
+            "gaps": ["G08", "G15"],
+            "issues": [109]
           }
         ],
         "status": "in-progress",
@@ -6600,7 +6640,8 @@
           "#105 · G15h · migration/remediation/G15h.md · packages/parity/test/subscription-policy.test.ts · Both sites refused new free signups under all three restrictions, preserved explicit sign-in and pending links, and accepted subscriptions after reopening. Admin and keyed Content flags agreed.",
           "#106 · G12k · migration/remediation/G12k-restricted.md · packages/parity/test/private-restricted.test.ts · Ghost and the Worker required inline code entry from guests and signed-in members under paid, invite and none. A valid retry preserved the article query and separate site grant. Restoring Public offered guest signup.",
           "#107 · G15i · migration/remediation/G15i.md · packages/parity/test/default-readers.test.ts · Admin and integration drafts inherited the saved audience. Across four defaults, Source and keyed Content reads matched. Ghost alone retained a removed default tier on a separate explicit create until a second edit.",
-          "#108 · G15h · migration/remediation/G15h-readers.md · packages/parity/test/subscription-readers.test.ts · Source 1.7.7 homepage navigation, Landing hero and footer signup matched Ghost 6.85.0 at 1280 × 800 and 390 × 844 across Public, Paid-members only, Invite-only, Nobody and return to Public, alongside desktop search alignment, warm cache invalidation and desktop inline signup refusal checks."
+          "#108 · G15h · migration/remediation/G15h-readers.md · packages/parity/test/subscription-readers.test.ts · Source 1.7.7 homepage navigation, Landing hero and footer signup matched Ghost 6.85.0 at 1280 × 800 and 390 × 844 across Public, Paid-members only, Invite-only, Nobody and return to Public, alongside desktop search alignment, warm cache invalidation and desktop inline signup refusal checks.",
+          "#109 · G15h · migration/remediation/G15h-delivery.md · packages/parity/test/newsletter-delivery.test.ts · Public, Nobody and restored Public each submitted two messages to the intended subscribers on both sites. A web-only control under Nobody submitted none."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6699,7 +6740,8 @@
           "#105 · Independent review checked write-time role enforcement, validation, signup before account lookup, mail assertions and the migration fixtures. Dependent newsletter and Portal behavior remains open.",
           "#106 · Independent reviewers verified the form selection and both G12k assignments. Visual review caught movement after rejection. All 12 updated guest pairs showed stable controls and aligned feedback. The footer mark and custom branding remain open.",
           "#107 · Independent review checked the saved drafts and publication against reader access and confirmed the distinct first-save narrowing decision. No exception was approved.",
-          "#108 · Independent code review cleared the Source template changes and positive installedSource 5e2ea80 upgrade test. Visual review caught oversized 17.5px mobile member controls and the seeded Ghost post fold offset; reinspection cleared all 18 Source desktop and mobile pairs."
+          "#108 · Independent code review cleared the Source template changes and positive installedSource 5e2ea80 upgrade test. Visual review caught oversized 17.5px mobile member controls and the seeded Ghost post fold offset; reinspection cleared all 18 Source desktop and mobile pairs.",
+          "#109 · Independent review added raw provider request counts alongside parsed messages. Both targets caught the added unsubscribed reader and passed after restoration. Admin controls and scheduled sends remain separate."
         ]
       }
     },

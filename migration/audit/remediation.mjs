@@ -3238,6 +3238,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 109,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/posts/post-email-handler.js",
+        "Distinguish immediate newsletter requests from web-only publication under Nobody",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-service.js",
+        "Record a distinct edition for each selected publication across subscription policy changes",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-segmenter.js",
+        "Select existing subscribers to the requested newsletter while signup is disabled",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Submit the selected edition to existing subscribers under Nobody",
+      ],
+      [
+        "ghost/core/server/services/email-service/sending-status-service.ts",
+        "Report submission progress for immediate editions before and after closing signup",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
