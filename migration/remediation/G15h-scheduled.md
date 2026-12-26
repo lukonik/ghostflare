@@ -93,3 +93,5 @@ The new cases use HTTP. Independent visual review covered 46 adjacent pairs in t
 - The four desktop delivery pairs agree on the review contents. Ghost uses analytics and the Worker a separate status panel for submitting, partial failure and completion. Those three views show different screens at equivalent stages. Ghost’s modal obscures submission status. Keep the [G15e and G15f differences](../gaps.md#g15) open.
 
 The timed evidence covers a public Admin API draft, one selected active list and the default audience. It does not establish editor scheduling with email, cancellation across both sites, more complex filters, email-only publication, restarts, partial submission retries, the MySQL relay, hosted timing or live provider behavior. Leave [#45](https://github.com/lukonik/ghostflare/issues/45) open.
+
+**27 December 2026 follow-up.** The [#116 comparison](G08f-reschedule.md) now covers cancellation before the deadline and a new schedule for a different list under Public and Nobody.

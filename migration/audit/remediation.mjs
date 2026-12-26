@@ -3535,6 +3535,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 116,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Clear the newsletter and reset the audience when a scheduled post returns to draft",
+      ],
+      [
+        "ghost/core/server/models/newsletter.js",
+        "Move the post count between lists across cancellation and rescheduling",
+      ],
+      [
+        "ghost/core/server/services/posts/post-scheduling.js",
+        "Ignore the canceled deadline before and after a new newsletter schedule",
+      ],
+      [
+        "ghost/core/server/services/posts/post-email-handler.js",
+        "Publish only to the new list after canceling and rescheduling a newsletter",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
