@@ -68,6 +68,10 @@ export interface Post extends Canvas {
   status: "draft" | "scheduled" | "published";
   url: string;
   primary_author?: PostAuthor;
+  excerpt?: string | null;
+  feature_image?: string | null;
+  email_segment?: string | null;
+  newsletter?: { name: string } | null;
   email?: {
     id: string;
     subject: string;

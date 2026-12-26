@@ -3451,6 +3451,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 113,
+    finding: "G15h",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/editor-header-actions.tsx",
+        "Open post analytics after immediate republication of a submitted email for an Owner or Administrator",
+      ],
+      [
+        "clients/admin/src/editor/publish/publish-options.ts",
+        "Prevent another newsletter send for a post with a submitted email",
+      ],
+      [
+        "clients/admin/src/editor/publish/components/options-step.tsx",
+        "Show the submitted newsletter subscriber count in immediate publish options when sending is enabled",
+      ],
+      [
+        "clients/admin/src/posts/analytics/hooks/use-post-success-modal.ts",
+        "Prepare the publication success dialog for a submitted email",
+      ],
+      [
+        "clients/admin/src/shared/analytics/post-share-modal.tsx",
+        "Show the publication success and sharing dialog over post analytics",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

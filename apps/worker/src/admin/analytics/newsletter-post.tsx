@@ -337,7 +337,7 @@ export function PostNewsletterReport({
   return (
     <>
       <section
-        className={newsletterCard}
+        className={`${newsletterCard} min-w-0`}
         data-testid={summary ? "newsletter-performance" : "post-newsletter-report"}
         aria-label={summary ? "Newsletter performance" : "Newsletter engagement"}
       >

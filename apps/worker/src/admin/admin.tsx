@@ -16,6 +16,7 @@ import { Members } from "./members";
 import { TierSettings } from "./tiers/settings";
 import { Comments } from "./comments";
 import { Analytics } from "./analytics";
+import { postAnalyticsUrl } from "./analytics/newsletter-api";
 
 async function loadSession() {
   const { setup } = await getAdmin<{ setup: [{ status: boolean }] }>("authentication/setup/");
@@ -37,6 +38,7 @@ function currentPath() {
 export function Admin() {
   const [path, setPath] = useState(currentPath);
   const [editorReturn, setEditorReturn] = useState<string>();
+  const [republished, setRepublished] = useState<{ staffId: string; postId: string }>();
   const beforeLeave = useRef<(() => Promise<unknown>) | null>(null);
   const beforeSettingsLeave = useRef<((next: string) => boolean) | null>(null);
   const [destination, setDestination] = useState("/posts/");
@@ -97,6 +99,7 @@ export function Admin() {
       } catch {
         if (currentPath() !== next) return;
         if (!window.confirm("Saving failed. Leave the editor and discard your unsaved changes?")) {
+          setRepublished(undefined);
           history.replaceState(history.state, "", event.oldURL);
           return;
         }
@@ -112,6 +115,10 @@ export function Admin() {
       )
         await refetch();
       if (currentPath() !== next) return;
+      // A return visit to the report must not replay the publication dialog.
+      setRepublished((prior) =>
+        prior && postAnalyticsUrl(prior.postId) === "#" + next ? prior : undefined,
+      );
       if (next.startsWith("/editor/")) {
         // Keep the originating list's filter on the editor breadcrumb. A
         // direct visit or switch to the other content type uses its full list.
@@ -233,6 +240,7 @@ export function Admin() {
         postId={editor[2]}
         returnTo={editorReturn}
         beforeLeave={beforeLeave}
+        onRepublished={(postId) => setRepublished({ staffId: staff.id, postId })}
       />
     );
   if (designScreen && access.administrator)
@@ -281,6 +289,11 @@ export function Admin() {
           key={`${staff.id}:${postAnalytics?.[1] ?? "publication"}`}
           staffId={staff.id}
           postId={postAnalytics?.[1]}
+          republication={
+            republished?.staffId === staff.id && republished.postId === postAnalytics?.[1]
+              ? { siteTitle: data.site.title, onClose: () => setRepublished(undefined) }
+              : undefined
+          }
           web={screen.endsWith("/web")}
           newsletter={screen.endsWith("/newsletters") || postAnalytics?.[2] === "newsletter"}
           path={path}

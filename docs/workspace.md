@@ -107,6 +107,8 @@ Turning **Newsletter sending** off removes the default directory. To try Ghost�
 
 **Nobody still allows immediate newsletter submissions through the Admin API.** Despite the settings warning, in the [local delivery comparison](../migration/remediation/G15h-delivery.md) Ghost and the Worker kept existing subscriptions and submitted the selected newsletter to its subscribers. For web-only publication, omit both `newsletter` and `email_segment` on a fresh draft. The [editor](../migration/remediation/G15h-editor.md) locks immediate publication to the web under Nobody. Scheduled sends need separate checks.
 
+When [republishing a post with a submitted email](../migration/remediation/G15h-republication.md), the editor offers web publication only. Under **Public** with **Newsletter sending** enabled, it shows the original subscriber count. **Nobody** hides that row. The Owner lands on Post analytics with a confirmation that describes the earlier send. Republishing does not send that edition again. [Failed submissions](#test-newsletter-delivery) follow a separate retry path.
+
 ## Set the default audience for new posts
 
 Apply [migration 0030](../packages/database/migrations/0030_default_content_visibility.sql) after 0029. In **Settings → Membership → Access**, set **Who should have access to new posts?** to **Public**, **Members only**, **Paid-members only** or **Specific tiers**. For the last option, select the tiers and save. Reload to check the selection. Changes to this setting leave existing articles and signup policy alone.

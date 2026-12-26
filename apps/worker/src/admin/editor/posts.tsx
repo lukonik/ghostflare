@@ -35,7 +35,6 @@ import { formatSchedule } from "./schedule";
 
 interface ListEntry extends Post {
   featured?: boolean;
-  feature_image?: string | null;
   primary_tag?: { name: string } | null;
 }
 

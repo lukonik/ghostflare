@@ -9,7 +9,7 @@ import {
 } from "@ui-sdk/react/select";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { CalendarDays, ChevronDown, ChevronRight, FileText, Globe, Mails, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { analyticsUuid } from "../../analytics/identity";
 import { AdminError, getAdmin } from "../api";
 import { editorUrl, type Post } from "../editor/content";
@@ -18,6 +18,7 @@ import { formatCount, sumMetric, TrafficChart } from "./chart";
 import { newsletterPolling, postAnalyticsUrl, useReportNewsletters } from "./newsletter-api";
 import { PostNewsletterReport } from "./newsletter-post";
 import { PublicationNewsletters } from "./newsletters";
+import { RepublicationDialog } from "./republication-dialog";
 
 const ranges = [
   { value: "1", label: "Today", period: "today" },
@@ -328,16 +329,19 @@ function LatestPost({ staffId }: { staffId: string }) {
 export function Analytics({
   staffId,
   postId,
+  republication,
   web,
   newsletter,
   path,
 }: {
   staffId: string;
   postId?: string;
+  republication?: { siteTitle: string; onClose: () => void };
   web: boolean;
   newsletter: boolean;
   path: string;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const [range, setRange] = useState<string>("30");
   const [contentKind, setContentKind] = useState<string>("all");
   const [newsletterId, setNewsletterId] = useState<string>();
@@ -679,7 +683,7 @@ export function Analytics({
               </div>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <h1 className="truncate text-lg font-semibold">
+                  <h1 ref={heading} tabIndex={-1} className="truncate text-lg font-semibold">
                     {current?.title || "Post analytics"}
                   </h1>
                   {current?.published_at && (
@@ -699,7 +703,7 @@ export function Analytics({
                   )}
                 </div>
                 {current && (
-                  <a href={editorUrl("post", postId)} className={control}>
+                  <a href={editorUrl("post", postId)} className={`${control} shrink-0`}>
                     Edit post
                   </a>
                 )}
@@ -788,6 +792,14 @@ export function Analytics({
           {body}
         </div>
       </div>
+      {republication && post.isFetchedAfterMount && current?.email?.status === "submitted" && (
+        <RepublicationDialog
+          post={current}
+          siteTitle={republication.siteTitle}
+          onClose={republication.onClose}
+          finalFocus={() => heading.current}
+        />
+      )}
     </main>
   );
 }

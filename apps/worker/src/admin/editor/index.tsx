@@ -82,12 +82,14 @@ export function Editor({
   postId,
   returnTo,
   beforeLeave,
+  onRepublished,
 }: {
   staff: StaffUser;
   type: EditorialType;
   postId?: string;
   returnTo?: string;
   beforeLeave: LeaveGuard;
+  onRepublished: (id: string) => void;
 }) {
   const { plural, title } = editorialResources[type];
   const post = useQuery({
@@ -134,19 +136,23 @@ export function Editor({
       initial={post.data}
       initialAccess={data}
       beforeLeave={beforeLeave}
+      onRepublished={onRepublished}
       returnTo={returnTo}
     />
   );
 }
 
-function EditorAccess(props: {
+interface PostEditorProps {
   initialAccess: Pick<Post, "visibility" | "tiers">;
   type: EditorialType;
   returnTo?: string;
   initial?: Post;
   beforeLeave: LeaveGuard;
+  onRepublished: (id: string) => void;
   staff: StaffUser;
-}) {
+}
+
+function EditorAccess(props: PostEditorProps) {
   const [allowedOnEntry] = useState(() => canEditPost(props.staff, props.initial));
   if (!allowedOnEntry) return <DeniedEditor type={props.type} />;
   return <PostEditor {...props} />;
@@ -184,15 +190,9 @@ function PostEditor({
   returnTo,
   initial,
   beforeLeave,
+  onRepublished,
   staff,
-}: {
-  initialAccess: Pick<Post, "visibility" | "tiers">;
-  type: EditorialType;
-  returnTo?: string;
-  initial?: Post;
-  beforeLeave: LeaveGuard;
-  staff: StaffUser;
-}) {
+}: PostEditorProps) {
   const { plural, title: listTitle, singular } = editorialResources[type];
   const isPage = type === "page";
   const listPath = `/${plural}/`;
@@ -292,10 +292,17 @@ function PostEditor({
       ? await editor.transitionTo("scheduled", { publishedAt })
       : await editor.transitionTo("published", { send });
     if (audienceAvailable) newsletter.forget(result.id);
-    if (!publishedAt && result.email && (send || result.email.status !== "submitted")) {
-      void queryClient.invalidateQueries({ queryKey: newsletterDeliveryKey(result.email.id) });
-      setDeliveryOpen(true);
-      return;
+    if (!publishedAt && result.email) {
+      if (send || result.email.status !== "submitted") {
+        void queryClient.invalidateQueries({ queryKey: newsletterDeliveryKey(result.email.id) });
+        setDeliveryOpen(true);
+        return;
+      }
+      if (!isPage && access.administrator) {
+        onRepublished(result.id);
+        location.hash = postAnalyticsUrl(result.id);
+        return;
+      }
     }
     const { title, url, status, published_at, html, authors } = result;
     queryClient.setQueryData<Publication>(publicationKey(type), {
@@ -745,7 +752,7 @@ function PostEditor({
         finalFocus={() => (preview === null ? (publishButton.current ?? saveButton.current) : null)}
         title={title.trim()}
         newsletter={audienceAvailable ? newsletter : undefined}
-        email={editor.post?.email}
+        post={editor.post}
         canCountRecipients={access.members}
         visibility={editor.visibility}
         tierIds={editor.tiers.map(({ id }) => id)}

@@ -503,6 +503,244 @@ async function confirmPublication(page: Page, draft: Post) {
   return response;
 }
 
+test("Owner republishes a previously emailed post under Public and Nobody", async () => {
+  await withMemberPublication(
+    async ({ page, password, mailUrl, openViewer, origin }) => {
+      const api = page.request;
+      await signIn(api, password);
+      const viewer = await openViewer();
+      const provider = mailbox(mailUrl);
+      const {
+        newsletters: [primary],
+      } = await json(await api.get(admin + "newsletters/"), 200, "Read newsletter");
+      await addMember(api, recipients.first, [primary]);
+      await addMember(api, recipients.retry, [primary]);
+      await addMember(api, recipients.unsubscribed, []);
+      if (!worker) {
+        const {
+          posts: [seeded],
+        } = await json(
+          await api.get(postPath + "?filter=slug:coming-soon"),
+          200,
+          "Find disposable seed",
+        );
+        expect(seeded.slug).toBe("coming-soon");
+        expect((await api.delete(postPath + seeded.id + "/")).status()).toBe(204);
+      }
+      const draft = await addDraft(api, title);
+      const resource = postPath + draft.id + "/";
+      const published = await publish(api, draft, primary, "all");
+      assert(published.email?.id);
+      const id = published.email.id;
+      await expect
+        .poll(() => sending(api, id), { timeout: 15000 })
+        .toMatchObject({
+          status: "submitted",
+          progress: { completed: 2, total: 2 },
+        });
+      const readPost = async (): Promise<Post> => {
+        const {
+          posts: [post],
+        } = await json(await api.get(resource), 200, "Read the saved post");
+        return post;
+      };
+      const article = "/" + published.slug + "/";
+      async function checkWeb(status: number) {
+        const response = await viewer.request.get(article);
+        expect(response.status()).toBe(status);
+        expect((await response.text()).includes(paragraph)).toBe(status === 200);
+      }
+      const email = { id, status: "submitted", email_count: 2, subject: title };
+      expect((await readPost()).email).toMatchObject(email);
+      await checkWeb(200);
+      const { attempts } = await provider.read();
+      expect(attempts.map(({ to, outcome }) => [to, outcome]).sort()).toEqual([
+        [recipients.first, "accepted"],
+        [recipients.retry, "accepted"],
+      ]);
+      for (const attempt of attempts) {
+        expect(attempt.subject).toBe(title);
+        expect(attempt.plaintext.includes(paragraph) && attempt.html.includes(paragraph)).toBe(
+          true,
+        );
+      }
+      async function checkDelivery() {
+        expect(await provider.requestCount()).toBe(2);
+        const current = (await provider.read()).attempts;
+        expect(current).toHaveLength(2);
+        for (const [index, attempt] of current.entries()) {
+          expect(attempt.to).toBe(attempts[index].to);
+          expect(attempt.outcome).toBe("accepted");
+          expect(attempt.messageId === attempts[index].messageId).toBe(true);
+        }
+      }
+      // The historical count must not follow the active list after this edition.
+      await addMember(api, "late-ferry@example.test", [primary]);
+      for (const value of ["all", "none"]) {
+        const key = "members_signup_access";
+        const settings = admin + "settings/";
+        if (value === "none") {
+          await json(
+            await api.put(settings, { data: { settings: [{ key, value }] } }),
+            200,
+            "Disable signup",
+          );
+        }
+        const { settings: rows } = await json(
+          await api.get(settings),
+          200,
+          "Read signup and sending settings",
+        );
+        expect(rows).toContainEqual(expect.objectContaining({ key, value }));
+        expect(rows).toContainEqual(
+          expect.objectContaining({ key: "editor_default_email_recipients", value: "visibility" }),
+        );
+        for (const width of [1280, 390]) {
+          const scene = async (step: string) => {
+            if (changed) return;
+            await page.evaluate(() => document.fonts.ready.then(() => true));
+            await page.screenshot({
+              path: `test-results/newsletter-delivery/${worker ? "worker" : "ghost"}-republish-${value}-${step}-${width}.png`,
+              animations: "disabled",
+            });
+          };
+          await page.setViewportSize({ width, height: width === 1280 ? 800 : 844 });
+          const {
+            posts: [reverted],
+          } = await json(
+            await api.put(resource, {
+              data: { posts: [{ status: "draft", updated_at: (await readPost()).updated_at }] },
+            }),
+            200,
+            "Withdraw the emailed article",
+          );
+          expect(reverted).toMatchObject({ id: draft.id, status: "draft", email });
+          expect(await readPost()).toMatchObject({ id: draft.id, status: "draft", email });
+          await checkWeb(404);
+          await checkDelivery();
+          await page.goto("about:blank");
+          await page.goto("/ghost/#/editor/post/" + draft.id);
+          await page.getByRole("button", { name: "Publish", exact: true }).click();
+          const next = page.getByTestId("publish-continue");
+          await next.waitFor();
+          await expect.poll(() => next.isEnabled()).toBe(true);
+          await scene("options");
+          const mode = page.getByTestId("publish-setting-publish-type").getByRole("button");
+          expect.soft(await mode.innerText()).toBe("Publish on site");
+          expect.soft(await mode.isDisabled()).toBe(true);
+          const dialog = page.getByTestId("publish-flow-modal");
+          expect.soft(await dialog.getByRole("radio").count()).toBe(0);
+          expect.soft(await dialog.getByTestId("publish-setting-email-recipients").count()).toBe(0);
+          const history = dialog.getByTestId("publish-already-sent");
+          expect.soft(await history.count()).toBe(value === "all" ? 1 : 0);
+          if (await history.count()) {
+            expect.soft(await history.innerText()).toBe("Already sent to 2 subscribers");
+            expect.soft(await history.getByRole("button").isDisabled()).toBe(true);
+          }
+          await next.click();
+          await page.getByTestId("publish-confirm").waitFor();
+          await scene("review");
+          expect
+            .soft(await page.getByTestId("publish-confirm").innerText())
+            .toBe("Publish post, right now");
+          const review = await page.getByTestId("publish-flow-confirm").innerText();
+          expect.soft(review).toContain("Your post will be published on your site.");
+          expect.soft(review).not.toMatch(/send|subscriber|deliver|email/i);
+          await checkDelivery();
+          const response = await confirmPublication(page, reverted);
+          const query = new URL(response.url()).searchParams;
+          expect(query.getAll("newsletter")).toEqual([]);
+          expect(query.getAll("email_segment")).toEqual([]);
+          const [body] = response.request().postDataJSON().posts;
+          expect(body.status).toBe("published");
+          expect(body.email_only).toBeFalsy();
+          expect(body.newsletter).toBeUndefined();
+          expect(body.email_segment).toBeUndefined();
+          const {
+            posts: [saved],
+          } = await response.json();
+          expect(saved).toMatchObject({ id: draft.id, status: "published", email });
+          await checkWeb(200);
+          await checkDelivery();
+          expect(await readPost()).toMatchObject({ id: draft.id, status: "published", email });
+          await expect
+            .poll(() => new URL(page.url()).hash, { timeout: 5000 })
+            .toBe("#/posts/analytics/" + draft.id);
+          const completion = page
+            .getByRole("dialog")
+            .filter({ hasText: "Your post was published on your site and sent to 2 subscribers" });
+          await completion.waitFor({ timeout: 5000 });
+          await completion.getByText("Boom! It's out there.", { exact: true }).waitFor();
+          await expect.poll(() => completion.innerText()).toContain("That's 1 post published.");
+          const summary = (await completion.innerText()).replace(/\s+/g, " ");
+          expect(summary).toContain(
+            "Your post was published on your site and sent to 2 subscribers of Ferry journal,",
+          );
+          expect(summary).toContain(paragraph);
+          const links = (
+            await completion
+              .getByRole("link")
+              .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href))
+          ).map((href) => new URL(href));
+          expect(links.map((link) => link.hostname)).toEqual([
+            "127.0.0.1",
+            "twitter.com",
+            "threads.net",
+            "www.facebook.com",
+            "www.linkedin.com",
+            "bsky.app",
+          ]);
+          expect(links[0].href).toBe(origin + article);
+          for (const link of links.slice(1)) {
+            expect(decodeURIComponent(link.search)).toContain(origin + article);
+          }
+          await completion.getByText(title, { exact: true }).first().waitFor();
+          await completion.getByText("Copy link", { exact: true }).waitFor();
+          await scene("complete");
+          // Check the link without writing to the desktop clipboard.
+          await page.evaluate((expected) => {
+            Object.defineProperty(navigator.clipboard, "writeText", {
+              value: async (text: string) => {
+                document.body.dataset.copiedArticle = String(text === expected);
+              },
+            });
+          }, origin + article);
+          await completion.getByRole("button", { name: "Copy link", exact: true }).click();
+          await expect
+            .poll(() => page.evaluate(() => document.body.dataset.copiedArticle))
+            .toBe("true");
+          await completion.getByText("Copied!", { exact: true }).waitFor();
+          await completion.getByRole("button", { name: "Close", exact: true }).click();
+          await completion.waitFor({ state: "hidden" });
+          expect(new URL(page.url()).hash).toBe("#/posts/analytics/" + draft.id);
+          await page.getByText(title, { exact: true }).first().waitFor();
+          await page
+            .getByText(/Published and sent to 2 members/)
+            .first()
+            .waitFor();
+          await page.getByText("Newsletter performance", { exact: true }).first().waitFor();
+          if (worker) {
+            const panel = page.getByTestId("newsletter-performance");
+            expect(
+              await panel.evaluate((el) => el.getBoundingClientRect().right <= innerWidth),
+            ).toBe(true);
+          }
+          await scene("destination");
+          await checkDelivery();
+        }
+      }
+      const addresses = (await provider.read()).attempts.map(({ to }) => to).sort();
+      if (changed) addresses.push(recipients.unsubscribed);
+      expect(addresses, "Republication never sends again").toEqual([
+        recipients.first,
+        recipients.retry,
+      ]);
+    },
+    // Let the loopback fixture answer Ghost analytics reads separately from mail attempts.
+    { port: 37450, acceptBulk: true, newsletterEventSecret: "local-republication-analytics-only" },
+  );
+});
+
 async function confirmFreePublication(page: Page, draft: Post) {
   await page.getByTestId("publish-continue").click();
   await expect

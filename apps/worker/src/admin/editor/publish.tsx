@@ -20,7 +20,13 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { EditorialType, Post, PostVisibility } from "./content";
-import { useRecipientCount, type NewsletterOptions, type NewsletterSend } from "./newsletter";
+import {
+  freeSegment,
+  paidSegment,
+  useRecipientCount,
+  type NewsletterOptions,
+  type NewsletterSend,
+} from "./newsletter";
 import {
   audienceSegment,
   defaultAudience,
@@ -207,6 +213,27 @@ export function UnpublishDialog({
   );
 }
 
+// A later change to the default audience must not relabel an earlier send.
+function previousAudience(post: Post, onlyDefault: boolean) {
+  const count = post.email?.email_count ?? 0;
+  const filter = post.email_segment;
+  const everyone =
+    filter === "all" || (filter?.includes(freeSegment) && filter.includes(paidSegment));
+  let kind = "";
+  if (filter && filter !== "none" && !everyone) {
+    kind = filter === freeSegment ? "free" : filter === paidSegment ? "paid" : "specific";
+  }
+  return [
+    "Already sent to",
+    count.toLocaleString("en-US"),
+    kind,
+    count === 1 ? "subscriber" : "subscribers",
+    !onlyDefault && post.newsletter?.name && "of " + post.newsletter.name,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function PublishDialog({
   type,
   open,
@@ -218,7 +245,7 @@ export function PublishDialog({
   finalFocus,
   title,
   newsletter,
-  email,
+  post,
   canCountRecipients,
   visibility,
   tierIds,
@@ -233,7 +260,7 @@ export function PublishDialog({
   finalFocus: () => HTMLElement | null;
   title: string;
   newsletter?: NewsletterOptions;
-  email?: Post["email"];
+  post?: Post;
   canCountRecipients: boolean;
   visibility: PostVisibility;
   tierIds: readonly string[];
@@ -260,6 +287,7 @@ export function PublishDialog({
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   const publishedAt = scheduled ? scheduleTimestamp(fields) : null;
+  const email = post?.email;
   const settings = newsletter?.settings.data;
   const audience =
     choices ?? defaultAudience(visibility, tierIds, newsletter?.tiers, settings?.filter);
@@ -284,16 +312,19 @@ export function PublishDialog({
   );
   // Resolve the default once. Recounting a different audience must never opt the
   // writer into sending or undo a deliberate choice to publish on the web only.
+  // Even a submitted edition needs the current policy and directory before
+  // showing its read-only audience. It never needs a new recipient count.
+  const needsSettings = !email || email.status === "submitted";
   const initializing =
     open &&
     !mode &&
     newsletter &&
-    !email &&
+    needsSettings &&
     (newsletter.settings.isFetching ||
       newsletter.directory.isFetching ||
       (deliveryEnabled && (defaultTiersPending || selectedCount.isFetching)));
   const inputsFailed =
-    !email && newsletter && (newsletter.settings.isError || newsletter.directory.isError);
+    needsSettings && newsletter && (newsletter.settings.isError || newsletter.directory.isError);
   if (open && !mode && !initializing && !inputsFailed) {
     setMode(
       deliveryEnabled &&
@@ -724,6 +755,19 @@ export function PublishDialog({
                     No recipients are selected, so this post will be published without being
                     emailed.
                   </p>
+                )}
+                {post?.email?.status === "submitted" && newsletter && settings?.available && (
+                  <div data-testid="publish-already-sent">
+                    <button
+                      type="button"
+                      disabled
+                      className="flex min-h-14 w-full items-center gap-3 px-1 text-left text-black/40"
+                    >
+                      <UsersRound size={16} aria-hidden className="shrink-0" />
+                      {previousAudience(post, newsletter.newsletters.length === 1)}
+                      <ChevronDown size={16} aria-hidden className="ml-auto shrink-0" />
+                    </button>
+                  </div>
                 )}
                 <div data-testid="publish-setting-publish-at">
                   <Button
