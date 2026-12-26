@@ -175,6 +175,8 @@ interface MailOptions {
 export interface MailPublication {
   collisions?: () => unknown[];
   tick?: (time: number, slot: number, copies: number) => Promise<void> | number[];
+  editionIds?: (postId: string) => Promise<string[]>;
+  publishedRevisions?: (postId: string) => Promise<string[]>;
   read: (
     path: string,
     headers?: Record<string, string>,
@@ -212,6 +214,8 @@ export async function withMailPublication(
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
   let collisions: MailPublication["collisions"];
   let tick: MailPublication["tick"];
+  let editionIds: MailPublication["editionIds"];
+  let publishedRevisions: MailPublication["publishedRevisions"];
   let replayNewsletter: MailPublication["replayNewsletter"];
   let pollNewsletterEvents: MailPublication["pollNewsletterEvents"];
   let browser: Browser | undefined;
@@ -253,6 +257,25 @@ export async function withMailPublication(
         options.controlClock,
       );
       if (options.controlClock) tick = publication.tick;
+      if (options.controlClock && options.acceptBulk) {
+        editionIds = async (postId) => {
+          const { results } = await publication.db
+            .prepare("SELECT id FROM post_emails WHERE post_id = ?")
+            .bind(postId)
+            .all<{ id: string }>();
+          return results.map(({ id }) => id);
+        };
+        // Miniflare acknowledges Cron without returning the publication count.
+        publishedRevisions = async (postId) => {
+          const { results } = await publication.db
+            .prepare(
+              "SELECT created_at FROM post_revisions WHERE post_id = ? AND reason = 'published'",
+            )
+            .bind(postId)
+            .all<{ created_at: string }>();
+          return results.map(({ created_at }) => created_at);
+        };
+      }
       if (options.acceptBulk) replayNewsletter = publication.replayNewsletter;
       reader = publication.reader;
       if (options.secondReader) assert(reader, "A second reader Worker must be running");
@@ -291,6 +314,7 @@ export async function withMailPublication(
       if (options.collisionMetrics) collisions = ghost.collisions;
       if (options.analytics) analyticsOrigin = `http://127.0.0.1:${(options.port ?? 2372) + 2}`;
       if (options.controlClock) tick = ghost.tick;
+      if (options.controlClock && options.acceptBulk) editionIds = ghost.editionIds;
       if (options.newsletterEventSecret) pollNewsletterEvents = ghost.pollNewsletterEvents;
       target = ghost;
       mailUrl = ghost.mailUrl;
@@ -320,6 +344,8 @@ export async function withMailPublication(
       pollNewsletterEvents,
       collisions,
       tick,
+      editionIds,
+      publishedRevisions,
       stripe,
       analyticsOrigin,
     });

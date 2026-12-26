@@ -196,6 +196,11 @@ ${stripeService}${analyticsService}${mysqlService}`;
     );
   }
 
+  function clock(...args: string[]) {
+    const output = compose("exec", "-T", "ghost", "node", "/parity/ghost-clock.cjs", ...args);
+    return JSON.parse(output.toString());
+  }
+
   return {
     origin,
     mailUrl,
@@ -216,17 +221,10 @@ ${stripeService}${analyticsService}${mysqlService}`;
       },
     },
     tick(time: number, slot: number, copies: number): number[] {
-      const output = compose(
-        "exec",
-        "-T",
-        "ghost",
-        "node",
-        "/parity/ghost-clock.cjs",
-        String(time),
-        String(slot),
-        String(copies),
-      );
-      return JSON.parse(output.toString());
+      return clock(String(time), String(slot), String(copies));
+    },
+    async editionIds(postId: string): Promise<string[]> {
+      return clock("editions", postId);
     },
     collisions(): unknown[] {
       const lines = compose("exec", "-T", "ghost", "cat", "/tmp/parity-collisions.jsonl");

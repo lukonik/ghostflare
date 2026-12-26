@@ -110,19 +110,15 @@ test("Only due publications become visible, including after overlapping or misse
         const resource = entry === directions ? "pages" : "posts";
         const slug = "/" + entry.slug + "/";
         const contentPath = "/ghost/api/content/" + resource + "/slug" + slug;
-        const article = await read(slug);
-        const result = await read(contentPath + "?key=" + key);
-        for (const [name, response] of [
-          [slug, article],
-          [contentPath, result],
-        ] as const) {
+        for (const name of [slug, contentPath]) {
+          const response = await read(name === contentPath ? name + "?key=" + key : name);
           expect(response.status, name).toBe(visible ? 200 : 404);
           if (worker && warm && visible)
             expect(response.headers.get("x-ghostflare-cache"), name).toBe("HIT");
           const raw = await response.text();
           expect(raw.includes(entry.title), name).toBe(visible);
           expect(raw.includes(body(entry)), name).toBe(visible);
-          if (response === result && visible) {
+          if (name === contentPath && visible) {
             const [item] = JSON.parse(raw)[resource];
             expect(item).toMatchObject({
               id: entry.id,
@@ -138,14 +134,14 @@ test("Only due publications become visible, including after overlapping or misse
         }
       }
       async function listing(live: Entry[], warm = false) {
-        const home = await read("/");
-        const result = await read("/ghost/api/content/posts/?key=" + key);
-        for (const response of [home, result]) {
+        async function readListing(path: string) {
+          const response = await read(path);
           expect(response.status).toBe(200);
           if (worker && warm) expect(response.headers.get("x-ghostflare-cache")).toBe("HIT");
+          return response.text();
         }
-        const html = await home.text();
-        const raw = await result.text();
+        const html = await readListing("/");
+        const raw = await readListing("/ghost/api/content/posts/?key=" + key);
         for (const entry of [first, canceled, moved, removed, directions]) {
           expect(html.includes(entry.title), entry.title).toBe(live.includes(entry));
           expect(raw.includes(entry.title), entry.title).toBe(live.includes(entry));

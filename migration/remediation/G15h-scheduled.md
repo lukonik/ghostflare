@@ -97,3 +97,5 @@ The timed evidence covers a public Admin API draft, one selected active list and
 **27 December 2026 follow-up.** The [#116 comparison](G08f-reschedule.md) now covers cancellation before the deadline and a new schedule for a different list under Public and Nobody.
 
 **27 December 2026 follow-up.** [#117](G08f-deadline.md) covers a later deadline without cancellation and an Owner retry after one of two scheduled submissions failed under Public and Nobody.
+
+**27 December 2026 follow-up.** [#118](G08f-overlap.md) counts all editions for the post and checks publication and submission after two simultaneous triggers under both policies.

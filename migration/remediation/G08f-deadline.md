@@ -67,3 +67,5 @@ The new cases use HTTP. Independent visual review covered adjacent browser workf
 - Across 16 republication pairs the analytics layouts still differed. The green completion headline was absent in both `worker-republish-{all,none}-complete-1280.png` captures. Both sites showed it at 390. In four desktop delivery pairs, the review contents agreed. Ghost used analytics for submission, partial failure and completion. The Worker used its delivery panel. Both showed one of two processed and a retry action on failure. Static screenshots cannot establish keyboard focus. Keep [G07](../gaps.md#g07), [G15e and G15f](../gaps.md#g15) open.
 
 This covers definite local refusal and sequential replay. Overlapping newsletter triggers, restart recovery, email-only posts, custom filters, automatic timer wake-up, hosted timing and real transport remain open. The default SQLite callback timeout is still separate. No exception was approved. Leave [#45](https://github.com/lukonik/ghostflare/issues/45) open.
+
+**27 December 2026 follow-up.** [#118](G08f-overlap.md) checks concurrent triggers on the original date, followed by replay after both local acceptances.

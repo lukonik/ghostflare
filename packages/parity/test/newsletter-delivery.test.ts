@@ -1482,10 +1482,14 @@ test("Scheduled newsletter keeps the saved list on manual publication without qu
   );
 });
 
-async function timedNewsletter(policy: "all" | "none", scenario: "direct" | "cancel" | "move") {
+async function timedNewsletter(
+  policy: "all" | "none",
+  scenario: "direct" | "cancel" | "move" | "overlap",
+) {
   const move = scenario === "move";
+  const overlap = scenario === "overlap";
   await withMemberPublication(
-    async ({ page, password, mailUrl, tick, read, origin }) => {
+    async ({ page, password, mailUrl, tick, read, origin, editionIds, publishedRevisions }) => {
       assert(tick);
       const api = page.request;
       await signIn(api, password);
@@ -1502,7 +1506,7 @@ async function timedNewsletter(policy: "all" | "none", scenario: "direct" | "can
       const minute = 60_000;
 
       const firstDue = Math.ceil(Date.now() / minute) * minute + 20 * minute;
-      const due = scenario === "direct" ? firstDue : firstDue + 25 * minute;
+      const due = move || scenario === "cancel" ? firstDue + 25 * minute : firstDue;
       const draft = await addDraft(api, title);
       const path = postPath + draft.id + "/";
       const articleFields = {
@@ -1588,6 +1592,13 @@ async function timedNewsletter(policy: "all" | "none", scenario: "direct" | "can
               html: content(paragraph).html,
             });
           }
+        }
+        if (overlap) {
+          const browse = await read("/ghost/api/content/posts/?key=" + key);
+          expect(browse.status).toBe(200);
+          const { posts, meta } = JSON.parse(await browse.text());
+          expect(posts.map((post: Post) => post.id)).toEqual(live ? [draft.id] : []);
+          expect(meta.pagination.total).toBe(live ? 1 : 0);
         }
         await verifyAudience(policy);
         const { attempts, waiting } = await provider.read();
@@ -1678,6 +1689,20 @@ async function timedNewsletter(policy: "all" | "none", scenario: "direct" | "can
       const expected = selection(dispatch, due);
       if (scenario === "direct" && policy === "none") await setPolicy(policy);
 
+      async function checkHistory(edition?: { id: string; revision: string }, replay = false) {
+        if (!overlap) return;
+        if (worker) {
+          assert(publishedRevisions, "Worker ticks require a published revision count");
+          expect(await publishedRevisions(draft.id)).toEqual(edition ? [edition.revision] : []);
+        }
+        assert(editionIds, "The overlap comparison requires all editions for the post");
+        const ids = await editionIds(draft.id);
+        const observed = changed && replay ? [...ids, "duplicate-edition"] : ids;
+        expect(observed, "Edition IDs after overlapping newsletter triggers").toEqual(
+          edition ? [edition.id] : [],
+        );
+      }
+
       async function observe(emailId?: string, failed = false) {
         const live = !!emailId;
         const status = failed ? "failed" : "submitted";
@@ -1734,8 +1759,9 @@ async function timedNewsletter(policy: "all" | "none", scenario: "direct" | "can
       await tick(due - minute, due, worker ? 1 : 0);
       await observe();
       if (move) await provider.control(recipients.comped, "rejected");
-      const results = await tick(due, due, 1);
-      if (results) expect(results).toEqual([1]);
+      await checkHistory();
+      const results = await tick(due, due, overlap ? 2 : 1);
+      if (!worker) expect(results?.sort()).toEqual(overlap ? [0, 1] : [1]);
       const published = await current();
       assert(published.email?.id, "The scheduler creates the edition");
       const id = published.email.id;
@@ -1763,15 +1789,20 @@ async function timedNewsletter(policy: "all" | "none", scenario: "direct" | "can
         .poll(() => sending(api, id), { timeout: 15_000 })
         .toMatchObject({ status: "submitted", progress: { completed: 2, total: 2 } });
       expect(await observe(id)).toBe(revision);
+      await checkHistory({ id, revision });
       const replay = await tick(due + minute, due, 1);
       if (replay) expect(replay).toEqual([0]);
       expect(await observe(id)).toBe(revision);
+      await checkHistory({ id, revision }, true);
     },
     { port: 37480, acceptBulk: true, complimentaryTiers: true, controlClock: true },
   );
 }
 
 for (const policy of ["all", "none"] as const) {
+  test("Overlapping newsletter triggers with members_signup_access=" + policy, () =>
+    timedNewsletter(policy, "overlap"),
+  );
   test("Scheduled newsletter with members_signup_access=" + policy, () =>
     timedNewsletter(policy, "direct"),
   );

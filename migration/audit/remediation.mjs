@@ -3591,6 +3591,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 118,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/schedules.js",
+        "Handle both deliveries of a due newsletter job and acknowledge its replay",
+      ],
+      [
+        "ghost/core/server/services/posts/post-scheduling.js",
+        "Publish one revision when two callbacks overlap on the same newsletter post",
+      ],
+      [
+        "ghost/core/server/services/posts/post-email-handler.js",
+        "Create the scheduled edition only for the publication that wins the overlap",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-service.js",
+        "Keep one edition with the saved newsletter, subject and audience across simultaneous triggers",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Submit once per selected reader after simultaneous newsletter triggers and replay",
+      ],
+      [
+        "ghost/core/server/services/email-service/sending-status-service.ts",
+        "Keep completed submission counts on the same edition after overlapping triggers and replay",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

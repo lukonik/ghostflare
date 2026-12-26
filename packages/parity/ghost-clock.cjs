@@ -34,6 +34,19 @@ if (require.main === module) {
   http
     .createServer(async (request, response) => {
       try {
+        // The Admin post embeds a single email. Check all editions as in
+        // Ghost's schedules API test, without advancing the controlled clock.
+        const postId = request.url.match(/^\/editions\/([a-f0-9]{24})$/)?.[1];
+        if (postId) {
+          const { Email } = require("/var/lib/ghost/current/core/server/models");
+          const { parseCondition } = require("/var/lib/ghost/current/core/server/lib/filters");
+          const emails = await Email.findAll({
+            filter: parseCondition(`post_id:'${postId}'`),
+            context: { internal: true },
+          });
+          response.end(JSON.stringify(emails.models.map((email) => email.id)));
+          return;
+        }
         const [, time, slot, copies] = request.url.split("/").map(Number);
         timers.setTime(time);
         const {
