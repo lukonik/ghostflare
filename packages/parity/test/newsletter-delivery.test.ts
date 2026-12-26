@@ -1484,12 +1484,14 @@ test("Scheduled newsletter keeps the saved list on manual publication without qu
 
 async function timedNewsletter(
   policy: "all" | "none",
-  scenario: "direct" | "cancel" | "move" | "overlap",
+  scenario: "direct" | "cancel" | "move" | "overlap" | "restart",
 ) {
   const move = scenario === "move";
   const overlap = scenario === "overlap";
+  const restartable = scenario === "restart";
   await withMemberPublication(
-    async ({ page, password, mailUrl, tick, read, origin, editionIds, publishedRevisions }) => {
+    async (site) => {
+      const { page, password, mailUrl, tick, read, origin, editionIds, publishedRevisions } = site;
       assert(tick);
       const api = page.request;
       await signIn(api, password);
@@ -1593,7 +1595,7 @@ async function timedNewsletter(
             });
           }
         }
-        if (overlap) {
+        if (overlap || restartable) {
           const browse = await read("/ghost/api/content/posts/?key=" + key);
           expect(browse.status).toBe(200);
           const { posts, meta } = JSON.parse(await browse.text());
@@ -1690,17 +1692,18 @@ async function timedNewsletter(
       if (scenario === "direct" && policy === "none") await setPolicy(policy);
 
       async function checkHistory(edition?: { id: string; revision: string }, replay = false) {
-        if (!overlap) return;
+        if (!overlap && !restartable) return;
         if (worker) {
           assert(publishedRevisions, "Worker ticks require a published revision count");
           expect(await publishedRevisions(draft.id)).toEqual(edition ? [edition.revision] : []);
         }
-        assert(editionIds, "The overlap comparison requires all editions for the post");
+        assert(editionIds, "Expected all editions for the post");
         const ids = await editionIds(draft.id);
         const observed = changed && replay ? [...ids, "duplicate-edition"] : ids;
-        expect(observed, "Edition IDs after overlapping newsletter triggers").toEqual(
-          edition ? [edition.id] : [],
-        );
+        const label = restartable
+          ? "Edition IDs for the restarted publication"
+          : "Edition IDs after overlapping newsletter triggers";
+        expect(observed, label).toEqual(edition ? [edition.id] : []);
       }
 
       async function observe(emailId?: string, failed = false) {
@@ -1741,6 +1744,13 @@ async function timedNewsletter(
         return post.updated_at;
       }
       await observe();
+      if (restartable) {
+        assert(site.restart, "Expected a restartable publication");
+        await checkHistory();
+        await site.restart(draft.id, due);
+        await observe();
+        await checkHistory();
+      }
       if (move) {
         const old = await tick(firstDue, firstDue, 1);
         if (old) expect(old).toEqual([0]);
@@ -1795,11 +1805,20 @@ async function timedNewsletter(
       expect(await observe(id)).toBe(revision);
       await checkHistory({ id, revision }, true);
     },
-    { port: 37480, acceptBulk: true, complimentaryTiers: true, controlClock: true },
+    {
+      port: restartable ? 37490 : 37480,
+      acceptBulk: true,
+      complimentaryTiers: true,
+      controlClock: true,
+      restartable,
+    },
   );
 }
 
 for (const policy of ["all", "none"] as const) {
+  test("Newsletter restart before the deadline with members_signup_access=" + policy, () =>
+    timedNewsletter(policy, "restart"),
+  );
   test("Overlapping newsletter triggers with members_signup_access=" + policy, () =>
     timedNewsletter(policy, "overlap"),
   );

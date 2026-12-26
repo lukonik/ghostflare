@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Miniflare } from "miniflare";
+import { Miniflare, type MiniflareOptions } from "miniflare";
 import { unstable_splitSqlQuery } from "wrangler";
 
 const app = fileURLToPath(new URL("../../apps/worker/", import.meta.url));
@@ -25,6 +27,7 @@ export async function workerPublication(
   secondReader = false,
   controlClock = false,
   https = false,
+  restartable = false,
 ) {
   const port = await localPort();
   const origin = (https ? "https" : "http") + "://127.0.0.1:" + port;
@@ -47,7 +50,7 @@ export async function workerPublication(
   if (settings.BULK_MAIL_URL && (!queue || !consumer)) {
     throw new Error("Missing the Worker newsletter Queue configuration");
   }
-  const worker = new Miniflare({
+  const options: MiniflareOptions = {
     host: "127.0.0.1",
     unsafeTriggerHandlers: controlClock,
     https,
@@ -93,10 +96,22 @@ export async function workerPublication(
         },
       },
     })),
-  });
+  };
+  // Only a restart may reuse this publication's local state. Keep its
+  // original port, bindings and secret, and run migrations on first boot only.
+  const state = restartable ? await mkdtemp(join(tmpdir(), "ghostflare-schedule-")) : undefined;
+  let worker: Miniflare;
+  async function stop() {
+    try {
+      await worker?.dispose();
+    } finally {
+      if (state) await rm(state, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }
   try {
+    worker = new Miniflare({ ...options, resourcePersistencePath: state });
     await worker.ready;
-    const db = await worker.getD1Database("DB", config.name);
+    let db = await worker.getD1Database("DB", config.name);
     const directory = fileURLToPath(new URL("../database/migrations/", import.meta.url));
     for (const file of readdirSync(directory)
       .filter((name) => name.endsWith(".sql"))
@@ -124,9 +139,26 @@ export async function workerPublication(
       );
       await producer.send({ emailId });
     };
-    return { origin, reader, tick, db, replayNewsletter, stop: () => worker.dispose() };
+    async function restart() {
+      if (!state || reader) throw new Error("Expected a restartable single Worker");
+      await worker.dispose();
+      worker = new Miniflare({ ...options, resourcePersistencePath: state });
+      await worker.ready;
+      db = await worker.getD1Database("DB", config.name);
+    }
+    return {
+      origin,
+      reader,
+      tick,
+      get db() {
+        return db;
+      },
+      replayNewsletter,
+      restart,
+      stop,
+    };
   } catch (error) {
-    await worker.dispose();
+    await stop();
     throw error;
   }
 }

@@ -47,12 +47,27 @@ if (require.main === module) {
           response.end(JSON.stringify(emails.models.map((email) => email.id)));
           return;
         }
-        const [, time, slot, copies] = request.url.split("/").map(Number);
-        timers.setTime(time);
         const {
           getAdapterManager,
         } = require("/var/lib/ghost/current/core/legacy-registry/adapter-manager");
         const scheduler = getAdapterManager().getAdapter("scheduling");
+        // The timer skips a deleted job even when it is still in allJobs.
+        // Check the boot registration without consuming it or exposing its URL.
+        const registration = request.url.match(/^\/registered\/([a-f0-9]{24})\/(\d+)$/);
+        if (registration) {
+          const [, id, deadline] = registration;
+          const jobs = scheduler.allJobs[deadline] ?? [];
+          const [job] = jobs;
+          const active =
+            jobs.length === 1 &&
+            Number(job.time) === Number(deadline) &&
+            new URL(job.url).pathname === `/ghost/api/admin/schedules/posts/${id}/` &&
+            !scheduler.deletedJobs[`${job.url}_${deadline}`];
+          response.end(JSON.stringify(active));
+          return;
+        }
+        const [, time, slot, copies] = request.url.split("/").map(Number);
+        timers.setTime(time);
         const jobs = scheduler.allJobs[slot] ?? [];
         const results = await Promise.all(
           jobs.flatMap((job) => Array.from({ length: copies }, () => deliver(job, time))),

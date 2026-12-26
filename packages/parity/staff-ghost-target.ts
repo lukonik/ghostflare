@@ -16,6 +16,7 @@ export function staffGhostPublication(
   analytics = false,
   newsletterAnalytics = false,
   collisionMetrics = false,
+  restartable = false,
 ) {
   const { port, httpsPort } =
     typeof endpoint === "number" ? { port: endpoint, httpsPort: undefined } : endpoint;
@@ -155,9 +156,12 @@ ${acceptBulk ? '      bulkEmail__batchSize: "1"\n      bulkEmail__mailgun__testm
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2368/ghost/',{headers:{'X-Forwarded-Proto':'https'}}).then(r => process.exit(r.ok ? 0 : 1))"]
 `
     : "";
+  // Keep the receiver and its loopback ports alive when replacing Ghost.
+  // Both services still share one network namespace.
+  const ports = `ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"${stripePort}${analyticsPublish}]`;
   const override = `services:
   ghost:
-${health}${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:1026"${stripePort}${analyticsPublish}]
+${health}${command}    ${restartable ? "ports: !reset []\n    network_mode: service:mailbox" : ports}
     environment:
       url: ${origin}
       privacy__useStructuredData: "${useStructuredData}"
@@ -166,13 +170,12 @@ ${stripeSettings}${mailgunSettings}${analyticsSettings}${newsletterAnalytics ? '
     extends:
       file: compose.yaml
       service: ghost
-    ports: !reset []
+    ${restartable ? ports : "ports: !reset []\n    network_mode: service:ghost"}
     volumes: !override
       - type: bind
         source: ${JSON.stringify(mailboxScript)}
         target: /parity/staff-mail.ts
         read_only: true
-    network_mode: service:ghost
     environment:
       PARITY_STAFF_SMTP: "1"
       PARITY_BULK_MAIL: "${Number(bulkMail)}"
@@ -225,6 +228,12 @@ ${stripeService}${analyticsService}${mysqlService}`;
     },
     async editionIds(postId: string): Promise<string[]> {
       return clock("editions", postId);
+    },
+    restart(postId: string, deadline: number) {
+      if (!restartable) throw new Error("Expected a restartable mail fixture");
+      compose("up", "-d", "--no-deps", "--force-recreate", "--wait", "ghost");
+      if (clock("registered", postId, String(deadline)) !== true)
+        throw new Error("Expected one active newsletter job after Ghost boot");
     },
     collisions(): unknown[] {
       const lines = compose("exec", "-T", "ghost", "cat", "/tmp/parity-collisions.jsonl");

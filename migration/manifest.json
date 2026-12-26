@@ -2522,7 +2522,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118
+          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119
         ],
         "operations": [
           {
@@ -7025,6 +7025,38 @@
             "target": "apps/worker/src/posts/newsletter.ts reports the submitted status, completed count and total for the edition identified by the published post.",
             "gaps": ["G08", "G15"],
             "issues": [118]
+          },
+          {
+            "path": "ghost/core/boot.js",
+            "operation": "Restore scheduled newsletter publication after a clean application restart",
+            "classification": "replace",
+            "target": "apps/worker/src/worker.ts runs publishDue on every Cron event using the publication’s D1 binding. No in-memory schedule has to survive startup.",
+            "gaps": ["G08", "G15"],
+            "issues": [119]
+          },
+          {
+            "path": "ghost/core/server/services/post-scheduling/post-scheduling.ts",
+            "operation": "Reload the saved post and deadline for the scheduled newsletter",
+            "classification": "replace",
+            "target": "packages/database/src/index.ts joins scheduled_newsletters to the saved posts and newsletters on each tick and selects only scheduled posts due at the event time.",
+            "gaps": ["G08", "G15"],
+            "issues": [119]
+          },
+          {
+            "path": "ghost/core/server/adapters/scheduling/scheduling-default.ts",
+            "operation": "Keep one active newsletter job when boot replaces the in-memory schedule",
+            "classification": "replace",
+            "target": "packages/database/migrations/0032_scheduled_newsletters.sql keeps one selection per post. packages/database/src/index.ts rechecks the revision, status, deadline and list when publishing, without a boot-time cancellation or re-registration step.",
+            "gaps": ["G08", "G15"],
+            "issues": [119]
+          },
+          {
+            "path": "ghost/core/server/services/posts/post-email-handler.js",
+            "operation": "Create one edition on the saved list after restart and none on replay",
+            "classification": "port",
+            "target": "packages/database/src/newsletters.ts queues the selected newsletter and recipients with the winning publication update. A replay cannot save another edition for the published post.",
+            "gaps": ["G08", "G15"],
+            "issues": [119]
           }
         ],
         "status": "in-progress",
@@ -7135,7 +7167,8 @@
           "#115 · G15h and G08f · migration/remediation/G15h-scheduled.md · packages/parity/test/newsletter-delivery.test.ts · Ghost 6.85.0 and the Worker preserved the selected list on manual publication. Ghost with MySQL and the Worker submitted to the same two existing subscribers at the deadline under Public and Nobody, with no further requests on replay. The default SQLite callback timed out counting subscribers. packages/database/test/newsletters.test.ts and scheduling.test.ts cover migration 0032, concurrent ticks and rollback.",
           "#116 · G08f and G15h · migration/remediation/G08f-reschedule.md · packages/parity/test/newsletter-delivery.test.ts · Under Public and Nobody, Ghost 6.85.0 with MySQL and the Worker left the returned draft private without a newsletter, edition or provider request at the canceled deadline. The new schedule published once with two acceptances on the replacement list and no additional attempts on replay.",
           "#117 · G08f and G15h · migration/remediation/G08f-deadline.md · packages/parity/test/newsletter-delivery.test.ts · With Public or Nobody saved, Ghost 6.85.0 on MySQL and the Worker retained the selected newsletter after a date-only edit. The old deadline produced no requests. At the new one the same edition went from one of two submitted to two of two after the Owner retried the refusal. Replay left three requests in total.",
-          "#118 · G08f and G15h · migration/remediation/G08f-overlap.md · packages/parity/test/newsletter-delivery.test.ts · Under Public and Nobody, two simultaneous triggers on Ghost 6.85.0 with MySQL and the Worker produced one public article, one edition and one acceptance for each of the two selected subscribers. A later replay preserved the revision, edition and request count."
+          "#118 · G08f and G15h · migration/remediation/G08f-overlap.md · packages/parity/test/newsletter-delivery.test.ts · Under Public and Nobody, two simultaneous triggers on Ghost 6.85.0 with MySQL and the Worker produced one public article, one edition and one acceptance for each of the two selected subscribers. A later replay preserved the revision, edition and request count.",
+          "#119 · G08f and G15h · migration/remediation/G08f-restart.md · packages/parity/test/newsletter-delivery.test.ts · Under Public and Nobody, restarting Ghost 6.85.0 with MySQL and the Worker with local D1 preserved the private schedule. Each site published once and submitted one edition to the two selected readers. Replay left the same revision, edition and two local attempts."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -7243,7 +7276,8 @@
           "#115 · Independent review caught the missing scheduled post count, a missing callback assertion and a fixture logging risk. The reviewer cleared the corrections. Both sites detected an extra recipient and passed restored checks. See migration/sessions/phase-8.5.md for the commit. Scheduled cancellation, restarts and more complex filters remain open.",
           "#116 · Independent review prompted checks of both lists’ active subscriber counts alongside individual subscriptions and post counts. Both sites detected a canceled post added to the observed count. See migration/sessions/phase-8.5.md for the commit. A date change while still scheduled and partial submission retries remain open.",
           "#117 · Independent review checked the controlled clock and prompted a stricter publication revision check. Both sites caught the wrong retry recipient with the request count unchanged and passed the restored cases. See migration/sessions/phase-8.5.md for the commit. Concurrent newsletter triggers and restart recovery remain open.",
-          "#118 · Independent review prompted a count of published Worker revisions alongside the edition IDs. Both sites caught an extra observed edition after replay. See migration/sessions/phase-8.5.md for the commit. Restart recovery, hosted contention and multi-recipient provider batches remain open."
+          "#118 · Independent review prompted a count of published Worker revisions alongside the edition IDs. Both sites caught an extra observed edition after replay. See migration/sessions/phase-8.5.md for the commit. Restart recovery, hosted contention and multi-recipient provider batches remain open.",
+          "#119 · Independent review prompted a check that the restarted Ghost scheduler has one matching job with no pending deletion. Both targets caught an extra observed edition after replay. See migration/sessions/phase-8.5.md for the commit. Automatic timer wake-up, interrupted sends and hosted timing remain open."
         ]
       }
     },

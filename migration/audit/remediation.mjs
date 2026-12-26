@@ -3623,6 +3623,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 119,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/boot.js",
+        "Restore scheduled newsletter publication after a clean application restart",
+      ],
+      [
+        "ghost/core/server/services/post-scheduling/post-scheduling.ts",
+        "Reload the saved post and deadline for the scheduled newsletter",
+      ],
+      [
+        "ghost/core/server/adapters/scheduling/scheduling-default.ts",
+        "Keep one active newsletter job when boot replaces the in-memory schedule",
+      ],
+      [
+        "ghost/core/server/services/posts/post-email-handler.js",
+        "Create one edition on the saved list after restart and none on replay",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

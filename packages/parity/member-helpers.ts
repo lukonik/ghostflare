@@ -158,6 +158,7 @@ export async function openPage(
 }
 
 interface MailOptions {
+  restartable?: boolean;
   automations?: boolean;
   port?: number;
   secondReader?: boolean;
@@ -173,6 +174,7 @@ interface MailOptions {
 }
 
 export interface MailPublication {
+  restart?: (postId: string, deadline: number) => void | Promise<void>;
   collisions?: () => unknown[];
   tick?: (time: number, slot: number, copies: number) => Promise<void> | number[];
   editionIds?: (postId: string) => Promise<string[]>;
@@ -214,11 +216,22 @@ export async function withMailPublication(
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
   let collisions: MailPublication["collisions"];
   let tick: MailPublication["tick"];
+  let restart: MailPublication["restart"];
   let editionIds: MailPublication["editionIds"];
   let publishedRevisions: MailPublication["publishedRevisions"];
   let replayNewsletter: MailPublication["replayNewsletter"];
   let pollNewsletterEvents: MailPublication["pollNewsletterEvents"];
   let browser: Browser | undefined;
+  if (
+    options.restartable &&
+    (!options.controlClock ||
+      !options.acceptBulk ||
+      options.secondReader ||
+      options.stripeSecret ||
+      options.analytics)
+  ) {
+    throw new Error("Restart requires a single timed newsletter publication");
+  }
   try {
     if (worker) {
       const { workerPublication } = await import("./worker-target");
@@ -255,7 +268,10 @@ export async function withMailPublication(
         },
         options.secondReader,
         options.controlClock,
+        false,
+        options.restartable,
       );
+      if (options.restartable) restart = publication.restart;
       if (options.controlClock) tick = publication.tick;
       if (options.controlClock && options.acceptBulk) {
         editionIds = async (postId) => {
@@ -310,7 +326,9 @@ export async function withMailPublication(
         options.analytics,
         !!options.newsletterEventSecret,
         options.collisionMetrics,
+        options.restartable,
       );
+      if (options.restartable) restart = ghost.restart;
       if (options.collisionMetrics) collisions = ghost.collisions;
       if (options.analytics) analyticsOrigin = `http://127.0.0.1:${(options.port ?? 2372) + 2}`;
       if (options.controlClock) tick = ghost.tick;
@@ -343,6 +361,7 @@ export async function withMailPublication(
       replayNewsletter,
       pollNewsletterEvents,
       collisions,
+      restart,
       tick,
       editionIds,
       publishedRevisions,
