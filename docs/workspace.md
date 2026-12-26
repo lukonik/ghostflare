@@ -101,7 +101,11 @@ Apply [migration 0031](../packages/database/migrations/0031_portal_and_email_set
 
 Under **Email**, the **Newsletter sending** switch saves immediately. Turning it off clears the default recipient filter. Saving **Nobody** instead disables both **Customize** and the switch while preserving the saved name and recipient preferences. Select **Subscription access** in either warning to return to Membership. Saving **Public** restores the [previous controls](../migration/remediation/G15h-controls.md).
 
-**Nobody still allows immediate newsletter submissions through the Admin API.** Despite the settings warning, in the [local delivery comparison](../migration/remediation/G15h-delivery.md) Ghost and the Worker kept existing subscriptions and submitted the selected newsletter to its subscribers. For web-only publication, omit both `newsletter` and `email_segment` on a fresh draft. The editor’s publication options and scheduled sends need separate checks.
+The [newsletter directory](../migration/remediation/G15h-directory.md) stays available under **Nobody** when the saved preference is on. Select **Active** or **Archived** and open **Add newsletter**. **Cancel** leaves the publication unchanged. To create a list with the current Worker, turn off **Opt-in existing subscribers** first. Bulk enrollment, reordering and editing are still unavailable.
+
+Turning **Newsletter sending** off removes the default directory. To try Ghost’s alternate layout on a disposable Worker, set the optional variable `ADMIN_EMAIL_AUTOMATIONS` to the string `"true"`. This selects the **Newsletters & automation emails** panel only. **Automation emails** stays visible while sending is off. Selecting **Newsletters** after re-enabling sending restores the directory. Designing or running automations is still unavailable.
+
+**Nobody still allows immediate newsletter submissions through the Admin API.** Despite the settings warning, in the [local delivery comparison](../migration/remediation/G15h-delivery.md) Ghost and the Worker kept existing subscriptions and submitted the selected newsletter to its subscribers. For web-only publication, omit both `newsletter` and `email_segment` on a fresh draft. The [editor](../migration/remediation/G15h-editor.md) locks immediate publication to the web under Nobody. Scheduled sends need separate checks.
 
 ## Set the default audience for new posts
 

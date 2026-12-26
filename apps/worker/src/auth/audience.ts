@@ -7,6 +7,7 @@ import {
   browseMembers,
   getMember,
   listNewsletters,
+  newsletterDirectory,
   setMemberCommenting,
   type MemberProfile,
 } from "@ghostflare/database/members";
@@ -66,7 +67,12 @@ async function directory(ctx: StaffContext, staff: AdminIdentity) {
   const params = new URL(request.url).searchParams;
   if (request.method === "GET") {
     const page = staffPage(request);
-    const all = await listNewsletters(env.DB);
+    const include = params.get("include")?.split(",") ?? [];
+    const counts = include.includes("count.active_members") && include.includes("count.posts");
+    const all =
+      counts && (staff.role === "Owner" || staff.role === "Administrator")
+        ? await newsletterDirectory(env.DB)
+        : await listNewsletters(env.DB);
     if (params.get("limit") === "all") {
       return respond(200, {
         newsletters: all,
@@ -291,7 +297,11 @@ export async function audience(ctx: StaffContext, staff: AdminIdentity, path: st
   const filter = params.get("filter");
   const address = filter && /^email:(?:'([^']+)'|([^' ,+]+))$/i.exec(filter);
   const selection = filter && !address ? newsletterFilter(filter) : undefined;
-  if ((filter && !address && !selection) || params.getAll("filter").length > 1)
+  const activeSubscribers = filter === "newsletters.status:active+email_disabled:0";
+  if (
+    (filter && !address && !selection && !activeSubscribers) ||
+    params.getAll("filter").length > 1
+  )
     return failure(400, "BadRequestError", "Invalid filter.");
   const page = staffPage(ctx.request);
   const { members, total } = await browseMembers(ctx.env.DB, {
@@ -299,6 +309,7 @@ export async function audience(ctx: StaffContext, staff: AdminIdentity, path: st
     offset: page.offset,
     order: params.get("order") === "id" ? "id" : undefined,
     audience: selection,
+    activeSubscribers,
     email: address ? (address[1] ?? address[2]).toLowerCase() : undefined,
     search: params.get("search") ?? undefined,
   });

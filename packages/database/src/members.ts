@@ -161,6 +161,25 @@ export function listNewsletters(binding: D1Database, includeArchived = false) {
     .all();
 }
 
+// The settings directory includes archived lists. Ghost counts enabled
+// subscriptions and related posts, not deliveries, attempts or recipients.
+export function newsletterDirectory(binding: D1Database) {
+  return drizzle(binding)
+    .select({
+      ...getTableColumns(newsletters),
+      count: {
+        active_members: sql<number>`(select count(*) from member_newsletters l
+          join member_profile p on p.uuid = l.member_uuid
+          where l.newsletter_id = newsletters.id and p.email_disabled = 0)`,
+        posts: sql<number>`(select count(*) from post_emails e
+          join posts p on p.id = e.post_id where e.newsletter_id = newsletters.id)`,
+      },
+    })
+    .from(newsletters)
+    .orderBy(newsletters.sort_order, newsletters.id)
+    .all();
+}
+
 export async function addNewsletter(
   binding: D1Database,
   input: Pick<Newsletter, "name" | "slug" | "description" | "subscribe_on_signup">,
@@ -199,6 +218,7 @@ export type NewsletterAudience = {
 type BrowseMembers = {
   limit: number;
   offset: number;
+  activeSubscribers?: boolean;
   order?: "id";
   email?: string;
   search?: string;
@@ -374,6 +394,11 @@ async function readProfiles(
 export function browseMembers(binding: D1Database, options: BrowseMembers) {
   const { email, search, audience } = options;
   const filter = and(
+    options.activeSubscribers
+      ? sql`member_profile.email_disabled = 0 and exists (
+          select 1 from member_newsletters l join newsletters n on n.id = l.newsletter_id
+          where l.member_uuid = ${profile.uuid} and n.status = 'active')`
+      : undefined,
     audience && newsletterRecipients(audience),
     email === undefined ? undefined : eq(user.email, email),
     search

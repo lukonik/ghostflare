@@ -158,6 +158,7 @@ export async function openPage(
 }
 
 interface MailOptions {
+  automations?: boolean;
   port?: number;
   secondReader?: boolean;
   controlClock?: boolean;
@@ -230,6 +231,7 @@ export async function withMailPublication(
           // Ghost's pinned development config sets mail.from independently of support.
           DEFAULT_EMAIL_ADDRESS: "test@example.com",
           USE_STRUCTURED_DATA: String(!!options.useStructuredData),
+          ...(options.automations ? { ADMIN_EMAIL_AUTOMATIONS: "true" } : {}),
           ...(options.acceptBulk ? { BULK_MAIL_URL: new URL("/bulk-mail/", mailUrl).href } : {}),
           ...(options.newsletterEventSecret
             ? { NEWSLETTER_EVENT_SECRET: options.newsletterEventSecret }

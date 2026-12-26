@@ -60,7 +60,7 @@ export function Admin() {
   const tierScreen = screen === "/settings/tiers";
   const publicationScreen =
     tierScreen ||
-    /^\/settings(?:\/general|\/members|\/(?:navigation|portal)(?:\/edit)?|\/enable-newsletters)?$/.test(
+    /^\/settings(?:\/general|\/members|\/(?:navigation|portal)(?:\/edit)?|\/enable-newsletters|\/emails|\/newsletters(?:\/new)?)?$/.test(
       screen,
     );
   const { data, isError, refetch } = useQuery({

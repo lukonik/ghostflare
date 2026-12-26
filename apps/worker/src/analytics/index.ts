@@ -212,7 +212,12 @@ export async function adminAnalytics(ctx: StaffContext, staff: AdminIdentity, ac
     return newsletterStats(ctx, action);
   const config = analyticsConfig(ctx.env);
   if (action === "GET /ghost/api/admin/config")
-    return respond(200, { config: { stats: config?.stats } });
+    return respond(200, {
+      config: {
+        stats: config?.stats,
+        labs: { automations: ctx.env.ADMIN_EMAIL_AUTOMATIONS === "true" },
+      },
+    });
   if (action === "GET /ghost/api/admin/tinybird/token") {
     // Tinybird.token requires members.browse. The stats endpoints below use
     // stat.browse or post.read, both granted to all six verified staff roles.

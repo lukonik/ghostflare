@@ -13,6 +13,7 @@ export interface StaffEnv extends AnalyticsEnv {
   DB: D1Database;
   BETTER_AUTH_SECRET: string;
   ADMIN_ORIGIN?: string;
+  ADMIN_EMAIL_AUTOMATIONS?: string;
   STAFF_MAIL_URL?: string;
   BULK_MAIL_URL?: string;
   WEBHOOK_ORIGINS?: string;

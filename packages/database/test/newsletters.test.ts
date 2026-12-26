@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { addTier, createPostRepository, listTiers, publicRevision, setMemberTiers } from "../src";
-import { addAdminMember, editMember, listNewsletters } from "../src/members";
+import {
+  addAdminMember,
+  addNewsletter,
+  browseMembers,
+  editMember,
+  listNewsletters,
+  newsletterDirectory,
+} from "../src/members";
 import {
   claimDelivery,
   dueEmails,
@@ -52,6 +59,40 @@ async function publish() {
   await posts.edit(post.id, post.updatedAt, { status: "published", newsletter });
   return (await getPostEmail(db, post.id))!;
 }
+
+test("settings counts active subscriptions per list and existing posts independently of delivery attempts", async () => {
+  const other = await addNewsletter(
+    db,
+    {
+      name: "Weekly",
+      slug: "weekly",
+      description: null,
+      subscribe_on_signup: false,
+    },
+    "owner",
+  );
+  if (!other) throw new Error("Missing newsletter");
+  const both = await reader("both", [], [newsletter.id, other.id]);
+  const disabled = await reader("disabled", [], [newsletter.id]);
+  await reader("weekly", [], [other.id]);
+  await reader("none", [], []);
+  await db
+    .prepare("update member_profile set email_disabled = 1 where uuid = ?")
+    .bind(disabled.uuid)
+    .run();
+  const eligible = () => browseMembers(db, { limit: 1, offset: 0, activeSubscribers: true });
+  expect((await eligible()).total).toBe(2);
+  await publish();
+  await db.prepare("update newsletters set status = 'archived' where id = ?").bind(other.id).run();
+  expect(await newsletterDirectory(db)).toMatchObject([
+    { id: newsletter.id, count: { active_members: 1, posts: 1 } },
+    { id: other.id, status: "archived", count: { active_members: 2, posts: 0 } },
+  ]);
+  expect(await eligible()).toMatchObject({ total: 1, members: [{ uuid: both.uuid }] });
+  expect(await listNewsletters(db)).toMatchObject([{ id: newsletter.id }]);
+  await db.prepare("delete from posts where id = ?").bind(draft.id).run();
+  expect((await newsletterDirectory(db))[0].count.posts).toBe(0);
+});
 
 test("rolls back recipient and newsletter errors, then recovers the single winning send before enqueue", async () => {
   const saved = await posts.create(draft);

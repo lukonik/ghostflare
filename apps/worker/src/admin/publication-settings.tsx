@@ -18,6 +18,7 @@ import {
   type NavigationKey,
 } from "./navigation-settings";
 import { PublicationPrivacyFields } from "./publication-privacy";
+import { NewsletterDirectory } from "./newsletter-directory";
 import { publicationQuery, type Setting, type SettingsResponse } from "./publication-query";
 import { SubscriptionControls, type SubscriptionEdit } from "./subscription-controls";
 
@@ -526,6 +527,12 @@ export function PublicationSettings({
               onSave={async (edits) => {
                 await saveSubscription.mutateAsync(edits);
               }}
+            />
+            <NewsletterDirectory
+              staffId={staffId}
+              screen={screen}
+              enabled={values.editor_default_email_recipients !== "disabled"}
+              busy={busy || Boolean(destination)}
             />
             {showNavigation && (
               <NavigationSettings

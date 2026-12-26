@@ -125,6 +125,8 @@ Match the ignored PNGs under `test-results/admin-interactions/` and `test-result
 
 ## Compare Portal and newsletter controls
 
+The [newsletter directory comparison](test/newsletter-directory.test.ts) checks Active, Archived, keyboard navigation and opening and canceling Add newsletter under Public and Nobody. It separately saves the sending preference, checks the immediate tab selection and reloads. Follow [the reproduction steps](../../migration/remediation/G15h-directory.md#reproduce) for both widths. Keep loopback ports 2621–2622, 2625–2626, 2629–2630 and 2633–2634 free. Only the disposable beta fixtures enable Ghost’s Automations lab or the Worker’s alternate directory layout. The Worker also exercises failed reads, a late response after Back and creation without enrolling an existing reader.
+
 Run the [G15h comparisons](../../migration/remediation/G15h-controls.md#reproduce) with Docker, Chrome and free loopback ports 2594–2595, 2598–2599 and 2606–2607. The [Owner workflow](test/subscription-controls.test.ts) checks the controls before and after saving Nobody, restores Public with each newsletter preference and edits the signup name option. The [API and reader check](test/subscription-controls-api.test.ts) verifies who can save the preferences, which settings are public and when a guest sees the name field. Keep captures private. See the separate [immediate submission check](../../migration/remediation/G15h-delivery.md) for what the Admin API still permits.
 
 ## Compare default post access

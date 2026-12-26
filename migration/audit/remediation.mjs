@@ -3386,6 +3386,71 @@ const assignments = [
       ],
     ],
   },
+
+  {
+    issue: 112,
+    finding: "G15h",
+    group: "clients/admin",
+    tests: ["newsletter-directory.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/email/newsletters.tsx",
+        "Show the default newsletter directory and its entry action",
+      ],
+      [
+        "clients/admin/src/settings/email/emails.tsx",
+        "Choose newsletter and automation tabs from the saved sending preference",
+      ],
+      [
+        "clients/admin/src/settings/email/enable-newsletters.tsx",
+        "Save newsletter sending independently of subscription access",
+      ],
+      [
+        "clients/admin/src/settings/email/newsletters/newsletters-tab-content.tsx",
+        "Select active or archived newsletter results",
+      ],
+      [
+        "clients/admin/src/settings/email/newsletters/newsletters-list.tsx",
+        "Show newsletter rows and empty results",
+      ],
+      [
+        "clients/admin/src/settings/email/newsletters/add-newsletter-modal.tsx",
+        "Open and cancel the create newsletter entry",
+      ],
+    ],
+  },
+  {
+    issue: 112,
+    finding: "G15h",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/settings.ts",
+        "Read the saved newsletter sending preference",
+      ],
+      [
+        "clients/admin-x-framework/src/api/newsletters.ts",
+        "Browse newsletters with subscriber and delivery counts",
+      ],
+      [
+        "clients/admin-x-framework/src/api/members.ts",
+        "Browse existing subscribers for the create newsletter entry",
+      ],
+    ],
+  },
+  {
+    issue: 112,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/newsletter.js",
+        "Count active subscribers and delivered posts for the directory",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
