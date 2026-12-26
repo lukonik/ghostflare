@@ -141,8 +141,15 @@ export async function proofDraft(
   const provider = new URL("/bulk-mail/", mailUrl);
 
   let requests = 0;
-  async function checkMail(recipients: string[], subject = title, changeProof = true) {
-    expect(requests, "Preview POST count").toBe(recipients.length);
+  async function checkMail(
+    recipients: string[],
+    {
+      subject = title,
+      changeProof = true,
+      browserPosts = recipients.length,
+    }: { subject?: string; changeProof?: boolean; browserPosts?: number } = {},
+  ) {
+    expect(requests, "Preview POST count").toBe(browserPosts);
     const raw = await fetch(provider);
     expect(raw.status).toBe(200);
     expect(await raw.json(), "Provider request count").toBe(recipients.length);

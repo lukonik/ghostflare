@@ -3811,6 +3811,46 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 124,
+    finding: "G15e",
+    group: "clients/admin",
+    tests: ["newsletter-editor-test-refusals.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/preview/send-test-email.tsx",
+        "Keep the proof address after a refusal and let the Owner retry with Enter",
+      ],
+    ],
+  },
+  {
+    issue: 124,
+    finding: "G15e",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/hooks/use-handle-error.ts",
+        "Show the API refusal in Preview while keeping the Test form available",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/errors.ts",
+        "Prefer an explanation in the first API error over the summary when a test send fails",
+      ],
+    ],
+  },
+  {
+    issue: 124,
+    finding: "G15e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/email-service/email-controller.js",
+        "Refuse a test for a deleted draft before submitting a message",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

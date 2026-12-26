@@ -723,6 +723,26 @@ try {
 
 Expect one PUT for each collision and deletion, two for the validation and correction, one corrected local proof and no edition per width. Changed mode increments the observed deletion count and should fail at **PUT counts after collision and deletion**. Compare [the results](../../migration/remediation/G15e-refusals.md) with the private captures under `test-results/newsletter-editor-refusals/`.
 
+## Check refused test emails in Preview
+
+Use [local delivery](#compare-newsletter-delivery), Docker, Chrome and ports 37536 and 37537. Leave `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [browser comparison](test/newsletter-editor-test-refusals.test.ts) deletes one draft during a subject save and intercepts two test requests on a separate draft. Only the explicit retry can reach the loopback receiver.
+
+```powershell
+pnpm build
+try {
+    foreach ($target in 0, 1) {
+        $env:PARITY_WORKER = "$target"
+        pnpm parity test/newsletter-editor-test-refusals.test.ts
+        pnpm parity test/newsletter-editor-test-refusals.test.ts --mode changed
+        pnpm parity test/newsletter-editor-test-refusals.test.ts
+    }
+} finally {
+    Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+At each width expect four browser POSTs, one accepted test and zero editions. Changed mode substitutes another address in a copy of the observed retry. Both cases should fail at **Proof retry payload**. Compare [the results](../../migration/remediation/G15e-test-refusals.md) with the private captures under `test-results/newsletter-editor-test-refusals/`.
+
 ## Compare newsletter performance
 
 ```powershell

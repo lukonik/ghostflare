@@ -49,7 +49,10 @@ export function SendTestEmail({
       setNotice({ message: "Test email sent to " + recipient, error: false }),
     onError: (error) =>
       setNotice({
-        message: error instanceof AdminError ? error.message : "Could not send test email.",
+        message:
+          error instanceof AdminError
+            ? error.context || error.message
+            : "Could not send test email.",
         error: true,
       }),
     onSettled: () => {

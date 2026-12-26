@@ -211,7 +211,7 @@ for (const size of viewports) {
             await address.press("Enter");
             await page.getByText("Test email sent to " + recipient, { exact: true }).waitFor();
             await checkState(corrected, saved.updated_at);
-            await checkMail([recipient], corrected, false);
+            await checkMail([recipient], { subject: corrected, changeProof: false });
           } else {
             await field.press("Enter");
             // Match the pinned editor acceptance test's window for detecting a second PUT.

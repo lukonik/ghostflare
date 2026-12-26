@@ -174,7 +174,7 @@ test("Owner edits the draft subject in desktop preview and sends the saved subje
       await address.press("Escape");
       await close();
       await checkState(proof, revision);
-      await checkMail([recipient], proof);
+      await checkMail([recipient], { subject: proof });
       expect(writes).toHaveLength(11);
     },
     { port: 37532, controlClock: true, bulkMail: true, acceptBulk: true },
