@@ -79,3 +79,5 @@ Independent visual review compared 12 panel pairs in the ignored `packages/parit
 These checks cover the settings panels and the signup name option. Full settings navigation, the rest of the designer, newsletter administration, editor choices, scheduled and in-flight sends and hosted behavior were outside this comparison. No exception was approved.
 
 **26 December 2026 follow-up.** See the [editor comparison](G15h-editor.md), [directory checks](G15h-directory.md) and [#114 on changing policy during an immediate send](G15h-in-flight.md). Other settings, scheduled sends and hosted behavior remain [open](../gaps.md#g15).
+
+**27 December 2026 follow-up.** [#115](G15h-scheduled.md) covers scheduled public articles with one selected newsletter under Public and Nobody. Cancellation, restarts and other [G08f cases](../gaps.md#g08) remain open.

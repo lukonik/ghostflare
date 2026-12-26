@@ -171,7 +171,9 @@ export function newsletterDirectory(binding: D1Database) {
         active_members: sql<number>`(select count(*) from member_newsletters l
           join member_profile p on p.uuid = l.member_uuid
           where l.newsletter_id = newsletters.id and p.email_disabled = 0)`,
-        posts: sql<number>`(select count(*) from post_emails e
+        // The publication transaction replaces each schedule with its edition.
+        posts: sql<number>`(select count(*) from scheduled_newsletters s
+          where s.newsletter_id = newsletters.id) + (select count(*) from post_emails e
           join posts p on p.id = e.post_id where e.newsletter_id = newsletters.id)`,
       },
     })

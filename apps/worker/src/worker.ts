@@ -39,12 +39,16 @@ export default {
   queue: deliverEmails,
 
   async scheduled(controller: ScheduledController, env: StaffEnv) {
-    await publishDue(
-      env.DB,
-      controller.scheduledTime,
-      env.WEBHOOK_ORIGINS ? (posts) => notifyScheduledPosts(env, posts) : undefined,
-    );
-    await recoverEmails(env);
+    try {
+      await publishDue(
+        env.DB,
+        controller.scheduledTime,
+        env.WEBHOOK_ORIGINS ? (posts) => notifyScheduledPosts(env, posts) : undefined,
+      );
+    } finally {
+      // A failed schedule must not strand other committed editions.
+      await recoverEmails(env);
+    }
   },
 
   async fetch(request: Request, env: ThemeEnv & MediaEnv, execution: ExecutionContext) {

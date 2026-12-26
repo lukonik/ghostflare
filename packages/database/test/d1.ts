@@ -85,7 +85,7 @@ export async function migrateThroughWebhooks(db: TestDatabase) {
   await migrate(db, "0024_webhooks.sql");
 }
 
-export async function migrateAfterAuthors(db: TestDatabase) {
+export async function migrateThroughPortal(db: TestDatabase) {
   await migrateThroughAnalytics(db);
   await migrateThroughWebhooks(db);
   await migrate(db, "0025_private_site.sql");
@@ -95,6 +95,11 @@ export async function migrateAfterAuthors(db: TestDatabase) {
   await migrate(db, "0029_members_signup_access.sql");
   await migrate(db, "0030_default_content_visibility.sql");
   await migrate(db, "0031_portal_and_email_settings.sql");
+}
+
+export async function migrateAfterAuthors(db: TestDatabase) {
+  await migrateThroughPortal(db);
+  await migrate(db, "0032_scheduled_newsletters.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

@@ -12,6 +12,7 @@ import {
   migrate,
   migrateAfterAuthors,
   migrateThroughAuthors,
+  migrateThroughPortal,
   type TestDatabase,
 } from "./d1";
 
@@ -129,6 +130,18 @@ test("a failed upgrade rolls back and retry preserves bylines, tags, pending mai
   expect(changed).not.toBe(migrated);
   await pages.remove(added.id, added.updatedAt);
   expect(await publicRevision(db)).not.toBe(changed);
+});
+
+test("upgrading existing web schedules never enrolls them in a newsletter", async () => {
+  await migrateThroughPortal(db);
+  const planned = await posts.create({ ...draft, ...schedule });
+  const before = await publicRevision(db);
+  await migrate(db, "0032_scheduled_newsletters.sql");
+  expect(await posts.findById(planned.id)).toEqual(planned);
+  expect(await publicRevision(db)).toBe(before);
+  expect(await publishDue(db, tick)).toBe(1);
+  expect(await posts.findPublicById(planned.id)).toMatchObject({ id: planned.id });
+  expect(await db.prepare("SELECT * FROM post_emails").first()).toBeNull();
 });
 
 test("a tick publishes both types once at the deadline and stale writes cannot undo it", async () => {

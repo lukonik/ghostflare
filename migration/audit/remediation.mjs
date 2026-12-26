@@ -3503,6 +3503,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 115,
+    finding: "G15h",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Save the selected newsletter and default audience when scheduling",
+      ],
+      [
+        "ghost/core/server/models/newsletter.js",
+        "Count a scheduled article once on the selected newsletter through publication and replay",
+      ],
+      [
+        "ghost/core/server/services/posts/post-scheduling.js",
+        "Publish a due scheduled post once through the scheduler callback",
+      ],
+      [
+        "ghost/core/server/services/posts/post-email-handler.js",
+        "Use the saved newsletter and audience when publishing a scheduled post",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-service.js",
+        "Create the publication email atomically for the saved newsletter",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Select and submit scheduled newsletter recipients without duplicate delivery",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

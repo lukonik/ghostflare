@@ -4,7 +4,12 @@ import type { BatchResponse } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text, type SQLiteSelect } from "drizzle-orm/sqlite-core";
 import { lexicalColumn, storeLexical } from "./lexical-storage";
-import { queueNewsletter, type NewsletterSend } from "./newsletters";
+import {
+  queueNewsletter,
+  scheduledSend,
+  scheduleNewsletter,
+  type NewsletterSend,
+} from "./newsletters";
 import { nextPostVersion, revisionAuthor } from "./post-revisions";
 export { confirmDraftSave, listPostRevisions } from "./post-revisions";
 import { contentQuery, listingQuery, type ContentBrowse, type ListingQuery } from "./content-query";
@@ -139,8 +144,8 @@ export async function publicRevision(binding: D1Database) {
 
 export type ScheduledPublication = { id: string; updatedAt: string; previousUpdatedAt: string };
 
-// A single indexed write checks the current status and deadline for both
-// types. Capture webhook versions in the same batch so another editor
+// One indexed write publishes all due web-only posts and pages. Capture
+// webhook versions in the same batch so another editor
 // cannot cancel or reschedule them between the read and the update.
 // A delayed tick must still advance the version past any last-minute edit.
 // Ghost's internal publisher is the current Owner. Missing that role makes
@@ -152,7 +157,8 @@ export async function publishDue(
 ) {
   const tick = new Date(scheduledTime).toISOString();
   const version = "max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))";
-  const due = "status = 'scheduled' AND published_at <= ?";
+  const due = `status = 'scheduled' AND published_at <= ?
+    AND NOT EXISTS (SELECT 1 FROM scheduled_newsletters WHERE post_id = posts.id)`;
   const capture = onPublished
     ? [
         binding
@@ -172,7 +178,63 @@ export async function publishDue(
     binding.prepare("SELECT changes() AS published"),
   ]);
   if (onPublished && results[0].results.length) await onPublished(results[0].results);
-  return results.at(-1)!.results[0].published;
+  const emailed = await publishScheduledNewsletters(binding, tick, onPublished);
+  return results.at(-1)!.results[0].published + emailed;
+}
+
+// Each edition and its article commit together. Other schedules can still
+// run if one audience fails. A concurrent edit or tick invalidates the read.
+async function publishScheduledNewsletters(
+  binding: D1Database,
+  tick: string,
+  onPublished?: (posts: ScheduledPublication[]) => Promise<void>,
+) {
+  const db = drizzle(binding);
+  const { results } = await binding
+    .prepare(`SELECT p.id, p.updated_at AS previousUpdatedAt,
+      s.newsletter_id, n.slug FROM posts p JOIN scheduled_newsletters s ON s.post_id = p.id
+      JOIN newsletters n ON n.id = s.newsletter_id
+      WHERE p.type = 'post' AND p.status = 'scheduled' AND p.published_at <= ?
+      ORDER BY p.published_at, p.id`)
+    .bind(tick)
+    .all<{ id: string; previousUpdatedAt: string; newsletter_id: string; slug: string }>();
+  const published: ScheduledPublication[] = [];
+  let failed = false;
+  for (const { id, previousUpdatedAt, newsletter_id, slug } of results) {
+    const send = scheduledSend(newsletter_id, slug);
+    const update = db
+      .update(posts)
+      .set({
+        status: "published",
+        publishedBy: sql`(select id from staff_user where role = 'Owner')`,
+        updatedAt: sql`max(${tick}, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))`,
+      })
+      .where(
+        and(
+          eq(posts.id, id),
+          eq(posts.updatedAt, previousUpdatedAt),
+          eq(posts.status, "scheduled"),
+          sql`published_at <= ${tick}`,
+          scheduledList(id, send.id),
+        ),
+      )
+      .returning({ updatedAt: posts.updatedAt });
+    try {
+      const [[saved]] = await db.batch([update, ...queueNewsletter(db, id, send)]);
+      if (saved) published.push({ id, previousUpdatedAt, updatedAt: saved.updatedAt });
+    } catch {
+      // Keep the failed schedule for the next tick. Never expose query parameters.
+      failed = true;
+    }
+  }
+  if (onPublished && published.length) await onPublished(published);
+  if (failed) throw new Error("Could not publish a scheduled newsletter");
+  return published.length;
+}
+
+function scheduledList(postId: string, newsletterId: string) {
+  return sql`exists (select 1 from scheduled_newsletters
+    where post_id = ${postId} and newsletter_id = ${newsletterId})`;
 }
 
 export type Post = typeof posts.$inferSelect & {
@@ -619,8 +681,8 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       if (sending && type === "page") {
         throw new Error("Pages cannot be sent by newsletter");
       }
-      if (sending && !publishing) {
-        throw new Error("Newsletter publication requires published status");
+      if (sending && !publishing && patch.status !== "scheduled") {
+        throw new Error("Newsletter publication requires scheduled or published status");
       }
       // Even saves within one clock tick must invalidate the previous timestamp.
       const proposed = new Date(
@@ -631,7 +693,11 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
         scope,
         eq(posts.id, id),
         eq(posts.updatedAt, expectedUpdatedAt),
-        sending ? eq(posts.status, "draft") : undefined,
+        patch.newsletter?.fromSchedule
+          ? and(eq(posts.status, "scheduled"), scheduledList(id, patch.newsletter.id))
+          : sending
+            ? eq(posts.status, "draft")
+            : undefined,
         // An old unverified pending intent has no recoverable audience.
         // An explicit send must fail before a publication or relation change.
         sending
@@ -669,8 +735,12 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
       // Only revision attribution may intervene between the guarded UPDATE
       // and the newsletter's changes() check.
       const attribution = type === "post" ? revisionAuthor(db, id, patch.revisionAuthorId) : [];
-      const queue = patch.newsletter ? queueNewsletter(db, id, patch.newsletter) : [];
+      const queue = patch.newsletter && publishing ? queueNewsletter(db, id, patch.newsletter) : [];
       const guard = exists(db.select({ id: posts.id }).from(posts).where(match));
+      const schedule =
+        patch.newsletter && !publishing
+          ? ([scheduleNewsletter(db, id, patch.newsletter, guard)] as const)
+          : ([] as const);
       const writers = authorIds ? replaceAuthors(db, id, authorIds, guard) : ([] as const);
       const selection = patch.visibility && patch.visibility !== "tiers" ? [] : patch.tiers;
       const targets = selection ? replaceTiers(db, id, selection, guard) : ([] as const);
@@ -685,7 +755,7 @@ export function createPostRepository(binding: D1Database, type: PostType = "post
           ...queue,
         ] as const;
         const results = await db
-          .batch([...tags, ...writers, ...targets, ...finish] as const)
+          .batch([...tags, ...writers, ...targets, ...schedule, ...finish] as const)
           .catch(tierWriteError);
         // Skip the optional assignment results. Array.slice loses tuple types.
         const [authors, rows, tiers, saved] = results.slice(-finish.length) as BatchResponse<

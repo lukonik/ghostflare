@@ -36,7 +36,7 @@ export async function postPayload(
   const [writers, tiers, newsletters, post_revisions] = await Promise.all([
     adminWriters(env, origin, rows, !!before),
     listTiers(env.DB, true),
-    postNewsletters(env, [post.id]),
+    postNewsletters(env, [post]),
     after ? revisions(env, after, origin) : [],
   ]);
   const fields = (row: Post) => ({

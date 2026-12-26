@@ -22,6 +22,39 @@ export function staffGhostPublication(
   const project = `ghostflare-staff-parity-${randomUUID()}`;
   const origin = httpsPort ? `https://127.0.0.1:${httpsPort}` : `http://127.0.0.1:${port}`;
   const mailUrl = `http://127.0.0.1:${port + 1}/mail/`;
+  // The scheduler holds a transaction while email preflight counts members
+  // on a second connection. Ghost's SQLite pool only has one connection.
+  // Use the MySQL image pinned by Ghost's compose.dev.yaml for this case.
+  const mysql = controlClock && acceptBulk && process.env.PARITY_SCHEDULE_SQLITE !== "1";
+  const password = randomUUID();
+  const database = mysql
+    ? `      database__client: mysql2
+      database__connection__host: mysql
+      database__connection__database: parity
+      database__connection__user: parity
+      database__connection__password: "${password}"
+    depends_on:
+      mysql:
+        condition: service_healthy
+`
+    : "";
+  const mysqlService = mysql
+    ? `  mysql:
+    image: mysql:8.4.13@sha256:32e5836cf9530d670b55a27114f647c7d6bca27efacb87b47f83b41e7362c378
+    environment:
+      MYSQL_DATABASE: parity
+      MYSQL_USER: parity
+      MYSQL_PASSWORD: "${password}"
+      MYSQL_ROOT_PASSWORD: "${randomUUID()}"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+`
+    : "";
   const mailboxScript = fileURLToPath(new URL("./staff-mail.ts", import.meta.url));
   const preloads = [
     ...(collisionMetrics ? ["ghost-collisions.cjs"] : []),
@@ -129,7 +162,7 @@ ${health}${command}    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${
       url: ${origin}
       privacy__useStructuredData: "${useStructuredData}"
       security__staffDeviceVerification: "true"
-${stripeSettings}${mailgunSettings}${analyticsSettings}${newsletterAnalytics ? '      backgroundJobs__emailAnalytics: "false"\n' : ""}  mailbox:
+${stripeSettings}${mailgunSettings}${analyticsSettings}${newsletterAnalytics ? '      backgroundJobs__emailAnalytics: "false"\n' : ""}${database}  mailbox:
     extends:
       file: compose.yaml
       service: ghost
@@ -149,7 +182,7 @@ ${stripeSettings}${mailgunSettings}${analyticsSettings}${newsletterAnalytics ? '
     command: []
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1026/mail/').then(r => process.exit(r.ok ? 0 : 1))"]
-${stripeService}${analyticsService}`;
+${stripeService}${analyticsService}${mysqlService}`;
 
   function compose(...args: string[]) {
     return execFileSync(
@@ -218,7 +251,8 @@ ${stripeService}${analyticsService}`;
       try {
         compose("up", "-d", "--wait");
       } catch (error) {
-        if (complimentaryTiers || stripeSecret || analytics) compose("logs", "--tail", "30");
+        if (complimentaryTiers || stripeSecret || analytics)
+          compose("logs", "--tail", "30", ...(mysql ? ["ghost", "mailbox"] : []));
         throw error;
       }
     },

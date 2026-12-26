@@ -69,3 +69,5 @@ The frozen install, build, typecheck, lint and formatting passed. Vite warned ab
 Independent code review found that the receiver can reject a malformed request before recording a parsed envelope. The comparison now checks raw request totals as well as every parsed submission. Reinspection cleared the change. This comparison left Admin controls, scheduled delivery and policy changes during a send open. No exception was approved.
 
 **26 December 2026 follow-up.** See [Admin controls under Nobody](G15h-controls.md) and [#114 on changing policy during immediate delivery](G15h-in-flight.md). Scheduled delivery remains [open](../gaps.md#g15).
+
+**27 December 2026 follow-up.** [#115](G15h-scheduled.md) covers scheduled public articles with one selected newsletter under Public and Nobody. Cancellation, restarts and other [G08f cases](../gaps.md#g08) remain open.

@@ -48,8 +48,8 @@ const records = z
       show_title_and_feature_image: z.boolean().optional(),
       feature_image: z.string().max(2000).nullish(),
       feature_image_alt: z.string().max(191).nullish(),
-      // Newsletter relations are read-only. Only query options on publish
-      // can request a send, even if an API client round-trips a whole post.
+      // Only publish and schedule query options select a newsletter.
+      // Round-tripping the response body cannot request another send.
       email_only: z.literal(false).optional(),
       posts_meta: z.object({ email_only: z.literal(false).optional() }).nullish(),
       lexical: z.string().nullish(),
@@ -281,7 +281,7 @@ export async function adminPosts(
   const formats = searchParams.get("formats")?.toLowerCase().split(",") ?? ["mobiledoc", "lexical"];
   async function show(post: Post) {
     const writers = await adminWriters(env, origin, [post]);
-    const newsletters = await postNewsletters(env, type === "post" ? [post.id] : []);
+    const newsletters = await postNewsletters(env, type === "post" ? [post] : []);
     return respond(200, {
       [resource]: [
         serialize(post, origin, writers, formats, await listTiers(env.DB, true), newsletters),
@@ -320,7 +320,7 @@ export async function adminPosts(
         include.includes("authors")
           ? adminWriters(env, origin, rows, include.includes("authors.roles"))
           : new Map(),
-        postNewsletters(env, type === "post" ? rows.map((row) => row.id) : []),
+        postNewsletters(env, type === "post" ? rows : []),
       ]);
       return respond(200, {
         [resource]: rows.map((row) => {
@@ -570,7 +570,7 @@ export async function adminPosts(
       saved.status === "published"
     )
       await afterPublication(env, saved.id, !!newsletter);
-    const newsletters = await postNewsletters(env, type === "post" ? [saved.id] : []);
+    const newsletters = await postNewsletters(env, type === "post" ? [saved] : []);
     const writers = await adminWriters(env, origin, [saved]);
     const response = respond(existing ? 200 : 201, {
       [resource]: [

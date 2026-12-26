@@ -3,6 +3,7 @@ import {
   getEmail,
   getPostEmail,
   getPostEmails,
+  getScheduledNewsletters,
   retryEmail,
   type Email,
   type NewsletterSend,
@@ -17,14 +18,18 @@ import { deliveryEnabled, enqueueEmail } from "./delivery";
 const unavailable = () =>
   failure(422, "ValidationError", "Newsletter delivery requires a local test provider.");
 
-// Only editPost accepts newsletter options. The first publication fixes
-// the audience. Subsequent saves cannot replace it or send a second edition.
+// A schedule records the list. Only publication can create an edition.
+// A manual publish of a scheduled post also uses its saved selection.
 export async function publicationEmail(
   env: StaffEnv,
   params: URLSearchParams,
   post: Post | null,
   status?: Post["status"],
 ): Promise<NewsletterSend | Response | undefined> {
+  if (post?.status === "scheduled" && post.type === "post" && status === "published") {
+    const saved = (await getScheduledNewsletters(env.DB, [post.id])).get(post.id);
+    if (saved) return deliveryEnabled(env) ? saved : unavailable();
+  }
   if (!params.has("newsletter") && !params.has("email_segment")) return;
   const slug = params.get("newsletter");
   if (
@@ -32,11 +37,13 @@ export async function publicationEmail(
     params.getAll("newsletter").length !== 1 ||
     params.getAll("email_segment").length > 1 ||
     post?.type !== "post" ||
-    status !== "published"
+    (status !== "published" && status !== "scheduled")
   )
     return failure(422, "ValidationError", "Choose one newsletter when publishing a post.");
   if (!deliveryEnabled(env)) return unavailable();
   const filter = params.get("email_segment") ?? "all";
+  if (status === "scheduled" && filter !== "all")
+    return failure(422, "ValidationError", "Scheduling requires the default newsletter audience.");
   const segments = filter === "all" ? undefined : recipientSegments(filter);
   if (filter !== "all" && !segments)
     return failure(
@@ -86,16 +93,24 @@ function serializeEmail(email: Email) {
   };
 }
 
-export async function postNewsletters(env: StaffEnv, ids: string[]) {
-  const emails = ids.length ? await getPostEmails(env.DB, ids) : new Map<string, Email>();
-  const directory = emails.size ? await listNewsletters(env.DB, true) : [];
+export async function postNewsletters(env: StaffEnv, posts: Pick<Post, "id" | "status">[]) {
+  const ids = posts.map((post) => post.id);
+  const scheduled = posts.filter((post) => post.status === "scheduled").map((post) => post.id);
+  const [emails, plans] = await Promise.all([
+    ids.length ? getPostEmails(env.DB, ids) : new Map<string, Email>(),
+    scheduled.length
+      ? getScheduledNewsletters(env.DB, scheduled)
+      : new Map<string, NewsletterSend>(),
+  ]);
+  const directory = emails.size || plans.size ? await listNewsletters(env.DB, true) : [];
   return (postId: string) => {
     const email = emails.get(postId);
+    const newsletterId = email?.newsletter_id ?? plans.get(postId)?.id;
     return {
       count: { clicks: email?.clicked_count ?? 0 },
       email_segment: email?.recipient_filter ?? "all",
       email: email ? serializeEmail(email) : null,
-      newsletter: email ? (directory.find((n) => n.id === email.newsletter_id) ?? null) : null,
+      newsletter: directory.find((n) => n.id === newsletterId) ?? null,
     };
   };
 }

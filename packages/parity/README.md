@@ -589,6 +589,8 @@ Compare the 12 pairs in ignored `packages/parity/test-results/pilot/`. Match `gh
 
 ## Compare newsletter delivery
 
+The [scheduled newsletter checks](../../migration/remediation/G15h-scheduled.md) use ports 37480 and 37481. Run `pnpm parity newsletter-delivery -t 'Scheduled newsletter'` for the three focused cases. The manual publication uses the usual Ghost SQLite setup. The two timed cases use Ghost’s pinned MySQL 8.4.13 image on a private Compose network with temporary storage. The scheduler needs a second connection to count subscribers. Set `PARITY_SCHEDULE_SQLITE=1` to reproduce the timeout on the default SQLite reference. Leave it unset for the comparison. Changed mode adds an unsubscribed reader to the observed recipients under Nobody.
+
 ```powershell
 node reference/checkout.mjs
 pnpm parity newsletter-delivery

@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { addTier, createPostRepository, listTiers, publicRevision, setMemberTiers } from "../src";
+import {
+  addTier,
+  createPostRepository,
+  listTiers,
+  publicRevision,
+  publishDue,
+  setMemberTiers,
+} from "../src";
 import {
   addAdminMember,
   addNewsletter,
@@ -15,6 +22,7 @@ import {
   getEmail,
   getPostEmail,
   getPostEmails,
+  getScheduledNewsletters,
   hasDueDelivery,
   retryEmail,
   type NewsletterSend,
@@ -59,6 +67,117 @@ async function publish() {
   await posts.edit(post.id, post.updatedAt, { status: "published", newsletter });
   return (await getPostEmail(db, post.id))!;
 }
+
+const deadline = Date.parse("2030-05-04T09:00:00Z");
+const schedule = { status: "scheduled", publishedAt: new Date(deadline).toISOString() } as const;
+
+test("scheduled mail uses the last saved body and current subscribers once across simultaneous ticks", async () => {
+  const leaving = await reader("leaving");
+  const saved = await posts.create(draft);
+  const plan = () =>
+    posts.edit(saved.id, saved.updatedAt, {
+      ...schedule,
+      newsletter,
+      revisionAuthorId: "owner",
+    });
+  const planned = (await plan())!;
+  expect(await plan()).toBeNull();
+  expect((await getScheduledNewsletters(db, [saved.id])).get(saved.id)?.id).toBe(newsletter.id);
+  expect(await getPostEmail(db, saved.id)).toBeNull();
+  expect(await dueEmails(db)).toEqual([]);
+  await editMember(db, leaving.uuid, { newsletters: [] });
+  const joined = await reader("joined");
+  const latest = content("Later crossing");
+  const edited = (await posts.edit(saved.id, planned.updatedAt, {
+    ...latest,
+    email_subject: "Revised timetable",
+  }))!;
+  expect(await publishDue(db, deadline - 1)).toBe(0);
+  expect(await getPostEmail(db, saved.id)).toBeNull();
+  const changes: object[] = [];
+  const tick = () =>
+    publishDue(db, deadline, async (entries) => {
+      changes.push(...entries);
+    });
+  expect((await Promise.all([tick(), tick()])).sort()).toEqual([0, 1]);
+  expect(await tick()).toBe(0);
+  expect(changes).toEqual([
+    {
+      id: saved.id,
+      previousUpdatedAt: edited.updatedAt,
+      updatedAt: schedule.publishedAt,
+    },
+  ]);
+  expect((await getScheduledNewsletters(db, [saved.id])).size).toBe(0);
+  const email = (await getPostEmail(db, saved.id))!;
+  expect(email).toMatchObject({
+    newsletter_id: newsletter.id,
+    recipient_filter: "all",
+    status: "pending",
+    email_count: 1,
+    subject: "Revised timetable",
+  });
+  expect(await dueEmails(db)).toEqual([email.id]);
+  const job = (await claimDelivery(db, email.id, deadline))!;
+  expect(job.post).toMatchObject({ ...latest, publishedAt: schedule.publishedAt });
+  expect(job.member.uuid).toBe(joined.uuid);
+  await finishDelivery(db, job, "submitted");
+  expect(await tick()).toBe(0);
+  expect(await claimDelivery(db, email.id, deadline)).toBeNull();
+});
+
+test("a failed scheduled audience rolls back its publication and retries independently of web posts", async () => {
+  const saved = await posts.create(draft);
+  await reader("early");
+  const planned = await posts.edit(saved.id, saved.updatedAt, { ...schedule, newsletter });
+  const web = await posts.create({ ...draft, id: "web", slug: "web", ...schedule });
+  await db
+    .prepare(`create trigger fail_schedule before insert on newsletter_recipients
+    begin select raise(abort, 'Recipient failed'); end`)
+    .run();
+  await expect(publishDue(db, deadline)).rejects.toThrow(
+    "Could not publish a scheduled newsletter",
+  );
+  expect(await posts.findById(saved.id)).toEqual(planned);
+  expect(await posts.findPublicById(saved.id)).toBeNull();
+  expect(await posts.findPublicById(web.id)).toMatchObject({ id: web.id });
+  expect(await getPostEmail(db, saved.id)).toBeNull();
+  expect(await dueEmails(db)).toEqual([]);
+  expect((await getScheduledNewsletters(db, [saved.id])).get(saved.id)?.id).toBe(newsletter.id);
+  await db.prepare("drop trigger fail_schedule").run();
+  expect(await publishDue(db, deadline + 60_000)).toBe(1);
+  expect(await getPostEmail(db, saved.id)).toMatchObject({ email_count: 1 });
+  expect(await getPostEmail(db, web.id)).toBeNull();
+  expect(await posts.findPublicById(saved.id)).toMatchObject({ publishedAt: schedule.publishedAt });
+});
+
+test("saved newsletter selection follows the schedule and cannot widen a segment or survive cancellation", async () => {
+  const saved = await posts.create(draft);
+  await expect(
+    posts.edit(saved.id, saved.updatedAt, {
+      ...schedule,
+      newsletter: { ...newsletter, filter: "status:free" },
+    }),
+  ).rejects.toThrow("default newsletter audience");
+  expect(await posts.findById(saved.id)).toEqual(saved);
+  const planned = (await posts.edit(saved.id, saved.updatedAt, { ...schedule, newsletter }))!;
+  const canceled = (await posts.edit(saved.id, planned.updatedAt, { status: "draft" }))!;
+  expect((await getScheduledNewsletters(db, [saved.id])).size).toBe(0);
+  const again = (await posts.edit(saved.id, canceled.updatedAt, { ...schedule, newsletter }))!;
+  const selection = (await getScheduledNewsletters(db, [saved.id])).get(saved.id)!;
+  await posts.edit(saved.id, again.updatedAt, {
+    status: "published",
+    publishedAt: null,
+    newsletter: selection,
+    publisherId: "owner",
+  });
+  expect(await getPostEmail(db, saved.id)).toMatchObject({
+    newsletter_id: newsletter.id,
+    status: "submitted",
+    email_count: 0,
+  });
+  expect(await publishDue(db, deadline)).toBe(0);
+});
 
 test("settings counts active subscriptions per list and existing posts independently of delivery attempts", async () => {
   const other = await addNewsletter(

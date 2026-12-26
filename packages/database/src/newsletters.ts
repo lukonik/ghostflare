@@ -23,6 +23,41 @@ export interface NewsletterSend {
   id: string;
   audience: NewsletterAudience;
   filter: string;
+  fromSchedule?: true;
+}
+
+const plans = sqliteTable("scheduled_newsletters", {
+  postId: text("post_id").primaryKey(),
+  newsletterId: text("newsletter_id").notNull(),
+});
+
+// Use the same revision guard as tag and author assignments. Never widen
+// an unsupported scheduled filter to the whole list.
+export function scheduleNewsletter(
+  db: DrizzleD1Database,
+  postId: string,
+  send: NewsletterSend,
+  guard: SQL,
+) {
+  if (send.filter !== "all" || send.audience.segments || send.audience.paidOnly)
+    throw new Error("Scheduling requires the default newsletter audience");
+  return db.insert(plans).select(sql`select ${postId},
+    (select id from newsletters where id = ${send.id} and slug = ${send.audience.newsletterSlug}
+      and status = 'active') where ${guard}`);
+}
+
+export async function getScheduledNewsletters(db: D1Database, postIds: string[]) {
+  const { results } = await db
+    .prepare(`select s.post_id, s.newsletter_id, n.slug from scheduled_newsletters s
+      join newsletters n on n.id = s.newsletter_id
+      where s.post_id in (select value from json_each(?))`)
+    .bind(JSON.stringify(postIds))
+    .all<{ post_id: string; newsletter_id: string; slug: string }>();
+  return new Map(results.map((row) => [row.post_id, scheduledSend(row.newsletter_id, row.slug)]));
+}
+
+export function scheduledSend(id: string, newsletterSlug: string): NewsletterSend {
+  return { id, filter: "all", audience: { newsletterSlug }, fromSchedule: true };
 }
 
 const emails = sqliteTable("post_emails", {

@@ -2522,7 +2522,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114
+          101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115
         ],
         "operations": [
           {
@@ -6849,6 +6849,54 @@
             "target": "apps/worker/src/posts/newsletter.ts reports stored progress and retry eligibility for the existing edition.",
             "gaps": ["G15"],
             "issues": [114]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Save the selected newsletter and default audience when scheduling",
+            "classification": "port",
+            "target": "apps/worker/src/posts/newsletter.ts validates the default audience. packages/database/migrations/0032_scheduled_newsletters.sql stores the list selection separately from the edition.",
+            "gaps": ["G08", "G15"],
+            "issues": [115]
+          },
+          {
+            "path": "ghost/core/server/models/newsletter.js",
+            "operation": "Count a scheduled article once on the selected newsletter through publication and replay",
+            "classification": "port",
+            "target": "packages/database/src/members.ts counts scheduled selections and editions with a current post in the Admin directory.",
+            "gaps": ["G08", "G15"],
+            "issues": [115]
+          },
+          {
+            "path": "ghost/core/server/services/posts/post-scheduling.js",
+            "operation": "Publish a due scheduled post once through the scheduler callback",
+            "classification": "replace",
+            "target": "apps/worker/src/worker.ts and packages/database/src/index.ts replace per-post callbacks with a minute trigger and a conditional publication write.",
+            "gaps": ["G08", "G15"],
+            "issues": [115]
+          },
+          {
+            "path": "ghost/core/server/services/posts/post-email-handler.js",
+            "operation": "Use the saved newsletter and audience when publishing a scheduled post",
+            "classification": "port",
+            "target": "apps/worker/src/posts/newsletter.ts and packages/database/src/newsletters.ts resolve the saved list for manual publication and scheduled delivery.",
+            "gaps": ["G08", "G15"],
+            "issues": [115]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/email-service.js",
+            "operation": "Create the publication email atomically for the saved newsletter",
+            "classification": "port",
+            "target": "packages/database/src/index.ts publishes the post and calls queueNewsletter in packages/database/src/newsletters.ts in one D1 batch per edition.",
+            "gaps": ["G08", "G15"],
+            "issues": [115]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Select and submit scheduled newsletter recipients without duplicate delivery",
+            "classification": "replace",
+            "target": "packages/database/src/newsletters.ts snapshots recipients at publication. apps/worker/src/posts/delivery.ts rechecks eligibility and claims each submission through the local queue.",
+            "gaps": ["G08", "G15"],
+            "issues": [115]
           }
         ],
         "status": "in-progress",
@@ -6955,7 +7003,8 @@
           "#110 · G15h · migration/remediation/G15h-controls.md · packages/parity/test/subscription-controls-api.test.ts · Both sites retained the custom filter and name preference through Nobody and restored Public. The Editor received 403 and invalid values received 422. Keyed settings included the name option and recipient mode but omitted the audience filter.",
           "#111 · G15h · migration/remediation/G15h-editor.md · packages/parity/test/newsletter-delivery.test.ts · The paid flag was false across the three policy states without Stripe. The local billing fixture in packages/parity/test/newsletter-roles.test.ts returned true and exposed Paid while the Editor still had no member directory access.",
           "#112 · G15h · migration/remediation/G15h-directory.md · packages/parity/test/newsletter-directory.test.ts · The default directory and the Add dialog agreed for the empty audience. packages/database/test/newsletters.test.ts also checks distinct subscribers, archived lists, disabled email and post deletion on D1.",
-          "#114 · G15h · migration/remediation/G15h-in-flight.md · packages/parity/test/newsletter-delivery.test.ts · Both sites retain the published article, saved Nobody policy and subscriptions while the second local submission is held. Acceptance completes the same edition. Refusal and manual retry submit only the refused recipient."
+          "#114 · G15h · migration/remediation/G15h-in-flight.md · packages/parity/test/newsletter-delivery.test.ts · Both sites retain the published article, saved Nobody policy and subscriptions while the second local submission is held. Acceptance completes the same edition. Refusal and manual retry submit only the refused recipient.",
+          "#115 · G15h and G08f · migration/remediation/G15h-scheduled.md · packages/parity/test/newsletter-delivery.test.ts · Ghost 6.85.0 and the Worker preserved the selected list on manual publication. Ghost with MySQL and the Worker submitted to the same two existing subscribers at the deadline under Public and Nobody, with no further requests on replay. The default SQLite callback timed out counting subscribers. packages/database/test/newsletters.test.ts and scheduling.test.ts cover migration 0032, concurrent ticks and rollback."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -7059,7 +7108,8 @@
           "#110 · Independent review covered migration 0031, staff write guards, cache revision and public filter exclusion. The settings warning does not prohibit the immediate Admin API submissions verified for #109.",
           "#111 · Independent review checked recipient selection without Stripe. The Worker derives the flag from the subscription policy and its billing adapter configuration. Hosted billing remains unverified.",
           "#112 · Review distinguished subscribed members from provider attempts. The Worker counts related posts through retained email records. Populated directories and wider Admin API projections still need paired checks.",
-          "#114 · Independent review prompted order-independent recipient checks and a direct article URL check. Both targets caught the deliberate changes and passed after restoration. Scheduled delivery and unknown provider outcomes remain separate."
+          "#114 · Independent review prompted order-independent recipient checks and a direct article URL check. Both targets caught the deliberate changes and passed after restoration. Scheduled delivery and unknown provider outcomes remain separate.",
+          "#115 · Independent review caught the missing scheduled post count, a missing callback assertion and a fixture logging risk. The reviewer cleared the corrections. Both sites detected an extra recipient and passed restored checks. See migration/sessions/phase-8.5.md for the commit. Scheduled cancellation, restarts and more complex filters remain open."
         ]
       }
     },
