@@ -74,6 +74,31 @@
     color: var(--member-accent, #17191c);
     margin: 10px auto 10px;
   }
+  & .member-invite-icon {
+    display: block;
+    color: var(--member-accent, #17191c);
+    margin: 10px auto 4px;
+  }
+  & .member-policy-notice {
+    margin: -16px auto 24px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #50545a;
+  }
+  & .member-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 16px;
+    font-size: 14px;
+    color: #50545a;
+  }
+  & .member-switch-link {
+    padding: 4px 2px;
+    font-weight: 600;
+    color: var(--member-accent, #17191c);
+  }
   & h2 {
     font-size: 25px;
     font-weight: 700;

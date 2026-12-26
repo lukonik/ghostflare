@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { ChevronLeft, MailCheck, X } from "lucide-react";
+import { ChevronLeft, Mail, MailCheck, X } from "lucide-react";
 import {
   MemberAccount,
   PreferenceButton,
@@ -11,15 +11,18 @@ import {
 } from "./account";
 import "./portal.css";
 
-type Screen = "signup" | "signin" | AccountScreen;
+type Screen = "portal" | "signup" | "signup/free" | "signin" | AccountScreen;
 type SignupDetails = { email: string; name: string };
 const memberEndpoint = "/members/api/member/";
 
 function portalScreen(hash: string): Screen | undefined {
   switch (hash.replace(/\/$/, "")) {
+    case "#/portal":
+      return "portal";
     case "#/portal/signup":
-    case "#/portal/signup/free":
       return "signup";
+    case "#/portal/signup/free":
+      return "signup/free";
     case "#/portal/signin":
       return "signin";
     case "#/portal/account":
@@ -49,6 +52,7 @@ export function MemberPortal() {
   const [signupNewsletters, setSignupNewsletters] = useState<Newsletter[] | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef(false);
+  const autoLogoutAttempted = useRef(false);
   const memberRead = useRef<AbortController>(null);
 
   useEffect(() => {
@@ -122,6 +126,11 @@ export function MemberPortal() {
 
   const loaded = member !== undefined;
   const signedIn = !!member;
+  const policy = site?.members_signup_access;
+  const signinAllowed = policy !== undefined && policy !== "none";
+  const freeSignupAllowed = policy === "all";
+  const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
+  const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
   const choosingNewsletters = !!signupNewsletters;
   useEffect(() => {
     const modal = dialog.current;
@@ -132,7 +141,18 @@ export function MemberPortal() {
     } else if (modal.open) {
       modal.close();
     }
-  }, [screen, loaded, signedIn, choosingNewsletters, sent]);
+  }, [screen, resolvedScreen, loaded, signedIn, policy, choosingNewsletters, sent]);
+
+  useEffect(() => {
+    if (!screen || !signedIn || policy !== "none") {
+      autoLogoutAttempted.current = false;
+      return;
+    }
+    if (!busy && !autoLogoutAttempted.current) {
+      autoLogoutAttempted.current = true;
+      void logout();
+    }
+  }, [screen, signedIn, member?.uuid, policy, busy]);
 
   const open = (page: Screen) => {
     location.hash = "/portal/" + page;
@@ -169,11 +189,11 @@ export function MemberPortal() {
 
   function begin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (screen === "signup" && !site) return;
+    if (!site || !signinAllowed || (signup && !freeSignupAllowed)) return;
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email")).trim();
     const name = String(form.get("name") ?? "").trim();
-    if (screen === "signup" && site && site.newsletters.length > 1) {
+    if (signup && site.newsletters.length > 1) {
       setSignupDetails({ email, name });
       setSignupNewsletters(
         site.newsletters.filter(({ subscribe_on_signup }) => subscribe_on_signup),
@@ -199,12 +219,23 @@ export function MemberPortal() {
           ...(newsletters
             ? { newsletters: newsletters.map(({ id, name }) => ({ id, name })) }
             : {}),
-          emailType: screen === "signup" ? "signup" : "signin",
+          emailType: signup ? "signup" : "signin",
           integrityToken: await integrity.text(),
           autoRedirect: false,
         }),
       });
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        const message = body?.errors?.[0]?.message;
+        if (location.hash === requestedPage) {
+          setError(
+            typeof message === "string" && message
+              ? message
+              : "We couldn't send the link. Please try again.",
+          );
+        }
+        return;
+      }
       if (location.hash === requestedPage) setSent(email);
     } catch {
       if (location.hash === requestedPage) {
@@ -274,16 +305,18 @@ export function MemberPortal() {
     }
   }
 
-  const signup = screen === "signup";
   const action = signup ? "Sign up" : "Sign in";
   const accountScreen =
-    screen === "account/plans" ||
-    screen === "account/profile" ||
-    screen === "account/newsletters" ||
-    screen === "account/newsletters/help"
-      ? screen
+    resolvedScreen === "account/plans" ||
+    resolvedScreen === "account/profile" ||
+    resolvedScreen === "account/newsletters" ||
+    resolvedScreen === "account/newsletters/help"
+      ? resolvedScreen
       : "account";
-  const showBack = signedIn ? accountScreen !== "account" : signup && choosingNewsletters && !sent;
+  const showBack = signedIn
+    ? policy !== "none" && accountScreen !== "account"
+    : signup && freeSignupAllowed && choosingNewsletters && !sent;
+  const blockedPaidFree = policy === "paid" && resolvedScreen === "signup/free";
   function back() {
     if (signedIn)
       accountPage(screen === "account/newsletters/help" ? "account/newsletters" : "account");
@@ -294,9 +327,13 @@ export function MemberPortal() {
   }
   return (
     <div className="member-portal">
-      {member ? (
+      {member === undefined || site === undefined || policy === "none" ? null : member ? (
         <button className="member-action" onClick={() => open("account")}>
           Account
+        </button>
+      ) : policy === "invite" ? (
+        <button className="member-action" onClick={() => open("signin")}>
+          Sign in
         </button>
       ) : (
         <>
@@ -309,7 +346,11 @@ export function MemberPortal() {
       <dialog
         ref={dialog}
         aria-labelledby="member-title"
-        className={member && accountScreen === "account" ? "member-account-home" : undefined}
+        className={
+          member && policy !== "none" && accountScreen === "account"
+            ? "member-account-home"
+            : undefined
+        }
         style={
           site?.accent_color
             ? ({ "--member-accent": site.accent_color } as CSSProperties)
@@ -328,7 +369,18 @@ export function MemberPortal() {
         <button className="member-close" aria-label="Close" onClick={close} disabled={busy}>
           <X aria-hidden size={24} strokeWidth={1.25} />
         </button>
-        {screen && member ? (
+        {screen && member && policy === "none" ? (
+          <>
+            <h2 id="member-title" tabIndex={-1}>
+              {busy ? "Signing out…" : "Memberships unavailable"}
+            </h2>
+            {!busy && (
+              <button className="member-secondary" onClick={() => void logout()}>
+                Sign out
+              </button>
+            )}
+          </>
+        ) : screen && member && site !== undefined ? (
           <MemberAccount
             key={member.uuid}
             member={member}
@@ -339,10 +391,42 @@ export function MemberPortal() {
             update={updateAccount}
             logout={logout}
           />
-        ) : member === undefined ? (
+        ) : member === undefined || site === undefined ? (
           <h2 id="member-title" tabIndex={-1}>
             {accountError ? "Account unavailable" : "Loading…"}
           </h2>
+        ) : site === null ? (
+          <>
+            <h2 className="member-auth-title" id="member-title" tabIndex={-1}>
+              {action}
+            </h2>
+            <div>
+              <p role="alert">
+                {signup
+                  ? "Email preferences could not be loaded."
+                  : "Publication settings could not be loaded."}
+              </p>
+              <button
+                className="member-secondary"
+                onClick={() => {
+                  setSite(undefined);
+                  setDirectoryAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          </>
+        ) : !signinAllowed ? (
+          <>
+            <Mail className="member-invite-icon" aria-hidden size={44} strokeWidth={1.3} />
+            <h2 className="member-auth-title" id="member-title" tabIndex={-1}>
+              {site.title || action}
+            </h2>
+            <p className="member-policy-notice" data-testid="members-disabled-notification-text">
+              Memberships unavailable, contact the owner for access.
+            </p>
+          </>
         ) : sent ? (
           <>
             <MailCheck aria-hidden size={40} />
@@ -363,7 +447,39 @@ export function MemberPortal() {
               Use another email
             </button>
           </>
-        ) : signup && signupDetails && signupNewsletters && site ? (
+        ) : signup && !freeSignupAllowed ? (
+          <>
+            <Mail className="member-invite-icon" aria-hidden size={44} strokeWidth={1.3} />
+            <h2 className="member-auth-title" id="member-title" tabIndex={-1}>
+              {site.title || action}
+            </h2>
+            <p
+              className="member-policy-notice"
+              data-testid={
+                blockedPaidFree
+                  ? "paid-members-only-notification-text"
+                  : "invite-only-notification-text"
+              }
+            >
+              {blockedPaidFree
+                ? "This site only accepts paid members."
+                : "This site is invite-only, contact the owner for access."}
+            </p>
+            <div className="member-switch-row">
+              <span>Already a member?</span>
+              <button
+                type="button"
+                className="member-switch-link"
+                data-test-button="signin-switch"
+                data-testid="signin-switch"
+                disabled={busy}
+                onClick={() => open("signin")}
+              >
+                Sign in
+              </button>
+            </div>
+          </>
+        ) : signup && signupDetails && signupNewsletters ? (
           <>
             <h2 className="member-auth-title" id="member-title" tabIndex={-1}>
               {site.title || "Sign up"}
@@ -407,7 +523,7 @@ export function MemberPortal() {
         ) : (
           <>
             <h2 className="member-auth-title" id="member-title" tabIndex={-1}>
-              {signup ? site?.title || action : action}
+              {signup ? site.title || action : action}
             </h2>
             <form className="member-auth" onSubmit={begin}>
               {signup && (
@@ -436,31 +552,40 @@ export function MemberPortal() {
                   readOnly={busy}
                 />
               </label>
-              <button className="member-action" type="submit" disabled={busy || (signup && !site)}>
+              <button className="member-action" type="submit" disabled={busy}>
                 {busy ? "Sending…" : signup ? action : "Continue"}
               </button>
             </form>
-            {signup && site === null && (
-              <div>
-                <p role="alert">Email preferences could not be loaded.</p>
+            {signup ? (
+              <div className="member-switch-row">
+                <span>Already a member?</span>
                 <button
-                  className="member-secondary"
-                  onClick={() => {
-                    setSite(undefined);
-                    setDirectoryAttempt((attempt) => attempt + 1);
-                  }}
+                  type="button"
+                  className="member-switch-link"
+                  data-test-button="signin-switch"
+                  data-testid="signin-switch"
+                  disabled={busy}
+                  onClick={() => open("signin")}
                 >
-                  Retry
+                  Sign in
                 </button>
               </div>
+            ) : (
+              freeSignupAllowed && (
+                <div className="member-switch-row">
+                  <span>Don&apos;t have an account?</span>
+                  <button
+                    type="button"
+                    className="member-switch-link"
+                    data-test-button="signup-switch"
+                    disabled={busy}
+                    onClick={() => open("signup")}
+                  >
+                    Sign up
+                  </button>
+                </div>
+              )
             )}
-            <button
-              data-testid={signup ? "signin-switch" : undefined}
-              disabled={busy}
-              onClick={() => open(signup ? "signin" : "signup")}
-            >
-              {signup ? "Already a member? Sign in" : "No account? Subscribe"}
-            </button>
           </>
         )}
         {(error || accountError) && <p role="alert">{error || accountError}</p>}

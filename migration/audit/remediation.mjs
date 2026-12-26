@@ -3190,6 +3190,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 108,
+    finding: "G15h",
+    group: "ghost",
+    tests: ["subscription-readers.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/services/theme-engine/middleware/update-global-template-options.js",
+        "Expose subscription policy flags to Source templates",
+      ],
+      [
+        "ghost/core/frontend/helpers/ghost_head.js",
+        "Omit Portal script and hash navigation when memberships are disabled",
+      ],
+      [
+        "ghost/content/themes/source",
+        "Match Source header, landing signup, footer and mobile navigation to subscription access",
+      ],
+    ],
+  },
+  {
+    issue: 108,
+    finding: "G15h",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/utils/helpers.js",
+        "Derive Portal sign-in and plan availability from subscription access without Stripe",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Block Portal signup with policy notices while preserving sign-in navigation",
+      ],
+      [
+        "clients/portal/src/components/pages/signin-page.jsx",
+        "Hide the sign-up switch on Sign in when signup is unavailable and block sign-in under Nobody",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/account-home-page.tsx",
+        "Sign out a member opening Portal directly when memberships are disabled",
+      ],
+      [
+        "clients/portal/src/data-attributes.js",
+        "Submit Source inline signup forms and surface server policy refusal messages",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

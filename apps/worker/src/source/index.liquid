@@ -57,7 +57,7 @@
       <section class="gh-about">
         <h3 class="gh-about-title is-title">{{ title }}</h3>
         {% unless description == empty %}<p class="gh-about-description is-body">{{ description }}</p>{% endunless %}
-        {% unless member %}<a class="gh-button" href="#/portal/signup">Subscribe</a>{% endunless %}
+        {% if membersEnabled %}{% unless member %}<a class="gh-button" href="#/portal/signup">Subscribe</a>{% endunless %}{% endif %}
       </section>
     </aside>
   {% endif %}

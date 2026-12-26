@@ -272,6 +272,7 @@
         "clients/admin",
         "clients/admin-x-framework",
         "clients/comments-ui",
+        "clients/portal",
         "clients/shade",
         "ghost",
         "koenig/koenig-lexical"
@@ -1780,8 +1781,8 @@
       "work": {
         "classification": "port",
         "target": "apps/worker/src/members/portal.tsx handles sign-in, profile updates and newsletter choices. The reference browser uses the pinned Portal script. Compare tier changes and billing redirects separately.",
-        "gaps": ["G02", "G05", "G06", "G09", "G13", "G16"],
-        "issues": [10, 16, 17, 29, 31, 32, 33],
+        "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
+        "issues": [10, 16, 17, 29, 31, 32, 33, 108],
         "status": "in-progress",
         "evidence": [
           "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts.",
@@ -1790,7 +1791,8 @@
           "#29 · migration/sessions/phase-7.md · packages/parity/test/source-settings.test.ts checks the Share hash on both targets. source-metadata.test.ts checks the external canonical in Worker share and email links.",
           "#31 · migration/sessions/phase-7.md · packages/parity/test/member-portal.test.ts compares explicit signup, a name change, help, newsletter choices, sign-out, re-entry and anonymous and wrong-reader links on Ghost and Worker.",
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks signed-in upgrade links and the Worker plan route for a restricted reader.",
-          "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares Account at 1280 x 800 and 390 x 844 after activation, scheduled cancellation and termination with the same cookie."
+          "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares Account at 1280 x 800 and 390 x 844 after activation, scheduled cancellation and termination with the same cookie.",
+          "#108 · G15h · migration/remediation/G15h-readers.md · packages/parity/test/subscription-readers.test.ts · Portal views reached via offered Source links and direct #/portal* hashes matched Ghost 6.85.0 across all four policies and return to Public, including local mail delivery and member state checks."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -1799,7 +1801,8 @@
           "#29 · Independent review caught a local permalink in the share dialog. Links now use the canonical and Open Graph or document title. The external Portal script was blocked in the isolated browser. See G05.",
           "#31 · Independent comparison found missing contact and delivery help controls. Both were added. A second browser identity exposed the risk of stale controls. The Worker checks the displayed account before changing preferences or signing out. G16 retains the remaining differences.",
           "#32 · Review found a missing upgrade destination. The Worker now opens a no-plans screen. Provider checkout and billing remain open under #33.",
-          "#33 · Paired review confirmed the corrected price fits on mobile, the expiry date agrees and the ended plan disappears. G16 records missing billing actions, receipts and backdrop differences."
+          "#33 · Paired review confirmed the corrected price fits on mobile, the expiry date agrees and the ended plan disappears. G16 records missing billing actions, receipts and backdrop differences.",
+          "#108 · Independent code review caught an auto-logout deadlock under Nobody, missing offered-link and direct-hash coverage, and stale-tab error handling; all were fixed and cleared. Visual review caught a wrapped invite-only notice; reinspection cleared all six desktop Portal pairs."
         ],
         "operations": [
           {
@@ -1865,6 +1868,46 @@
             "target": "apps/worker/src/members/account.tsx and portal.css show the active price and expiry date and remove the plan after cancellation. Self-service payment changes remain open.",
             "gaps": ["G09", "G16"],
             "issues": [33]
+          },
+          {
+            "path": "clients/portal/src/utils/helpers.js",
+            "operation": "Derive Portal sign-in and plan availability from subscription access without Stripe",
+            "classification": "port",
+            "target": "apps/worker/src/members/preferences.ts exposes members_signup_access; apps/worker/src/members/portal.tsx and source.js read it to gate signup, sign-in and default #/portal destinations.",
+            "gaps": ["G15", "G16"],
+            "issues": [108]
+          },
+          {
+            "path": "clients/portal/src/components/pages/signup-page.jsx",
+            "operation": "Block Portal signup with policy notices while preserving sign-in navigation",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx and portal.css display invite-only, paid-only and memberships-unavailable notices without form inputs.",
+            "gaps": ["G15", "G16"],
+            "issues": [108]
+          },
+          {
+            "path": "clients/portal/src/components/pages/signin-page.jsx",
+            "operation": "Hide the sign-up switch on Sign in when signup is unavailable and block sign-in under Nobody",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx hides the signup switch under paid and invite and displays the disabled notice under none.",
+            "gaps": ["G15", "G16"],
+            "issues": [108]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/account-home-page.tsx",
+            "operation": "Sign out a member opening Portal directly when memberships are disabled",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx deletes the active session instead of rendering account controls when members_signup_access is none, with retry on failure.",
+            "gaps": ["G15", "G16"],
+            "issues": [108]
+          },
+          {
+            "path": "clients/portal/src/data-attributes.js",
+            "operation": "Submit Source inline signup forms and surface server policy refusal messages",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js submits signup requests and surfaces server 400 refusal messages with .gh-form.error styling in screen.css.",
+            "gaps": ["G15", "G16"],
+            "issues": [108]
           }
         ]
       }
@@ -2249,7 +2292,7 @@
           30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 48, 49, 50, 51, 52, 53, 54,
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-          101, 102, 103, 104, 105, 106, 107
+          101, 102, 103, 104, 105, 106, 107, 108
         ],
         "operations": [
           {
@@ -6432,6 +6475,30 @@
             "target": "packages/database/src/index.ts and apps/worker/src/posts/content.ts filter the keyed browse and slug results independently of the reader cookie.",
             "gaps": ["G15"],
             "issues": [107]
+          },
+          {
+            "path": "ghost/core/frontend/services/theme-engine/middleware/update-global-template-options.js",
+            "operation": "Expose subscription policy flags to Source templates",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.ts derives membersEnabled, membersInviteOnly and membersSignupAccess from the saved publication policy.",
+            "gaps": ["G15"],
+            "issues": [108]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/ghost_head.js",
+            "operation": "Omit Portal script and hash navigation when memberships are disabled",
+            "classification": "replace",
+            "target": "apps/worker/src/source/default.liquid sets data-signup-access on body and source.js returns early from openPortal() when members_signup_access is none, keeping source.js loaded for search, menu and pagination. Donations and recommendations remain unimplemented.",
+            "gaps": ["G15"],
+            "issues": [108]
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Match Source header, landing signup, footer and mobile navigation to subscription access",
+            "classification": "port",
+            "target": "apps/worker/src/source/default.liquid, header.liquid, index.liquid and screen.css omit member actions and signup areas under none, promote Sign in under invite and preserve desktop search and 15px mobile action alignment.",
+            "gaps": ["G05", "G15"],
+            "issues": [108]
           }
         ],
         "status": "in-progress",
@@ -6532,7 +6599,8 @@
           "#104 · G03e and G06b · migration/remediation/G03e-missing-button-email.md · packages/parity/test/web-button-visibility.test.ts, newsletter-button-visibility.test.ts and newsletter-preheader-delivery.test.ts · The paid control stayed restricted. Removing email opened the web and newsletter link on Ghost. The Worker retained the paid revision.",
           "#105 · G15h · migration/remediation/G15h.md · packages/parity/test/subscription-policy.test.ts · Both sites refused new free signups under all three restrictions, preserved explicit sign-in and pending links, and accepted subscriptions after reopening. Admin and keyed Content flags agreed.",
           "#106 · G12k · migration/remediation/G12k-restricted.md · packages/parity/test/private-restricted.test.ts · Ghost and the Worker required inline code entry from guests and signed-in members under paid, invite and none. A valid retry preserved the article query and separate site grant. Restoring Public offered guest signup.",
-          "#107 · G15i · migration/remediation/G15i.md · packages/parity/test/default-readers.test.ts · Admin and integration drafts inherited the saved audience. Across four defaults, Source and keyed Content reads matched. Ghost alone retained a removed default tier on a separate explicit create until a second edit."
+          "#107 · G15i · migration/remediation/G15i.md · packages/parity/test/default-readers.test.ts · Admin and integration drafts inherited the saved audience. Across four defaults, Source and keyed Content reads matched. Ghost alone retained a removed default tier on a separate explicit create until a second edit.",
+          "#108 · G15h · migration/remediation/G15h-readers.md · packages/parity/test/subscription-readers.test.ts · Source 1.7.7 homepage navigation, Landing hero and footer signup matched Ghost 6.85.0 at 1280 × 800 and 390 × 844 across Public, Paid-members only, Invite-only, Nobody and return to Public, alongside desktop search alignment, warm cache invalidation and desktop inline signup refusal checks."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -6630,7 +6698,8 @@
           "#104 · Independent review checked the saved revision used for publication, preview and delivery. All seven desktop controls agreed. Six of seven edited pairs showed the difference in access. No exception was approved.",
           "#105 · Independent review checked write-time role enforcement, validation, signup before account lookup, mail assertions and the migration fixtures. Dependent newsletter and Portal behavior remains open.",
           "#106 · Independent reviewers verified the form selection and both G12k assignments. Visual review caught movement after rejection. All 12 updated guest pairs showed stable controls and aligned feedback. The footer mark and custom branding remain open.",
-          "#107 · Independent review checked the saved drafts and publication against reader access and confirmed the distinct first-save narrowing decision. No exception was approved."
+          "#107 · Independent review checked the saved drafts and publication against reader access and confirmed the distinct first-save narrowing decision. No exception was approved.",
+          "#108 · Independent code review cleared the Source template changes and positive installedSource 5e2ea80 upgrade test. Visual review caught oversized 17.5px mobile member controls and the seeded Ghost post fold offset; reinspection cleared all 18 Source desktop and mobile pairs."
         ]
       }
     },

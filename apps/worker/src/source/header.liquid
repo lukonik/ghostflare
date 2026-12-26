@@ -46,7 +46,11 @@
       </section>
     {% endif %}
   {% when "Landing", "Search" %}
-    {% if member == false or custom.header_style == "Search" %}
+    {% assign showLanding = false %}
+    {% if membersEnabled and member == false %}
+      {% assign showLanding = true %}
+    {% endif %}
+    {% if showLanding or custom.header_style == "Search" %}
       <section class="gh-header is-classic{% if custom.background_image %} has-image{% endif %}">
         {% if custom.background_image %}<img class="gh-header-image" fetchpriority="high" src="{{ defaultCover }}" alt="{{ title }}">{% endif %}
         <div class="gh-header-inner">

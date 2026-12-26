@@ -9,6 +9,7 @@ import {
   type Newsletter,
 } from "@ghostflare/database/members";
 import { publicationSettings } from "@ghostflare/database/staff";
+import { signupSettings } from "./signup-access";
 import { memberSubscriptions } from "./subscriptions";
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
@@ -37,6 +38,7 @@ export async function portalNewsletters(env: StaffEnv) {
     title: site.title,
     default_email_address: z.email().safeParse(env.DEFAULT_EMAIL_ADDRESS).data,
     comments_enabled: site.comments_enabled,
+    ...signupSettings(site.members_signup_access),
     accent_color: "#ff1a75",
     newsletters: newsletters.map((item) => ({
       ...newsletterFields(item),

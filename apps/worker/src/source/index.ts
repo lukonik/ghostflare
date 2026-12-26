@@ -11,6 +11,7 @@ import metadata from "./metadata.liquid?raw";
 import header from "./header.liquid?raw";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
 import { isUploadedImage, resizedUrl } from "../media/path";
+import { signupSettings } from "../members/signup-access";
 import layout from "./default.liquid?raw";
 import error from "./error.liquid?raw";
 import listing from "./index.liquid?raw";
@@ -112,7 +113,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "ae779886eb1ac3fd0b54c00c4809cb45db4da39d15f0101eb1b119e007d39eb0" || // 615d35d
     hex === "8ed337b608f4210764cec814264a93d394fd24437517cb8bf9d4213ec5ab0b1a" || // 3966065
     hex === "a30d1a42bb5b6a5f933795a475704e2ca257647d6ef3b220bee43096f20de879" || // d73ddaf
-    hex === "e7bb5a2f8c14c22ff2a9f4f6669de362ee26d0d4d04bdf9462c2329b829842c9" // 46fad3f
+    hex === "e7bb5a2f8c14c22ff2a9f4f6669de362ee26d0d4d04bdf9462c2329b829842c9" || // 46fad3f
+    hex === "3cbc6664d74fc41b6ab075a0329640a567aa996db7923f4c7918a1c6b02c3ebc" // 5e2ea80
     ? sourceFiles
     : null;
 }
@@ -320,12 +322,16 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const cards = options.posts.map((item) => present(item, origin, member, true));
   const cardWithoutTags = (item: SourcePost) =>
     present({ ...item, tags: [], primaryTag: null }, origin, member, true);
+  const access = signupSettings(site.members_signup_access);
   return engine.renderSync(shell, {
     ...appearance(custom),
     ...sourceMetadata(options, origin + path),
     defaultCover,
     home,
-    showCta: !member && cards.length >= 7,
+    membersEnabled: access.members_enabled,
+    membersInviteOnly: access.members_invite_only,
+    membersSignupAccess: access.members_signup_access,
+    showCta: access.members_enabled && !member && cards.length >= 7,
     lead: cards.slice(0, count),
     featured: options.featured.map(cardWithoutTags),
     theme: options.theme,

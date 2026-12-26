@@ -1,6 +1,14 @@
+const signupAccess = document.body.dataset.signupAccess || "all";
+
 function openPortal() {
+  // Ghost omits the Portal script when memberships are disabled.
+  if (signupAccess === "none") return;
   if (/^#\/portal\/?$/.test(location.hash)) {
-    const action = document.querySelector(".gh-account") ? "account" : "signup";
+    const action = document.querySelector(".gh-account")
+      ? "account"
+      : signupAccess === "all"
+        ? "signup"
+        : "signin";
     location.replace("/members/portal/#/portal/" + action);
   } else if (
     /^#\/portal\/(signin|signup(?:\/free)?|account(?:\/(?:plans|profile|newsletters(?:\/help)?))?)\/?$/.test(
@@ -185,6 +193,7 @@ for (const form of document.querySelectorAll("form.gh-form")) {
     const output = form.querySelector("output");
     const email = form.elements.email.value.trim();
     button.disabled = true;
+    form.classList.remove("error");
     output.value = "";
     try {
       const token = await fetch("/members/api/integrity-token/");
@@ -194,15 +203,22 @@ for (const form of document.querySelectorAll("form.gh-form")) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
-          emailType: "subscribe",
+          emailType: "signup",
           integrityToken: await token.text(),
           autoRedirect: false,
         }),
       });
-      if (!result.ok) throw new Error();
+      if (!result.ok) {
+        const body = await result.json().catch(() => null);
+        const message = body?.errors?.[0]?.message;
+        form.classList.add("error");
+        output.value = message || "We couldn't send the link. Please try again.";
+        return;
+      }
       form.reset();
       output.value = "Check your inbox for a confirmation link.";
     } catch {
+      form.classList.add("error");
       output.value = "We couldn't send the link. Please try again.";
     } finally {
       button.disabled = false;

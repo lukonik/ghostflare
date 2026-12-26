@@ -11,7 +11,14 @@ const published = new Set(
 const files = readdirSync(new URL("../../packages/parity/test/", import.meta.url)).filter((f) =>
   f.endsWith(".test.ts"),
 );
-const laterFindings = new Set(["G12j #47", "G12k #48", "G12k #106", "G15h #105", "G15i #107"]);
+const laterFindings = new Set([
+  "G12j #47",
+  "G12k #48",
+  "G12k #106",
+  "G15h #105",
+  "G15h #108",
+  "G15i #107",
+]);
 const check = (modules = saved.modules, tests = files, later = laterFindings) =>
   checkRemediation(
     modules,
@@ -241,6 +248,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G12k", 106, "ghost", ["private-restricted.test.ts"], 2],
   ["G15i", 107, "clients/admin", ["default-access.test.ts", "default-drafts.test.ts"], 3],
   ["G15i", 107, "ghost", ["default-readers.test.ts"], 8],
+  ["G15h", 108, "ghost", ["subscription-readers.test.ts"], 3],
+  ["G15h", 108, "clients/portal", [], 5],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

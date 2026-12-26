@@ -245,6 +245,12 @@ img {
 .gh-search:has(~ #navigation .gh-account) {
   margin-right: 130px;
 }
+.gh-search:has(~ #navigation .gh-navigation-members > a.gh-button:only-child:not(.gh-account)) {
+  margin-right: 116px;
+}
+.gh-search:not(:has(~ #navigation .gh-navigation-members)) {
+  margin-right: 0;
+}
 .gh-burger {
   display: none;
 }
@@ -382,11 +388,17 @@ button.gh-form-input {
   margin-right: 6px;
   padding-inline: 24px;
 }
+.gh-form.error {
+  box-shadow: inset 0 0 0 1px #f05230;
+}
 .gh-form output {
   position: absolute;
   top: calc(100% + 8px);
   width: 100%;
   font-size: 14px;
+}
+.gh-form.error output {
+  color: #f05230;
 }
 
 .gh-archive,
@@ -1320,7 +1332,9 @@ button.gh-form-input {
     white-space: nowrap;
   }
   .gh-search,
-  .gh-search:has(~ #navigation .gh-account) {
+  .gh-search:has(~ #navigation .gh-account),
+  .gh-search:has(~ #navigation .gh-navigation-members > a.gh-button:only-child:not(.gh-account)),
+  .gh-search:not(:has(~ #navigation .gh-navigation-members)) {
     margin-right: 0;
   }
   .gh-burger {
@@ -1377,6 +1391,7 @@ button.gh-form-input {
     padding-block: var(--gutter);
     padding-bottom: 24px;
     background: inherit;
+    font-size: 15px;
   }
   .gh-navigation.has-accent-color:has(.gh-burger[aria-expanded="true"]) {
     background: var(--accent);
