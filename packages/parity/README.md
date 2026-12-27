@@ -710,6 +710,29 @@ Append `-t single` for one click, `-t repeated` for two responses released in cl
 
 Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/repeated-pagination/` by viewer, sequence and width. The test positions **Load more** 300 pixels below the top before requesting each new page. Compare `pending` with `loaded` for the second page and `more` with `last` for the third. See [results and limits](../../migration/remediation/G15d-repeated-pagination.md).
 
+## Sort while Load more is pending
+
+Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2856 and 2857 free. The [comparison](test/pending-sort.test.ts) starts with 41 questions and an answer to question 22. As a guest and the questioner at both widths, it holds the real responses to **Load more** in Best order and **Oldest** separately.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/pending-sort.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/pending-sort.test.ts --mode changed --reporter=verbose
+    pnpm parity test/pending-sort.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Append `-t settled` to finish page two before choosing Oldest. Use `-t page-first` or `-t sort-first` to release that response first with both requests pending. Only changed runs should fail. They add a page-one request to the recorded sequence at **One Best append and one Oldest sort**.
+
+Compare `packaged`, `ghost` and `worker` captures under the ignored `packages/parity/test-results/pending-sort/`. Match viewer, sequence and width. Check `pending`, `intermediate` (when both reads overlapped) and `both` at the sorting menu. Compare `more` with `next` at the button, then `last` if there was a further page. **A passing sort-first check records an open difference.** On Ghost the button disappears one question short. The Worker keeps the sorted pages available. See the [late page decision](../../migration/remediation/G15d-pending-sort.md#late-page-decision).
+
 ## Post a question after following a comment link
 
 Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2840 and 2841 free. The [comparison](test/linked-submission.test.ts) uses two free subscribers and a local mailbox. At each width the author posts a new question after following a link to question 22 of 41 or its answer. A third article has no fragment.

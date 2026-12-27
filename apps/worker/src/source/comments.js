@@ -9,6 +9,7 @@ function discussion(section) {
   let commentTotal;
   let nextPage = 1;
   let pendingLoad;
+  let pendingSort;
   let loadedPages = 0;
   let writing = false;
   const bestOrder = "count__net_score desc, created_at desc";
@@ -460,7 +461,7 @@ function discussion(section) {
     // Keep the refresh for incomplete reads. A concurrent read may already
     // include the new question.
     if (
-      pendingLoad ||
+      activeRead() ||
       typeof commentTotal !== "number" ||
       saved.status !== "published" ||
       document.getElementById("ghost-comments-" + saved.id)
@@ -780,7 +781,7 @@ function discussion(section) {
               const index = roots.indexOf(comment);
               if (
                 index < 0 ||
-                pendingLoad ||
+                activeRead() ||
                 !row.isConnected ||
                 drafts.has(id) ||
                 updated?.id !== id ||
@@ -992,7 +993,7 @@ function discussion(section) {
     if (!target) {
       // On an open article, wait for the reader to load the destination.
       // A direct link can still share a page requested by an earlier jump.
-      if (hashChange && nextPage && (!pendingLoad || pendingLoad.manual)) {
+      if (hashChange && nextPage && (!activeRead() || activeRead().manual)) {
         deferredHash = hash;
         return;
       }
@@ -1008,7 +1009,7 @@ function discussion(section) {
           const rootId = "ghost-comments-" + (comment.parent_id || id);
           while (nextPage && !document.getElementById(rootId)) {
             // A newer fragment may need the page an earlier jump is still fetching.
-            const pending = pendingLoad?.result ?? load();
+            const pending = activeRead()?.result ?? load();
             if (!(await pending) || superseded()) return;
           }
         } else if (!usePages) {
@@ -1064,52 +1065,65 @@ function discussion(section) {
     }
   }
 
+  function activeRead() {
+    return pendingSort ?? pendingLoad;
+  }
+
   async function load(refresh = false, options = {}) {
-    while (pendingLoad) {
-      if (options.manual && pendingLoad.repeat) {
+    const { manual, sortBy } = options;
+    while (activeRead()) {
+      if (manual && pendingLoad?.repeat) {
         pendingLoad.repeat();
         return pendingLoad.result;
       }
+      // A manual page and a sort can run together. Keep refreshes and
+      // automatic link navigation serialized with the active discussion.
+      if (sortBy && !pendingSort && pendingLoad.manual) break;
+      if (manual && !pendingLoad) break;
       if (!refresh) return false;
-      await pendingLoad.result;
+      await activeRead().result;
     }
     if (!refresh && !nextPage) return false;
-    pendingLoad = { manual: options.manual };
-    pendingLoad.result = readPages(refresh, options);
+    const current = { manual };
+    if (sortBy) pendingSort = current;
+    else pendingLoad = current;
+    current.result = readPages(refresh, options, current);
     try {
-      return await pendingLoad.result;
+      return await current.result;
     } finally {
-      pendingLoad = null;
+      if (pendingLoad === current) pendingLoad = null;
+      if (pendingSort === current) pendingSort = null;
     }
   }
 
-  function readPage(path, manual) {
+  function readPage(path, append) {
     const fetchPage = () => request(path).then((response) => response.json());
-    if (!manual) return fetchPage();
+    if (!append) return fetchPage();
     // Each click requests the same page until one succeeds. Resolve the append
     // once so a late response cannot repeat rows or move the cursor backwards.
     return new Promise((resolve, reject) => {
       let outstanding = 0;
-      pendingLoad.repeat = () => {
+      append.repeat = () => {
         outstanding++;
         fetchPage().then(resolve, (error) => {
           if (--outstanding === 0) reject(error);
         });
       };
-      pendingLoad.repeat();
+      append.repeat();
     });
   }
 
   async function readPages(
     refresh,
     { focusId, pages = Math.max(1, loadedPages), sortBy, savedId, afterEdit, manual },
+    current,
   ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
     const requested = sortBy ?? order;
     // Appending a page preserves the count and composer. Only a deferred
     // fragment can start a jump here, never the link that requested the page.
     const appending = !refresh && loadedPages > 0;
-    more.disabled = !manual;
+    more.disabled = !manual && !sortBy;
     retry.hidden = true;
     status.textContent = sortBy || manual ? "" : "Loading comments…";
     if (sortBy) list.setAttribute("aria-busy", "true");
@@ -1128,12 +1142,18 @@ function discussion(section) {
           .catch(() => undefined);
       do {
         const params = new URLSearchParams({ page: String(page), limit: "20", order: requested });
-        const data = await readPage(`post/${encodeURIComponent(postId)}/?${params}`, manual);
+        const data = await readPage(
+          `post/${encodeURIComponent(postId)}/?${params}`,
+          manual ? current : null,
+        );
         comments.push(...data.comments);
         pagination = data.meta.pagination;
         page = pagination.next;
         read++;
       } while (refresh && read < pages && page);
+      // A successful sort replaces the old page boundary. A late append
+      // must not put the previous order back under the new label.
+      if (manual && pendingLoad !== current) return false;
       const rendered = comments.map(renderThread).filter(Boolean);
       if (!loadedPages && !refresh && page) restoreDiscussionStart();
       if (refresh) {
@@ -1155,6 +1175,7 @@ function discussion(section) {
         moreLabel.textContent = `Load more (${remaining.toLocaleString("en-US")})`;
       }
       status.textContent = "";
+      retry.hidden = true;
       if (refresh) deferredHash = undefined;
       if (focusId) {
         // Restore focus after deletion without making ordinary fragment
@@ -1166,6 +1187,7 @@ function discussion(section) {
         });
         destination.focus({ preventScroll: true });
       } else if (sortBy) {
+        pendingLoad = null;
         // Sorting replaces the list without following the address again.
         // A lookup for the previous order must not pull in another page.
         navigation++;
@@ -1176,12 +1198,13 @@ function discussion(section) {
       }
       return true;
     } catch (error) {
+      if (manual && pendingLoad !== current) return false;
       status.textContent = error.message;
       retry.hidden = false;
       return false;
     } finally {
-      list.removeAttribute("aria-busy");
-      more.disabled = false;
+      if (sortBy) list.removeAttribute("aria-busy");
+      if (!manual) more.disabled = false;
     }
   }
 

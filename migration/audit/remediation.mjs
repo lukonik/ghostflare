@@ -4701,6 +4701,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 155,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["pending-sort.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/sorting-form.tsx",
+        "Choose Oldest while Best page two is pending and close the menu without moving the page",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Request Oldest page one independently of a manual Best append and reuse the discussion count",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Dim the current questions until the sort settles even when the manual page arrives first",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Keep Load more enabled through the sort and expose the next Oldest page after a settled or earlier Best append",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Compare the visible order and next page when a late Best response arrives after Oldest",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

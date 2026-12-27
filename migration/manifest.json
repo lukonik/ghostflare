@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154
+          149, 150, 151, 152, 153, 154, 155
         ],
         "status": "in-progress",
         "evidence": [
@@ -2248,7 +2248,8 @@
           "#151 · G15d · migration/remediation/G15d-unavailable-submission.md · packages/parity/test/unavailable-submission.test.ts · Both Ghost clients and the Worker kept the notice and highlighted a new question after a single POST from an absent, hidden or deleted link. Reload kept the address. A published link returned to the original question.",
           "#152 · G15d · migration/remediation/G15d-submission-pagination.md · packages/parity/test/submission-pagination.test.ts · After a new question, Load more returned question 20 again on a plain article and question 40 again after a direct link. Both Ghost clients and the Worker displayed 42 unique questions and the answer under question 22.",
           "#153 · G15d · migration/remediation/G15d-edit-submission.md · packages/parity/test/unavailable-submission.test.ts and packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the notice and highlighted the new question after an edit on an unavailable link. The published control kept its own destination. Saving a question also picked up another reader’s revised answer.",
-          "#154 · G15d · migration/remediation/G15d-repeated-pagination.md · packages/parity/test/repeated-pagination.test.ts · A guest and the questioner clicked Load more twice before page two arrived. Both Ghost clients and the Worker requested page two twice, showed each question and the answer once in either response order and left one question for page three."
+          "#154 · G15d · migration/remediation/G15d-repeated-pagination.md · packages/parity/test/repeated-pagination.test.ts · A guest and the questioner clicked Load more twice before page two arrived. Both Ghost clients and the Worker requested page two twice, showed each question and the answer once in either response order and left one question for page three.",
+          "#155 · G15d · migration/remediation/G15d-pending-sort.md · packages/parity/test/pending-sort.test.ts · A guest and the questioner chose Oldest while Best page two was pending. Both Ghost builds and the Worker agreed when Best arrived first or before the selection. After Oldest arrived first, Ghost hid Load more after 40 of 41 questions. The Worker kept all 41 reachable. Criterion 2 remains open."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2274,7 +2275,8 @@
           "#151 · Independent review checked the direct lookup, publication scope and saved highlight. Editing a different question before posting needs a separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
           "#152 · Independent review caught the missing heading and phone editor on a plain reload. Both widths passed the stronger visibility check. A delayed Worker read respected a new scroll position. Exact offsets and a return to the same offset remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#153 · Independent review caught a stale answer when only the question text was updated. Replacing the returned thread passed the two-reader check. Visual review found the earlier desktop footer offset. Overlapping saves and reply additions or removals remain separate. See migration/sessions/phase-8.5.md for the work commit.",
-          "#154 · Independent review prompted checks of the question and reply text, IDs and parent relationships in each browser response. Sorting while a page is pending, changing data and failed reads remain separate. See migration/sessions/phase-8.5.md for the work commit."
+          "#154 · Independent review prompted checks of the question and reply text, IDs and parent relationships in each browser response. Sorting while a page is pending, changing data and failed reads remain separate. See migration/sessions/phase-8.5.md for the work commit.",
+          "#155 · Independent review confirmed the late Best response conflicts with the Oldest label on Ghost. The Worker keeps the selected order. Criterion 2 needs a decision. Mixed failures and additional clicks while sorting remain separate. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3188,6 +3190,46 @@
             "target": "apps/worker/src/source/comments.js · readPages updates nextPage and the remaining count once and hides the button after the last page.",
             "gaps": ["G15"],
             "issues": [154]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/sorting-form.tsx",
+            "operation": "Choose Oldest while Best page two is pending and close the menu without moving the page",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The sort button closes the menu, shows Oldest immediately and starts the first page without waiting for the manual read.",
+            "gaps": ["G15"],
+            "issues": [155]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Request Oldest page one independently of a manual Best append and reuse the discussion count",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · load tracks pendingSort separately from the pending page. Only the initial read or a full refresh fetches the count.",
+            "gaps": ["G15"],
+            "issues": [155]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Dim the current questions until the sort settles even when the manual page arrives first",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · readPages owns the busy state for the sort. The earlier append can update the list without ending that state.",
+            "gaps": ["G15"],
+            "issues": [155]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/pagination.tsx",
+            "operation": "Keep Load more enabled through the sort and expose the next Oldest page after a settled or earlier Best append",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The sorted result replaces the page boundary. The next two clicks load Oldest pages two and three with the answer under question 22.",
+            "gaps": ["G15"],
+            "issues": [155]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Compare the visible order and next page when a late Best response arrives after Oldest",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · readPages ignores the superseded page. Ghost restores Best rows under Oldest and skips question 41. This difference needs a maintainer decision under G15d and #155.",
+            "gaps": ["G15"],
+            "issues": [155]
           }
         ]
       }
