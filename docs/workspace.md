@@ -212,6 +212,8 @@ When you [post a new question after following a link](../packages/parity/README.
 
 If the [linked question is unavailable](../packages/parity/README.md#post-a-question-from-an-unavailable-link), the notice stays above the editor when you post. Your new question gets a temporary highlight. Reloading the same address shows the notice again with your question still first.
 
+When you [load more questions after posting](../packages/parity/README.md#load-more-questions-after-posting), the last question you read stays in place. Each new thread appears once, even if the server returns a question from the previous page. Reloading the plain article from the end of the discussion brings the editor and your new question back into view. Reloading a comment link returns to that comment.
+
 After the highlight fades, [choose Newest or Oldest](../packages/parity/README.md#sort-a-discussion-after-following-a-link) to see the first 20 questions in that order. The page stays at the sorting menu and the address still points to the original message. Reload to return to **Best** and see that message highlighted again.
 
 If you [follow a link on the same article](../packages/parity/README.md#follow-a-link-to-an-unloaded-thread-on-the-same-page) to a question or answer on page two, the address changes and you stay in place. Choose **Load more** to see the message centered and highlighted. If you follow the link while that page is loading, the message comes into view as soon as the page arrives. If you already visited that link and selected **Newest**, loading the second page again brings the thread back without moving you.

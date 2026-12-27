@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151
+          149, 150, 151, 152
         ],
         "status": "in-progress",
         "evidence": [
@@ -2245,7 +2245,8 @@
           "#148 · G15d · migration/remediation/G15d-unloaded-fragment.md · packages/parity/test/unloaded-fragment.test.ts · A guest and the questioner on both Ghost clients and the Worker stayed on page one until Load more centered and marked the new destination. Reload followed the link. Loading page two after Newest did not repeat the jump.",
           "#149 · G15d · migration/remediation/G15d-pending-fragment.md · packages/parity/test/unloaded-fragment.test.ts · During a manual page read both Ghost clients and the Worker kept the first 20 questions in place after a fragment change. The single page-two response brought the linked message into view. Reload followed the same link.",
           "#150 · G15d · migration/remediation/G15d-linked-submission.md · packages/parity/test/linked-submission.test.ts · Both Ghost clients and the Worker kept all loaded questions after a single POST. Reload followed the original link. The plain article highlighted only the new question after submission.",
-          "#151 · G15d · migration/remediation/G15d-unavailable-submission.md · packages/parity/test/unavailable-submission.test.ts · Both Ghost clients and the Worker kept the notice and highlighted a new question after a single POST from an absent, hidden or deleted link. Reload kept the address. A published link returned to the original question."
+          "#151 · G15d · migration/remediation/G15d-unavailable-submission.md · packages/parity/test/unavailable-submission.test.ts · Both Ghost clients and the Worker kept the notice and highlighted a new question after a single POST from an absent, hidden or deleted link. Reload kept the address. A published link returned to the original question.",
+          "#152 · G15d · migration/remediation/G15d-submission-pagination.md · packages/parity/test/submission-pagination.test.ts · After a new question, Load more returned question 20 again on a plain article and question 40 again after a direct link. Both Ghost clients and the Worker displayed 42 unique questions and the answer under question 22."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2268,7 +2269,8 @@
           "#148 · Independent code review prompted stricter query and count checks. Visual review found small landing offsets and a lower desktop guest subscription form. Changing a fragment during a manual page read needs separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
           "#149 · Independent review distinguished the pending direct visit from a manual page read. Visual review caught an underlined Load more label and prompted a hover check. Repeated manual clicks remain unverified. See migration/sessions/phase-8.5.md for the work commit.",
           "#150 · Independent review traced the saved position to the expanded editor and identified the separate unavailable link case. Both Ghost clients measured the same header changes at both widths. See migration/sessions/phase-8.5.md for the work commit.",
-          "#151 · Independent review checked the direct lookup, publication scope and saved highlight. Editing a different question before posting needs a separate comparison. See migration/sessions/phase-8.5.md for the work commit."
+          "#151 · Independent review checked the direct lookup, publication scope and saved highlight. Editing a different question before posting needs a separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
+          "#152 · Independent review caught the missing heading and phone editor on a plain reload. Both widths passed the stronger visibility check. A delayed Worker read respected a new scroll position. Exact offsets and a return to the same offset remain separate. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3070,6 +3072,46 @@
             "target": "apps/worker/src/source/comments.js · jumpToComment accounts for the reserved frame and loading height when restoring an article with little content below the discussion.",
             "gaps": ["G15"],
             "issues": [151]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Request the next page of 20 questions in Best order after a top-level submission",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · readPages sends the next page number and current order without repeating the count or the detail read.",
+            "gaps": ["G15"],
+            "issues": [152]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Merge the shifted page after posting without repeating the last question or its timestamp link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · readPages appends a thread only when its ID is absent from the document. The displayed count still includes the answer.",
+            "gaps": ["G15"],
+            "issues": [152]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/pagination.tsx",
+            "operation": "Update the remaining thread count from the shifted page and hide Load more after the last page",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · readPages calculates the label from the returned total, page and limit and hides the button when next is null.",
+            "gaps": ["G15"],
+            "issues": [152]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Keep the reader beside the newly loaded questions after posting and follow the original link only on reload",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · A manual append without a new fragment leaves the viewport in place. On reload jumpToComment follows the original question or answer.",
+            "gaps": ["G15"],
+            "issues": [152]
+          },
+          {
+            "path": "clients/comments-ui/src/components/frame.tsx",
+            "operation": "Restore the discussion controls on a plain reload from the end of a paginated conversation",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · restoreDiscussionStart accounts for the reserved frame and loader when the browser reaches the bottom before the first page arrives.",
+            "gaps": ["G15"],
+            "issues": [152]
           }
         ]
       }

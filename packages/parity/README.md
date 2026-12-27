@@ -732,6 +732,30 @@ Only the changed runs should fail. Each adds the other question to the observed 
 
 Compare the `packaged`, `ghost` and `worker` images under the ignored `packages/parity/test-results/unavailable-submission/` by state, step and width. The [shared submission check](submit-question.ts) waits for the expanded header and positions the submit button 340 pixels from the top before clicking. It leaves the landing and reload alone. See [measurements and findings](../../migration/remediation/G15d-unavailable-submission.md).
 
+## Load more questions after posting
+
+Follow [the discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2848 and 2849 free. The [comparison](test/submission-pagination.test.ts) uses the two local subscribers from [the linked submission check](#post-a-question-after-following-a-comment-link). The questioner starts on a plain article, a link to question 22 or a link to its answer. After posting a new question, the reader selects **Load more** once for each remaining page.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$test = "test/submission-pagination.test.ts"
+pnpm parity $test --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity $test --mode changed --reporter=verbose
+    pnpm parity $test --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. Each repeats one timestamp link in the observation. Expect three failures at **Each question and answer has exactly one timestamp link in order**. Append `-t plain` to check the two manual reads and the Worker’s extra reload with a delayed first page.
+
+Compare the `packaged`, `ghost` and `worker` images in the ignored `packages/parity/test-results/submission-pagination/` directory by visit, page and viewport. The test puts the button 400 pixels from the top before each click. It measures the resulting scroll and reload without adjusting either. See [the returned IDs, visible questions and reload results](../../migration/remediation/G15d-submission-pagination.md).
+
 ## Sort a discussion after following a link
 
 Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2836 and 2837 free. The [comparison](test/linked-sorting.test.ts) uses two free subscribers, a guest and loopback mail. A guest and the questioner follow direct links to question 22 of 41 and its answer at both widths.

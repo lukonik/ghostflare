@@ -4621,6 +4621,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 152,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["submission-pagination.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Request the next page of 20 questions in Best order after a top-level submission",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Merge the shifted page after posting without repeating the last question or its timestamp link",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Update the remaining thread count from the shifted page and hide Load more after the last page",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Keep the reader beside the newly loaded questions after posting and follow the original link only on reload",
+      ],
+      [
+        "clients/comments-ui/src/components/frame.tsx",
+        "Restore the discussion controls on a plain reload from the end of a paginated conversation",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

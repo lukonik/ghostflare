@@ -888,6 +888,45 @@ function discussion(section) {
   let navigation = 0;
   let deferredHash;
   let unavailableOnArrival;
+  const frameHeight = 400;
+  const loadingHeight = 128 + 24;
+
+  // Chrome restores the previous scroll position just after load. If the
+  // first read is slow, don't undo a scroll made while waiting for it.
+  const plainReload =
+    canComment &&
+    !location.hash &&
+    history.scrollRestoration === "auto" &&
+    performance.getEntriesByType("navigation")[0]?.type === "reload";
+  let restoredY;
+  if (plainReload) {
+    window.addEventListener(
+      "load",
+      () =>
+        requestAnimationFrame(() => {
+          restoredY = scrollY;
+        }),
+      { once: true },
+    );
+  }
+
+  function restoreDiscussionStart() {
+    if (!plainReload || location.hash || document.readyState !== "complete") return;
+    if (restoredY !== undefined && restoredY !== scrollY) return;
+    // Only a scroll clamped to the end of the loading page needs correction.
+    if (Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) >= 1) return;
+    const bounds = section.getBoundingClientRect();
+    if (bounds.top >= 0 || bounds.height !== frameHeight) return;
+    // Ghost first reserves 400px, then shows the shorter loading indicator.
+    // Without room for the frame above related reading the latter limits
+    // restoration. When the frame fits, preserve its original position.
+    const article = section.closest("article") ?? section;
+    const space = article.getBoundingClientRect().bottom;
+    const height = space >= frameHeight ? frameHeight : loadingHeight;
+    if (space >= height)
+      window.scrollBy({ top: bounds.top - (space - height), behavior: "instant" });
+  }
+
   async function jumpToComment({ savedId, hashChange = false, afterEdit = false } = {}) {
     // A newer jump can keep the same hash, for example when a comment saves.
     const current = ++navigation;
@@ -979,7 +1018,6 @@ function discussion(section) {
       // Ghost scrolls to the discussion while its frame still has the loading
       // indicator (128px) and bottom inset (24px). Preserve an in-view reading
       // position on reload, correcting only the browser's pixel rounding at center.
-      const loadingHeight = 128 + 24;
       const top = section.getBoundingClientRect().top;
       if (initial && top < 64) {
         // Chrome clamps restoration first to Ghost's reserved 400px frame,
@@ -990,7 +1028,7 @@ function discussion(section) {
           document.documentElement.scrollHeight - scrollY - article.getBoundingClientRect().bottom;
         const space = innerHeight - tail;
         if (space - loadingHeight >= 64 && tail >= 64) {
-          window.scrollBy(0, Math.min(0, top - (space - 400)));
+          window.scrollBy(0, Math.min(0, top - (space - frameHeight)));
           return;
         }
       }
@@ -1052,6 +1090,7 @@ function discussion(section) {
         read++;
       } while (refresh && read < pages && page);
       const rendered = comments.map(renderThread).filter(Boolean);
+      if (!loadedPages && !refresh && page) restoreDiscussionStart();
       if (refresh) {
         activeMenu?.close();
         list.replaceChildren(...rendered);

@@ -118,5 +118,5 @@ export async function seedDiscussion(staff: Page, page: Page, authorId: string, 
       );
     }
   }
-  return { post, questions, question, answer: answer.id as string, read };
+  return { post, questions, ids, question, answer: answer.id as string, read };
 }
