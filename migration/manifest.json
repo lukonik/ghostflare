@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153
+          149, 150, 151, 152, 153, 154
         ],
         "status": "in-progress",
         "evidence": [
@@ -2247,7 +2247,8 @@
           "#150 · G15d · migration/remediation/G15d-linked-submission.md · packages/parity/test/linked-submission.test.ts · Both Ghost clients and the Worker kept all loaded questions after a single POST. Reload followed the original link. The plain article highlighted only the new question after submission.",
           "#151 · G15d · migration/remediation/G15d-unavailable-submission.md · packages/parity/test/unavailable-submission.test.ts · Both Ghost clients and the Worker kept the notice and highlighted a new question after a single POST from an absent, hidden or deleted link. Reload kept the address. A published link returned to the original question.",
           "#152 · G15d · migration/remediation/G15d-submission-pagination.md · packages/parity/test/submission-pagination.test.ts · After a new question, Load more returned question 20 again on a plain article and question 40 again after a direct link. Both Ghost clients and the Worker displayed 42 unique questions and the answer under question 22.",
-          "#153 · G15d · migration/remediation/G15d-edit-submission.md · packages/parity/test/unavailable-submission.test.ts and packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the notice and highlighted the new question after an edit on an unavailable link. The published control kept its own destination. Saving a question also picked up another reader’s revised answer."
+          "#153 · G15d · migration/remediation/G15d-edit-submission.md · packages/parity/test/unavailable-submission.test.ts and packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the notice and highlighted the new question after an edit on an unavailable link. The published control kept its own destination. Saving a question also picked up another reader’s revised answer.",
+          "#154 · G15d · migration/remediation/G15d-repeated-pagination.md · packages/parity/test/repeated-pagination.test.ts · A guest and the questioner clicked Load more twice before page two arrived. Both Ghost clients and the Worker requested page two twice, showed each question and the answer once in either response order and left one question for page three."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2272,7 +2273,8 @@
           "#150 · Independent review traced the saved position to the expanded editor and identified the separate unavailable link case. Both Ghost clients measured the same header changes at both widths. See migration/sessions/phase-8.5.md for the work commit.",
           "#151 · Independent review checked the direct lookup, publication scope and saved highlight. Editing a different question before posting needs a separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
           "#152 · Independent review caught the missing heading and phone editor on a plain reload. Both widths passed the stronger visibility check. A delayed Worker read respected a new scroll position. Exact offsets and a return to the same offset remain separate. See migration/sessions/phase-8.5.md for the work commit.",
-          "#153 · Independent review caught a stale answer when only the question text was updated. Replacing the returned thread passed the two-reader check. Visual review found the earlier desktop footer offset. Overlapping saves and reply additions or removals remain separate. See migration/sessions/phase-8.5.md for the work commit."
+          "#153 · Independent review caught a stale answer when only the question text was updated. Replacing the returned thread passed the two-reader check. Visual review found the earlier desktop footer offset. Overlapping saves and reply additions or removals remain separate. See migration/sessions/phase-8.5.md for the work commit.",
+          "#154 · Independent review prompted checks of the question and reply text, IDs and parent relationships in each browser response. Sorting while a page is pending, changing data and failed reads remain separate. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3154,6 +3156,38 @@
             "target": "apps/worker/src/source/comments.js · replaceQuestion renders the returned question and replies together through renderThread. Later edits use the revised thread.",
             "gaps": ["G15"],
             "issues": [153]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/pagination.tsx",
+            "operation": "Keep Load more enabled and the first 20 questions in place through a second pending click",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The Load more button stays enabled while readPages keeps the loaded discussion in place.",
+            "gaps": ["G15"],
+            "issues": [154]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Request the same Best page and limit for each click before the first response arrives",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · A second manual load repeats the same request through readPage with the original path, page number, limit and order.",
+            "gaps": ["G15"],
+            "issues": [154]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Show page two once with the answer under question 22 when two identical pages finish in either order",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The first successful readPage result supplies one append to readPages. A later response cannot add rows or advance the page again.",
+            "gaps": ["G15"],
+            "issues": [154]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/pagination.tsx",
+            "operation": "Leave the final question available after both page-two reads and hide Load more after page three",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · readPages updates nextPage and the remaining count once and hides the button after the last page.",
+            "gaps": ["G15"],
+            "issues": [154]
           }
         ]
       }

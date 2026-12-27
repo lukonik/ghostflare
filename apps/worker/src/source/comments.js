@@ -1066,16 +1066,38 @@ function discussion(section) {
 
   async function load(refresh = false, options = {}) {
     while (pendingLoad) {
+      if (options.manual && pendingLoad.repeat) {
+        pendingLoad.repeat();
+        return pendingLoad.result;
+      }
       if (!refresh) return false;
       await pendingLoad.result;
     }
     if (!refresh && !nextPage) return false;
-    pendingLoad = { manual: options.manual, result: readPages(refresh, options) };
+    pendingLoad = { manual: options.manual };
+    pendingLoad.result = readPages(refresh, options);
     try {
       return await pendingLoad.result;
     } finally {
       pendingLoad = null;
     }
+  }
+
+  function readPage(path, manual) {
+    const fetchPage = () => request(path).then((response) => response.json());
+    if (!manual) return fetchPage();
+    // Each click requests the same page until one succeeds. Resolve the append
+    // once so a late response cannot repeat rows or move the cursor backwards.
+    return new Promise((resolve, reject) => {
+      let outstanding = 0;
+      pendingLoad.repeat = () => {
+        outstanding++;
+        fetchPage().then(resolve, (error) => {
+          if (--outstanding === 0) reject(error);
+        });
+      };
+      pendingLoad.repeat();
+    });
   }
 
   async function readPages(
@@ -1106,8 +1128,7 @@ function discussion(section) {
           .catch(() => undefined);
       do {
         const params = new URLSearchParams({ page: String(page), limit: "20", order: requested });
-        const response = await request(`post/${encodeURIComponent(postId)}/?${params}`);
-        const data = await response.json();
+        const data = await readPage(`post/${encodeURIComponent(postId)}/?${params}`, manual);
         comments.push(...data.comments);
         pagination = data.meta.pagination;
         page = pagination.next;

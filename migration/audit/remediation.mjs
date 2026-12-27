@@ -4677,6 +4677,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 154,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["repeated-pagination.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Keep Load more enabled and the first 20 questions in place through a second pending click",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Request the same Best page and limit for each click before the first response arrives",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Show page two once with the answer under question 22 when two identical pages finish in either order",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Leave the final question available after both page-two reads and hide Load more after page three",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

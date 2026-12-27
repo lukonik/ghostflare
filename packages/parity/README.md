@@ -687,6 +687,29 @@ Only the changed runs should fail. The pending case adds a target lookup to a co
 
 Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/unloaded-fragment/` by viewer, link, step and width. The test places Load more 300 pixels below the top of the viewport before the click. It records the resulting position without adjusting the view. Compare `pending`, `pending-loaded` and `pending-reload` with `fragment`, `fragment-loaded` and `reload`. See the results for [a link before Load more](../../migration/remediation/G15d-unloaded-fragment.md) and [a link during Load more](../../migration/remediation/G15d-pending-fragment.md).
 
+## Repeat Load more while waiting for a discussion page
+
+Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2854 and 2855 free. The [comparison](test/repeated-pagination.test.ts) opens a public Source article in Best order as a guest and the questioner. At both widths it holds the real response to each click until the first page and button have been checked.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/repeated-pagination.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/repeated-pagination.test.ts --mode changed --reporter=verbose
+    pnpm parity test/repeated-pagination.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Append `-t single` for one click, `-t repeated` for two responses released in click order or `-t reversed` for the second response first. Only changed runs should fail. They add another page-two request to a copy of the observation at **One pending page-two read per click**.
+
+Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/repeated-pagination/` by viewer, sequence and width. The test positions **Load more** 300 pixels below the top before requesting each new page. Compare `pending` with `loaded` for the second page and `more` with `last` for the third. See [results and limits](../../migration/remediation/G15d-repeated-pagination.md).
+
 ## Post a question after following a comment link
 
 Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2840 and 2841 free. The [comparison](test/linked-submission.test.ts) uses two free subscribers and a local mailbox. At each width the author posts a new question after following a link to question 22 of 41 or its answer. A third article has no fragment.
