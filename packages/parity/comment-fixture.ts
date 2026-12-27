@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import type { APIRequestContext, APIResponse, Page, Response } from "playwright";
+import type { APIRequestContext, APIResponse, Locator, Page, Response } from "playwright";
 import { assert, expect } from "vitest";
 import { fixture } from "./fixture";
 import { admin, followLink, requestLink, worker } from "./member-helpers";
@@ -39,6 +39,28 @@ export async function loadLocalComments(page: Page, bundle?: string) {
 
 export function thread(page: Page) {
   return worker ? page.locator("#comments") : page.frameLocator(frame);
+}
+
+export async function checkCommentInput(input: Locator, text: string) {
+  await expect
+    .poll(() =>
+      input.evaluate((el) => {
+        const selection = document.getSelection();
+        const area = el instanceof HTMLTextAreaElement;
+        const range = document.createRange();
+        if (!area && selection?.focusNode && el.contains(selection.focusNode)) {
+          range.selectNodeContents(el);
+          range.setEnd(selection.focusNode, selection.focusOffset);
+        }
+        return [
+          el === document.activeElement,
+          area ? el.value : el.textContent,
+          area ? el.selectionStart === el.selectionEnd : selection?.isCollapsed,
+          area ? el.selectionEnd : range.toString().length,
+        ];
+      }),
+    )
+    .toEqual([true, text, true, text.length]);
 }
 
 export async function json(response: APIResponse | Response, status: number, description: string) {

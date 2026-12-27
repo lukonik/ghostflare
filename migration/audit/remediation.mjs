@@ -4981,6 +4981,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 164,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/focused-thread.tsx",
+        "Keep the same focused discussion and address while editing an answer reached through Read more replies",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Focus the fifth reply’s text at the end on opening Edit and keep the sixth reply visible",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Submit one PUT for the fifth answer with its ID and the revised paragraph",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Replace just the edited reply in the focused question’s list without rereading the count or first page",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show the edited label on the revised answer and return focus to the document after saving",
+      ],
+      [
+        "clients/comments-ui/src/components/content/reply-tree.tsx",
+        "Preserve reply 6 under the edited reply and show the revision again on reentering the thread",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

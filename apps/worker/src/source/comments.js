@@ -440,7 +440,7 @@ function discussion(section) {
           const result = await draft.save(input.value);
           draft.close();
           if (reply) await showSavedReply(result.comments[0]);
-          else if (!draft.replaceQuestion(result.comments[0]))
+          else if (!draft.replaceEditedComment(result.comments[0]))
             await load(true, { afterEdit: true });
         } else {
           const result = await addComment(compose(input.value));
@@ -877,21 +877,35 @@ function discussion(section) {
               }
               return write(commentPath(id), "PUT", { comments: [{ id, html }] });
             },
-            replaceQuestion(updated) {
-              // Only replace a top-level question still in the loaded list.
-              // Replies and edits overtaken by another read keep the refresh path.
-              const index = roots.indexOf(comment);
+            replaceEditedComment(updated) {
               if (
-                index < 0 ||
                 activeRead() ||
                 !row.isConnected ||
                 drafts.has(id) ||
                 updated?.id !== id ||
                 updated.status !== "published" ||
-                typeof updated.html !== "string" ||
-                !Array.isArray(updated.replies)
+                typeof updated.html !== "string"
               )
                 return false;
+              if (focusedId) {
+                // The question owns a flat list of replies. Keep the visible
+                // children at their current depth when replacing one answer.
+                const root = threadFor(linkedId())?.root;
+                if (
+                  root?.id !== rootId ||
+                  updated.parent_id !== rootId ||
+                  updated.in_reply_to_id !== comment.in_reply_to_id
+                )
+                  return false;
+                const index = root.replies.indexOf(comment);
+                if (index < 0) return false;
+                if (activeMenu && row.contains(activeMenu.wrapper)) activeMenu.close();
+                row.replaceWith(renderComment(updated, rootId, descendants));
+                root.replies[index] = updated;
+                return true;
+              }
+              const index = roots.indexOf(comment);
+              if (index < 0 || !Array.isArray(updated.replies)) return false;
               // Other readers may have revised their answers while the form was open.
               // Use the returned thread without restarting navigation to the link.
               if (activeMenu && row.contains(activeMenu.wrapper)) activeMenu.close();

@@ -1,7 +1,8 @@
-import type { Locator, Page, Request } from "playwright";
+import type { Page, Request } from "playwright";
 import { assert, expect, test } from "vitest";
 import {
   authorName,
+  checkCommentInput,
   json,
   loadLocalComments,
   membersComments,
@@ -122,28 +123,6 @@ async function checkThread(page: Page, { id, child }: Discussion, text: string, 
   expect(await root.getByText("(edited)", { exact: true }).count()).toBe(edited ? 1 : 0);
 }
 
-async function checkInput(input: Locator, text: string) {
-  await expect
-    .poll(() =>
-      input.evaluate((el) => {
-        const selection = document.getSelection();
-        const area = el instanceof HTMLTextAreaElement;
-        const range = document.createRange();
-        if (!area && selection?.focusNode && el.contains(selection.focusNode)) {
-          range.selectNodeContents(el);
-          range.setEnd(selection.focusNode, selection.focusOffset);
-        }
-        return [
-          el === document.activeElement,
-          area ? el.value : el.textContent,
-          area ? el.selectionStart === el.selectionEnd : selection?.isCollapsed,
-          area ? el.selectionEnd : range.toString().length,
-        ];
-      }),
-    )
-    .toEqual([true, text, true, text.length]);
-}
-
 async function compare(page: Page, reader: Page, guest: Page, data: Discussion) {
   const { id } = data;
   const phone = page.viewportSize()?.width === 390;
@@ -164,7 +143,7 @@ async function compare(page: Page, reader: Page, guest: Page, data: Discussion) 
   async function open(text: string) {
     await row.getByTestId("more-button").first().getByRole("button").first().click();
     await row.getByRole("button", { name: "Edit", exact: true }).click();
-    await checkInput(field, text);
+    await checkCommentInput(field, text);
     expect(await submit.innerText()).toBe("Save");
     expect(await submit.isEnabled()).toBe(true);
     expect(await cancel.isEnabled()).toBe(true);
@@ -202,10 +181,10 @@ async function compare(page: Page, reader: Page, guest: Page, data: Discussion) 
     .toBe("brightness(1.05)");
   await page.mouse.move(0, 0);
   await page.keyboard.type(" Yes");
-  await checkInput(field, opener + " Yes");
+  await checkCommentInput(field, opener + " Yes");
   await field.press("Control+a");
   await field.press("Backspace");
-  await checkInput(field, "");
+  await checkCommentInput(field, "");
   await expect.poll(() => submit.isDisabled()).toBe(true);
   const disabled = await submit.isDisabled();
   expect(changed ? !disabled : disabled, "Clearing the question disables Save").toBe(true);
@@ -222,7 +201,7 @@ async function compare(page: Page, reader: Page, guest: Page, data: Discussion) 
   await checkThread(page, data, opener, false);
   await open(opener);
   await field.fill(revision);
-  await checkInput(field, revision);
+  await checkCommentInput(field, revision);
   await capture(page, "cancel");
   await cancel.click();
   await form.waitFor({ state: "hidden" });
@@ -237,7 +216,7 @@ async function compare(page: Page, reader: Page, guest: Page, data: Discussion) 
     await open(shortcut ? revision : opener);
     const text = shortcut ? finalText : revision;
     await field.fill(text);
-    await checkInput(field, text);
+    await checkCommentInput(field, text);
     expect(await submit.isEnabled()).toBe(true);
     // Hold the real PUT while observing the pending controls.
     const match = (url: URL) => url.pathname.replace(/\/?$/, "/") === endpoint;
@@ -350,7 +329,7 @@ test.runIf(!changed)(
       await row.getByRole("button", { name: "Edit", exact: true }).click();
       const form = row.getByTestId("form");
       const editor = form.getByTestId("editor");
-      await checkInput(editor, opener);
+      await checkCommentInput(editor, opener);
       await editor.fill(revision);
 
       const answer = "The Sunday crossing leaves at nine.";
