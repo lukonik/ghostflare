@@ -38,7 +38,7 @@
   font-size: 16px;
 }
 
-.gh-comments :is(.gh-button, textarea, select) {
+.gh-comments :is(.gh-button, textarea) {
   border-radius: 5px;
 }
 
@@ -129,16 +129,13 @@
   font-weight: 600;
 }
 
-.gh-comments :is(textarea, select) {
+.gh-comments textarea {
   max-width: 100%;
   border: var(--line);
   padding: 8px 12px;
   background: var(--background-color);
   color: inherit;
   font: inherit;
-}
-
-.gh-comments textarea {
   display: block;
   width: 100%;
   min-height: 5rem;
@@ -383,18 +380,113 @@
   }
 }
 
-.gh-comments-sort {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 10px 0 6px;
-  font-size: 14px;
-  font-weight: 500;
+/* Keep the composer's bottom margin separate from the sorting row. */
+.gh-comments-intro {
+  display: flow-root;
 }
 
-.gh-comments-sort select {
-  border: 0;
-  padding: 2px;
+.gh-comments-sort {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 12px 0 28px;
+  font:
+    500 14px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: #171717;
+}
+
+.gh-comments-sort > div {
+  position: relative;
+  z-index: 2;
+}
+
+.gh-comments-sort > div > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gh-comments-sort button[aria-expanded="true"]:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.gh-comments-sort svg {
+  width: 8px;
+  height: 8px;
+  stroke-width: 3px;
+}
+
+.gh-comments .gh-comments-sort button:hover {
+  text-decoration: none;
+}
+
+.gh-comments-options {
+  position: absolute;
+  left: -16px;
+  top: calc(100% + 6px);
+  width: 144px;
+  padding-block: 4px;
+  background: white;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 6%),
+    0 2px 2px -1px rgb(0 0 0 / 4%),
+    0 3px 3px -1px rgb(0 0 0 / 4%),
+    0 5px 5px -2px rgb(0 0 0 / 3%),
+    0 10px 10px -3px rgb(0 0 0 / 3%),
+    0 24px 24px -8px rgb(0 0 0 / 3%);
+}
+
+.gh-comments-options button {
+  display: block;
+  width: 100%;
+  padding: 6px 16px;
+  color: #525252;
+  text-align: left;
+  transition: color 150ms;
+}
+
+.gh-comments-options button:hover {
+  color: inherit;
+}
+
+.has-light-text .gh-comments-sort {
+  color: #f5f5f5;
+}
+
+.has-light-text .gh-comments-options {
+  background: #262626;
+}
+
+.has-light-text .gh-comments-options button {
+  color: #e5e5e5;
+}
+
+.has-light-text .gh-comments-options button:hover {
+  color: white;
+}
+
+.gh-comment-list {
+  transition: opacity 100ms;
+}
+
+.gh-comment-list[aria-busy] {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gh-comment-list[aria-busy] .gh-comment {
+    animation: gh-comment-pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
+
+@keyframes gh-comment-pulse {
+  50% {
+    opacity: 0.5;
+  }
 }
 
 .gh-comment {

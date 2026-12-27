@@ -469,6 +469,27 @@ try {
 
 Only the two changed runs should fail. They invert a copy of the empty button state at **Clearing the question disables Save**. Each restored run publishes a separate article per width, seeds a subscriber’s question and a second subscriber’s reply, then checks Cancel, Escape, Save and Ctrl+Enter. The test holds each plain edit request to inspect pending controls before sending it to the local site. Compare captures under ignored `packages/parity/test-results/edit-comment/` by client, action, reader and width. The [results](../../migration/remediation/G15d-edit-comment.md) distinguish plain edits from the extra check for an untouched link.
 
+## Compare discussion sorting
+
+Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/comment-sorting.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/comment-sorting.test.ts --mode changed --reporter=verbose
+    pnpm parity test/comment-sorting.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They subtract 32px from a copy of the measured **Gap from composer to first question with sorting**. Each restored run checks the closed and open menu, keyboard and pointer actions, requests, response IDs, displayed order, retained drafts and reload. During each selection the comparison pauses the real list request to check the pending state. A Worker-only check also refuses the first of two queued reads. Compare the `ghost` and `worker` captures under ignored `packages/parity/test-results/comment-sorting/` by action and width. See the [paired results and limits](../../migration/remediation/G15d-comment-sorting.md).
+
 ## Compare discussion prompts
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2804 and 2805. The [comparison](test/discussion-prompts.test.ts) serves Comments UI 1.6.0 and Portal 2.72.0 locally on Ghost. Each publication has one guest, one free subscriber, a public article and a related post. Only the fixture mailbox receives a sign-in link. Leave payment providers disconnected.

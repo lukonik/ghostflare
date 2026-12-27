@@ -4120,6 +4120,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 135,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["comment-sorting.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Show the sorting row after the second comment including a reply and match the gap above the first question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/sorting-form.tsx",
+        "Open the sorting menu, select Best, Newest or Oldest by keyboard or pointer and dismiss by clicking outside",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Dim the existing questions during a change of order and restore full opacity when the list arrives",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Read the first page in the selected order without requesting another count",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Keep the saved reply and unsent reply with their question as its position changes and restore Best on reload",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

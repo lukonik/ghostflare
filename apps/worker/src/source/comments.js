@@ -40,6 +40,7 @@ function discussion(section) {
         "M17 14V2",
       ],
       reply: ["M2 10l8-8v5c6 0 11 3 12 11-3-4-7-5-12-5v5Z"],
+      down: ["M1 7.5 12 18.5 23 7.5"],
       more: ["M4.5 16h.01 M12 16h.01 M19.5 16h.01"],
       link: [
         "M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2",
@@ -311,7 +312,7 @@ function discussion(section) {
     dialog.showModal();
   }
 
-  const intro = node("div");
+  const intro = node("div", "", "gh-comments-intro");
   const commentCount = node("span", "", "gh-comments-muted");
   commentCount.dataset.testid = "count";
   title.after(commentCount);
@@ -319,25 +320,43 @@ function discussion(section) {
   status.setAttribute("role", "status");
   const permalinkStatus = node("p", "", "gh-comments-status");
   permalinkStatus.setAttribute("role", "status");
-  const list = node("div");
-  const sort = node("label", "Sort by ", "gh-comments-sort");
-  const select = node("select");
-  for (const [value, label] of [
+  const list = node("div", "", "gh-comment-list");
+  list.dataset.testid = "comment-elements";
+  const sort = node("div", "Sort by:", "gh-comments-sort");
+  const sorting = node("div");
+  sorting.dataset.testid = "comments-sorting-form";
+  const options = new Map([
     [bestOrder, "Best"],
     ["created_at desc", "Newest"],
     ["created_at asc", "Oldest"],
-  ]) {
-    select.append(new Option(label, value));
+  ]);
+  const sortLabel = document.createTextNode(options.get(order));
+  const sortButton = button("", () => showOptions(!choices.isConnected));
+  sortButton.append(sortLabel, controlIcon("down"));
+  sortButton.setAttribute("aria-haspopup", "menu");
+  sortButton.setAttribute("aria-expanded", "false");
+  const choices = node("div", "", "gh-comments-options");
+  choices.setAttribute("role", "menu");
+  choices.setAttribute("aria-label", "Sort by");
+  function showOptions(open) {
+    if (open) sorting.append(choices);
+    else choices.remove();
+    sortButton.setAttribute("aria-expanded", String(open));
   }
-  select.addEventListener("change", async () => {
-    const previous = order;
-    order = select.value;
-    if (!(await load(true, undefined, 1))) {
-      order = previous;
-      select.value = previous;
-    }
-  });
-  sort.append(select);
+  let latestSort;
+  for (const [value, label] of options) {
+    const item = button(label, async () => {
+      showOptions(false);
+      sortLabel.data = label;
+      const pending = load(true, undefined, 1, value);
+      latestSort = pending;
+      if (!(await pending) && latestSort === pending) sortLabel.data = options.get(order);
+    });
+    item.setAttribute("role", "menuitem");
+    choices.append(item);
+  }
+  sorting.append(sortButton);
+  sort.append(sorting);
   sort.hidden = true;
 
   const more = button("Show more comments", () => void load(), "gh-comments-more");
@@ -528,6 +547,7 @@ function discussion(section) {
   document.addEventListener(
     "click",
     (event) => {
+      if (choices.isConnected && !sorting.contains(event.target)) showOptions(false);
       if (activeMenu && !activeMenu.wrapper.contains(event.target)) activeMenu.close();
     },
     true,
@@ -877,13 +897,13 @@ function discussion(section) {
     } else permalinkStatus.textContent = "The linked comment is no longer available.";
   }
 
-  async function load(refresh = false, focusId, pages = Math.max(1, loadedPages)) {
+  async function load(refresh = false, focusId, pages = Math.max(1, loadedPages), sortBy) {
     while (pendingLoad) {
       if (!refresh) return false;
       await pendingLoad;
     }
     if (!refresh && !nextPage) return false;
-    pendingLoad = readPages(refresh, focusId, pages);
+    pendingLoad = readPages(refresh, focusId, pages, sortBy);
     try {
       return await pendingLoad;
     } finally {
@@ -891,22 +911,26 @@ function discussion(section) {
     }
   }
 
-  async function readPages(refresh, focusId, pages) {
-    select.disabled = true;
+  async function readPages(refresh, focusId, pages, sortBy) {
+    // Use one order throughout this read. Commit it only after the list succeeds.
+    const requested = sortBy ?? order;
     more.disabled = true;
     retry.hidden = true;
-    status.textContent = "Loading comments…";
+    status.textContent = sortBy ? "" : "Loading comments…";
+    if (sortBy) list.setAttribute("aria-busy", "true");
     try {
       const comments = [];
       let page = refresh ? 1 : nextPage;
       let read = 0;
       const ids = new URLSearchParams({ ids: postId });
-      const count = request(`counts/?${ids}`)
-        .then((response) => response.json())
-        .then((data) => data[postId])
-        .catch(() => undefined);
+      const count =
+        !sortBy &&
+        request(`counts/?${ids}`)
+          .then((response) => response.json())
+          .then((data) => data[postId])
+          .catch(() => undefined);
       do {
-        const params = new URLSearchParams({ page: String(page), limit: "20", order });
+        const params = new URLSearchParams({ page: String(page), limit: "20", order: requested });
         const response = await request(`post/${encodeURIComponent(postId)}/?${params}`);
         const data = await response.json();
         comments.push(...data.comments);
@@ -923,14 +947,18 @@ function discussion(section) {
         }
       }
       roots = refresh ? comments : [...roots, ...comments];
+      order = requested;
       nextPage = page;
       loadedPages = refresh ? read : loadedPages + read;
-      const total = await count;
-      commentCount.textContent =
-        typeof total === "number" ? `${total} ${total === 1 ? "comment" : "comments"}` : "";
-      sort.hidden = (total ?? roots.length) <= 1 && !nextPage;
+      if (!sortBy) {
+        const total = await count;
+        commentCount.textContent =
+          typeof total === "number" ? `${total} ${total === 1 ? "comment" : "comments"}` : "";
+        sort.hidden = (total ?? roots.length) <= 1 && !nextPage;
+        if (sort.hidden) showOptions(false);
+        renderIntro(total);
+      }
       more.hidden = !nextPage;
-      renderIntro(total);
       status.textContent = "";
       if (focusId) (document.getElementById(focusId) ?? title).focus({ preventScroll: true });
       else void jumpToComment();
@@ -940,7 +968,7 @@ function discussion(section) {
       retry.hidden = false;
       return false;
     } finally {
-      select.disabled = false;
+      list.removeAttribute("aria-busy");
       more.disabled = false;
     }
   }
