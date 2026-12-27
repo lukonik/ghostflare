@@ -915,6 +915,46 @@
   line-height: 22px;
 }
 
+.gh-comments-load-more {
+  display: flex;
+  margin-bottom: 40px;
+  padding-bottom: 8px;
+  font:
+    600 14px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: #404040;
+}
+
+.gh-comments-load-more span {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding-inline: 16px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 5%);
+}
+
+.gh-comments .gh-comments-load-more:hover {
+  text-decoration: none;
+}
+
+.gh-comments-load-more:hover span {
+  background: rgb(0 0 0 / 10%);
+}
+
+.has-light-text .gh-comments-load-more {
+  color: white;
+}
+
+.has-light-text .gh-comments-load-more span {
+  background: rgb(255 255 255 / 15%);
+}
+
+.has-light-text .gh-comments-load-more:hover span {
+  background: rgb(255 255 255 / 20%);
+}
+
 .gh-comments-more {
   margin-top: 15px;
   border: var(--line);

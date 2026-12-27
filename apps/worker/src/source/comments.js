@@ -306,7 +306,9 @@ function discussion(section) {
   sort.append(sorting);
   sort.hidden = true;
 
-  const more = button("Show more comments", () => void load(), "gh-comments-more");
+  const more = button("", () => void load(), "gh-comments-load-more");
+  const moreLabel = node("span");
+  more.append(moreLabel);
   more.dataset.testid = "pagination-component";
   more.hidden = true;
   const retry = button("Retry", () => void load(true), "gh-comments-more");
@@ -891,12 +893,12 @@ function discussion(section) {
         const result = await request(commentPath(id) + "?include=post");
         const [comment] = (await result.json()).comments;
         if (comment.post?.id !== postId || superseded()) return;
-        if (comment.status === "published" && comment.parent_id && nextPage) {
+        if (comment.status === "published" && nextPage) {
           // Keep the surrounding threads in order and include these pages in later edits.
-          const parent = "ghost-comments-" + comment.parent_id;
-          while (nextPage && !document.getElementById(parent)) {
+          const rootId = "ghost-comments-" + (comment.parent_id || id);
+          while (nextPage && !document.getElementById(rootId)) {
             // A newer fragment may need the page an earlier jump is still fetching.
-            const pending = pendingLoad ?? load(false, { followingLink: true });
+            const pending = pendingLoad ?? load();
             if (!(await pending) || superseded()) return;
           }
         } else {
@@ -953,10 +955,13 @@ function discussion(section) {
 
   async function readPages(
     refresh,
-    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId, afterEdit, followingLink },
+    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId, afterEdit },
   ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
     const requested = sortBy ?? order;
+    // Appending a page leaves the count, composer and current navigation alone.
+    // A link can request several pages before its own jump finishes.
+    const appending = !refresh && loadedPages > 0;
     more.disabled = true;
     retry.hidden = true;
     status.textContent = sortBy ? "" : "Loading comments…";
@@ -964,11 +969,12 @@ function discussion(section) {
     try {
       const comments = [];
       let page = refresh ? 1 : nextPage;
+      let pagination;
       let read = 0;
       const ids = new URLSearchParams({ ids: postId });
       const count =
         !sortBy &&
-        !followingLink &&
+        !appending &&
         request(`counts/?${ids}`)
           .then((response) => response.json())
           .then((data) => data[postId])
@@ -978,7 +984,8 @@ function discussion(section) {
         const response = await request(`post/${encodeURIComponent(postId)}/?${params}`);
         const data = await response.json();
         comments.push(...data.comments);
-        page = data.meta.pagination.next;
+        pagination = data.meta.pagination;
+        page = pagination.next;
         read++;
       } while (refresh && read < pages && page);
       const rendered = comments.map(renderThread).filter(Boolean);
@@ -994,7 +1001,7 @@ function discussion(section) {
       order = requested;
       nextPage = page;
       loadedPages = refresh ? read : loadedPages + read;
-      if (!sortBy && !followingLink) {
+      if (!sortBy && !appending) {
         const total = await count;
         commentCount.textContent =
           typeof total === "number" ? `${total} ${total === 1 ? "comment" : "comments"}` : "";
@@ -1003,6 +1010,10 @@ function discussion(section) {
         renderIntro(total);
       }
       more.hidden = !nextPage;
+      if (nextPage) {
+        const remaining = pagination.total - pagination.page * pagination.limit;
+        moreLabel.textContent = `Load more (${remaining.toLocaleString("en-US")})`;
+      }
       status.textContent = "";
       if (focusId) {
         // Restore focus after deletion without making ordinary fragment
@@ -1013,7 +1024,7 @@ function discussion(section) {
           once: true,
         });
         destination.focus({ preventScroll: true });
-      } else if (!followingLink) void jumpToComment({ replyId, afterEdit });
+      } else if (!appending) void jumpToComment({ replyId, afterEdit });
       return true;
     } catch (error) {
       status.textContent = error.message;

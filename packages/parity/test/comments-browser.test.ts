@@ -262,7 +262,7 @@ test("Readers discuss a post and staff hide and restore it from Admin", async ()
         await linked.getByText(authorName, { exact: true }).waitFor();
         const messages = anonymous.getByTestId("comment-content");
         expect(await messages.count()).toBe(41);
-        await anonymous.getByRole("button", { name: "Show more comments" }).click();
+        await anonymous.getByRole("button", { name: "Load more (1)", exact: true }).click();
         await anonymous.getByTestId("pagination-component").waitFor({ state: "hidden" });
         expect(await messages.count()).toBe(42);
         expect(await anonymous.getByText(reply, { exact: true }).count()).toBe(1);

@@ -660,6 +660,27 @@ try {
 
 Only the changed runs should fail. They invert the observation on the fragment change at **Keep the initial notice until the answer reloads**. The normal Worker run also checks keyboard focus after deleting an answer with a published response. Compare `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/answer-fragment/` directory by viewer, question state, step and width. See the [results and limits](../../migration/remediation/G15d-answer-fragment.md).
 
+## Follow a question beyond the first page
+
+Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2834 and 2835 free. The [comparison](test/paged-question.test.ts) uses a guest and the questioner. A second subscriber answers question 22 of 41 on a tall public article. Mail stays on loopback.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/paged-question.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/paged-question.test.ts --mode changed --reporter=verbose
+    pnpm parity test/paged-question.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They move question 22 to the front of the observed list at **Keep the linked question in Best order**. Compare the `packaged`, `ghost` and `worker` captures under the ignored `packages/parity/test-results/paged-question/` by viewer, link, step and width. Entry and reload keep the browser’s landing position. After the highlight fades the check scrolls to **Load more (1)** and clicks it. The last capture should show question 41. See the [paired results](../../migration/remediation/G15d-paged-question.md).
+
 ## Follow an answer beyond the first page
 
 Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2832 and 2833 free. The [comparison](test/paged-answer.test.ts) uses a tall public article and 24 dated questions per width. A second subscriber answers question 22. Both subscribers use the local mailbox.

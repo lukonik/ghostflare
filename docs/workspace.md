@@ -206,7 +206,7 @@ If a [question still has an answer](../packages/parity/README.md#compare-links-t
 
 If you opened the unavailable question first, [following the answer on the same page](../packages/parity/README.md#follow-an-answer-from-an-unavailable-question) leaves the notice above the discussion. The answer comes into view and its highlight fades. If you wrote the answer, [editing it here](../packages/parity/README.md#edit-an-answer-after-following-its-link) keeps your place and leaves the notice visible. Reload the answer’s address to see the revised text highlighted without the notice.
 
-When you open [an answer beyond the first 20 threads](../packages/parity/README.md#follow-an-answer-beyond-the-first-page), Source loads the discussion through the page containing its question. The answer appears in context. Saving an edit keeps those pages open. Reloading highlights the revised answer.
+When you open [a question or answer beyond the first 20 threads](../packages/parity/README.md#follow-a-question-beyond-the-first-page), Source loads the discussion in order through the page containing that question. The link highlights just the text you followed. **Load more** shows how many threads remain. Selecting it keeps you at the newly loaded comments. [Editing the linked answer](../packages/parity/README.md#follow-an-answer-beyond-the-first-page) keeps the loaded pages open. Reloading highlights the revised answer.
 
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 

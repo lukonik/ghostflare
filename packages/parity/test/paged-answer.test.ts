@@ -1,97 +1,26 @@
-import type { Page } from "playwright";
 import { expect, test } from "vitest";
-import {
-  adminComments,
-  json,
-  membersComments,
-  opener,
-  readerName,
-  reply,
-  thread,
-} from "../comment-fixture";
+import { json, membersComments, opener, reply, thread } from "../comment-fixture";
 import { checkLanding } from "../comment-links";
-import { fixture } from "../fixture";
-import { admin, worker } from "../member-helpers";
+import { seedDiscussion } from "../paged-discussion";
+import { worker } from "../member-helpers";
 import { withReplyReaders } from "../reply-comparison";
 
 const changed = import.meta.env.MODE === "changed";
 const target = worker ? "worker" : process.env.PARITY_COMMENTS_BUNDLE ? "ghost" : "packaged";
 const revision = "The Sunday crossing leaves at seven.";
-const order = "count__net_score desc, created_at desc";
-const questions = Array.from({ length: 24 }, (_, i) =>
-  i === 21 ? opener : "Ferry stop " + (i + 1),
-);
-
-async function seed(staff: Page, page: Page, authorId: string) {
-  const [post] = (
-    await json(
-      await staff.request.post(admin + "posts/", {
-        data: {
-          posts: [
-            {
-              title: "Sunday service " + page.viewportSize()!.width,
-              html: fixture.html.repeat(32),
-              status: "published",
-            },
-          ],
-        },
-        params: { source: "html" },
-      }),
-      201,
-      "Publish a tall article",
-    )
-  ).posts;
-  expect(post.visibility).toBe("public");
-  // Give every thread a distinct second, with neighbors on both sides of the target.
-  const ids: string[] = [];
-  for (const [index, text] of questions.entries()) {
-    const created_at = new Date(Date.UTC(2024, 0, 1, 12, 0, 59 - index)).toISOString();
-    const entry = {
-      post_id: post.id,
-      member_id: authorId,
-      html: "<p>" + text + "</p>",
-      created_at,
-    };
-    const [saved] = (
-      await json(
-        await staff.request.post(adminComments, {
-          data: { comments: [entry] },
-        }),
-        201,
-        "Seed a dated question",
-      )
-    ).comments;
-    expect(saved).toMatchObject({ created_at, html: entry.html, status: "published" });
-    ids.push(saved.id);
-  }
-  const question = ids[questions.indexOf(opener)]!;
-  const [answer] = (
-    await json(
-      await page.request.post(membersComments, {
-        data: {
-          comments: [{ post_id: post.id, parent_id: question, html: "<p>" + reply + "</p>" }],
-        },
-      }),
-      201,
-      "Answer the question as a second subscriber",
-    )
-  ).comments;
-  expect(answer).toMatchObject({
-    parent_id: question,
-    status: "published",
-    member: { name: readerName },
-  });
-  return { post, ids, question, answer: answer.id as string };
-}
 
 test(
   "An answer link loads the surrounding page and keeps it through an edit and reload",
   { timeout: 120_000 },
   async () => {
     await withReplyReaders(2832, async (staff, author, page, authorId) => {
-      const { post, ids, question, answer } = await seed(staff, page, authorId);
+      const { post, questions, question, answer, read } = await seedDiscussion(
+        staff,
+        page,
+        authorId,
+        24,
+      );
       const address = new URL("/" + post.slug + "/#ghost-comments-" + answer, page.url()).href;
-      const path = membersComments + "post/" + post.id + "/";
       const root = thread(page);
       const bodies = root.getByTestId("comment-content");
       const rows = root.getByTestId("animated-comment");
@@ -100,41 +29,6 @@ test(
       const body = row.getByTestId("comment-content");
       const marks = root.locator("mark");
       const scroll = () => page.evaluate(() => window.scrollY);
-      async function read(viewer: Page, text: string) {
-        for (const number of [1, 2]) {
-          const data = await json(
-            await viewer.request.get(path, { params: { order, page: number, limit: 20 } }),
-            200,
-            "Read discussion page " + number,
-          );
-          expect(data.meta.pagination).toMatchObject({
-            page: number,
-            total: 24,
-            pages: 2,
-            next: number === 1 ? 2 : null,
-          });
-          expect(data.comments).toMatchObject(
-            ids.slice((number - 1) * 20, number * 20).map((id) => ({
-              id,
-              parent_id: null,
-              status: "published",
-              replies:
-                id === question
-                  ? [
-                      {
-                        id: answer,
-                        parent_id: question,
-                        status: "published",
-                        html: "<p>" + text + "</p>",
-                        member: { name: readerName },
-                        edited_at: text === reply ? null : expect.any(String),
-                      },
-                    ]
-                  : [],
-            })),
-          );
-        }
-      }
       async function capture(step: string) {
         expect(page.url()).toBe(address);
         if (!changed)
@@ -215,7 +109,7 @@ test.runIf(worker && !changed)(
   "Following the link again shares the pending page read",
   async () => {
     await withReplyReaders(2832, async (staff, _author, page, authorId) => {
-      const { post, answer } = await seed(staff, page, authorId);
+      const { post, answer } = await seedDiscussion(staff, page, authorId, 24);
       const article = new URL("/" + post.slug + "/", page.url()).href;
       const address = article + "#ghost-comments-" + answer;
       const secondPage = (url: URL) =>

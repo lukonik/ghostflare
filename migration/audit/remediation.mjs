@@ -4472,6 +4472,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 146,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["paged-question.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "On a direct link to a published question outside page one, load the ordered pages through the question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Land on the linked question or its answer and mark only that text on entry and reload",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Show the number of threads still available after reaching a question on an intermediate page",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Append the last page once in Best order with the original answer under its question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Keep the last question in view after loading more comments without marking the earlier target again",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
