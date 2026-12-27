@@ -167,10 +167,7 @@ test("View each reply on Source from the Admin thread without a reader sign-in",
         expect(await actions.getByRole("link").getAttribute("href")).toBe(
           new URL("/ghost/#/comments/?id=is:" + key, articleURL).href,
         );
-        // The Worker can restore a leaf in place. Moderating a parent is a separate comparison.
-        expect(await actions.getByRole("button", { name: "Hide comment" }).isDisabled()).toBe(
-          worker && answer,
-        );
+        expect(await actions.getByRole("button", { name: "Hide comment" }).isEnabled()).toBe(true);
         await capture("access", article);
       } finally {
         await article.close();

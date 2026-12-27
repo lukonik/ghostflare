@@ -912,7 +912,7 @@ function discussion(section) {
               run(trigger);
             }),
         );
-        // Pinning and parent moderation still belong in Admin.
+        // Pinning and top-level moderation still belong in Admin.
         if (!run) {
           item.disabled = true;
           item.title = "Manage this comment in Admin";
@@ -1264,11 +1264,9 @@ function discussion(section) {
             trigger.disabled = false;
           }
         }
-        const leaf =
-          comment.parent_id && count?.direct_replies === 0 && !descendants.childElementCount;
         const actions = retained
           ? [["show", "Show comment", toggleVisibility]]
-          : [["hide", "Hide comment", leaf && toggleVisibility]];
+          : [["hide", "Hide comment", comment.parent_id && toggleVisibility]];
         if (!comment.parent_id)
           actions.unshift(comment.pinned ? ["unpin", "Unpin comment"] : ["pin", "Pin comment"]);
         controls.append(commentActions(row, actions, url.href, !retained));

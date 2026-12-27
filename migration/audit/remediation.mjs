@@ -5953,6 +5953,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 185,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-menu.tsx",
+        "Address the reported answer on Source before changing that answer’s visibility",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Select the first action menu of the answer thread while leaving the response intact",
+      ],
+    ],
+  },
+  {
+    issue: 185,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer Hide and Show for a reply that has a direct response without offering pinning",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Retain the hidden answer and its response in the same article and refresh the answer on Show",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Dim the two links only for the owner and preserve the visible response below the reader placeholder",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content-title.tsx",
+        "Count the surviving response and omit the hidden answer from the discussion total",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Change the reported answer twice through the staff session and read its restored content and report count",
+      ],
+    ],
+  },
+  {
+    issue: 185,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/comments.js",
+        "Allow the owner alone among the four viewers to moderate the reported answer",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the question’s reply list, post discussion and reported answer when the answer changes visibility",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Preserve the original report and subscriber permissions while the reported answer is hidden and restored",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Keep the response attached to the hidden answer but exclude that answer from both public counts on the question",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Redact the two links and the response snippet on reader lists and detail reads until Show restores them",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

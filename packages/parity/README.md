@@ -728,9 +728,11 @@ try {
 }
 ```
 
-Open the reported answer’s reply count in Admin Comments. Choose **View on post** beside “Thank you.” Wait for the highlight to clear. From the reply’s ellipsis choose **Hide comment**. Check the two-comment count, dimmed text and **Hidden for members**. In the same tab choose **Show comment** and check the count returns to three. Visit the article separately as a guest and both subscribers before each action and after restoration. The middle visit should show the question and both links in the answer, without the response.
+From the Admin answer panel, run the same sequence twice on separate articles. Choose **View on post** beside “Thank you.” for the [last reply](../../migration/remediation/G15d-source-moderation.md). Choose it beside the two links for the [reported answer](../../migration/remediation/G15d-answer-moderation.md). Wait for the highlight to clear. On the selected message choose **Hide comment**, check **Hidden for members** and choose **Show comment** in the same tab. The count falls from three to two and returns to three. Only the selected message dims.
 
-Changed mode substitutes three for the owner’s hidden count in the comparison. Expect two **Owner count** failures and eight **fragment at** failures in the preceding comparison. Both restored runs should pass. See [the results and limits](../../migration/remediation/G15d-source-moderation.md) and compare captures under `test-results/source-moderation/` by role, state and width.
+Revisit as a guest and both subscribers at every stage. Hiding the last reply leaves the linked answer visible. Hiding the answer leaves a placeholder above “Thank you.” The surviving response’s snippet reads `[removed]`. Check the original links and report again after Show.
+
+Changed mode substitutes three for the owner’s hidden count. Expect four **Owner count** failures across the two cases and eight **fragment at** failures in the preceding comparison. Both restored runs should pass. Compare captures under `test-results/source-moderation/` and `test-results/answer-moderation/` by role, state and width.
 
 ## Compare discussion sorting
 
