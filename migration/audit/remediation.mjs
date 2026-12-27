@@ -5217,6 +5217,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 172,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends edit-comment.test.ts from #134.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Reopen a linked question with text after a saved break and a linked answer with its own response",
+      ],
+      [
+        "clients/comments-ui/src/utils/editor.ts",
+        "Add text after a trailing break and revise it again after reloading the linked question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Serialize each revised second line with the link and one hard break and the direct answer with its link alone",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Submit each linked revision once with the ID of the question or direct answer being edited",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Show the revised question with its existing answer or the revised answer between the question and nested response",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

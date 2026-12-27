@@ -450,7 +450,7 @@ Only the changed runs should fail. They add ten pixels to a copy of the first me
 
 ## Compare edits to a saved comment
 
-Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853, 2883 and 2884 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
+Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853 and 2883–2888 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -477,9 +477,14 @@ Add `-t "Edit words"` to the [edit commands](#compare-edits-to-a-saved-comment).
 
 After reloading the shortcut result, open **Edit** again. The caret starts on the blank line. Press **Left Arrow** once to move before the break, then repeat the six Backspaces, replacement and **Save**. Check that the question keeps the same link and exactly one break. See [the second edit](../../migration/remediation/G15d-saved-break.md).
 
-For every save check the underlined label, destination, focus, exact PUT and stored paragraph. The guest and the subscriber who answered should get 401 and 403 respectively when trying to overwrite the question. Reload as both subscribers. Only the question should show **(edited)**.
+Try [two more edits](../../migration/remediation/G15d-further-edits.md) on fresh articles.
 
-The changed runs edit copies of the observed PUTs. Substituting `/other/` in the [first two actions](../../migration/remediation/G15d-linked-text.md) should fail four times per site at **The submitted link keeps its destination**. Removing the break after reopening should fail twice at **Save keeps the existing break**. Compare the `*-link-*.png` captures in the edit folder.
+- Repeat the shortcut and reload. This time type `Bring a ticket.` at the starting caret. Choose **Save**, reload and reopen **Edit**. Change `ticket.` to `pass.` and save again. The link should stay on the first line with one break before the second line.
+- Put the linked paragraph in the answer to “Which pier?” and have the questioner reply “Thank you.” As the answering subscriber, replace `first.` with `before boarding.` and choose **Save**. Check that the link stays in the answer and that the response remains below it.
+
+For every save check the underlined label, destination, focus, exact PUT and stored paragraph. A guest and the other subscriber should get 401 and 403 respectively when trying to overwrite the revision. Reload as both subscribers. Only the revised comment should show **(edited)**.
+
+The changed runs edit copies of the observed PUTs. Substituting `/other/` on the [first edit](../../migration/remediation/G15d-linked-text.md) of each question or answer should fail eight times per site at **The submitted link keeps its destination**. Removing the break from each later edit should fail six times at **Save keeps the existing break**. Compare the `*-link-*.png` captures in the edit folder.
 
 ## Compare discussion sorting
 
@@ -648,6 +653,8 @@ With the Worker selected, use `-t 'A refresh cannot'` on ports 2882 and 2883 to 
 Add `-t 'Keep typing'` to the [deep reply commands](#follow-deep-replies). Reuse ports 2880 and 2881 after the other edit cases finish. In [the same conversation](#edit-while-a-reply-list-loads), type “The east pier.” in the first answer and put the caret just before “east”. Let the list arrive, wait for the new reply’s highlight to fade and type `north` without clicking the editor. Choose **Save** and reload. Repeat with the list delivered before opening **Edit**.
 
 Compare `pending`, `editing`, `list`, `typed`, `put` and `reload` under `packages/parity/test-results/reply-draft-pending/` and `reply-draft-settled/`. In the settled case `list` precedes `editing`. Changed mode adds one to the observed caret offset, giving four **Caret before continued typing** failures per site. The [mid-edit difference](../../migration/remediation/G15d-reply-draft.md#draft-loss-decision) remains open even when both runs pass.
+
+For the [linked answer regression](../../migration/remediation/G15d-further-edits.md#keeping-the-caret), run the restored Worker command with `-t 'keeps the caret in a linked answer'`. The test holds the same list and types without refocusing in two places, inside a revised answer and on an empty line after a saved break. It checks the link and insertion point in the submitted HTML. This Worker check preserves the existing draft behavior while the decision on #169 is pending.
 
 On the Worker, add `-t 'A reply list leaves'` to the regular run on ports 2882 and 2883. Move into the main comment field before releasing the list. The next keystroke should go to that field and the unsaved edit should remain available.
 

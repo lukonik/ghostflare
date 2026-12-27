@@ -1247,6 +1247,79 @@ async function compareReplyEdit(mode: "pending" | "settled", keepTyping: boolean
   });
 }
 
+// Preserve the Worker draft behavior from #169 when the edit uses a linked paragraph.
+test.runIf(worker)("A reply list keeps the caret in a linked answer", async () => {
+  await withReplyReaders(2889, async (staff, author, reader) => {
+    const link =
+      '<a target="_blank" rel="ugc noopener noreferrer nofollow" href="/maps/">the route</a>';
+    for (const endBreak of [false, true]) {
+      const { post, ids } = await seed(staff, author, reader, reader.viewportSize()!.width, [
+        "Which pier?",
+        "Check the route first.",
+      ]);
+      const endpoint = membersComments + ids[1] + "/";
+      const html = "<p>Check " + link + " first." + (endBreak ? "<br />" : "") + "</p>";
+      await json(
+        await reader.request.put(endpoint, {
+          data: { comments: [{ id: ids[1], html }] },
+        }),
+        200,
+        "Save the linked answer",
+      );
+      await reader.goto("/" + post.slug + "/");
+      const root = thread(reader);
+      const reply = root.getByTestId("reply-form");
+      const answer = root.getByTestId("animated-comment").nth(1);
+      const form = answer.getByTestId("form");
+      const editor = form.getByTestId("editor");
+      await answer.getByRole("link", { name: "the route" }).waitFor();
+      const held = await holdReplies(reader, membersComments + ids[0] + "/replies/");
+      try {
+        await root.getByTestId("reply-button").first().click();
+        await reply.getByTestId("editor").fill("Board at eight.");
+        await reply.getByTestId("submit-form-button").click();
+        await held.read();
+        await answer.getByTestId("more-button").getByRole("button").first().click();
+        await answer.getByRole("button", { name: "Edit", exact: true }).click();
+        await checkCommentInput(editor, "Check the route first.");
+        if (!endBreak) {
+          await reader.keyboard.press("ArrowLeft");
+          await reader.keyboard.type(" today");
+          for (let i = 0; i < "today".length; i++) await reader.keyboard.press("ArrowLeft");
+        }
+        const draft = endBreak ? "Check the route first." : "Check the route first today.";
+        await checkCommentInput(editor, draft, 22);
+        held.release();
+        await root
+          .locator("mark")
+          .filter({ hasText: "Board at eight." })
+          .waitFor({ timeout: 5000 });
+        await checkCommentInput(editor, draft, 22);
+        await reader.keyboard.type(endBreak ? "Bring a pass." : "early ");
+        const [saved] = await Promise.all([
+          reader.waitForResponse(
+            (res) => res.request().method() === "PUT" && new URL(res.url()).pathname === endpoint,
+          ),
+          form.getByRole("button", { name: "Save", exact: true }).click(),
+        ]);
+        const expected =
+          "<p>Check " +
+          link +
+          (endBreak ? " first.<br>Bring a pass." : " first early today.") +
+          "</p>";
+        expect(saved.request().postDataJSON()).toEqual({
+          comments: [{ id: ids[1], html: expected }],
+        });
+        expect((await json(saved, 200, "Save after the reply list")).comments).toMatchObject([
+          { id: ids[1], html: expected.replace("<br>", "<br />") },
+        ]);
+      } finally {
+        await held.close();
+      }
+    }
+  });
+});
+
 test.runIf(worker)("A reply list leaves focus where the author moved it", async () => {
   await withReplyReaders(2882, async (staff, author, reader) => {
     const { root, ids, checkLevels, requests, record } = await openDiscussion(

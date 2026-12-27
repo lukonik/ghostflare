@@ -44,6 +44,7 @@ async function seed(
   reader: Page,
   width: number,
   question = html(opener),
+  answer = html(reply),
 ) {
   const [post] = (
     await json(
@@ -71,7 +72,7 @@ async function seed(
     return comment.id as string;
   }
   const id = await add(author, question);
-  const child = await add(reader, html(reply), id);
+  const child = await add(reader, answer, id);
   return { path: "/" + post.slug + "/", postId: post.id as string, id, child };
 }
 
@@ -356,49 +357,67 @@ async function checkSavedRoute(page: Page, hasBreak: boolean) {
   expect(await question.locator("br").count()).toBe(hasBreak ? 1 : 0);
 }
 
-async function editLinkedQuestion(
+const firstLine = "Check the route first.";
+const ticket = "Bring a ticket.";
+const replaceEnding = { remove: "first.", type: "before boarding.", ending: "before boarding." };
+const edits = {
+  save: replaceEnding,
+  answer: replaceEnding,
+  keyboard: { remove: "", type: "", ending: "first.<br>" },
+  reopen: { ...replaceEnding, ending: "before boarding.<br>" },
+  append: { remove: "", type: ticket, ending: "first.<br>Bring a ticket." },
+  revise: { remove: "ticket.", type: "pass.", ending: "first.<br>Bring a pass." },
+};
+
+async function editRoute(
   author: Page,
   reader: Page,
   guest: Page,
-  data: Discussion,
-  action: "save" | "keyboard" | "reopen",
+  id: string,
+  action: keyof typeof edits,
 ) {
-  const { id, child } = data;
   const shortcut = action === "keyboard";
-  const reopen = action === "reopen";
-  const hasBreak = shortcut || reopen;
+  const { remove, type, ending } = edits[action];
+  const hasBreak = ending.includes("<br>");
+  const savedBreak = hasBreak && !shortcut;
   const scene = "link-" + action;
-  const original = "Check the route first.";
-  const ending = shortcut ? "first." : "before boarding.";
-  const text = "Check the route " + ending;
-  const body = linked.replace("first.", ending + (hasBreak ? "<br>" : ""));
+  const original = firstLine + (action === "revise" ? ticket : "");
+  const text = "Check the route " + ending.replace("<br>", "");
+  const body = linked.replace("first.", ending);
   const stored = body.replace("<br>", "<br />");
   const endpoint = membersComments + id + "/";
-  const row = thread(author).getByTestId("animated-comment").first();
+  const row = thread(author)
+    .getByTestId("animated-comment")
+    .nth(action === "answer" ? 1 : 0);
   const form = row.getByTestId("form");
   const editor = form.getByTestId("editor");
-  const writes: Request[] = [];
+  const requests: Request[] = [];
   function record(req: Request) {
-    if (new URL(req.url()).pathname.startsWith(membersComments) && req.method() !== "GET")
-      writes.push(req);
+    if (new URL(req.url()).pathname.startsWith(membersComments)) requests.push(req);
   }
   author.on("request", record);
   await row.getByTestId("more-button").first().getByRole("button").first().click();
   await row.getByRole("button", { name: "Edit", exact: true }).click();
   await checkCommentInput(editor, original);
   await checkRoute(editor);
-  expect(await breaksBeforeCaret(editor)).toBe(reopen ? 1 : 0);
-  if (reopen) {
-    await capture(author, scene + "-opened");
+  expect(await breaksBeforeCaret(editor)).toBe(savedBreak ? 1 : 0);
+  if (action === "answer") {
+    expect(await row.getByText("Thank you.", { exact: true }).isVisible()).toBe(true);
+  }
+  if (savedBreak || action === "answer") await capture(author, scene + "-opened");
+  if (action === "reopen") {
     await author.keyboard.press("ArrowLeft");
     await checkCommentInput(editor, original);
     expect(await breaksBeforeCaret(editor)).toBe(0);
   }
   if (!shortcut) {
-    for (let i = 0; i < "first.".length; i++) await editor.press("Backspace");
-    await author.keyboard.type("before boarding.");
+    for (let i = 0; i < remove.length; i++) await author.keyboard.press("Backspace");
+    await author.keyboard.type(type);
     await checkCommentInput(editor, text);
     await checkRoute(editor);
+    expect(await breaksBeforeCaret(editor)).toBe(
+      action === "append" || action === "revise" ? 1 : 0,
+    );
   }
   await capture(author, scene + "-editor");
   const [response] = await Promise.all([
@@ -412,47 +431,73 @@ async function editLinkedQuestion(
       : form.getByRole("button", { name: "Save", exact: true }).click(),
   ]);
   expect(new URL(response.url()).pathname).toBe(endpoint);
+  expect(new URL(response.url()).search).toBe("");
   const sent = response.request().postDataJSON();
   if (changed) {
     const observed = sent.comments[0];
-    observed.html = reopen
+    observed.html = savedBreak
       ? observed.html.replace("<br>", "")
       : observed.html.replace("/maps/", "/other/");
   }
   expect
     .soft(
       sent,
-      reopen ? "Save keeps the existing break" : "The submitted link keeps its destination",
+      savedBreak ? "Save keeps the existing break" : "The submitted link keeps its destination",
     )
     .toEqual({ comments: [{ id, html: body }] });
-  expect((await json(response, 200, "Edit the linked question")).comments).toMatchObject([
-    {
-      id,
-      html: stored,
-      edited_at: expect.any(String),
-      replies: [{ id: child, parent_id: id, html: html(reply) }],
-    },
-  ]);
+  const { comments } = await json(response, 200, "Edit the linked comment");
+  expect(comments).toMatchObject([{ id, html: stored, edited_at: expect.any(String) }]);
   await form.waitFor({ state: "hidden" });
-  await checkThread(author, data, text, true);
-  await checkSavedRoute(author, hasBreak);
-  await capture(author, scene + "-saved");
+  expect(await row.evaluate(() => document.activeElement === document.body)).toBe(true);
   for (const actor of [guest, reader]) {
     const denial = await actor.request.put(endpoint, {
       data: { comments: [{ id, html: html("Changed") }] },
     });
     expect(denial.status()).toBe(actor === guest ? 401 : 403);
   }
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toBe(response.request());
+  function checkWritesAfterReload() {
+    author.off("request", record);
+    expect(requests.filter((request) => request.method() !== "GET")).toHaveLength(1);
+  }
+  return { comments, text, stored, scene, hasBreak, checkWritesAfterReload };
+}
+
+async function editLinkedQuestion(
+  author: Page,
+  reader: Page,
+  guest: Page,
+  data: Discussion,
+  action: Exclude<keyof typeof edits, "answer">,
+) {
+  const { id, child } = data;
+  const { comments, text, stored, scene, hasBreak, checkWritesAfterReload } = await editRoute(
+    author,
+    reader,
+    guest,
+    id,
+    action,
+  );
+  expect(comments).toMatchObject([{ replies: [{ id: child, parent_id: id, html: html(reply) }] }]);
+  async function check(page: Page) {
+    await checkThread(page, data, text, true);
+    await checkSavedRoute(page, hasBreak);
+    if (action === "append" || action === "revise") {
+      expect(await thread(page).getByTestId("comment-content").first().innerText()).toBe(
+        firstLine + "\n" + (action === "append" ? ticket : "Bring a pass."),
+      );
+    }
+  }
+  await check(author);
+  await capture(author, scene + "-saved");
   await checkStored(guest, data, stored, true);
   for (const viewer of [author, reader]) {
     await viewer.reload();
-    await checkThread(viewer, data, text, true);
-    await checkSavedRoute(viewer, hasBreak);
+    await check(viewer);
     await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
   }
-  author.off("request", record);
-  expect(writes).toHaveLength(1);
-  expect(writes[0]).toBe(response.request());
+  checkWritesAfterReload();
 }
 
 test("Edit words after a link before and after saving a break with Ctrl+Enter", async () => {
@@ -469,6 +514,129 @@ test("Edit words after a link before and after saving a break with Ctrl+Enter", 
       await editLinkedQuestion(author, reader, guest, data, shortcut ? "keyboard" : "save");
       if (shortcut) await editLinkedQuestion(author, reader, guest, data, "reopen");
     }
+  });
+});
+
+test("Edit words on a second line after a saved link", async () => {
+  await withReplyReaders(2885, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    const data = await seed(staff, author, reader, author.viewportSize()!.width, linked);
+    await checkStored(guest, data, linked, false);
+    for (const viewer of [author, reader]) {
+      await viewer.goto(data.path);
+      await checkThread(viewer, data, firstLine, false);
+      await checkSavedRoute(viewer, false);
+    }
+    for (const action of ["keyboard", "append", "revise"] as const)
+      await editLinkedQuestion(author, reader, guest, data, action);
+  });
+});
+
+test("Edit words after a link in a direct answer with a response", async () => {
+  await withReplyReaders(2887, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    const question = "Which pier?";
+    const response = "Thank you.";
+    const { path, postId, id, child } = await seed(
+      staff,
+      author,
+      reader,
+      author.viewportSize()!.width,
+      html(question),
+      linked,
+    );
+    const nested = {
+      parent_id: id,
+      in_reply_to_id: child,
+      html: html(response),
+    };
+    const [last] = (
+      await json(
+        await author.request.post(membersComments, {
+          data: { comments: [{ post_id: postId, ...nested }] },
+        }),
+        201,
+        "Respond to the linked answer",
+      )
+    ).comments;
+    expect(last.id).toEqual(expect.any(String));
+    expect(new Set([id, child, last.id]).size).toBe(3);
+    const answer = {
+      id: child,
+      parent_id: id,
+      in_reply_to_id: null,
+      member: { name: readerName },
+      status: "published",
+      html: linked,
+      edited_at: null,
+    };
+    async function read(expected: object) {
+      const result = await json(
+        await guest.request.get(membersComments + "post/" + postId + "/"),
+        200,
+        "Read the public thread",
+      );
+      expect(result.comments).toMatchObject([
+        {
+          id,
+          html: html(question),
+          member: { name: authorName },
+          status: "published",
+          parent_id: null,
+          edited_at: null,
+          replies: [
+            expected,
+            {
+              ...nested,
+              id: last.id,
+              member: { name: authorName },
+              status: "published",
+              edited_at: null,
+            },
+          ],
+        },
+      ]);
+    }
+    async function check(page: Page, text: string, edited: boolean) {
+      const root = thread(page);
+      const bodies = root.getByTestId("comment-content");
+      await expect.poll(() => bodies.allInnerTexts()).toEqual([question, text, response]);
+      expect(await root.getByTestId("count").innerText()).toBe("3 comments");
+      await checkRoute(bodies.nth(1));
+      expect(await bodies.locator("br").count()).toBe(0);
+      const rows = root.getByTestId("animated-comment");
+      for (const [i, key] of [id, child, last.id].entries()) {
+        const row = rows.nth(i);
+        expect(await row.getByTestId("animated-comment").count()).toBe(2 - i);
+        const link = row.locator('a[href="#ghost-comments-' + key + '"]');
+        expect(await link.evaluate((el) => el.parentElement!.innerText.includes("(edited)"))).toBe(
+          edited && i === 1,
+        );
+      }
+    }
+    await read(answer);
+    for (const viewer of [author, reader]) {
+      await viewer.goto(path);
+      await check(viewer, firstLine, false);
+    }
+    const { comments, text, stored, scene, checkWritesAfterReload } = await editRoute(
+      reader,
+      author,
+      guest,
+      child,
+      "answer",
+    );
+    const revised = { ...answer, html: stored, edited_at: expect.any(String) };
+    expect(comments).toMatchObject([revised]);
+    await check(reader, text, true);
+    await capture(reader, scene + "-saved");
+    await read(revised);
+    for (const viewer of [author, reader]) {
+      await viewer.reload();
+      await check(viewer, text, true);
+      await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
+    }
+    checkWritesAfterReload();
   });
 });
 

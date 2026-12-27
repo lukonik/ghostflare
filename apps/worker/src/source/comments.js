@@ -218,7 +218,7 @@ function discussion(section) {
       content.childNodes.length === 1 &&
       paragraph.nodeName === "P" &&
       (paragraph.childElementCount === 1 ||
-        (paragraph.childElementCount === 2 && paragraph.lastChild.nodeName === "BR")) &&
+        (paragraph.childElementCount === 2 && paragraph.lastElementChild.nodeName === "BR")) &&
       paragraph.firstElementChild.matches("a[href]") &&
       !paragraph.firstElementChild.childElementCount
     ) {
@@ -577,16 +577,40 @@ function discussion(section) {
   function replaceReplies(group, replacement) {
     // The author may be typing in an earlier answer when the list arrives.
     // Restore only that editor, leaving the new reply in charge of scrolling.
-    const input = group.querySelector(".gh-comment-edit textarea:focus:read-write");
-    const selection = input && [input.selectionStart, input.selectionEnd, input.selectionDirection];
+    const field = ".gh-comment-edit :is(textarea, [contenteditable])";
+    const input = group.querySelector(field + ":focus:read-write");
+    const restore = input && rememberSelection(input);
     group.replaceWith(replacement);
-    if (!input) return;
+    if (!restore) return;
     const answer = document.getElementById(input.closest(".gh-comment").id);
-    const editor = answer?.querySelector(":scope > .gh-comment-body .gh-comment-edit textarea");
-    if (editor && replacement.contains(editor) && editor.value === input.value) {
-      editor.focus({ preventScroll: true });
-      editor.setSelectionRange(...selection);
+    const editor = answer?.querySelector(":scope > .gh-comment-body " + field);
+    if (editor && replacement.contains(editor)) restore(editor);
+  }
+
+  function rememberSelection(input) {
+    if (input instanceof HTMLTextAreaElement) {
+      const { value, selectionStart, selectionEnd, selectionDirection } = input;
+      return (editor) => {
+        if (editor.value !== value) return;
+        editor.focus({ preventScroll: true });
+        editor.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+      };
     }
+    // A text offset alone cannot distinguish the two sides of a hard break.
+    // Map both ends of the selection to the same nodes in the cloned paragraph.
+    const selection = document.getSelection();
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+    if (!input.contains(anchorNode) || !input.contains(focusNode)) return;
+    return (editor) => {
+      if (!input.isEqualNode(editor)) return;
+      function copyOf(original) {
+        if (original === input) return editor;
+        const parent = original.parentNode;
+        return copyOf(parent).childNodes[Array.prototype.indexOf.call(parent.childNodes, original)];
+      }
+      editor.focus({ preventScroll: true });
+      selection.setBaseAndExtent(copyOf(anchorNode), anchorOffset, copyOf(focusNode), focusOffset);
+    };
   }
 
   function showSavedQuestion(saved) {
@@ -926,7 +950,7 @@ function discussion(section) {
         editing,
         value,
         original: value,
-        paragraph: editing && id === rootId && linkedParagraph(content),
+        paragraph: editing && linkedParagraph(content),
       };
       drafts.set(id, saved);
       const draft = editing
@@ -1017,10 +1041,11 @@ function discussion(section) {
       }
       const input = draft.querySelector("textarea, [contenteditable]");
       active = { input, close, editing };
-      input.addEventListener("input", () => {
-        if (saved.paragraph) saved.paragraph = input;
-        else saved.value = input.value;
-      });
+      if (saved.paragraph) saved.paragraph = input;
+      else
+        input.addEventListener("input", () => {
+          saved.value = input.value;
+        });
       if (!restore) {
         input.focus({ preventScroll: !editing });
         if (saved.paragraph) {
