@@ -88,9 +88,13 @@ function discussion(section) {
   }
 
   function portal(action, label, className) {
-    const link = node("a", label, className);
-    link.href = `/members/portal/#/portal/${action}`;
-    return link;
+    return button(
+      label,
+      () => {
+        location.hash = `#/portal/${action}`;
+      },
+      className,
+    );
   }
 
   async function request(path, method = "GET", body) {
@@ -411,8 +415,9 @@ function discussion(section) {
     return element;
   }
 
-  function renderIntro() {
-    const heading = roots.length ? "Join the discussion" : "Start the conversation";
+  function renderIntro(total) {
+    const count = canComment ? roots.length : (total ?? roots.length);
+    const heading = count ? "Join the discussion" : "Start the conversation";
     if (commentingDisabled) {
       const notice = node("div", "", "gh-comments-cta");
       notice.dataset.testid = "commenting-disabled-box";
@@ -449,27 +454,29 @@ function discussion(section) {
       });
       return;
     }
-    const cta = node("div", "", "gh-comments-cta");
+    const cta = node("div", "", "gh-comments-invite");
     cta.dataset.testid = "cta-box";
+    const headingNode = node("h3", heading);
+    if (!roots.length) headingNode.className = "gh-comments-first";
     const explain = node("p", `Become a ${paidOnly ? "paid " : ""}member of `);
     explain.append(node("strong", publication), " to start commenting.");
     const signUp = member
-      ? portal("account/plans", "Upgrade now", "gh-button")
-      : portal("signup", "Sign up now", "gh-button");
+      ? portal("account/plans", "Upgrade now", "gh-comments-join")
+      : portal("signup", "Sign up now", "gh-comments-join");
     signUp.dataset.testid = "signup-button";
-    cta.append(node("h3", heading), explain, signUp);
+    cta.append(headingNode, explain, signUp);
     if (!member) {
-      const signIn = node("p", "Already a member? ");
-      const link = portal("signin", "Sign in");
-      link.dataset.testid = "signin-button";
-      signIn.append(link);
+      const signIn = node("p", "Already a member?");
+      const signInButton = portal("signin", "Sign in", "gh-comments-signin");
+      signInButton.dataset.testid = "signin-button";
+      signIn.append(signInButton);
       cta.append(signIn);
     }
     intro.replaceChildren(cta);
   }
 
   function focusJoin() {
-    intro.querySelector("a")?.focus();
+    intro.querySelector(".gh-comments-join")?.focus();
   }
 
   function renderComment(comment, rootId, descendants) {
@@ -746,7 +753,7 @@ function discussion(section) {
         typeof total === "number" ? `${total} ${total === 1 ? "comment" : "comments"}` : "";
       sort.hidden = (total ?? roots.length) <= 1 && !nextPage;
       more.hidden = !nextPage;
-      renderIntro();
+      renderIntro(total);
       status.textContent = "";
       if (focusId) (document.getElementById(focusId) ?? title).focus({ preventScroll: true });
       else void jumpToComment();

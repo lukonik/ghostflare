@@ -2219,15 +2219,17 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36, 131],
+        "issues": [36, 131, 132],
         "status": "in-progress",
         "evidence": [
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
-          "#131 · G15d · migration/remediation/G15d-first-comment.md · packages/parity/test/first-comment.test.ts · At 1280 and 390 pixels the named subscriber started three discussions at each width. Button and Ctrl+Enter writes, prompts, first saved comments and reloads agreed. Both sites refused three spaces with 422."
+          "#131 · G15d · migration/remediation/G15d-first-comment.md · packages/parity/test/first-comment.test.ts · At 1280 and 390 pixels the named subscriber started three discussions at each width. Button and Ctrl+Enter writes, prompts, first saved comments and reloads agreed. Both sites refused three spaces with 422.",
+          "#132 · G15d · migration/remediation/G15d-discussion-prompts.md · packages/parity/test/discussion-prompts.test.ts · Ghost and the Worker opened signup, sign-in and account plans from the keyboard at 1280 and 390 pixels. The prompt changed after one comment. Guest and free reader restrictions held."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
-          "#131 · Independent review caught the avatar click and four-pixel vertical difference. The revised comparison checks both. After 422 Ghost stays busy while the Worker allows correction. No recovery exception is approved. See migration/sessions/phase-8.5.md for the work commit."
+          "#131 · Independent review caught the avatar click and four-pixel vertical difference. The revised comparison checks both. After 422 Ghost stays busy while the Worker allows correction. No recovery exception is approved. See migration/sessions/phase-8.5.md for the work commit.",
+          "#132 · Independent review caught a 16px difference in the explanation width. Visual review confirmed focus and labels. Saved rows and Portal layout and navigation still differ. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2285,6 +2287,30 @@
             "target": "apps/worker/src/source/comments.js preserves the main editor’s plain text and inserts a break at the selection. packages/parity/test/first-comment.test.ts checks the posted markup, 422 and saved HTML. Rich editing remains open.",
             "gaps": ["G15"],
             "issues": [131]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Offer a guest invitation or free reader upgrade in place of the subscriber composer",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js selects the prompt from the reader and commenting policy. packages/parity/test/discussion-prompts.test.ts checks both policies, the absent composer, refused writes and the saved thread.",
+            "gaps": ["G15"],
+            "issues": [132]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/cta-box.tsx",
+            "operation": "Show the publication and the correct invitation before and after the first comment at both widths",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and comments.css present the publication, heading and actions at the width of the article column. The saved comment row remains open.",
+            "gaps": ["G15"],
+            "issues": [132]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/cta-box.tsx",
+            "operation": "Open signup, sign-in and account plans from the discussion with the keyboard",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js activates the Portal hash through native buttons. apps/worker/src/source/source.js opens the local Portal page. Ghost opens an overlay.",
+            "gaps": ["G15"],
+            "issues": [132]
           }
         ]
       }

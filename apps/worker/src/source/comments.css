@@ -56,18 +56,67 @@
   text-align: center;
 }
 
-.gh-comments-cta .gh-button {
-  margin-top: 14px;
+.gh-comments-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 32px;
+  text-align: center;
+  font:
+    15px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: rgb(0 0 0 / 40%);
 }
 
-.gh-comments-cta a:not(.gh-button) {
-  font-weight: 650;
+.gh-comments-invite h3 {
+  margin-bottom: 8px;
+  color: black;
+  line-height: 1.5;
+  letter-spacing: -0.018em;
+}
+
+.gh-comments-invite h3 + p {
+  width: 100%;
+  padding-inline: 32px;
+  margin-bottom: 28px;
+  font-size: 16.5px;
+  color: #525252;
+}
+
+.gh-comments-invite :is(strong, .gh-comments-first) {
+  font-weight: 600;
+}
+
+.gh-comments-join {
+  margin-bottom: 12px;
+  padding: 14px 20px;
+  border-radius: 4px;
+  color: white;
+  background: var(--accent);
+  line-height: 1;
+  font-weight: 500;
+}
+
+.gh-comments-signin {
+  margin-inline-start: 4px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--accent);
 }
 
-.gh-comments-cta p:last-child:not(:nth-child(2)) {
-  color: var(--muted);
-  font-size: 14px;
+.gh-comments .gh-comments-invite button:hover {
+  text-decoration: none;
+  opacity: 0.9;
+}
+
+.has-light-text .gh-comments-invite {
+  color: rgb(255 255 255 / 50%);
+}
+
+.has-light-text .gh-comments-invite :is(h3, h3 + p) {
+  color: rgb(255 255 255 / 85%);
 }
 
 .gh-comments-form {
@@ -96,14 +145,14 @@
   resize: vertical;
 }
 
-/* Source embeds the composer in the article column. Its breakpoints follow
+/* Source embeds the discussion in the article column. Its breakpoints follow
    that column's width, just like the reference comments frame. */
-.gh-comments:has(.gh-comment-composer) {
+.gh-comments:has(.gh-comment-composer, .gh-comments-invite) {
   container-type: inline-size;
   padding-bottom: 24px;
 }
 
-.gh-comments:has(.gh-comment-composer) .gh-comments-heading,
+.gh-comments:has(.gh-comment-composer, .gh-comments-invite) .gh-comments-heading,
 .gh-comment-composer {
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
@@ -113,11 +162,13 @@
   margin-bottom: 30px;
 }
 
-.gh-comments:has(.gh-comment-composer) h2 {
+.gh-comments:has(.gh-comment-composer, .gh-comments-invite) h2 {
   line-height: 36px;
 }
 
-.gh-comments:has(.gh-comment-composer) .gh-comments-heading [data-testid="count"] {
+.gh-comments:has(.gh-comment-composer, .gh-comments-invite)
+  .gh-comments-heading
+  [data-testid="count"] {
   font-size: 16.5px;
 }
 
@@ -256,11 +307,19 @@
 }
 
 @container (width < 640px) {
-  .gh-comments:has(.gh-comment-composer) h2 {
+  .gh-comments-invite {
+    padding: 24px 0;
+  }
+  .gh-comments-invite h3 + p {
+    padding-inline: 0;
+  }
+  .gh-comments:has(.gh-comment-composer, .gh-comments-invite) h2 {
     font-size: 22px;
     line-height: 33px;
   }
-  .gh-comments:has(.gh-comment-composer) .gh-comments-heading [data-testid="count"] {
+  .gh-comments:has(.gh-comment-composer, .gh-comments-invite)
+    .gh-comments-heading
+    [data-testid="count"] {
     font-size: 15px;
   }
   .gh-comment-composer {

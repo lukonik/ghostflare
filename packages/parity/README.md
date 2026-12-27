@@ -407,6 +407,27 @@ The [report identifier check](test/report-uuid.test.ts) uses ports 2690–2692. 
 
 Each provider state covers six staff roles and an anonymous browser. The tests check reporting credentials and four stats endpoints with a working provider, a 503 after a known hit and no configuration. The outage case also tests recovery. The Worker checks that the tracker on a warm permalink isolates a signed-in member from anonymous readers, honors setting changes and stays off the private preview after withdrawal. Inspect paired screenshots under ignored `packages/parity/test-results/publication-analytics/`. See [G10](../../migration/gaps.md#g10) for interpretation.
 
+## Compare discussion prompts
+
+Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2804 and 2805. The [comparison](test/discussion-prompts.test.ts) serves Comments UI 1.6.0 and Portal 2.72.0 locally on Ghost. Each publication has one guest, one free subscriber, a public article and a related post. Only the fixture mailbox receives a sign-in link. Leave payment providers disconnected.
+
+```powershell
+node reference/checkout.mjs
+pnpm build
+Remove-Item Env:PARITY_TARGET -ErrorAction SilentlyContinue
+try {
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/discussion-prompts.test.ts --mode changed --reporter=verbose
+    pnpm parity test/discussion-prompts.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Only changed runs should fail. They substitute signup for a copy of the free reader’s upgrade destination at **paid-free-empty-1280 Portal destination**. The restored runs check both commenting policies before and after the subscriber posts once. Compare the focused controls and destinations at 1280 × 800 and 390 × 844 under ignored `packages/parity/test-results/discussion-prompts/`. Match the viewer, policy, count, width and action in each filename. The [results](../../migration/remediation/G15d-discussion-prompts.md) distinguish discussion placement from saved row height and Portal navigation.
+
 ## Compare the first comment
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2724 and 2725. The [first comment test](test/first-comment.test.ts) uses Chrome, the local Comments UI 1.6.0 bundle on Ghost, a synthetic subscriber and six public posts. Set commenting to All members through the fixture. Each target gets its own disposable publication.

@@ -4044,6 +4044,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 132,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["discussion-prompts.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Offer a guest invitation or free reader upgrade in place of the subscriber composer",
+      ],
+      [
+        "clients/comments-ui/src/components/content/cta-box.tsx",
+        "Show the publication and the correct invitation before and after the first comment at both widths",
+      ],
+      [
+        "clients/comments-ui/src/components/content/cta-box.tsx",
+        "Open signup, sign-in and account plans from the discussion with the keyboard",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
