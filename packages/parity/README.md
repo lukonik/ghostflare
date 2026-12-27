@@ -563,7 +563,7 @@ Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/p
 
 ## Follow deep replies
 
-Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2873 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each of the six replies answers the preceding message.
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2875 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each of the six replies answers the preceding message.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -581,7 +581,9 @@ try {
 }
 ```
 
-Only the changed runs should fail. Expect 34 failures on each site. The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures, the paid-only invitations add twelve and the saved votes add eight. The browser follows the real links throughout.
+Only the changed runs should fail. Expect eight failed tests on each site. Vitest groups 36 altered observations into 32 reports because the light and dark runs share the same four saved vote assertions.
+
+The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures, the paid-only invitations add twelve, the saved votes add eight and posting from the focused thread adds two. The browser follows the real links throughout.
 
 Compare `packaged`, `ghost` and `worker` in the ignored `packages/parity/test-results/deep-replies/` directory. Match the viewport and step. The test centers **Read more replies** before the first click. Browser Back, the parent link and **See full discussion** each have their own landing check. Keep the desktop article first so it has no related reading below the discussion. See [navigation results and limits](../../migration/remediation/G15d-deep-replies.md).
 
@@ -604,6 +606,12 @@ Compare `Reply`, `Like`, `Dislike`, `escape` and `close` in `packages/parity/tes
 Add `-t 'Saved votes'` to the [deep reply commands](#follow-deep-replies) for the [light and dark cases](../../migration/remediation/G15d-saved-votes.md). Under **All members**, the free subscriber who wrote reply 5 likes reply 6 on one public article and dislikes it on another. The Owner switches comments to **Paid-members only**. At each width, open both articles afresh, follow **Read more replies** and choose **Remove like** or **Remove dislike** twice. Dismiss the invitation with Escape and then the close icon. Check the selected control after reload and compare fresh member and staff reads.
 
 Compare `selected`, `invitation`, `escape` and `close` in `packages/parity/test-results/saved-like-actions/`, `saved-dislike-actions/` and their `-dark-actions` counterparts by width and client. Changed mode adds a DELETE to a copy of the observed requests without issuing it. Expect **Keep the saved like** and **Keep the saved dislike** to fail at each width on each background.
+
+### Answer a deep reply
+
+Add `-t 'Answer the last'` to the [deep reply commands](#follow-deep-replies) for the [focused submission](../../migration/remediation/G15d-focused-reply.md). Under **All members**, open the plain article as the subscriber who wrote reply 5. Follow **Read more replies**, answer reply 6 and check that only a read of the original question’s replies follows the write. Verify all eight messages as the questioner. Open the new answer’s address afresh using its timestamp on desktop or the new continuation link on a phone.
+
+Compare `editor`, `saved`, `direct` and `faded` in `packages/parity/test-results/focused-reply/` by client and width. Changed mode adds a count read to the recorded sequence without sending it. Expect **Read only the question’s replies** to fail at both widths.
 
 ## Compare a reply to a reply
 

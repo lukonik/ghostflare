@@ -4949,6 +4949,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 163,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/focused-thread.tsx",
+        "Keep the question as the parent when a subscriber replies from a focused thread",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Identify the sixth reply in the editor and as the immediate target of the seventh answer",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Refresh only the original question’s replies after posting in the focused view",
+      ],
+      [
+        "clients/comments-ui/src/components/content/reply-tree.tsx",
+        "Display the seventh answer on desktop and link to it at the phone depth limit",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Keep the phone position when the new answer is behind a link and center a visible answer without marking the old fragment",
+      ],
+      [
+        "clients/comments-ui/src/utils/thread-graph.ts",
+        "Open the seventh answer directly under the fourth reply on desktop or the sixth on a phone",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162
+          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163
         ],
         "status": "in-progress",
         "evidence": [
@@ -2256,7 +2256,8 @@
           "#159 · G15d · migration/remediation/G15d-direct-reply.md · packages/parity/test/deep-replies.test.ts · Direct entry and reload centered and temporarily marked only reply 5 on both Ghost clients and the Worker. Back returned to reply 4 on desktop and reply 3 on a phone. All seven messages and relationships matched on reread.",
           "#160 · G15d · migration/remediation/G15d-guest-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the Worker offered sign-up and sign-in, kept the focused thread through dismissal and passed the chosen reply to Portal. Generic sign-in had no destination. Staff found seven messages and no votes.",
           "#161 · G15d · migration/remediation/G15d-paid-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost builds and the Worker showed the paid invitation for Reply, Like and Dislike at two widths. Guest sign-in carried the final answer’s URL and free members opened plans. All seven messages and zero votes were preserved.",
-          "#162 · G15d · migration/remediation/G15d-saved-votes.md · packages/parity/test/deep-replies.test.ts · After a change to paid-only comments, a free reader’s removal controls open the invitation. Both votes stay selected on reload and fresh member and staff reads agree."
+          "#162 · G15d · migration/remediation/G15d-saved-votes.md · packages/parity/test/deep-replies.test.ts · After a change to paid-only comments, a free reader’s removal controls open the invitation. Both votes stay selected on reload and fresh member and staff reads agree.",
+          "#163 · G15d · migration/remediation/G15d-focused-reply.md · packages/parity/test/deep-replies.test.ts · Both local Ghost clients and the Worker refreshed only the question’s replies. Reply 7 appeared on desktop and behind a second link on the phone. Fresh reads preserved all eight messages and the direct link marked only the new answer."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2290,7 +2291,8 @@
           "#159 · Independent code review identified a gap in the visibility check. The comparison now checks each message body. Visual review of 30 captures confirmed the target and parent positions within two pixels and the earlier desktop footer difference. See migration/sessions/phase-8.5.md for the work commit.",
           "#160 · Independent code review found that a second keyboard action could keep a stale destination. The comparison now checks the latest answer. Independent visual review matched 30 captures with about a one-pixel desktop offset after dismissal. See migration/sessions/phase-8.5.md for the work commit.",
           "#161 · Independent review found no blocker for these actions with zero prior votes. Visual review of 60 captures matched the invitations and focus states with small spacing differences after dismissal. Previously cast votes need a separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
-          "#162 · Independent review confirmed the participation check and flagged the selected color on dark backgrounds. See migration/remediation/G15d-saved-votes.md for verification and migration/sessions/phase-8.5.md for the work commit."
+          "#162 · Independent review confirmed the participation check and flagged the selected color on dark backgrounds. See migration/remediation/G15d-saved-votes.md for verification and migration/sessions/phase-8.5.md for the work commit.",
+          "#163 · Independent review confirmed the question and reply IDs, request scope and retained fallbacks. Visual review of 24 captures found small vertical offsets. Editing in a focused thread remains separate. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3572,6 +3574,54 @@
             "target": "apps/worker/src/source/comments.css · The lines between the answers use a darker gray on dark backgrounds, including after either dismissal.",
             "gaps": ["G15"],
             "issues": [162]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/focused-thread.tsx",
+            "operation": "Keep the question as the parent when a subscriber replies from a focused thread",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Pass the original question ID through every visible reply, including the first visible ancestor.",
+            "gaps": ["G15"],
+            "issues": [163]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Identify the sixth reply in the editor and as the immediate target of the seventh answer",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Focus the editor and send the selected reply ID separately from the question ID.",
+            "gaps": ["G15"],
+            "issues": [163]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Refresh only the original question’s replies after posting in the focused view",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Use the existing reply list request even when the question is outside the visible thread. Increment the count once.",
+            "gaps": ["G15"],
+            "issues": [163]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/reply-tree.tsx",
+            "operation": "Display the seventh answer on desktop and link to it at the phone depth limit",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Render the updated replies from the same visible ancestor, retaining the article address.",
+            "gaps": ["G15"],
+            "issues": [163]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Keep the phone position when the new answer is behind a link and center a visible answer without marking the old fragment",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Stop before following the entry fragment again if the saved answer has no visible row.",
+            "gaps": ["G15"],
+            "issues": [163]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/thread-graph.ts",
+            "operation": "Open the seventh answer directly under the fourth reply on desktop or the sixth on a phone",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Rebuild the focused view from the fresh link, center the saved answer and briefly mark its text.",
+            "gaps": ["G15"],
+            "issues": [163]
           }
         ]
       }

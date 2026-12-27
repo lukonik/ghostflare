@@ -16,6 +16,7 @@ import { fixture } from "../fixture";
 import { admin, identity, worker } from "../member-helpers";
 import { portalRoot, routeAssets } from "../portal-fixture";
 import { withReplyReaders } from "../reply-comparison";
+import { checkDiscussionReads } from "../submit-question";
 
 const changed = import.meta.env.MODE === "changed";
 const target = worker ? "worker" : process.env.PARITY_COMMENTS_BUNDLE ? "ghost" : "packaged";
@@ -80,6 +81,25 @@ async function seedDiscussion(staff: Page, author: Page, reader: Page) {
 
   const section = reader.locator(".gh-comments");
   const step = width === 390 ? 32 : 36;
+  async function checkLevels(start: number, end: number, texts = messages) {
+    await expect.poll(() => bodies.allInnerTexts()).toEqual(texts.slice(start, end));
+    expect(await rows.count()).toBe(end - start);
+    await expect
+      .poll(() =>
+        rows.evaluateAll((items) => items.every((row) => getComputedStyle(row).opacity === "1")),
+      )
+      .toBe(true);
+    const origin = (await rows.first().boundingBox())!;
+    for (let i = start; i < end; i++) {
+      const row = rows.nth(i - start);
+      expect(await bodies.nth(i - start).isVisible()).toBe(true);
+      expect((await row.boundingBox())!.x - origin.x).toBe((i - start) * step);
+      expect(await row.locator('a[href="' + hash(i) + '"]').isVisible()).toBe(true);
+      expect(await row.getByTestId("animated-comment").count()).toBe(end - i - 1);
+    }
+    return origin;
+  }
+
   async function check(
     scene: string,
     fragment: string,
@@ -90,8 +110,7 @@ async function seedDiscussion(staff: Page, author: Page, reader: Page) {
     const end = focused ? messages.length : limit + 1;
     await expect.poll(() => reader.url()).toBe(article + fragment);
     await expect.poll(() => root.getByTestId("count").innerText()).toBe("7 comments");
-    await expect.poll(() => bodies.allInnerTexts()).toEqual(messages.slice(start, end));
-    expect(await rows.count()).toBe(end - start);
+    const origin = await checkLevels(start, end);
     expect(await root.getByTestId("main-form").isVisible()).toBe(!focused);
     expect(await root.getByTestId("comments-sorting-form").isVisible()).toBe(!focused);
     expect(await more.isVisible()).toBe(!focused);
@@ -111,19 +130,6 @@ async function seedDiscussion(staff: Page, author: Page, reader: Page) {
           "Continue at the first hidden reply at " + width + "px",
         )
         .toBe(hash(limit + 1));
-    }
-    await expect
-      .poll(() =>
-        rows.evaluateAll((items) => items.every((row) => getComputedStyle(row).opacity === "1")),
-      )
-      .toBe(true);
-    const origin = (await rows.first().boundingBox())!;
-    for (let i = start; i < end; i++) {
-      const row = rows.nth(i - start);
-      expect(await bodies.nth(i - start).isVisible()).toBe(true);
-      expect((await row.boundingBox())!.x - origin.x).toBe((i - start) * step);
-      expect(await row.locator('a[href="' + hash(i) + '"]').isVisible()).toBe(true);
-      expect(await row.getByTestId("animated-comment").count()).toBe(end - i - 1);
     }
     if (view === "continued" || scene === "full") {
       await expect.poll(async () => Math.abs((await section.boundingBox())!.y)).toBeLessThan(1);
@@ -177,7 +183,20 @@ async function seedDiscussion(staff: Page, author: Page, reader: Page) {
     );
     expect(fresh.comments).toMatchObject([{ ...saved[0], replies: saved.slice(1) }]);
   }
-  return { article, hash, ids, check, more, back, full, verifySaved, limit };
+  return {
+    article,
+    hash,
+    ids,
+    check,
+    more,
+    back,
+    full,
+    verifySaved,
+    limit,
+    post,
+    saved,
+    checkLevels,
+  };
 }
 
 test("Follow a chain of replies and return to the discussion", async () => {
@@ -601,5 +620,157 @@ test.each([
       expect(writes).toEqual([]);
       stop();
     }
+  });
+});
+
+test("Answer the last reply in a focused discussion", async () => {
+  await withReplyReaders(2874, async (staff, author, reader) => {
+    const width = reader.viewportSize()!.width;
+    const phone = width === 390;
+    const { article, hash, limit, more, back, full, post, ids, saved, checkLevels, verifySaved } =
+      await seedDiscussion(staff, author, reader);
+    const root = thread(reader);
+    const bodies = root.getByTestId("comment-content");
+    const marks = root.locator("mark");
+    const form = root.getByTestId("reply-form");
+    const editor = form.getByTestId("editor");
+    const submit = form.getByTestId("submit-form-button");
+    const message = "See you there.";
+    const requests: Request[] = [];
+    function record(req: Request) {
+      if (new URL(req.url()).pathname.startsWith(membersComments)) requests.push(req);
+    }
+    async function capture(scene: string) {
+      if (changed) return;
+      await reader.mouse.move(0, 0);
+      await reader.screenshot({
+        path: "test-results/focused-reply/" + [target, scene, width].join("-") + ".png",
+      });
+    }
+    async function atTop() {
+      const section = reader.locator(".gh-comments");
+      await expect.poll(async () => Math.abs((await section.boundingBox())!.y)).toBeLessThan(1);
+    }
+
+    await reader.goto("about:blank");
+    reader.on("request", record);
+    expect((await reader.goto(article))?.status()).toBe(200);
+    await more.click();
+    await back.waitFor();
+    await atTop();
+    await checkLevels(limit, messages.length);
+    expect(reader.url()).toBe(article + hash(limit + 1));
+    expect(await root.getByTestId("count").innerText()).toBe("7 comments");
+    await checkDiscussionReads(requests, post.id);
+
+    await root.getByTestId("reply-button").last().click();
+    await expect.poll(() => editor.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await submit.isDisabled()).toBe(true);
+    expect(await form.getByTestId("replying-to").textContent()).toBe(
+      "Reply to:\u00a0" + messages[6],
+    );
+    await editor.fill(message);
+    await expect
+      .poll(() => submit.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe("rgb(255, 26, 117)");
+    await atTop();
+    await capture("editor");
+    const [response] = await Promise.all([
+      reader.waitForResponse(
+        (res) =>
+          res.request().method() === "POST" &&
+          new URL(res.url()).pathname.replace(/\/?$/, "/") === membersComments,
+      ),
+      submit.click(),
+    ]);
+    const data = {
+      html: "<p>" + message + "</p>",
+      parent_id: ids[0],
+      in_reply_to_id: ids[6],
+      status: "published",
+    };
+    expect(response.request().postDataJSON()).toEqual({
+      comments: [{ post_id: post.id, ...data }],
+    });
+    const [answer] = (await json(response, 201, "Answer reply 6")).comments;
+    expect(answer.id).toEqual(expect.any(String));
+    expect(ids).not.toContain(answer.id);
+    const expected = { ...data, id: answer.id, member: { name: readerName } };
+    expect(answer).toMatchObject(expected);
+    ids.push(answer.id);
+    saved.push(expected);
+
+    async function checkResult(direct: boolean) {
+      // On the phone a seventh reply crosses another depth boundary. Only
+      // the fresh link moves into the next view, with reply 6 as its parent.
+      const start = phone && direct ? 6 : limit;
+      const hidden = phone && !direct;
+      const end = hidden ? 7 : 8;
+      await expect.poll(() => root.getByTestId("count").innerText()).toBe("8 comments");
+      await checkLevels(start, end, [...messages, message]);
+      expect(reader.url()).toBe(article + hash(direct ? 7 : limit + 1));
+      expect(await back.getAttribute("href")).toBe(hash(start));
+      expect(await full.getAttribute("href")).toBe("#ghost-comments");
+      expect(await root.getByTestId("main-form").isVisible()).toBe(false);
+      expect(await root.getByTestId("comments-sorting-form").isVisible()).toBe(false);
+      expect(await form.count()).toBe(0);
+      expect(await bodies.last().evaluate(() => document.activeElement === document.body)).toBe(
+        true,
+      );
+      expect(await more.isVisible()).toBe(hidden);
+      if (hidden) {
+        expect(await more.innerText()).toBe("Read more replies ›");
+        expect(await more.getAttribute("href")).toBe(hash(7));
+        await atTop();
+      } else await checkLanding(reader, bodies.last());
+      expect(await marks.allInnerTexts()).toEqual(direct ? [message] : []);
+    }
+
+    await checkResult(false);
+    await capture("saved");
+    const sequence = requests.map((req) => {
+      const url = new URL(req.url());
+      return [req.method(), url.pathname.replace(/\/?$/, "/"), [...url.searchParams].sort()];
+    });
+    // Substitute an extra count read only in the captured sequence.
+    if (changed) sequence.push(["GET", membersComments + "counts/", [["ids", post.id]]]);
+    expect.soft(sequence, "Read only the question’s replies at " + width + "px").toEqual([
+      ["POST", membersComments, []],
+      [
+        "GET",
+        membersComments + ids[0] + "/replies/",
+        [
+          ["limit", "100"],
+          ["page", "1"],
+        ],
+      ],
+    ]);
+    const read = await requests[1]!.response();
+    expect(read).toBeTruthy();
+    const refreshed = await json(read!, 200, "Refresh the original question’s replies");
+    expect(refreshed.comments).toMatchObject(saved.slice(1));
+    expect(refreshed.meta.pagination).toMatchObject({ page: 1, total: 7, next: null });
+    await verifySaved();
+    const link = phone
+      ? more
+      : root
+          .getByTestId("animated-comment")
+          .last()
+          .locator('a[href="' + hash(7) + '"]');
+    const href = await link.getAttribute("href");
+    expect(href).toBe(hash(7));
+    expect(requests).toHaveLength(2);
+    requests.length = 0;
+    await reader.goto("about:blank");
+    expect((await reader.goto(article + href))?.status()).toBe(200);
+    await marks.first().waitFor({ timeout: 8000 });
+    await checkResult(true);
+    await capture("direct");
+    await marks.first().waitFor({ state: "hidden", timeout: 7000 });
+    expect(await marks.count()).toBe(0);
+    await checkLanding(reader, bodies.last());
+    await capture("faded");
+    await checkDiscussionReads(requests, post.id, { id: answer.id });
+    reader.off("request", record);
   });
 });

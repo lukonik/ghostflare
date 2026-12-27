@@ -465,13 +465,16 @@ function discussion(section) {
   async function showSavedReply(saved) {
     const refresh = () => load(true, { savedId: saved.id });
     const parent = roots.find((comment) => comment.id === saved.parent_id);
-    const row = document.getElementById("ghost-comments-" + saved.parent_id);
+    // In a focused thread the first visible row is a reply. The original
+    // question still owns the reply list and the request for its updates.
+    const row = document.getElementById("ghost-comments-" + (focusedId ?? saved.parent_id));
     const group = row?.querySelector(":scope > .gh-comment-replies");
     if (
       activeRead() ||
       typeof commentTotal !== "number" ||
       saved.status !== "published" ||
       parent?.status !== "published" ||
+      (focusedId && threadFor(linkedId())?.root !== parent) ||
       row?.parentElement !== list ||
       !group ||
       document.getElementById("ghost-comments-" + saved.id)
@@ -509,10 +512,17 @@ function discussion(section) {
     if (current && current.status !== "published") return refresh();
     if (!current) replies.push(saved);
 
-    if (activeMenu && group.contains(activeMenu.wrapper)) activeMenu.close();
-    group.replaceWith(renderReplies(parent.id, replies));
     parent.replies = replies;
     updateCount(commentTotal + 1);
+    if (focusedId) {
+      selectThread(linkedId(), true);
+      // At the depth limit the answer is behind Read more replies. Keep
+      // the current position instead of following the entry fragment again.
+      if (!document.getElementById("ghost-comments-" + saved.id)) return;
+    } else {
+      if (activeMenu && group.contains(activeMenu.wrapper)) activeMenu.close();
+      group.replaceWith(renderReplies(parent.id, replies));
+    }
     return jumpToComment({ savedId: saved.id });
   }
 

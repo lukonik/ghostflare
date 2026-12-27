@@ -232,6 +232,8 @@ In a [long exchange](../packages/parity/README.md#follow-deep-replies), choose *
 
 Opening [the fifth reply’s timestamp link](../packages/parity/README.md#follow-deep-replies) directly or reloading it centers and briefly highlights that reply. The first message in the focused view is still reply 4 on desktop or reply 3 on a phone. Choosing **← Back** centers that earlier message in the original discussion.
 
+As a subscriber under **All members**, follow **Read more replies** and [answer the sixth reply](../packages/parity/README.md#answer-a-deep-reply). The count increases to eight and the article address stays the same. On desktop the new answer comes into view. On a phone the thread stays in place and a second **Read more replies** link leads to the answer. Opening the new answer’s address in a fresh tab briefly highlights it at either width.
+
 As a guest under **All members**, choose **Reply**, **Like** or **Dislike** on an answer. [The invitation](../migration/remediation/G15d-guest-actions.md) opens above the discussion. Press **Escape** to return to the same action or use the close icon to dismiss it. Neither action posts a reply or casts a vote. **Sign in** passes the selected answer’s address to Portal. The invitation above the full discussion opens sign-in without a specific answer. Returning to the answer after authentication remains open.
 
 With **Paid-members only** selected for comments, [the same actions](../migration/remediation/G15d-paid-actions.md) invite guests to become paid members. **Sign in** still includes the selected answer’s address. A signed-in free member sees only **Upgrade now**. Without a payment provider, Portal opens the plans screen and reports that no paid plans are available.
