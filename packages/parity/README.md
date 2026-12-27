@@ -467,7 +467,7 @@ try {
 }
 ```
 
-Only the two changed runs should fail. They invert a copy of the empty button state at **Clearing the question disables Save** and alter the observed destinations in the [linked question](#edit-words-after-a-link). Each restored run publishes a separate article per width, seeds a subscriber’s question and a second subscriber’s reply, then checks Cancel, Escape, Save and Ctrl+Enter. The test holds each plain edit request to inspect pending controls before sending it to the local site. Compare captures under ignored `packages/parity/test-results/edit-comment/` by client, action, reader and width. The [results](../../migration/remediation/G15d-edit-comment.md) distinguish plain edits from the extra check for an untouched link.
+Only the two changed runs should fail. They invert a copy of the empty button state at **Clearing the question disables Save**. In copies of the [linked question](#edit-words-after-a-link) requests they change the destination on the first edit and remove the break after reopening. Each restored run publishes a separate article per width, seeds a subscriber’s question and a second subscriber’s reply, then checks Cancel, Escape, Save and Ctrl+Enter. The test holds each plain edit request to inspect pending controls before sending it to the local site. Compare captures under ignored `packages/parity/test-results/edit-comment/` by client, action, reader and width. The [results](../../migration/remediation/G15d-edit-comment.md) distinguish plain edits from the extra check for an untouched link.
 
 The restored runs also check [an answer revised by another reader](../../migration/remediation/G15d-edit-submission.md#an-answer-changes-during-the-edit). The answer author finishes the revision while the question editor is open. Saving the question should display both new texts immediately. Append `-t "picks up"` to isolate that case.
 
@@ -475,7 +475,11 @@ The restored runs also check [an answer revised by another reader](../../migrati
 
 Add `-t "Edit words"` to the [edit commands](#compare-edits-to-a-saved-comment). At 1280 and 390 pixels start with “Check **the route** first.” on a public article under **All members**. Only “the route” links to `/maps/`. As the questioner use Backspace six times, type `before boarding.` and click **Save**. On a fresh article open the same question and press **Ctrl+Enter** without typing. Only the shortcut should add a break.
 
-Check the underlined label, destination, focus, exact PUT and stored paragraph. The guest and the subscriber who answered should get 401 and 403 respectively when trying to overwrite the question. Reload as both subscribers. Only the question should show **(edited)**. The changed runs substitute `/other/` in a copy of each observed PUT and should fail four times per site at **The submitted link keeps its destination**. See [results and limits](../../migration/remediation/G15d-linked-text.md) and compare the `*-link-*.png` captures in the edit folder.
+After reloading the shortcut result, open **Edit** again. The caret starts on the blank line. Press **Left Arrow** once to move before the break, then repeat the six Backspaces, replacement and **Save**. Check that the question keeps the same link and exactly one break. See [the second edit](../../migration/remediation/G15d-saved-break.md).
+
+For every save check the underlined label, destination, focus, exact PUT and stored paragraph. The guest and the subscriber who answered should get 401 and 403 respectively when trying to overwrite the question. Reload as both subscribers. Only the question should show **(edited)**.
+
+The changed runs edit copies of the observed PUTs. Substituting `/other/` in the [first two actions](../../migration/remediation/G15d-linked-text.md) should fail four times per site at **The submitted link keeps its destination**. Removing the break after reopening should fail twice at **Save keeps the existing break**. Compare the `*-link-*.png` captures in the edit folder.
 
 ## Compare discussion sorting
 

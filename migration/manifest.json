@@ -2222,7 +2222,7 @@
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
-          167, 168, 169, 170
+          167, 168, 169, 170, 171
         ],
         "status": "in-progress",
         "evidence": [
@@ -2265,7 +2265,8 @@
           "#167 · G15d · migration/remediation/G15d-loading-answer.md · packages/parity/test/paged-answer.test.ts · Both Ghost clients and the Worker showed the spinner with no messages or controls while the second page was pending. Four reads delivered all 25 messages and only the linked answer was highlighted.",
           "#168 · G15d · migration/remediation/G15d-reply-edit.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the Worker let the author edit while a second reply loads. The earlier list restores the old text on screen until reload. The questioner reads the saved revision throughout. Editing after the list arrives keeps the revision visible.",
           "#169 · G15d · migration/remediation/G15d-reply-draft.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients reset an open edit to the published answer when another reply arrived. The Worker kept the draft and now restores focus and selection. Continued typing changed the saved wording. Editing after delivery agreed. Criterion 2 remains open.",
-          "#170 · G15d · migration/remediation/G15d-linked-text.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the relative link and existing reply when the questioner replaced the trailing words. Only unchanged Ctrl+Enter added a hard break. Denials and both subscribers’ reloads agreed at both widths."
+          "#170 · G15d · migration/remediation/G15d-linked-text.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the relative link and existing reply when the questioner replaced the trailing words. Only unchanged Ctrl+Enter added a hard break. Denials and both subscribers’ reloads agreed at both widths.",
+          "#171 · G15d · migration/remediation/G15d-saved-break.md · packages/parity/test/edit-comment.test.ts · After Ctrl+Enter and reload, both Ghost clients and the corrected Worker kept the link, one break and the existing reply when the questioner changed the words before the break. The direct edit added no break. Both subscribers’ reloads and denied edits agreed at both widths."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2307,7 +2308,8 @@
           "#167 · Independent review checked which navigation restores the layout before scrolling. The comparison now alters the measured message count. Visual review of 24 captures matched the spinners and found a two to three pixel offset after loading. See migration/sessions/phase-8.5.md for the work commit.",
           "#168 · Independent review caught a submitted reply reopening as a draft after sorting. The Worker now excludes posted drafts from restoration. Visual review confirmed the busy form and found different reload offsets after the rows finished fading in. See migration/sessions/phase-8.5.md for the work commit.",
           "#169 · Independent review traced the draft reset to editor recreation and found no further blocker in the focus correction. Visual review of 72 captures confirmed the different saved text after mid-edit delivery at both widths. A maintainer decision is required on draft loss. See migration/sessions/phase-8.5.md for the work commit.",
-          "#170 · Independent code review confirmed the link loss on the original Worker and identified a separate question about editing after a saved break. Visual review matched the discussion in 48 captures. The desktop footer difference remains. See migration/sessions/phase-8.5.md for the work commit."
+          "#170 · Independent code review confirmed the link loss on the original Worker and identified a separate question about editing after a saved break. Visual review matched the discussion in 48 captures. The desktop footer difference remains. See migration/sessions/phase-8.5.md for the work commit.",
+          "#171 · Independent review verified the caret and request checks and flagged edits with text after the break for separate comparison. Visual review compared 26 Ghost and Worker pairs. The previous desktop footer difference remains on the direct edit. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3941,6 +3943,46 @@
             "target": "apps/worker/src/source/comments.js · Use the returned question and answer, retaining the destination and the edited label on subsequent reads.",
             "gaps": ["G15"],
             "issues": [170]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+            "operation": "Reopen the linked question after the shortcut and reload with the caret beyond the saved break",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Recognize the filtered paragraph with one anchor and a final break and focus the blank line.",
+            "gaps": ["G15"],
+            "issues": [171]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/editor.ts",
+            "operation": "Move one position left across the saved break and replace the words between the link and break",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep the link editable and provide a final line for the caret without changing the saved document.",
+            "gaps": ["G15"],
+            "issues": [171]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/form.tsx",
+            "operation": "Serialize one hard break when saving a second edit after Ctrl+Enter",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Exclude the browser caret placeholder from the edited paragraph and keep the original break.",
+            "gaps": ["G15"],
+            "issues": [171]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Send one PUT with the linked revision and the existing break to the original question endpoint",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Submit the original ID and revised HTML once through the existing member edit request.",
+            "gaps": ["G15"],
+            "issues": [171]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Display the linked revision with its saved break and existing answer after a second edit and reload",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Render the returned question and reply and retain the edited indicator on the question alone.",
+            "gaps": ["G15"],
+            "issues": [171]
           }
         ]
       }

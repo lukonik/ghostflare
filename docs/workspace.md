@@ -194,7 +194,7 @@ On a [saved comment](../packages/parity/README.md#compare-a-saved-comment-and-it
 
 Choose **Edit** to [correct a saved question](../packages/parity/README.md#compare-edits-to-a-saved-comment). The caret starts at the end. Clearing the field disables **Save**. **Cancel** and **Escape** discard the change. **Save** updates the paragraph. In Chrome, **Ctrl+Enter** inserts a line break and saves. The byline shows **(edited)** and the reply stays visible.
 
-For a question with [one link in a single paragraph](../packages/parity/README.md#edit-words-after-a-link), replace the words after the link and choose **Save**. The underlined label should still point to the same destination. Check the answer and the link again as the other subscriber. Editing a paragraph that already contains a line break needs a separate check.
+For a question with [one link in a single paragraph](../packages/parity/README.md#edit-words-after-a-link), replace the words after the link and choose **Save**. The underlined label should still point to the same destination. If you previously saved with **Ctrl+Enter**, reopen **Edit** and press **Left Arrow** once to move back across the final line break. Change the words and choose **Save** to keep that break. Reload as the other subscriber and check the link and answer.
 
 On a published article, choose **Reply** under a question to [answer it](../packages/parity/README.md#compare-a-first-reply). The editor opens under your name. **Cancel**, **Escape** in the field or choosing **Reply** again closes it. Send with **Add reply** on desktop or **Reply** on a phone. In Chrome, **Ctrl+Enter** adds a line break before sending. On a plain article URL the new reply appears under the question with a brief highlight.
 

@@ -217,7 +217,8 @@ function discussion(section) {
     if (
       content.childNodes.length === 1 &&
       paragraph.nodeName === "P" &&
-      paragraph.childElementCount === 1 &&
+      (paragraph.childElementCount === 1 ||
+        (paragraph.childElementCount === 2 && paragraph.lastChild.nodeName === "BR")) &&
       paragraph.firstElementChild.matches("a[href]") &&
       !paragraph.firstElementChild.childElementCount
     ) {
@@ -939,7 +940,9 @@ function discussion(section) {
             save(text) {
               let html = comment.html;
               if (saved.paragraph) {
-                html = "<p>" + saved.paragraph.innerHTML.replaceAll("\n", "<br>") + "</p>";
+                const paragraph = saved.paragraph.cloneNode(true);
+                paragraph.querySelector("br[data-caret]")?.remove();
+                html = "<p>" + paragraph.innerHTML.replaceAll("\n", "<br>") + "</p>";
               } else if (text === saved.original + "\n") {
                 // Keep links in the original paragraph when only the shortcut added a break.
                 html = html.replace(/<\/p>$/, "<br></p>");
@@ -1020,8 +1023,16 @@ function discussion(section) {
       });
       if (!restore) {
         input.focus({ preventScroll: !editing });
-        if (saved.paragraph) document.getSelection().collapse(input, input.childNodes.length);
-        else if (editing) input.setSelectionRange(input.value.length, input.value.length);
+        if (saved.paragraph) {
+          document.getSelection().collapse(input, input.childNodes.length);
+          // Chrome needs a line box after a final break for the caret to land
+          // there. Keep this extra break after the caret and out of the PUT.
+          if (input.lastChild?.nodeName === "BR") {
+            const filler = node("br");
+            filler.dataset.caret = "";
+            input.append(filler);
+          }
+        } else if (editing) input.setSelectionRange(input.value.length, input.value.length);
         else revealReplyForm(draft);
       }
     }

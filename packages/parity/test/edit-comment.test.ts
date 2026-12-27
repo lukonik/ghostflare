@@ -338,88 +338,136 @@ async function checkRoute(container: Locator) {
   ).toEqual(["rgb(255, 26, 117)", "underline"]);
 }
 
-test("Edit words after a link or submit the unchanged question by keyboard", async () => {
+// A line break adds nothing to Range.toString(), so the text offset alone
+// cannot distinguish a caret just before the break from one just after it.
+async function breaksBeforeCaret(editor: Locator) {
+  return editor.evaluate((el) => {
+    const selection = document.getSelection()!;
+    const prefix = document.createRange();
+    prefix.selectNodeContents(el);
+    prefix.setEnd(selection.focusNode!, selection.focusOffset);
+    return prefix.cloneContents().querySelectorAll("br").length;
+  });
+}
+
+async function checkSavedRoute(page: Page, hasBreak: boolean) {
+  const question = thread(page).getByTestId("comment-content").first();
+  await checkRoute(question);
+  expect(await question.locator("br").count()).toBe(hasBreak ? 1 : 0);
+}
+
+async function editLinkedQuestion(
+  author: Page,
+  reader: Page,
+  guest: Page,
+  data: Discussion,
+  action: "save" | "keyboard" | "reopen",
+) {
+  const { id, child } = data;
+  const shortcut = action === "keyboard";
+  const reopen = action === "reopen";
+  const hasBreak = shortcut || reopen;
+  const scene = "link-" + action;
+  const original = "Check the route first.";
+  const ending = shortcut ? "first." : "before boarding.";
+  const text = "Check the route " + ending;
+  const body = linked.replace("first.", ending + (hasBreak ? "<br>" : ""));
+  const stored = body.replace("<br>", "<br />");
+  const endpoint = membersComments + id + "/";
+  const row = thread(author).getByTestId("animated-comment").first();
+  const form = row.getByTestId("form");
+  const editor = form.getByTestId("editor");
+  const writes: Request[] = [];
+  function record(req: Request) {
+    if (new URL(req.url()).pathname.startsWith(membersComments) && req.method() !== "GET")
+      writes.push(req);
+  }
+  author.on("request", record);
+  await row.getByTestId("more-button").first().getByRole("button").first().click();
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  await checkCommentInput(editor, original);
+  await checkRoute(editor);
+  expect(await breaksBeforeCaret(editor)).toBe(reopen ? 1 : 0);
+  if (reopen) {
+    await capture(author, scene + "-opened");
+    await author.keyboard.press("ArrowLeft");
+    await checkCommentInput(editor, original);
+    expect(await breaksBeforeCaret(editor)).toBe(0);
+  }
+  if (!shortcut) {
+    for (let i = 0; i < "first.".length; i++) await editor.press("Backspace");
+    await author.keyboard.type("before boarding.");
+    await checkCommentInput(editor, text);
+    await checkRoute(editor);
+  }
+  await capture(author, scene + "-editor");
+  const [response] = await Promise.all([
+    author.waitForResponse(
+      (res) =>
+        res.request().method() === "PUT" &&
+        new URL(res.url()).pathname.replace(/\/?$/, "/") === endpoint,
+    ),
+    shortcut
+      ? editor.press("Control+Enter")
+      : form.getByRole("button", { name: "Save", exact: true }).click(),
+  ]);
+  expect(new URL(response.url()).pathname).toBe(endpoint);
+  const sent = response.request().postDataJSON();
+  if (changed) {
+    const observed = sent.comments[0];
+    observed.html = reopen
+      ? observed.html.replace("<br>", "")
+      : observed.html.replace("/maps/", "/other/");
+  }
+  expect
+    .soft(
+      sent,
+      reopen ? "Save keeps the existing break" : "The submitted link keeps its destination",
+    )
+    .toEqual({ comments: [{ id, html: body }] });
+  expect((await json(response, 200, "Edit the linked question")).comments).toMatchObject([
+    {
+      id,
+      html: stored,
+      edited_at: expect.any(String),
+      replies: [{ id: child, parent_id: id, html: html(reply) }],
+    },
+  ]);
+  await form.waitFor({ state: "hidden" });
+  await checkThread(author, data, text, true);
+  await checkSavedRoute(author, hasBreak);
+  await capture(author, scene + "-saved");
+  for (const actor of [guest, reader]) {
+    const denial = await actor.request.put(endpoint, {
+      data: { comments: [{ id, html: html("Changed") }] },
+    });
+    expect(denial.status()).toBe(actor === guest ? 401 : 403);
+  }
+  await checkStored(guest, data, stored, true);
+  for (const viewer of [author, reader]) {
+    await viewer.reload();
+    await checkThread(viewer, data, text, true);
+    await checkSavedRoute(viewer, hasBreak);
+    await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
+  }
+  author.off("request", record);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toBe(response.request());
+}
+
+test("Edit words after a link before and after saving a break with Ctrl+Enter", async () => {
   await withReplyReaders(2883, async (staff, author, reader, _id, openViewer) => {
     const guest = await openViewer();
     for (const shortcut of [false, true]) {
       const data = await seed(staff, author, reader, author.viewportSize()!.width, linked);
-      const { id, child } = data;
-      const scene = shortcut ? "link-keyboard" : "link-save";
-      const original = "Check the route first.";
-      const text = shortcut ? original : "Check the route before boarding.";
-      const body = linked.replace("first.", shortcut ? "first.<br>" : "before boarding.");
-      const stored = body.replace("<br>", "<br />");
-      const endpoint = membersComments + id + "/";
       await checkStored(guest, data, linked, false);
       for (const viewer of [author, reader]) {
         await viewer.goto(data.path);
-        await checkThread(viewer, data, original, false);
-        await checkRoute(thread(viewer).getByTestId("comment-content").first());
+        await checkThread(viewer, data, "Check the route first.", false);
+        await checkSavedRoute(viewer, false);
       }
-      const row = thread(author).getByTestId("animated-comment").first();
-      const form = row.getByTestId("form");
-      const editor = form.getByTestId("editor");
-      const writes: Request[] = [];
-      function record(req: Request) {
-        if (new URL(req.url()).pathname.startsWith(membersComments) && req.method() !== "GET")
-          writes.push(req);
-      }
-      author.on("request", record);
-      await row.getByTestId("more-button").first().getByRole("button").first().click();
-      await row.getByRole("button", { name: "Edit", exact: true }).click();
-      await checkCommentInput(editor, original);
-      await checkRoute(editor);
-      if (!shortcut) {
-        for (let i = 0; i < "first.".length; i++) await editor.press("Backspace");
-        await author.keyboard.type("before boarding.");
-        await checkCommentInput(editor, text);
-        await checkRoute(editor);
-      }
-      await capture(author, scene + "-editor");
-      const [response] = await Promise.all([
-        author.waitForResponse(
-          (res) =>
-            res.request().method() === "PUT" &&
-            new URL(res.url()).pathname.replace(/\/?$/, "/") === endpoint,
-        ),
-        shortcut
-          ? editor.press("Control+Enter")
-          : form.getByRole("button", { name: "Save", exact: true }).click(),
-      ]);
-      expect(new URL(response.url()).pathname).toBe(endpoint);
-      const sent = response.request().postDataJSON();
-      if (changed) sent.comments[0].html = sent.comments[0].html.replace("/maps/", "/other/");
-      expect
-        .soft(sent, "The submitted link keeps its destination")
-        .toEqual({ comments: [{ id, html: body }] });
-      expect((await json(response, 200, "Edit the linked question")).comments).toMatchObject([
-        {
-          id,
-          html: stored,
-          edited_at: expect.any(String),
-          replies: [{ id: child, parent_id: id, html: html(reply) }],
-        },
-      ]);
-      await form.waitFor({ state: "hidden" });
-      await checkThread(author, data, text, true);
-      await checkRoute(row.getByTestId("comment-content").first());
-      await capture(author, scene + "-saved");
-      for (const actor of [guest, reader]) {
-        const denial = await actor.request.put(endpoint, {
-          data: { comments: [{ id, html: html("Changed") }] },
-        });
-        expect(denial.status()).toBe(actor === guest ? 401 : 403);
-      }
-      await checkStored(guest, data, stored, true);
-      for (const viewer of [author, reader]) {
-        await viewer.reload();
-        await checkThread(viewer, data, text, true);
-        await checkRoute(thread(viewer).getByTestId("comment-content").first());
-        await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
-      }
-      author.off("request", record);
-      expect(writes).toHaveLength(1);
-      expect(writes[0]).toBe(response.request());
+      await editLinkedQuestion(author, reader, guest, data, shortcut ? "keyboard" : "save");
+      if (shortcut) await editLinkedQuestion(author, reader, guest, data, "reopen");
     }
   });
 });

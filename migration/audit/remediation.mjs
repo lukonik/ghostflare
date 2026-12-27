@@ -5189,6 +5189,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 171,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends edit-comment.test.ts from #134.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Reopen the linked question after the shortcut and reload with the caret beyond the saved break",
+      ],
+      [
+        "clients/comments-ui/src/utils/editor.ts",
+        "Move one position left across the saved break and replace the words between the link and break",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Serialize one hard break when saving a second edit after Ctrl+Enter",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Send one PUT with the linked revision and the existing break to the original question endpoint",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Display the linked revision with its saved break and existing answer after a second edit and reload",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
