@@ -2219,7 +2219,7 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36, 131, 132, 133, 134, 135, 136],
+        "issues": [36, 131, 132, 133, 134, 135, 136, 137],
         "status": "in-progress",
         "evidence": [
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
@@ -2228,7 +2228,8 @@
           "#133 · G15d · migration/remediation/G15d-saved-comment.md · packages/parity/test/saved-comment.test.ts · The first named comment matched for three viewers at 1280 and 390 pixels. The author copied a query-free link and canceled both Edit and Delete without a write. Guest and cross-member writes were refused.",
           "#134 · G15d · migration/remediation/G15d-edit-comment.md · packages/parity/test/edit-comment.test.ts · At 1280 and 390 pixels both subscribers saw the revised question, edited label and the same reply after button and keyboard saves. Escape and Cancel sent no write.",
           "#135 · G15d · migration/remediation/G15d-comment-sorting.md · packages/parity/test/comment-sorting.test.ts · At 1280 and 390 pixels the second comment exposed the menu. The three orders, reply placement and unsent drafts agreed. Reload restored Best with empty fields.",
-          "#136 · G15d · migration/remediation/G15d-first-reply.md · packages/parity/test/first-reply.test.ts · At 1280 and 390 pixels cancellation sent no write. The button and Ctrl+Enter each saved one reply on a fresh article. Both readers saw the same question and reply after reload."
+          "#136 · G15d · migration/remediation/G15d-first-reply.md · packages/parity/test/first-reply.test.ts · At 1280 and 390 pixels cancellation sent no write. The button and Ctrl+Enter each saved one reply on a fresh article. Both readers saw the same question and reply after reload.",
+          "#137 · G15d · migration/remediation/G15d-nested-reply.md · packages/parity/test/nested-reply.test.ts · Both Ghost clients and the Worker agreed on short and long previews, cancellation, request bodies and nested replies for both subscribers at 1280 and 390 pixels."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2237,7 +2238,8 @@
           "#133 · Independent review caught a stale highlight on Back, the Delete hover color and a closed-menu permission check. The visual reviewer compared 14 pairs. Mobile menu clipping and scroll position differ. See migration/sessions/phase-8.5.md for the work commit.",
           "#134 · Independent review found link loss on Ctrl+Enter, different hover styles and an inactive Cancel during a save. Added checks for all three. Visual review found a separate difference in the sort control and spacing. See migration/sessions/phase-8.5.md for the work commit.",
           "#135 · Independent review caught extra count reads, a stale label after two identical selections and differences in the open menu outline and shadow. The reply editor remains separate. See migration/sessions/phase-8.5.md for the work commit.",
-          "#136 · Independent review found that the scroll target included the gap after the field and the new reply lacked a temporary highlight. Both regression checks passed after correction. See migration/sessions/phase-8.5.md for the work commit."
+          "#136 · Independent review found that the scroll target included the gap after the field and the new reply lacked a temporary highlight. Both regression checks passed after correction. See migration/sessions/phase-8.5.md for the work commit.",
+          "#137 · Independent code review found no blocking issue. Visual review caught a phone width difference. The regression check compares the actual field width with the Ghost frame. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2487,6 +2489,62 @@
             "target": "apps/worker/src/source/comments.js uses the reply ID from creation to highlight the saved row. The mark clears after three seconds.",
             "gaps": ["G15"],
             "issues": [136]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Select the saved answer beneath a question, highlight its Reply action and toggle its own editor",
+            "classification": "port",
+            "target": "Open the draft under the selected answer in apps/worker/src/source/comments.js. Leave first replies without a preview.",
+            "gaps": ["G15"],
+            "issues": [137]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/helpers.ts",
+            "operation": "Collapse whitespace in the immediate answer and limit the editor preview to 100 characters",
+            "classification": "port",
+            "target": "replySnippet in apps/worker/src/source/comments.js reads a copy of the rendered content. The comparison covers short and long plain paragraphs with an encoded ampersand.",
+            "gaps": ["G15"],
+            "issues": [137]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/form.tsx",
+            "operation": "Show a one-line reply preview beneath the questioner’s name and above the field at both widths",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.css sizes the mounted discussion like the embedded viewport and fits the preview into the reply header. apps/worker/src/source/comments.js inserts the preview as text.",
+            "gaps": ["G15"],
+            "issues": [137]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+            "operation": "Focus the nested reply editor and let the subscriber cancel or submit with the immediate answer ID",
+            "classification": "port",
+            "target": "The shared composer in apps/worker/src/source/comments.js closes on Cancel or Escape. The pending reply retains its target during the button or keyboard submission.",
+            "gaps": ["G15"],
+            "issues": [137]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Send the original question ID alongside the answer ID and update the count after creation",
+            "classification": "port",
+            "target": "addComment in apps/worker/src/source/comments.js sends both IDs in one POST. The Worker refreshes the list and count and marks the new response.",
+            "gaps": ["G15"],
+            "issues": [137]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/thread-graph.ts",
+            "operation": "Associate each of the two saved answers with its immediate predecessor in the same discussion",
+            "classification": "port",
+            "target": "renderThread in apps/worker/src/source/comments.js groups the flat replies by in_reply_to_id under their original question.",
+            "gaps": ["G15"],
+            "issues": [137]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/reply-tree.tsx",
+            "operation": "Show the questioner’s follow-up one level below the second subscriber’s answer before and after reload",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js renders the branch recursively with indentation from comments.css. Both subscribers see all three rows. Deeper branches remain separate.",
+            "gaps": ["G15"],
+            "issues": [137]
           }
         ]
       }

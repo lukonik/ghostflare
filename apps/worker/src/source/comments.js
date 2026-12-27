@@ -321,6 +321,13 @@ function discussion(section) {
     });
   }
 
+  function replySnippet(content) {
+    // Preview the answer itself, omitting any earlier comments it quotes.
+    const copy = content.cloneNode(true);
+    for (const quote of copy.querySelectorAll("blockquote")) quote.remove();
+    return copy.textContent.replace(/\s+/g, " ").trim().slice(0, 100);
+  }
+
   function composer(placeholder, draft) {
     const edit = draft?.editing;
     const reply = draft && !edit;
@@ -361,6 +368,12 @@ function discussion(section) {
         node("strong", name),
         node("span", section.dataset.expertise || "Add your expertise"),
       );
+      if (draft?.snippet) {
+        const preview = node("div", "Reply to:\u00a0", "gh-reply-snippet");
+        preview.dataset.testid = "replying-to";
+        preview.append(node("b", draft.snippet));
+        header.append(preview);
+      }
       element.append(portrait, header);
       submit.append(
         node("span", reply ? "Add reply" : "Add comment"),
@@ -739,6 +752,7 @@ function discussion(section) {
         : composer("Reply to comment", {
             editing,
             value: saved.value,
+            snippet: id === rootId ? undefined : replySnippet(content),
             close,
             save: (text) => addComment(compose(text), rootId, id === rootId ? undefined : id),
           });

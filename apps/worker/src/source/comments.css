@@ -136,6 +136,8 @@
    that column's width, just like the reference comments frame. */
 .gh-comments:has(.gh-comment-composer, .gh-comments-invite) {
   container-type: inline-size;
+  /* The embedded discussion uses a whole CSS pixel viewport inside the fluid column. */
+  width: round(nearest, 100%, 1px);
   padding-bottom: 24px;
 }
 
@@ -215,6 +217,24 @@
 .gh-composer-header span::before {
   margin: 0 0.3em;
   content: "·";
+}
+
+.gh-composer-header:has(.gh-reply-snippet) {
+  min-height: 56px;
+}
+
+.gh-reply-snippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  margin: 2px -1px 0 0;
+  color: rgb(23 23 23 / 50%);
+}
+
+.gh-reply-snippet b {
+  font-weight: 600;
+  color: rgb(23 23 23 / 60%);
 }
 
 .gh-comment-composer:is(:focus-within, [aria-busy], :has(textarea:not(:placeholder-shown)))
@@ -344,6 +364,14 @@
   color: var(--muted);
 }
 
+.has-light-text .gh-reply-snippet {
+  color: rgb(255 255 255 / 60%);
+}
+
+.has-light-text .gh-reply-snippet b {
+  color: rgb(255 255 255 / 70%);
+}
+
 .has-light-text .gh-composer-submit:disabled {
   color: rgb(255 255 255 / 35%);
   background: rgb(255 255 255 / 15%);
@@ -379,6 +407,9 @@
     min-height: 48px;
     padding-bottom: 6px;
     font-size: 13px;
+  }
+  .gh-composer-header:has(.gh-reply-snippet) {
+    min-height: 68px;
   }
   .gh-composer-header span {
     display: block;

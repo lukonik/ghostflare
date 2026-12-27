@@ -533,6 +533,27 @@ try {
 
 Only the changed runs should fail. They invert the observed empty submit state at **An empty reply has an inactive submit button**. The restored comparison checks entry focus, cancellation, a paused POST, saved HTML, reply placement, temporary highlighting and both subscribers’ views after reload. Pair `ghost` and `worker` images by state and width under ignored `packages/parity/test-results/first-reply/`. The [sorting comparison](#compare-discussion-sorting) checks an unsent reply while moving its question. See the [results and limits](../../migration/remediation/G15d-first-reply.md).
 
+## Compare a reply to a reply
+
+Follow the [discussion setup and pinned build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2812–2815 free. The [nested comparison](test/nested-reply.test.ts) starts with a question and a saved answer. The questioner replies to a short answer by button and a longer answer by keyboard. The [shared steps](reply-comparison.ts) exercise both widths and reload as each reader. Sign-in messages stay in the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/nested-reply.test.ts test/first-reply.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/nested-reply.test.ts --mode changed --reporter=verbose
+    pnpm parity test/nested-reply.test.ts test/first-reply.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They substitute the original question for the answer in a copy of the preview. The restored runs check the single line, its 100-character limit, cancellation, pending controls, the submission and both IDs. The saved API snippet retains the full answer. Compare the `ghost` and `worker` images by width and state under ignored `packages/parity/test-results/nested-reply/`. See the [results and limits](../../migration/remediation/G15d-nested-reply.md).
+
 ## Compare the first comment
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2724 and 2725. The [first comment test](test/first-comment.test.ts) uses Chrome, the local Comments UI 1.6.0 bundle on Ghost, a synthetic subscriber and six public posts. Set commenting to All members through the fixture. Each target gets its own disposable publication.

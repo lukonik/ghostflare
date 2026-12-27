@@ -196,6 +196,8 @@ Choose **Edit** to [correct a saved question](../packages/parity/README.md#compa
 
 On a published article, choose **Reply** under a question to [answer it](../packages/parity/README.md#compare-a-first-reply). The editor opens under your name. **Cancel**, **Escape** in the field or choosing **Reply** again closes it. Send with **Add reply** on desktop or **Reply** on a phone. In Chrome, **Ctrl+Enter** adds a line break before sending. The new reply appears under the question with a brief highlight.
 
+To [respond to an answer](../packages/parity/README.md#compare-a-reply-to-a-reply), choose **Reply** directly below it. Check the one-line preview under your name to confirm which answer you’re replying to. Your response appears one level below that answer.
+
 The [sorting menu](../packages/parity/README.md#compare-discussion-sorting) appears after the second comment, including a reply. **Best** ranks questions by net votes, with newer questions first on a tie. Open the current order with **Space** or **Enter**, tab to **Newest** or **Oldest** and press **Enter**. Replies move with the question. Sorting keeps your unsent text. Reloading clears it and returns to **Best**.
 
 In the [first comment comparison](../packages/parity/README.md#compare-the-first-comment), press **c** or click your initials to start typing. **Escape** leaves your text in place. Choose **Add comment** on desktop or **Comment** on a phone. In the tested Chrome browser, **Ctrl+Enter** sends a line break even from an empty field. The button is inactive on an empty field. Three spaces enable it, but the publication rejects the comment. See the [recovery difference](../migration/remediation/G15d-first-comment.md#whitespace-refusal).

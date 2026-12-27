@@ -4180,6 +4180,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 137,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["nested-reply.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Select the saved answer beneath a question, highlight its Reply action and toggle its own editor",
+      ],
+      [
+        "clients/comments-ui/src/utils/helpers.ts",
+        "Collapse whitespace in the immediate answer and limit the editor preview to 100 characters",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Show a one-line reply preview beneath the questioner’s name and above the field at both widths",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+        "Focus the nested reply editor and let the subscriber cancel or submit with the immediate answer ID",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Send the original question ID alongside the answer ID and update the count after creation",
+      ],
+      [
+        "clients/comments-ui/src/utils/thread-graph.ts",
+        "Associate each of the two saved answers with its immediate predecessor in the same discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content/reply-tree.tsx",
+        "Show the questioner’s follow-up one level below the second subscriber’s answer before and after reload",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
