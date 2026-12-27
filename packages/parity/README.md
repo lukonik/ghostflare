@@ -563,6 +563,29 @@ Like the linked answer as the questioner. From Admin, disable commenting for the
 
 The changed runs append `-other` to a copy of the observed link. Expect **Support destination** failures at both widths. The normal runs should pass. Compare the captures under `test-results/suspended-report/` with the [paired results](../../migration/remediation/G15d-suspended-report.md).
 
+## Moderate a reported answer in Admin
+
+Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/reported-answer.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/reported-answer.test.ts --mode changed --reporter=verbose
+    pnpm parity test/reported-answer.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+As the questioner, report the linked direct answer. As the owner, open that answer’s **Comment actions** menu. Choose **Disable commenting**, check **Hide all previous comments** and cancel. Return to the ellipsis by keyboard, press **Enter**, **ArrowDown** twice and **Enter**. The checkbox should have focus and be clear. Tab through Cancel to **Disable comments** and press **Enter**. Reopen the article as both subscribers. Choose **Enable commenting** on the same row and repeat the visits.
+
+The changed runs substitute the question ID for the answer ID in a copy of the observed reason. Expect **Suspension reason** failures at both widths. The normal runs should pass. Compare the captures under `test-results/reported-answer/` with the [paired results](../../migration/remediation/G15d-reported-answer.md). The two count controls before the ellipsis on Ghost remain read-only on the Worker.
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

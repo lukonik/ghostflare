@@ -5397,6 +5397,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 178,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["reported-answer.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Open the owner’s actions on the reported linked answer without selecting the question or its follow-up",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Show one direct reply and one report on the linked answer throughout suspension and restoration",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-menu.tsx",
+        "Navigate from View on post through View member to the commenting command on a direct answer",
+      ],
+      [
+        "clients/admin/src/comments/components/disable-commenting-dialog.tsx",
+        "Name the answering subscriber, focus the checkbox, cancel a checked choice and reopen with the option clear",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-menu.tsx",
+        "Suspend the answering subscriber using the selected reply ID as the reason and restore commenting without hiding messages",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-header.tsx",
+        "Mark every listed comment by the suspended subscriber and clear the indicator when commenting is restored",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

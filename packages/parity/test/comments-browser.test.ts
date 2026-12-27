@@ -195,11 +195,8 @@ test("Readers discuss a post and staff hide and restore it from Admin", async ()
           await visible.getByText(text, { exact: true }).waitFor();
       }
 
-      const menu = worker ? row.locator("summary") : row.getByRole("button").last();
-      const command = (name: string) =>
-        worker
-          ? row.getByRole("button", { name, exact: true })
-          : staff.getByRole("menuitem", { name, exact: true });
+      const menu = row.getByRole("button", { name: "Comment actions", exact: true });
+      const command = (name: string) => staff.getByRole("menuitem", { name, exact: true });
       const permission = "/ghost/api/admin/members/" + authorId + "/commenting/";
       const like = membersComments + root.id + "/like/";
       expect((await reader.request.post(like)).status()).toBe(204);

@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@ui-sdk/react/button";
+import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import {
   Dialog,
   DialogBackdrop,
@@ -8,8 +9,25 @@ import {
   DialogTitle,
   DialogViewport,
 } from "@ui-sdk/react/dialog";
-import { Eye, EyeOff } from "lucide-react";
-import { useRef, useState } from "react";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
+import {
+  Check,
+  Ellipsis,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Flag,
+  MessageCircle,
+  MessageCircleOff,
+  Pin,
+  PinOff,
+  Reply,
+  ThumbsDown,
+  ThumbsUp,
+  User,
+} from "lucide-react";
+import { useState } from "react";
 import { adminRequest, getAdmin } from "./api";
 
 interface CommentMember {
@@ -28,7 +46,7 @@ interface Comment {
   created_at: string;
   member?: CommentMember | null;
   post?: { title: string; url: string } | null;
-  count?: { replies?: number; likes?: number; reports?: number };
+  count?: { direct_replies?: number; likes?: number; dislikes?: number; reports?: number };
 }
 
 interface CommentsResponse {
@@ -59,6 +77,38 @@ function postLink({ id, post }: Comment) {
   return url.href;
 }
 
+const menuItem =
+  "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-[19.5px] tracking-[0.1px] whitespace-nowrap outline-hidden hover:bg-[#f7f8f8] focus:bg-[#f7f8f8] data-disabled:opacity-50";
+
+function CommentMetrics({ count }: Pick<Comment, "count">) {
+  return (
+    <div className="flex items-center gap-3 text-xs sm:gap-5">
+      {(
+        [
+          ["Replies", Reply, count?.direct_replies],
+          ["Likes", ThumbsUp, count?.likes],
+          ["Dislikes", ThumbsDown, count?.dislikes],
+          ["Reports", Flag, count?.reports],
+        ] as const
+      ).map(([label, Icon, value]) => (
+        <span
+          key={label}
+          aria-label={label}
+          role="group"
+          title={label}
+          className={
+            "flex items-center gap-1 " +
+            (label === "Reports" && value ? "font-semibold text-red-600" : "")
+          }
+        >
+          <Icon size={16} strokeWidth={1.5} aria-hidden />
+          {value ?? 0}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function Comments({ staffId, path }: { staffId: string; path: string }) {
   const params = new URLSearchParams(path.split("?")[1]);
   const filter = filters.find(({ value }) => value === params.get("filter"))?.value ?? "";
@@ -66,7 +116,6 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
   const client = useQueryClient();
   const [disable, setDisable] = useState<{ member: CommentMember; commentId: string }>();
   const [hidePrevious, setHidePrevious] = useState(false);
-  const menuTrigger = useRef<HTMLElement | null>(null);
   const list = useInfiniteQuery({
     queryKey: [...listKey, filter],
     initialPageParam: 1,
@@ -74,7 +123,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
       const search = new URLSearchParams({
         page: String(pageParam),
         limit: "30",
-        include: "member,post,count.likes,count.replies,count.reports",
+        include: "member,post,count.likes,count.dislikes,count.direct_replies,count.reports",
         order: "created_at desc",
       });
       if (filter) search.set("filter", filter);
@@ -193,18 +242,30 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                   </span>
                   <div className="min-w-0">
                     <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-                      <strong>{name}</strong>
+                      <strong className="inline-flex items-center gap-1">
+                        {name}
+                        {member?.can_comment === false && (
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={<span />}
+                              data-testid="commenting-disabled-indicator"
+                              aria-label="Comments disabled"
+                              role="img"
+                            >
+                              <MessageCircleOff size={14} className="text-[#88898c]" aria-hidden />
+                            </TooltipTrigger>
+                            <TooltipContent className="z-50 rounded-md bg-black px-2 py-1 text-xs text-white">
+                              Comments disabled
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
+                      </strong>
                       {post && <span className="text-gray-600">on {post.title}</span>}
                       <time className="text-xs text-gray-600" dateTime={created_at}>
                         {timeFormat.format(new Date(created_at))}
                       </time>
                       {hidden && <span className="rounded bg-gray-100 px-2 text-xs">Hidden</span>}
                       {pinned && <span className="rounded bg-gray-100 px-2 text-xs">Pinned</span>}
-                      {member?.can_comment === false && (
-                        <span className="rounded bg-gray-100 px-2 text-xs">
-                          Commenting disabled
-                        </span>
-                      )}
                     </header>
                     <p
                       className="my-2 text-sm wrap-break-word whitespace-pre-wrap"
@@ -231,55 +292,62 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                           {hidden ? "Show" : "Hide"}
                         </Button>
                       )}
-                      <span>{count?.replies ?? 0} replies</span>
-                      <span>{count?.likes ?? 0} likes</span>
-                      <span>{count?.reports ?? 0} reports</span>
-                      <details className="relative">
-                        <summary className="publication-action cursor-pointer">
-                          Comment actions
-                        </summary>
-                        <div className="absolute z-10 mt-1 grid min-w-max gap-1 rounded-md border border-gray-200 bg-white p-2 shadow-lg">
+                      <CommentMetrics count={count} />
+                      <Menu>
+                        <MenuTrigger
+                          type="button"
+                          aria-label="Comment actions"
+                          className="grid size-8 place-items-center rounded-full text-[#15171a] hover:bg-black/5 focus:ring-1 focus:ring-[#9fa1a4] focus:outline-hidden aria-expanded:bg-black/5"
+                        >
+                          <Ellipsis size={16} aria-hidden />
+                        </MenuTrigger>
+                        <MenuContent
+                          align="start"
+                          sideOffset={4}
+                          collisionPadding={0}
+                          className="z-40 rounded-[10px] border border-black/5 bg-white p-1 font-['Koenig_Inter',sans-serif] shadow-md"
+                        >
                           {url && (
-                            <a
-                              className="publication-action"
-                              href={url}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <MenuItem
+                              value="post"
+                              render={<a href={url} target="_blank" rel="noopener noreferrer" />}
+                              className={menuItem}
                             >
-                              View on post
-                            </a>
+                              <ExternalLink size={16} aria-hidden /> View on post
+                            </MenuItem>
                           )}
                           {member && (
-                            <a
-                              className="publication-action"
-                              href={`#/members/${encodeURIComponent(member.id)}`}
+                            <MenuItem
+                              value="member"
+                              render={<a href={`#/members/${encodeURIComponent(member.id)}`} />}
+                              className={menuItem}
                             >
-                              View member
-                            </a>
+                              <User size={16} aria-hidden /> View member
+                            </MenuItem>
                           )}
                           {!parent_id && status !== "deleted" && (
-                            <Button
-                              className="publication-action"
+                            <MenuItem
+                              value="pin"
+                              className={menuItem}
                               disabled={working}
-                              onClick={(event) => {
-                                event.currentTarget.closest("details")?.removeAttribute("open");
-                                update.mutate({ id, pinned: !pinned });
-                              }}
+                              onSelect={() => update.mutate({ id, pinned: !pinned })}
                             >
+                              {pinned ? (
+                                <PinOff size={16} aria-hidden />
+                              ) : (
+                                <Pin size={16} aria-hidden />
+                              )}
                               {pinned ? "Unpin comment" : "Pin comment"}
-                            </Button>
+                            </MenuItem>
                           )}
                           {member && (
-                            <Button
-                              className="publication-action"
+                            <MenuItem
+                              value="commenting"
+                              className={menuItem}
                               disabled={working}
-                              onClick={(event) => {
-                                const details = event.currentTarget.closest("details");
-                                menuTrigger.current = details?.querySelector("summary") ?? null;
-                                details?.removeAttribute("open");
+                              onSelect={() => {
                                 memberAction.reset();
                                 if (member.can_comment === false) {
-                                  menuTrigger.current?.focus();
                                   memberAction.mutate({
                                     id: member.id,
                                     disabled: false,
@@ -291,13 +359,19 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                                 }
                               }}
                             >
-                              {member.can_comment === false
-                                ? "Enable commenting"
-                                : "Disable commenting"}
-                            </Button>
+                              {member.can_comment === false ? (
+                                <>
+                                  <MessageCircle size={16} aria-hidden /> Enable commenting
+                                </>
+                              ) : (
+                                <>
+                                  <MessageCircleOff size={16} aria-hidden /> Disable commenting
+                                </>
+                              )}
+                            </MenuItem>
                           )}
-                        </div>
-                      </details>
+                        </MenuContent>
+                      </Menu>
                     </div>
                   </div>
                 </article>
@@ -322,23 +396,35 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
         }}
       >
         <DialogBackdrop className="fixed inset-0 z-40 bg-black/30" />
-        <DialogViewport className="fixed inset-0 z-40 grid place-items-center px-4">
+        <DialogViewport className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto py-[8vmin]">
           <DialogContent
-            className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
-            finalFocus={() => menuTrigger.current}
+            className="grid w-full max-w-lg gap-5 bg-white p-6 font-['Koenig_Inter',sans-serif] text-[13px] leading-5 font-medium text-[#0b0c0d] shadow-lg sm:rounded-lg"
+            finalFocus="none"
           >
-            <DialogTitle className="text-lg font-semibold">Disable comments</DialogTitle>
-            <DialogDescription className="mt-3 text-sm text-gray-600">
-              {disable?.member.name || "This member"} won’t be able to comment in the future. You
-              can re-enable commenting anytime.
-            </DialogDescription>
-            <label className="mt-5 flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+            <div className="grid gap-1.5 text-center sm:text-left">
+              <DialogTitle className="text-[17px] leading-4 font-semibold tracking-[-0.02em]">
+                Disable comments
+              </DialogTitle>
+              <DialogDescription className="text-[#88898c]">
+                {disable?.member.name || "This member"} won&apos;t be able to comment in the future.
+                You can re-enable commenting anytime.
+              </DialogDescription>
+            </div>
+            <label
+              htmlFor="hide-comments"
+              className="flex cursor-pointer items-center gap-2 leading-4"
+            >
+              <Checkbox
+                id="hide-comments"
+                className="grid size-4 shrink-0 place-content-center rounded-[3px] border border-[#b3b4b6] bg-white text-white focus:border-[#9fa1a4] focus:ring-2 focus:ring-black/10 focus:outline-hidden aria-checked:border-[#0b0c0d] aria-checked:bg-[#0b0c0d]"
                 checked={hidePrevious}
                 disabled={memberAction.isPending}
-                onChange={(event) => setHidePrevious(event.currentTarget.checked)}
-              />
+                onCheckedChange={(checked) => setHidePrevious(checked === true)}
+              >
+                <CheckboxIndicator>
+                  <Check size={16} aria-hidden />
+                </CheckboxIndicator>
+              </Checkbox>
               Hide all previous comments
             </label>
             {memberAction.error && (
@@ -346,9 +432,9 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                 {memberAction.error.message}
               </p>
             )}
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end sm:gap-2">
               <Button
-                className="staff-button-outline"
+                className="h-8 rounded-full bg-white px-3 shadow-xs ring-1 ring-black/10 hover:bg-[#f7f8f8] focus-visible:ring-[#9fa1a4] focus-visible:outline-hidden"
                 disabled={memberAction.isPending}
                 onClick={() => {
                   memberAction.reset();
@@ -358,7 +444,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                 Cancel
               </Button>
               <Button
-                className="staff-button-primary"
+                className="h-8 rounded-full bg-[#0b0c0d] px-4 font-semibold text-white hover:bg-black focus-visible:ring-1 focus-visible:ring-[#9fa1a4] focus-visible:outline-hidden"
                 disabled={memberAction.isPending}
                 onClick={() => {
                   if (disable)
