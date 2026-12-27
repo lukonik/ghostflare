@@ -446,10 +446,12 @@ function discussion(section) {
       try {
         if (draft) {
           const result = await draft.save(input.value);
-          draft.close();
-          if (reply) await showSavedReply(result.comments[0]);
-          else if (!draft.replaceEditedComment(result.comments[0]))
-            await load(true, { afterEdit: true });
+          if (reply) await showSavedReply(result.comments[0], draft.close);
+          else {
+            draft.close();
+            if (!draft.replaceEditedComment(result.comments[0]))
+              await load(true, { afterEdit: true });
+          }
         } else {
           const result = await addComment(compose(input.value));
           input.value = "";
@@ -470,7 +472,7 @@ function discussion(section) {
     return element;
   }
 
-  async function showSavedReply(saved) {
+  async function showSavedReply(saved, close) {
     const refresh = () => load(true, { savedId: saved.id });
     const parent = roots.find((comment) => comment.id === saved.parent_id);
     // In a focused thread the first visible row is a reply. The original
@@ -486,18 +488,17 @@ function discussion(section) {
       row?.parentElement !== list ||
       !group ||
       document.getElementById("ghost-comments-" + saved.id)
-    )
-      return refresh();
-
-    // Ghost refreshes the answers without reordering the questions or
-    // bringing in changes to other threads. Keep the parent's own controls.
-    let data;
-    try {
-      const response = await request(commentPath(parent.id) + "replies/?limit=100&page=1");
-      data = await response.json();
-    } catch {
+    ) {
+      close();
       return refresh();
     }
+
+    // Ghost keeps the submitted form in place until the replies arrive.
+    // The author can still open Edit on an earlier answer during this read.
+    const data = await request(commentPath(parent.id) + "replies/?limit=100&page=1")
+      .then((response) => response.json())
+      .catch(() => null);
+    close();
     // A sort, edit or second submission can replace the group during the read.
     // Keep the full refresh for incomplete or superseded results.
     const replies = data?.comments;
@@ -930,7 +931,17 @@ function discussion(section) {
             value: saved.value,
             snippet: id === rootId ? undefined : replySnippet(content),
             close,
-            save: (text) => addComment(compose(text), rootId, id === rootId ? undefined : id),
+            async save(text) {
+              const result = await addComment(
+                compose(text),
+                rootId,
+                id === rootId ? undefined : id,
+              );
+              // A refresh during the replies read must not reopen an already
+              // published draft as editable or reuse it for another reply.
+              saved.posted = true;
+              return result;
+            },
           });
       content.hidden = editing;
       controls.hidden = editing;
@@ -988,7 +999,8 @@ function discussion(section) {
     body.append(content, controls, error, editor);
     row.append(header, body, descendants);
     const saved = drafts.get(id);
-    if (saved?.editing && owns && !commentingDisabled) openEditor(true, true);
+    if (saved?.posted) drafts.delete(id);
+    else if (saved?.editing && owns && !commentingDisabled) openEditor(true, true);
     else if (saved && canComment) openEditor(false, true);
     return row;
   }

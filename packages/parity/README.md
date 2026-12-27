@@ -563,7 +563,7 @@ Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/p
 
 ## Follow deep replies
 
-Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2879 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each reply answers the preceding message. The focused discussion has six replies and the full discussion edit uses two.
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2883 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. The focused discussion has six replies in a chain. The full discussion tests cover editing with a child and editing while another answer to the same question loads.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -581,9 +581,9 @@ try {
 }
 ```
 
-Only the changed runs should fail. Expect ten failed tests on each site. The 40 altered observations include the same four saved vote assertions in the light and dark runs.
+Only the changed runs should fail. Expect twelve failed tests on each site. The 44 altered observations include the same four saved vote assertions in the light and dark runs.
 
-The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures, the paid-only invitations add twelve and the saved votes add eight. Posting and editing from the focused thread add two each. Editing in the full discussion adds two more. The browser follows the real links throughout.
+The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures, the paid-only invitations add twelve and the saved votes add eight. Posting and editing from the focused thread add two each. Editing in the full discussion adds two. Changing the first answer in the two reply lists adds four. The browser follows the real links throughout.
 
 Compare `packaged`, `ghost` and `worker` in the ignored `packages/parity/test-results/deep-replies/` directory. Match the viewport and step. The test centers **Read more replies** before the first click. Browser Back, the parent link and **See full discussion** each have their own landing check. Keep the desktop article first so it has no related reading below the discussion. See [navigation results and limits](../../migration/remediation/G15d-deep-replies.md).
 
@@ -624,6 +624,14 @@ Compare `open`, `editor`, `revised`, `saved` and `reopened` under `packages/pari
 Add `-t 'Edit a visible'` to each of the [deep reply commands](#follow-deep-replies) for the [three-message comparison](../../migration/remediation/G15d-full-edit.md). As the author of the answer to “Which pier?”, open the article without a fragment. Choose **Edit**, replace “The west pier.” with “The east pier.” and save. Verify one PUT, no further discussion requests and the original nesting. The questioner reads the three saved messages separately.
 
 Compare `open`, `editor`, `revised` and `saved` under `packages/parity/test-results/full-edit/` by client and width. Changed mode adds a count request to the observed sequence only. Expect **Edit without reloading the discussion** to fail at each width.
+
+### Edit while a reply list loads
+
+Add `-t 'Edit an answer with a'` to the [deep reply commands](#follow-deep-replies) for the [two response orders](../../migration/remediation/G15d-reply-edit.md). Use ports 2880 and 2881. Post “Board at eight.” under the same question as “The west pier.” Hold the resulting list after reading it. Change the first answer to “The east pier.” either before releasing the list or after the new answer’s highlight fades.
+
+Compare `pending`, `editing`, `put`, `list` and `reload` by client and width under `packages/parity/test-results/reply-edit-pending/` and `reply-edit-settled/`. The list capture precedes editing in the settled case. The questioner reads the saved discussion independently at each response. Changed mode alters the observed first answer after the list arrives. Expect four **First answer after** failures per site.
+
+With the Worker selected, use `-t 'A refresh cannot'` on ports 2882 and 2883 to check sorting while the list is pending. A new draft must survive delivery of the old list. This regression uses the real posted reply and leaves the new draft unsent.
 
 ## Compare a reply to a reply
 

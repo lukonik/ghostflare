@@ -241,6 +241,12 @@
   top: 0;
 }
 
+/* The reply editor's 28px bottom margin sits inside the thread padding
+   when another answer follows it. Include both in the connector length. */
+.gh-comment-reply:not(:last-child) {
+  --reply-gap: 68px;
+}
+
 /* Continue the line past each answer or open form to the next avatar. */
 .gh-comment-replies > .gh-comment:not(:last-child) {
   position: relative;
@@ -454,6 +460,9 @@
   }
   .gh-comment-reply {
     --reply-gap: 32px;
+  }
+  .gh-comment-reply:not(:last-child) {
+    --reply-gap: 60px;
   }
   .gh-comment-replies > :not(:last-child)::before {
     inset-inline-start: -16px;

@@ -240,6 +240,8 @@ As a subscriber under **All members**, follow **Read more replies** and [answer 
 
 To [edit your answer in the full discussion](../packages/parity/README.md#edit-an-answer-in-the-full-discussion), open the menu beside it and choose **Edit**. The cursor starts at the end. Change the text and choose **Save**. An **(edited)** label appears beside your answer. The response below it stays visible and you keep your place on the article.
 
+If you [edit an earlier answer while another reply is still loading](../packages/parity/README.md#edit-while-a-reply-list-loads), the earlier list can put the old text back on screen after **Save**. Reload to see the saved edit. To keep the revision visible throughout, wait for the new reply to appear before choosing **Edit**.
+
 To [edit the fifth reply](../packages/parity/README.md#edit-a-deep-reply), follow **Read more replies** as its author. Open the menu beside that answer and choose **Edit**. Change the text and choose **Save**. The answer gains an **(edited)** label and the sixth reply stays below it. Choose **See full discussion** and follow **Read more replies** again to see the revision in context.
 
 As a guest under **All members**, choose **Reply**, **Like** or **Dislike** on an answer. [The invitation](../migration/remediation/G15d-guest-actions.md) opens above the discussion. Press **Escape** to return to the same action or use the close icon to dismiss it. Neither action posts a reply or casts a vote. **Sign in** passes the selected answer’s address to Portal. The invitation above the full discussion opens sign-in without a specific answer. Returning to the answer after authentication remains open.

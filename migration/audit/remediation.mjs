@@ -5101,6 +5101,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 168,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Keep the reply text locked and the submit indicator visible until the reply list arrives",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Preserve the gap and the connector from the reply form to the existing answer during submission",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/comment-context-menu.tsx",
+        "Let the answering subscriber open Edit on the first answer while their second reply is pending",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Show the revised first answer immediately after its PUT, even before the second reply appears",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Display both answers from the earlier list when it arrives after an edit and mark the new reply",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Read the persisted revision and both direct reply relationships on reload in either response order",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

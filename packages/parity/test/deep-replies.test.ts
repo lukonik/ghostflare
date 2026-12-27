@@ -1,4 +1,4 @@
-import type { Locator, Page, Request } from "playwright";
+import type { APIResponse, Locator, Page, Request } from "playwright";
 import { expect, test } from "vitest";
 import {
   adminComments,
@@ -88,14 +88,17 @@ async function seedDiscussion(staff: Page, author: Page, reader: Page, chain = m
 
   const section = reader.locator(".gh-comments");
   const step = width === 390 ? 32 : 36;
-  async function checkLevels(start: number, end: number, texts = chain) {
-    await expect.poll(() => bodies.allInnerTexts()).toEqual(texts.slice(start, end));
-    expect(await rows.count()).toBe(end - start);
+  async function waitForFade() {
     await expect
       .poll(() =>
         rows.evaluateAll((items) => items.every((row) => getComputedStyle(row).opacity === "1")),
       )
       .toBe(true);
+  }
+  async function checkLevels(start: number, end: number, texts = chain) {
+    await expect.poll(() => bodies.allInnerTexts()).toEqual(texts.slice(start, end));
+    expect(await rows.count()).toBe(end - start);
+    await waitForFade();
     const origin = (await rows.first().boundingBox())!;
     for (let i = start; i < end; i++) {
       const row = rows.nth(i - start);
@@ -203,6 +206,7 @@ async function seedDiscussion(staff: Page, author: Page, reader: Page, chain = m
     post,
     saved,
     checkLevels,
+    waitForFade,
   };
 }
 
@@ -944,5 +948,285 @@ test.each([
     expect
       .soft(sequence, "Edit without reloading the discussion at " + width + "px")
       .toEqual([["PUT", endpoint, ""]]);
+  });
+});
+
+async function holdReplies(reader: Page, listPath: string) {
+  // Fetch and inspect the real response before attempting Edit. Only delivery
+  // to the browser waits. The questioner's independent reads bypass this route.
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let fetched: Promise<APIResponse> | undefined;
+  await reader.route(
+    (url) => url.pathname.replace(/\/?$/, "/") === listPath,
+    async (route) => {
+      fetched = route.fetch();
+      const response = await fetched;
+      await gate;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  return {
+    release,
+    async read() {
+      await expect.poll(() => !!fetched).toBe(true);
+      return json(await fetched!, 200, "Read both replies before editing");
+    },
+  };
+}
+
+test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (mode) => {
+  await withReplyReaders(2880, async (staff, author, reader) => {
+    const question = "Which pier?";
+    const original = "The west pier.";
+    const revised = "The east pier.";
+    const second = "Board at eight.";
+    const {
+      article,
+      root,
+      post,
+      saved,
+      ids,
+      width,
+      requests,
+      record,
+      capture,
+      checkLevels,
+      waitForFade,
+    } = await openDiscussion(staff, author, reader, "reply-edit-" + mode, [question, original]);
+    await checkLevels(0, 2);
+    await checkDiscussionReads(requests, post.id);
+
+    const rows = root.getByTestId("animated-comment");
+    const bodies = root.getByTestId("comment-content");
+    const first = rows.nth(1);
+    const replyForm = root.getByTestId("reply-form");
+    const replyInput = replyForm.getByTestId("editor");
+    const editForm = first.getByTestId("form");
+    const marks = bodies.locator("mark");
+    const listPath = membersComments + ids[0] + "/replies/";
+    const editPath = membersComments + ids[1] + "/";
+    const position = () => reader.evaluate(() => window.scrollY);
+    // Leave room for both forms without scrolling to arrange subsequent captures.
+    await reader.evaluate(
+      (y) => window.scrollBy(0, y - 200),
+      (await bodies.first().boundingBox())!.y,
+    );
+    const before = await position();
+    const firstY = (await first.boundingBox())!.y;
+    await root.getByTestId("reply-button").first().click();
+    await replyInput.fill(second);
+    const submit = replyForm.getByTestId("submit-form-button");
+    await expect.poll(() => submit.isEnabled()).toBe(true);
+
+    const data = { parent_id: ids[0]!, html: "<p>" + second + "</p>", status: "published" };
+    const answer = { ...saved[1]!, edited_at: null };
+    const revision = { ...answer, html: "<p>" + revised + "</p>", edited_at: expect.any(String) };
+    const sibling = { ...answer, ...data, id: "" };
+    async function stored(edited: boolean) {
+      const response = await author.request.get(membersComments + "post/" + post.id + "/");
+      const discussion = await json(response, 200, "Check both answers as the questioner");
+      expect(discussion.comments).toMatchObject([
+        { ...saved[0], edited_at: null, replies: [edited ? revision : answer, sibling] },
+      ]);
+    }
+
+    async function checkView(stage: "pending" | "put" | "list" | "reload") {
+      const waiting = stage === "pending" || (stage === "put" && mode === "pending");
+      const edited = stage === "put" || stage === "reload";
+      const texts = [question, edited ? revised : original, ...(waiting ? [] : [second])];
+      await expect
+        .poll(() => root.getByTestId("count").innerText())
+        .toBe(texts.length + " comments");
+      expect(reader.url()).toBe(article);
+      expect(await replyForm.isVisible(), "Keep the busy reply form until the list arrives").toBe(
+        waiting,
+      );
+      if (waiting) {
+        expect(await replyForm.getByTestId("button-spinner").isVisible()).toBe(true);
+        expect(
+          await replyInput.evaluate((el) => [
+            el instanceof HTMLTextAreaElement
+              ? el.readOnly
+              : el.getAttribute("contenteditable") === "false",
+            el instanceof HTMLTextAreaElement ? el.value : el.textContent,
+          ]),
+        ).toEqual([true, second]);
+        expect(await position()).toBe(before);
+        expect((await first.boundingBox())!.y - firstY, "Space for the busy reply form").toBe(228);
+      }
+      const visible = await bodies.allInnerTexts();
+      if (changed && stage === "list") visible[1] += " (changed)";
+      expect
+        .soft(visible, "First answer after the " + mode + " list at " + width + "px")
+        .toEqual(texts);
+      expect(await root.getByText("(edited)", { exact: true }).count()).toBe(edited ? 1 : 0);
+      expect(await first.getByText("(edited)", { exact: true }).isVisible()).toBe(edited);
+      expect(await rows.count()).toBe(texts.length);
+      const parent = rows.first();
+      const replies = parent.getByTestId("animated-comment");
+      expect(await replies.count()).toBe(texts.length - 1);
+      for (const [index, id] of [ids[0], ids[1], sibling.id].slice(0, texts.length).entries()) {
+        const row = rows.nth(index);
+        expect(await row.locator('a[href="#ghost-comments-' + id + '"]').isVisible()).toBe(true);
+        if (index) {
+          expect(await row.getByTestId("animated-comment").count()).toBe(0);
+          expect(await row.getByText(readerName, { exact: true }).isVisible()).toBe(true);
+        }
+      }
+      expect(await marks.allInnerTexts()).toEqual(stage === "list" ? [second] : []);
+      await capture(stage);
+      await stored(stage === "list" ? mode === "pending" : edited);
+    }
+
+    const held = await holdReplies(reader, listPath);
+    async function deliver() {
+      held.release();
+      await bodies.getByText(second, { exact: true }).waitFor({ timeout: 5000 });
+      await marks.first().waitFor({ timeout: 5000 });
+      await checkLanding(reader, bodies.last());
+      await checkView("list");
+      await marks.first().waitFor({ state: "hidden", timeout: 5000 });
+      await checkLanding(reader, bodies.last());
+      expect(await bodies.allInnerTexts()).toEqual([question, original, second]);
+      expect(await root.getByText("(edited)", { exact: true }).count()).toBe(0);
+    }
+
+    try {
+      const [created] = await Promise.all([
+        reader.waitForResponse(
+          (res) =>
+            res.request().method() === "POST" &&
+            new URL(res.url()).pathname.replace(/\/?$/, "/") === membersComments,
+        ),
+        submit.click(),
+      ]);
+      expect(created.request().postDataJSON()).toEqual({
+        comments: [{ post_id: post.id, ...data }],
+      });
+      const posted = await json(created, 201, "Post the second answer");
+      sibling.id = posted.comments[0].id;
+      expect(sibling.id).toEqual(expect.any(String));
+      expect(ids).not.toContain(sibling.id);
+      expect(posted.comments).toMatchObject([sibling]);
+      const snapshot = await held.read();
+      expect(snapshot.comments).toMatchObject([answer, sibling]);
+      expect(snapshot.meta.pagination).toMatchObject({ page: 1, total: 2, next: null });
+      expect(requests.map((req) => req.method())).toEqual(["POST", "GET"]);
+      await checkView("pending");
+      if (mode === "settled") await deliver();
+
+      const atEdit = await position();
+      await first.getByTestId("more-button").getByRole("button").first().click();
+      await first.getByRole("button", { name: "Edit", exact: true }).click();
+      const editor = editForm.getByTestId("editor");
+      await checkCommentInput(editor, original);
+      await editor.press("Control+a");
+      await editor.press("Backspace");
+      await checkCommentInput(editor, "");
+      await editor.fill(revised);
+      await checkCommentInput(editor, revised);
+      expect(await replyForm.isVisible()).toBe(mode === "pending");
+      await capture("editing");
+      const [updated] = await Promise.all([
+        reader.waitForResponse(
+          (res) =>
+            res.request().method() === "PUT" &&
+            new URL(res.url()).pathname.replace(/\/?$/, "/") === editPath,
+        ),
+        editForm.getByRole("button", { name: "Save", exact: true }).click(),
+      ]);
+      expect(updated.request().postDataJSON()).toEqual({
+        comments: [{ id: ids[1], html: revision.html }],
+      });
+      expect((await json(updated, 200, "Edit the first answer")).comments).toMatchObject([
+        revision,
+      ]);
+      await bodies.getByText(revised, { exact: true }).waitFor({ timeout: 5000 });
+      await checkView("put");
+      expect(await position()).toBe(atEdit);
+      if (mode === "pending") await deliver();
+    } finally {
+      held.release();
+    }
+
+    expect(
+      requests.splice(0).map((req) => {
+        const url = new URL(req.url());
+        return [req.method(), url.pathname.replace(/\/?$/, "/"), [...url.searchParams].sort()];
+      }),
+    ).toEqual([
+      ["POST", membersComments, []],
+      [
+        "GET",
+        listPath,
+        [
+          ["limit", "100"],
+          ["page", "1"],
+        ],
+      ],
+      ["PUT", editPath, []],
+    ]);
+    await reader.reload();
+    await bodies.getByText(revised, { exact: true }).waitFor();
+    await waitForFade();
+    await checkDiscussionReads(requests, post.id);
+    // Plain reload offsets vary. Both answers must be fully in view.
+    for (const body of [bodies.nth(1), bodies.nth(2)]) {
+      const box = (await body.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(reader.viewportSize()!.height);
+    }
+    await checkView("reload");
+    reader.off("request", record);
+  });
+});
+
+test.runIf(worker)("A refresh cannot reopen a posted reply or discard the next draft", async () => {
+  await withReplyReaders(2882, async (staff, author, reader) => {
+    const { root, ids, checkLevels, post, requests, record } = await openDiscussion(
+      staff,
+      author,
+      reader,
+      "reply-edit-refresh",
+      ["Which pier?", "The west pier."],
+    );
+    await checkLevels(0, 2);
+    await checkDiscussionReads(requests, post.id);
+    const form = root.getByTestId("reply-form");
+    const input = form.getByTestId("editor");
+    const trigger = root.getByTestId("reply-button").first();
+    const second = "Board at eight.";
+    const draft = "Bring your ticket.";
+    const held = await holdReplies(reader, membersComments + ids[0] + "/replies/");
+    try {
+      await trigger.click();
+      await input.fill(second);
+      await form.getByTestId("submit-form-button").click();
+      const snapshot = await held.read();
+      expect(snapshot.comments[1].html).toBe("<p>" + second + "</p>");
+      await form.getByTestId("button-spinner").waitFor();
+
+      // Sorting redraws the thread from the server while the submitted
+      // form still belongs to the old row. It is no longer a draft.
+      const sort = root.getByTestId("comments-sorting-form");
+      await sort.getByRole("button").click();
+      await sort.getByRole("menuitem", { name: "Oldest" }).click();
+      await root.getByTestId("comment-content").getByText(second, { exact: true }).waitFor();
+      expect(await form.count(), "The posted reply must not reopen for submission").toBe(0);
+      await trigger.click();
+      await input.fill(draft);
+      held.release();
+      await root.locator("mark").filter({ hasText: second }).waitFor({ timeout: 5000 });
+      expect(await input.inputValue()).toBe(draft);
+      expect(await root.getByTestId("count").innerText()).toBe("3 comments");
+      expect(requests.filter((req) => req.method() !== "GET")).toHaveLength(1);
+    } finally {
+      held.release();
+      reader.off("request", record);
+    }
   });
 });
