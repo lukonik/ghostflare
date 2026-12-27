@@ -5041,6 +5041,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 166,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/threaded-replies.tsx",
+        "Identify the published question that owns the visible answer in the full discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Open Edit at the end of the direct answer while its nested response remains visible",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Send the direct answer’s ID and revised HTML in a single PUT from the full discussion",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Update the answer in its question’s reply list without refreshing the count or the full discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content/reply-tree.tsx",
+        "Keep the nested response beneath the revised direct answer at the same depth",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show the edited label on the direct answer without highlighting a message or changing the article address",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

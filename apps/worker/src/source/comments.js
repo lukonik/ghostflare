@@ -887,10 +887,12 @@ function discussion(section) {
                 typeof updated.html !== "string"
               )
                 return false;
-              if (focusedId) {
+              if (id !== rootId) {
                 // The question owns a flat list of replies. Keep the visible
                 // children at their current depth when replacing one answer.
-                const root = threadFor(linkedId())?.root;
+                const root = focusedId
+                  ? threadFor(linkedId())?.root
+                  : roots.find((item) => item.id === rootId && item.status === "published");
                 if (
                   root?.id !== rootId ||
                   updated.parent_id !== rootId ||

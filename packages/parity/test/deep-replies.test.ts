@@ -31,7 +31,13 @@ const messages = [
   "Thank you.",
 ];
 
-async function seed(staff: Page, author: Page, reader: Page, suffix: number | string) {
+async function seed(
+  staff: Page,
+  author: Page,
+  reader: Page,
+  suffix: number | string,
+  chain = messages,
+) {
   const response = await staff.request.post(admin + "posts/", {
     data: { posts: [{ title: "Early ferry " + suffix, html: fixture.html, status: "published" }] },
     params: { source: "html" },
@@ -40,7 +46,7 @@ async function seed(staff: Page, author: Page, reader: Page, suffix: number | st
   expect(post.visibility).toBe("public");
   const ids: string[] = [];
   const saved = [];
-  for (const [i, text] of messages.entries()) {
+  for (const [i, text] of chain.entries()) {
     const sender = i % 2 ? reader : author;
     const data = {
       html: "<p>" + text + "</p>",
@@ -62,15 +68,15 @@ async function seed(staff: Page, author: Page, reader: Page, suffix: number | st
     ids.push(comment.id);
     saved.push(expected);
   }
-  expect(new Set(ids).size).toBe(messages.length);
+  expect(new Set(ids).size).toBe(chain.length);
   return { post, ids, saved };
 }
 
 // Both entry paths can have the same fragment. Only direct visits mark the target.
-async function seedDiscussion(staff: Page, author: Page, reader: Page) {
+async function seedDiscussion(staff: Page, author: Page, reader: Page, chain = messages) {
   const width = reader.viewportSize()!.width;
   const limit = width === 390 ? 3 : 4;
-  const { post, ids, saved } = await seed(staff, author, reader, width);
+  const { post, ids, saved } = await seed(staff, author, reader, width, chain);
   const article = new URL("/" + post.slug + "/", reader.url()).href;
   const hash = (i: number) => "#ghost-comments-" + ids[i];
   const root = thread(reader);
@@ -82,7 +88,7 @@ async function seedDiscussion(staff: Page, author: Page, reader: Page) {
 
   const section = reader.locator(".gh-comments");
   const step = width === 390 ? 32 : 36;
-  async function checkLevels(start: number, end: number, texts = messages) {
+  async function checkLevels(start: number, end: number, texts = chain) {
     await expect.poll(() => bodies.allInnerTexts()).toEqual(texts.slice(start, end));
     expect(await rows.count()).toBe(end - start);
     await expect
@@ -624,10 +630,16 @@ test.each([
   });
 });
 
-async function openFocused(staff: Page, author: Page, reader: Page, folder: string) {
+async function openDiscussion(
+  staff: Page,
+  author: Page,
+  reader: Page,
+  folder: string,
+  chain = messages,
+) {
   const width = reader.viewportSize()!.width;
-  const data = await seedDiscussion(staff, author, reader);
-  const { article, hash, limit, more, back, post, checkLevels } = data;
+  const data = await seedDiscussion(staff, author, reader, chain);
+  const { article } = data;
   const root = thread(reader);
   const requests: Request[] = [];
   function record(req: Request) {
@@ -648,6 +660,12 @@ async function openFocused(staff: Page, author: Page, reader: Page, folder: stri
   await reader.goto("about:blank");
   reader.on("request", record);
   expect((await reader.goto(article))?.status()).toBe(200);
+  return { ...data, width, root, requests, record, capture, atTop };
+}
+
+async function openFocused(staff: Page, author: Page, reader: Page, folder: string) {
+  const data = await openDiscussion(staff, author, reader, folder);
+  const { article, hash, limit, more, back, post, checkLevels, atTop, root, requests } = data;
   await more.click();
   await back.waitFor();
   await atTop();
@@ -655,8 +673,7 @@ async function openFocused(staff: Page, author: Page, reader: Page, folder: stri
   expect(reader.url()).toBe(article + hash(limit + 1));
   expect(await root.getByTestId("count").innerText()).toBe("7 comments");
   await checkDiscussionReads(requests, post.id);
-
-  return { ...data, width, root, requests, record, capture, atTop };
+  return data;
 }
 
 test("Answer the last reply in a focused discussion", async () => {
@@ -800,8 +817,17 @@ test("Answer the last reply in a focused discussion", async () => {
   });
 });
 
-test("Edit the fifth reply in a focused discussion", async () => {
-  await withReplyReaders(2876, async (staff, author, reader) => {
+test.each([
+  { title: "Edit the fifth reply in a focused discussion", port: 2876, focused: true },
+  { title: "Edit a visible answer in the full discussion", port: 2878, focused: false },
+])("$title", async ({ port, focused }) => {
+  await withReplyReaders(port, async (staff, author, reader) => {
+    // In both views the same reader edits the west pier answer above “Thank you.”
+    const chain = focused ? messages : messages.slice(-3);
+    const index = chain.length - 2;
+    const data = focused
+      ? await openFocused(staff, author, reader, "focused-edit")
+      : await openDiscussion(staff, author, reader, "full-edit", chain);
     const {
       article,
       hash,
@@ -819,35 +845,51 @@ test("Edit the fifth reply in a focused discussion", async () => {
       record,
       capture,
       atTop,
-    } = await openFocused(staff, author, reader, "focused-edit");
-    const row = root.getByTestId("animated-comment").nth(5 - limit);
+    } = data;
+    const start = focused ? limit : 0;
+    const row = root.getByTestId("animated-comment").nth(index - start);
+    if (!focused) {
+      await checkLevels(0, chain.length);
+      await checkDiscussionReads(requests, data.post.id);
+      await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    }
+    const position = () => reader.evaluate(() => window.scrollY);
+    const before = await position();
     const form = row.getByTestId("form");
     const editor = form.getByTestId("editor");
     const submit = form.getByTestId("submit-form-button");
-    const endpoint = membersComments + ids[5] + "/";
+    const endpoint = membersComments + ids[index] + "/";
     const revised = "The east pier.";
-    const texts = [...messages];
-    texts[5] = revised;
+    const texts = [...chain];
+    texts[index] = revised;
 
     async function checkView() {
-      await atTop();
-      expect(reader.url()).toBe(article + hash(limit + 1));
-      expect(await back.getAttribute("href")).toBe(hash(limit));
-      expect(await full.getAttribute("href")).toBe("#ghost-comments");
-      expect(await root.getByTestId("count").innerText()).toBe("7 comments");
+      if (focused) {
+        await atTop();
+        expect(reader.url()).toBe(article + hash(limit + 1));
+        expect(await back.getAttribute("href")).toBe(hash(limit));
+        expect(await full.getAttribute("href")).toBe("#ghost-comments");
+      } else {
+        expect(reader.url()).toBe(article);
+        expect(await position()).toBe(before);
+        expect(await root.getByTestId("main-form").isVisible()).toBe(true);
+        expect(await back.isVisible()).toBe(false);
+        expect(await full.isVisible()).toBe(false);
+      }
+      expect(await root.getByTestId("count").innerText()).toBe(chain.length + " comments");
       expect(await root.locator("mark").count()).toBe(0);
       expect(await more.isVisible()).toBe(false);
-      expect(await root.getByText(messages[6]!, { exact: true }).isVisible()).toBe(true);
+      expect(await root.getByText(chain[index + 1]!, { exact: true }).isVisible()).toBe(true);
     }
     async function checkSaved() {
-      await checkLevels(limit, messages.length, texts);
+      await checkLevels(start, chain.length, texts);
       await checkView();
       expect(await form.count()).toBe(0);
       expect(await row.evaluate(() => document.activeElement === document.body)).toBe(true);
       expect(await root.getByText("(edited)", { exact: true }).count()).toBe(1);
       expect(
         await row
-          .locator('a[href="' + hash(5) + '"]')
+          .locator('a[href="' + hash(index) + '"]')
           .evaluate((el) => el.parentElement!.innerText.includes("(edited)")),
       ).toBe(true);
     }
@@ -857,7 +899,7 @@ test("Edit the fifth reply in a focused discussion", async () => {
     await capture("open");
     await row.getByTestId("more-button").first().getByRole("button").first().click();
     await row.getByRole("button", { name: "Edit", exact: true }).click();
-    await checkCommentInput(editor, messages[5]!);
+    await checkCommentInput(editor, chain[index]!);
     expect(await submit.innerText()).toBe("Save");
     expect(await submit.isEnabled()).toBe(true);
     expect(await form.getByRole("button", { name: "Cancel", exact: true }).isEnabled()).toBe(true);
@@ -876,21 +918,23 @@ test("Edit the fifth reply in a focused discussion", async () => {
       submit.click(),
     ]);
     const html = "<p>" + revised + "</p>";
-    expect(response.request().postDataJSON()).toEqual({ comments: [{ id: ids[5], html }] });
-    const result = await json(response, 200, "Save reply 5");
-    saved[5] = { ...saved[5]!, html };
-    expect(result.comments).toMatchObject([{ ...saved[5], edited_at: expect.any(String) }]);
+    expect(response.request().postDataJSON()).toEqual({ comments: [{ id: ids[index], html }] });
+    const result = await json(response, 200, "Save reply " + index);
+    saved[index] = { ...saved[index]!, html };
+    expect(result.comments).toMatchObject([{ ...saved[index], edited_at: expect.any(String) }]);
     await checkSaved();
     await capture("saved");
     await verifySaved();
 
-    // Re-enter from the full discussion to check the cached answer as well as the DOM.
-    await full.click();
-    await more.waitFor();
-    await more.click();
-    await back.waitFor();
-    await checkSaved();
-    await capture("reopened");
+    if (focused) {
+      // Re-enter from the full discussion to check the cached answer as well as the DOM.
+      await full.click();
+      await more.waitFor();
+      await more.click();
+      await back.waitFor();
+      await checkSaved();
+      await capture("reopened");
+    }
     reader.off("request", record);
     const sequence = requests.map((req) => {
       const url = new URL(req.url());

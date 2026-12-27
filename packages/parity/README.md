@@ -563,7 +563,7 @@ Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/p
 
 ## Follow deep replies
 
-Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2877 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each of the six replies answers the preceding message.
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2879 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each reply answers the preceding message. The focused discussion has six replies and the full discussion edit uses two.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -581,9 +581,9 @@ try {
 }
 ```
 
-Only the changed runs should fail. Expect nine failed tests on each site. Vitest groups 38 altered observations into 34 reports because the light and dark runs share the same four saved vote assertions.
+Only the changed runs should fail. Expect ten failed tests on each site. The 40 altered observations include the same four saved vote assertions in the light and dark runs.
 
-The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures, the paid-only invitations add twelve and the saved votes add eight. Posting and editing from the focused thread add two each. The browser follows the real links throughout.
+The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures, the paid-only invitations add twelve and the saved votes add eight. Posting and editing from the focused thread add two each. Editing in the full discussion adds two more. The browser follows the real links throughout.
 
 Compare `packaged`, `ghost` and `worker` in the ignored `packages/parity/test-results/deep-replies/` directory. Match the viewport and step. The test centers **Read more replies** before the first click. Browser Back, the parent link and **See full discussion** each have their own landing check. Keep the desktop article first so it has no related reading below the discussion. See [navigation results and limits](../../migration/remediation/G15d-deep-replies.md).
 
@@ -618,6 +618,12 @@ Compare `editor`, `saved`, `direct` and `faded` in `packages/parity/test-results
 Add `-t 'Edit the fifth'` to the [deep reply commands](#follow-deep-replies) for the [focused edit](../../migration/remediation/G15d-focused-edit.md). Follow **Read more replies** as the author of reply 5, change “The west pier.” to “The east pier.” and save. Check that the editor opens with the caret at the end, reply 6 stays visible and only one PUT occurs. Verify the seven messages as the questioner. Return to the full discussion and follow the same link again to check the saved answer.
 
 Compare `open`, `editor`, `revised`, `saved` and `reopened` under `packages/parity/test-results/focused-edit/` by client and width. Changed mode appends a count read to the recorded sequence. Expect **Edit without reloading the discussion** to fail at both widths. The browser sends no such request.
+
+### Edit an answer in the full discussion
+
+Add `-t 'Edit a visible'` to each of the [deep reply commands](#follow-deep-replies) for the [three-message comparison](../../migration/remediation/G15d-full-edit.md). As the author of the answer to “Which pier?”, open the article without a fragment. Choose **Edit**, replace “The west pier.” with “The east pier.” and save. Verify one PUT, no further discussion requests and the original nesting. The questioner reads the three saved messages separately.
+
+Compare `open`, `editor`, `revised` and `saved` under `packages/parity/test-results/full-edit/` by client and width. Changed mode adds a count request to the observed sequence only. Expect **Edit without reloading the discussion** to fail at each width.
 
 ## Compare a reply to a reply
 
