@@ -114,7 +114,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "8ed337b608f4210764cec814264a93d394fd24437517cb8bf9d4213ec5ab0b1a" || // 3966065
     hex === "a30d1a42bb5b6a5f933795a475704e2ca257647d6ef3b220bee43096f20de879" || // d73ddaf
     hex === "e7bb5a2f8c14c22ff2a9f4f6669de362ee26d0d4d04bdf9462c2329b829842c9" || // 46fad3f
-    hex === "3cbc6664d74fc41b6ab075a0329640a567aa996db7923f4c7918a1c6b02c3ebc" // 5e2ea80
+    hex === "3cbc6664d74fc41b6ab075a0329640a567aa996db7923f4c7918a1c6b02c3ebc" || // 5e2ea80
+    hex === "623c8b1dda1ba48b56fae1d12d09ad6e928455747b0e6a69e7befac4b17158c8" // 87da172
     ? sourceFiles
     : null;
 }

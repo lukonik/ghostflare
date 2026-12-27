@@ -150,6 +150,25 @@ test("Source mid-page CTA and sidebar subscribe button follow members_enabled", 
   );
 });
 
+const previousArticle = article.replace(
+  "{% if preview and post.access and commentsMode != 'off' %} data-preview-comments{% endif %}",
+  "",
+);
+
+test("installedSource upgrades the 87da172 Source templates as a set", async () => {
+  const previous = {
+    default: layout,
+    index: listing,
+    post: previousArticle,
+    page: standalone,
+    signup,
+  };
+  expect(matchesSource(previous)).toBe(false);
+  const upgraded = await installedSource(previous);
+  expect(upgraded?.post).toBe(article);
+  expect(await installedSource({ ...previous, post: previousArticle + " " })).toBeNull();
+});
+
 test("installedSource upgrades the previous 5e2ea80 Source template set and rejects modified uploads", async () => {
   const previousDefault = layout
     .replace(' data-signup-access="{{ membersSignupAccess }}"', "")
@@ -200,7 +219,7 @@ test("installedSource upgrades the previous 5e2ea80 Source template set and reje
   const previousFiles = {
     default: previousDefault,
     index: previousIndex,
-    post: article,
+    post: previousArticle,
     page: standalone,
     signup,
   };

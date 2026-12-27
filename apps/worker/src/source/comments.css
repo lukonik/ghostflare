@@ -1,5 +1,5 @@
 .gh-comments {
-  margin-top: clamp(48px, 7vw, 80px);
+  margin-top: 48px;
   font-size: 15px;
   line-height: 1.55;
   overflow-wrap: anywhere;

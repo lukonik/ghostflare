@@ -480,6 +480,28 @@ Changed mode substitutes the upgrade destination for the first signup link in a 
 
 Only paid and Harbor Pass previews show the second paragraph. Check the prompt and the three related cards independently. A guest sees Subscribe now and Sign in on a restricted preview, even when the link simulates a free member. A member sees Upgrade your account even when simulating a public visitor. The paid card follows the real grant. See [results and limits](../../migration/remediation/G06b-preview-readers.md).
 
+## Compare Read more placement
+
+Use Chrome, Docker and frozen dependencies with loopback ports 37820 and 37821 free. Leave `PARITY_TARGET` unset. The [Source comparison](test/source-read-more.test.ts) removes Ghost’s starter post and supplies four related posts, a local image, a Harbor Pass draft, a guest and a complimentary subscriber. It checks the saved commenting policy and uses the [local comments app](comment-fixture.ts) for the loaded views.
+
+```powershell
+pnpm build
+try {
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/source-read-more.test.ts --reporter=verbose
+    pnpm parity test/source-read-more.test.ts --mode changed --reporter=verbose
+    pnpm parity test/source-read-more.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Changed mode subtracts 48 pixels from a copy of one measurement. Expect **full-all-guest-1280 Read more spacing** to fail on each site. Both restored runs should pass. When discussion appears, the test checks 48 pixels before it and 120 after it. See the [results](../../migration/remediation/G05f-read-more.md) for the widget heights.
+
+In the ignored `packages/parity/test-results/read-more/` directory, compare matching `ghost-` and `worker-` files at both widths. The first draft visits block the external script. Compare `full` with `local` for the same paid preview after supplying Ghost’s app. Compare `public` with `blocked` for the published guest view without that app. The Worker bundles its own live controls. Paid-only commenting runs without captures.
+
 ## Compare subscription changes
 
 Use Chrome, Docker and frozen dependencies from the workspace root. Leave loopback ports 2372–2374 free. The [comparison](test/billing-access.test.ts) starts a disposable publication, a mailbox and a [local Stripe substitute](stripe-provider.ts). It generates a new signing secret per run. No provider credentials or payment method are needed.

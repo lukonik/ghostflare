@@ -593,10 +593,12 @@ button.gh-form-input {
   margin-right: 4px;
 }
 
-/* Source post.hbs keeps four columns until the feed stacks on small screens. */
-.gh-main:has(+ .is-grid) .gh-article {
+/* In script-free previews retain Source's 48px discussion margin when the
+   article allows comments. Live discussions supply their own margin. */
+.gh-main:has(+ .is-grid) .gh-article:not([data-preview-comments]) {
   padding-bottom: 0;
 }
+/* Source post.hbs keeps four columns until the feed stacks on small screens. */
 .post-template .gh-container.is-grid {
   width: 100%;
   padding-inline: max(4vmin, 20px);

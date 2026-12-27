@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import type { APIRequestContext, APIResponse, Page, Response } from "playwright";
 import { assert, expect } from "vitest";
 import { fixture } from "./fixture";
-import { admin, followLink, requestLink } from "./member-helpers";
+import { admin, followLink, requestLink, worker } from "./member-helpers";
 import { singlePostFixture } from "./publication";
 
 export const settings = admin + "settings/";
@@ -15,6 +16,28 @@ export const reply = "The Sunday crossing leaves at eight.";
 export const readerName = "Harbor Reader";
 export const readerEmail = "reader@example.test";
 export const authorName = "Ferry Passenger";
+
+export const frame = 'iframe[title="comments-frame"]';
+const commentsScript = "https://cdn.jsdelivr.net/ghost/comments-ui@~1.6/umd/comments-ui.min.js";
+
+export async function loadLocalComments(page: Page) {
+  if (worker) return;
+  // Fulfill these requests from local fixtures. Other external resources remain blocked.
+  await page.route(commentsScript, (route) =>
+    route.fulfill({
+      path: fileURLToPath(import.meta.resolve("@tryghost/comments-ui/umd/comments-ui.min.js")),
+      contentType: "application/javascript",
+      headers: { "access-control-allow-origin": "*" },
+    }),
+  );
+  await page.route("https://fonts.bunny.net/css**", (route) =>
+    route.fulfill({ contentType: "text/css", body: "" }),
+  );
+}
+
+export function thread(page: Page) {
+  return worker ? page.locator("#comments") : page.frameLocator(frame);
+}
 
 export async function json(response: APIResponse | Response, status: number, description: string) {
   expect(response.status(), description).toBe(status);

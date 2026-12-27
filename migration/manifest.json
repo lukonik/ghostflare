@@ -2801,7 +2801,7 @@
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
-          120, 123, 124, 125, 126, 129
+          120, 123, 124, 125, 126, 129, 130
         ],
         "operations": [
           {
@@ -7464,6 +7464,30 @@
             "target": "apps/worker/src/posts/public.ts queries related posts with the current reader and no tier relation. apps/worker/src/source/post-card.liquid renders the filtered excerpt and lock.",
             "gaps": ["G06"],
             "issues": [129]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/comments.js",
+            "operation": "Use article access and the saved commenting policy to determine whether Source reserves discussion space",
+            "classification": "port",
+            "target": "apps/worker/src/source/post.liquid marks full previews when commenting is enabled. apps/worker/src/posts/public.ts keeps the interactive discussion on accessible published posts.",
+            "gaps": ["G05"],
+            "issues": [130]
+          },
+          {
+            "path": "ghost/content/themes/source",
+            "operation": "Space Read more below full and restricted previews and separate published discussion height from its margins",
+            "classification": "port",
+            "target": "apps/worker/src/source/screen.css retains 48px above the related section’s 120px gap on eligible script-free previews. apps/worker/src/source/comments.css gives live discussion a 48px top margin at both widths.",
+            "gaps": ["G05"],
+            "issues": [130]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/get.js",
+            "operation": "Show the four other posts in date order with a local thumbnail and reader-specific excerpts and locks below discussion",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts excludes the current article. apps/worker/src/source/post-card.liquid shows the image, permitted excerpt or lock for each related post.",
+            "gaps": ["G05"],
+            "issues": [130]
           }
         ],
         "status": "in-progress",
@@ -7581,7 +7605,8 @@
           "#124 · G15e · migration/remediation/G15e-test-refusals.md · packages/parity/test/newsletter-editor-test-refusals.test.ts · After the Owner cleared a refused subject on a deleted draft, both sites returned 404 with Post not found and null context. The ID and both slugs stayed absent. No submission or edition was created for the deleted draft.",
           "#125 · G15e · migration/remediation/G15e-test-audiences.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Paid and Harbor Pass included the protected paragraph in previews and local proofs on both sites. Channel Pass and free excluded it in HTML and plaintext. Each site accepted eight tests for nonmembers with zero editions and no subscriber message.",
           "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both sites returned false for paid_members_enabled with two saved tiers and no billing provider. Each accepted two local free proofs without the gated paragraph, subscriber delivery, draft changes or editions.",
-          "#129 · G06b · migration/remediation/G06b-preview-readers.md · packages/parity/test/preview-readers.test.ts · In 90 shared draft views per site, the selected audience controlled the protected text. The reader session determined the subscription links and related cards before, during and after a complimentary grant."
+          "#129 · G06b · migration/remediation/G06b-preview-readers.md · packages/parity/test/preview-readers.test.ts · In 90 shared draft views per site, the selected audience controlled the protected text. The reader session determined the subscription links and related cards before, during and after a complimentary grant.",
+          "#130 · G05f · migration/remediation/G05f-read-more.md · packages/parity/test/source-read-more.test.ts · At 1280 and 390 pixels both sites kept 120px before Read more and an additional 48px when discussion was enabled and the reader could see the full article. The comparison measured the discussion content separately."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -7696,7 +7721,8 @@
           "#124 · Independent review checked the real deletion, POST response, local attempt counts and fresh reads. See migration/sessions/phase-8.5.md for the work commit. Earlier lease changes remain open.",
           "#125 · Review checked the submitted paragraphs, subscriber state and private slugs. Existing-member personalization and live delivery remain outside this test. See migration/sessions/phase-8.5.md for the work commit.",
           "#126 · Independent review checked the scope of the free proof and unchanged subscriptions. Billing and existing-member personalization remain separate. See migration/sessions/phase-8.5.md for the work commit.",
-          "#129 · Independent review checked the separation of reader and preview state and 16 visual pairs. Full previews placed Read more higher on the Worker. Portal interaction and hosted caching remain unverified. See migration/sessions/phase-8.5.md for the work commit."
+          "#129 · Independent review checked the separation of reader and preview state and 16 visual pairs. Full previews placed Read more higher on the Worker. Portal interaction and hosted caching remain unverified. See migration/sessions/phase-8.5.md for the work commit.",
+          "#130 · Independent code and visual reviews checked Source spacing, reader access and discussion visibility. Loaded discussion controls still differ in height. Worker previews remain script-free. See migration/sessions/phase-8.5.md for the work commit."
         ]
       }
     },

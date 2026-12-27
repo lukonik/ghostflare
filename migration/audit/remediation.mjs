@@ -4000,6 +4000,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 130,
+    finding: "G05f",
+    group: "ghost",
+    tests: ["source-read-more.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/helpers/comments.js",
+        "Use article access and the saved commenting policy to determine whether Source reserves discussion space",
+      ],
+      [
+        "ghost/content/themes/source",
+        "Space Read more below full and restricted previews and separate published discussion height from its margins",
+      ],
+      [
+        "ghost/core/frontend/helpers/get.js",
+        "Show the four other posts in date order with a local thumbnail and reader-specific excerpts and locks below discussion",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

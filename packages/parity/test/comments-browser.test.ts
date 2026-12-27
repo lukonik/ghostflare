@@ -1,11 +1,12 @@
-import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright";
 import { expect, test } from "vitest";
 import {
   adminComments,
   authorName,
   checkMode,
+  frame,
   json,
+  loadLocalComments,
   membersComments,
   opener,
   postPath,
@@ -16,29 +17,17 @@ import {
   settings,
   setupDiscussion,
   signInReader,
+  thread,
 } from "../comment-fixture";
 import { fixture } from "../fixture";
 import { withMemberPublication, worker } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
 const capture = process.env.PARITY_COMMENT_SCREENSHOTS === "1";
-const frame = 'iframe[title="comments-frame"]';
-const commentsScript = "https://cdn.jsdelivr.net/ghost/comments-ui@~1.6/umd/comments-ui.min.js";
 
 async function prepareBrowser(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
-  if (worker) return;
-  // Fulfill these requests from local fixtures. Other external resources remain blocked.
-  await page.route(commentsScript, (route) =>
-    route.fulfill({
-      path: fileURLToPath(import.meta.resolve("@tryghost/comments-ui/umd/comments-ui.min.js")),
-      contentType: "application/javascript",
-      headers: { "access-control-allow-origin": "*" },
-    }),
-  );
-  await page.route("https://fonts.bunny.net/css**", (route) =>
-    route.fulfill({ contentType: "text/css", body: "" }),
-  );
+  await loadLocalComments(page);
 }
 
 async function screenshot(page: Page, scene: string, scrollTo: Locator) {
@@ -49,10 +38,6 @@ async function screenshot(page: Page, scene: string, scrollTo: Locator) {
     path: `test-results/comments/${worker ? "worker" : "ghost"}-${scene}-1280.png`,
     animations: "disabled",
   });
-}
-
-function thread(page: Page) {
-  return worker ? page.locator("#comments") : page.frameLocator(frame);
 }
 
 async function openDiscussion(page: Page) {
