@@ -4917,6 +4917,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 162,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Recheck the free reader’s participation on a new visit after a public discussion becomes paid-only",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/like-button.tsx",
+        "Show the saved like or dislike on the final reply with its removal label and selected icon",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/like-button.tsx",
+        "Check participation before removing an existing vote as well as before casting one",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/cta-popup.tsx",
+        "Invite the free reader to upgrade while keeping the selected vote and focused discussion visible underneath",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/generic-popup.tsx",
+        "Dismiss the invitation from a selected vote without losing the selection or changing the thread address",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Use the thread line color for the current background between the focused replies",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

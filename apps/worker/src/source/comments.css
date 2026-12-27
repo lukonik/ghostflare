@@ -1,4 +1,5 @@
 .gh-comments {
+  --thread-line: #d4d4d4;
   margin-top: 48px;
   font-size: 15px;
   line-height: 1.55;
@@ -220,8 +221,8 @@
   position: absolute;
   inset: 0 auto calc(-16px - var(--reply-gap, 0px)) -20px;
   width: 16px;
-  border-inline-start: 1px solid #d4d4d4;
-  border-block-end: 1px solid #d4d4d4;
+  border-inline-start: 1px solid var(--thread-line);
+  border-block-end: 1px solid var(--thread-line);
   border-end-start-radius: 16px;
 }
 
@@ -645,7 +646,7 @@
 .gh-comment-hidden::before {
   position: absolute;
   inset: 36px auto 0 16px;
-  border-inline-start: 1px solid #d4d4d4;
+  border-inline-start: 1px solid var(--thread-line);
   content: "";
 }
 
@@ -726,7 +727,7 @@
   position: absolute;
   /* Start four pixels below the avatar, accounting for the byline above this body. */
   inset: calc(36px - 10px - var(--label) * 1.375) auto 0 16px;
-  border-inline-start: 1px solid #d4d4d4;
+  border-inline-start: 1px solid var(--thread-line);
   content: "";
 }
 
@@ -736,8 +737,8 @@
   inset-inline-start: 0;
   width: 16px;
   height: 48px;
-  border-inline-start: 1px solid #d4d4d4;
-  border-block-end: 1px solid #d4d4d4;
+  border-inline-start: 1px solid var(--thread-line);
+  border-block-end: 1px solid var(--thread-line);
   border-end-start-radius: 16px;
   content: "";
 }
@@ -815,7 +816,7 @@
   color: rgb(0 0 0 / 75%);
 }
 
-.gh-comment-controls > button[aria-expanded="true"] {
+.gh-comment-controls > button:is([aria-expanded="true"], [aria-pressed="true"]) {
   color: rgb(0 0 0 / 90%);
 }
 
@@ -824,12 +825,22 @@
   stroke: none;
 }
 
+.gh-comment-controls > button[aria-pressed="true"] svg {
+  fill: black;
+  stroke: black;
+}
+
 .has-light-text .gh-comment-controls > button[aria-expanded="true"] {
   color: rgb(255 255 255 / 90%);
 }
 
 .has-light-text .gh-comment-controls > button[aria-expanded="true"] svg {
   fill: white;
+}
+
+.has-light-text .gh-comment-controls > button[aria-pressed="true"] svg {
+  fill: white;
+  stroke: white;
 }
 
 .gh-comments .gh-comment-controls button:hover {
@@ -887,6 +898,10 @@
   color: #dc2626;
 }
 
+.has-light-text .gh-comments {
+  --thread-line: #404040;
+}
+
 .has-light-text .gh-comment {
   color: rgb(255 255 255 / 85%);
 }
@@ -916,6 +931,10 @@
   color: white;
 }
 
+.has-light-text .gh-comment-controls > button[aria-pressed="true"] {
+  color: rgb(255 255 255 / 90%);
+}
+
 @container (width < 640px) {
   .gh-comment {
     --indent: 40px;
@@ -938,11 +957,6 @@
   .gh-comment-replies:has(> .gh-comment-continue)::before {
     height: 48px;
   }
-}
-
-.gh-comments-actions [aria-pressed="true"] {
-  color: var(--accent);
-  font-weight: 700;
 }
 
 .gh-comments-dialog .gh-comments-actions {

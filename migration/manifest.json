@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161
+          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162
         ],
         "status": "in-progress",
         "evidence": [
@@ -2255,7 +2255,8 @@
           "#158 · G15d · migration/remediation/G15d-deep-replies.md · packages/parity/test/deep-replies.test.ts · Both local Ghost clients and the Worker showed four reply levels on desktop and three on the phone. The subscriber followed the remaining replies and returned by browser Back, parent and full discussion links. The author reread all six relationships.",
           "#159 · G15d · migration/remediation/G15d-direct-reply.md · packages/parity/test/deep-replies.test.ts · Direct entry and reload centered and temporarily marked only reply 5 on both Ghost clients and the Worker. Back returned to reply 4 on desktop and reply 3 on a phone. All seven messages and relationships matched on reread.",
           "#160 · G15d · migration/remediation/G15d-guest-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the Worker offered sign-up and sign-in, kept the focused thread through dismissal and passed the chosen reply to Portal. Generic sign-in had no destination. Staff found seven messages and no votes.",
-          "#161 · G15d · migration/remediation/G15d-paid-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost builds and the Worker showed the paid invitation for Reply, Like and Dislike at two widths. Guest sign-in carried the final answer’s URL and free members opened plans. All seven messages and zero votes were preserved."
+          "#161 · G15d · migration/remediation/G15d-paid-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost builds and the Worker showed the paid invitation for Reply, Like and Dislike at two widths. Guest sign-in carried the final answer’s URL and free members opened plans. All seven messages and zero votes were preserved.",
+          "#162 · G15d · migration/remediation/G15d-saved-votes.md · packages/parity/test/deep-replies.test.ts · After a change to paid-only comments, a free reader’s removal controls open the invitation. Both votes stay selected on reload and fresh member and staff reads agree."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2288,7 +2289,8 @@
           "#158 · Independent visual review caught a 420px desktop browser Back difference. Measuring the position before expanding the thread corrected it. Code review caught an inaccessible guest invitation. The existing sign-up and sign-in controls now appear after Reply. Popup parity and direct deep links remain open. See migration/sessions/phase-8.5.md for the work commit.",
           "#159 · Independent code review identified a gap in the visibility check. The comparison now checks each message body. Visual review of 30 captures confirmed the target and parent positions within two pixels and the earlier desktop footer difference. See migration/sessions/phase-8.5.md for the work commit.",
           "#160 · Independent code review found that a second keyboard action could keep a stale destination. The comparison now checks the latest answer. Independent visual review matched 30 captures with about a one-pixel desktop offset after dismissal. See migration/sessions/phase-8.5.md for the work commit.",
-          "#161 · Independent review found no blocker for these actions with zero prior votes. Visual review of 60 captures matched the invitations and focus states with small spacing differences after dismissal. Previously cast votes need a separate comparison. See migration/sessions/phase-8.5.md for the work commit."
+          "#161 · Independent review found no blocker for these actions with zero prior votes. Visual review of 60 captures matched the invitations and focus states with small spacing differences after dismissal. Previously cast votes need a separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
+          "#162 · Independent review confirmed the participation check and flagged the selected color on dark backgrounds. See migration/remediation/G15d-saved-votes.md for verification and migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3522,6 +3524,54 @@
             "target": "apps/worker/src/source/comments.js and source.js · Guest sign-in includes the selected answer’s URL. Upgrade now opens plans without a redirect.",
             "gaps": ["G15"],
             "issues": [161]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Recheck the free reader’s participation on a new visit after a public discussion becomes paid-only",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Evaluate the saved discussion policy and membership separately from the article’s visibility and vote history.",
+            "gaps": ["G15"],
+            "issues": [162]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/like-button.tsx",
+            "operation": "Show the saved like or dislike on the final reply with its removal label and selected icon",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and comments.css · Keep the button label, icon fill and count in sync with the member’s vote on light and dark backgrounds.",
+            "gaps": ["G15"],
+            "issues": [162]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/like-button.tsx",
+            "operation": "Check participation before removing an existing vote as well as before casting one",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Open the paid invitation before choosing a vote request. Keep direct API removal separate.",
+            "gaps": ["G15"],
+            "issues": [162]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/cta-popup.tsx",
+            "operation": "Invite the free reader to upgrade while keeping the selected vote and focused discussion visible underneath",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Display the free member’s invitation without sending a discussion request or moving the underlying thread.",
+            "gaps": ["G15"],
+            "issues": [162]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/generic-popup.tsx",
+            "operation": "Dismiss the invitation from a selected vote without losing the selection or changing the thread address",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Escape keeps focus on the selected button. Closing by pointer leaves focus on the page. Reload restores the vote.",
+            "gaps": ["G15"],
+            "issues": [162]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Use the thread line color for the current background between the focused replies",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.css · The lines between the answers use a darker gray on dark backgrounds, including after either dismissal.",
+            "gaps": ["G15"],
+            "issues": [162]
           }
         ]
       }

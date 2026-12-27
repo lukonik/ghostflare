@@ -29,9 +29,9 @@ const messages = [
   "Thank you.",
 ];
 
-async function seed(staff: Page, author: Page, reader: Page, width: number) {
+async function seed(staff: Page, author: Page, reader: Page, suffix: number | string) {
   const response = await staff.request.post(admin + "posts/", {
-    data: { posts: [{ title: "Early ferry " + width, html: fixture.html, status: "published" }] },
+    data: { posts: [{ title: "Early ferry " + suffix, html: fixture.html, status: "published" }] },
     params: { source: "html" },
   });
   const [post] = (await json(response, 201, "Publish the timetable")).posts;
@@ -266,6 +266,62 @@ async function checkPrompt(page: Page, box: Locator, close: Locator, audience: A
   });
 }
 
+function observeInvitation(page: Page, folder: string, limit: number, focusUrl: string) {
+  const discussion = thread(page);
+  const popup = worker ? page.getByRole("dialog") : page.frameLocator('iframe[title="ctaPopup"]');
+  const box = popup.getByTestId("cta-box");
+  const close = worker
+    ? popup.getByRole("button", { name: "Close" })
+    : popup.getByRole("button", { name: "", exact: true });
+  const writes: string[] = [];
+  function observe(request: Request) {
+    if (request.method() !== "GET" && new URL(request.url()).pathname.startsWith(membersComments))
+      writes.push(request.method());
+  }
+  page.on("request", observe);
+  async function checkDiscussion() {
+    expect(page.url()).toBe(focusUrl);
+    expect(await discussion.getByTestId("count").innerText()).toBe("7 comments");
+    expect(await discussion.getByTestId("comment-content").allInnerTexts()).toEqual(
+      messages.slice(limit),
+    );
+    expect(await discussion.getByTestId("comment-content").last().isVisible()).toBe(true);
+    expect(Math.abs((await page.locator(".gh-comments").boundingBox())!.y)).toBeLessThan(1);
+    expect(await discussion.getByTestId("back-to-parent").isVisible()).toBe(true);
+    expect(await discussion.getByTestId("see-full-discussion").isVisible()).toBe(true);
+    expect(await discussion.getByTestId("reply-form").count()).toBe(0);
+    expect(await discussion.getByTestId("cta-box").first().isVisible()).toBe(false);
+    expect(await discussion.locator("mark").count()).toBe(0);
+    expect(writes).toEqual([]);
+  }
+  async function capture(scene: string) {
+    if (changed) return;
+    await page.mouse.move(0, 0);
+    await page.screenshot({
+      animations: "disabled",
+      path:
+        "test-results/" +
+        folder +
+        "-actions/" +
+        target +
+        "-" +
+        scene +
+        "-" +
+        page.viewportSize()!.width +
+        ".png",
+    });
+  }
+  return {
+    discussion,
+    box,
+    close,
+    checkDiscussion,
+    capture,
+    writes,
+    stop: () => page.off("request", observe),
+  };
+}
+
 // Exercise the pinned CTA and reply-signin-redirect cases with a real thread and Portal.
 test.each([
   {
@@ -294,51 +350,13 @@ test.each([
     const page = viewer;
     await page.setViewportSize(viewport);
     await identity(page, free, readerEmail);
-    const discussion = thread(page);
-    const popup = worker ? page.getByRole("dialog") : page.frameLocator('iframe[title="ctaPopup"]');
-    const box = popup.getByTestId("cta-box");
-    const close = worker
-      ? popup.getByRole("button", { name: "Close" })
-      : popup.getByRole("button", { name: "", exact: true });
-    const writes: string[] = [];
-    function observe(request: Request) {
-      if (request.method() !== "GET" && new URL(request.url()).pathname.startsWith(membersComments))
-        writes.push(request.method());
-    }
-    page.on("request", observe);
     const focusUrl = article + hash(limit + 1);
-    async function checkDiscussion() {
-      expect(page.url()).toBe(focusUrl);
-      expect(await discussion.getByTestId("count").innerText()).toBe("7 comments");
-      expect(await discussion.getByTestId("comment-content").allInnerTexts()).toEqual(
-        messages.slice(limit),
-      );
-      expect(await discussion.getByTestId("comment-content").last().isVisible()).toBe(true);
-      expect(Math.abs((await page.locator(".gh-comments").boundingBox())!.y)).toBeLessThan(1);
-      expect(await discussion.getByTestId("back-to-parent").isVisible()).toBe(true);
-      expect(await discussion.getByTestId("see-full-discussion").isVisible()).toBe(true);
-      expect(await discussion.getByTestId("reply-form").count()).toBe(0);
-      expect(await discussion.getByTestId("cta-box").first().isVisible()).toBe(false);
-      expect(await discussion.locator("mark").count()).toBe(0);
-      expect(writes).toEqual([]);
-    }
-    async function capture(scene: string) {
-      if (changed) return;
-      await page.mouse.move(0, 0);
-      await page.screenshot({
-        animations: "disabled",
-        path:
-          "test-results/" +
-          audience +
-          "-actions/" +
-          target +
-          "-" +
-          scene +
-          "-" +
-          viewport.width +
-          ".png",
-      });
-    }
+    const { discussion, box, close, checkDiscussion, capture, stop, writes } = observeInvitation(
+      page,
+      audience,
+      limit,
+      focusUrl,
+    );
     const actions = ["Reply", "Like", "Dislike"];
     if (audience === "guest") actions.push("Switch reply", "Inline");
     for (const action of actions) {
@@ -428,7 +446,7 @@ test.each([
         .toBe(expected);
       expect(writes).toEqual([]);
     }
-    page.off("request", observe);
+    stop();
     await identity(page, free, readerEmail);
     await verifySaved();
     // Only the staff response exposes dislike totals.
@@ -440,5 +458,148 @@ test.each([
     const counts = ids.map((id) => ({ id, count: { likes: 0, dislikes: 0 } }));
     expect(saved.comments).toMatchObject([{ ...counts[0], replies: counts.slice(1) }]);
     if (audience !== "guest") await setMode(staff, "all");
+  });
+});
+
+async function castVote(staff: Page, author: Page, reader: Page, vote: "like" | "dislike") {
+  const { post, ids, saved } = await seed(staff, author, reader, vote);
+  const article = new URL("/" + post.slug + "/", reader.url()).href;
+  const response = await reader.request.post(membersComments + ids[6] + "/" + vote + "/");
+  expect(response.status(), "Cast a " + vote + " under All members").toBe(204);
+  async function verifyVote() {
+    const member = await json(
+      await reader.request.get(membersComments + "post/" + post.id + "/"),
+      200,
+      "Reread the reader’s selection",
+    );
+    const comments = saved.map((message, i) => ({
+      ...message,
+      liked: i === 6 && vote === "like",
+      disliked: i === 6 && vote === "dislike",
+    }));
+    expect(member.comments).toMatchObject([{ ...comments[0], replies: comments.slice(1) }]);
+    const totals = await json(
+      await staff.request.get(adminComments + ids[0] + "/"),
+      200,
+      "Reread staff totals including dislikes",
+    );
+    const counts = comments.map(({ id, liked, disliked }) => ({
+      id,
+      count: { likes: Number(liked), dislikes: Number(disliked) },
+    }));
+    expect(totals.comments).toMatchObject([{ ...counts[0], replies: counts.slice(1) }]);
+  }
+  await verifyVote();
+  return { vote, ids, article, verifyVote };
+}
+
+// Keep the same pair of votes across both widths. The article remains public throughout.
+test.each([
+  { theme: "light", port: 2870 },
+  { theme: "dark", port: 2872 },
+])("Saved votes survive a change to paid-only comments ($theme)", async ({ theme, port }) => {
+  const articles: Awaited<ReturnType<typeof castVote>>[] = [];
+  const dark = theme === "dark";
+  await withReplyReaders(port, async (staff, author, reader) => {
+    if (!articles.length) {
+      if (dark) {
+        const settings = await staff.request.put(admin + "custom_theme_settings/", {
+          data: { custom_theme_settings: [{ key: "site_background_color", value: "#121212" }] },
+        });
+        expect(settings.status()).toBe(200);
+      }
+      articles.push(await castVote(staff, author, reader, "like"));
+      articles.push(await castVote(staff, author, reader, "dislike"));
+      await setMode(staff, "paid");
+      await routeAssets(reader);
+    }
+    const width = reader.viewportSize()!.width;
+    const limit = width === 390 ? 3 : 4;
+    for (const { vote, ids, article, verifyVote } of articles) {
+      const focusUrl = article + "#ghost-comments-" + ids[limit + 1];
+      const { discussion, box, close, checkDiscussion, capture, writes, stop } = observeInvitation(
+        reader,
+        "saved-" + vote + (dark ? "-dark" : ""),
+        limit,
+        focusUrl,
+      );
+      expect((await reader.goto(article))?.status()).toBe(200);
+      await discussion.getByTestId("continue-thread-button").click();
+      await discussion.getByTestId("back-to-parent").waitFor();
+      await expect
+        .poll(async () => Math.abs((await reader.locator(".gh-comments").boundingBox())!.y))
+        .toBeLessThan(1);
+      const answer = discussion.getByTestId("animated-comment").last();
+      const trigger = answer.getByTestId(vote + "-button");
+      const focused = () => trigger.evaluate((el) => el === document.activeElement);
+      async function checkSelection() {
+        expect(await answer.getByTestId("comment-content").innerText()).toBe(messages[6]);
+        const like = answer.getByTestId("like-button");
+        const dislike = answer.getByTestId("dislike-button");
+        expect(await like.getAttribute("aria-label")).toBe(
+          vote === "like" ? "Remove like" : "Like",
+        );
+        expect(await dislike.getAttribute("aria-label")).toBe(
+          vote === "dislike" ? "Remove dislike" : "Dislike",
+        );
+        expect(await like.innerText()).toBe(vote === "like" ? "1" : "0");
+        for (const button of [like, dislike]) {
+          const filled = await button
+            .locator("svg")
+            .evaluate((el) => getComputedStyle(el).fill !== "none");
+          expect
+            .soft(filled, "Show the selected " + vote + " at " + width + "px")
+            .toBe(button === like ? vote === "like" : vote === "dislike");
+        }
+      }
+      await checkDiscussion();
+      await checkSelection();
+      await capture("selected");
+      const color = () => trigger.evaluate((el) => getComputedStyle(el).color);
+      const selectedColor = dark ? "rgba(255, 255, 255, 0.9)" : "rgba(0, 0, 0, 0.9)";
+      await expect.poll(color).toBe(selectedColor);
+      await trigger.hover();
+      await trigger.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      expect(await color()).toBe(selectedColor);
+      const requests: string[] = [];
+      function record(request: Request) {
+        if (new URL(request.url()).pathname.startsWith(membersComments))
+          requests.push(request.method());
+      }
+      reader.on("request", record);
+      for (const step of ["escape", "close"]) {
+        await trigger.click();
+        await checkPrompt(reader, box, close, "paid-free");
+        expect(await focused()).toBe(true);
+        await checkDiscussion();
+        await checkSelection();
+        if (step === "escape") {
+          await capture("invitation");
+          await reader.keyboard.press("Escape");
+        } else await close.click();
+        await box.waitFor({ state: "hidden", timeout: 5000 });
+        if (step === "escape") expect(await focused()).toBe(true);
+        else
+          expect(await reader.evaluate(() => document.activeElement === document.body)).toBe(true);
+        await checkDiscussion();
+        await checkSelection();
+        await capture(step);
+      }
+      reader.off("request", record);
+      expect
+        .soft(
+          changed ? [...requests, "DELETE"] : requests,
+          "Keep the saved " + vote + " at " + width + "px",
+        )
+        .toEqual([]);
+      expect((await reader.reload())?.status()).toBe(200);
+      await discussion.getByTestId("back-to-parent").waitFor();
+      expect(reader.url()).toBe(focusUrl);
+      await checkSelection();
+      await verifyVote();
+      await identity(reader, true, readerEmail);
+      expect(writes).toEqual([]);
+      stop();
+    }
   });
 });

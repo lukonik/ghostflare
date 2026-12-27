@@ -798,8 +798,8 @@ function discussion(section) {
         likeCount.textContent = String(likes);
       };
       const flipVote = async (score) => {
+        if (!canComment) return inviteToComment(id);
         const removing = vote === score;
-        if (!removing && !canComment) return inviteToComment(id);
         like.disabled = true;
         dislike.disabled = true;
         error.textContent = "";

@@ -236,6 +236,8 @@ As a guest under **All members**, choose **Reply**, **Like** or **Dislike** on a
 
 With **Paid-members only** selected for comments, [the same actions](../migration/remediation/G15d-paid-actions.md) invite guests to become paid members. **Sign in** still includes the selected answer’s address. A signed-in free member sees only **Upgrade now**. Without a payment provider, Portal opens the plans screen and reports that no paid plans are available.
 
+If a free member voted before that change, the [saved vote](../migration/remediation/G15d-saved-votes.md) stays selected on the next visit. **Remove like** and **Remove dislike** open the upgrade invitation. Dismissing it leaves the vote and the reading position intact.
+
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 
 The [Admin reply list](../packages/parity/README.md#compare-staff-reply-counts) at `GET /ghost/api/admin/comments/{id}/replies/` gives each row a direct reply count, likes, dislikes and reports. Use `?include=count.replies,count.direct_replies` for just the two reply counts. Staff can still read a hidden answer and its snippet. If its author deletes it while the response remains published, everyone gets the answer row with null HTML and `[removed]` in the response snippet.
