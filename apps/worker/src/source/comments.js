@@ -200,14 +200,36 @@ function discussion(section) {
     append(template.content, target);
   }
 
-  function compose(text) {
-    const paragraph = node("p");
+  function commentLines(text) {
+    const result = document.createDocumentFragment();
     const lines = text.split("\n");
     for (const [index, line] of lines.entries()) {
-      if (index) paragraph.append(node("br"));
-      paragraph.append(line);
+      if (index) result.append(node("br"));
+      result.append(line);
     }
+    return result;
+  }
+
+  function compose(text) {
+    const paragraph = node("p");
+    paragraph.append(commentLines(text));
     return paragraph.outerHTML;
+  }
+
+  function editedHtml(markup) {
+    const copy = markup.cloneNode(true);
+    copy.querySelector("br[data-caret]")?.remove();
+    // Only visible text can add a line break. A newline inside an href
+    // belongs to the saved destination.
+    const walker = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    while (text) {
+      const next = walker.nextNode();
+      if (text.data.includes("\n")) text.replaceWith(commentLines(text.data));
+      text = next;
+    }
+    // Replacing the entire selection can remove the paragraph itself.
+    return copy.querySelector("p") ? copy.innerHTML : "<p>" + copy.innerHTML + "</p>";
   }
 
   function editableMarkup(html) {
@@ -226,17 +248,13 @@ function discussion(section) {
     ) {
       return content;
     }
-    // Keep the anchor in the editable text so deleting or repeating words
-    // cannot move it to a different label.
+    // Keep each destination on its own anchor, even when the labels match.
+    // A display-only span or nested formatting must not replace saved markup.
     const paragraph = content.firstChild;
-    if (
-      content.childNodes.length === 1 &&
-      paragraph.nodeName === "P" &&
-      (paragraph.childElementCount === 1 ||
-        (paragraph.childElementCount === 2 && paragraph.lastElementChild.nodeName === "BR")) &&
-      paragraph.firstElementChild.matches("a[href]") &&
-      !paragraph.firstElementChild.childElementCount
-    ) {
+    if (content.childNodes.length !== 1 || paragraph.nodeName !== "P") return;
+    const [first, second, extra] = paragraph.children;
+    const textLink = (element) => element?.matches("a[href]") && !element.childElementCount;
+    if (!extra && textLink(first) && (!second || second.nodeName === "BR" || textLink(second))) {
       return content;
     }
   }
@@ -980,11 +998,7 @@ function discussion(section) {
             save(text) {
               let html = comment.html;
               if (saved.markup) {
-                const copy = saved.markup.cloneNode(true);
-                copy.querySelector("br[data-caret]")?.remove();
-                html = copy.innerHTML.replaceAll("\n", "<br>");
-                // Replacing the entire selection can remove the paragraph itself.
-                if (!copy.querySelector("p")) html = "<p>" + html + "</p>";
+                html = editedHtml(saved.markup);
               } else if (text === saved.original + "\n") {
                 // Keep links in the original paragraph when only the shortcut added a break.
                 html = html.replace(/<\/p>$/, "<br></p>");

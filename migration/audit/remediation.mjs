@@ -5305,6 +5305,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 175,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends edit-comment.test.ts from #134.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Load both links in the author’s question or direct answer and focus the end on each visit",
+      ],
+      [
+        "clients/comments-ui/src/utils/editor.ts",
+        "Edit between and after two identical link labels without moving either destination",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Serialize the two links in order after each revision of the paragraph",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Submit each two-link revision once with only the target ID and the edited HTML",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Replace the two-link question or answer and show the edited label without losing the reply below it",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

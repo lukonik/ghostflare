@@ -450,7 +450,7 @@ Only the changed runs should fail. They add ten pixels to a copy of the first me
 
 ## Compare edits to a saved comment
 
-Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853, 2883–2888, 2891–2892 and 2897–2900 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
+Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853, 2883–2888, 2891–2892 and 2897–2906 free. The unchanged telephone link check runs on the Worker alone with an automatically assigned port. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -503,6 +503,19 @@ Check that the highlight covers only the linked comment. The editor should focus
 Playwright pauses the browser clock during the quick edit so capturing the editor cannot use up the highlight interval. It resumes the clock after the saved view and waits for the mark to disappear. The other visit waits for the highlight to fade before opening the editor.
 
 Expect eight failures per site at **The submitted link keeps its destination** with `--mode changed` and this filter. The comparison substitutes `/other/` for `/maps/` in copies of the requests. Compare `*-highlight-*.png` in the edit folder across clients, widths and actions. The captures leave the browser at its reading position.
+
+### Edit between and after two links
+
+Add `-t "two links"` to the [edit commands](#compare-edits-to-a-saved-comment). Leave ports 2901–2904 free. Use the plain article URL for a question with one answer and for a direct answer with a response. Both authors start with “Check the route first and the route again.” The first “the route” points to `/maps/`. The second points to `/updates/`.
+
+1. Choose **Edit**. From the end, move left to just after “first”, erase that word and type `today`. Choose **Save** and reload both subscribers’ views.
+2. Choose **Edit** again. At the end, replace “again.” with `tomorrow.` and save. Reload both views again.
+
+Check the two underlined labels in order, including the destination of each one. Compare the caret, requests, edited label, replies, denied writes and fresh reads with the [paired results](../../migration/remediation/G15d-two-links.md). Compare `*-two-links-*.png` in the edit folder at both widths. The `writer` capture shows the subscriber who made the edit and `other` shows the other subscriber after reload.
+
+With this filter and `--mode changed`, expect four failures per site at **The first route still points to the map** and four at **The second route still points to updates**. The comparison duplicates the second destination in a copy of the first request and the first destination in a copy of the second request.
+
+To check a line feed inside a saved address, use `-t "newline in its destination"` with ports 2905–2906 free. The question uses `/ma&#10;ps/` for the first link. Open **Edit** and choose **Save** without typing. The link must keep the line feed in its address. In changed mode, replacing the line feed with `<br>` in a copy of the submitted address should fail twice per site at **A newline in the first destination stays inside the link**.
 
 ## Compare discussion sorting
 

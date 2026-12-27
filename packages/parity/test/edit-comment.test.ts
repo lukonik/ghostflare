@@ -329,12 +329,18 @@ async function compare(page: Page, reader: Page, guest: Page, data: Discussion) 
   await thread(reader).getByRole("link", { name: "the route", exact: true }).waitFor();
 }
 
-async function checkRoute(container: Locator) {
-  const link = container.locator("a");
-  expect(await link.count()).toBe(1);
+async function checkRoute(container: Locator, destinations = ["/maps/"]) {
+  const links = container.locator("a");
+  expect(await links.count()).toBe(destinations.length);
+  for (const [index, href] of destinations.entries()) {
+    await checkRouteLink(links.nth(index), href);
+  }
+}
+
+async function checkRouteLink(link: Locator, href: string) {
   expect(await link.innerText()).toBe("the route");
   expect(await link.isVisible()).toBe(true);
-  expect(await link.getAttribute("href")).toBe("/maps/");
+  expect(await link.getAttribute("href")).toBe(href);
   expect(await link.getAttribute("target")).toBe("_blank");
   expect(await link.getAttribute("rel")).toBe("ugc noopener noreferrer nofollow");
   expect(
@@ -458,20 +464,16 @@ async function openEdit(
   author.on("request", record);
   await row.getByTestId("more-button").first().getByRole("button").first().click();
   const edit = row.getByRole("button", { name: "Edit", exact: true });
-  if (visit) {
-    await edit.waitFor();
-    expect(await row.getByRole("button", { name: "Delete", exact: true }).isVisible()).toBe(true);
-    await visit.beforeEdit();
-  }
+  await edit.waitFor();
+  expect(await row.getByRole("button", { name: "Delete", exact: true }).isVisible()).toBe(true);
+  await visit?.beforeEdit();
   await edit.click();
-  if (visit) {
-    await author.mouse.move(0, 0);
-    await editor.waitFor();
-    await visit.editing();
-    expect(await editor.locator("mark").count()).toBe(0);
-    expect(await form.getByRole("button", { name: "Cancel", exact: true }).isEnabled()).toBe(true);
-    expect(await form.getByRole("button", { name: "Save", exact: true }).isEnabled()).toBe(true);
-  }
+  await author.mouse.move(0, 0);
+  await editor.waitFor();
+  await visit?.editing();
+  expect(await editor.locator("mark").count()).toBe(0);
+  expect(await form.getByRole("button", { name: "Cancel", exact: true }).isEnabled()).toBe(true);
+  expect(await form.getByRole("button", { name: "Save", exact: true }).isEnabled()).toBe(true);
 
   async function save(
     body: string,
@@ -668,12 +670,12 @@ test("Edit a linked question during and after its highlight", async () => {
   });
 });
 
-async function editLinkedAnswer(
+async function seedLinkedAnswer(
   staff: Page,
   author: Page,
   reader: Page,
   guest: Page,
-  timing?: Timing,
+  body: string,
 ) {
   const question = "Which pier?";
   const response = "Thank you.";
@@ -683,7 +685,7 @@ async function editLinkedAnswer(
     reader,
     author.viewportSize()!.width,
     html(question),
-    linked,
+    body,
   );
   const nested = {
     parent_id: id,
@@ -707,7 +709,7 @@ async function editLinkedAnswer(
     in_reply_to_id: null,
     member: { name: readerName },
     status: "published",
-    html: linked,
+    html: body,
     edited_at: null,
   };
   async function read(expected: object) {
@@ -737,12 +739,12 @@ async function editLinkedAnswer(
       },
     ]);
   }
-  async function check(page: Page, text: string, edited: boolean) {
+  async function check(page: Page, text: string, edited: boolean, destinations?: string[]) {
     const root = thread(page);
     const bodies = root.getByTestId("comment-content");
     await expect.poll(() => bodies.allInnerTexts()).toEqual([question, text, response]);
     expect(await root.getByTestId("count").innerText()).toBe("3 comments");
-    await checkRoute(bodies.nth(1));
+    await checkRoute(bodies.nth(1), destinations);
     expect(await bodies.locator("br").count()).toBe(0);
     const rows = root.getByTestId("animated-comment");
     for (const [i, key] of [id, child, last.id].entries()) {
@@ -755,6 +757,23 @@ async function editLinkedAnswer(
     }
   }
   await read(answer);
+  return { path, child, answer, check, read };
+}
+
+async function editLinkedAnswer(
+  staff: Page,
+  author: Page,
+  reader: Page,
+  guest: Page,
+  timing?: Timing,
+) {
+  const { path, child, answer, check, read } = await seedLinkedAnswer(
+    staff,
+    author,
+    reader,
+    guest,
+    linked,
+  );
   await author.goto(path);
   await check(author, firstLine, false);
   const visit = timing ? await followLink(reader, path, child, timing, true) : undefined;
@@ -793,6 +812,180 @@ test("Edit a linked answer during and after its highlight", async () => {
     const guest = await openViewer();
     for (const timing of ["during", "after"] as const)
       await editLinkedAnswer(staff, author, reader, guest, timing);
+  });
+});
+
+const destinations = ["/maps/", "/updates/"];
+function twoRoutes(middle: string, end: string) {
+  const link = (href: string) =>
+    '<a target="_blank" rel="ugc noopener noreferrer nofollow" href="' + href + '">the route</a>';
+  return {
+    text: "Check the route " + middle + " and the route " + end,
+    body: html("Check " + link("/maps/") + " " + middle + " and " + link("/updates/") + " " + end),
+  };
+}
+
+const initialRoutes = twoRoutes("first", "again.");
+
+async function editTwoLinks(
+  writer: Page,
+  other: Page,
+  guest: Page,
+  id: string,
+  targetRow: "question" | "answer",
+  check: (viewer: Page, text: string, edited: boolean) => Promise<void>,
+  verify: (comments: unknown, stored: string) => Promise<void>,
+) {
+  let current = initialRoutes;
+  for (const between of [true, false]) {
+    const scene = "two-links-" + targetRow + (between ? "-between" : "-after");
+    const next = twoRoutes("today", between ? "again." : "tomorrow.");
+    const suffix = between ? " and the route again." : "";
+    const remove = between ? "first" : "again.";
+    const type = between ? "today" : "tomorrow.";
+    await capture(writer, scene + "-before");
+    const { row, editor, save, checkWritesAfterReload } = await openEdit(
+      writer,
+      other,
+      guest,
+      id,
+      targetRow === "answer",
+    );
+    await checkCommentInput(editor, current.text);
+    await checkRoute(editor, destinations);
+    expect(
+      await row
+        .getByText(targetRow === "answer" ? "Thank you." : reply, { exact: true })
+        .isVisible(),
+    ).toBe(true);
+    await capture(writer, scene + "-opened");
+    for (let i = 0; i < suffix.length; i++) await writer.keyboard.press("ArrowLeft");
+    await checkCommentInput(editor, current.text, current.text.length - suffix.length);
+    for (let i = 0; i < remove.length; i++) await writer.keyboard.press("Backspace");
+    await writer.keyboard.type(type);
+    await checkCommentInput(editor, next.text, next.text.length - suffix.length);
+    await checkRoute(editor, destinations);
+    await capture(writer, scene + "-typed");
+    const { comments, stored } = await save(next.body, {
+      label: between
+        ? "The first route still points to the map"
+        : "The second route still points to updates",
+      alter: (value) =>
+        between ? value.replace("/maps/", "/updates/") : value.replace("/updates/", "/maps/"),
+    });
+    await check(writer, next.text, true);
+    await capture(writer, scene + "-saved");
+    await verify(comments, stored);
+    for (const viewer of [writer, other]) {
+      await viewer.reload();
+      await check(viewer, next.text, true);
+      await capture(viewer, scene + (viewer === writer ? "-writer" : "-other"));
+    }
+    checkWritesAfterReload();
+    current = next;
+  }
+}
+
+test("Edit between and after two links in a question", async () => {
+  await withReplyReaders(2901, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    const data = await seed(
+      staff,
+      author,
+      reader,
+      author.viewportSize()!.width,
+      initialRoutes.body,
+    );
+    const { id, child } = data;
+    async function check(viewer: Page, text: string, edited: boolean) {
+      await checkThread(viewer, data, text, edited);
+      const row = thread(viewer).getByTestId("animated-comment").first();
+      await checkRoute(row.getByTestId("comment-content").first(), destinations);
+      expect(await row.getByTestId("animated-comment").count()).toBe(1);
+    }
+    await checkStored(guest, data, initialRoutes.body, false);
+    for (const viewer of [author, reader]) {
+      await viewer.goto(data.path);
+      await check(viewer, initialRoutes.text, false);
+    }
+    await editTwoLinks(author, reader, guest, id, "question", check, async (comments, stored) => {
+      expect(comments).toMatchObject([
+        {
+          parent_id: null,
+          member: { name: authorName },
+          status: "published",
+          replies: [
+            {
+              id: child,
+              parent_id: id,
+              in_reply_to_id: null,
+              html: html(reply),
+              member: { name: readerName },
+              edited_at: null,
+            },
+          ],
+        },
+      ]);
+      await checkStored(guest, data, stored, true);
+    });
+  });
+});
+
+test("Edit between and after two links in a direct answer", async () => {
+  await withReplyReaders(2903, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    const { path, child, answer, check, read } = await seedLinkedAnswer(
+      staff,
+      author,
+      reader,
+      guest,
+      initialRoutes.body,
+    );
+    for (const viewer of [author, reader]) {
+      await viewer.goto(path);
+      await check(viewer, initialRoutes.text, false, destinations);
+    }
+    await editTwoLinks(
+      reader,
+      author,
+      guest,
+      child,
+      "answer",
+      (viewer, text, edited) => check(viewer, text, edited, destinations),
+      async (comments, stored) => {
+        const revised = { ...answer, html: stored, edited_at: expect.any(String) };
+        expect(comments).toMatchObject([revised]);
+        await read(revised);
+      },
+    );
+  });
+});
+
+test("Save an unchanged link with a newline in its destination", async () => {
+  await withReplyReaders(2905, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    const original = initialRoutes.body.replace("/maps/", "/ma&#10;ps/");
+    const stored = original.replace("&#10;", "\n");
+    const data = await seed(staff, author, reader, author.viewportSize()!.width, original);
+    await checkStored(guest, data, stored, false);
+    await author.goto(data.path);
+    await checkThread(author, data, initialRoutes.text, false);
+    const { editor, save, checkWritesAfterReload } = await openEdit(author, reader, guest, data.id);
+    await checkCommentInput(editor, initialRoutes.text);
+    await save(stored, {
+      label: "A newline in the first destination stays inside the link",
+      alter: (value) => value.replace("\n", "<br>"),
+    });
+    await checkStored(guest, data, stored, true);
+    for (const viewer of [author, reader]) {
+      await viewer.goto(data.path);
+      await checkThread(viewer, data, initialRoutes.text, true);
+      await checkRoute(thread(viewer).getByTestId("comment-content").first(), [
+        "/ma\nps/",
+        "/updates/",
+      ]);
+    }
+    checkWritesAfterReload();
   });
 });
 

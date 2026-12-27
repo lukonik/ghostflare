@@ -196,6 +196,8 @@ Choose **Edit** to [correct a saved question](../packages/parity/README.md#compa
 
 For a question or direct answer with [one link in a single paragraph](../packages/parity/README.md#edit-words-after-a-link), replace the words after the link and choose **Save**. The underlined label should still point to the same destination. Reload as the other subscriber and check the link and any replies.
 
+If your question or answer is one plain paragraph with [two links that share a label](../packages/parity/README.md#edit-between-and-after-two-links), you can edit the words between or after them and choose **Save**. Both links keep their destinations when you reopen the comment and edit it again. An inserted line break or other formatting can still cause links to disappear.
+
 Follow the timestamp link to [your own question or answer](../packages/parity/README.md#edit-a-highlighted-comment). You can choose **Edit** as soon as the text is highlighted. The editor keeps the link and leaves out the yellow highlight. If you save quickly, the revised text stays highlighted for the rest of the original interval. Waiting for the highlight to fade before editing gives the same saved result.
 
 After saving a linked question with **Ctrl+Enter**, reopen **Edit**. Press **Left Arrow** once to edit the words before the break, or start typing on the empty second line. Save, reload and edit the second line again. The link on the first line and the line break should survive both saves.

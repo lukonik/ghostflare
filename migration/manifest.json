@@ -2222,7 +2222,7 @@
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
-          167, 168, 169, 170, 171, 172, 173, 174
+          167, 168, 169, 170, 171, 172, 173, 174, 175
         ],
         "status": "in-progress",
         "evidence": [
@@ -2269,7 +2269,8 @@
           "#171 · G15d · migration/remediation/G15d-saved-break.md · packages/parity/test/edit-comment.test.ts · After Ctrl+Enter and reload, both Ghost clients and the corrected Worker kept the link, one break and the existing reply when the questioner changed the words before the break. The direct edit added no break. Both subscribers’ reloads and denied edits agreed at both widths.",
           "#172 · G15d · migration/remediation/G15d-further-edits.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the link when adding and revising a second line and when changing the words after a link in a direct answer. Both subscribers saw the same authors, nesting and edits after reload. Guest and cross-member writes were refused.",
           "#173 · G15d · migration/remediation/G15d-quote.md · packages/parity/test/edit-comment.test.ts · On both Ghost clients and the Worker, an unchanged save and a last-word edit kept the two quoted paragraphs, separate final paragraph, hard break and answer. Both subscribers reloaded the edited question. Guest and cross-member writes were refused.",
-          "#174 · G15d · migration/remediation/G15d-highlight.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the link in a question or direct answer edited during or after its highlight. The mark stayed out of the editor and the request. Both subscribers saw the revision and replies after reload."
+          "#174 · G15d · migration/remediation/G15d-highlight.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the link in a question or direct answer edited during or after its highlight. The mark stayed out of the editor and the request. Both subscribers saw the revision and replies after reload.",
+          "#175 · G15d · migration/remediation/G15d-two-links.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept two identical labels linked to different destinations after editing between and after them in a question and a direct answer. Both subscribers saw the revised paragraph and replies on reload. An unchanged save kept a line feed inside the first address."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2315,7 +2316,8 @@
           "#171 · Independent review verified the caret and request checks and flagged edits with text after the break for separate comparison. Visual review compared 26 Ghost and Worker pairs. The previous desktop footer difference remains on the direct edit. See migration/sessions/phase-8.5.md for the work commit.",
           "#172 · Independent review identified a lost caret during a reply update. The Worker regression in packages/parity/test/deep-replies.test.ts now passes for a draft and a saved break. The #169 decision remains open. See migration/remediation/G15d-further-edits.md for visual review and migration/sessions/phase-8.5.md for the work commit.",
           "#173 · Independent review caught a stored telephone link lost on an unchanged save. The Worker regression checks both the plain display and the preserved destination. See migration/remediation/G15d-quote.md for visual review and migration/sessions/phase-8.5.md for the work commit.",
-          "#174 · Independent review checked the filtered editor input and the original highlight timer on replacement. See migration/remediation/G15d-highlight.md for the timing checks and visual comparison and migration/sessions/phase-8.5.md for the work commit."
+          "#174 · Independent review checked the filtered editor input and the original highlight timer on replacement. See migration/remediation/G15d-highlight.md for the timing checks and visual comparison and migration/sessions/phase-8.5.md for the work commit.",
+          "#175 · Independent review caught a changed address when Save converted a line feed in an attribute to a break. The regression checks that the address survives an unchanged save. See migration/remediation/G15d-two-links.md for comparisons and migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -4117,6 +4119,46 @@
             "target": "apps/worker/src/source/comments.js · Apply the active highlight to the replacement row with the same ID and clear it on the original timer.",
             "gaps": ["G15"],
             "issues": [174]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+            "operation": "Load both links in the author’s question or direct answer and focus the end on each visit",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Open the filtered paragraph in the existing editor and place the caret after the last word.",
+            "gaps": ["G15"],
+            "issues": [175]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/editor.ts",
+            "operation": "Edit between and after two identical link labels without moving either destination",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep each text link in its original position while the author changes the surrounding words.",
+            "gaps": ["G15"],
+            "issues": [175]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/form.tsx",
+            "operation": "Serialize the two links in order after each revision of the paragraph",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep both anchors in the edited paragraph and convert newlines to breaks only in text nodes.",
+            "gaps": ["G15"],
+            "issues": [175]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Submit each two-link revision once with only the target ID and the edited HTML",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Send the revised paragraph in one PUT to the member comment endpoint.",
+            "gaps": ["G15"],
+            "issues": [175]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Replace the two-link question or answer and show the edited label without losing the reply below it",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Render the returned question and replies or replace the matching answer with its descendants intact.",
+            "gaps": ["G15"],
+            "issues": [175]
           }
         ]
       }
