@@ -450,7 +450,7 @@ Only the changed runs should fail. They add ten pixels to a copy of the first me
 
 ## Compare edits to a saved comment
 
-Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853, 2883–2888 and 2891–2892 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
+Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853, 2883–2888, 2891–2892 and 2897–2900 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -493,6 +493,16 @@ Add `-t "saved quote"` to the [edit commands](#compare-edits-to-a-saved-comment)
 Check for two paragraphs beside the accent bar followed by a separate paragraph and one saved break. Compare the PUT, response and fresh public read. Reload as both subscribers and check the edited label, bylines and reply. Compare `*-quote-*.png` in the edit folder. The changed runs remove only the enclosing quote tags in copies of the PUTs. Expect four failures per site at **Save preserves the quote around both paragraphs**.
 
 On the Worker, run the restored command with `-t "display-only link"` for the [unchanged save regression](../../migration/remediation/G15d-quote.md#unchanged-links). The telephone label stays plain in the discussion. Verify that the stored destination survives Save.
+
+### Edit a highlighted comment
+
+Add `-t "highlight"` to the [edit commands](#compare-edits-to-a-saved-comment). At both widths follow the timestamp URL as the author of the [linked question or answer](#edit-words-after-a-link). Open the author menu and choose **Edit** while the text is yellow. Replace `first.` with `before boarding.` and choose **Save**. On another article repeat the edit after the highlight has disappeared.
+
+Check that the highlight covers only the linked comment. The editor should focus the end of the text and keep the link without the highlight. A quick save should show the revised text highlighted briefly. The later save should leave the text unmarked. Reload the direct URL and the other subscriber’s plain article URL. Check both readers’ views, the exact PUT, public read and refused edits against the [paired results](../../migration/remediation/G15d-highlight.md).
+
+Playwright pauses the browser clock during the quick edit so capturing the editor cannot use up the highlight interval. It resumes the clock after the saved view and waits for the mark to disappear. The other visit waits for the highlight to fade before opening the editor.
+
+Expect eight failures per site at **The submitted link keeps its destination** with `--mode changed` and this filter. The comparison substitutes `/other/` for `/maps/` in copies of the requests. Compare `*-highlight-*.png` in the edit folder across clients, widths and actions. The captures leave the browser at its reading position.
 
 ## Compare discussion sorting
 

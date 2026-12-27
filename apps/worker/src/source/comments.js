@@ -210,7 +210,11 @@ function discussion(section) {
     return paragraph.outerHTML;
   }
 
-  function editableMarkup(content) {
+  function editableMarkup(html) {
+    // The displayed paragraph may be wrapped in a temporary permalink mark.
+    // Start Edit from the saved HTML through the same filter as the reader.
+    const content = node("div");
+    receiveMarkup(content, html);
     // Keep the filtered blocks together. Flattening to innerText loses the
     // boundary between the quoted paragraphs and the author's own words.
     if (
@@ -962,7 +966,7 @@ function discussion(section) {
         editing,
         value,
         original: value,
-        markup: editing && editableMarkup(content),
+        markup: editing && editableMarkup(comment.html),
       };
       drafts.set(id, saved);
       const draft = editing
@@ -1112,6 +1116,8 @@ function discussion(section) {
     const body = node("div", "", "gh-comment-body");
     body.append(content, controls, error, editor);
     row.append(header, body, descendants);
+    // A quick edit replaces the row while its original highlight is still active.
+    if (activeHighlight?.id === row.id) activeHighlight.decorate(row);
     const saved = drafts.get(id);
     if (saved?.posted) drafts.delete(id);
     else if (saved?.editing && owns && !commentingDisabled) openEditor(true, true);
@@ -1214,24 +1220,27 @@ function discussion(section) {
     list.replaceChildren(links, renderComment(parent, root.id, group));
   }
 
-  let clearHighlight;
+  let activeHighlight;
   function highlight(row) {
     const marks = [];
-    for (const paragraph of row.querySelectorAll(
-      ":scope > .gh-comment-body > .gh-comment-content p",
-    )) {
-      const mark = node("mark");
-      mark.append(...paragraph.childNodes);
-      paragraph.append(mark);
-      marks.push(mark);
+    function decorate(target) {
+      for (const paragraph of target.querySelectorAll(
+        ":scope > .gh-comment-body > .gh-comment-content p",
+      )) {
+        const mark = node("mark");
+        mark.append(...paragraph.childNodes);
+        paragraph.append(mark);
+        marks.push(mark);
+      }
     }
     const timeout = setTimeout(clear, 3000);
     function clear() {
       clearTimeout(timeout);
       for (const mark of marks) mark.replaceWith(...mark.childNodes);
-      clearHighlight = undefined;
+      activeHighlight = undefined;
     }
-    clearHighlight = clear;
+    activeHighlight = { id: row.id, decorate, clear };
+    decorate(row);
   }
 
   function centerComment(row, behavior) {
@@ -1309,7 +1318,7 @@ function discussion(section) {
     // A newer jump can keep the same hash, for example when a comment saves.
     const current = ++navigation;
     deferredHash = undefined;
-    clearHighlight?.();
+    activeHighlight?.clear();
     const superseded = () =>
       current !== navigation ||
       (location.hash !== hash && !(followingAnswer && location.hash === "#ghost-comments"));
@@ -1586,7 +1595,7 @@ function discussion(section) {
         // Sorting replaces the list without following the address again.
         // A lookup for the previous order must not pull in another page.
         navigation++;
-        clearHighlight?.();
+        activeHighlight?.clear();
       } else if (!appending) void jumpToComment({ savedId, afterEdit });
       else if (deferredHash === location.hash && document.getElementById(deferredHash.slice(1))) {
         void jumpToComment({ hashChange: true });

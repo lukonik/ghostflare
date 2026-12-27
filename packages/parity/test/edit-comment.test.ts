@@ -16,6 +16,7 @@ import {
   staffLogin,
   thread,
 } from "../comment-fixture";
+import { checkLanding } from "../comment-links";
 import { fixture } from "../fixture";
 import { admin, withMemberPublication, worker } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
@@ -31,9 +32,13 @@ const linked =
 
 async function capture(page: Page, scene: string) {
   if (changed) return;
-  await page.locator(".gh-comments").evaluate((node) => node.scrollIntoView({ block: "center" }));
+  const direct = scene.startsWith("highlight-");
+  // Preserve the landing position and let the temporary mark fade naturally.
+  if (!direct)
+    await page.locator(".gh-comments").evaluate((node) => node.scrollIntoView({ block: "center" }));
   await page.screenshot({
-    animations: "disabled",
+    // Finish the other subscriber's plain article fade before comparing it.
+    animations: direct && new URL(page.url()).hash ? "allow" : "disabled",
     path: `test-results/edit-comment/${target}-${scene}-${page.viewportSize()?.width}.png`,
   });
 }
@@ -370,7 +375,76 @@ const edits = {
   revise: { remove: "ticket.", type: "pass.", ending: "first.<br>Bring a pass." },
 };
 
-async function openEdit(author: Page, reader: Page, guest: Page, id: string, answer = false) {
+type Timing = "during" | "after";
+const timedPages = new WeakSet<Page>();
+
+async function followLink(page: Page, path: string, id: string, timing: Timing, answer: boolean) {
+  const scene = "highlight-" + (answer ? "answer-" : "question-") + timing;
+  const address = new URL(path + "#ghost-comments-" + id, page.url()).href;
+  const root = thread(page);
+  const body = root.getByTestId("comment-content").nth(answer ? 1 : 0);
+  const marks = root.locator("mark:visible");
+  async function checkMark(text?: string) {
+    expect(page.url()).toBe(address);
+    expect(await marks.allInnerTexts()).toEqual(text ? [text] : []);
+    if (text) await checkRoute(marks);
+  }
+  async function land(text: string) {
+    await body.locator("mark").waitFor({ timeout: 5000 });
+    await checkLanding(page, body);
+    await checkMark(text);
+  }
+  async function fade() {
+    await body.locator("mark").waitFor({ state: "detached", timeout: 5000 });
+    await checkMark();
+  }
+  if (!timedPages.has(page)) {
+    await page.clock.install();
+    timedPages.add(page);
+  }
+  await page.goto(address);
+  await land(firstLine);
+  // Screenshots and keyboard input can outlast the three-second highlight on
+  // a busy machine. Hold browser time only for the quick edit, then let the
+  // original timeout remove the mark. The later edit waits for a real fade.
+  if (timing === "during") await page.clock.pauseAt(await page.evaluate(() => Date.now() + 150));
+  else await fade();
+  await capture(page, scene + "-before");
+  return {
+    scene,
+    async beforeEdit() {
+      await checkMark(timing === "during" ? firstLine : undefined);
+    },
+    async editing() {
+      if (timing === "during") await page.clock.runFor(100);
+      await checkMark();
+    },
+    async saved() {
+      await checkMark(timing === "during" ? "Check the route before boarding." : undefined);
+      await capture(page, scene + "-saved");
+      if (timing === "during") {
+        await page.clock.resume();
+        await fade();
+      }
+    },
+    async reloaded(viewer: Page, text: string) {
+      if (viewer === page) return land(text);
+      expect(new URL(viewer.url()).hash).toBe("");
+      expect(await thread(viewer).locator("mark").count()).toBe(0);
+    },
+  };
+}
+
+type DirectVisit = Awaited<ReturnType<typeof followLink>>;
+
+async function openEdit(
+  author: Page,
+  reader: Page,
+  guest: Page,
+  id: string,
+  answer = false,
+  visit?: DirectVisit,
+) {
   const endpoint = membersComments + id + "/";
   const row = thread(author)
     .getByTestId("animated-comment")
@@ -383,7 +457,21 @@ async function openEdit(author: Page, reader: Page, guest: Page, id: string, ans
   }
   author.on("request", record);
   await row.getByTestId("more-button").first().getByRole("button").first().click();
-  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  const edit = row.getByRole("button", { name: "Edit", exact: true });
+  if (visit) {
+    await edit.waitFor();
+    expect(await row.getByRole("button", { name: "Delete", exact: true }).isVisible()).toBe(true);
+    await visit.beforeEdit();
+  }
+  await edit.click();
+  if (visit) {
+    await author.mouse.move(0, 0);
+    await editor.waitFor();
+    await visit.editing();
+    expect(await editor.locator("mark").count()).toBe(0);
+    expect(await form.getByRole("button", { name: "Cancel", exact: true }).isEnabled()).toBe(true);
+    expect(await form.getByRole("button", { name: "Save", exact: true }).isEnabled()).toBe(true);
+  }
 
   async function save(
     body: string,
@@ -413,6 +501,7 @@ async function openEdit(author: Page, reader: Page, guest: Page, id: string, ans
     expect(comments).toMatchObject([{ id, html: stored, edited_at: expect.any(String) }]);
     await form.waitFor({ state: "hidden" });
     expect(await row.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await visit?.saved();
     for (const actor of [guest, reader]) {
       const denial = await actor.request.put(endpoint, {
         data: { comments: [{ id, html: html("Changed") }] },
@@ -437,12 +526,13 @@ async function editRoute(
   guest: Page,
   id: string,
   action: keyof typeof edits,
+  visit?: DirectVisit,
 ) {
   const shortcut = action === "keyboard";
   const { remove, type, ending } = edits[action];
   const hasBreak = ending.includes("<br>");
   const savedBreak = hasBreak && !shortcut;
-  const scene = "link-" + action;
+  const scene = visit?.scene ?? "link-" + action;
   const original = firstLine + (action === "revise" ? ticket : "");
   const text = "Check the route " + ending.replace("<br>", "");
   const body = linked.replace("first.", ending);
@@ -452,6 +542,7 @@ async function editRoute(
     guest,
     id,
     action === "answer",
+    visit,
   );
   await checkCommentInput(editor, original);
   await checkRoute(editor);
@@ -459,7 +550,7 @@ async function editRoute(
   if (action === "answer") {
     expect(await row.getByText("Thank you.", { exact: true }).isVisible()).toBe(true);
   }
-  if (savedBreak || action === "answer") await capture(author, scene + "-opened");
+  if (visit || savedBreak || action === "answer") await capture(author, scene + "-opened");
   if (action === "reopen") {
     await author.keyboard.press("ArrowLeft");
     await checkCommentInput(editor, original);
@@ -497,6 +588,7 @@ async function editLinkedQuestion(
   guest: Page,
   data: Discussion,
   action: Exclude<keyof typeof edits, "answer">,
+  visit?: DirectVisit,
 ) {
   const { id, child } = data;
   const { comments, text, stored, scene, hasBreak, checkWritesAfterReload } = await editRoute(
@@ -505,6 +597,7 @@ async function editLinkedQuestion(
     guest,
     id,
     action,
+    visit,
   );
   expect(comments).toMatchObject([{ replies: [{ id: child, parent_id: id, html: html(reply) }] }]);
   async function check(page: Page) {
@@ -517,11 +610,12 @@ async function editLinkedQuestion(
     }
   }
   await check(author);
-  await capture(author, scene + "-saved");
+  if (!visit) await capture(author, scene + "-saved");
   await checkStored(guest, data, stored, true);
   for (const viewer of [author, reader]) {
     await viewer.reload();
     await check(viewer);
+    await visit?.reloaded(viewer, text);
     await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
   }
   checkWritesAfterReload();
@@ -559,111 +653,146 @@ test("Edit words on a second line after a saved link", async () => {
   });
 });
 
+test("Edit a linked question during and after its highlight", async () => {
+  await withReplyReaders(2897, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    for (const timing of ["during", "after"] as const) {
+      const data = await seed(staff, author, reader, author.viewportSize()!.width, linked);
+      await checkStored(guest, data, linked, false);
+      await reader.goto(data.path);
+      await checkThread(reader, data, firstLine, false);
+      const visit = await followLink(author, data.path, data.id, timing, false);
+      await checkThread(author, data, firstLine, false);
+      await editLinkedQuestion(author, reader, guest, data, "save", visit);
+    }
+  });
+});
+
+async function editLinkedAnswer(
+  staff: Page,
+  author: Page,
+  reader: Page,
+  guest: Page,
+  timing?: Timing,
+) {
+  const question = "Which pier?";
+  const response = "Thank you.";
+  const { path, postId, id, child } = await seed(
+    staff,
+    author,
+    reader,
+    author.viewportSize()!.width,
+    html(question),
+    linked,
+  );
+  const nested = {
+    parent_id: id,
+    in_reply_to_id: child,
+    html: html(response),
+  };
+  const [last] = (
+    await json(
+      await author.request.post(membersComments, {
+        data: { comments: [{ post_id: postId, ...nested }] },
+      }),
+      201,
+      "Respond to the linked answer",
+    )
+  ).comments;
+  expect(last.id).toEqual(expect.any(String));
+  expect(new Set([id, child, last.id]).size).toBe(3);
+  const answer = {
+    id: child,
+    parent_id: id,
+    in_reply_to_id: null,
+    member: { name: readerName },
+    status: "published",
+    html: linked,
+    edited_at: null,
+  };
+  async function read(expected: object) {
+    const result = await json(
+      await guest.request.get(membersComments + "post/" + postId + "/"),
+      200,
+      "Read the public thread",
+    );
+    expect(result.comments).toMatchObject([
+      {
+        id,
+        html: html(question),
+        member: { name: authorName },
+        status: "published",
+        parent_id: null,
+        edited_at: null,
+        replies: [
+          expected,
+          {
+            ...nested,
+            id: last.id,
+            member: { name: authorName },
+            status: "published",
+            edited_at: null,
+          },
+        ],
+      },
+    ]);
+  }
+  async function check(page: Page, text: string, edited: boolean) {
+    const root = thread(page);
+    const bodies = root.getByTestId("comment-content");
+    await expect.poll(() => bodies.allInnerTexts()).toEqual([question, text, response]);
+    expect(await root.getByTestId("count").innerText()).toBe("3 comments");
+    await checkRoute(bodies.nth(1));
+    expect(await bodies.locator("br").count()).toBe(0);
+    const rows = root.getByTestId("animated-comment");
+    for (const [i, key] of [id, child, last.id].entries()) {
+      const row = rows.nth(i);
+      expect(await row.getByTestId("animated-comment").count()).toBe(2 - i);
+      const link = row.locator('a[href="#ghost-comments-' + key + '"]');
+      expect(await link.evaluate((el) => el.parentElement!.innerText.includes("(edited)"))).toBe(
+        edited && i === 1,
+      );
+    }
+  }
+  await read(answer);
+  await author.goto(path);
+  await check(author, firstLine, false);
+  const visit = timing ? await followLink(reader, path, child, timing, true) : undefined;
+  if (!visit) await reader.goto(path);
+  await check(reader, firstLine, false);
+  const { comments, text, stored, scene, checkWritesAfterReload } = await editRoute(
+    reader,
+    author,
+    guest,
+    child,
+    "answer",
+    visit,
+  );
+  const revised = { ...answer, html: stored, edited_at: expect.any(String) };
+  expect(comments).toMatchObject([revised]);
+  await check(reader, text, true);
+  if (!visit) await capture(reader, scene + "-saved");
+  await read(revised);
+  for (const viewer of [author, reader]) {
+    await viewer.reload();
+    await check(viewer, text, true);
+    await visit?.reloaded(viewer, text);
+    await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
+  }
+  checkWritesAfterReload();
+}
+
 test("Edit words after a link in a direct answer with a response", async () => {
   await withReplyReaders(2887, async (staff, author, reader, _id, openViewer) => {
+    await editLinkedAnswer(staff, author, reader, await openViewer());
+  });
+});
+
+test("Edit a linked answer during and after its highlight", async () => {
+  await withReplyReaders(2899, async (staff, author, reader, _id, openViewer) => {
     const guest = await openViewer();
-    const question = "Which pier?";
-    const response = "Thank you.";
-    const { path, postId, id, child } = await seed(
-      staff,
-      author,
-      reader,
-      author.viewportSize()!.width,
-      html(question),
-      linked,
-    );
-    const nested = {
-      parent_id: id,
-      in_reply_to_id: child,
-      html: html(response),
-    };
-    const [last] = (
-      await json(
-        await author.request.post(membersComments, {
-          data: { comments: [{ post_id: postId, ...nested }] },
-        }),
-        201,
-        "Respond to the linked answer",
-      )
-    ).comments;
-    expect(last.id).toEqual(expect.any(String));
-    expect(new Set([id, child, last.id]).size).toBe(3);
-    const answer = {
-      id: child,
-      parent_id: id,
-      in_reply_to_id: null,
-      member: { name: readerName },
-      status: "published",
-      html: linked,
-      edited_at: null,
-    };
-    async function read(expected: object) {
-      const result = await json(
-        await guest.request.get(membersComments + "post/" + postId + "/"),
-        200,
-        "Read the public thread",
-      );
-      expect(result.comments).toMatchObject([
-        {
-          id,
-          html: html(question),
-          member: { name: authorName },
-          status: "published",
-          parent_id: null,
-          edited_at: null,
-          replies: [
-            expected,
-            {
-              ...nested,
-              id: last.id,
-              member: { name: authorName },
-              status: "published",
-              edited_at: null,
-            },
-          ],
-        },
-      ]);
-    }
-    async function check(page: Page, text: string, edited: boolean) {
-      const root = thread(page);
-      const bodies = root.getByTestId("comment-content");
-      await expect.poll(() => bodies.allInnerTexts()).toEqual([question, text, response]);
-      expect(await root.getByTestId("count").innerText()).toBe("3 comments");
-      await checkRoute(bodies.nth(1));
-      expect(await bodies.locator("br").count()).toBe(0);
-      const rows = root.getByTestId("animated-comment");
-      for (const [i, key] of [id, child, last.id].entries()) {
-        const row = rows.nth(i);
-        expect(await row.getByTestId("animated-comment").count()).toBe(2 - i);
-        const link = row.locator('a[href="#ghost-comments-' + key + '"]');
-        expect(await link.evaluate((el) => el.parentElement!.innerText.includes("(edited)"))).toBe(
-          edited && i === 1,
-        );
-      }
-    }
-    await read(answer);
-    for (const viewer of [author, reader]) {
-      await viewer.goto(path);
-      await check(viewer, firstLine, false);
-    }
-    const { comments, text, stored, scene, checkWritesAfterReload } = await editRoute(
-      reader,
-      author,
-      guest,
-      child,
-      "answer",
-    );
-    const revised = { ...answer, html: stored, edited_at: expect.any(String) };
-    expect(comments).toMatchObject([revised]);
-    await check(reader, text, true);
-    await capture(reader, scene + "-saved");
-    await read(revised);
-    for (const viewer of [author, reader]) {
-      await viewer.reload();
-      await check(viewer, text, true);
-      await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
-    }
-    checkWritesAfterReload();
+    for (const timing of ["during", "after"] as const)
+      await editLinkedAnswer(staff, author, reader, guest, timing);
   });
 });
 

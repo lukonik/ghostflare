@@ -5277,6 +5277,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 174,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends edit-comment.test.ts from #134.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Follow a first-thread permalink to the author’s linked question or direct answer and revisit it after editing",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show the temporary highlight only on the selected paragraph outside the active editor",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Open Edit during or after the highlight with the link intact and the caret after the final word",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Submit the revised text after a highlighted link without changing its destination or including the temporary mark",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Keep the original highlight deadline when Save replaces the question or direct answer and preserves its replies",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
