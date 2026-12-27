@@ -407,6 +407,47 @@ The [report identifier check](test/report-uuid.test.ts) uses ports 2690–2692. 
 
 Each provider state covers six staff roles and an anonymous browser. The tests check reporting credentials and four stats endpoints with a working provider, a 503 after a known hit and no configuration. The outage case also tests recovery. The Worker checks that the tracker on a warm permalink isolates a signed-in member from anonymous readers, honors setting changes and stays off the private preview after withdrawal. Inspect paired screenshots under ignored `packages/parity/test-results/publication-analytics/`. See [G10](../../migration/gaps.md#g10) for interpretation.
 
+## Compare a saved comment and its author menu
+
+Follow the [discussion prerequisites](#compare-post-discussion-and-moderation). Leave ports 2806 and 2807 free. The [saved comment test](test/saved-comment.test.ts) uses a guest and two free subscribers on a public Source article with All members selected. The synthetic sign-in messages stay in the local mailbox.
+
+**Use the client built from the pin for Copy link.** The published Comments UI package and the pinned source both say 1.6.0. Only the pinned source includes Copy link. The first run below checks the packaged menu with Edit and Delete. The second Ghost run uses a separate build from the verified checkout. The Worker always uses its own discussion code.
+
+From the repository root, use PowerShell with Git, tar and pnpm. The temporary build uses Ghost’s own package manager version, workspace and frozen lockfile. It needs registry access on a cold cache. Keep the extracted files outside the repository and private.
+
+```powershell
+node reference/checkout.mjs
+if ($LASTEXITCODE) { throw "Check the Ghost pin" }
+$client = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
+git -C upstream/ghost archive --format=tar --output="$client/client.tar" HEAD package.json pnpm-workspace.yaml pnpm-lock.yaml .pnpmfile.mjs patches tools/configs packages/i18n clients/comments-ui
+tar -xf "$client/client.tar" -C "$client"
+Push-Location $client
+try {
+  pnpm --filter "@tryghost/comments-ui..." install --frozen-lockfile --ignore-scripts
+  if ($LASTEXITCODE) { throw "Check the client dependencies" }
+  pnpm --filter "@tryghost/comments-ui" run build
+  if ($LASTEXITCODE) { throw "Check the client build" }
+} finally {
+  Pop-Location
+}
+
+pnpm build
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/saved-comment.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/saved-comment.test.ts --mode changed --reporter=verbose
+    pnpm parity test/saved-comment.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They add ten pixels to a copy of the first measured row height at **guest saved row height**. Compare the `ghost` and `worker` captures in ignored `packages/parity/test-results/saved-comment/` by state and width. The `packaged` captures document the two-action menu separately. See [results and limits](../../migration/remediation/G15d-saved-comment.md) for mobile clipping and permalink navigation.
+
 ## Compare discussion prompts
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2804 and 2805. The [comparison](test/discussion-prompts.test.ts) serves Comments UI 1.6.0 and Portal 2.72.0 locally on Ghost. Each publication has one guest, one free subscriber, a public article and a related post. Only the fixture mailbox receives a sign-in link. Leave payment providers disconnected.

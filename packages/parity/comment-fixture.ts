@@ -20,12 +20,14 @@ export const authorName = "Ferry Passenger";
 export const frame = 'iframe[title="comments-frame"]';
 const commentsScript = "https://cdn.jsdelivr.net/ghost/comments-ui@~1.6/umd/comments-ui.min.js";
 
-export async function loadLocalComments(page: Page) {
+export async function loadLocalComments(page: Page, bundle?: string) {
   if (worker) return;
   // Fulfill these requests from local fixtures. Other external resources remain blocked.
   await page.route(commentsScript, (route) =>
     route.fulfill({
-      path: fileURLToPath(import.meta.resolve("@tryghost/comments-ui/umd/comments-ui.min.js")),
+      path:
+        bundle ??
+        fileURLToPath(import.meta.resolve("@tryghost/comments-ui/umd/comments-ui.min.js")),
       contentType: "application/javascript",
       headers: { "access-control-allow-origin": "*" },
     }),

@@ -40,6 +40,15 @@ function discussion(section) {
         "M17 14V2",
       ],
       reply: ["M2 10l8-8v5c6 0 11 3 12 11-3-4-7-5-12-5v5Z"],
+      more: ["M4.5 16h.01 M12 16h.01 M19.5 16h.01"],
+      link: [
+        "M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2",
+        "M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2",
+      ],
+      check: ["M4 12l5 5L20 6"],
+      edit: ["M3 17 17 3a3 3 0 0 1 4 4L7 21l-5 1z", "M14 6l4 4"],
+      delete: ["M3 6h18M9 6V3h6v3M6 6v15h12V6M10 10v7M14 10v7"],
+      report: ["M4 22V4q4-3 8 0t8 0v11q-4 3-8 0t-8 0"],
     };
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
@@ -50,7 +59,7 @@ function discussion(section) {
       viewBox: "0 0 24 24",
       fill: "none",
       stroke: "currentColor",
-      "stroke-width": "1.75",
+      "stroke-width": name === "more" ? "4.5" : "1.75",
       "stroke-linecap": "round",
       "stroke-linejoin": "round",
     }))
@@ -78,13 +87,28 @@ function discussion(section) {
   }
 
   function timeLabel(date) {
-    const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
-    if (minutes < 1) return "Just now";
-    const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto", style: "long" });
-    if (minutes < 60) return relative.format(-minutes, "minute");
-    if (minutes < 1440) return relative.format(-Math.floor(minutes / 60), "hour");
-    if (minutes < 10080) return relative.format(-Math.floor(minutes / 1440), "day");
-    return date.toLocaleDateString(undefined, { dateStyle: "medium" });
+    const now = new Date();
+    const seconds = Math.round((now - date) / 1000);
+    if (seconds < 60) return "Just now";
+    const minutes = Math.round(seconds / 60);
+    if (minutes === 1) return "One min ago";
+    if (minutes < 60) return `${minutes} mins ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours === 1) return "One hour ago";
+    // Compare calendar dates independently of changes in the local UTC offset.
+    const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    const days = (day(now) - day(date)) / 86400000;
+    if (days === 1) return "Yesterday";
+    if (days < 1) return `${hours} hrs ago`;
+    const month = date.toLocaleString("en-US", { month: "short" });
+    const year = date.getFullYear() === now.getFullYear() ? "" : " " + date.getFullYear();
+    return `${date.getDate()} ${month}${year}`;
+  }
+
+  function timestamp(date) {
+    const pad = (value) => String(value).padStart(2, "0");
+    const month = date.toLocaleString("en-US", { month: "short" });
+    return `${pad(date.getDate())} ${month} ${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   function portal(action, label, className) {
@@ -479,6 +503,88 @@ function discussion(section) {
     intro.querySelector(".gh-comments-join")?.focus();
   }
 
+  let activeMenu;
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (activeMenu && !activeMenu.wrapper.contains(event.target)) activeMenu.close();
+    },
+    true,
+  );
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") activeMenu?.close();
+  });
+  window.addEventListener("resize", () => activeMenu?.position());
+
+  function commentActions(row, actions) {
+    const wrapper = node("div", "", "gh-comment-more");
+    wrapper.dataset.testid = "more-button";
+    const trigger = button("", toggle);
+    trigger.append(controlIcon("more"));
+    trigger.setAttribute("aria-label", "More actions");
+    trigger.setAttribute("aria-expanded", "false");
+    wrapper.append(trigger);
+
+    function toggle() {
+      if (activeMenu?.wrapper === wrapper) return activeMenu.close();
+      activeMenu?.close();
+      const menu = node("div", "", "gh-comment-menu");
+      menu.dataset.testid = "comment-context-menu-inner";
+      let timeout;
+      function close() {
+        clearTimeout(timeout);
+        menu.remove();
+        trigger.setAttribute("aria-expanded", "false");
+        activeMenu = undefined;
+      }
+      function position() {
+        const anchor = wrapper.getBoundingClientRect();
+        const column = section.getBoundingClientRect();
+        menu.classList.toggle("above", anchor.bottom + menu.offsetHeight > column.bottom);
+        menu.style.left = Math.min(0, column.right - anchor.left - menu.offsetWidth) + "px";
+      }
+      const label = node("span", "Copy link");
+      label.setAttribute("aria-live", "polite");
+      const copy = button("", async () => {
+        const link = new URL(location.href);
+        link.search = "";
+        link.hash = row.id;
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(link.href);
+          copied = true;
+        } catch {
+          // Leave the menu open for a retry if the browser refused the write.
+        }
+        if (!menu.isConnected) return;
+        clearTimeout(timeout);
+        label.textContent = copied ? "Link copied" : "Could not copy link";
+        copy.replaceChildren(controlIcon(copied ? "check" : "link"), label);
+        copy.classList.toggle("copied", copied);
+        if (copied) timeout = setTimeout(close, 1000);
+      });
+      copy.dataset.testid = "copy-link-button";
+      copy.append(controlIcon("link"), label);
+      menu.append(copy);
+      for (const [icon, text, run] of actions) {
+        const item = button(text, () => {
+          close();
+          run(trigger);
+        });
+        item.dataset.testid = icon;
+        if (icon === "delete") item.className = "gh-comment-delete";
+        item.prepend(controlIcon(icon));
+        menu.append(item);
+      }
+      activeMenu = { wrapper, close, position };
+      trigger.setAttribute("aria-expanded", "true");
+      wrapper.append(menu);
+      position();
+    }
+
+    return wrapper;
+  }
+
   function renderComment(comment, rootId, descendants) {
     const { id, count, status: visibility } = comment;
     const row = node("article", "", "gh-comment");
@@ -505,15 +611,18 @@ function discussion(section) {
     const header = node("header");
     const name = comment.member?.name || "Member";
     const date = new Date(comment.created_at);
-    header.append(avatar(name), node("strong", name));
+    const portrait = avatar(name);
+    portrait.dataset.testid = "avatar-background";
+    header.className = "gh-comment-byline";
+    header.append(portrait, node("strong", name));
     if (!Number.isNaN(date.getTime())) {
       const time = node("time", timeLabel(date));
       time.dateTime = date.toISOString();
-      time.title = date.toLocaleString();
       const permalink = node("a");
+      permalink.title = timestamp(date);
       permalink.href = `#${row.id}`;
       permalink.setAttribute("aria-label", `Link to ${name}’s comment`);
-      permalink.append(time);
+      permalink.append(node("span", "·"), time);
       header.append(permalink);
     }
     if (comment.pinned) header.append(node("span", "Pinned", "gh-comments-muted"));
@@ -530,8 +639,6 @@ function discussion(section) {
     const reply = button("Reply", () => (canComment ? openEditor(reply, false) : focusJoin()));
     reply.dataset.testid = "reply-button";
     reply.prepend(controlIcon("reply"));
-    const edit = button("Edit", () => openEditor(edit, true));
-    edit.dataset.testid = "edit";
     if (!commentingDisabled) {
       const like = button("", () => flipVote("like"));
       const dislike = button("", () => flipVote("dislike"));
@@ -586,6 +693,7 @@ function discussion(section) {
         drafts.delete(id);
         editor.replaceChildren();
         content.hidden = false;
+        controls.hidden = false;
         trigger.focus();
       };
       const value = editing ? content.innerText.trim().replace(/\n\n/g, "\n") : "";
@@ -609,6 +717,7 @@ function discussion(section) {
       });
       draft.dataset.testid = editing ? "form" : "reply-form";
       content.hidden = editing;
+      controls.hidden = editing;
       editor.append(draft);
       const input = draft.querySelector("textarea");
       input.addEventListener("input", () => {
@@ -618,22 +727,26 @@ function discussion(section) {
     }
 
     if (owns && !commentingDisabled) {
-      const remove = button("Delete", () => {
+      const remove = (trigger) => {
         confirmAction(
-          remove,
+          trigger,
           "Delete comment",
           "Are you sure you want to delete this comment?",
           "Delete comment",
           () => write(commentPath(id), "PUT", { comments: [{ id, status: "deleted" }] }),
           () => load(true, row.id),
         );
-      });
-      remove.dataset.testid = "delete";
-      controls.append(edit, remove);
+      };
+      controls.append(
+        commentActions(row, [
+          ["edit", "Edit", (trigger) => openEditor(trigger, true)],
+          ["delete", "Delete", remove],
+        ]),
+      );
     } else if (member && !owns) {
-      const report = button("Report", () => {
+      const report = (trigger) => {
         confirmAction(
-          report,
+          trigger,
           "Report comment",
           "Send this comment to the publication for review?",
           "Report comment",
@@ -642,14 +755,15 @@ function discussion(section) {
             error.textContent = "Comment reported.";
           },
         );
-      });
-      controls.append(report);
+      };
+      controls.append(commentActions(row, [["report", "Report", report]]));
     }
     const body = node("div", "", "gh-comment-body");
     body.append(content, controls, error, editor);
     row.append(header, body, descendants);
     const saved = drafts.get(id);
-    if (saved?.editing && owns && !commentingDisabled) openEditor(edit, true, true);
+    if (saved?.editing && owns && !commentingDisabled)
+      openEditor(controls.querySelector(".gh-comment-more button"), true, true);
     else if (saved && canComment) openEditor(reply, false, true);
     return row;
   }
@@ -674,7 +788,28 @@ function discussion(section) {
     return subtree(root);
   }
 
+  let clearHighlight;
+  function highlight(row) {
+    const marks = [];
+    for (const paragraph of row.querySelectorAll(
+      ":scope > .gh-comment-body > .gh-comment-content p",
+    )) {
+      const mark = node("mark");
+      mark.append(...paragraph.childNodes);
+      paragraph.append(mark);
+      marks.push(mark);
+    }
+    const timeout = setTimeout(clear, 3000);
+    function clear() {
+      clearTimeout(timeout);
+      for (const mark of marks) mark.replaceWith(...mark.childNodes);
+      clearHighlight = undefined;
+    }
+    clearHighlight = clear;
+  }
+
   async function jumpToComment() {
+    clearHighlight?.();
     const hash = location.hash;
     permalinkStatus.textContent = "";
     const id = /^#ghost-comments-([\w-]+)$/.exec(hash)?.[1];
@@ -698,8 +833,11 @@ function discussion(section) {
         if (location.hash !== hash) return;
       }
     }
-    if (target) target.scrollIntoView({ block: "center" });
-    else permalinkStatus.textContent = "The linked comment is no longer available.";
+    if (target) {
+      highlight(target);
+      const text = target.querySelector(":scope > .gh-comment-body > .gh-comment-content");
+      (text ?? target).scrollIntoView({ block: "center" });
+    } else permalinkStatus.textContent = "The linked comment is no longer available.";
   }
 
   async function load(refresh = false, focusId, pages = Math.max(1, loadedPages)) {
@@ -739,8 +877,10 @@ function discussion(section) {
         read++;
       } while (refresh && read < pages && page);
       const rendered = comments.map(renderThread).filter(Boolean);
-      if (refresh) list.replaceChildren(...rendered);
-      else {
+      if (refresh) {
+        activeMenu?.close();
+        list.replaceChildren(...rendered);
+      } else {
         for (const comment of rendered) {
           if (!document.getElementById(comment.id)) list.append(comment);
         }

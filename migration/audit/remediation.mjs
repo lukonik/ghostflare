@@ -4064,6 +4064,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 133,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["saved-comment.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Render the first public comment with initials, byline, text and viewer-specific actions at two widths",
+      ],
+      [
+        "clients/comments-ui/src/utils/helpers.ts",
+        "Label a fresh comment and show relative minutes and the first hour on reload",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/comment-context-menu.tsx",
+        "Toggle the saved comment menu with the keyboard or pointer and dismiss it with Escape or an outside click",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/author-context-menu.tsx",
+        "Reach Edit and Delete through the author menu and cancel without changing the discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/copy-link-button.tsx",
+        "Copy a comment link without the article query and distinguish success from a refused clipboard write",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Follow the shared link as a guest and clear the highlight on Back after byline navigation",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

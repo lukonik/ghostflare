@@ -374,16 +374,52 @@
   scroll-margin: 24px;
 }
 
-.gh-comment:target {
-  background: color-mix(in srgb, currentColor 4%, transparent);
-}
-
-.gh-comment header {
+.gh-comment-hidden {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 6px;
   font-size: 13px;
+}
+
+.gh-comment:has(> .gh-comment-byline) {
+  --indent: 44px;
+  --label: 14px;
+  --body-size: 16.5px;
+  padding: 0 0 28px;
+  font:
+    15px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: #171717;
+}
+
+.gh-comment-byline {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  padding: 2px 16px 8px var(--indent);
+  font-size: var(--label);
+  line-height: 1.375;
+}
+
+.gh-comment-byline .gh-comment-avatar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  line-height: 1.5;
+}
+
+.gh-comment-byline a {
+  color: rgb(23 23 23 / 50%);
+}
+
+.gh-comment-byline a span {
+  margin: 0 0.3em;
+}
+
+.gh-comment-byline .gh-comments-muted {
+  margin-inline-start: 8px;
 }
 
 .gh-comment-avatar {
@@ -421,22 +457,35 @@
 }
 
 .gh-comment-body {
-  padding-inline-start: 44px;
+  padding-inline-start: var(--indent);
 }
 
-.gh-comment time,
 .gh-comments-muted {
   color: var(--muted);
   font-size: 13px;
 }
 
 .gh-comment-content {
-  margin-top: 0;
-  font-size: 16px;
+  padding-inline-end: 16px;
+  font-size: var(--body-size);
+  text-wrap: pretty;
 }
 
 .gh-comment-content > * + * {
   margin-top: 0.6em;
+}
+
+.gh-comment-content mark {
+  padding-block: 2px;
+  color: inherit;
+  background-color: rgb(253 224 71 / 40%);
+  animation: gh-comment-highlight 2.5s ease-out 1s;
+}
+
+@keyframes gh-comment-highlight {
+  to {
+    background-color: transparent;
+  }
 }
 
 .gh-comment-content a {
@@ -485,14 +534,102 @@
 }
 
 .gh-comment-controls {
-  color: var(--muted);
+  gap: 4px 16px;
+  font-size: var(--label);
+  color: rgb(0 0 0 / 50%);
 }
 
 .gh-comment-controls button,
 .gh-comment-controls .gh-comments-muted {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+}
+
+.gh-comment-controls > button:hover,
+.gh-comment-more > button:hover {
+  color: rgb(0 0 0 / 75%);
+}
+
+.gh-comments .gh-comment-controls button:hover {
+  text-decoration: none;
+}
+
+.gh-comment-more {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  height: 22.5px;
+  padding-top: 1px;
+}
+
+.gh-comment-menu {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  display: grid;
+  gap: 2px;
+  width: min(208px, 100cqw);
+  padding: 4px;
+  border-radius: 8px;
+  background: white;
+  color: #171717;
+  font-size: 14px;
+  line-height: 16px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 5%),
+    0 8px 16px -4px rgb(0 0 0 / 10%),
+    0 2px 4px -2px rgb(0 0 0 / 20%);
+}
+
+.gh-comment-menu.above {
+  top: auto;
+  bottom: 24px;
+}
+
+.gh-comment-menu button {
+  padding: 8px 12px;
+  gap: 12px;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.gh-comment-menu button:hover {
+  background: rgb(0 0 0 / 5%);
+}
+
+.gh-comment-menu .copied svg {
+  color: #16a34a;
+}
+
+.gh-comment-menu .gh-comment-delete {
+  color: #dc2626;
+}
+
+.has-light-text .gh-comment:has(> .gh-comment-byline) {
+  color: rgb(255 255 255 / 85%);
+}
+
+.has-light-text :is(.gh-comment-controls, .gh-comment-byline a) {
+  color: rgb(255 255 255 / 60%);
+}
+
+.has-light-text .gh-comment-menu {
+  color: white;
+  background: #262626;
+}
+
+.has-light-text .gh-comment-controls > button:hover,
+.has-light-text .gh-comment-more > button:hover {
+  color: white;
+}
+
+@container (width < 640px) {
+  .gh-comment:has(> .gh-comment-byline) {
+    --indent: 40px;
+    --label: 13px;
+    --body-size: 15px;
+  }
 }
 
 .gh-comments-actions [aria-pressed="true"] {

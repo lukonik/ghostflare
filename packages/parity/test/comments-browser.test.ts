@@ -129,14 +129,15 @@ test("Readers discuss a post and staff hide and restore it from Admin", async ()
         .getByTestId("animated-comment")
         .filter({ hasText: opener })
         .getByTestId("more-button");
-      if (!worker) await more.click();
+      await more.click();
+      await readerThread.getByTestId("comment-context-menu-inner").waitFor();
       for (const name of ["Edit", "Delete", "Hide"]) {
         expect(
           await readerThread.getByRole("button", { name, exact: true }).count(),
           `Other member has no ${name} action`,
         ).toBe(0);
       }
-      if (!worker) await more.click();
+      await more.click();
       await readerThread.getByRole("button", { name: "Reply", exact: true }).click();
       const replyForm = worker
         ? readerThread.getByRole("textbox", { name: "Reply", exact: true })

@@ -2219,17 +2219,19 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36, 131, 132],
+        "issues": [36, 131, 132, 133],
         "status": "in-progress",
         "evidence": [
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
           "#131 · G15d · migration/remediation/G15d-first-comment.md · packages/parity/test/first-comment.test.ts · At 1280 and 390 pixels the named subscriber started three discussions at each width. Button and Ctrl+Enter writes, prompts, first saved comments and reloads agreed. Both sites refused three spaces with 422.",
-          "#132 · G15d · migration/remediation/G15d-discussion-prompts.md · packages/parity/test/discussion-prompts.test.ts · Ghost and the Worker opened signup, sign-in and account plans from the keyboard at 1280 and 390 pixels. The prompt changed after one comment. Guest and free reader restrictions held."
+          "#132 · G15d · migration/remediation/G15d-discussion-prompts.md · packages/parity/test/discussion-prompts.test.ts · Ghost and the Worker opened signup, sign-in and account plans from the keyboard at 1280 and 390 pixels. The prompt changed after one comment. Guest and free reader restrictions held.",
+          "#133 · G15d · migration/remediation/G15d-saved-comment.md · packages/parity/test/saved-comment.test.ts · The first named comment matched for three viewers at 1280 and 390 pixels. The author copied a query-free link and canceled both Edit and Delete without a write. Guest and cross-member writes were refused."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
           "#131 · Independent review caught the avatar click and four-pixel vertical difference. The revised comparison checks both. After 422 Ghost stays busy while the Worker allows correction. No recovery exception is approved. See migration/sessions/phase-8.5.md for the work commit.",
-          "#132 · Independent review caught a 16px difference in the explanation width. Visual review confirmed focus and labels. Saved rows and Portal layout and navigation still differ. See migration/sessions/phase-8.5.md for the work commit."
+          "#132 · Independent review caught a 16px difference in the explanation width. Visual review confirmed focus and labels. Saved rows and Portal layout and navigation still differ. See migration/sessions/phase-8.5.md for the work commit.",
+          "#133 · Independent review caught a stale highlight on Back, the Delete hover color and a closed-menu permission check. The visual reviewer compared 14 pairs. Mobile menu clipping and scroll position differ. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2311,6 +2313,54 @@
             "target": "apps/worker/src/source/comments.js activates the Portal hash through native buttons. apps/worker/src/source/source.js opens the local Portal page. Ghost opens an overlay.",
             "gaps": ["G15"],
             "issues": [132]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Render the first public comment with initials, byline, text and viewer-specific actions at two widths",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and comments.css lay out the saved row for a guest, author and second subscriber. Custom portraits, expertise and edited labels remain open.",
+            "gaps": ["G15"],
+            "issues": [133]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/helpers.ts",
+            "operation": "Label a fresh comment and show relative minutes and the first hour on reload",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js formats the byline timestamp. packages/parity/test/saved-comment.test.ts advances the viewer clock by one, five and 61 minutes.",
+            "gaps": ["G15"],
+            "issues": [133]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/comment-context-menu.tsx",
+            "operation": "Toggle the saved comment menu with the keyboard or pointer and dismiss it with Escape or an outside click",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js tracks the active menu and comments.css positions it in the discussion. At phone width the Ghost frame clips the edge.",
+            "gaps": ["G15"],
+            "issues": [133]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/author-context-menu.tsx",
+            "operation": "Reach Edit and Delete through the author menu and cancel without changing the discussion",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js reuses the existing editor and confirmation. packages/parity/test/saved-comment.test.ts checks keyboard order, cancellation, non-author denials and a fresh public read.",
+            "gaps": ["G15"],
+            "issues": [133]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/copy-link-button.tsx",
+            "operation": "Copy a comment link without the article query and distinguish success from a refused clipboard write",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js builds and copies the URL, confirms success and keeps a refusal visible. packages/parity/test/saved-comment.test.ts uses the pinned source build because the published bundle lacks this action.",
+            "gaps": ["G15"],
+            "issues": [133]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Follow the shared link as a guest and clear the highlight on Back after byline navigation",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js marks the linked text temporarily and clears the mark on hash changes. Exact scroll positions differ.",
+            "gaps": ["G15"],
+            "issues": [133]
           }
         ]
       }
