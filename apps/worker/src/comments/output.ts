@@ -21,10 +21,35 @@ const commentColumns = new Set([
   "pinned",
 ]);
 
-function includes(params: URLSearchParams, adminList: boolean) {
+// The Admin comment-replies read endpoint silently drops unsupported includes.
+// If none survive, Ghost loads its default relations (including report totals).
+const staffReadIncludes = new Set([
+  "member",
+  "replies",
+  "replies.member",
+  "replies.count.likes",
+  "replies.count.dislikes",
+  "replies.liked",
+  "replies.disliked",
+  "count.replies",
+  "count.direct_replies",
+  "count.likes",
+  "count.dislikes",
+  "liked",
+  "disliked",
+  "post",
+  "parent",
+  "in_reply_to",
+]);
+
+function includes(params: URLSearchParams, adminList: boolean, staffRead: boolean) {
   const value = queryOption(params, "include");
   if (!value) return;
   const names = Array.isArray(value) ? value.map(String) : value.trim().toLowerCase().split(",");
+  if (staffRead) {
+    const allowed = names.filter((name) => staffReadIncludes.has(name));
+    return allowed.length ? allowed : undefined;
+  }
   // Admin browse normalizes each value. Other routes validate names first.
   return adminList ? names.map((name) => name.trim().toLowerCase()) : names;
 }
@@ -36,7 +61,10 @@ function projection(
   admin: boolean,
   { flat, list, method }: CommentRequest,
 ) {
-  const include = flat || (admin && method === "PUT") ? undefined : includes(params, admin && list);
+  const include =
+    flat || (admin && method === "PUT")
+      ? undefined
+      : includes(params, admin && list, admin && !list && method === "GET");
   const columns = !flat && method === "GET" ? selectedFields(params) : undefined;
   // Ghost's count relations select comments.* before loading foreign keys.
   // Lists narrow the returned columns again. Single reads keep the full row.
@@ -92,6 +120,7 @@ export function commentMapper(url: URL, admin: boolean, options: CommentRequest)
   // Both reply lists omit the thread total unless explicitly requested.
   // Direct reads still include it by default.
   const defaultReplyList = options.replyList && !include;
+  const explicitRead = admin && !options.list && options.method === "GET" && !!include;
   function project(values: object) {
     return fields
       ? Object.fromEntries(Object.entries(values).filter(([key]) => fields.has(key)))
@@ -103,7 +132,8 @@ export function commentMapper(url: URL, admin: boolean, options: CommentRequest)
     const { member, post, count, parent_id, in_reply_to_id, in_reply_to_html } = row;
     const removed = row.status === "deleted" || (!admin && row.status === "hidden");
     const snippet =
-      !include && (in_reply_to_id || (flat && parent_id))
+      (in_reply_to_id && (!include || (explicitRead && requested("in_reply_to")))) ||
+      (!in_reply_to_id && parent_id && (flat || (explicitRead && row.parent)))
         ? in_reply_to_html
           ? commentSnippet(in_reply_to_html)
           : "[removed]"

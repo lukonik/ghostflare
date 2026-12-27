@@ -5521,6 +5521,102 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 180,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["admin-thread.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Open a positive direct reply count by pointer or keyboard and leave the zero outside the tab order",
+      ],
+      [
+        "clients/admin/src/comments/components/thread-link.ts",
+        "Address the selected answer with an encoded thread parameter",
+      ],
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Dismiss the selected thread without leaving its address in browser history",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-sidebar.tsx",
+        "Display the article title and excerpt above the selected answer and its immediate response",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Show the question snippet only on the selected answer and nest the direct response once",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-content.tsx",
+        "Keep the two labeled links distinct and underlined in the selected answer",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-header.tsx",
+        "Show both subscriber names in full with fresh comment times on the desktop and phone",
+      ],
+    ],
+  },
+  {
+    issue: 180,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Read the selected answer by ID with the Admin includes for a discussion with dislikes",
+      ],
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Request the immediate replies using the two matching branches in ascending order with limit 100",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/query-client.ts",
+        "Reuse both comment reads when the same owner immediately reopens the answer",
+      ],
+    ],
+  },
+  {
+    issue: 180,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/components/ui/sheet.tsx",
+        "Focus Close on opening the right panel and dismiss by button, Escape or outside click",
+      ],
+      [
+        "clients/shade/src/components/ui/tooltip.tsx",
+        "Distinguish Replies from View replies and show the active link during keyboard navigation",
+      ],
+    ],
+  },
+  {
+    issue: 180,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Require a staff identity for both thread reads from the Comments list",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Filter the flat staff list by immediate reply target before counting and paging",
+      ],
+      [
+        "ghost/core/server/api/endpoints/comment-replies.js",
+        "Filter explicit Admin detail includes and restore defaults if none remain",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Project the parent question snippet on the answer and the linked answer text on its response",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -85,6 +85,13 @@ function listOptions(url: URL, options: CommentList) {
   if (options.staffId && options.parentId) options.order = "oldest";
   const filter = url.searchParams.get("filter");
   if (!filter) return options;
+  // Admin's useThreadComments sends one complete expression for the same target.
+  if (options.browseAll && url.searchParams.getAll("filter").length === 1) {
+    const thread = /^\(parent_id:([a-f0-9]{24})\+in_reply_to_id:null\),in_reply_to_id:\1$/.exec(
+      filter,
+    );
+    if (thread) return { ...options, directReplyTo: thread[1] };
+  }
   for (const condition of filter.split("+")) {
     const match = /^(post_id|member_id|status):'?([\w-]+)'?$/.exec(condition);
     if (match?.[1] === "post_id" && (!options.postId || options.postId === match[2]))

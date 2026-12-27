@@ -114,6 +114,53 @@ test("moderation preserves only paths to visible replies and redacts the whole p
   });
 });
 
+test("flat Admin threads count and page only immediate replies to the selected comment", async () => {
+  const { id: parentId } = await comments.add(first, root);
+  const answer = await comments.add(second, { parentId, html: "Answer" });
+  const peer = await comments.add(second, { parentId, html: "Peer" });
+  const reply = (inReplyToId: string, day: number) =>
+    comments.add(first, {
+      parentId,
+      inReplyToId,
+      html: "Reply " + day,
+      staffId: "owner",
+      createdAt: `2026-01-0${day}T00:00:00.000Z`,
+    });
+  const last = await reply(answer.id, 5);
+  await reply(peer.id, 1);
+  await reply(last.id, 2);
+  const deleted = await reply(answer.id, 3);
+  const hidden = await reply(answer.id, 4);
+  await comments.remove(first, deleted.id);
+  await comments.moderate("owner", hidden.id, { status: "hidden" });
+  const other = await comments.add(first, root);
+  await comments.add(second, { parentId: other.id, html: "Unrelated" });
+
+  const flat = { ...admin, browseAll: true, order: "oldest" as const };
+  const roots = await comments.list({ ...flat, directReplyTo: parentId });
+  expect(roots.total).toBe(2);
+  expect(roots.rows.map((row) => row.id).sort()).toEqual([answer.id, peer.id].sort());
+  const selected = { ...flat, directReplyTo: answer.id, limit: 1 };
+  expect(await comments.list(selected)).toMatchObject({
+    total: 2,
+    rows: [{ id: hidden.id, status: "hidden" }],
+  });
+  expect(await comments.list({ ...selected, page: 2 })).toMatchObject({
+    total: 2,
+    rows: [{ id: last.id, count: { direct_replies: 1 } }],
+  });
+  expect(await comments.list({ ...flat, directReplyTo: hidden.id })).toEqual({
+    total: 0,
+    rows: [],
+  });
+  await expect(comments.list({ ...selected, staffId: "writer" })).rejects.toMatchObject({
+    code: "forbidden",
+  });
+  await expect(comments.list({ ...thread, directReplyTo: answer.id })).rejects.toMatchObject({
+    code: "forbidden",
+  });
+});
+
 test("reply anchors never cross threads or posts and deleted roots remain valid", async () => {
   const postId = "second";
   await createPostRepository(db).create({ ...draft, id: postId, slug: postId }, "owner");

@@ -90,6 +90,7 @@ export type CommentList = Actor & {
   order?: "newest" | "oldest" | "best" | "likes";
   includeNested?: boolean;
   browseAll?: boolean;
+  directReplyTo?: string;
   status?: CommentStatus;
   reported?: boolean;
   createdBefore?: string;
@@ -408,7 +409,7 @@ export function createCommentRepository(binding: D1Database) {
     },
 
     async list(options: CommentList) {
-      const { staffId, postId, parentId, page, limit, status, reported } = options;
+      const { staffId, postId, parentId, directReplyTo, page, limit, status, reported } = options;
       const offset = (page - 1) * limit;
       if (
         !Number.isSafeInteger(page) ||
@@ -420,6 +421,7 @@ export function createCommentRepository(binding: D1Database) {
         throw new RangeError("Invalid page or limit");
       const admin = staffId !== undefined;
       const flat = admin && (options.browseAll ?? (postId === undefined && parentId === undefined));
+      if (directReplyTo !== undefined && !flat) throw new CommentError("forbidden");
       const threaded = !flat && parentId === undefined;
       const check = sql`case ${permission(staffId, flat)} end`;
       const scope =
@@ -439,6 +441,12 @@ export function createCommentRepository(binding: D1Database) {
             : threaded || options.includeNested === false
               ? sql`and c.parent_id is null`
               : sql``
+        }
+        ${
+          directReplyTo !== undefined
+            ? sql`and ((c.parent_id = ${directReplyTo} and c.in_reply_to_id is null)
+                or c.in_reply_to_id = ${directReplyTo})`
+            : sql``
         }
         ${status ? sql`and c.status = ${status}` : sql``}
         ${options.createdBefore ? sql`and c.created_at <= ${options.createdBefore}` : sql``}

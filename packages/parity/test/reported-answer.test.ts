@@ -38,9 +38,7 @@ test("Moderate the author of a reported direct answer without hiding comments", 
     staff.on("request", observe);
     const bodyFocused = () => staff.evaluate(() => document.activeElement === document.body);
     const reports = row.getByRole("button", { name: "1", exact: true });
-    const directReplies = worker
-      ? row.getByRole("group", { name: "Replies" })
-      : row.getByTestId("replies-metric");
+    const directReplies = row.getByTestId("replies-metric");
     const phone = width === 390;
     const permission = admin + "members/" + readerId + "/commenting/";
     const press = (key: string) => staff.keyboard.press(key);
@@ -143,8 +141,7 @@ test("Moderate the author of a reported direct answer without hiding comments", 
 
     await staff.mouse.move(1, 1);
     await row.getByRole("button", { name: "Hide", exact: true }).focus();
-    // Opening reply details is still separate G15d work.
-    for (const stop of worker ? [reports, menu] : [directReplies, reports, menu]) {
+    for (const stop of [directReplies, reports, menu]) {
       await press("Tab");
       await checkFocus(stop);
     }

@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { adminRequest, getAdmin } from "./api";
+import { CommentThread, threadHref } from "./comment-thread";
+import { metricHint } from "./comment-display";
 import { ReportCount } from "./comment-reports";
 
 export interface CommentMember {
@@ -43,9 +45,11 @@ export interface Comment {
   status: "published" | "hidden" | "deleted";
   pinned: boolean;
   parent_id: string | null;
+  in_reply_to_id?: string | null;
+  in_reply_to_snippet?: string | null;
   created_at: string;
   member?: CommentMember | null;
-  post?: { title: string; url: string } | null;
+  post?: { title: string; url: string; excerpt?: string; feature_image?: string | null } | null;
   count?: { direct_replies?: number; likes?: number; dislikes?: number; reports?: number };
 }
 
@@ -80,13 +84,46 @@ function postLink({ id, post }: Comment) {
 const menuItem =
   "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-[19.5px] tracking-[0.1px] whitespace-nowrap outline-hidden hover:bg-[#f7f8f8] focus:bg-[#f7f8f8] data-disabled:opacity-50";
 
-function CommentMetrics({ comment, staffId }: { comment: Comment; staffId: string }) {
+function CommentMetrics({
+  comment,
+  staffId,
+  params,
+  inThread,
+}: {
+  comment: Comment;
+  staffId: string;
+  params: URLSearchParams;
+  inThread: boolean;
+}) {
   const { count } = comment;
+  const replies = count?.direct_replies ?? 0;
   return (
-    <div className="flex items-center gap-3 text-xs sm:gap-5">
+    <div
+      className={
+        inThread
+          ? "flex items-center gap-6 text-[11px] leading-[16.5px]"
+          : "flex items-center gap-3 font-['Koenig_Inter',sans-serif] text-xs sm:gap-5"
+      }
+    >
+      <Tooltip>
+        <TooltipTrigger
+          data-testid="replies-metric"
+          render={replies ? <a href={threadHref(params, comment.id)} /> : <span />}
+          className={
+            replies
+              ? "flex cursor-pointer items-center gap-1 rounded-[1px] hover:opacity-70 focus-visible:outline-2 focus-visible:outline-black"
+              : "flex items-center gap-1"
+          }
+        >
+          <Reply size={16} strokeWidth={1.5} aria-hidden />
+          <span>{replies}</span>
+        </TooltipTrigger>
+        <TooltipContent className={metricHint}>
+          {replies ? "View replies" : "Replies"}
+        </TooltipContent>
+      </Tooltip>
       {(
         [
-          ["Replies", Reply, count?.direct_replies],
           ["Likes", ThumbsUp, count?.likes],
           ["Dislikes", ThumbsDown, count?.dislikes],
         ] as const
@@ -170,6 +207,123 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
   const working = update.isPending || memberAction.isPending;
   const comments = list.data?.pages.flatMap(({ comments }) => comments);
 
+  function actions(comment: Comment, inThread = false) {
+    const { id, status, member, pinned, parent_id } = comment;
+    const hidden = status === "hidden";
+    const url = postLink(comment);
+    return (
+      <div
+        className={
+          inThread
+            ? "mt-4 flex flex-wrap items-center gap-3 text-[12px] text-[#6a6b6d]"
+            : "flex flex-wrap items-center gap-3 text-sm text-gray-600"
+        }
+      >
+        {status !== "deleted" && (
+          <Button
+            aria-label={hidden ? "Show" : "Hide"}
+            className={
+              inThread
+                ? "flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium shadow-xs ring-1 ring-black/[0.08] hover:bg-black/5"
+                : "staff-button-outline flex items-center gap-1.5"
+            }
+            disabled={working}
+            onClick={() => update.mutate({ id, status: hidden ? "published" : "hidden" })}
+          >
+            {hidden ? (
+              <Eye size={inThread ? 12 : 16} aria-hidden />
+            ) : (
+              <EyeOff size={inThread ? 12 : 16} aria-hidden />
+            )}
+            <span className={inThread ? "max-md:hidden" : undefined}>
+              {hidden ? "Show" : "Hide"}
+            </span>
+          </Button>
+        )}
+        <CommentMetrics comment={comment} staffId={staffId} params={params} inThread={inThread} />
+        <Menu>
+          <MenuTrigger
+            type="button"
+            aria-label="Comment actions"
+            className="grid size-8 place-items-center rounded-full hover:bg-black/5 focus:ring-1 focus:ring-[#9fa1a4] focus:outline-hidden aria-expanded:bg-black/5"
+          >
+            <Ellipsis
+              size={16}
+              className={inThread ? "text-[#6a6b6d]" : "text-[#15171a]"}
+              aria-hidden
+            />
+          </MenuTrigger>
+          <MenuContent
+            align="start"
+            sideOffset={4}
+            collisionPadding={0}
+            className="z-40 rounded-[10px] border border-black/5 bg-white p-1 font-['Koenig_Inter',sans-serif] shadow-md"
+          >
+            {url && (
+              <MenuItem
+                value="post"
+                render={<a href={url} target="_blank" rel="noopener noreferrer" />}
+                className={menuItem}
+              >
+                <ExternalLink size={16} aria-hidden /> View on post
+              </MenuItem>
+            )}
+            {member && (
+              <MenuItem
+                value="member"
+                render={<a href={`#/members/${encodeURIComponent(member.id)}`} />}
+                className={menuItem}
+              >
+                <User size={16} aria-hidden /> View member
+              </MenuItem>
+            )}
+            {!parent_id && status !== "deleted" && (
+              <MenuItem
+                value="pin"
+                className={menuItem}
+                disabled={working}
+                onSelect={() => update.mutate({ id, pinned: !pinned })}
+              >
+                {pinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}
+                {pinned ? "Unpin comment" : "Pin comment"}
+              </MenuItem>
+            )}
+            {member && (
+              <MenuItem
+                value="commenting"
+                className={menuItem}
+                disabled={working}
+                onSelect={() => {
+                  memberAction.reset();
+                  if (member.can_comment === false) {
+                    memberAction.mutate({
+                      id: member.id,
+                      disabled: false,
+                      commentId: id,
+                    });
+                  } else {
+                    setHidePrevious(false);
+                    setDisable({ member, commentId: id });
+                  }
+                }}
+              >
+                {member.can_comment === false ? (
+                  <>
+                    <MessageCircle size={16} aria-hidden /> Enable commenting
+                  </>
+                ) : (
+                  <>
+                    <MessageCircleOff size={16} aria-hidden /> Disable commenting
+                  </>
+                )}
+              </MenuItem>
+            )}
+          </MenuContent>
+        </Menu>
+      </div>
+    );
+  }
+
   function changeFilter(value: string) {
     update.reset();
     memberAction.reset();
@@ -226,9 +380,8 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
               <p className="px-4 py-10 text-center text-sm text-gray-600">No comments found.</p>
             )}
             {comments.map((comment) => {
-              const { id, status, created_at, pinned, member, post, parent_id } = comment;
+              const { id, status, created_at, pinned, member, post } = comment;
               const hidden = status === "hidden";
-              const url = postLink(comment);
               const name = member?.name || "Member";
               return (
                 <article key={id} data-testid="comment-list-row" className="flex gap-3 py-5">
@@ -273,104 +426,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                         ? "This comment has been deleted."
                         : commentText(comment.html)}
                     </p>
-                    <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
-                      {status !== "deleted" && (
-                        <Button
-                          className="staff-button-outline flex items-center gap-1.5"
-                          disabled={working}
-                          onClick={() =>
-                            update.mutate({ id, status: hidden ? "published" : "hidden" })
-                          }
-                        >
-                          {hidden ? (
-                            <Eye size={16} aria-hidden />
-                          ) : (
-                            <EyeOff size={16} aria-hidden />
-                          )}
-                          {hidden ? "Show" : "Hide"}
-                        </Button>
-                      )}
-                      <CommentMetrics comment={comment} staffId={staffId} />
-                      <Menu>
-                        <MenuTrigger
-                          type="button"
-                          aria-label="Comment actions"
-                          className="grid size-8 place-items-center rounded-full text-[#15171a] hover:bg-black/5 focus:ring-1 focus:ring-[#9fa1a4] focus:outline-hidden aria-expanded:bg-black/5"
-                        >
-                          <Ellipsis size={16} aria-hidden />
-                        </MenuTrigger>
-                        <MenuContent
-                          align="start"
-                          sideOffset={4}
-                          collisionPadding={0}
-                          className="z-40 rounded-[10px] border border-black/5 bg-white p-1 font-['Koenig_Inter',sans-serif] shadow-md"
-                        >
-                          {url && (
-                            <MenuItem
-                              value="post"
-                              render={<a href={url} target="_blank" rel="noopener noreferrer" />}
-                              className={menuItem}
-                            >
-                              <ExternalLink size={16} aria-hidden /> View on post
-                            </MenuItem>
-                          )}
-                          {member && (
-                            <MenuItem
-                              value="member"
-                              render={<a href={`#/members/${encodeURIComponent(member.id)}`} />}
-                              className={menuItem}
-                            >
-                              <User size={16} aria-hidden /> View member
-                            </MenuItem>
-                          )}
-                          {!parent_id && status !== "deleted" && (
-                            <MenuItem
-                              value="pin"
-                              className={menuItem}
-                              disabled={working}
-                              onSelect={() => update.mutate({ id, pinned: !pinned })}
-                            >
-                              {pinned ? (
-                                <PinOff size={16} aria-hidden />
-                              ) : (
-                                <Pin size={16} aria-hidden />
-                              )}
-                              {pinned ? "Unpin comment" : "Pin comment"}
-                            </MenuItem>
-                          )}
-                          {member && (
-                            <MenuItem
-                              value="commenting"
-                              className={menuItem}
-                              disabled={working}
-                              onSelect={() => {
-                                memberAction.reset();
-                                if (member.can_comment === false) {
-                                  memberAction.mutate({
-                                    id: member.id,
-                                    disabled: false,
-                                    commentId: id,
-                                  });
-                                } else {
-                                  setHidePrevious(false);
-                                  setDisable({ member, commentId: id });
-                                }
-                              }}
-                            >
-                              {member.can_comment === false ? (
-                                <>
-                                  <MessageCircle size={16} aria-hidden /> Enable commenting
-                                </>
-                              ) : (
-                                <>
-                                  <MessageCircleOff size={16} aria-hidden /> Disable commenting
-                                </>
-                              )}
-                            </MenuItem>
-                          )}
-                        </MenuContent>
-                      </Menu>
-                    </div>
+                    {actions(comment)}
                   </div>
                 </article>
               );
@@ -387,6 +443,11 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
           </Button>
         )}
       </div>
+      <CommentThread
+        params={params}
+        staffId={staffId}
+        actions={(comment) => actions(comment, true)}
+      />
       <Dialog
         open={Boolean(disable)}
         onOpenChange={(open) => {

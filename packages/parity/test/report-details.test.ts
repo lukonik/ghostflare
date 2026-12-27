@@ -168,11 +168,7 @@ test("Only staff can open the report on the linked direct answer", async () => {
     expect(await staff.getByRole("dialog").count()).toBe(0);
     await question.getByRole("button", { name: "Comment actions" }).focus();
     await press("Shift+Tab");
-    await checkFocus(
-      worker
-        ? question.getByRole("button", { name: "Hide", exact: true })
-        : question.getByTestId("replies-metric"),
-    );
+    await checkFocus(question.getByTestId("replies-metric"));
     await reports.hover();
     await staff
       .getByRole("tooltip", { name: "View reports", exact: true })

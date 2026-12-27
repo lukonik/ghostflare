@@ -9,106 +9,13 @@ import {
 } from "@ui-sdk/react/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { Dot, Flag, LoaderCircle } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
+import { answerBody, displayName, metricHint, Portrait, timestamp } from "./comment-display";
 import { getAdmin } from "./api";
 import type { Comment, CommentMember } from "./comments";
 
 type Props = { comment: Comment; staffId: string };
 type Report = { id: string; created_at: string | null; member: CommentMember | null };
-
-function timestamp(value: string | null) {
-  if (!value) return "Unknown";
-  const date = new Date(value);
-  const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
-  if (!Number.isFinite(minutes)) return "Unknown";
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return minutes + " min ago";
-  if (minutes < 1440) return Math.floor(minutes / 60) + " hr ago";
-  const days = Math.floor(minutes / 1440);
-  if (days === 1) return "Yesterday";
-  if (days < 7) return days + " days ago";
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: days > 365 ? "numeric" : undefined,
-  });
-}
-
-// Rebuild only the comment vocabulary. Do not insert reader-supplied
-// attributes into the staff document, even on historical rows.
-function answerBody(html: string | null) {
-  const template = document.createElement("template");
-  template.innerHTML = html ?? "";
-  function content(parent: Node): ReactNode {
-    return Array.from(parent.childNodes, (node, key) => {
-      if (node.nodeType === Node.TEXT_NODE) return node.textContent;
-      if (!(node instanceof Element)) return null;
-      switch (node.tagName) {
-        case "P":
-          return <p key={key}>{content(node)}</p>;
-        case "BR":
-          return <br key={key} />;
-        case "BLOCKQUOTE":
-          return <blockquote key={key}>{content(node)}</blockquote>;
-        case "A": {
-          const href = node.getAttribute("href");
-          const url = href && URL.canParse(href, location.href) && new URL(href, location.href);
-          if (url && ["https:", "http:", "mailto:"].includes(url.protocol)) {
-            return (
-              <a
-                key={key}
-                href={href}
-                target="_blank"
-                rel="ugc noopener noreferrer nofollow"
-                className="no-underline"
-              >
-                {content(node)}
-              </a>
-            );
-          }
-          return node.textContent;
-        }
-        default:
-          return node.textContent;
-      }
-    });
-  }
-  return content(template.content);
-}
-
-function displayName(member: CommentMember | null | undefined) {
-  return member ? member.name?.trim() || member.email || "Unknown Member" : "Deleted member";
-}
-
-// Shade selects the fallback palette from the full display name.
-const portraits = [
-  "bg-[oklch(0.925_0.05_28)] text-[oklch(0.37_0.11_28)]",
-  "bg-[#ffe2d5] text-[#682b10]",
-  "bg-[#fffbc0] text-[#513d08]",
-  "bg-[oklch(0.925_0.04_158)] text-[oklch(0.37_0.088_158)]",
-  "bg-[oklch(0.925_0.045_230)] text-[oklch(0.37_0.099_230)]",
-  "bg-[oklch(0.925_0.045_280)] text-[oklch(0.37_0.099_280)]",
-  "bg-[oklch(0.925_0.045_355)] text-[oklch(0.37_0.099_355)]",
-];
-
-function Portrait({ member }: { member?: CommentMember | null }) {
-  const name = displayName(member);
-  const words = name.split(" ");
-  const initials = words.length > 1 ? words[0][0] + words.at(-1)![0] : name.slice(0, 2);
-  const seed = member?.name || name;
-  let hue = 0;
-  for (let i = 0; i < seed.length; i++) hue = seed.charCodeAt(i) + ((hue << 5) - hue);
-  return (
-    <span
-      className={
-        "grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold md:text-xs " +
-        portraits[Math.abs(hue) % portraits.length]
-      }
-    >
-      {initials.toUpperCase()}
-    </span>
-  );
-}
 
 function ReportDialog({ comment, staffId, close }: Props & { close: () => void }) {
   const ok = useRef<HTMLButtonElement>(null);
@@ -208,9 +115,7 @@ export function ReportCount({ comment, staffId }: Props) {
           <Flag size={16} strokeWidth={1.5} aria-hidden />
           <span>{count}</span>
         </TooltipTrigger>
-        <TooltipContent className="z-50 rounded-[10px] bg-white px-3 py-1.5 font-['Koenig_Inter',sans-serif] text-[11px] leading-[16.5px] tracking-[0.1px] text-[#0b0c0d] shadow-md ring-1 ring-black/[0.04]">
-          {count ? "View reports" : "Reports"}
-        </TooltipContent>
+        <TooltipContent className={metricHint}>{count ? "View reports" : "Reports"}</TooltipContent>
       </Tooltip>
       {open && <ReportDialog comment={comment} staffId={staffId} close={() => setOpen(false)} />}
     </>

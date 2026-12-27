@@ -584,7 +584,7 @@ try {
 
 As the questioner, report the linked direct answer. As the owner, open that answer’s **Comment actions** menu. Choose **Disable commenting**, check **Hide all previous comments** and cancel. Return to the ellipsis by keyboard, press **Enter**, **ArrowDown** twice and **Enter**. The checkbox should have focus and be clear. Tab through Cancel to **Disable comments** and press **Enter**. Reopen the article as both subscribers. Choose **Enable commenting** on the same row and repeat the visits.
 
-The changed runs substitute the question ID for the answer ID in a copy of the observed reason. Expect **Suspension reason** failures at both widths. The normal runs should pass. Compare the captures under `test-results/reported-answer/` with the [paired results](../../migration/remediation/G15d-reported-answer.md). The report button is covered by the [report comparison](#open-a-report-in-admin-comments). The reply count still opens a thread only on Ghost.
+The changed runs substitute the question ID for the answer ID in a copy of the observed reason. Expect **Suspension reason** failures at both widths. The normal runs should pass. Compare the captures under `test-results/reported-answer/` with the [paired results](../../migration/remediation/G15d-reported-answer.md). The report button is covered by the [report comparison](#open-a-report-in-admin-comments). Use the [thread comparison](#open-a-reply-thread-in-admin-comments) for the reply count.
 
 ## Open a report in Admin Comments
 
@@ -608,6 +608,29 @@ try {
 Report the answer once as the questioner. As the owner, hover over the question’s gray flag and click it. No dialog should open. Click the answer’s red flag and read the author, article title, links, reporter and times. Choose **OK**. From the answer’s **Comment actions**, press **Shift+Tab** and **Enter**. Tab from OK through the two links and back to OK. Dismiss with **Escape**. Reopen by pointer and click outside. The report, public discussion and both subscribers’ controls should remain unchanged.
 
 Changed mode substitutes the answer author’s ID for the observed reporter’s ID in the comparison only. Expect **Reporter identity** failures at 1280 and 390. The restored runs should pass. Inspect `test-results/report-details/` against the [paired results and limits](../../migration/remediation/G15d-report-details.md).
+
+## Open a reply thread in Admin Comments
+
+Follow the [client build and local setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2917 and 2918 free. The [thread check](test/admin-thread.test.ts) uses the [same public discussion](discussion-fixture.ts) as the report check, two free subscribers with commenting enabled under All members, and local mail only.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/admin-thread.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/admin-thread.test.ts --mode changed --reporter=verbose
+    pnpm parity test/admin-thread.test.ts test/report-details.test.ts test/reported-answer.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Report the answer once as the questioner. As the owner, click the zero beside “Thank you.”, then the one beside the answer. Read the post, the question snippet, both links and the response. Choose **Close**. Focus the red flag, press **Shift+Tab** then **Enter**, and press **Escape**. Reopen by pointer and click outside. Press **Back**. The panel should remain closed. Check the flag in the main list and reopen the article as both readers.
+
+Changed mode substitutes the question ID for the answer ID in a copy of the response’s reply target. Expect **Direct reply target** failures at both widths. The restored runs should pass. Compare `test-results/admin-thread/` with the [paired results](../../migration/remediation/G15d-admin-thread.md).
 
 ## Compare discussion sorting
 
