@@ -121,6 +121,9 @@ export function commentMapper(url: URL, admin: boolean, options: CommentRequest)
   // Direct reads still include it by default.
   const defaultReplyList = options.replyList && !include;
   const explicitRead = admin && !options.list && options.method === "GET" && !!include;
+  // Ghost's moderation edit loads the member as staff but uses the public
+  // count relations. The follow-up Admin read includes both staff totals.
+  const staffCounts = admin && options.method !== "PUT";
   function project(values: object) {
     return fields
       ? Object.fromEntries(Object.entries(values).filter(([key]) => fields.has(key)))
@@ -153,8 +156,8 @@ export function commentMapper(url: URL, admin: boolean, options: CommentRequest)
       ...(!nested && !defaultReplyList && requested("count.replies") && { replies: count.replies }),
       ...(requested("count.direct_replies") && { direct_replies: count.direct_replies }),
       ...(requested("count.likes") && { likes: count.likes }),
-      ...(admin && requested("count.dislikes") && { dislikes: count.dislikes }),
-      ...(admin && requested("count.reports") && { reports: count.reports }),
+      ...(staffCounts && requested("count.dislikes") && { dislikes: count.dislikes }),
+      ...(staffCounts && requested("count.reports") && { reports: count.reports }),
     };
     const reactions = !flat && (nested || showCounts);
     return {

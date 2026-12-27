@@ -5873,6 +5873,86 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 184,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-menu.tsx",
+        "Open the response beneath a reported answer as the moderation target on the published article",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Offer a separate route to moderate the last response without acting on the reported answer",
+      ],
+    ],
+  },
+  {
+    issue: 184,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["source-moderation.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Keep the hidden reply in the open discussion and read back its published content on Show",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Moderate the selected response and reread it without impersonating a subscriber",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Dim the hidden response and replace its reader actions with the staff visibility label and menu",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content-title.tsx",
+        "Count two visible comments while the owner retains three messages and restore the third on Show",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/more-button.tsx",
+        "Reopen the menu on the retained response after hiding it in the same article",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Remove Copy link while the reply is hidden and keep View in admin beside Show comment",
+      ],
+    ],
+  },
+  {
+    issue: 184,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Submit the selected ID and visibility through the Admin comments endpoint from the public article",
+      ],
+      [
+        "ghost/core/server/api/endpoints/comments.js",
+        "Use the staff edit route for the owner while denying the guest and both subscribers the same moderation action",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the article comment list, the question’s replies and the final response after each staff status edit",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Persist the final reply’s status changes without altering the report on its parent or either subscriber’s permission",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Omit the two staff-only count relations on a moderation edit while loading both on the default staff read",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Keep the hidden leaf text out of reader detail responses while staff retain the original paragraph",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

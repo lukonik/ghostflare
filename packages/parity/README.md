@@ -707,6 +707,31 @@ Close the tab. Focus should return to the same button. Press **Tab** twice and r
 
 Changed mode swaps the two observed fragments without changing navigation. Expect eight **fragment at** failures across both widths. The [panel comparison](#navigate-inside-the-thread-panel) should still detect four changed links. Run both checks again without changed mode. See [paired results and limits](../../migration/remediation/G15d-view-on-post.md) and the captures under `test-results/view-on-post/`.
 
+## Hide and restore a reply on Source
+
+Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2925 and 2926 free. The [browser comparison](test/source-moderation.test.ts) uses the same [reported answer](discussion-fixture.ts) as [View on post](#open-an-admin-reply-on-source). The owner has no reader session. Mail stays local.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/source-moderation.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts --reporter=verbose
+    pnpm parity test/view-on-post.test.ts --mode changed --reporter=verbose
+    pnpm parity test/view-on-post.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Open the reported answer’s reply count in Admin Comments. Choose **View on post** beside “Thank you.” Wait for the highlight to clear. From the reply’s ellipsis choose **Hide comment**. Check the two-comment count, dimmed text and **Hidden for members**. In the same tab choose **Show comment** and check the count returns to three. Visit the article separately as a guest and both subscribers before each action and after restoration. The middle visit should show the question and both links in the answer, without the response.
+
+Changed mode substitutes three for the owner’s hidden count in the comparison. Expect two **Owner count** failures and eight **fragment at** failures in the preceding comparison. Both restored runs should pass. See [the results and limits](../../migration/remediation/G15d-source-moderation.md) and compare captures under `test-results/source-moderation/` by role, state and width.
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

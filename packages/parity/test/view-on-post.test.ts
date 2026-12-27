@@ -167,9 +167,9 @@ test("View each reply on Source from the Admin thread without a reader sign-in",
         expect(await actions.getByRole("link").getAttribute("href")).toBe(
           new URL("/ghost/#/comments/?id=is:" + key, articleURL).href,
         );
-        // G15d tracks Hide and Show separately. Opening an article must not moderate it.
+        // The Worker can restore a leaf in place. Moderating a parent is a separate comparison.
         expect(await actions.getByRole("button", { name: "Hide comment" }).isDisabled()).toBe(
-          worker,
+          worker && answer,
         );
         await capture("access", article);
       } finally {

@@ -881,6 +881,16 @@
   color: rgb(0 0 0 / 50%);
 }
 
+.gh-comment-retained > .gh-comment-byline,
+.gh-comment-retained > .gh-comment-body > .gh-comment-content {
+  opacity: 0.3;
+}
+
+.gh-comment-hidden-label {
+  line-height: 1.375;
+  color: #dc2626;
+}
+
 .gh-comment-controls button,
 .gh-comment-likes {
   display: inline-flex;

@@ -56,6 +56,7 @@ function discussion(section) {
       report: ["M4 22V4q4-3 8 0t8 0v11q-4 3-8 0t-8 0"],
       external: ["M15 3h6v6M10 14 21 3M10 4H4v16h16v-6"],
       hide: ["M3 3l18 18M9 5q8-2 13 7l-3 4M5 7l-3 5q6 10 14 6M9 9a4 4 0 0 0 6 6"],
+      show: ["M2 12Q12-5 22 12Q12 29 2 12Z", "M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"],
       pin: ["M9 3h6M10 3l-1 9-3 3h12l-3-3-1-9M12 15v6"],
       unpin: ["M3 3l18 18M9 3h6M14 3l1 8M9 9v3l-3 3h9M12 15v6"],
     };
@@ -134,11 +135,11 @@ function discussion(section) {
     );
   }
 
-  async function request(path, method = "GET", body) {
+  async function request(path, method = "GET", body, prefix = base) {
     const headers = { Accept: "application/json" };
     if (member && method !== "GET") headers["X-Ghostflare-Member"] = member;
     if (body || path.endsWith("/report/")) headers["Content-Type"] = "application/json";
-    const response = await fetch(base + path, {
+    const response = await fetch(prefix + path, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
@@ -841,7 +842,7 @@ function discussion(section) {
   });
   window.addEventListener("resize", () => activeMenu?.position());
 
-  function commentActions(row, actions, adminLink) {
+  function commentActions(row, actions, adminLink, canCopy = true) {
     const wrapper = node("div", "", "gh-comment-more");
     wrapper.dataset.testid = "more-button";
     const trigger = button("", toggle);
@@ -890,7 +891,7 @@ function discussion(section) {
       });
       copy.dataset.testid = "copy-link-button";
       copy.append(controlIcon("link"), label);
-      menu.append(copy);
+      if (canCopy) menu.append(copy);
       if (adminLink) {
         menu.classList.add("gh-comment-staff-menu");
         const link = node("a");
@@ -911,8 +912,7 @@ function discussion(section) {
               run(trigger);
             }),
         );
-        // Staff changes still belong in Admin until the discussion can
-        // retain hidden messages for the moderator to restore.
+        // Pinning and parent moderation still belong in Admin.
         if (!run) {
           item.disabled = true;
           item.title = "Manage this comment in Admin";
@@ -957,12 +957,31 @@ function discussion(section) {
     }
   }
 
+  // Only retain a reply that this staff visitor hid in the open discussion.
+  // A fresh public read must still redact hidden rows, even with the same ID.
+  const retainedReplies = new WeakSet();
+
+  async function moderateReply(id, status) {
+    const path = commentPath(id);
+    const prefix = "/ghost/api/admin/comments/";
+    const result = await request(path, "PUT", { comments: [{ id, status }] }, prefix);
+    const [saved] = (await result.json()).comments;
+    if (saved.id !== id || saved.status !== status) throw new Error("Unable to update this reply.");
+    if (status === "hidden") return;
+    const detail = await request(path, "GET", undefined, prefix);
+    const [current] = (await detail.json()).comments;
+    if (current.id !== id || current.status !== status)
+      throw new Error("Unable to reload this reply.");
+    return current;
+  }
+
   function renderComment(comment, rootId, descendants) {
     const { id, count, status: visibility } = comment;
     const row = node("article", "", "gh-comment");
     row.id = `ghost-comments-${id}`;
     row.dataset.testid = "animated-comment";
-    if (visibility !== "published") {
+    const retained = visibility === "hidden" && retainedReplies.has(comment);
+    if (visibility !== "published" && !retained) {
       const message =
         visibility === "hidden"
           ? "This comment has been hidden."
@@ -1013,7 +1032,10 @@ function discussion(section) {
     reply.dataset.testid = "reply-button";
     if (canComment) reply.setAttribute("aria-expanded", "false");
     reply.prepend(controlIcon("reply"));
-    if (!commentingDisabled) {
+    if (retained) {
+      row.classList.add("gh-comment-retained");
+      controls.append(node("span", "Hidden for members", "gh-comment-hidden-label"));
+    } else if (!commentingDisabled) {
       const like = button("", () => flipVote("like"));
       const dislike = button("", () => flipVote("dislike"));
       const likeCount = node("span");
@@ -1219,10 +1241,37 @@ function discussion(section) {
       void moderator.then((allowed) => {
         if (!allowed) return;
         const url = new URL("/ghost/#/comments/?id=is:" + encodeURIComponent(id), location.origin);
-        const actions = [["hide", "Hide comment"]];
+        async function toggleVisibility(trigger) {
+          trigger.disabled = true;
+          error.textContent = "";
+          try {
+            const status = retained ? "published" : "hidden";
+            const current = await moderateReply(id, status);
+            if (!row.isConnected) return;
+            if (retained) {
+              // Refresh display fields only. Staff email and permissions stay out of the thread.
+              comment.html = current.html;
+              comment.edited_at = current.edited_at;
+              comment.count.likes = current.count.likes;
+              retainedReplies.delete(comment);
+            } else retainedReplies.add(comment);
+            comment.status = status;
+            row.replaceWith(renderComment(comment, rootId, descendants));
+            if (typeof commentTotal === "number") updateCount(commentTotal + (retained ? 1 : -1));
+          } catch (failure) {
+            error.textContent = failure.message;
+          } finally {
+            trigger.disabled = false;
+          }
+        }
+        const leaf =
+          comment.parent_id && count?.direct_replies === 0 && !descendants.childElementCount;
+        const actions = retained
+          ? [["show", "Show comment", toggleVisibility]]
+          : [["hide", "Hide comment", leaf && toggleVisibility]];
         if (!comment.parent_id)
           actions.unshift(comment.pinned ? ["unpin", "Unpin comment"] : ["pin", "Pin comment"]);
-        controls.append(commentActions(row, actions, url.href));
+        controls.append(commentActions(row, actions, url.href, !retained));
       });
     }
     const body = node("div", "", "gh-comment-body");
