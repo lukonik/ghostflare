@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152
+          149, 150, 151, 152, 153
         ],
         "status": "in-progress",
         "evidence": [
@@ -2246,7 +2246,8 @@
           "#149 · G15d · migration/remediation/G15d-pending-fragment.md · packages/parity/test/unloaded-fragment.test.ts · During a manual page read both Ghost clients and the Worker kept the first 20 questions in place after a fragment change. The single page-two response brought the linked message into view. Reload followed the same link.",
           "#150 · G15d · migration/remediation/G15d-linked-submission.md · packages/parity/test/linked-submission.test.ts · Both Ghost clients and the Worker kept all loaded questions after a single POST. Reload followed the original link. The plain article highlighted only the new question after submission.",
           "#151 · G15d · migration/remediation/G15d-unavailable-submission.md · packages/parity/test/unavailable-submission.test.ts · Both Ghost clients and the Worker kept the notice and highlighted a new question after a single POST from an absent, hidden or deleted link. Reload kept the address. A published link returned to the original question.",
-          "#152 · G15d · migration/remediation/G15d-submission-pagination.md · packages/parity/test/submission-pagination.test.ts · After a new question, Load more returned question 20 again on a plain article and question 40 again after a direct link. Both Ghost clients and the Worker displayed 42 unique questions and the answer under question 22."
+          "#152 · G15d · migration/remediation/G15d-submission-pagination.md · packages/parity/test/submission-pagination.test.ts · After a new question, Load more returned question 20 again on a plain article and question 40 again after a direct link. Both Ghost clients and the Worker displayed 42 unique questions and the answer under question 22.",
+          "#153 · G15d · migration/remediation/G15d-edit-submission.md · packages/parity/test/unavailable-submission.test.ts and packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the notice and highlighted the new question after an edit on an unavailable link. The published control kept its own destination. Saving a question also picked up another reader’s revised answer."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2270,7 +2271,8 @@
           "#149 · Independent review distinguished the pending direct visit from a manual page read. Visual review caught an underlined Load more label and prompted a hover check. Repeated manual clicks remain unverified. See migration/sessions/phase-8.5.md for the work commit.",
           "#150 · Independent review traced the saved position to the expanded editor and identified the separate unavailable link case. Both Ghost clients measured the same header changes at both widths. See migration/sessions/phase-8.5.md for the work commit.",
           "#151 · Independent review checked the direct lookup, publication scope and saved highlight. Editing a different question before posting needs a separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
-          "#152 · Independent review caught the missing heading and phone editor on a plain reload. Both widths passed the stronger visibility check. A delayed Worker read respected a new scroll position. Exact offsets and a return to the same offset remain separate. See migration/sessions/phase-8.5.md for the work commit."
+          "#152 · Independent review caught the missing heading and phone editor on a plain reload. Both widths passed the stronger visibility check. A delayed Worker read respected a new scroll position. Exact offsets and a return to the same offset remain separate. See migration/sessions/phase-8.5.md for the work commit.",
+          "#153 · Independent review caught a stale answer when only the question text was updated. Replacing the returned thread passed the two-reader check. Visual review found the earlier desktop footer offset. Overlapping saves and reply additions or removals remain separate. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3112,6 +3114,46 @@
             "target": "apps/worker/src/source/comments.js · restoreDiscussionStart accounts for the reserved frame and loader when the browser reaches the bottom before the first page arrives.",
             "gaps": ["G15"],
             "issues": [152]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+            "operation": "Submit a revision to the visible question while the address points to another question",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · openEditor submits the question ID and revised HTML. write returns the member PUT response.",
+            "gaps": ["G15"],
+            "issues": [153]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Apply the returned edit without rereading the discussion or changing its count and order",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · replaceQuestion updates a loaded question at its existing index. A detached row, replacement draft, pending read or incomplete response keeps the refresh path.",
+            "gaps": ["G15"],
+            "issues": [153]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Retain the unavailable notice and initial selection through a successful edit of a different question",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Saving the question leaves permalinkStatus, unavailableOnArrival and the current address intact.",
+            "gaps": ["G15"],
+            "issues": [153]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "After editing, highlight the next top-level submission only when the original link was unavailable",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · showSavedQuestion and jumpToComment use the preserved selection when centering and marking the new text.",
+            "gaps": ["G15"],
+            "issues": [153]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Replace the edited question with its returned thread including an answer revised by another subscriber",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · replaceQuestion renders the returned question and replies together through renderThread. Later edits use the revised thread.",
+            "gaps": ["G15"],
+            "issues": [153]
           }
         ]
       }

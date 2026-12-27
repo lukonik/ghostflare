@@ -207,7 +207,7 @@ function discussion(section) {
     writing = true;
     try {
       const response = await request(path, method, body);
-      if (path === "") return await response.json();
+      if (path === "" || method === "PUT") return await response.json();
       await response.text();
     } finally {
       writing = false;
@@ -433,7 +433,9 @@ function discussion(section) {
         if (draft) {
           const result = await draft.save(input.value);
           draft.close();
-          await load(true, reply ? { savedId: result.comments[0].id } : { afterEdit: true });
+          if (reply) await load(true, { savedId: result.comments[0].id });
+          else if (!draft.replaceQuestion(result.comments[0]))
+            await load(true, { afterEdit: true });
         } else {
           const result = await addComment(compose(input.value));
           input.value = "";
@@ -771,6 +773,28 @@ function discussion(section) {
                 html = compose(text);
               }
               return write(commentPath(id), "PUT", { comments: [{ id, html }] });
+            },
+            replaceQuestion(updated) {
+              // Only replace a top-level question still in the loaded list.
+              // Replies and edits overtaken by another read keep the refresh path.
+              const index = roots.indexOf(comment);
+              if (
+                index < 0 ||
+                pendingLoad ||
+                !row.isConnected ||
+                drafts.has(id) ||
+                updated?.id !== id ||
+                updated.status !== "published" ||
+                typeof updated.html !== "string" ||
+                !Array.isArray(updated.replies)
+              )
+                return false;
+              // Other readers may have revised their answers while the form was open.
+              // Use the returned thread without restarting navigation to the link.
+              if (activeMenu && row.contains(activeMenu.wrapper)) activeMenu.close();
+              row.replaceWith(renderThread(updated));
+              roots[index] = updated;
+              return true;
             },
           })
         : composer("Reply to comment", {

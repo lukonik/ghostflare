@@ -4649,6 +4649,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 153,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends the comparisons from #134 and #151.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Submit a revision to the visible question while the address points to another question",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Apply the returned edit without rereading the discussion or changing its count and order",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Retain the unavailable notice and initial selection through a successful edit of a different question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "After editing, highlight the next top-level submission only when the original link was unavailable",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Replace the edited question with its returned thread including an answer revised by another subscriber",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

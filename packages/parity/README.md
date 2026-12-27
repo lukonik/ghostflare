@@ -450,7 +450,7 @@ Only the changed runs should fail. They add ten pixels to a copy of the first me
 
 ## Compare edits to a saved comment
 
-Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808 and 2809 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
+Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852 and 2853 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -468,6 +468,8 @@ try {
 ```
 
 Only the two changed runs should fail. They invert a copy of the empty button state at **Clearing the question disables Save**. Each restored run publishes a separate article per width, seeds a subscriber’s question and a second subscriber’s reply, then checks Cancel, Escape, Save and Ctrl+Enter. The test holds each plain edit request to inspect pending controls before sending it to the local site. Compare captures under ignored `packages/parity/test-results/edit-comment/` by client, action, reader and width. The [results](../../migration/remediation/G15d-edit-comment.md) distinguish plain edits from the extra check for an untouched link.
+
+The restored runs also check [an answer revised by another reader](../../migration/remediation/G15d-edit-submission.md#an-answer-changes-during-the-edit). The answer author finishes the revision while the question editor is open. Saving the question should display both new texts immediately. Append `-t "picks up"` to isolate that case.
 
 ## Compare discussion sorting
 
@@ -710,7 +712,7 @@ Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `pack
 
 ## Post a question from an unavailable link
 
-Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2846 and 2847 free. The [comparison](test/unavailable-submission.test.ts) uses two free subscribers, a guest and a local mailbox. On separate public articles the second subscriber opens an absent, hidden, deleted or published question by link and adds a new question. The first subscriber’s other question stays visible.
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2846, 2847, 2850 and 2851 free. The [comparison](test/unavailable-submission.test.ts) uses two free subscribers, a guest and a local mailbox. On separate public articles the second subscriber opens an absent, hidden, deleted or published question by link and adds a new question. In the first sequence another subscriber’s ferry question stays visible. In the second the visitor owns the ferry question and saves an edit to it before posting.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -728,9 +730,9 @@ try {
 }
 ```
 
-Only the changed runs should fail. Each adds the other question to the observed highlights after submission. All four cases should fail at **Only a missing destination lets the saved question take the highlight**. Use `-t hidden` to isolate the staff-hidden question.
+Only the changed runs should fail. Each adds the ferry question to the observed highlights after submission. All eight cases should fail at **Only a missing destination lets the saved question take the highlight**. Use `-t "edits then posts"` to isolate the four edit cases, `-t "subscriber posts"` for the original four or `-t hidden` for both staff-hidden cases.
 
-Compare the `packaged`, `ghost` and `worker` images under the ignored `packages/parity/test-results/unavailable-submission/` by state, step and width. The [shared submission check](submit-question.ts) waits for the expanded header and positions the submit button 340 pixels from the top before clicking. It leaves the landing and reload alone. See [measurements and findings](../../migration/remediation/G15d-unavailable-submission.md).
+Compare the `packaged`, `ghost` and `worker` images by state, step and width under the ignored `packages/parity/test-results/` directory. Use `unavailable-submission/` for the [original visits](../../migration/remediation/G15d-unavailable-submission.md) and `edit-submission/` for the [visits with an edit](../../migration/remediation/G15d-edit-submission.md). The [shared submission check](submit-question.ts) waits for the expanded header and positions the submit button 340 pixels from the top before clicking. It leaves the landing and reload alone.
 
 ## Load more questions after posting
 

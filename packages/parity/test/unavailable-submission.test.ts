@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
-import type { Request } from "playwright";
+import type { Page, Request } from "playwright";
 import { expect, test } from "vitest";
-import { json, membersComments, opener, readerName, thread } from "../comment-fixture";
+import { json, membersComments, opener, readerName, revision, thread } from "../comment-fixture";
 import { checkLanding, withCommentLinks } from "../comment-links";
 import { worker } from "../member-helpers";
 import { checkDiscussionReads, html, message, submitQuestion } from "../submit-question";
@@ -10,12 +10,64 @@ const changed = import.meta.env.MODE === "changed";
 const target = worker ? "worker" : process.env.PARITY_COMMENTS_BUNDLE ? "ghost" : "packaged";
 const leaf = "Use the temporary landing at Pier Nine.";
 
-test.each(["missing", "hidden", "deleted", "published"] as const)(
-  "A subscriber posts from a direct question link (%s)",
+async function reviseQuestion(page: Page, question: string, readerId: string) {
+  const root = thread(page);
+  await root.locator("mark").first().waitFor({ state: "hidden", timeout: 5000 });
+  const row = root.getByTestId("animated-comment").last();
+  await row.getByTestId("more-button").getByRole("button").first().click();
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  const field = row.getByTestId("form").getByTestId("editor");
+  await expect
+    .poll(() =>
+      field.evaluate((el) => (el instanceof HTMLTextAreaElement ? el.value : el.textContent)),
+    )
+    .toBe(opener);
+  await field.fill(revision);
+  const save = row.getByRole("button", { name: "Save", exact: true });
+  const scroll = () => page.evaluate(() => window.scrollY);
+  const before = await scroll();
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        res.request().method() === "PUT" &&
+        new URL(res.url()).pathname.replace(/\/?$/, "/") === membersComments + question + "/",
+    ),
+    save.click(),
+  ]);
+  const request = response.request();
+  const edited = { id: question, html: "<p>" + revision + "</p>" };
+  expect(new URL(request.url()).search).toBe("");
+  expect(request.postDataJSON()).toEqual({ comments: [edited] });
+  const result = await json(response, 200, "Save the visible question");
+  expect(JSON.stringify(result)).not.toContain(leaf);
+  expect(result.comments).toMatchObject([
+    {
+      ...edited,
+      parent_id: null,
+      status: "published",
+      edited_at: expect.any(String),
+      member: { id: readerId },
+    },
+  ]);
+  await root.getByTestId("comment-content").getByText(revision, { exact: true }).waitFor();
+  await root.getByText("Loading comments…", { exact: true }).waitFor({ state: "hidden" });
+  return { request, before };
+}
+
+const states = ["missing", "hidden", "deleted", "published"] as const;
+test.each(
+  states.flatMap((state) => [
+    { state, action: "posts" },
+    { state, action: "edits then posts" },
+  ]),
+)(
+  "A subscriber $action from a direct question link ($state)",
   { timeout: 180_000 },
-  async (state) => {
+  async ({ state, action }) => {
+    const edit = action === "edits then posts";
+    const suite = edit ? "edit-submission" : "unavailable-submission";
     await withCommentLinks(
-      2846,
+      edit ? 2850 : 2846,
       async ({ postId, readerId, link, question, readers, write, moderate }) => {
         const [[, guest], [, page]] = readers;
         // Best breaks ties by creation time. Ghost records whole seconds.
@@ -36,10 +88,23 @@ test.each(["missing", "hidden", "deleted", "published"] as const)(
           if (new URL(req.url()).pathname.startsWith(membersComments)) requests.push(req);
         }
 
-        async function checkList(step: "arrival" | "saved" | "reload") {
-          const added = step !== "arrival";
-          const visible = [...(added ? [message] : []), ...(published ? [leaf] : []), opener];
+        async function checkList(step: "arrival" | "edited" | "saved" | "reload") {
+          const added = step === "saved" || step === "reload";
+          const revised = edit && step !== "arrival";
+          const visible = [
+            ...(added ? [message] : []),
+            ...(published ? [leaf] : []),
+            revised ? revision : opener,
+          ];
           await expect.poll(() => bodies.allInnerTexts()).toEqual(visible);
+          expect(await root.getByText("(edited)", { exact: true }).count()).toBe(Number(revised));
+          if (revised) {
+            const original = root.getByTestId("animated-comment").last();
+            expect(
+              await original.locator('a[href="#ghost-comments-' + question + '"]').count(),
+            ).toBe(1);
+            expect(await original.getByText("(edited)", { exact: true }).isVisible()).toBe(true);
+          }
           const count = visible.length;
           expect(await root.getByTestId("count").innerText()).toBe(
             count === 1 ? "1 comment" : count + " comments",
@@ -61,8 +126,9 @@ test.each(["missing", "hidden", "deleted", "published"] as const)(
             expect(banner.y).toBeGreaterThan(0);
             expect(banner.y + banner.height).toBeLessThan(page.viewportSize()!.height);
           }
-          const expectedMark =
-            step === "saved" ? (!published ? [message] : []) : published ? [leaf] : [];
+          const followLink = published && (step === "arrival" || step === "reload");
+          const markSaved = !published && step === "saved";
+          const expectedMark = followLink ? [leaf] : markSaved ? [message] : [];
           const actual = await marks.allInnerTexts();
           expect(
             changed && step === "saved" ? [...actual, opener] : actual,
@@ -70,7 +136,7 @@ test.each(["missing", "hidden", "deleted", "published"] as const)(
           ).toEqual(expectedMark);
           if (!changed) {
             await page.screenshot({
-              path: `test-results/unavailable-submission/${target}-${state}-${step}-${width}.png`,
+              path: `test-results/${suite}/${target}-${state}-${step}-${width}.png`,
             });
             expect(await marks.allInnerTexts()).toEqual(expectedMark);
           }
@@ -106,6 +172,18 @@ test.each(["missing", "hidden", "deleted", "published"] as const)(
         await page.goto("about:blank");
         page.on("request", record);
         await open(false);
+        if (edit) {
+          const { request, before } = await reviseQuestion(page, question, readerId);
+          await checkList("edited");
+          expect(await page.evaluate(() => window.scrollY), "Stay at the edited question").toBe(
+            before,
+          );
+          expect(
+            requests.map((req) => req.method()),
+            "Save only updates the visible question",
+          ).toEqual(["PUT"]);
+          expect(requests.shift()).toBe(request);
+        }
         const saved = await submitQuestion(page, postId, { id: readerId, name: readerName });
         await checkList("saved");
         expect(requests).toHaveLength(1);
@@ -142,9 +220,17 @@ test.each(["missing", "hidden", "deleted", "published"] as const)(
         expect(listing.comments).toMatchObject([
           { ...row, id: saved.id, html, member: { id: readerId, name: readerName } },
           ...(published ? [{ ...row, id, html: "<p>" + leaf + "</p>" }] : []),
-          { ...row, id: question, html: "<p>" + opener + "</p>" },
+          {
+            ...row,
+            id: question,
+            html: "<p>" + (edit ? revision : opener) + "</p>",
+            ...(edit
+              ? { edited_at: expect.any(String), member: { id: readerId, name: readerName } }
+              : {}),
+          },
         ]);
       },
+      edit ? "reader" : "author",
     );
   },
 );

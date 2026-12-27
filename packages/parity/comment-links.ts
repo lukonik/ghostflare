@@ -30,7 +30,11 @@ interface LinkFixture {
   moderate: (id: string, state: Exclude<CommentState, "published">) => Promise<void>;
 }
 
-export async function withCommentLinks(port: number, run: (site: LinkFixture) => Promise<void>) {
+export async function withCommentLinks(
+  port: number,
+  run: (site: LinkFixture) => Promise<void>,
+  questioner: "author" | "reader" = "author",
+) {
   await withMemberPublication(
     async ({ page: staff, password, origin, openViewer, mailUrl }) => {
       await staffLogin(staff, fixture.email, password);
@@ -64,8 +68,7 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
         ).posts;
         expect(post.visibility).toBe("public");
         const authors = new Map<string, Page>();
-        async function write(text: string, parent?: string, replyTo?: string) {
-          const actor = parent && !replyTo ? reader : author;
+        async function writeAs(actor: Page, text: string, parent?: string, replyTo?: string) {
           const html = "<p>" + text + "</p>";
           const [saved] = (
             await json(
@@ -90,7 +93,7 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
           authors.set(saved.id, actor);
           return saved.id as string;
         }
-        const question = await write(opener);
+        const question = await writeAs(questioner === "reader" ? reader : author, opener);
 
         const link = origin + "/" + post.slug + "/#ghost-comments-";
         for (const page of [guest, reader]) await page.setViewportSize(viewport);
@@ -99,7 +102,8 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
           readerId,
           link,
           question,
-          write,
+          write: (text, parent, replyTo) =>
+            writeAs(parent && !replyTo ? reader : author, text, parent, replyTo),
           readers: [
             ["guest", guest],
             ["subscriber", reader],

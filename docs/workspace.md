@@ -212,6 +212,8 @@ When you [post a new question after following a link](../packages/parity/README.
 
 If the [linked question is unavailable](../packages/parity/README.md#post-a-question-from-an-unavailable-link), the notice stays above the editor when you post. Your new question gets a temporary highlight. Reloading the same address shows the notice again with your question still first.
 
+You can also [edit your own question before posting](../migration/remediation/G15d-edit-submission.md). **Save** keeps your place and adds **(edited)** beside the timestamp. The notice stays visible. Posting a new question still highlights it briefly, and reloading keeps both the revision and the new question.
+
 When you [load more questions after posting](../packages/parity/README.md#load-more-questions-after-posting), the last question you read stays in place. Each new thread appears once, even if the server returns a question from the previous page. Reloading the plain article from the end of the discussion brings the editor and your new question back into view. Reloading a comment link returns to that comment.
 
 After the highlight fades, [choose Newest or Oldest](../packages/parity/README.md#sort-a-discussion-after-following-a-link) to see the first 20 questions in that order. The page stays at the sorting menu and the address still points to the original message. Reload to return to **Best** and see that message highlighted again.

@@ -19,6 +19,7 @@ import { fixture } from "../fixture";
 import { admin, withMemberPublication, worker } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
 import { singlePostFixture } from "../publication";
+import { withReplyReaders } from "../reply-comparison";
 
 const changed = import.meta.env.MODE === "changed";
 const bundle = process.env.PARITY_COMMENTS_BUNDLE;
@@ -72,6 +73,7 @@ async function checkStored(
   { id, child, postId }: Discussion,
   expected: string,
   edited: boolean,
+  revisedAnswer?: string,
 ) {
   const result = await json(
     await guest.request.get(membersComments + "post/" + postId + "/"),
@@ -91,8 +93,8 @@ async function checkStored(
           id: child,
           parent_id: id,
           status: "published",
-          html: html(reply),
-          edited_at: null,
+          html: html(revisedAnswer ?? reply),
+          edited_at: revisedAnswer ? expect.any(String) : null,
           member: expect.objectContaining({ name: readerName }),
         }),
       ],
@@ -334,6 +336,56 @@ async function compare(page: Page, reader: Page, guest: Page, data: Discussion) 
   await reader.reload();
   await thread(reader).getByRole("link", { name: "the route", exact: true }).waitFor();
 }
+
+test.runIf(!changed)(
+  "Saving a question picks up an answer revised while the editor was open",
+  async () => {
+    await withReplyReaders(2852, async (staff, author, reader, _authorId, openViewer) => {
+      const data = await seed(staff, author, reader, author.viewportSize()!.width);
+      await author.goto(data.path);
+      await checkThread(author, data, opener, false);
+      const root = thread(author);
+      const row = root.getByTestId("animated-comment").first();
+      await row.getByTestId("more-button").first().getByRole("button").first().click();
+      await row.getByRole("button", { name: "Edit", exact: true }).click();
+      const form = row.getByTestId("form");
+      const editor = form.getByTestId("editor");
+      await checkInput(editor, opener);
+      await editor.fill(revision);
+
+      const answer = "The Sunday crossing leaves at nine.";
+      const update = await reader.request.put(membersComments + data.child + "/", {
+        data: { comments: [{ id: data.child, html: html(answer) }] },
+      });
+      expect((await json(update, 200, "Revise the answer")).comments).toMatchObject([
+        { id: data.child, parent_id: data.id, html: html(answer) },
+      ]);
+      expect(await root.getByText(reply, { exact: true }).isVisible()).toBe(true);
+      const [response] = await Promise.all([
+        author.waitForResponse(
+          (res) =>
+            res.request().method() === "PUT" &&
+            new URL(res.url()).pathname.replace(/\/?$/, "/") === membersComments + data.id + "/",
+        ),
+        form.getByRole("button", { name: "Save", exact: true }).click(),
+      ]);
+      expect((await json(response, 200, "Save the question")).comments).toMatchObject([
+        {
+          id: data.id,
+          html: html(revision),
+          replies: [{ id: data.child, parent_id: data.id, html: html(answer) }],
+        },
+      ]);
+      await form.waitFor({ state: "hidden" });
+      await expect
+        .poll(() => root.getByTestId("comment-content").allInnerTexts())
+        .toEqual([revision, answer]);
+      expect(await root.getByText("(edited)", { exact: true }).count()).toBe(2);
+      expect(await root.getByTestId("count").innerText()).toBe("2 comments");
+      await checkStored(await openViewer(), data, html(revision), true, answer);
+    });
+  },
+);
 
 test(
   "The author edits a saved question without disturbing another subscriber's reply",
