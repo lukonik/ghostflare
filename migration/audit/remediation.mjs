@@ -3939,6 +3939,22 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 127,
+    finding: "G15e",
+    group: "clients/admin",
+    tests: ["newsletter-editor-share.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/preview/post-preview-modal.tsx",
+        "Copy the draft link or open it in a new tab from Email, with keyboard focus and feedback for clipboard success or refusal",
+      ],
+      [
+        "clients/admin/src/editor/preview/preview-url.ts",
+        "Build the shared article URL from the draft UUID and Email audience, dropping the tier on return to free",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -188,14 +188,17 @@ export function useRecipientCount(
 
 export type PreviewAudience = "free" | "paid" | "tier";
 
-// The preview GET and test POST must describe the same newsletter and reader.
-export function emailPreviewParams(newsletter: string, audience: PreviewAudience, tier?: string) {
+// The shared article follows the reader choice, but has no newsletter parameter.
+export function previewAudienceParams(audience: PreviewAudience, tier?: string) {
   const params: Record<string, string> = {
-    newsletter,
     member_status: audience === "free" ? "free" : "paid",
   };
   if (audience === "tier" && tier) params.member_tier = tier;
   return params;
+}
+
+export function emailPreviewParams(newsletter: string, audience: PreviewAudience, tier?: string) {
+  return { newsletter, ...previewAudienceParams(audience, tier) };
 }
 
 export function useEmailPreview(

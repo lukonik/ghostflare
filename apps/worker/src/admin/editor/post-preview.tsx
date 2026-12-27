@@ -12,7 +12,9 @@ import {
   type NewsletterOptions,
   type PreviewAudience,
 } from "./newsletter";
+import { usePreviewNotice, type SetPreviewNotice } from "./preview-notice";
 import { SendTestEmail } from "./send-test-email";
+import { SharePreview } from "./share-preview";
 
 type Device = "desktop" | "mobile";
 const segmentControl = "flex shrink-0 gap-0.5 rounded-full bg-[#f0f1f2] p-1";
@@ -44,6 +46,7 @@ export function PostPreview({
   publishOpen: boolean;
 }) {
   const [controlsOpen, setControlsOpen] = useState(false);
+  const { notice, setNotice } = usePreviewNotice();
   const [format, setFormat] = useState<"web" | "email">("web");
   const preparationError = subject?.preparationError;
   useEffect(() => {
@@ -178,7 +181,17 @@ export function PostPreview({
                 </div>
               </div>
             )}
-            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
+            <div
+              className={`ml-auto flex shrink-0 items-center gap-2 ${showEmail ? "min-[390px]:gap-4" : "sm:gap-4"}`}
+            >
+              {showEmail && (
+                <SharePreview
+                  url={preparationError ? null : url}
+                  audience={audience}
+                  tier={tier?.slug}
+                  setNotice={setNotice}
+                />
+              )}
               {url && !showEmail && !preparationError && (
                 <a
                   href={url}
@@ -273,6 +286,7 @@ export function PostPreview({
                       post={post}
                       newsletter={newsletter}
                       testEmail={testEmail}
+                      setNotice={setNotice}
                       subject={subject}
                       audience={audience}
                       tier={audience === "tier" ? tier : undefined}
@@ -284,6 +298,7 @@ export function PostPreview({
             </>
           )}
         </Tabs>
+        {showEmail && notice}
       </DialogContent>
     </>
   );
@@ -293,6 +308,7 @@ function EmailPreview({
   post,
   newsletter,
   testEmail,
+  setNotice,
   subject,
   audience,
   tier,
@@ -301,6 +317,7 @@ function EmailPreview({
   post: Post | undefined;
   newsletter: NewsletterOptions;
   testEmail?: string;
+  setNotice: SetPreviewNotice;
   subject?: SubjectEditor;
   audience: PreviewAudience;
   tier: NewsletterOptions["tiers"][number] | undefined;
@@ -363,6 +380,7 @@ function EmailPreview({
             <SendTestEmail
               postId={post.id}
               defaultAddress={testEmail}
+              setNotice={setNotice}
               deliveryEnabled={newsletter.deliveryEnabled}
               newsletter={selected?.slug}
               audience={audience}

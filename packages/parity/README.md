@@ -766,6 +766,28 @@ try {
 
 Changed mode adds Channel Pass to a copy of the final free POST in each case. Both should fail at **Test follows the selected preview audience**. Inspect the private captures under `test-results/newsletter-editor-test-audiences/`.
 
+## Share a draft from Email preview
+
+Use the [local delivery fixture](#compare-newsletter-delivery), Docker, Chrome and ports 37590–37592. Leave `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [keyboard comparison](test/newsletter-editor-share.test.ts) replaces the page clipboard, rejects its first write at each width and keeps all links on the disposable publication.
+
+```powershell
+pnpm build
+try {
+    foreach ($target in 0, 1) {
+        $env:PARITY_WORKER = "$target"
+        pnpm parity test/newsletter-editor-share.test.ts
+        pnpm parity test/newsletter-editor-share.test.ts --mode changed
+        pnpm parity test/newsletter-editor-share.test.ts
+    }
+} finally {
+    Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Expect the copied address and the new tab to carry the same draft UUID and audience. Paid and Harbor Pass show the protected paragraph. Free, Channel Pass and the return to free omit it. Select at desktop width before resizing because Ghost hides the selectors on phones. An invalid Test address exercises overlapping notifications without sending a request. Both sites should keep the draft private at its slug and create no edition or delivery.
+
+Changed mode adds Channel Pass to a copy of the last free article URL at 390 pixels. Expect **Opened preview follows the selected audience** to fail. Inspect captures in `test-results/newsletter-editor-share/` and keep the draft links private. See the [paired results and limits](../../migration/remediation/G15e-share.md).
+
 ## Compare newsletter performance
 
 ```powershell
