@@ -4597,6 +4597,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 151,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["unavailable-submission.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Check the direct question link once on entry and keep an unavailable destination separate from the address",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Add a question to the visible discussion without clearing the unavailable link notice or repeating the initial reads",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Mark the new question after opening an unavailable link and suppress that mark for a published destination",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Restore the unavailable link notice and reading position on reload after submitting a question",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

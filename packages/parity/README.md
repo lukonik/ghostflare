@@ -708,6 +708,30 @@ Only the changed runs should fail. They add one to the observed request count at
 
 Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/linked-submission/` by link, step and width. On the plain article the test aligns the count 100 pixels from the top after the discussion loads. Before submission it waits for any initial mark to disappear and the editor to expand. It positions the button 340 pixels below the top of the viewport before clicking. The saved and reloaded views show the resulting positions without further adjustment. See [results and measurements](../../migration/remediation/G15d-linked-submission.md).
 
+## Post a question from an unavailable link
+
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2846 and 2847 free. The [comparison](test/unavailable-submission.test.ts) uses two free subscribers, a guest and a local mailbox. On separate public articles the second subscriber opens an absent, hidden, deleted or published question by link and adds a new question. The first subscriber’s other question stays visible.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$test = "test/unavailable-submission.test.ts"
+pnpm parity $test --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity $test --mode changed --reporter=verbose
+    pnpm parity $test --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. Each adds the other question to the observed highlights after submission. All four cases should fail at **Only a missing destination lets the saved question take the highlight**. Use `-t hidden` to isolate the staff-hidden question.
+
+Compare the `packaged`, `ghost` and `worker` images under the ignored `packages/parity/test-results/unavailable-submission/` by state, step and width. The [shared submission check](submit-question.ts) waits for the expanded header and positions the submit button 340 pixels from the top before clicking. It leaves the landing and reload alone. See [measurements and findings](../../migration/remediation/G15d-unavailable-submission.md).
+
 ## Sort a discussion after following a link
 
 Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2836 and 2837 free. The [comparison](test/linked-sorting.test.ts) uses two free subscribers, a guest and loopback mail. A guest and the questioner follow direct links to question 22 of 41 and its answer at both widths.

@@ -22,6 +22,7 @@ export type CommentState = "published" | "hidden" | "restored" | "deleted";
 
 interface LinkFixture {
   postId: string;
+  readerId: string;
   link: string;
   question: string;
   readers: readonly [readonly ["guest", Page], readonly ["subscriber", Page]];
@@ -39,7 +40,7 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
       const reader = await openViewer();
       const guest = await openViewer();
       await signInReader(author, staff, mailUrl, fixture.email, authorName, 1);
-      await signInReader(reader, staff, mailUrl, readerEmail, readerName, 2);
+      const readerId = await signInReader(reader, staff, mailUrl, readerEmail, readerName, 2);
       for (const page of [guest, reader])
         await loadLocalComments(page, process.env.PARITY_COMMENTS_BUNDLE);
       for (const viewport of viewports) {
@@ -95,6 +96,7 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
         for (const page of [guest, reader]) await page.setViewportSize(viewport);
         await run({
           postId: post.id,
+          readerId,
           link,
           question,
           write,

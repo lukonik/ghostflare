@@ -455,10 +455,9 @@ function discussion(section) {
   }
 
   function showSavedQuestion(saved) {
-    // Keep the existing refresh for unavailable links and incomplete reads.
-    // A concurrent read may already include the new question.
+    // Keep the refresh for incomplete reads. A concurrent read may already
+    // include the new question.
     if (
-      permalinkStatus.textContent ||
       pendingLoad ||
       typeof commentTotal !== "number" ||
       saved.status !== "published" ||
@@ -888,6 +887,7 @@ function discussion(section) {
 
   let navigation = 0;
   let deferredHash;
+  let unavailableOnArrival;
   async function jumpToComment({ savedId, hashChange = false, afterEdit = false } = {}) {
     // A newer jump can keep the same hash, for example when a comment saves.
     const current = ++navigation;
@@ -899,15 +899,18 @@ function discussion(section) {
     // Editing a loaded discussion doesn't follow the link again. A target
     // outside the refreshed pages still needs the separate lookup below.
     if (afterEdit && id && document.getElementById(hash.slice(1))) return;
-    // A fragment change keeps the initial notice while moving the highlight.
-    if (!hashChange) permalinkStatus.textContent = "";
-    // A saved question or reply takes the reader to the new text without changing the link.
-    // While the URL points at another comment, neither row gets a fresh mark.
+    // Ghost keeps the notice separate from the selected comment. Opening a
+    // missing link selects nothing. A later fragment can select a different row.
+    if (hashChange) unavailableOnArrival = undefined;
     const saved = savedId && document.getElementById("ghost-comments-" + savedId);
     if (saved) {
-      if (!id || id === savedId) highlight(saved);
+      if (!id || id === savedId || id === unavailableOnArrival) highlight(saved);
       centerComment(saved, "smooth");
       return;
+    }
+    if (!hashChange) {
+      permalinkStatus.textContent = "";
+      unavailableOnArrival = undefined;
     }
     if (!id) return;
     const initial = section.hasAttribute("aria-busy");
@@ -920,7 +923,9 @@ function discussion(section) {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       if (superseded()) return;
     }
-    let target = document.getElementById(hash.slice(1));
+    // On entry Ghost checks the target even if it appears on the first page.
+    // Only select a published comment from this article's loaded pages.
+    let target = initial ? null : document.getElementById(hash.slice(1));
     if (!target) {
       // On an open article, wait for the reader to load the destination.
       // A direct link can still share a page requested by an earlier jump.
@@ -931,11 +936,11 @@ function discussion(section) {
       try {
         // Page reads are scoped to this article. A separately fetched thread
         // needs its article verified before we can insert it into the list.
-        const paginate = Boolean(nextPage);
-        const result = await request(commentPath(id) + (paginate ? "" : "?include=post"));
+        const usePages = initial || Boolean(nextPage);
+        const result = await request(commentPath(id) + (usePages ? "" : "?include=post"));
         const [comment] = (await result.json()).comments;
         if (superseded()) return;
-        if (paginate && comment.status === "published") {
+        if (usePages && comment.status === "published") {
           // Keep the surrounding threads in order and include these pages in later edits.
           const rootId = "ghost-comments-" + (comment.parent_id || id);
           while (nextPage && !document.getElementById(rootId)) {
@@ -943,7 +948,7 @@ function discussion(section) {
             const pending = pendingLoad?.result ?? load();
             if (!(await pending) || superseded()) return;
           }
-        } else if (!paginate) {
+        } else if (!usePages) {
           if (comment.post?.id !== postId) return;
           // Request the default relations, including replies, after verifying the article.
           const thread = await request(commentPath(comment.parent_id || id));
@@ -954,7 +959,8 @@ function discussion(section) {
             if (row) list.prepend(row);
           }
         }
-        target = document.getElementById(hash.slice(1));
+        if (!initial || comment.status === "published")
+          target = document.getElementById(hash.slice(1));
       } catch {
         if (superseded()) return;
       }
@@ -968,12 +974,26 @@ function discussion(section) {
     } else if (hashChange && placeholder) {
       placeholder.scrollIntoView({ block: "center", behavior: "smooth" });
     } else {
+      if (initial) unavailableOnArrival = id;
       permalinkStatus.textContent = "The linked comment is no longer available.";
       // Ghost scrolls to the discussion while its frame still has the loading
       // indicator (128px) and bottom inset (24px). Preserve an in-view reading
       // position on reload, correcting only the browser's pixel rounding at center.
       const loadingHeight = 128 + 24;
       const top = section.getBoundingClientRect().top;
+      if (initial && top < 64) {
+        // Chrome clamps restoration first to Ghost's reserved 400px frame,
+        // then to its shorter loader. If the loader fits, the full discussion
+        // restores the first position. The frame ends at the article boundary.
+        const article = section.closest("article") ?? section;
+        const tail =
+          document.documentElement.scrollHeight - scrollY - article.getBoundingClientRect().bottom;
+        const space = innerHeight - tail;
+        if (space - loadingHeight >= 64 && tail >= 64) {
+          window.scrollBy(0, Math.min(0, top - (space - 400)));
+          return;
+        }
+      }
       const offset = top + (loadingHeight - window.innerHeight) / 2;
       const outside = top < 64 || top + loadingHeight > window.innerHeight - 64;
       if (outside || (initial && Math.abs(offset) < 2)) {

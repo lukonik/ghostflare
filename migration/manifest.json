@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150
+          149, 150, 151
         ],
         "status": "in-progress",
         "evidence": [
@@ -2244,7 +2244,8 @@
           "#147 · G15d · migration/remediation/G15d-linked-sorting.md · packages/parity/test/linked-sorting.test.ts · Across 16 journeys per build both Ghost clients and the Worker loaded only page one on Newest and Oldest without a second jump or highlight. Reload restored Best, both pages and the marked question or answer.",
           "#148 · G15d · migration/remediation/G15d-unloaded-fragment.md · packages/parity/test/unloaded-fragment.test.ts · A guest and the questioner on both Ghost clients and the Worker stayed on page one until Load more centered and marked the new destination. Reload followed the link. Loading page two after Newest did not repeat the jump.",
           "#149 · G15d · migration/remediation/G15d-pending-fragment.md · packages/parity/test/unloaded-fragment.test.ts · During a manual page read both Ghost clients and the Worker kept the first 20 questions in place after a fragment change. The single page-two response brought the linked message into view. Reload followed the same link.",
-          "#150 · G15d · migration/remediation/G15d-linked-submission.md · packages/parity/test/linked-submission.test.ts · Both Ghost clients and the Worker kept all loaded questions after a single POST. Reload followed the original link. The plain article highlighted only the new question after submission."
+          "#150 · G15d · migration/remediation/G15d-linked-submission.md · packages/parity/test/linked-submission.test.ts · Both Ghost clients and the Worker kept all loaded questions after a single POST. Reload followed the original link. The plain article highlighted only the new question after submission.",
+          "#151 · G15d · migration/remediation/G15d-unavailable-submission.md · packages/parity/test/unavailable-submission.test.ts · Both Ghost clients and the Worker kept the notice and highlighted a new question after a single POST from an absent, hidden or deleted link. Reload kept the address. A published link returned to the original question."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2266,7 +2267,8 @@
           "#147 · Independent code review confirmed the sort and prompted a second highlight check. Visual review confirmed both previously fading rows were fully visible. A small vertical difference on reload remains. Same-document navigation to unloaded threads needs comparison. See migration/sessions/phase-8.5.md for the work commit.",
           "#148 · Independent code review prompted stricter query and count checks. Visual review found small landing offsets and a lower desktop guest subscription form. Changing a fragment during a manual page read needs separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
           "#149 · Independent review distinguished the pending direct visit from a manual page read. Visual review caught an underlined Load more label and prompted a hover check. Repeated manual clicks remain unverified. See migration/sessions/phase-8.5.md for the work commit.",
-          "#150 · Independent review traced the saved position to the expanded editor and identified the separate unavailable link case. Both Ghost clients measured the same header changes at both widths. See migration/sessions/phase-8.5.md for the work commit."
+          "#150 · Independent review traced the saved position to the expanded editor and identified the separate unavailable link case. Both Ghost clients measured the same header changes at both widths. See migration/sessions/phase-8.5.md for the work commit.",
+          "#151 · Independent review checked the direct lookup, publication scope and saved highlight. Editing a different question before posting needs a separate comparison. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3036,6 +3038,38 @@
             "target": "apps/worker/src/source/comments.js · jumpToComment checks the current fragment before highlighting a saved question or reply.",
             "gaps": ["G15"],
             "issues": [150]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Check the direct question link once on entry and keep an unavailable destination separate from the address",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · jumpToComment checks publication status and selects only rows loaded on this article. An absent, hidden or deleted question starts with no selection.",
+            "gaps": ["G15"],
+            "issues": [151]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Add a question to the visible discussion without clearing the unavailable link notice or repeating the initial reads",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · showSavedQuestion prepends the published response and updates the count while keeping the notice and other questions in place.",
+            "gaps": ["G15"],
+            "issues": [151]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Mark the new question after opening an unavailable link and suppress that mark for a published destination",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · jumpToComment remembers the unavailable initial ID separately from a later fragment change.",
+            "gaps": ["G15"],
+            "issues": [151]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Restore the unavailable link notice and reading position on reload after submitting a question",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · jumpToComment accounts for the reserved frame and loading height when restoring an article with little content below the discussion.",
+            "gaps": ["G15"],
+            "issues": [151]
           }
         ]
       }

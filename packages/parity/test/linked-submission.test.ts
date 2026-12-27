@@ -1,15 +1,14 @@
 import type { Request } from "playwright";
 import { assert, expect, test } from "vitest";
-import { authorName, json, membersComments, opener, reply, thread } from "../comment-fixture";
+import { authorName, membersComments, opener, reply, thread } from "../comment-fixture";
 import { checkLanding } from "../comment-links";
 import { worker } from "../member-helpers";
 import { seedDiscussion } from "../paged-discussion";
+import { checkDiscussionReads, html, message, submitQuestion } from "../submit-question";
 import { withReplyReaders } from "../reply-comparison";
 
 const changed = import.meta.env.MODE === "changed";
 const target = worker ? "worker" : process.env.PARITY_COMMENTS_BUNDLE ? "ghost" : "packaged";
-const message = "Can I bring my bicycle?";
-const html = "<p>" + message + "</p>";
 
 test.each(["question", "answer", "plain"] as const)(
   "Adding a top-level question keeps the loaded discussion and the original address (%s)",
@@ -34,42 +33,9 @@ test.each(["question", "answer", "plain"] as const)(
       const bodies = root.getByTestId("comment-content");
       const marks = root.locator("mark");
       const more = root.getByTestId("pagination-component");
-      const form = root.getByTestId("main-form");
-      const editor = form.getByTestId("editor");
-      const submit = form.getByTestId("submit-form-button");
       const requests: Request[] = [];
       function record(req: Request) {
         if (new URL(req.url()).pathname.startsWith(membersComments)) requests.push(req);
-      }
-
-      async function checkReads() {
-        const reads = [];
-        for (const req of requests.splice(0)) {
-          const url = new URL(req.url());
-          expect(req.method()).toBe("GET");
-          expect((await req.response())?.status()).toBe(200);
-          const params = Object.fromEntries(url.searchParams);
-          expect(url.searchParams.size).toBe(Object.keys(params).length);
-          reads.push({ path: url.pathname.replace(/\/?$/, "/"), params });
-        }
-        const browse = (number: number) => ({
-          path: membersComments + "post/" + post.id + "/",
-          params: {
-            order: "count__net_score desc, created_at desc",
-            page: String(number),
-            limit: "20",
-          },
-        });
-        const count = { path: membersComments + "counts/", params: { ids: post.id } };
-        expect(reads.slice(0, 2)).toContainEqual(count);
-        reads.splice(
-          reads.findIndex((item) => item.path === count.path),
-          1,
-        );
-        expect(reads).toEqual([
-          browse(1),
-          ...(linked ? [{ path: membersComments + id + "/", params: {} }, browse(2)] : []),
-        ]);
       }
 
       async function checkList(step: "arrival" | "saved" | "reload") {
@@ -156,75 +122,27 @@ test.each(["question", "answer", "plain"] as const)(
           }
         }
         await checkList(reload ? "reload" : "arrival");
-        await checkReads();
+        await checkDiscussionReads(
+          requests,
+          post.id,
+          linked ? { id, secondPage: true } : undefined,
+        );
       }
 
       await page.goto("about:blank");
       page.on("request", record);
       await open(false);
-      await marks.first().waitFor({ state: "hidden", timeout: 5000 });
-      const header = width === 390 ? 48 : 40;
-      const formHeight = async () => (await form.boundingBox())!.height;
-      const closedHeight = await formHeight();
-      await editor.fill(message);
-      await expect
-        .poll(() => form.getByTestId("form-header").evaluate((el) => getComputedStyle(el).opacity))
-        .toBe("1");
-      await expect.poll(formHeight).toBe(closedHeight + header);
-      const box = (await submit.boundingBox())!;
-      await page.evaluate((dy) => window.scrollBy(0, dy), box.y - 340);
-      expect(Math.abs((await submit.boundingBox())!.y - 340)).toBeLessThan(1);
-      const before = await page.evaluate(() => window.scrollY);
-      const [response] = await Promise.all([
-        page.waitForResponse(
-          (res) =>
-            res.request().method() === "POST" &&
-            new URL(res.url()).pathname.replace(/\/?$/, "/") === membersComments,
-        ),
-        submit.click(),
-      ]);
-      const request = response.request();
-      expect(new URL(request.url()).search).toBe("");
-      const [saved] = (await json(response, 201, "Post the new question")).comments;
-      expect(request.postDataJSON().comments).toEqual([
-        { post_id: post.id, html, status: "published" },
-      ]);
-      expect(saved).toMatchObject({
-        id: expect.any(String),
-        member: { id: authorId, name: authorName },
-        parent_id: null,
-        in_reply_to_id: null,
-        status: "published",
-        html,
+      const { request, id: savedId } = await submitQuestion(page, post.id, {
+        id: authorId,
+        name: authorName,
       });
-      const newBody = bodies.filter({ hasText: message });
-      await newBody.waitFor({ timeout: 5000 });
-      // Ghost centers the new row while the expanded composer is still open.
-      // Observe the final viewport after the header has closed, without scrolling.
-      await expect.poll(formHeight).toBe(closedHeight);
-      let previousY: number | undefined;
-      await expect
-        .poll(
-          async () => {
-            const box = await newBody.boundingBox();
-            const settled = box && box.y === previousY;
-            previousY = box?.y;
-            return settled
-              ? Math.abs(box.y + box.height / 2 - (page.viewportSize()!.height / 2 - header))
-              : Infinity;
-          },
-          { timeout: 4000, message: "The saved question settles one editor header above center" },
-        )
-        .toBeLessThan(6);
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
       await checkList("saved");
-      expect(await submit.isDisabled()).toBe(true);
       assert(requests[0] === request);
       expect(
         changed ? requests.length + 1 : requests.length,
         "Saving makes only one discussion request",
       ).toBe(1);
-      await read(reader, reply, { id: saved.id, html });
+      await read(reader, reply, { id: savedId, html });
       await marks.first().waitFor({ state: "hidden", timeout: 5000 });
       expect(requests).toHaveLength(1);
       requests.length = 0;
