@@ -660,6 +660,29 @@ try {
 
 Only the changed runs should fail. They invert the observation on the fragment change at **Keep the initial notice until the answer reloads**. The normal Worker run also checks keyboard focus after deleting an answer with a published response. Compare `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/answer-fragment/` directory by viewer, question state, step and width. See the [results and limits](../../migration/remediation/G15d-answer-fragment.md).
 
+## Follow a link to an unloaded thread on the same page
+
+Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2838 and 2839 free. The [comparison](test/unloaded-fragment.test.ts) checks question 22 of 41 and its answer as a guest and the questioner at both widths. It uses two free subscribers and a local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/unloaded-fragment.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/unloaded-fragment.test.ts --mode changed --reporter=verbose
+    pnpm parity test/unloaded-fragment.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Append `-t fragment` for the same-document link and reload or `-t sorted` for the direct visit followed by Newest. Only the changed runs should fail. They remove or add a highlight in a copy of the observation at **Only a new link highlights on Load more**.
+
+Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/unloaded-fragment/` by viewer, link, step and width. The test places Load more 300 pixels below the top of the viewport before the click. It records the resulting position without adjusting the view. See [paired results](../../migration/remediation/G15d-unloaded-fragment.md).
+
 ## Sort a discussion after following a link
 
 Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2836 and 2837 free. The [comparison](test/linked-sorting.test.ts) uses two free subscribers, a guest and loopback mail. A guest and the questioner follow direct links to question 22 of 41 and its answer at both widths.

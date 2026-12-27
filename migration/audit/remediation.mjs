@@ -4524,6 +4524,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 148,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["unloaded-fragment.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Keep the first page and reading position when a fragment points to an unloaded question or answer",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Append the second page in the selected order and preserve the answer under its question with one question left to load",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center and mark a newly loaded fragment once and leave the same link alone after a direct visit and Newest",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "On reload after a fragment change read the target and the first two Best pages for the current article",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

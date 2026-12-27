@@ -856,9 +856,11 @@ function discussion(section) {
   }
 
   let navigation = 0;
+  let deferredHash;
   async function jumpToComment({ replyId, hashChange = false, afterEdit = false } = {}) {
     // A newer jump can keep the same hash, for example when a reply saves.
     const current = ++navigation;
+    deferredHash = undefined;
     clearHighlight?.();
     const hash = location.hash;
     const superseded = () => current !== navigation || location.hash !== hash;
@@ -889,11 +891,20 @@ function discussion(section) {
     }
     let target = document.getElementById(hash.slice(1));
     if (!target) {
+      // On an open article, wait for the reader to load the destination.
+      // A link followed again during an active page read can still share it.
+      if (hashChange && nextPage && !pendingLoad) {
+        deferredHash = hash;
+        return;
+      }
       try {
-        const result = await request(commentPath(id) + "?include=post");
+        // Page reads are scoped to this article. A separately fetched thread
+        // needs its article verified before we can insert it into the list.
+        const paginate = Boolean(nextPage);
+        const result = await request(commentPath(id) + (paginate ? "" : "?include=post"));
         const [comment] = (await result.json()).comments;
-        if (comment.post?.id !== postId || superseded()) return;
-        if (comment.status === "published" && nextPage) {
+        if (superseded()) return;
+        if (paginate && comment.status === "published") {
           // Keep the surrounding threads in order and include these pages in later edits.
           const rootId = "ghost-comments-" + (comment.parent_id || id);
           while (nextPage && !document.getElementById(rootId)) {
@@ -901,7 +912,8 @@ function discussion(section) {
             const pending = pendingLoad ?? load();
             if (!(await pending) || superseded()) return;
           }
-        } else {
+        } else if (!paginate) {
+          if (comment.post?.id !== postId) return;
           // Request the default relations, including replies, after verifying the article.
           const thread = await request(commentPath(comment.parent_id || id));
           const [root] = (await thread.json()).comments;
@@ -959,8 +971,8 @@ function discussion(section) {
   ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
     const requested = sortBy ?? order;
-    // Appending a page leaves the count, composer and current navigation alone.
-    // A link can request several pages before its own jump finishes.
+    // Appending a page preserves the count and composer. Only a deferred
+    // fragment can start a jump here, never the link that requested the page.
     const appending = !refresh && loadedPages > 0;
     more.disabled = true;
     retry.hidden = true;
@@ -1015,6 +1027,7 @@ function discussion(section) {
         moreLabel.textContent = `Load more (${remaining.toLocaleString("en-US")})`;
       }
       status.textContent = "";
+      if (refresh) deferredHash = undefined;
       if (focusId) {
         // Restore focus after deletion without making ordinary fragment
         // navigation focus and outline the whole comment.
@@ -1030,6 +1043,9 @@ function discussion(section) {
         navigation++;
         clearHighlight?.();
       } else if (!appending) void jumpToComment({ replyId, afterEdit });
+      else if (deferredHash === location.hash && document.getElementById(deferredHash.slice(1))) {
+        void jumpToComment({ hashChange: true });
+      }
       return true;
     } catch (error) {
       status.textContent = error.message;
