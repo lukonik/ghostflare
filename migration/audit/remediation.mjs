@@ -4500,6 +4500,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 147,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["linked-sorting.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Request only page one in Newest or Oldest order after following a question or answer link on page two",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Recompute the remaining question count from the sorted page even when its last thread has an answer",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Keep the current address and scroll position when sorting removes the linked thread from view or brings it onto page one",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Restore Best order and load the pages through the linked question or answer on reload after sorting",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

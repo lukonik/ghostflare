@@ -2219,7 +2219,9 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146],
+        "issues": [
+          36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147
+        ],
         "status": "in-progress",
         "evidence": [
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
@@ -2237,7 +2239,8 @@
           "#142 · G15d · migration/remediation/G15d-answer-fragment.md · packages/parity/test/answer-fragment.test.ts · Across eight journeys per build both Ghost clients and the Worker kept the unavailable question notice when readers followed its answer on the same page. The answer stayed centered as its highlight faded. Reload cleared the notice.",
           "#144 · G15d · migration/remediation/G15d-edit-answer.md · packages/parity/test/edit-answer.test.ts · In four journeys per build the two Ghost clients and the Worker kept the notice, position and fragment when the subscriber edited an answer. Reload highlighted the new text and cleared the notice. Guest and subscriber reads kept the question redacted.",
           "#145 · G15d · migration/remediation/G15d-paged-answer.md · packages/parity/test/paged-answer.test.ts · At both widths both Ghost clients and the Worker kept question 22 and its answer in order among 24 threads. Save preserved the address and position. Reload highlighted the revision. Both subscribers reread the two pages.",
-          "#146 · G15d · migration/remediation/G15d-paged-question.md · packages/parity/test/paged-question.test.ts · Both Ghost clients and the Worker loaded 40 of 41 questions and one answer in order at both widths. A guest and the questioner followed both links, reloaded and loaded the last question without a second jump."
+          "#146 · G15d · migration/remediation/G15d-paged-question.md · packages/parity/test/paged-question.test.ts · Both Ghost clients and the Worker loaded 40 of 41 questions and one answer in order at both widths. A guest and the questioner followed both links, reloaded and loaded the last question without a second jump.",
+          "#147 · G15d · migration/remediation/G15d-linked-sorting.md · packages/parity/test/linked-sorting.test.ts · Across 16 journeys per build both Ghost clients and the Worker loaded only page one on Newest and Oldest without a second jump or highlight. Reload restored Best, both pages and the marked question or answer."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2255,7 +2258,8 @@
           "#142 · Visual review caught a focus outline around the answer. The new row focus check and deletion safeguard passed. Code review confirmed both corrections and flagged editing before reload for separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
           "#144 · Independent code review prompted a wait for the count refresh and flagged links beyond the first page. Visual review covered 24 matched sets. The desktop footer difference remains. See migration/sessions/phase-8.5.md for the work commit.",
           "#145 · Independent code review prompted a regression for following the link again during pagination. Visual review covered 12 sets of three captures. The Worker discussion sat about two to three pixels lower. Top-level links to later questions remain open. See migration/sessions/phase-8.5.md for the work commit.",
-          "#146 · Independent code review found no blocker and flagged changing the order after following a link for separate comparison. Visual review accounted for 32 sets of three captures and sampled both widths. The small vertical offset and desktop footer spacing remain. See migration/sessions/phase-8.5.md for the work commit."
+          "#146 · Independent code review found no blocker and flagged changing the order after following a link for separate comparison. Visual review accounted for 32 sets of three captures and sampled both widths. The small vertical offset and desktop footer spacing remain. See migration/sessions/phase-8.5.md for the work commit.",
+          "#147 · Independent code review confirmed the sort and prompted a second highlight check. Visual review confirmed both previously fading rows were fully visible. A small vertical difference on reload remains. Same-document navigation to unloaded threads needs comparison. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2897,6 +2901,38 @@
             "target": "apps/worker/src/source/comments.js leaves the active link alone when a page is appended. The navigation that requested a missing thread handles its own landing.",
             "gaps": ["G15"],
             "issues": [146]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Request only page one in Newest or Oldest order after following a question or answer link on page two",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js replaces the loaded threads with one sorted page and keeps the total comment count.",
+            "gaps": ["G15"],
+            "issues": [147]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/pagination.tsx",
+            "operation": "Recompute the remaining question count from the sorted page even when its last thread has an answer",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js shows the remaining top-level count from the sorted response.",
+            "gaps": ["G15"],
+            "issues": [147]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Keep the current address and scroll position when sorting removes the linked thread from view or brings it onto page one",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js leaves navigation alone when the reader chooses a sort order.",
+            "gaps": ["G15"],
+            "issues": [147]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Restore Best order and load the pages through the linked question or answer on reload after sorting",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js starts a new visit in Best order and loads through the destination before marking and centering it.",
+            "gaps": ["G15"],
+            "issues": [147]
           }
         ]
       }

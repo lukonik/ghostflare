@@ -660,6 +660,29 @@ try {
 
 Only the changed runs should fail. They invert the observation on the fragment change at **Keep the initial notice until the answer reloads**. The normal Worker run also checks keyboard focus after deleting an answer with a published response. Compare `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/answer-fragment/` directory by viewer, question state, step and width. See the [results and limits](../../migration/remediation/G15d-answer-fragment.md).
 
+## Sort a discussion after following a link
+
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2836 and 2837 free. The [comparison](test/linked-sorting.test.ts) uses two free subscribers, a guest and loopback mail. A guest and the questioner follow direct links to question 22 of 41 and its answer at both widths.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/linked-sorting.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/linked-sorting.test.ts --mode changed --reporter=verbose
+    pnpm parity test/linked-sorting.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Newest and Oldest run on separate publications. Append `-t Newest` or `-t Oldest` to run one choice. Only the changed runs should fail. They add a second page to a copy of the observed requests at **Sorting requests only the first page**.
+
+Compare `packaged`, `ghost` and `worker` screenshots in the ignored `packages/parity/test-results/linked-sorting/` directory by viewer, link, order, step and width. After the initial highlight fades, the test scrolls to the sorting menu. It measures the position before the selection and after the results arrive. Reload should return to Best and mark the linked text. See the [paired results](../../migration/remediation/G15d-linked-sorting.md).
+
 ## Follow a question beyond the first page
 
 Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2834 and 2835 free. The [comparison](test/paged-question.test.ts) uses a guest and the questioner. A second subscriber answers question 22 of 41 on a tall public article. Mail stays on loopback.

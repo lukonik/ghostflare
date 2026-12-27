@@ -208,6 +208,8 @@ If you opened the unavailable question first, [following the answer on the same 
 
 When you open [a question or answer beyond the first 20 threads](../packages/parity/README.md#follow-a-question-beyond-the-first-page), Source loads the discussion in order through the page containing that question. The link highlights just the text you followed. **Load more** shows how many threads remain. Selecting it keeps you at the newly loaded comments. [Editing the linked answer](../packages/parity/README.md#follow-an-answer-beyond-the-first-page) keeps the loaded pages open. Reloading highlights the revised answer.
 
+After the highlight fades, [choose Newest or Oldest](../packages/parity/README.md#sort-a-discussion-after-following-a-link) to see the first 20 questions in that order. The page stays at the sorting menu and the address still points to the original message. Reload to return to **Best** and see that message highlighted again.
+
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 
 The [Admin reply list](../packages/parity/README.md#compare-staff-reply-counts) at `GET /ghost/api/admin/comments/{id}/replies/` gives each row a direct reply count, likes, dislikes and reports. Use `?include=count.replies,count.direct_replies` for just the two reply counts. Staff can still read a hidden answer and its snippet. If its author deletes it while the response remains published, everyone gets the answer row with null HTML and `[removed]` in the response snippet.

@@ -1024,6 +1024,11 @@ function discussion(section) {
           once: true,
         });
         destination.focus({ preventScroll: true });
+      } else if (sortBy) {
+        // Sorting replaces the list without following the address again.
+        // A lookup for the previous order must not pull in another page.
+        navigation++;
+        clearHighlight?.();
       } else if (!appending) void jumpToComment({ replyId, afterEdit });
       return true;
     } catch (error) {
