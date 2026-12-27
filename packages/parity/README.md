@@ -413,7 +413,7 @@ Follow the [discussion prerequisites](#compare-post-discussion-and-moderation). 
 
 **Use the client built from the pin for Copy link.** The published Comments UI package and the pinned source both say 1.6.0. Only the pinned source includes Copy link. The first run below checks the packaged menu with Edit and Delete. The second Ghost run uses a separate build from the verified checkout. The Worker always uses its own discussion code.
 
-From the repository root, use PowerShell with Git, tar and pnpm. The temporary build uses Ghost’s own package manager version, workspace and frozen lockfile. It needs registry access on a cold cache. Keep the extracted files outside the repository and private.
+From the repository root, use PowerShell with Git, tar and pnpm. The temporary build uses Ghost’s own package manager version, workspace and frozen lockfile. The build flag prevents pnpm from repeating the completed frozen install and invoking hooks outside this partial export. It needs registry access on a cold cache. Keep the extracted files outside the repository and private.
 
 ```powershell
 node reference/checkout.mjs
@@ -425,7 +425,7 @@ Push-Location $client
 try {
   pnpm --filter "@tryghost/comments-ui..." install --frozen-lockfile --ignore-scripts
   if ($LASTEXITCODE) { throw "Check the client dependencies" }
-  pnpm --filter "@tryghost/comments-ui" run build
+  pnpm --config.verifyDepsBeforeRun=false --filter "@tryghost/comments-ui" run build
   if ($LASTEXITCODE) { throw "Check the client build" }
 } finally {
   Pop-Location
@@ -447,6 +447,27 @@ try {
 ```
 
 Only the changed runs should fail. They add ten pixels to a copy of the first measured row height at **guest saved row height**. Compare the `ghost` and `worker` captures in ignored `packages/parity/test-results/saved-comment/` by state and width. The `packaged` captures document the two-action menu separately. See [results and limits](../../migration/remediation/G15d-saved-comment.md) for mobile clipping and permalink navigation.
+
+## Compare edits to a saved comment
+
+Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808 and 2809 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/edit-comment.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/edit-comment.test.ts --mode changed --reporter=verbose
+    pnpm parity test/edit-comment.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the two changed runs should fail. They invert a copy of the empty button state at **Clearing the question disables Save**. Each restored run publishes a separate article per width, seeds a subscriber’s question and a second subscriber’s reply, then checks Cancel, Escape, Save and Ctrl+Enter. The test holds each plain edit request to inspect pending controls before sending it to the local site. Compare captures under ignored `packages/parity/test-results/edit-comment/` by client, action, reader and width. The [results](../../migration/remediation/G15d-edit-comment.md) distinguish plain edits from the extra check for an untouched link.
 
 ## Compare discussion prompts
 

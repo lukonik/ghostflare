@@ -1,0 +1,366 @@
+import type { Locator, Page, Request } from "playwright";
+import { assert, expect, test } from "vitest";
+import {
+  authorName,
+  json,
+  loadLocalComments,
+  membersComments,
+  opener,
+  readerEmail,
+  readerName,
+  reply,
+  revision,
+  setMode,
+  signInReader,
+  staffLogin,
+  thread,
+} from "../comment-fixture";
+import { fixture } from "../fixture";
+import { admin, withMemberPublication, worker } from "../member-helpers";
+import { viewports } from "../newsletter-editor-helpers";
+import { singlePostFixture } from "../publication";
+
+const changed = import.meta.env.MODE === "changed";
+const bundle = process.env.PARITY_COMMENTS_BUNDLE;
+const target = worker ? "worker" : bundle ? "ghost" : "packaged";
+const html = (text: string) => "<p>" + text + "</p>";
+
+async function capture(page: Page, scene: string) {
+  if (changed) return;
+  await page.locator(".gh-comments").evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await page.screenshot({
+    animations: "disabled",
+    path: `test-results/edit-comment/${target}-${scene}-${page.viewportSize()?.width}.png`,
+  });
+}
+
+async function seed(staff: Page, author: Page, reader: Page, width: number) {
+  const [post] = (
+    await json(
+      await staff.request.post(admin + "posts/", {
+        data: {
+          posts: [{ title: "Sunday crossing " + width, html: fixture.html, status: "published" }],
+        },
+        params: { source: "html" },
+      }),
+      201,
+      "Publish article",
+    )
+  ).posts;
+  expect(post.visibility).toBe("public");
+  async function add(page: Page, text: string, parent_id?: string) {
+    const [comment] = (
+      await json(
+        await page.request.post(membersComments, {
+          data: { comments: [{ post_id: post.id, html: html(text), parent_id }] },
+        }),
+        201,
+        "Seed discussion",
+      )
+    ).comments;
+    return comment.id as string;
+  }
+  const id = await add(author, opener);
+  const child = await add(reader, reply, id);
+  return { path: "/" + post.slug + "/", postId: post.id as string, id, child };
+}
+
+type Discussion = Awaited<ReturnType<typeof seed>>;
+
+async function checkStored(
+  guest: Page,
+  { id, child, postId }: Discussion,
+  expected: string,
+  edited: boolean,
+) {
+  const result = await json(
+    await guest.request.get(membersComments + "post/" + postId + "/"),
+    200,
+    "Read public discussion",
+  );
+  expect(result.comments).toEqual([
+    expect.objectContaining({
+      id,
+      html: expected,
+      parent_id: null,
+      status: "published",
+      member: expect.objectContaining({ name: authorName }),
+      edited_at: edited ? expect.any(String) : null,
+      replies: [
+        expect.objectContaining({
+          id: child,
+          parent_id: id,
+          status: "published",
+          html: html(reply),
+          edited_at: null,
+          member: expect.objectContaining({ name: readerName }),
+        }),
+      ],
+    }),
+  ]);
+}
+
+async function checkThread(page: Page, { id, child }: Discussion, text: string, edited: boolean) {
+  const root = thread(page);
+  const bodies = root.getByTestId("comment-content");
+  await bodies.getByText(text, { exact: true }).waitFor();
+  await bodies.getByText(reply, { exact: true }).waitFor();
+  expect(await bodies.count()).toBe(2);
+  await expect.poll(() => root.getByTestId("count").innerText()).toBe("2 comments");
+  for (const [key, expectLabel] of [
+    [id, edited],
+    [child, false],
+  ] as const) {
+    const link = root.locator('a[href="#ghost-comments-' + key + '"]');
+    await link.waitFor();
+    expect(await link.evaluate((el) => el.parentElement!.innerText.includes("(edited)"))).toBe(
+      expectLabel,
+    );
+  }
+  expect(await root.getByText("(edited)", { exact: true }).count()).toBe(edited ? 1 : 0);
+}
+
+async function checkInput(input: Locator, text: string) {
+  await expect
+    .poll(() =>
+      input.evaluate((el) => {
+        const selection = document.getSelection();
+        const area = el instanceof HTMLTextAreaElement;
+        const range = document.createRange();
+        if (!area && selection?.focusNode && el.contains(selection.focusNode)) {
+          range.selectNodeContents(el);
+          range.setEnd(selection.focusNode, selection.focusOffset);
+        }
+        return [
+          el === document.activeElement,
+          area ? el.value : el.textContent,
+          area ? el.selectionStart === el.selectionEnd : selection?.isCollapsed,
+          area ? el.selectionEnd : range.toString().length,
+        ];
+      }),
+    )
+    .toEqual([true, text, true, text.length]);
+}
+
+async function compare(page: Page, reader: Page, guest: Page, data: Discussion) {
+  const { id } = data;
+  const phone = page.viewportSize()?.width === 390;
+  const root = thread(page);
+  const row = root.getByTestId("animated-comment").first();
+  const form = row.getByTestId("form");
+  const field = form.getByTestId("editor");
+  const submit = form.getByTestId("submit-form-button");
+  const cancel = form.getByRole("button", { name: "Cancel", exact: true });
+  const endpoint = membersComments + id + "/";
+  const writes: string[] = [];
+  function record(request: Request) {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith(membersComments) && request.method() !== "GET")
+      writes.push(request.method() + " " + path.replace(/\/?$/, "/"));
+  }
+  page.on("request", record);
+  async function open(text: string) {
+    await row.getByTestId("more-button").first().getByRole("button").first().click();
+    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    await checkInput(field, text);
+    expect(await submit.innerText()).toBe("Save");
+    expect(await submit.isEnabled()).toBe(true);
+    expect(await cancel.isEnabled()).toBe(true);
+    expect(
+      await root.getByTestId("comment-content").getByText(reply, { exact: true }).isVisible(),
+    ).toBe(true);
+    expect(
+      await root.getByTestId("comment-content").getByText(text, { exact: true }).isVisible(),
+    ).toBe(false);
+    const bounds = await row.boundingBox();
+    const frame = await form.getByTestId("form-editor").boundingBox();
+    const save = await submit.boundingBox();
+    const discard = await cancel.boundingBox();
+    assert(bounds && frame && save && discard);
+    expect(frame.x - bounds.x).toBeCloseTo(phone ? 40 : 44);
+    expect(frame.y - bounds.y).toBeCloseTo(phone ? 27.875 : 29.25);
+    expect(frame.height).toBe(120);
+    expect(save.height).toBe(40);
+    expect(frame.x + frame.width - save.x - save.width).toBeCloseTo(phone ? 4 : 8);
+    expect(frame.y + frame.height - save.y - save.height).toBeCloseTo(phone ? 4 : 8);
+    expect(save.x - discard.x - discard.width).toBeCloseTo(16);
+  }
+
+  await checkThread(page, data, opener, false);
+  await checkThread(reader, data, opener, false);
+  await open(opener);
+  await capture(page, "opened");
+  await cancel.hover();
+  await expect
+    .poll(() => cancel.evaluate((el) => getComputedStyle(el).color))
+    .toBe("rgba(23, 23, 23, 0.7)");
+  await submit.hover();
+  await expect
+    .poll(() => submit.evaluate((el) => getComputedStyle(el).filter))
+    .toBe("brightness(1.05)");
+  await page.mouse.move(0, 0);
+  await page.keyboard.type(" Yes");
+  await checkInput(field, opener + " Yes");
+  await field.press("Control+a");
+  await field.press("Backspace");
+  await checkInput(field, "");
+  await expect.poll(() => submit.isDisabled()).toBe(true);
+  const disabled = await submit.isDisabled();
+  expect(changed ? !disabled : disabled, "Clearing the question disables Save").toBe(true);
+  expect(await cancel.isEnabled()).toBe(true);
+  expect(
+    await (worker
+      ? field.getAttribute("placeholder")
+      : field.locator("[data-placeholder]").getAttribute("data-placeholder")),
+  ).toBe("Edit this comment");
+  await capture(page, "empty");
+  await field.press("Escape");
+  await form.waitFor({ state: "hidden" });
+  expect(await row.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await checkThread(page, data, opener, false);
+  await open(opener);
+  await field.fill(revision);
+  await checkInput(field, revision);
+  await capture(page, "cancel");
+  await cancel.click();
+  await form.waitFor({ state: "hidden" });
+  expect(await row.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await checkThread(page, data, opener, false);
+  await checkStored(guest, data, html(opener), false);
+  expect(writes).toEqual([]);
+
+  const finalText = "Will the ferry leave at eight?";
+  for (const shortcut of [false, true]) {
+    const scene = shortcut ? "keyboard" : "button";
+    await open(shortcut ? revision : opener);
+    const text = shortcut ? finalText : revision;
+    await field.fill(text);
+    await checkInput(field, text);
+    expect(await submit.isEnabled()).toBe(true);
+    // Hold the real PUT while observing the pending controls.
+    const match = (url: URL) => url.pathname.replace(/\/?$/, "/") === endpoint;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      match,
+      async (route) => {
+        await gate;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    let pending: Request;
+    try {
+      [pending] = await Promise.all([
+        page.waitForRequest((req) => req.method() === "PUT" && match(new URL(req.url()))),
+        shortcut ? field.press("Control+Enter") : submit.click(),
+      ]);
+      await form.getByTestId("button-spinner").waitFor();
+      await expect
+        .poll(() =>
+          field.evaluate((el) =>
+            el instanceof HTMLTextAreaElement
+              ? el.readOnly
+              : el.getAttribute("contenteditable") === "false",
+          ),
+        )
+        .toBe(true);
+      expect(await cancel.isEnabled()).toBe(true);
+      expect(await submit.isEnabled()).toBe(true);
+      await capture(page, scene + "-pending");
+    } finally {
+      release();
+    }
+    const response = await pending.response();
+    assert(response);
+    // The editor inserts a hard break before the window shortcut submits.
+    expect(response.request().postDataJSON().comments[0].html).toBe(
+      html(text + (shortcut ? "<br>" : "")),
+    );
+    const expected = html(text + (shortcut ? "<br />" : ""));
+    const [saved] = (await json(response, 200, "Update the question")).comments;
+    expect(saved).toMatchObject({
+      id,
+      html: expected,
+      edited_at: expect.any(String),
+      status: "published",
+    });
+    await form.waitFor({ state: "hidden" });
+    await checkThread(page, data, text, true);
+    await capture(page, scene);
+    for (const actor of [guest, reader]) {
+      const denial = await actor.request.put(endpoint, {
+        data: { comments: [{ html: html("Changed") }] },
+      });
+      expect(denial.status()).toBe(actor === guest ? 401 : 403);
+    }
+    await checkStored(guest, data, expected, true);
+    for (const viewer of [page, reader]) {
+      await viewer.reload();
+      await checkThread(viewer, data, text, true);
+    }
+    await capture(reader, scene + "-reader");
+    expect(writes).toEqual(Array(shortcut ? 2 : 1).fill("PUT " + endpoint));
+  }
+  page.off("request", record);
+
+  // A shortcut on unchanged text must not turn an existing link into plain text.
+  const linked =
+    '<p>Check <a target="_blank" rel="ugc noopener noreferrer nofollow" href="/maps/">the route</a> first.</p>';
+  const [original] = (
+    await json(
+      await page.request.put(endpoint, { data: { comments: [{ html: linked }] } }),
+      200,
+      "Seed a labeled link",
+    )
+  ).comments;
+  expect(original.html).toBe(linked);
+  await page.reload();
+  await root.getByRole("link", { name: "the route", exact: true }).waitFor();
+  await open("Check the route first.");
+  const [updated] = await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        res.request().method() === "PUT" &&
+        new URL(res.url()).pathname.replace(/\/?$/, "/") === endpoint,
+    ),
+    field.press("Control+Enter"),
+  ]);
+  const [saved] = (await json(updated, 200, "Submit without retyping the linked text")).comments;
+  expect(saved.html).toBe(original.html.replace("</p>", "<br /></p>"));
+  await checkStored(guest, data, saved.html, true);
+  await reader.reload();
+  await thread(reader).getByRole("link", { name: "the route", exact: true }).waitFor();
+}
+
+test(
+  "The author edits a saved question without disturbing another subscriber's reply",
+  { timeout: 120_000 },
+  async () => {
+    await withMemberPublication(
+      async ({ page: staff, password, origin, openViewer, mailUrl }) => {
+        await staffLogin(staff, fixture.email, password);
+        await singlePostFixture(staff.request, origin);
+        await setMode(staff, "all");
+        const author = await openViewer();
+        const reader = await openViewer();
+        const guest = await openViewer();
+        await signInReader(author, staff, mailUrl, fixture.email, authorName, 1);
+        await signInReader(reader, staff, mailUrl, readerEmail, readerName, 2);
+        for (const page of [author, reader]) await loadLocalComments(page, bundle);
+        for (const viewport of viewports) {
+          const data = await seed(staff, author, reader, viewport.width);
+          for (const page of [author, reader]) {
+            await page.setViewportSize(viewport);
+            await page.goto(data.path);
+            await thread(page).getByText(reply, { exact: true }).waitFor();
+          }
+          await compare(author, reader, guest, data);
+        }
+      },
+      { port: 2808 },
+    );
+  },
+);

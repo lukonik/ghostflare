@@ -4096,6 +4096,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 134,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["edit-comment.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Open a saved question with the caret at the end and discard edits with Escape or Cancel",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Match Save, the empty prompt, keyboard submission and pending controls for one plain paragraph",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Save one question per button or keyboard action and preserve the reply across fresh reads",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show the edited label on the revised question alone and keep the existing reply visible to both subscribers",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

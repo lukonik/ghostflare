@@ -2219,19 +2219,21 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36, 131, 132, 133],
+        "issues": [36, 131, 132, 133, 134],
         "status": "in-progress",
         "evidence": [
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
           "#131 · G15d · migration/remediation/G15d-first-comment.md · packages/parity/test/first-comment.test.ts · At 1280 and 390 pixels the named subscriber started three discussions at each width. Button and Ctrl+Enter writes, prompts, first saved comments and reloads agreed. Both sites refused three spaces with 422.",
           "#132 · G15d · migration/remediation/G15d-discussion-prompts.md · packages/parity/test/discussion-prompts.test.ts · Ghost and the Worker opened signup, sign-in and account plans from the keyboard at 1280 and 390 pixels. The prompt changed after one comment. Guest and free reader restrictions held.",
-          "#133 · G15d · migration/remediation/G15d-saved-comment.md · packages/parity/test/saved-comment.test.ts · The first named comment matched for three viewers at 1280 and 390 pixels. The author copied a query-free link and canceled both Edit and Delete without a write. Guest and cross-member writes were refused."
+          "#133 · G15d · migration/remediation/G15d-saved-comment.md · packages/parity/test/saved-comment.test.ts · The first named comment matched for three viewers at 1280 and 390 pixels. The author copied a query-free link and canceled both Edit and Delete without a write. Guest and cross-member writes were refused.",
+          "#134 · G15d · migration/remediation/G15d-edit-comment.md · packages/parity/test/edit-comment.test.ts · At 1280 and 390 pixels both subscribers saw the revised question, edited label and the same reply after button and keyboard saves. Escape and Cancel sent no write."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
           "#131 · Independent review caught the avatar click and four-pixel vertical difference. The revised comparison checks both. After 422 Ghost stays busy while the Worker allows correction. No recovery exception is approved. See migration/sessions/phase-8.5.md for the work commit.",
           "#132 · Independent review caught a 16px difference in the explanation width. Visual review confirmed focus and labels. Saved rows and Portal layout and navigation still differ. See migration/sessions/phase-8.5.md for the work commit.",
-          "#133 · Independent review caught a stale highlight on Back, the Delete hover color and a closed-menu permission check. The visual reviewer compared 14 pairs. Mobile menu clipping and scroll position differ. See migration/sessions/phase-8.5.md for the work commit."
+          "#133 · Independent review caught a stale highlight on Back, the Delete hover color and a closed-menu permission check. The visual reviewer compared 14 pairs. Mobile menu clipping and scroll position differ. See migration/sessions/phase-8.5.md for the work commit.",
+          "#134 · Independent review found link loss on Ctrl+Enter, different hover styles and an inactive Cancel during a save. Added checks for all three. Visual review found a separate difference in the sort control and spacing. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2361,6 +2363,38 @@
             "target": "apps/worker/src/source/comments.js marks the linked text temporarily and clears the mark on hash changes. Exact scroll positions differ.",
             "gaps": ["G15"],
             "issues": [133]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+            "operation": "Open a saved question with the caret at the end and discard edits with Escape or Cancel",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js opens the author's existing text and removes canceled edits without a write.",
+            "gaps": ["G15"],
+            "issues": [134]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/form.tsx",
+            "operation": "Match Save, the empty prompt, keyboard submission and pending controls for one plain paragraph",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and comments.css share the composer field and keep the edit controls beside the visible reply.",
+            "gaps": ["G15"],
+            "issues": [134]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Save one question per button or keyboard action and preserve the reply across fresh reads",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js sends a member PUT and reloads the thread. packages/parity/test/edit-comment.test.ts checks the hard break, an untouched link and refused edits.",
+            "gaps": ["G15"],
+            "issues": [134]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Show the edited label on the revised question alone and keep the existing reply visible to both subscribers",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js reads edited_at for each byline. comments.css positions the reply below the text or editor.",
+            "gaps": ["G15"],
+            "issues": [134]
           }
         ]
       }

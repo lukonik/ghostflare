@@ -236,11 +236,31 @@
   color: rgb(0 0 0 / 30%);
 }
 
-.gh-composer-submit {
+.gh-composer-actions {
   position: absolute;
   right: 7px;
   bottom: 7px;
   display: flex;
+  gap: 16px;
+}
+
+.gh-edit-cancel {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(23 23 23 / 50%);
+}
+
+.gh-edit-cancel:hover {
+  color: rgb(23 23 23 / 70%);
+}
+
+.gh-comment-edit .gh-composer-submit:hover {
+  filter: brightness(1.05);
+}
+
+.gh-composer-submit {
+  display: flex;
+  justify-content: center;
   align-items: center;
   gap: 4px;
   height: 40px;
@@ -250,6 +270,12 @@
   color: white;
   font-size: 14px;
   font-weight: 500;
+}
+
+@container (width >= 640px) {
+  .gh-comment-edit .gh-composer-submit {
+    min-width: 64px;
+  }
 }
 
 .gh-comments .gh-composer-field button:hover {
@@ -263,7 +289,7 @@
   opacity: 1;
 }
 
-.gh-composer-submit span:last-child {
+.gh-comment-composer .gh-composer-submit span:last-child {
   display: none;
 }
 
@@ -342,15 +368,17 @@
   .gh-composer-field textarea {
     font-size: 15px;
   }
-  .gh-composer-submit {
+  .gh-composer-actions {
     right: 3px;
     bottom: 3px;
+  }
+  .gh-composer-submit {
     font-size: 13px;
   }
   .gh-composer-submit span:nth-child(2) {
     display: none;
   }
-  .gh-composer-submit span:last-child {
+  .gh-comment-composer .gh-composer-submit span:last-child {
     display: inline;
   }
 }
@@ -410,7 +438,8 @@
   line-height: 1.5;
 }
 
-.gh-comment-byline a {
+.gh-comment-byline a,
+.gh-comment-edited {
   color: rgb(23 23 23 / 50%);
 }
 
@@ -498,19 +527,35 @@
 
 .gh-comment-replies:not(:empty) {
   position: relative;
-  margin-top: 12px;
+  margin-top: 32px;
   margin-inline-start: 16px;
-  padding-inline-start: clamp(8px, 1.6vw, 20px);
+  padding-inline-start: 20px;
+}
+
+.gh-comment:has(> .gh-comment-replies:not(:empty)) {
+  padding-bottom: 0;
+}
+
+.gh-comment-body:has(+ .gh-comment-replies:not(:empty)) {
+  position: relative;
+}
+
+.gh-comment-body:has(+ .gh-comment-replies:not(:empty))::before {
+  position: absolute;
+  /* Start four pixels below the avatar, accounting for the byline above this body. */
+  inset: calc(36px - 10px - var(--label) * 1.375) auto 0 16px;
+  border-inline-start: 1px solid #d4d4d4;
+  content: "";
 }
 
 .gh-comment-replies:not(:empty)::before {
   position: absolute;
-  inset-block-start: -12px;
+  inset-block-start: -32px;
   inset-inline-start: 0;
-  width: clamp(8px, 1.4vw, 16px);
-  height: 43px;
-  border-inline-start: var(--line);
-  border-block-end: var(--line);
+  width: 16px;
+  height: 48px;
+  border-inline-start: 1px solid #d4d4d4;
+  border-block-end: 1px solid #d4d4d4;
   border-end-start-radius: 16px;
   content: "";
 }
@@ -610,13 +655,18 @@
   color: rgb(255 255 255 / 85%);
 }
 
-.has-light-text :is(.gh-comment-controls, .gh-comment-byline a) {
+.has-light-text :is(.gh-comment-controls, .gh-comment-byline a, .gh-comment-edited),
+.has-light-text .gh-edit-cancel {
   color: rgb(255 255 255 / 60%);
 }
 
 .has-light-text .gh-comment-menu {
   color: white;
   background: #262626;
+}
+
+.has-light-text .gh-edit-cancel:hover {
+  color: rgb(255 255 255 / 75%);
 }
 
 .has-light-text .gh-comment-controls > button:hover,
@@ -629,6 +679,18 @@
     --indent: 40px;
     --label: 13px;
     --body-size: 15px;
+  }
+  .gh-comment:has(> .gh-comment-replies:not(:empty)) {
+    padding-bottom: 16px;
+  }
+  .gh-comment-replies:not(:empty) {
+    margin-top: 28px;
+    padding-inline-start: 16px;
+  }
+  .gh-comment-replies:not(:empty)::before {
+    inset-block-start: -28px;
+    width: 12px;
+    height: 44px;
   }
 }
 
