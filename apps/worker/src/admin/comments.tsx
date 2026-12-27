@@ -17,7 +17,6 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
-  Flag,
   MessageCircle,
   MessageCircleOff,
   Pin,
@@ -29,15 +28,16 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { adminRequest, getAdmin } from "./api";
+import { ReportCount } from "./comment-reports";
 
-interface CommentMember {
+export interface CommentMember {
   id: string;
   name: string | null;
   email: string;
   can_comment?: boolean;
 }
 
-interface Comment {
+export interface Comment {
   id: string;
   html: string | null;
   status: "published" | "hidden" | "deleted";
@@ -80,7 +80,8 @@ function postLink({ id, post }: Comment) {
 const menuItem =
   "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-[19.5px] tracking-[0.1px] whitespace-nowrap outline-hidden hover:bg-[#f7f8f8] focus:bg-[#f7f8f8] data-disabled:opacity-50";
 
-function CommentMetrics({ count }: Pick<Comment, "count">) {
+function CommentMetrics({ comment, staffId }: { comment: Comment; staffId: string }) {
+  const { count } = comment;
   return (
     <div className="flex items-center gap-3 text-xs sm:gap-5">
       {(
@@ -88,7 +89,6 @@ function CommentMetrics({ count }: Pick<Comment, "count">) {
           ["Replies", Reply, count?.direct_replies],
           ["Likes", ThumbsUp, count?.likes],
           ["Dislikes", ThumbsDown, count?.dislikes],
-          ["Reports", Flag, count?.reports],
         ] as const
       ).map(([label, Icon, value]) => (
         <span
@@ -96,15 +96,13 @@ function CommentMetrics({ count }: Pick<Comment, "count">) {
           aria-label={label}
           role="group"
           title={label}
-          className={
-            "flex items-center gap-1 " +
-            (label === "Reports" && value ? "font-semibold text-red-600" : "")
-          }
+          className="flex items-center gap-1"
         >
           <Icon size={16} strokeWidth={1.5} aria-hidden />
           {value ?? 0}
         </span>
       ))}
+      <ReportCount comment={comment} staffId={staffId} />
     </div>
   );
 }
@@ -228,7 +226,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
               <p className="px-4 py-10 text-center text-sm text-gray-600">No comments found.</p>
             )}
             {comments.map((comment) => {
-              const { id, status, created_at, pinned, member, post, count, parent_id } = comment;
+              const { id, status, created_at, pinned, member, post, parent_id } = comment;
               const hidden = status === "hidden";
               const url = postLink(comment);
               const name = member?.name || "Member";
@@ -292,7 +290,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                           {hidden ? "Show" : "Hide"}
                         </Button>
                       )}
-                      <CommentMetrics count={count} />
+                      <CommentMetrics comment={comment} staffId={staffId} />
                       <Menu>
                         <MenuTrigger
                           type="button"

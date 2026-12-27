@@ -105,6 +105,73 @@ type NewComment = {
 };
 type Moderation = { status?: CommentStatus; pinned?: boolean };
 
+type ReportRow = {
+  id: string;
+  comment_id: string;
+  member_id: string | null;
+  created_at: string | null;
+  uuid: string;
+  transient_id: string;
+  email: string;
+  status: "free" | "comped" | "paid";
+  name: string | null;
+  avatar_image: string | null;
+  expertise: string | null;
+  enable_comment_notifications: number;
+  enable_updates_and_announcements: number | null;
+  email_disabled: number;
+  email_count: number;
+  email_opened_count: number;
+  tracked_count: number;
+  last_commented_at: string | null;
+  member_created_at: number;
+  member_updated_at: number;
+  commenting_reason: string | null;
+  commenting_until: string | null;
+};
+
+function reportDetails(row: ReportRow) {
+  const {
+    id,
+    comment_id,
+    member_id,
+    created_at,
+    member_created_at,
+    member_updated_at,
+    commenting_reason,
+    commenting_until,
+    tracked_count,
+    ...member
+  } = row;
+  const report = { id, comment_id, member_id, created_at, updated_at: created_at };
+  if (member_id === null) return { ...report, member: null };
+  const updated = new Date(member_updated_at).toISOString();
+  return {
+    ...report,
+    member: {
+      id: member_id,
+      ...member,
+      note: null,
+      geolocation: "{}",
+      enable_comment_notifications: !!member.enable_comment_notifications,
+      enable_updates_and_announcements:
+        member.enable_updates_and_announcements === null
+          ? null
+          : !!member.enable_updates_and_announcements,
+      email_disabled: !!member.email_disabled,
+      email_open_rate:
+        tracked_count >= 5 ? Math.round((100 * member.email_opened_count) / tracked_count) : null,
+      last_seen_at: member.last_commented_at,
+      ...commentingState(commenting_reason, commenting_until),
+      created_at: new Date(member_created_at).toISOString(),
+      updated_at:
+        member.last_commented_at && member.last_commented_at > updated
+          ? member.last_commented_at
+          : updated,
+    },
+  };
+}
+
 const dialect = new SQLiteAsyncDialect();
 const enabled = sql`(select comments_enabled from publication where id = 1)`;
 
@@ -498,6 +565,51 @@ export function createCommentRepository(binding: D1Database) {
         select ${id}, ${memberId} where (${check}) is null
         on conflict(comment_id, member_id) do nothing`,
       ]);
+    },
+
+    async reports(
+      staffId: AdminActor,
+      id: string,
+      { limit, offset }: { limit: number; offset: number },
+    ) {
+      if (!staffId) throw new CommentError("forbidden");
+      if (!Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(offset) || offset < 0)
+        throw new RangeError("Invalid limit or offset");
+      const check = sql`case ${permission(staffId, true)}
+        when not exists (select 1 from comments where id = ${id}) then 'notFound' end`;
+      const filter = sql`from comment_reports where comment_id = ${id} and (${check}) is null`;
+      const [summary, page] = await checked(check, [
+        sql`select count(*) as total ${filter}`,
+        sql`with reports as (
+          select id, comment_id, member_id, created_at ${filter}
+          order by created_at desc, id desc limit ${limit} offset ${offset}
+        ), mail as (
+          select r.member_id, count(*) as sent, count(n.opened_at) as opened, sum(e.track_opens) as tracked
+          from reports r join member_profile m on m.id = r.member_id
+          join newsletter_recipients n on n.member_uuid = m.uuid
+          join post_emails e on e.id = n.email_id group by r.member_id
+        )
+        select r.id, r.comment_id, r.member_id, r.created_at, m.uuid, a.transient_id,
+          u.email, nullif(u.name, '') as name, u.image as avatar_image, m.expertise,
+          case when exists (select 1 from stripe_subscriptions where member_id = m.id
+            and entitled and lower(coalesce(nickname, '')) <> 'complimentary') then 'paid'
+            when exists (select 1 from member_access where member_uuid = m.uuid) then 'comped'
+            else 'free' end as status,
+          m.enable_comment_notifications, m.enable_updates_and_announcements, m.email_disabled,
+          coalesce(mail.sent, 0) as email_count, coalesce(mail.opened, 0) as email_opened_count,
+          coalesce(mail.tracked, 0) as tracked_count, a.last_commented_at,
+          u.created_at as member_created_at, u.updated_at as member_updated_at,
+          m.commenting_reason, m.commenting_until
+        from reports r left join member_profile m on m.id = r.member_id
+        left join member_user u on u.id = m.uuid
+        left join member_comment_activity a on a.member_id = m.id
+        left join mail on mail.member_id = m.id
+        order by r.created_at desc, r.id desc`,
+      ]);
+      return {
+        total: Number(summary.results[0].total),
+        rows: (page.results as ReportRow[]).map(reportDetails),
+      };
     },
   };
 }

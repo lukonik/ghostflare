@@ -97,9 +97,14 @@ export async function migrateThroughPortal(db: TestDatabase) {
   await migrate(db, "0031_portal_and_email_settings.sql");
 }
 
-export async function migrateAfterAuthors(db: TestDatabase) {
+export async function migrateThroughSchedules(db: TestDatabase) {
   await migrateThroughPortal(db);
   await migrate(db, "0032_scheduled_newsletters.sql");
+}
+
+export async function migrateAfterAuthors(db: TestDatabase) {
+  await migrateThroughSchedules(db);
+  await migrate(db, "0033_comment_reports.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

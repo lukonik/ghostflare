@@ -292,8 +292,11 @@ test("member, newsletter, tier and comment writes recheck an integration after a
   const comments = createCommentRepository(db);
   const reply = await comments.add(member.id, { postId: "harbor", html: "<p>Question</p>" });
   expect((await comments.moderate(actor, reply.id, { pinned: true })).pinned).toBe(true);
+  const reports = () => comments.reports(actor, reply.id, { limit: 15, offset: 0 });
+  expect(await reports()).toEqual({ total: 0, rows: [] });
 
   expect(await deleteIntegration(db, "owner", app.id)).toBe(true);
+  await expect(reports()).rejects.toMatchObject({ code: "forbidden" });
   expect(await newsletter("denied")).toBeNull();
   expect(await addTier(db, { name: "Denied", currency: "usd" }, actor)).toBeNull();
   expect(await editTier(db, tier.id, { name: "Denied" }, actor)).toBeNull();

@@ -5429,6 +5429,98 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 179,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["report-details.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Offer report details on a positive flag and keep the question’s zero informational",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-reports-modal.tsx",
+        "Show the linked answer, article, author and reporting subscriber under the report count",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-reports-modal.tsx",
+        "Focus OK, cycle through both answer links and dismiss by OK, Escape or outside click",
+      ],
+      [
+        "clients/admin/src/members/member-format.ts",
+        "Identify the two named subscribers by their display names and initials in the report dialog",
+      ],
+    ],
+  },
+  {
+    issue: 179,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Request the selected answer’s report list only on opening the report dialog",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/query-client.ts",
+        "Reuse the same report read on immediate dismissal and reopening in the same staff session",
+      ],
+    ],
+  },
+  {
+    issue: 179,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/lib/ds-utils.ts",
+        "Display the creation times of the fresh answer and its report as Just now",
+      ],
+      [
+        "clients/shade/src/components/ui/tooltip.tsx",
+        "Distinguish the Reports hint on the question from View reports on the linked answer",
+      ],
+    ],
+  },
+  {
+    issue: 179,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Read reporter details under the staff comments route and deny guests and member-only sessions",
+      ],
+      [
+        "ghost/core/server/api/endpoints/comment-reports.js",
+        "Apply comment browse permissions and return the report collection and default pagination",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Return the reported answer’s reporter and the question’s empty result from the corresponding comment IDs",
+      ],
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Keep each report ID and creation time across staff reads while preserving earlier report pairs",
+      ],
+      [
+        "ghost/core/server/models/member.js",
+        "Keep the reporter’s transient ID distinct from the public member UUID across both articles",
+      ],
+      [
+        "ghost/core/server/services/members-events/last-seen-at-updater.js",
+        "Expose both activity times for the free reporter who asked a question on the UTC publication",
+      ],
+      [
+        "ghost/core/server/services/email-analytics/lib/queries.ts",
+        "Include zero received and opened messages and a null open rate for the new reporter",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

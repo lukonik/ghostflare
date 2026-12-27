@@ -187,7 +187,8 @@ async function comments(
     const ids = url.searchParams.get("ids");
     return respond(200, await repo.counts(ids ? ids.split(",") : undefined));
   }
-  const route = /^(?:\/post\/([\w-]+)|\/([\w-]+)(?:\/(replies|like|dislike|report))?)?$/.exec(path);
+  const route =
+    /^(?:\/post\/([\w-]+)|\/([\w-]+)(?:\/(replies|like|dislike|report|reports))?)?$/.exec(path);
   if (!route) return new Response(null, { status: 404 });
   const [, postId, id, subresource] = route;
   const flat = admin && method === "GET" && !path;
@@ -200,6 +201,14 @@ async function comments(
   const action = subresource ?? (method === "POST" ? "add" : "edit");
   let deleting = false;
   try {
+    // The plural read is exclusive to the Admin API, unlike member submission.
+    if (subresource === "reports") {
+      if (staffId === undefined || method !== "GET") return new Response(null, { status: 404 });
+      const page = staffPage(url);
+      if (!Number.isSafeInteger(page.offset)) return invalid("Invalid page.");
+      const { rows, total } = await repo.reports(staffId, id, page);
+      return respond(200, { comment_reports: rows, meta: page.meta(total) });
+    }
     if (method === "GET" && (!subresource || subresource === "replies")) {
       if (id && !subresource)
         return respond(200, {

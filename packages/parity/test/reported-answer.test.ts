@@ -1,44 +1,20 @@
 import type { Locator, Page, Request } from "playwright";
 import { expect, test } from "vitest";
-import { authorName, json, membersComments, readerName, thread } from "../comment-fixture";
-import { checkReport, initialRoutes, reportQueue, seedDiscussion } from "../discussion-fixture";
+import { json, membersComments, readerName } from "../comment-fixture";
+import { initialRoutes, reportedAnswer, reportQueue } from "../discussion-fixture";
 import { admin, worker } from "../member-helpers";
 import { withReplyReaders } from "../reply-comparison";
 
 const changed = import.meta.env.MODE === "changed";
 const packaged = !worker && !process.env.PARITY_COMMENTS_BUNDLE;
 const target = worker ? "worker" : packaged ? "packaged" : "ghost";
-const question = "<p>Which pier?</p>";
 const focused = (item: Locator) => item.evaluate((el) => el === document.activeElement);
 
 test("Moderate the author of a reported direct answer without hiding comments", async () => {
   await withReplyReaders(2913, async (staff, author, reader, authorId, openViewer) => {
-    const viewport = author.viewportSize()!;
-    const { width } = viewport;
-    await staff.setViewportSize(viewport);
-    const { path, postId, id, child } = await seedDiscussion(
-      staff,
-      author,
-      reader,
-      width,
-      question,
-      initialRoutes.body,
-    );
-    const nested = { parent_id: id, in_reply_to_id: child, html: "<p>Thank you.</p>" };
-    const last = (
-      await json(
-        await author.request.post(membersComments, {
-          data: { comments: [{ post_id: postId, ...nested }] },
-        }),
-        201,
-        "Reply to the answer",
-      )
-    ).comments[0].id;
     const guest = await openViewer();
-    const publicPath = membersComments + "post/" + postId + "/";
-    const before = (await json(await guest.request.get(publicPath), 200, "Read the thread"))
-      .comments;
-    const readerId = before[0].replies[0].member.id;
+    const { id, child, postId, width, before, visit, queue, readerId, publicPath, row } =
+      await reportedAnswer(staff, author, reader, authorId, guest);
     const reason = "Disabled from comment " + child;
     async function capture(scene: string, page: Page = staff) {
       if (!changed)
@@ -47,53 +23,6 @@ test("Moderate the author of a reported direct answer without hiding comments", 
           path: "test-results/reported-answer/" + [target, scene, width].join("-") + ".png",
         });
     }
-    async function visit(page: Page, suspended: boolean) {
-      await page.goto(path);
-      const root = thread(page);
-      await expect
-        .poll(() => root.getByTestId("comment-content").allInnerTexts())
-        .toEqual(["Which pier?", initialRoutes.text, "Thank you."]);
-      expect(await root.getByTestId("commenting-disabled-box").count()).toBe(Number(suspended));
-      expect(await root.getByTestId("main-form").count()).toBe(suspended ? 0 : 1);
-      for (const action of ["like-button", "dislike-button", "reply-button"]) {
-        expect(await root.getByTestId(action).count(), action).toBe(suspended ? 0 : 3);
-      }
-      expect(await root.getByTestId("more-button").count()).toBe(suspended ? 2 : 3);
-      await page
-        .locator(".gh-comments")
-        .evaluate((node) => node.scrollIntoView({ block: "center" }));
-    }
-    await visit(reader, false);
-    await author.bringToFront();
-    await visit(author, false);
-    const root = thread(author);
-    await root.getByTestId("more-button").nth(1).getByRole("button").first().click();
-    await root
-      .getByTestId("comment-context-menu-inner")
-      .getByRole("button", { name: /^Report/ })
-      .click();
-    const popup = worker
-      ? author.getByRole("dialog")
-      : author.frameLocator('iframe[title="reportPopup"]');
-    const report = popup.getByRole("button", { name: "Report", exact: true });
-    const reportURL = membersComments + child + "/report/";
-    const [request] = await Promise.all([
-      author.waitForRequest((req) => new URL(req.url()).pathname === reportURL),
-      report.click(),
-    ]);
-    await checkReport(request);
-    await popup
-      .getByRole("heading", { name: "Report this comment?" })
-      .waitFor({ state: "hidden", timeout: 4000 });
-    const queue = await reportQueue(staff);
-    await staff.bringToFront();
-    // A second visit to the same hash would leave the desktop discussion in the Admin list.
-    await staff.goto("about:blank");
-    await staff.goto("/ghost/#/comments", { waitUntil: "domcontentloaded" });
-    const row = staff
-      .getByTestId("comment-list-row")
-      .filter({ hasText: "Sunday crossing " + width })
-      .filter({ hasText: readerName });
     const menu = row.getByRole("button", { name: "Comment actions" });
     const indicator = row.getByTestId("commenting-disabled-indicator");
     const dialog = staff.getByRole("dialog", { name: "Disable comments" });
@@ -108,9 +37,7 @@ test("Moderate the author of a reported direct answer without hiding comments", 
     await staff.getByTestId("comments-list").waitFor({ timeout: 10000 });
     staff.on("request", observe);
     const bodyFocused = () => staff.evaluate(() => document.activeElement === document.body);
-    const reports = worker
-      ? row.getByRole("group", { name: "Reports" })
-      : row.getByRole("button", { name: "1", exact: true });
+    const reports = row.getByRole("button", { name: "1", exact: true });
     const directReplies = worker
       ? row.getByRole("group", { name: "Replies" })
       : row.getByTestId("replies-metric");
@@ -196,32 +123,6 @@ test("Moderate the author of a reported direct answer without hiding comments", 
         },
       ]);
     }
-    expect(readerId).not.toBe(authorId);
-    expect(queue).toHaveLength(phone ? 2 : 1);
-    expect(queue).toContainEqual(expect.objectContaining({ id: child, parent_id: id }));
-    const published = { status: "published", edited_at: null };
-    const byAuthor = { ...published, member: { id: authorId, name: authorName } };
-    expect(before).toMatchObject([
-      {
-        ...byAuthor,
-        id,
-        html: question,
-        parent_id: null,
-        replies: [
-          {
-            ...published,
-            id: child,
-            parent_id: id,
-            in_reply_to_id: null,
-            html: initialRoutes.body,
-            member: { name: readerName },
-          },
-          { ...byAuthor, ...nested, id: last },
-        ],
-      },
-    ]);
-    await row.waitFor();
-    expect(await row.innerText()).toContain(initialRoutes.text);
     const shadow = () => menu.evaluate((el) => getComputedStyle(el).boxShadow);
     const idle = await shadow();
     await capture("before");
@@ -242,8 +143,8 @@ test("Moderate the author of a reported direct answer without hiding comments", 
 
     await staff.mouse.move(1, 1);
     await row.getByRole("button", { name: "Hide", exact: true }).focus();
-    // The Worker displays both counts. Opening their details is still separate G15d work.
-    for (const stop of worker ? [menu] : [directReplies, reports, menu]) {
+    // Opening reply details is still separate G15d work.
+    for (const stop of worker ? [reports, menu] : [directReplies, reports, menu]) {
       await press("Tab");
       await checkFocus(stop);
     }

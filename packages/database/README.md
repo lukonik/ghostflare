@@ -11,7 +11,7 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0032_scheduled_newsletters.sql](migrations/0032_scheduled_newsletters.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
+Apply migrations through [0033_comment_reports.sql](migrations/0033_comment_reports.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
 
 [`availableSlug`](src/index.ts) looks up the first free candidate across that shared namespace in one statement. It tries the base, then `-2`, `-3` and so on, stopping at the first available number. Pass the record ID as the second argument when suggesting a slug or saving a title with a new slug. Only that record may reuse its own address. An edit with no slug retains the saved address. An explicit slug change alone keeps the old slug occupied during lookup. The unique index still rejects a competing write that takes the same slug before the batch commits. See the [D1 tests](test/pages.test.ts) and [local read costs](../../migration/remediation/G12d-draft-slugs.md#database-cost).
 
@@ -149,6 +149,14 @@ Apply [0020](migrations/0020_comments.sql) in one D1 batch after 0019. Existing 
 - **Replace** the vote transaction in `CommentsService` with a unique comment and member pair and a conditional upsert. Duplicate reports are ignored. Deleting a member clears the author and reporter references and removes their votes. Deleting the post removes the discussion.
 
 [Local checks](test/comments.test.ts) cover permissions, withdrawal, moderation, suspension expiry, reply paths, competing votes, rollback and retries. A 1,950,007-byte UTF-8 body reopened unchanged after a 2,010,000-byte replacement failed. The same row budget as posts applies here. The Worker can enforce a smaller request limit. A page includes all displayable replies to its roots, so thread size still affects memory and response size. For Admin excerpts without a custom excerpt, the repository returns the first 8,000 characters of post HTML for text extraction. Pages with extensive markup before the text may yield a shorter excerpt. Hosted limits, notification delivery, event dispatch and action history are outside these checks.
+
+### Opening a report in Admin
+
+Apply [0033](migrations/0033_comment_reports.sql) in one D1 batch after 0032. Existing reports receive stable IDs. Their timestamps stay null because the old table recorded only the comment and member. New reports use the insertion time for both timestamps. Repeating the report preserves the original row. Removing a member clears the reporter reference and retains the report.
+
+The [repository](src/comments.ts) follows Ghost’s `CommentsService.getCommentReporters`. Call `reports(staffId, commentId, { limit, offset })` to read the total and a page ordered by creation time, newest first, with ID as a tie breaker. The same batch verifies staff or integration access, checks the comment exists and selects the current reporter details. A comment without reports returns an empty page. The public discussion never selects these details.
+
+The reporter’s `transient_id` is a separate UUID with no authentication role. Following `LastSeenAtUpdater.updateLastCommentedAt`, the first comment of the day sets both activity fields. This projection uses UTC and the saved comment time. The upgrade can recover activity only from retained comments. The member update time reflects the later of this activity and the saved profile update. Page views, email opens and clicks do not advance `last_seen_at` here. Notes and location data are unavailable. Mail counts come from recipient rows and the open rate requires five tracked editions, following `aggregateMemberStats`. [Local D1 tests](test/comment-reports.test.ts) cover interrupted upgrades, anonymous reports, duplicate submissions, permission changes and activity rollback.
 
 ## Publication analytics
 

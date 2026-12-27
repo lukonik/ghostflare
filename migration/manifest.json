@@ -680,7 +680,7 @@
         "issues": [
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
-          105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178
+          105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179
         ],
         "operations": [
           {
@@ -1764,6 +1764,38 @@
             "target": "apps/worker/src/admin/comments.tsx · Render the disabled icon and tooltip from the current member permission.",
             "gaps": ["G15"],
             "issues": [178]
+          },
+          {
+            "path": "clients/admin/src/comments/components/comment-metrics.tsx",
+            "operation": "Offer report details on a positive flag and keep the question’s zero informational",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-reports.tsx · ReportCount exposes a button and View reports tooltip for the reported answer.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "clients/admin/src/comments/components/comment-reports-modal.tsx",
+            "operation": "Show the linked answer, article, author and reporting subscriber under the report count",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-reports.tsx · ReportDialog presents the selected message, reconstructs the two links and identifies the reporter separately.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "clients/admin/src/comments/components/comment-reports-modal.tsx",
+            "operation": "Focus OK, cycle through both answer links and dismiss by OK, Escape or outside click",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-reports.tsx · ReportDialog uses a UI SDK dialog with explicit initial and final focus.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "clients/admin/src/members/member-format.ts",
+            "operation": "Identify the two named subscribers by their display names and initials in the report dialog",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-reports.tsx · Portrait and displayName distinguish the author from the reporter.",
+            "gaps": ["G15"],
+            "issues": [179]
           }
         ],
         "status": "in-progress",
@@ -1823,7 +1855,8 @@
           "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · At both widths Ghost and the corrected Worker offered only a free view, even with two paid tiers. Both showed the free description in Test. The enabled case still allowed four audience choices.",
           "#127 · G15e · migration/remediation/G15e-share.md · packages/parity/test/newsletter-editor-share.test.ts · At both widths Ghost and the Worker copied and opened the selected draft audience. Only paid and Harbor Pass showed the gated text. Returning to free removed the tier. No Test request, submission, edition or change to the draft or subscription.",
           "#128 · G15e · migration/remediation/G15e-web-share.md · packages/parity/test/newsletter-editor-share.test.ts · At both widths the frame, copy and new tab agreed on six Web views on Ghost and the Worker. Email changed visitor to free and kept each tier. The private draft and subscriptions held with no Test request, provider submission or edition.",
-          "#178 · G15d · migration/remediation/G15d-reported-answer.md · packages/parity/test/reported-answer.test.ts · The owner canceled a checked choice, suspended the answer’s author without hiding comments and restored commenting. The report and thread remained intact on Ghost and the Worker."
+          "#178 · G15d · migration/remediation/G15d-reported-answer.md · packages/parity/test/reported-answer.test.ts · The owner canceled a checked choice, suspended the answer’s author without hiding comments and restored commenting. The report and thread remained intact on Ghost and the Worker.",
+          "#179 · G15d · migration/remediation/G15d-report-details.md · packages/parity/test/report-details.test.ts · The owner opened the positive count by pointer and keyboard at both widths. The zero on the question opened nothing. All three dismissals preserved the report and the thread."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -1883,7 +1916,8 @@
           "#126 · Independent visual review of four pairs found no blocker in the controls or Test form. Share and the upgrade layout still differ.",
           "#127 · Independent review found an earlier Test alert could hide copy feedback. The shared notice passed a hit test at both widths. Ghost retains a stack. Web controls and the separate Source subscription prompt remain open.",
           "#128 · Independent code review checked the audience mapping, keyboard workflow and prior Email assertions. Visual review matched the article text and Share actions and prompted a focus check on both selectors. Source subscription prompts remain open under G06b.",
-          "#178 · Independent visual review caught missing focus feedback on restoration. Added a ring check. Code review distinguished menu navigation from the two additional stops for count details on Ghost. See migration/remediation/G15d-reported-answer.md and migration/sessions/phase-8.5.md."
+          "#178 · Independent visual review caught missing focus feedback on restoration. Added a ring check. Code review distinguished menu navigation from the two additional stops for count details on Ghost. See migration/remediation/G15d-reported-answer.md and migration/sessions/phase-8.5.md.",
+          "#179 · Visual review caught underlined links, dark tooltips and a heavy keyboard outline. Code review prompted a correction to the initials for single and longer names. See migration/remediation/G15d-report-details.md."
         ]
       }
     },
@@ -1942,7 +1976,7 @@
         "gaps": ["G01", "G02", "G03", "G04", "G08", "G09", "G10", "G11", "G12", "G14", "G15"],
         "issues": [
           9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41, 42, 60, 61, 103, 111, 112, 121, 122, 124, 125,
-          126
+          126, 179
         ],
         "operations": [
           {
@@ -2172,6 +2206,22 @@
             "target": "apps/worker/src/admin/editor/newsletter.ts supplies emailPreviewParams to the preview GET and the Test POST in apps/worker/src/admin/editor/send-test-email.tsx.",
             "gaps": ["G15"],
             "issues": [126]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/comments.ts",
+            "operation": "Request the selected answer’s report list only on opening the report dialog",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-reports.tsx · ReportDialog calls getAdmin with the encoded comment ID and no query parameters.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "clients/admin-x-framework/src/utils/query-client.ts",
+            "operation": "Reuse the same report read on immediate dismissal and reopening in the same staff session",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-reports.tsx · The query key includes the staff and comment IDs and report count. The result stays fresh for five minutes.",
+            "gaps": ["G15"],
+            "issues": [179]
           }
         ],
         "status": "in-progress",
@@ -2193,7 +2243,8 @@
           "#122 · G15e · migration/remediation/G15e-subject.md · packages/parity/test/newsletter-editor-subject.test.ts · Both editors omitted save_revision on ten ordinary subject writes, sent null on clear and requested a revision on the successful preview retry. The readback and proof used the saved subject.",
           "#124 · G15e · migration/remediation/G15e-test-refusals.md · packages/parity/test/newsletter-editor-test-refusals.test.ts · Ghost and the corrected Worker showed the explanation for a controlled 422 with context, the supplied message for the pinned refusal and the missing post message for a real 404.",
           "#125 · G15e · migration/remediation/G15e-test-audiences.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both sites kept the second newsletter for paid, Harbor Pass, Channel Pass and free. Each GET and Test POST used the selected status and only the two specific choices carried a tier slug.",
-          "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both settings reads distinguished disabled from enabled. For disabled memberships the GET and Test POST used the second newsletter and free status without a tier at each width."
+          "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both settings reads distinguished disabled from enabled. For disabled memberships the GET and Test POST used the second newsletter and free status without a tier at each width.",
+          "#179 · G15d · migration/remediation/G15d-report-details.md · packages/parity/test/report-details.test.ts · Both applications made one staff GET for three openings per answer and no member or comment writes from Admin."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
@@ -2214,7 +2265,8 @@
           "#122 · Review prompted checking every write query. Ghost requested save_revision=true after failed preview preparation. Both sites detected the title substituted into the observed proof subject. Stored revision history remains open.",
           "#124 · Independent code review verified the fallback and the separation of browser POSTs from local submissions. Both sites caught a changed recipient on the retry. Provider detail and session expiry remain open.",
           "#125 · Code review prompted a separate wait for each audience GET. Changed mode on each site caught a stale tier in the copy of the final free POST. The phone comparison selects at desktop width before resizing.",
-          "#126 · Code review checked both requests and the retained enabled case. Both sites caught a tier inserted into a copy of the last free POST. Live setting changes during Preview remain unchecked."
+          "#126 · Code review checked both requests and the retained enabled case. Both sites caught a tier inserted into a copy of the last free POST. Live setting changes during Preview remain unchecked.",
+          "#179 · Independent review checked request scoping. The browser comparison verifies the path, the complete response and the absence of an early request. See migration/remediation/G15d-report-details.md."
         ]
       }
     },
@@ -4497,13 +4549,15 @@
         "classification": "replace",
         "target": "Admin controls on shadcn/ui and UI SDK with Tailwind and Lucide. Compare visual states, keyboard navigation and focus.",
         "gaps": ["G15", "G18"],
-        "issues": [30],
+        "issues": [30, 179],
         "status": "in-progress",
         "evidence": [
-          "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts checks focus inside the mobile drawer, Escape and the keyboard shortcut on both targets. The Worker also returns focus to the toggle."
+          "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts checks focus inside the mobile drawer, Escape and the keyboard shortcut on both targets. The Worker also returns focus to the toggle.",
+          "#179 · G15d · migration/remediation/G15d-report-details.md · packages/parity/test/report-details.test.ts · Both publications displayed the two fresh times and distinguished the zero and positive flag tooltips at both widths."
         ],
         "review": [
-          "#30 · Independent visual review compared 23 pairs. Mobile settings now fill the viewport, tag rows stack and both saved forms show their loaded values. G15 records omitted actions and layout differences."
+          "#30 · Independent visual review compared 23 pairs. Mobile settings now fill the viewport, tag rows stack and both saved forms show their loaded values. G15 records omitted actions and layout differences.",
+          "#179 · Independent visual comparison led to the white tooltip correction. The check also waits for View reports on keyboard focus. See migration/remediation/G15d-report-details.md."
         ],
         "operations": [
           {
@@ -4513,6 +4567,22 @@
             "target": "apps/worker/src/admin/navigation.tsx uses a UI SDK dialog and a button with an accessible name, expanded state and panel reference.",
             "gaps": ["G15"],
             "issues": [30]
+          },
+          {
+            "path": "clients/shade/src/lib/ds-utils.ts",
+            "operation": "Display the creation times of the fresh answer and its report as Just now",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-reports.tsx · The timestamp helper formats each time independently and shows Unknown when a pre-upgrade report has no recorded time.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "clients/shade/src/components/ui/tooltip.tsx",
+            "operation": "Distinguish the Reports hint on the question from View reports on the linked answer",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-reports.tsx · The metric uses a white tooltip on hover and on keyboard focus of the button.",
+            "gaps": ["G15"],
+            "issues": [179]
           }
         ]
       }
@@ -4859,7 +4929,7 @@
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
-          120, 123, 124, 125, 126, 129, 130, 141, 143
+          120, 123, 124, 125, 126, 129, 130, 141, 143, 179
         ],
         "operations": [
           {
@@ -9618,6 +9688,62 @@
             "target": "apps/worker/src/comments/output.ts maps the reply IDs, member details and snippet using viewer-specific content from packages/database/src/comments.ts. The count-only include omits the member and snippet relations.",
             "gaps": ["G15"],
             "issues": [143]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Read reporter details under the staff comments route and deny guests and member-only sessions",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts dispatches the plural GET only for staff after Admin authentication.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/comment-reports.js",
+            "operation": "Apply comment browse permissions and return the report collection and default pagination",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts uses the existing role gate, staffPage and private response helpers.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Return the reported answer’s reporter and the question’s empty result from the corresponding comment IDs",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts checks permissions and comment existence in the same D1 batch that reads the report page.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "ghost/core/server/data/schema/schema.ts",
+            "operation": "Keep each report ID and creation time across staff reads while preserving earlier report pairs",
+            "classification": "port",
+            "target": "packages/database/migrations/0033_comment_reports.sql retains the existing relationships, assigns IDs and leaves unknown times null.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "ghost/core/server/models/member.js",
+            "operation": "Keep the reporter’s transient ID distinct from the public member UUID across both articles",
+            "classification": "port",
+            "target": "packages/database/migrations/0033_comment_reports.sql stores a separate UUID for each member.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "ghost/core/server/services/members-events/last-seen-at-updater.js",
+            "operation": "Expose both activity times for the free reporter who asked a question on the UTC publication",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts projects the first saved comment on the latest UTC day from member_comment_activity. Other activity and time zones remain open.",
+            "gaps": ["G15"],
+            "issues": [179]
+          },
+          {
+            "path": "ghost/core/server/services/email-analytics/lib/queries.ts",
+            "operation": "Include zero received and opened messages and a null open rate for the new reporter",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts reads newsletter recipient counts for the page of reporters. Delivery and broader analytics remain separate.",
+            "gaps": ["G15"],
+            "issues": [179]
           }
         ],
         "status": "in-progress",
@@ -9738,7 +9864,8 @@
           "#129 · G06b · migration/remediation/G06b-preview-readers.md · packages/parity/test/preview-readers.test.ts · In 90 shared draft views per site, the selected audience controlled the protected text. The reader session determined the subscription links and related cards before, during and after a complimentary grant.",
           "#130 · G05f · migration/remediation/G05f-read-more.md · packages/parity/test/source-read-more.test.ts · At 1280 and 390 pixels both sites kept 120px before Read more and an additional 48px when discussion was enabled and the reader could see the full article. The comparison measured the discussion content separately.",
           "#141 · G15d · migration/remediation/G15d-middle-reply.md · packages/parity/test/middle-reply.test.ts · The guest and subscriber saw both rows on the replies route. The default counts matched Ghost after removing an extra field. Direct reads and explicit includes kept it. Both sites redacted the unavailable answer and its snippet.",
-          "#143 · G15d · migration/remediation/G15d-staff-replies.md · packages/parity/test/staff-replies.test.ts · Ghost and the corrected Worker agreed on 60 reads each. The default Admin reply list kept direct counts, reactions and reports. Direct reads and explicit includes kept the thread total. Staff alone could read hidden text and nobody could read deleted text."
+          "#143 · G15d · migration/remediation/G15d-staff-replies.md · packages/parity/test/staff-replies.test.ts · Ghost and the corrected Worker agreed on 60 reads each. The default Admin reply list kept direct counts, reactions and reports. Direct reads and explicit includes kept the thread total. Staff alone could read hidden text and nobody could read deleted text.",
+          "#179 · G15d · migration/remediation/G15d-report-details.md · packages/parity/test/report-details.test.ts · The owner received one report and an empty page. Both subscribers and the guest received 403 for each staff path. The discussion stayed public without report details."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -9856,7 +9983,8 @@
           "#129 · Independent review checked the separation of reader and preview state and 16 visual pairs. Full previews placed Read more higher on the Worker. Portal interaction and hosted caching remain unverified. See migration/sessions/phase-8.5.md for the work commit.",
           "#130 · Independent code and visual reviews checked Source spacing, reader access and discussion visibility. Loaded discussion controls still differ in height. Worker previews remain script-free. See migration/sessions/phase-8.5.md for the work commit.",
           "#141 · Independent review confirmed the default member projection and the explicit count check. Staff reply counts need separate verification. See migration/sessions/phase-8.5.md for the work commit.",
-          "#143 · Independent code review confirmed the default staff count change and the controls for explicit includes and direct reads. See migration/sessions/phase-8.5.md for the work commit and review limits."
+          "#143 · Independent code review confirmed the default staff count change and the controls for explicit includes and direct reads. See migration/sessions/phase-8.5.md for the work commit and review limits.",
+          "#179 · Independent review checked the permission guard, private response and upgrade. Local tests exercised interrupted migration, unknown legacy times and revoked access. Broader activity and engagement remain open. See migration/remediation/G15d-report-details.md."
         ]
       }
     },
