@@ -4548,6 +4548,31 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 149,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    // The pending visit extends the comparison registered for #148.
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Keep Load more enabled with the same remaining count and position while the second page is pending",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Remember a question or answer fragment during a manual page read without requesting the target or leaving the first page",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Append the pending Best page once with the answer under question 22 and one question still to load",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center and highlight only the message selected during the pending read and follow that link again on reload",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

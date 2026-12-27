@@ -679,9 +679,11 @@ try {
 }
 ```
 
-Append `-t fragment` for the same-document link and reload or `-t sorted` for the direct visit followed by Newest. Only the changed runs should fail. They remove or add a highlight in a copy of the observation at **Only a new link highlights on Load more**.
+Run one sequence by appending `-t fragment` for the link before the click, `-t pending` for the link while page two is loading, or `-t sorted` for the direct visit followed by Newest. In the pending case Playwright holds the real page-two response until the address changes and the test checks the first page. It then releases the response and reloads after the linked message comes into view.
 
-Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/unloaded-fragment/` by viewer, link, step and width. The test places Load more 300 pixels below the top of the viewport before the click. It records the resulting position without adjusting the view. See [paired results](../../migration/remediation/G15d-unloaded-fragment.md).
+Only the changed runs should fail. The pending case adds a target lookup to a copy of the requests at **Changing the fragment during Load more needs only the pending page**. The other two cases remove or add a highlight in a copy of the observation at **Only a new link highlights on Load more**.
+
+Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/unloaded-fragment/` by viewer, link, step and width. The test places Load more 300 pixels below the top of the viewport before the click. It records the resulting position without adjusting the view. Compare `pending`, `pending-loaded` and `pending-reload` with `fragment`, `fragment-loaded` and `reload`. See the results for [a link before Load more](../../migration/remediation/G15d-unloaded-fragment.md) and [a link during Load more](../../migration/remediation/G15d-pending-fragment.md).
 
 ## Sort a discussion after following a link
 

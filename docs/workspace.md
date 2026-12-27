@@ -210,7 +210,7 @@ When you open [a question or answer beyond the first 20 threads](../packages/par
 
 After the highlight fades, [choose Newest or Oldest](../packages/parity/README.md#sort-a-discussion-after-following-a-link) to see the first 20 questions in that order. The page stays at the sorting menu and the address still points to the original message. Reload to return to **Best** and see that message highlighted again.
 
-If you [follow a link on the same article](../packages/parity/README.md#follow-a-link-to-an-unloaded-thread-on-the-same-page) to a question or answer on page two, the address changes and you stay in place. Choose **Load more** to see the message centered and highlighted. If you already visited that link and selected **Newest**, loading the second page again brings the thread back without moving you.
+If you [follow a link on the same article](../packages/parity/README.md#follow-a-link-to-an-unloaded-thread-on-the-same-page) to a question or answer on page two, the address changes and you stay in place. Choose **Load more** to see the message centered and highlighted. If you follow the link while that page is loading, the message comes into view as soon as the page arrives. If you already visited that link and selected **Newest**, loading the second page again brings the thread back without moving you.
 
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 

@@ -306,7 +306,7 @@ function discussion(section) {
   sort.append(sorting);
   sort.hidden = true;
 
-  const more = button("", () => void load(), "gh-comments-load-more");
+  const more = button("", () => void load(false, { manual: true }), "gh-comments-load-more");
   const moreLabel = node("span");
   more.append(moreLabel);
   more.dataset.testid = "pagination-component";
@@ -892,8 +892,8 @@ function discussion(section) {
     let target = document.getElementById(hash.slice(1));
     if (!target) {
       // On an open article, wait for the reader to load the destination.
-      // A link followed again during an active page read can still share it.
-      if (hashChange && nextPage && !pendingLoad) {
+      // A direct link can still share a page requested by an earlier jump.
+      if (hashChange && nextPage && (!pendingLoad || pendingLoad.manual)) {
         deferredHash = hash;
         return;
       }
@@ -909,7 +909,7 @@ function discussion(section) {
           const rootId = "ghost-comments-" + (comment.parent_id || id);
           while (nextPage && !document.getElementById(rootId)) {
             // A newer fragment may need the page an earlier jump is still fetching.
-            const pending = pendingLoad ?? load();
+            const pending = pendingLoad?.result ?? load();
             if (!(await pending) || superseded()) return;
           }
         } else if (!paginate) {
@@ -954,12 +954,12 @@ function discussion(section) {
   async function load(refresh = false, options = {}) {
     while (pendingLoad) {
       if (!refresh) return false;
-      await pendingLoad;
+      await pendingLoad.result;
     }
     if (!refresh && !nextPage) return false;
-    pendingLoad = readPages(refresh, options);
+    pendingLoad = { manual: options.manual, result: readPages(refresh, options) };
     try {
-      return await pendingLoad;
+      return await pendingLoad.result;
     } finally {
       pendingLoad = null;
     }
@@ -967,16 +967,16 @@ function discussion(section) {
 
   async function readPages(
     refresh,
-    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId, afterEdit },
+    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId, afterEdit, manual },
   ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
     const requested = sortBy ?? order;
     // Appending a page preserves the count and composer. Only a deferred
     // fragment can start a jump here, never the link that requested the page.
     const appending = !refresh && loadedPages > 0;
-    more.disabled = true;
+    more.disabled = !manual;
     retry.hidden = true;
-    status.textContent = sortBy ? "" : "Loading comments…";
+    status.textContent = sortBy || manual ? "" : "Loading comments…";
     if (sortBy) list.setAttribute("aria-busy", "true");
     try {
       const comments = [];

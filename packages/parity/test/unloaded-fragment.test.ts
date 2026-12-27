@@ -10,7 +10,7 @@ const changed = import.meta.env.MODE === "changed";
 const target = worker ? "worker" : process.env.PARITY_COMMENTS_BUNDLE ? "ghost" : "packaged";
 const orders = { Best: "count__net_score desc, created_at desc", Newest: "created_at desc" };
 
-test.each(["fragment", "sorted"] as const)(
+test.each(["fragment", "pending", "sorted"] as const)(
   "Loading the next discussion page follows only a new destination (%s)",
   { timeout: 180_000 },
   async (visit) => {
@@ -26,7 +26,7 @@ test.each(["fragment", "sorted"] as const)(
       await guest.setViewportSize(author.viewportSize()!);
       const article = new URL("/" + post.slug + "/", reader.url()).href;
       const path = membersComments + "post/" + post.id + "/";
-      const order = visit === "fragment" ? "Best" : "Newest";
+      const order = visit === "sorted" ? "Newest" : "Best";
       const browse = (label: keyof typeof orders, page: number) => ({
         path,
         params: { order: orders[label], page: String(page), limit: "20" },
@@ -133,7 +133,7 @@ test.each(["fragment", "sorted"] as const)(
 
         await page.goto("about:blank");
         page.on("request", record);
-        if (visit === "fragment") {
+        if (visit !== "sorted") {
           expect((await page.goto(article, { timeout: 30000 }))?.status()).toBe(200);
           // Ghost waits until the reader reaches the discussion before fetching it.
           await page.locator(".gh-comments").evaluate((el) => el.scrollIntoView());
@@ -154,7 +154,7 @@ test.each(["fragment", "sorted"] as const)(
         await page.evaluate((dy) => window.scrollBy(0, dy), (await more.boundingBox())!.y - 300);
         const before = await scroll();
         expect(Math.abs((await more.boundingBox())!.y - 300)).toBeLessThan(1);
-        if (visit === "fragment") {
+        async function changeFragment() {
           await page.evaluate(
             (fragment) =>
               new Promise<void>((resolve) => {
@@ -167,26 +167,75 @@ test.each(["fragment", "sorted"] as const)(
               }),
             new URL(address).hash,
           );
+        }
+        if (visit === "pending") {
+          // Hold the actual second page until the browser has handled the new fragment.
+          const second = (url: URL) =>
+            url.pathname.replace(/\/?$/, "/") === path && url.searchParams.get("page") === "2";
+          let release!: () => void;
+          const gate = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route(
+            second,
+            async (route) => {
+              const response = await route.fetch();
+              await gate;
+              await route.fulfill({ response });
+            },
+            { times: 1 },
+          );
+          try {
+            await Promise.all([
+              page.waitForRequest((req) => second(new URL(req.url()))),
+              more.click(),
+            ]);
+            await changeFragment();
+            await capture("pending", false);
+            const paths = requests.map((req) => new URL(req.url()).pathname.replace(/\/?$/, "/"));
+            expect(
+              {
+                paths: changed ? [...paths, membersComments + id + "/"] : paths,
+                loading: await root.getByText("Loading comments…", { exact: true }).count(),
+                enabled: await more.isEnabled(),
+                movement: (await scroll()) - before,
+              },
+              "Changing the fragment during Load more needs only the pending page",
+            ).toEqual({ paths: [path], loading: 0, enabled: true, movement: 0 });
+            await checkList("Best", 20, address);
+            expect(Math.abs((await more.boundingBox())!.y - 300)).toBeLessThan(1);
+            expect(
+              await more.evaluate((button) => ({
+                hovered: button.matches(":hover"),
+                decoration: getComputedStyle(button).textDecorationLine,
+              })),
+              "The hovered Load more label stays plain while waiting",
+            ).toEqual({ hovered: true, decoration: "none" });
+          } finally {
+            release();
+          }
+        } else if (visit === "fragment") {
+          await changeFragment();
           await capture("fragment", false);
           expect(requests.length, "A fragment change waits for Load more").toBe(0);
           await checkList("Best", 20, address);
           expect(await scroll()).toBe(before);
         }
-        await more.click();
-        if (visit === "fragment") await land();
+        if (visit !== "pending") await more.click();
+        if (visit !== "sorted") await land();
         else await checkList("Newest", 40, address);
-        await capture(visit + "-loaded", visit === "fragment");
+        await capture(visit + "-loaded", visit !== "sorted");
         await checkReads([browse(order, 2)]);
         const marked = await marks.allInnerTexts();
         expect(
           changed ? (marked.length ? [] : [text]) : marked,
           "Only a new link highlights on Load more",
-        ).toEqual(visit === "fragment" ? [text] : []);
+        ).toEqual(visit !== "sorted" ? [text] : []);
         if (visit === "sorted") expect(await scroll()).toBe(before);
         else {
           expect((await page.reload({ timeout: 30000 }))?.status()).toBe(200);
           await land();
-          await capture("reload", true);
+          await capture(visit === "pending" ? "pending-reload" : "reload", true);
           await checkReads([browse("Best", 1), browse("Best", 2)], true);
         }
         page.off("request", record);

@@ -935,7 +935,7 @@
   background: rgb(0 0 0 / 5%);
 }
 
-.gh-comments .gh-comments-load-more:hover {
+.gh-comments button.gh-comments-load-more:hover {
   text-decoration: none;
 }
 
