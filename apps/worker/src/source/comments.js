@@ -12,7 +12,6 @@ function discussion(section) {
   let writing = false;
   const bestOrder = "count__net_score desc, created_at desc";
   let order = bestOrder;
-  let formNumber = 0;
   const drafts = new Map();
 
   function node(tag, text, className) {
@@ -207,63 +206,11 @@ function discussion(section) {
     writing = true;
     try {
       const response = await request(path, method, body);
+      if (path === "") return await response.json();
       await response.text();
     } finally {
       writing = false;
     }
-  }
-
-  function replyForm({ value, save, cancel, afterSave }) {
-    const element = node("form", "", "gh-comments-form");
-    const name = node("label", "Reply", "gh-comments-label");
-    const input = node("textarea");
-    input.id = `comment-editor-${++formNumber}`;
-    name.htmlFor = input.id;
-    input.required = true;
-    input.rows = 3;
-    input.value = value;
-    input.dataset.testid = "editor";
-    const error = node("p", "", "gh-comments-error");
-    error.setAttribute("role", "alert");
-    const submit = button("Add reply", null, "gh-button");
-    submit.type = "submit";
-    submit.dataset.testid = "submit-form-button";
-    const controls = node("div", "", "gh-comments-actions");
-    const close = button("Cancel", cancel);
-    controls.append(close, submit);
-    element.append(name, input, error, controls);
-    element.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (submit.disabled) return;
-      if (!input.value.trim()) {
-        error.textContent = "Enter a comment before submitting.";
-        input.focus();
-        return;
-      }
-      submit.disabled = true;
-      input.readOnly = true;
-      close.disabled = true;
-      error.textContent = "";
-      try {
-        await save(compose(input.value.trim()));
-        input.value = "";
-        await afterSave();
-      } catch (failure) {
-        error.textContent = failure.message;
-      } finally {
-        submit.disabled = false;
-        input.readOnly = false;
-        close.disabled = false;
-      }
-    });
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing) {
-        event.preventDefault();
-        element.requestSubmit();
-      }
-      if (event.key === "Escape" && !submit.disabled) cancel();
-    });
-    return element;
   }
 
   function confirmAction(trigger, heading, text, label, action, onSuccess) {
@@ -374,16 +321,22 @@ function discussion(section) {
     });
   }
 
-  function composer(placeholder, edit) {
-    const element = node("form", "", edit ? "gh-comment-edit" : "gh-comment-composer");
-    element.dataset.testid = edit ? "form" : "main-form";
+  function composer(placeholder, draft) {
+    const edit = draft?.editing;
+    const reply = draft && !edit;
+    const element = node(
+      "form",
+      "",
+      edit ? "gh-comment-edit" : reply ? "gh-comment-reply" : "gh-comment-composer",
+    );
+    element.dataset.testid = edit ? "form" : reply ? "reply-form" : "main-form";
     const field = node("div", "", "gh-composer-field");
     field.dataset.testid = "form-editor";
     const input = node("textarea");
     input.dataset.testid = "editor";
-    input.setAttribute("aria-label", edit ? "Edit comment" : "Comment");
+    input.setAttribute("aria-label", edit ? "Edit comment" : reply ? "Reply" : "Comment");
     input.rows = 1;
-    input.value = edit?.value ?? "";
+    input.value = draft?.value ?? "";
     input.placeholder = placeholder;
     const submit = button("", null, "gh-composer-submit");
     submit.type = "submit";
@@ -394,8 +347,8 @@ function discussion(section) {
     spinner.hidden = true;
     submit.append(spinner);
     const actions = node("div", "", "gh-composer-actions");
+    if (draft) actions.append(button("Cancel", draft.close, "gh-edit-cancel"));
     if (edit) {
-      actions.append(button("Cancel", edit.close, "gh-edit-cancel"));
       submit.append("Save");
     } else {
       const name = section.dataset.name || "Anonymous";
@@ -409,7 +362,10 @@ function discussion(section) {
         node("span", section.dataset.expertise || "Add your expertise"),
       );
       element.append(portrait, header);
-      submit.append(node("span", "Add comment"), node("span", "Comment"));
+      submit.append(
+        node("span", reply ? "Add reply" : "Add comment"),
+        node("span", reply ? "Reply" : "Comment"),
+      );
     }
     actions.append(submit);
     const error = node("p", "", "gh-comments-error");
@@ -423,14 +379,14 @@ function discussion(section) {
       input.style.height = input.scrollHeight + "px";
     }
     input.addEventListener("input", update);
-    if (edit) requestAnimationFrame(update);
+    if (draft) requestAnimationFrame(update);
     field.addEventListener("click", (event) => {
       if (event.target === field) input.focus();
     });
     input.addEventListener("keydown", (event) => {
       if (event.isComposing || input.readOnly) return;
       if (event.key === "Escape" && !event.ctrlKey && !event.metaKey) {
-        if (edit) edit.close();
+        if (draft) draft.close();
         else input.blur();
       }
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
@@ -439,8 +395,8 @@ function discussion(section) {
         // The plain editor cannot splice a selection into existing links or quotes.
         // Keep that markup intact when submitting untouched text from inside it.
         if (
-          !edit?.formatted ||
-          input.value !== edit.original ||
+          !draft?.formatted ||
+          input.value !== draft.original ||
           input.selectionStart === input.value.length
         ) {
           input.setRangeText("\n", input.selectionStart, input.selectionEnd, "end");
@@ -458,16 +414,25 @@ function discussion(section) {
       spinner.hidden = false;
       element.setAttribute("aria-busy", "true");
       try {
-        if (edit) {
-          await edit.save(input.value);
-          edit.close();
+        if (draft) {
+          const result = await draft.save(input.value);
+          draft.close();
+          const refreshed = await load(true);
+          if (reply && refreshed && !location.hash.startsWith("#ghost-comments-")) {
+            const saved = document.getElementById("ghost-comments-" + result.comments[0].id);
+            if (saved) {
+              clearHighlight?.();
+              highlight(saved);
+              saved.scrollIntoView({ block: "center", behavior: "smooth" });
+            }
+          }
         } else {
           await addComment(compose(input.value));
           input.value = "";
           update();
           input.blur();
+          await load(true);
         }
-        await load(true);
       } catch (failure) {
         error.textContent = failure.message;
       } finally {
@@ -477,6 +442,13 @@ function discussion(section) {
       }
     });
     return element;
+  }
+
+  function revealReplyForm(element) {
+    const bounds = element.getBoundingClientRect();
+    if (bounds.top < 64 || bounds.bottom > innerHeight - 64) {
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
   }
 
   function renderIntro(total) {
@@ -678,8 +650,9 @@ function discussion(section) {
     const owns = Boolean(member) && comment.member?.uuid === member;
     let likes = count?.likes ?? 0;
     let vote = comment.liked ? "like" : comment.disliked ? "dislike" : null;
-    const reply = button("Reply", () => (canComment ? openEditor(reply, false) : focusJoin()));
+    const reply = button("Reply", () => (canComment ? openEditor(false) : focusJoin()));
     reply.dataset.testid = "reply-button";
+    if (canComment) reply.setAttribute("aria-expanded", "false");
     reply.prepend(controlIcon("reply"));
     if (!commentingDisabled) {
       const like = button("", () => flipVote("like"));
@@ -725,26 +698,29 @@ function discussion(section) {
       controls.append(likeCount);
     }
 
-    function openEditor(trigger, editing, restore = false) {
-      const existing = editor.querySelector("textarea");
-      if (existing) {
-        existing.focus();
+    let active;
+    function openEditor(editing, restore = false) {
+      if (active) {
+        if (!editing && !active.editing) active.close();
+        else active.input.focus();
         return;
       }
       const close = () => {
         // A pending edit may have been dismissed and replaced before the response.
         if (drafts.get(id) !== saved) return;
         drafts.delete(id);
-        editor.replaceChildren();
+        draft.remove();
+        active = undefined;
         content.hidden = false;
         controls.hidden = false;
-        if (!editing) trigger.focus();
+        if (!editing) reply.setAttribute("aria-expanded", "false");
       };
       const value = editing ? content.innerText.replace(/\n\n/g, "\n") : "";
       const saved = drafts.get(id) ?? { editing, value, original: value };
       drafts.set(id, saved);
       const draft = editing
         ? composer("Edit this comment", {
+            editing,
             value: saved.value,
             original: saved.original,
             formatted: content.childElementCount > 1 || !!content.querySelector("a, blockquote"),
@@ -760,26 +736,28 @@ function discussion(section) {
               return write(commentPath(id), "PUT", { comments: [{ id, html }] });
             },
           })
-        : replyForm({
+        : composer("Reply to comment", {
+            editing,
             value: saved.value,
-            save: (html) => addComment(html, rootId, id === rootId ? undefined : id),
-            cancel: close,
-            afterSave: () => {
-              close();
-              return load(true, row.id);
-            },
+            close,
+            save: (text) => addComment(compose(text), rootId, id === rootId ? undefined : id),
           });
-      if (!editing) draft.dataset.testid = "reply-form";
       content.hidden = editing;
       controls.hidden = editing;
-      editor.append(draft);
+      if (editing) editor.append(draft);
+      else {
+        reply.setAttribute("aria-expanded", "true");
+        descendants.prepend(draft);
+      }
       const input = draft.querySelector("textarea");
+      active = { input, close, editing };
       input.addEventListener("input", () => {
         saved.value = input.value;
       });
       if (!restore) {
-        input.focus();
+        input.focus({ preventScroll: !editing });
         if (editing) input.setSelectionRange(input.value.length, input.value.length);
+        else revealReplyForm(draft);
       }
     }
 
@@ -796,7 +774,7 @@ function discussion(section) {
       };
       controls.append(
         commentActions(row, [
-          ["edit", "Edit", (trigger) => openEditor(trigger, true)],
+          ["edit", "Edit", () => openEditor(true)],
           ["delete", "Delete", remove],
         ]),
       );
@@ -819,9 +797,8 @@ function discussion(section) {
     body.append(content, controls, error, editor);
     row.append(header, body, descendants);
     const saved = drafts.get(id);
-    if (saved?.editing && owns && !commentingDisabled)
-      openEditor(controls.querySelector(".gh-comment-more button"), true, true);
-    else if (saved && canComment) openEditor(reply, false, true);
+    if (saved?.editing && owns && !commentingDisabled) openEditor(true, true);
+    else if (saved && canComment) openEditor(false, true);
     return row;
   }
 

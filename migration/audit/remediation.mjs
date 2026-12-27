@@ -4148,6 +4148,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 136,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["first-reply.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Open the reply editor beneath one saved question, highlight the active Reply action and close it on a second activation",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+        "Focus a named subscriber’s empty reply, show the responsive action label and submit to the original question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Disable the empty reply action, cancel by Escape or button and show a locked field and spinner while sending",
+      ],
+      [
+        "clients/comments-ui/src/utils/helpers.ts",
+        "Measure the first reply form without the space below it when bringing the editor into view",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Show the newly published reply under its parent, increment the discussion count and preserve both readers’ views after reload",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Mark the newly saved reply temporarily on an article opened without a comment permalink",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

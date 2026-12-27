@@ -119,16 +119,6 @@
   color: rgb(255 255 255 / 85%);
 }
 
-.gh-comments-form {
-  display: grid;
-  gap: 8px;
-  margin: 12px 0 24px;
-}
-
-.gh-comments-label {
-  font-weight: 600;
-}
-
 .gh-comments textarea {
   max-width: 100%;
   border: var(--line);
@@ -176,11 +166,38 @@
   color: #171717;
 }
 
-.gh-comment-composer .gh-comment-avatar {
+:is(.gh-comment-composer, .gh-comment-reply) > .gh-comment-avatar {
   position: absolute;
   top: 4px;
   left: 0;
   cursor: pointer;
+}
+
+.gh-comment-reply {
+  --reply-gap: 40px;
+  position: relative;
+  padding-inline: var(--indent) 9px;
+  margin-bottom: var(--reply-gap);
+}
+
+.gh-comment-reply > .gh-comment-avatar {
+  top: 0;
+}
+
+/* Join the question to the saved replies below the open form. */
+.gh-comment-reply:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto calc(-16px - var(--reply-gap)) -20px;
+  width: 16px;
+  border-inline-start: 1px solid #d4d4d4;
+  border-block-end: 1px solid #d4d4d4;
+  border-end-start-radius: 16px;
+}
+
+.gh-comment-reply .gh-composer-header {
+  display: block;
+  padding-top: 2px;
 }
 
 .gh-composer-header {
@@ -251,7 +268,7 @@
   color: rgb(23 23 23 / 70%);
 }
 
-.gh-comment-edit .gh-composer-submit:hover {
+:is(.gh-comment-edit, .gh-comment-reply) .gh-composer-submit:hover {
   filter: brightness(1.05);
 }
 
@@ -270,6 +287,9 @@
 }
 
 @container (width >= 640px) {
+  .gh-comment-reply .gh-composer-submit {
+    min-width: 100px;
+  }
   .gh-comment-edit .gh-composer-submit {
     min-width: 64px;
   }
@@ -286,7 +306,7 @@
   opacity: 1;
 }
 
-.gh-comment-composer .gh-composer-submit span:last-child {
+:is(.gh-comment-composer, .gh-comment-reply) .gh-composer-submit span:last-child {
   display: none;
 }
 
@@ -345,6 +365,13 @@
     [data-testid="count"] {
     font-size: 15px;
   }
+  .gh-comment-reply {
+    --reply-gap: 32px;
+  }
+  .gh-comment-reply:not(:last-child)::before {
+    inset-inline-start: -16px;
+    width: 12px;
+  }
   .gh-comment-composer {
     padding-left: 40px;
   }
@@ -375,7 +402,7 @@
   .gh-composer-submit span:nth-child(2) {
     display: none;
   }
-  .gh-comment-composer .gh-composer-submit span:last-child {
+  :is(.gh-comment-composer, .gh-comment-reply) .gh-composer-submit span:last-child {
     display: inline;
   }
 }
@@ -618,6 +645,7 @@
 }
 
 .gh-comment-replies:not(:empty) {
+  display: flow-root;
   position: relative;
   margin-top: 32px;
   margin-inline-start: 16px;
@@ -686,6 +714,23 @@
 .gh-comment-controls > button:hover,
 .gh-comment-more > button:hover {
   color: rgb(0 0 0 / 75%);
+}
+
+.gh-comment-controls > button[aria-expanded="true"] {
+  color: rgb(0 0 0 / 90%);
+}
+
+.gh-comment-controls > button[aria-expanded="true"] svg {
+  fill: black;
+  stroke: none;
+}
+
+.has-light-text .gh-comment-controls > button[aria-expanded="true"] {
+  color: rgb(255 255 255 / 90%);
+}
+
+.has-light-text .gh-comment-controls > button[aria-expanded="true"] svg {
+  fill: white;
 }
 
 .gh-comments .gh-comment-controls button:hover {
@@ -791,7 +836,6 @@
   font-weight: 700;
 }
 
-.gh-comments-form .gh-comments-actions,
 .gh-comments-dialog .gh-comments-actions {
   justify-content: flex-end;
 }

@@ -511,6 +511,28 @@ try {
 
 Only changed runs should fail. They substitute signup for a copy of the free reader’s upgrade destination at **paid-free-empty-1280 Portal destination**. The restored runs check both commenting policies before and after the subscriber posts once. Compare the focused controls and destinations at 1280 × 800 and 390 × 844 under ignored `packages/parity/test-results/discussion-prompts/`. Match the viewer, policy, count, width and action in each filename. The [results](../../migration/remediation/G15d-discussion-prompts.md) distinguish discussion placement from saved row height and Portal navigation.
 
+## Compare a first reply
+
+Follow the [discussion setup and pinned build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2812 and 2813 free. The [first reply comparison](test/first-reply.test.ts) creates four public articles under All members. A named subscriber asks one question per article. A second subscriber replies using the button or Ctrl+Enter at each width. Both readers sign in with the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/first-reply.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/first-reply.test.ts --mode changed --reporter=verbose
+    pnpm parity test/first-reply.test.ts --reporter=verbose
+    pnpm parity test/comment-sorting.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They invert the observed empty submit state at **An empty reply has an inactive submit button**. The restored comparison checks entry focus, cancellation, a paused POST, saved HTML, reply placement, temporary highlighting and both subscribers’ views after reload. Pair `ghost` and `worker` images by state and width under ignored `packages/parity/test-results/first-reply/`. The [sorting comparison](#compare-discussion-sorting) checks an unsent reply while moving its question. See the [results and limits](../../migration/remediation/G15d-first-reply.md).
+
 ## Compare the first comment
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2724 and 2725. The [first comment test](test/first-comment.test.ts) uses Chrome, the local Comments UI 1.6.0 bundle on Ghost, a synthetic subscriber and six public posts. Set commenting to All members through the fixture. Each target gets its own disposable publication.
