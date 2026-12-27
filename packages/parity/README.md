@@ -407,6 +407,29 @@ The [report identifier check](test/report-uuid.test.ts) uses ports 2690–2692. 
 
 Each provider state covers six staff roles and an anonymous browser. The tests check reporting credentials and four stats endpoints with a working provider, a 503 after a known hit and no configuration. The outage case also tests recovery. The Worker checks that the tracker on a warm permalink isolates a signed-in member from anonymous readers, honors setting changes and stays off the private preview after withdrawal. Inspect paired screenshots under ignored `packages/parity/test-results/publication-analytics/`. See [G10](../../migration/gaps.md#g10) for interpretation.
 
+## Compare the first comment
+
+Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2724 and 2725. The [first comment test](test/first-comment.test.ts) uses Chrome, the local Comments UI 1.6.0 bundle on Ghost, a synthetic subscriber and six public posts. Set commenting to All members through the fixture. Each target gets its own disposable publication.
+
+```powershell
+node reference/checkout.mjs
+pnpm build
+Remove-Item Env:PARITY_TARGET -ErrorAction SilentlyContinue
+try {
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/first-comment.test.ts --mode changed --reporter=verbose
+    pnpm parity test/first-comment.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They invert a copy of the button’s disabled state at **Empty first comment has an inactive button**. Match the 1280 × 800 and 390 × 844 pairs under ignored `packages/parity/test-results/first-comment/`. The test holds each outgoing POST until it has checked the busy controls. Every request reaches the real local endpoint.
+
+Check the stored HTML as well as the text. Ctrl+Enter inserts a break before submission on the tested browser. Pressing it in an empty editor publishes a break-only comment. Clicking the button with three spaces returns 422 and saves nothing. The test records the [different recovery states](../../migration/remediation/G15d-first-comment.md#whitespace-refusal) independently, then reloads before the successful button submission. A passing run does not resolve that difference.
+
 ## Compare post discussion and moderation
 
 Use the owner-session prerequisites and leave ports 2422–2423, 2528–2529 and 2685–2686 free. The tests create fresh loopback publications, use separate staff, member and anonymous sessions, and capture mail locally. The browser serves the pinned Comments UI 1.6.0 bundle and empty Ghost Admin font CSS from the test harness. Browser requests otherwise stay on the local publication. The complimentary tier fixture uses local member records and requires no Stripe account. Each changed run below should fail four assertions. Restore the comparison by dropping `--mode changed`.

@@ -150,7 +150,45 @@ test("Source mid-page CTA and sidebar subscribe button follow members_enabled", 
   );
 });
 
-const previousArticle = article.replace(
+const beforeComposer = article.replace(
+  '          {% if composer %}data-name="{{ composer.name }}" data-expertise="{{ composer.expertise }}"{% endif %}\n',
+  "",
+);
+
+test("installedSource upgrades the f5581ac discussion template only with its matching files", async () => {
+  const previous = {
+    default: layout,
+    index: listing,
+    post: beforeComposer,
+    page: standalone,
+    signup,
+  };
+  expect(matchesSource(previous)).toBe(false);
+  expect((await installedSource(previous))?.post).toBe(article);
+  expect(await installedSource({ ...previous, post: beforeComposer + " " })).toBeNull();
+});
+
+test("Source escapes the current reader's details and omits them outside the composer", () => {
+  const [post] = makePosts(1);
+  const discussion = {
+    postId: "post",
+    member: "subscriber",
+    name: 'Reader "Lee"',
+    expertise: "<Coach>",
+    paid: false,
+    disabled: false,
+  };
+  const options = { view: "post" as const, post, member: true };
+  const body = renderBody("all", { ...options, discussion });
+  expect(body).toContain('data-name="Reader &#34;Lee&#34;" data-expertise="&lt;Coach&gt;"');
+  for (const changes of [{ member: undefined }, { disabled: true }]) {
+    const hidden = renderBody("all", { ...options, discussion: { ...discussion, ...changes } });
+    expect(hidden).not.toContain("Coach");
+    expect(hidden).not.toContain("Lee");
+  }
+});
+
+const previousArticle = beforeComposer.replace(
   "{% if preview and post.access and commentsMode != 'off' %} data-preview-comments{% endif %}",
   "",
 );

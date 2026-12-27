@@ -2219,13 +2219,15 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36],
+        "issues": [36, 131],
         "status": "in-progress",
         "evidence": [
-          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs."
+          "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
+          "#131 · G15d · migration/remediation/G15d-first-comment.md · packages/parity/test/first-comment.test.ts · At 1280 and 390 pixels the named subscriber started three discussions at each width. Button and Ctrl+Enter writes, prompts, first saved comments and reloads agreed. Both sites refused three spaces with 422."
         ],
         "review": [
-          "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked."
+          "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
+          "#131 · Independent review caught the avatar click and four-pixel vertical difference. The revised comparison checks both. After 422 Ghost stays busy while the Worker allows correction. No recovery exception is approved. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2251,6 +2253,38 @@
             "target": "apps/worker/src/source/comments.js uses same-origin member requests and rejects unexpected identity changes. packages/parity/test/comments-browser.test.ts loads @tryghost/comments-ui 1.6.0 for Ghost.",
             "gaps": ["G02", "G06"],
             "issues": [36]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/avatar.tsx",
+            "operation": "Show the named subscriber’s initials beside the first comment field",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts and apps/worker/src/source/post.liquid pass escaped profile fields for eligible composers. apps/worker/src/source/comments.js renders the 32px initials.",
+            "gaps": ["G15"],
+            "issues": [131]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/main-form.tsx",
+            "operation": "Focus the main editor from the keyboard or avatar and update its prompt after the first saved comment",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js handles the main editor, the c shortcut and the refreshed discussion. packages/parity/test/first-comment.test.ts reopens each saved thread.",
+            "gaps": ["G15"],
+            "issues": [131]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/form.tsx",
+            "operation": "Present the subscriber header, action label, disabled button and pending state at two article widths",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.css and comments.js render the empty, focused, populated and sending states. G15d remains open for recovery after a whitespace refusal and for profile actions.",
+            "gaps": ["G15"],
+            "issues": [131]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/editor.ts",
+            "operation": "Preserve typed spaces and the hard break inserted before the Ctrl+Enter submission",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js preserves the main editor’s plain text and inserts a break at the selection. packages/parity/test/first-comment.test.ts checks the posted markup, 422 and saved HTML. Rich editing remains open.",
+            "gaps": ["G15"],
+            "issues": [131]
           }
         ]
       }

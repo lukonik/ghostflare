@@ -566,6 +566,8 @@ async function renderPage(
         ? {
             postId: detail.id,
             member: profile?.uuid,
+            name: profile?.name,
+            expertise: profile?.expertise,
             paid: !!profile && profile.status !== "free",
             disabled: profile?.can_comment === false,
           }

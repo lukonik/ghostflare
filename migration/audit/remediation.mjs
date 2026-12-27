@@ -4020,6 +4020,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 131,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["first-comment.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/avatar.tsx",
+        "Show the named subscriber’s initials beside the first comment field",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/main-form.tsx",
+        "Focus the main editor from the keyboard or avatar and update its prompt after the first saved comment",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Present the subscriber header, action label, disabled button and pending state at two article widths",
+      ],
+      [
+        "clients/comments-ui/src/utils/editor.ts",
+        "Preserve typed spaces and the hard break inserted before the Ctrl+Enter submission",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -64,10 +64,8 @@ function discussion(section) {
   }
 
   function avatar(name) {
-    const initials = name
-      .trim()
-      .split(/\s+/u)
-      .slice(0, 2)
+    const parts = name.trim().split(/\s+/u);
+    const initials = (parts.length > 1 ? [parts[0], parts.at(-1)] : parts)
       .map((word) => Array.from(word)[0])
       .join("");
     const element = node("span", initials.toUpperCase(), "gh-comment-avatar");
@@ -167,7 +165,7 @@ function discussion(section) {
 
   function compose(text) {
     const paragraph = node("p");
-    const lines = text.trim().split("\n");
+    const lines = text.split("\n");
     for (const [index, line] of lines.entries()) {
       if (index) paragraph.append(node("br"));
       paragraph.append(line);
@@ -220,7 +218,7 @@ function discussion(section) {
       if (close) close.disabled = true;
       error.textContent = "";
       try {
-        await save(compose(input.value), input.value.trim());
+        await save(compose(input.value.trim()), input.value.trim());
         input.value = "";
         await afterSave?.();
       } catch (failure) {
@@ -334,6 +332,85 @@ function discussion(section) {
     });
   }
 
+  function composer(placeholder) {
+    const element = node("form", "", "gh-comment-composer");
+    element.dataset.testid = "main-form";
+    const name = section.dataset.name || "Anonymous";
+    const portrait = avatar(name);
+    portrait.dataset.testid = "avatar-background";
+    const header = node("div", "", "gh-composer-header");
+    header.dataset.testid = "form-header";
+    header.append(
+      node("strong", name),
+      node("span", section.dataset.expertise || "Add your expertise"),
+    );
+
+    const field = node("div", "", "gh-composer-field");
+    field.dataset.testid = "form-editor";
+    const input = node("textarea");
+    input.dataset.testid = "editor";
+    input.setAttribute("aria-label", "Comment");
+    input.rows = 1;
+    input.placeholder = placeholder;
+    const submit = button("", null, "gh-composer-submit");
+    submit.type = "submit";
+    submit.disabled = true;
+    submit.dataset.testid = "submit-form-button";
+    const spinner = node("span", "", "gh-composer-spinner");
+    spinner.dataset.testid = "button-spinner";
+    spinner.hidden = true;
+    submit.append(spinner, node("span", "Add comment"), node("span", "Comment"));
+    const error = node("p", "", "gh-comments-error");
+    error.setAttribute("role", "alert");
+    field.append(input, submit);
+    element.append(portrait, header, field, error);
+
+    function update() {
+      submit.disabled = !input.value;
+      input.style.height = "auto";
+      input.style.height = input.scrollHeight + "px";
+    }
+    input.addEventListener("input", update);
+    portrait.addEventListener("click", () => input.focus());
+    field.addEventListener("click", (event) => {
+      if (event.target === field) input.focus();
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.isComposing || input.readOnly) return;
+      if (event.key === "Escape") input.blur();
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        // Ghost's hard-break extension runs before the window submit shortcut.
+        input.setRangeText("\n", input.selectionStart, input.selectionEnd, "end");
+        update();
+        input.blur();
+        element.requestSubmit();
+      }
+    });
+    element.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (input.readOnly || !input.value) return;
+      error.textContent = "";
+      input.readOnly = true;
+      spinner.hidden = false;
+      element.setAttribute("aria-busy", "true");
+      try {
+        await addComment(compose(input.value));
+        input.value = "";
+        update();
+        input.blur();
+        await load(true);
+      } catch (failure) {
+        error.textContent = failure.message;
+      } finally {
+        input.readOnly = false;
+        spinner.hidden = true;
+        element.removeAttribute("aria-busy");
+      }
+    });
+    return element;
+  }
+
   function renderIntro() {
     const heading = roots.length ? "Join the discussion" : "Start the conversation";
     if (commentingDisabled) {
@@ -352,14 +429,7 @@ function discussion(section) {
         existing.placeholder = heading;
         return;
       }
-      const mainForm = form({
-        label: "Comment",
-        submitText: "Post comment",
-        placeholder: heading,
-        save: (html) => addComment(html),
-        afterSave: () => load(true),
-      });
-      mainForm.dataset.testid = "main-form";
+      const mainForm = composer(heading);
       intro.append(mainForm);
       document.addEventListener("keydown", (event) => {
         if (

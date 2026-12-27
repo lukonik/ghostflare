@@ -53,6 +53,7 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
       "G12b",
       "G12c",
       "G12d",
+      "G15d",
       "G15e",
     ]),
     later,
@@ -302,6 +303,7 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G15e", 128, "clients/admin", [], 3],
   ["G06b", 129, "ghost", ["preview-readers.test.ts"], 4],
   ["G05f", 130, "ghost", ["source-read-more.test.ts"], 3],
+  ["G15d", 131, "clients/comments-ui", ["first-comment.test.ts"], 4],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;
@@ -322,10 +324,10 @@ for (const [finding, issue, group, comparisons, count = 2] of [
     for (const op of operations) {
       const { path } = op;
       op.issues = [46];
-      assert.throws(() => check(modules), new RegExp(op.operation));
+      assert.throws(() => check(modules), new RegExp(RegExp.escape(op.operation)));
       op.issues = [issue];
       op.path = group + "/package.json";
-      assert.throws(() => check(modules), new RegExp(op.operation));
+      assert.throws(() => check(modules), new RegExp(RegExp.escape(op.operation)));
       op.path = path;
     }
     for (const name of comparisons) {

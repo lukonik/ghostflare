@@ -96,6 +96,206 @@
   resize: vertical;
 }
 
+/* Source embeds the composer in the article column. Its breakpoints follow
+   that column's width, just like the reference comments frame. */
+.gh-comments:has(.gh-comment-composer) {
+  container-type: inline-size;
+  padding-bottom: 24px;
+}
+
+.gh-comments:has(.gh-comment-composer) .gh-comments-heading,
+.gh-comment-composer {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+.gh-comments:has(.gh-comment-composer) .gh-comments-heading {
+  line-height: 1.5;
+  margin-bottom: 30px;
+}
+
+.gh-comments:has(.gh-comment-composer) h2 {
+  line-height: 36px;
+}
+
+.gh-comments:has(.gh-comment-composer) .gh-comments-heading [data-testid="count"] {
+  font-size: 16.5px;
+}
+
+.gh-comment-composer {
+  position: relative;
+  margin: 0 5px 36px 4px;
+  padding-left: 44px;
+  color: #171717;
+}
+
+.gh-comment-composer .gh-comment-avatar {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  cursor: pointer;
+}
+
+.gh-composer-header {
+  display: none;
+  padding: 6px 0 8px;
+  min-height: 40px;
+  font-size: 14px;
+  line-height: 1.375;
+}
+
+.gh-composer-header span {
+  color: rgb(23 23 23 / 50%);
+}
+
+.gh-composer-header span::before {
+  margin: 0 0.3em;
+  content: "·";
+}
+
+.gh-comment-composer:is(:focus-within, [aria-busy], :has(textarea:not(:placeholder-shown)))
+  .gh-composer-header {
+  display: block;
+}
+
+.gh-composer-field {
+  position: relative;
+  min-height: 120px;
+  padding: 8px 12px 68px;
+  border: 1px solid rgb(0 0 0 / 10%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 75%);
+  cursor: text;
+}
+
+.gh-composer-field textarea {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: black;
+  font:
+    16.5px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  resize: none;
+}
+
+.gh-composer-field textarea::placeholder {
+  color: rgb(0 0 0 / 30%);
+}
+
+.gh-composer-submit {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.gh-comments .gh-composer-field button:hover {
+  text-decoration: none;
+}
+
+.gh-composer-submit:disabled {
+  background: rgb(0 0 0 / 5%);
+  color: rgb(23 23 23 / 30%);
+  cursor: default;
+  opacity: 1;
+}
+
+.gh-composer-submit span:last-child {
+  display: none;
+}
+
+.gh-composer-spinner {
+  width: 18px;
+  height: 18px;
+  margin: 3px;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: gh-composer-spin 0.8s linear infinite;
+}
+
+@keyframes gh-composer-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.has-light-text .gh-comment-composer {
+  color: white;
+}
+
+.has-light-text .gh-composer-field {
+  background: rgb(255 255 255 / 10%);
+}
+
+.has-light-text .gh-composer-field textarea {
+  color: inherit;
+}
+
+.has-light-text .gh-composer-field textarea::placeholder,
+.has-light-text .gh-composer-header span {
+  color: var(--muted);
+}
+
+.has-light-text .gh-composer-submit:disabled {
+  color: rgb(255 255 255 / 35%);
+  background: rgb(255 255 255 / 15%);
+}
+
+@container (width < 640px) {
+  .gh-comments:has(.gh-comment-composer) h2 {
+    font-size: 22px;
+    line-height: 33px;
+  }
+  .gh-comments:has(.gh-comment-composer) .gh-comments-heading [data-testid="count"] {
+    font-size: 15px;
+  }
+  .gh-comment-composer {
+    padding-left: 40px;
+  }
+  .gh-composer-header {
+    min-height: 48px;
+    padding-bottom: 6px;
+    font-size: 13px;
+  }
+  .gh-composer-header span {
+    display: block;
+  }
+  .gh-composer-header span::before {
+    content: none;
+  }
+  .gh-composer-field {
+    padding-inline: 8px;
+  }
+  .gh-composer-field textarea {
+    font-size: 15px;
+  }
+  .gh-composer-submit {
+    right: 3px;
+    bottom: 3px;
+    font-size: 13px;
+  }
+  .gh-composer-submit span:nth-child(2) {
+    display: none;
+  }
+  .gh-composer-submit span:last-child {
+    display: inline;
+  }
+}
+
 .gh-comments-sort {
   display: flex;
   gap: 8px;
