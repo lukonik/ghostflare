@@ -450,7 +450,7 @@ Only the changed runs should fail. They add ten pixels to a copy of the first me
 
 ## Compare edits to a saved comment
 
-Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852 and 2853 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
+Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853, 2883 and 2884 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -467,9 +467,15 @@ try {
 }
 ```
 
-Only the two changed runs should fail. They invert a copy of the empty button state at **Clearing the question disables Save**. Each restored run publishes a separate article per width, seeds a subscriber’s question and a second subscriber’s reply, then checks Cancel, Escape, Save and Ctrl+Enter. The test holds each plain edit request to inspect pending controls before sending it to the local site. Compare captures under ignored `packages/parity/test-results/edit-comment/` by client, action, reader and width. The [results](../../migration/remediation/G15d-edit-comment.md) distinguish plain edits from the extra check for an untouched link.
+Only the two changed runs should fail. They invert a copy of the empty button state at **Clearing the question disables Save** and alter the observed destinations in the [linked question](#edit-words-after-a-link). Each restored run publishes a separate article per width, seeds a subscriber’s question and a second subscriber’s reply, then checks Cancel, Escape, Save and Ctrl+Enter. The test holds each plain edit request to inspect pending controls before sending it to the local site. Compare captures under ignored `packages/parity/test-results/edit-comment/` by client, action, reader and width. The [results](../../migration/remediation/G15d-edit-comment.md) distinguish plain edits from the extra check for an untouched link.
 
 The restored runs also check [an answer revised by another reader](../../migration/remediation/G15d-edit-submission.md#an-answer-changes-during-the-edit). The answer author finishes the revision while the question editor is open. Saving the question should display both new texts immediately. Append `-t "picks up"` to isolate that case.
+
+### Edit words after a link
+
+Add `-t "Edit words"` to the [edit commands](#compare-edits-to-a-saved-comment). At 1280 and 390 pixels start with “Check **the route** first.” on a public article under **All members**. Only “the route” links to `/maps/`. As the questioner use Backspace six times, type `before boarding.` and click **Save**. On a fresh article open the same question and press **Ctrl+Enter** without typing. Only the shortcut should add a break.
+
+Check the underlined label, destination, focus, exact PUT and stored paragraph. The guest and the subscriber who answered should get 401 and 403 respectively when trying to overwrite the question. Reload as both subscribers. Only the question should show **(edited)**. The changed runs substitute `/other/` in a copy of each observed PUT and should fail four times per site at **The submitted link keeps its destination**. See [results and limits](../../migration/remediation/G15d-linked-text.md) and compare the `*-link-*.png` captures in the edit folder.
 
 ## Compare discussion sorting
 

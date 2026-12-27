@@ -1,4 +1,4 @@
-import type { Page, Request } from "playwright";
+import type { Locator, Page, Request } from "playwright";
 import { assert, expect, test } from "vitest";
 import {
   authorName,
@@ -26,6 +26,8 @@ const changed = import.meta.env.MODE === "changed";
 const bundle = process.env.PARITY_COMMENTS_BUNDLE;
 const target = worker ? "worker" : bundle ? "ghost" : "packaged";
 const html = (text: string) => "<p>" + text + "</p>";
+const linked =
+  '<p>Check <a target="_blank" rel="ugc noopener noreferrer nofollow" href="/maps/">the route</a> first.</p>';
 
 async function capture(page: Page, scene: string) {
   if (changed) return;
@@ -36,7 +38,13 @@ async function capture(page: Page, scene: string) {
   });
 }
 
-async function seed(staff: Page, author: Page, reader: Page, width: number) {
+async function seed(
+  staff: Page,
+  author: Page,
+  reader: Page,
+  width: number,
+  question = html(opener),
+) {
   const [post] = (
     await json(
       await staff.request.post(admin + "posts/", {
@@ -50,11 +58,11 @@ async function seed(staff: Page, author: Page, reader: Page, width: number) {
     )
   ).posts;
   expect(post.visibility).toBe("public");
-  async function add(page: Page, text: string, parent_id?: string) {
+  async function add(page: Page, body: string, parent_id?: string) {
     const [comment] = (
       await json(
         await page.request.post(membersComments, {
-          data: { comments: [{ post_id: post.id, html: html(text), parent_id }] },
+          data: { comments: [{ post_id: post.id, html: body, parent_id }] },
         }),
         201,
         "Seed discussion",
@@ -62,8 +70,8 @@ async function seed(staff: Page, author: Page, reader: Page, width: number) {
     ).comments;
     return comment.id as string;
   }
-  const id = await add(author, opener);
-  const child = await add(reader, reply, id);
+  const id = await add(author, question);
+  const child = await add(reader, html(reply), id);
   return { path: "/" + post.slug + "/", postId: post.id as string, id, child };
 }
 
@@ -288,8 +296,6 @@ async function compare(page: Page, reader: Page, guest: Page, data: Discussion) 
   page.off("request", record);
 
   // A shortcut on unchanged text must not turn an existing link into plain text.
-  const linked =
-    '<p>Check <a target="_blank" rel="ugc noopener noreferrer nofollow" href="/maps/">the route</a> first.</p>';
   const [original] = (
     await json(
       await page.request.put(endpoint, { data: { comments: [{ html: linked }] } }),
@@ -315,6 +321,108 @@ async function compare(page: Page, reader: Page, guest: Page, data: Discussion) 
   await reader.reload();
   await thread(reader).getByRole("link", { name: "the route", exact: true }).waitFor();
 }
+
+async function checkRoute(container: Locator) {
+  const link = container.locator("a");
+  expect(await link.count()).toBe(1);
+  expect(await link.innerText()).toBe("the route");
+  expect(await link.isVisible()).toBe(true);
+  expect(await link.getAttribute("href")).toBe("/maps/");
+  expect(await link.getAttribute("target")).toBe("_blank");
+  expect(await link.getAttribute("rel")).toBe("ugc noopener noreferrer nofollow");
+  expect(
+    await link.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.color, style.textDecorationLine];
+    }),
+  ).toEqual(["rgb(255, 26, 117)", "underline"]);
+}
+
+test("Edit words after a link or submit the unchanged question by keyboard", async () => {
+  await withReplyReaders(2883, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    for (const shortcut of [false, true]) {
+      const data = await seed(staff, author, reader, author.viewportSize()!.width, linked);
+      const { id, child } = data;
+      const scene = shortcut ? "link-keyboard" : "link-save";
+      const original = "Check the route first.";
+      const text = shortcut ? original : "Check the route before boarding.";
+      const body = linked.replace("first.", shortcut ? "first.<br>" : "before boarding.");
+      const stored = body.replace("<br>", "<br />");
+      const endpoint = membersComments + id + "/";
+      await checkStored(guest, data, linked, false);
+      for (const viewer of [author, reader]) {
+        await viewer.goto(data.path);
+        await checkThread(viewer, data, original, false);
+        await checkRoute(thread(viewer).getByTestId("comment-content").first());
+      }
+      const row = thread(author).getByTestId("animated-comment").first();
+      const form = row.getByTestId("form");
+      const editor = form.getByTestId("editor");
+      const writes: Request[] = [];
+      function record(req: Request) {
+        if (new URL(req.url()).pathname.startsWith(membersComments) && req.method() !== "GET")
+          writes.push(req);
+      }
+      author.on("request", record);
+      await row.getByTestId("more-button").first().getByRole("button").first().click();
+      await row.getByRole("button", { name: "Edit", exact: true }).click();
+      await checkCommentInput(editor, original);
+      await checkRoute(editor);
+      if (!shortcut) {
+        for (let i = 0; i < "first.".length; i++) await editor.press("Backspace");
+        await author.keyboard.type("before boarding.");
+        await checkCommentInput(editor, text);
+        await checkRoute(editor);
+      }
+      await capture(author, scene + "-editor");
+      const [response] = await Promise.all([
+        author.waitForResponse(
+          (res) =>
+            res.request().method() === "PUT" &&
+            new URL(res.url()).pathname.replace(/\/?$/, "/") === endpoint,
+        ),
+        shortcut
+          ? editor.press("Control+Enter")
+          : form.getByRole("button", { name: "Save", exact: true }).click(),
+      ]);
+      expect(new URL(response.url()).pathname).toBe(endpoint);
+      const sent = response.request().postDataJSON();
+      if (changed) sent.comments[0].html = sent.comments[0].html.replace("/maps/", "/other/");
+      expect
+        .soft(sent, "The submitted link keeps its destination")
+        .toEqual({ comments: [{ id, html: body }] });
+      expect((await json(response, 200, "Edit the linked question")).comments).toMatchObject([
+        {
+          id,
+          html: stored,
+          edited_at: expect.any(String),
+          replies: [{ id: child, parent_id: id, html: html(reply) }],
+        },
+      ]);
+      await form.waitFor({ state: "hidden" });
+      await checkThread(author, data, text, true);
+      await checkRoute(row.getByTestId("comment-content").first());
+      await capture(author, scene + "-saved");
+      for (const actor of [guest, reader]) {
+        const denial = await actor.request.put(endpoint, {
+          data: { comments: [{ id, html: html("Changed") }] },
+        });
+        expect(denial.status()).toBe(actor === guest ? 401 : 403);
+      }
+      await checkStored(guest, data, stored, true);
+      for (const viewer of [author, reader]) {
+        await viewer.reload();
+        await checkThread(viewer, data, text, true);
+        await checkRoute(thread(viewer).getByTestId("comment-content").first());
+        await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
+      }
+      author.off("request", record);
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).toBe(response.request());
+    }
+  });
+});
 
 test.runIf(!changed)(
   "Saving a question picks up an answer revised while the editor was open",

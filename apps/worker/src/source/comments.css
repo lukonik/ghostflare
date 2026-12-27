@@ -317,7 +317,7 @@
   cursor: text;
 }
 
-.gh-composer-field textarea {
+.gh-composer-field :is(textarea, [contenteditable]) {
   min-height: 0;
   padding: 0;
   border: 0;
@@ -331,6 +331,16 @@
   resize: none;
 }
 
+.gh-composer-field [contenteditable] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gh-composer-field [contenteditable]:empty::before {
+  content: attr(data-placeholder);
+}
+
+.gh-composer-field [contenteditable]:empty::before,
 .gh-composer-field textarea::placeholder {
   color: rgb(0 0 0 / 30%);
 }
@@ -420,7 +430,7 @@
   background: rgb(255 255 255 / 10%);
 }
 
-.has-light-text .gh-composer-field textarea {
+.has-light-text .gh-composer-field :is(textarea, [contenteditable]) {
   color: inherit;
 }
 
@@ -489,7 +499,7 @@
   .gh-composer-field {
     padding-inline: 8px;
   }
-  .gh-composer-field textarea {
+  .gh-composer-field :is(textarea, [contenteditable]) {
     font-size: 15px;
   }
   .gh-composer-actions {
@@ -738,7 +748,10 @@
   }
 }
 
+.gh-composer-field [contenteditable] a,
 .gh-comment-content a {
+  color: var(--accent);
+  word-break: break-word;
   text-decoration: underline;
 }
 

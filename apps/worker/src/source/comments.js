@@ -185,8 +185,9 @@ function discussion(section) {
             const href = child.getAttribute("href");
             const url = href && URL.canParse(href, location.href) && new URL(href, location.href);
             if (url && ["https:", "http:", "mailto:"].includes(url.protocol)) {
-              element.href = url.href;
-              element.rel = "ugc nofollow noopener noreferrer";
+              element.target = "_blank";
+              element.rel = "ugc noopener noreferrer nofollow";
+              element.setAttribute("href", href);
             } else {
               element = node("span");
             }
@@ -207,6 +208,21 @@ function discussion(section) {
       paragraph.append(line);
     }
     return paragraph.outerHTML;
+  }
+
+  function linkedParagraph(content) {
+    // Start with the filtered display nodes. Keep the anchor in the editable
+    // text so deleting or repeating words cannot move it to a different label.
+    const paragraph = content.firstChild;
+    if (
+      content.childNodes.length === 1 &&
+      paragraph.nodeName === "P" &&
+      paragraph.childElementCount === 1 &&
+      paragraph.firstElementChild.matches("a[href]") &&
+      !paragraph.firstElementChild.childElementCount
+    ) {
+      return paragraph;
+    }
   }
 
   async function write(path, method, body) {
@@ -356,15 +372,27 @@ function discussion(section) {
     element.dataset.testid = edit ? "form" : reply ? "reply-form" : "main-form";
     const field = node("div", "", "gh-composer-field");
     field.dataset.testid = "form-editor";
-    const input = node("textarea");
+    const linked = draft?.paragraph;
+    const input = linked ? linked.cloneNode(true) : node("textarea");
     input.dataset.testid = "editor";
     input.setAttribute("aria-label", edit ? "Edit comment" : reply ? "Reply" : "Comment");
-    input.rows = 1;
-    input.value = draft?.value ?? "";
-    input.placeholder = placeholder;
+    if (linked) {
+      input.contentEditable = "plaintext-only";
+      input.setAttribute("role", "textbox");
+      input.setAttribute("aria-multiline", "true");
+      input.dataset.placeholder = placeholder;
+      input.addEventListener("click", (event) => {
+        if (event.target.closest("a")) event.preventDefault();
+      });
+    } else {
+      input.rows = 1;
+      input.value = draft?.value ?? "";
+      input.placeholder = placeholder;
+    }
+    const value = () => (linked ? input.textContent : input.value);
     const submit = button("", null, "gh-composer-submit");
     submit.type = "submit";
-    submit.disabled = !input.value;
+    submit.disabled = !value();
     submit.dataset.testid = "submit-form-button";
     const spinner = node("span", "", "gh-composer-spinner");
     spinner.dataset.testid = "button-spinner";
@@ -404,7 +432,8 @@ function discussion(section) {
     element.append(field, error);
 
     function update() {
-      submit.disabled = !input.value;
+      submit.disabled = !value();
+      if (linked) return;
       input.style.height = "auto";
       input.style.height = input.scrollHeight + "px";
     }
@@ -414,7 +443,7 @@ function discussion(section) {
       if (event.target === field) input.focus();
     });
     input.addEventListener("keydown", (event) => {
-      if (event.isComposing || input.readOnly) return;
+      if (event.isComposing || element.hasAttribute("aria-busy")) return;
       if (event.key === "Escape" && !event.ctrlKey && !event.metaKey) {
         if (draft) draft.close();
         else input.blur();
@@ -422,9 +451,16 @@ function discussion(section) {
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         // Ghost's hard-break extension runs before the window submit shortcut.
-        // The plain editor cannot splice a selection into existing links or quotes.
-        // Keep that markup intact when submitting untouched text from inside it.
-        if (
+        if (linked) {
+          const selection = document.getSelection();
+          if (!selection.rangeCount) return;
+          const range = selection.getRangeAt(0);
+          if (!input.contains(range.commonAncestorContainer)) return;
+          range.deleteContents();
+          range.insertNode(node("br"));
+          input.dispatchEvent(new Event("input"));
+        } else if (
+          // Keep untouched markup when the plain editor cannot splice a break into it.
           !draft?.formatted ||
           input.value !== draft.original ||
           input.selectionStart === input.value.length
@@ -438,14 +474,15 @@ function discussion(section) {
     });
     element.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (input.readOnly || !input.value) return;
+      if (element.hasAttribute("aria-busy") || !value()) return;
       error.textContent = "";
-      input.readOnly = true;
+      if (linked) input.contentEditable = "false";
+      else input.readOnly = true;
       spinner.hidden = false;
       element.setAttribute("aria-busy", "true");
       try {
         if (draft) {
-          const result = await draft.save(input.value);
+          const result = await draft.save(value());
           if (reply) await showSavedReply(result.comments[0], draft.close);
           else {
             draft.close();
@@ -464,7 +501,8 @@ function discussion(section) {
       } catch (failure) {
         error.textContent = failure.message;
       } finally {
-        input.readOnly = false;
+        if (linked) input.contentEditable = "plaintext-only";
+        else input.readOnly = false;
         spinner.hidden = true;
         element.removeAttribute("aria-busy");
       }
@@ -883,18 +921,26 @@ function discussion(section) {
         if (!editing) reply.setAttribute("aria-expanded", "false");
       };
       const value = editing ? content.innerText.replace(/\n\n/g, "\n") : "";
-      const saved = drafts.get(id) ?? { editing, value, original: value };
+      const saved = drafts.get(id) ?? {
+        editing,
+        value,
+        original: value,
+        paragraph: editing && id === rootId && linkedParagraph(content),
+      };
       drafts.set(id, saved);
       const draft = editing
         ? composer("Edit this comment", {
             editing,
             value: saved.value,
+            paragraph: saved.paragraph,
             original: saved.original,
             formatted: content.childElementCount > 1 || !!content.querySelector("a, blockquote"),
             close,
             save(text) {
               let html = comment.html;
-              if (text === saved.original + "\n") {
+              if (saved.paragraph) {
+                html = "<p>" + saved.paragraph.innerHTML.replaceAll("\n", "<br>") + "</p>";
+              } else if (text === saved.original + "\n") {
                 // Keep links in the original paragraph when only the shortcut added a break.
                 html = html.replace(/<\/p>$/, "<br></p>");
               } else if (text !== saved.original) {
@@ -966,14 +1012,16 @@ function discussion(section) {
         // A previous answer may have replaced this group since the row was created.
         row.querySelector(":scope > .gh-comment-replies").prepend(draft);
       }
-      const input = draft.querySelector("textarea");
+      const input = draft.querySelector("textarea, [contenteditable]");
       active = { input, close, editing };
       input.addEventListener("input", () => {
-        saved.value = input.value;
+        if (saved.paragraph) saved.paragraph = input;
+        else saved.value = input.value;
       });
       if (!restore) {
         input.focus({ preventScroll: !editing });
-        if (editing) input.setSelectionRange(input.value.length, input.value.length);
+        if (saved.paragraph) document.getSelection().collapse(input, input.childNodes.length);
+        else if (editing) input.setSelectionRange(input.value.length, input.value.length);
         else revealReplyForm(draft);
       }
     }

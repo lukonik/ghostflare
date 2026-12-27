@@ -5161,6 +5161,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 170,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends edit-comment.test.ts from #134.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Open a question containing a labeled link with the caret after the trailing words",
+      ],
+      [
+        "clients/comments-ui/src/styles/iframe.css",
+        "Show the accent color and underline on the same label in the editor and saved question",
+      ],
+      [
+        "clients/comments-ui/src/utils/editor.ts",
+        "Keep the existing relative link while deleting and retyping the text after it",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Send one linked paragraph on Save and a trailing hard break on unchanged Ctrl+Enter",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Show the edited question with the same link and answer after saving and on both subscribers’ reloads",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
