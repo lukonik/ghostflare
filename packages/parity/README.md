@@ -561,6 +561,30 @@ Only changed runs should fail. They add a second POST to a copy of the recorded 
 
 Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/reply-reads/` by case, stage and width.
 
+## Follow deep replies
+
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860 and 2861 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each of the six replies answers the preceding message.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$test = "test/deep-replies.test.ts"
+pnpm parity $test --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity $test --mode changed --reporter=verbose
+    pnpm parity $test --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They substitute the last visible reply for the first hidden one in a copy of the link destination. Expect **Continue at the first hidden reply** at both widths. The browser still follows the original link.
+
+Compare `packaged`, `ghost` and `worker` in the ignored `packages/parity/test-results/deep-replies/` directory. Match the viewport and step. The test centers **Read more replies** before the first click. Browser Back, the parent link and **See full discussion** each have their own landing check. Keep the desktop article first so it has no related reading below the discussion. See [navigation results and limits](../../migration/remediation/G15d-deep-replies.md).
+
 ## Compare a reply to a reply
 
 Follow the [discussion setup and pinned build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2812–2815 free. The [nested comparison](test/nested-reply.test.ts) starts with a question and a saved answer. The questioner replies to a short answer by button and a longer answer by keyboard. The [shared steps](reply-comparison.ts) exercise both widths and reload as each reader. Sign-in messages stay in the local mailbox.

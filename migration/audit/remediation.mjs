@@ -4785,6 +4785,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 158,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["deep-replies.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Limit a chain of six replies to four levels on desktop and three on a phone",
+      ],
+      [
+        "clients/comments-ui/src/components/content/reply-tree.tsx",
+        "Link the last visible answer to its first hidden child without marking it",
+      ],
+      [
+        "clients/comments-ui/src/utils/thread-graph.ts",
+        "Start a focused thread with the ancestor at the depth limit",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Restore the plain article and visible levels when the reader uses browser Back",
+      ],
+      [
+        "clients/comments-ui/src/components/content/focused-thread.tsx",
+        "Return from the focused thread to the parent link without marking the parent",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Show the full discussion at the heading with its composer and sorting control",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/reply-button.tsx",
+        "Offer sign-up and sign-in when a guest chooses Reply in a focused thread",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

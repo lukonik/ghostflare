@@ -228,6 +228,8 @@ After the highlight fades, [choose Newest or Oldest](../packages/parity/README.m
 
 If you [follow a link on the same article](../packages/parity/README.md#follow-a-link-to-an-unloaded-thread-on-the-same-page) to a question or answer on page two, the address changes and you stay in place. Choose **Load more** to see the message centered and highlighted. If you follow the link while that page is loading, the message comes into view as soon as the page arrives. If you already visited that link and selected **Newest**, loading the second page again brings the thread back without moving you.
 
+In a [long exchange](../packages/parity/README.md#follow-deep-replies), choose **Read more replies** after the fourth reply on desktop or the third on a phone. The last visible reply appears at the top of the shorter thread. Choose **← Back** to return to that reply in context or **See full discussion** to return to the discussion heading.
+
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 
 The [Admin reply list](../packages/parity/README.md#compare-staff-reply-counts) at `GET /ghost/api/admin/comments/{id}/replies/` gives each row a direct reply count, likes, dislikes and reports. Use `?include=count.replies,count.direct_replies` for just the two reply counts. Staff can still read a hidden answer and its snippet. If its author deletes it while the response remains published, everyone gets the answer row with null HTML and `[removed]` in the response snippet.

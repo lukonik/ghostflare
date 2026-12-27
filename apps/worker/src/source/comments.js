@@ -606,6 +606,8 @@ function discussion(section) {
   }
 
   function focusJoin() {
+    // The focused view hides the inline invitation until a guest tries to join.
+    intro.hidden = false;
     intro.querySelector(".gh-comments-join")?.focus();
   }
 
@@ -774,6 +776,10 @@ function discussion(section) {
           if (vote === "like") likes--;
           else if (!removing && score === "like") likes++;
           vote = removing ? null : score;
+          // Thread navigation can render this comment again without another read.
+          comment.count = { ...comment.count, likes };
+          comment.liked = vote === "like";
+          comment.disliked = vote === "dislike";
           refreshVote();
         } catch (failure) {
           error.textContent = failure.message;
@@ -924,7 +930,19 @@ function discussion(section) {
     return renderComment(root, root.id, renderReplies(root.id, root.replies));
   }
 
-  function renderReplies(rootId, answers) {
+  const phone = window.matchMedia("(max-width: 479px)");
+  const depthLimit = () => (phone.matches ? 3 : 4);
+  let continuingTo;
+  let focusedId;
+
+  function threadLink(label, testId, id) {
+    const link = node("a", label);
+    link.dataset.testid = testId;
+    link.href = id ? "#ghost-comments-" + id : "#ghost-comments";
+    return link;
+  }
+
+  function renderReplies(rootId, answers, startId = rootId) {
     const replies = new Map((answers ?? []).map((reply) => [reply.id, reply]));
     const children = new Map();
     for (const reply of replies.values()) {
@@ -933,15 +951,74 @@ function discussion(section) {
       peers.push(reply);
       children.set(parent, peers);
     }
-    function subtree(id) {
+    function subtree(id, depth) {
       const group = node("div", "", "gh-comment-replies");
-      for (const reply of children.get(id) ?? []) {
-        const rendered = renderComment(reply, rootId, subtree(reply.id));
+      const nested = children.get(id) ?? [];
+      if (nested.length && depth === depthLimit()) {
+        const next = nested[0].id;
+        const link = threadLink("Read more replies ›", "continue-thread-button", next);
+        link.className = "gh-comment-continue";
+        link.addEventListener("click", (event) => {
+          if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
+            continuingTo = next;
+        });
+        group.append(link);
+        return group;
+      }
+      for (const reply of nested) {
+        const rendered = renderComment(reply, rootId, subtree(reply.id, depth + 1));
         if (rendered) group.append(rendered);
       }
       return group;
     }
-    return subtree(rootId);
+    return subtree(startId, 0);
+  }
+
+  // The last visible reply becomes the parent of the next set of levels.
+  // Resolve from the loaded article so history and ordinary links work too.
+  function threadFor(id) {
+    if (!id) return;
+    const root = roots.find((item) => item.replies?.some((reply) => reply.id === id));
+    if (!root) return;
+    const replies = new Map(root.replies.map((reply) => [reply.id, reply]));
+    const path = [];
+    let current = replies.get(id);
+    while (current) {
+      path.push(current);
+      replies.delete(current.id);
+      current = replies.get(current.in_reply_to_id);
+    }
+    const limit = depthLimit();
+    if (path.length <= limit) return;
+    const depth = Math.floor((path.length - 1) / limit) * limit;
+    return { root, parent: path[path.length - depth] };
+  }
+
+  function selectThread(id, redraw = false) {
+    const thread = threadFor(id);
+    if (!redraw && focusedId === thread?.parent.id) return;
+    activeMenu?.close();
+    focusedId = thread?.parent.id;
+    intro.hidden = Boolean(thread);
+    permalinkStatus.hidden = Boolean(thread);
+    sort.hidden = Boolean(thread) || ((commentTotal ?? roots.length) <= 1 && !nextPage);
+    more.hidden = Boolean(thread) || !nextPage;
+    if (!thread) {
+      list.replaceChildren(...roots.map(renderThread).filter(Boolean));
+      return;
+    }
+    const { root, parent } = thread;
+    const links = node("div", "", "gh-comment-navigation");
+    const back = threadLink("← Back", "back-to-parent", parent.id);
+    back.addEventListener("click", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      history.pushState(null, "", back.href);
+      void jumpToComment({ hashChange: true, backToParent: true });
+    });
+    links.append(back, threadLink("See full discussion", "see-full-discussion"));
+    const group = renderReplies(root.id, root.replies, parent.id);
+    list.replaceChildren(links, renderComment(parent, root.id, group));
   }
 
   let clearHighlight;
@@ -1011,20 +1088,58 @@ function discussion(section) {
       window.scrollBy({ top: bounds.top - (space - height), behavior: "instant" });
   }
 
-  async function jumpToComment({ savedId, hashChange = false, afterEdit = false } = {}) {
+  const linkedId = () => /^#ghost-comments-([\w-]+)$/.exec(location.hash)?.[1];
+  phone.addEventListener("change", () => {
+    if (
+      focusedId ||
+      list.querySelector(".gh-comment-replies .gh-comment-replies .gh-comment-replies > *")
+    )
+      selectThread(linkedId(), true);
+  });
+
+  async function jumpToComment({
+    savedId,
+    hashChange = false,
+    afterEdit = false,
+    backToParent = false,
+  } = {}) {
     // A newer jump can keep the same hash, for example when a comment saves.
     const current = ++navigation;
     deferredHash = undefined;
     clearHighlight?.();
     const hash = location.hash;
     const superseded = () => current !== navigation || location.hash !== hash;
-    const id = /^#ghost-comments-([\w-]+)$/.exec(hash)?.[1];
+    const id = linkedId();
+    if (hashChange) unavailableOnArrival = undefined;
+    const continuation = id && id === continuingTo;
+    continuingTo = undefined;
+    if (hashChange && focusedId && !hash) {
+      // On browser Back, Chrome restores against Ghost's shorter frame before
+      // it expands. Read the clamped scroll position before rebuilding the list.
+      const top = scrollY;
+      selectThread(id);
+      window.scrollTo({ top, behavior: "instant" });
+      return;
+    }
+    selectThread(id);
+    if (continuation && focusedId) {
+      section.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (backToParent) {
+      const row = document.getElementById(hash.slice(1));
+      if (row) centerComment(row, "instant");
+      return;
+    }
+    if (hashChange && hash === "#ghost-comments") {
+      section.scrollIntoView({ block: "start", behavior: "smooth" });
+      return;
+    }
     // Editing a loaded discussion doesn't follow the link again. A target
     // outside the refreshed pages still needs the separate lookup below.
     if (afterEdit && id && document.getElementById(hash.slice(1))) return;
     // Ghost keeps the notice separate from the selected comment. Opening a
     // missing link selects nothing. A later fragment can select a different row.
-    if (hashChange) unavailableOnArrival = undefined;
     const saved = savedId && document.getElementById("ghost-comments-" + savedId);
     if (saved) {
       if (!id || id === savedId || id === unavailableOnArrival) highlight(saved);
@@ -1066,11 +1181,12 @@ function discussion(section) {
         if (usePages && comment.status === "published") {
           // Keep the surrounding threads in order and include these pages in later edits.
           const rootId = "ghost-comments-" + (comment.parent_id || id);
-          while (nextPage && !document.getElementById(rootId)) {
+          while (nextPage && !focusedId && !document.getElementById(rootId)) {
             // A newer fragment may need the page an earlier jump is still fetching.
             const pending = activeRead()?.result ?? load();
             if (!(await pending) || superseded()) return;
           }
+          selectThread(id);
         } else if (!usePages) {
           if (comment.post?.id !== postId) return;
           // Request the default relations, including replies, after verifying the article.
@@ -1229,6 +1345,7 @@ function discussion(section) {
       loadedPages = refresh ? read : loadedPages + read;
       if (!sortBy && !appending) updateCount(await count);
       more.hidden = !nextPage;
+      if (focusedId) selectThread(linkedId(), true);
       if (nextPage) {
         const remaining = pagination.total - pagination.page * pagination.limit;
         moreLabel.textContent = `Load more (${remaining.toLocaleString("en-US")})`;

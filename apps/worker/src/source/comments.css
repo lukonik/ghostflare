@@ -742,15 +742,50 @@
   content: "";
 }
 
-.gh-comment-replies .gh-comment-replies .gh-comment-replies {
-  margin-inline-start: 0;
-  padding-inline-start: 0;
+/* The height of the focused article limits browser Back restoration.
+   The live discussion already supplies Source's 48px spacing. */
+.gh-article:has(.gh-comment-navigation) {
+  padding-bottom: 0;
 }
 
-/* Flattened replies share a column, so a line to the left would join the wrong level. */
-.gh-comment-replies .gh-comment-replies .gh-comment-replies::before,
-.gh-comment-replies .gh-comment-replies .gh-comment-replies > .gh-comment::before {
-  content: none;
+.gh-comment-navigation,
+.gh-comment-continue {
+  display: flex;
+  align-items: center;
+  font:
+    500 13px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: rgb(23 23 23 / 55%);
+}
+
+.gh-comment-navigation {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.gh-comment-continue {
+  min-height: 40px;
+  margin-bottom: 16px;
+  padding-inline-start: 4px;
+  font-weight: 600;
+}
+
+.gh-comment-replies:has(> .gh-comment-continue)::before {
+  height: 52px;
+}
+
+.gh-comments :is(.gh-comment-continue, .gh-comment-navigation a):hover {
+  color: rgb(23 23 23 / 80%);
+  text-decoration: none;
+}
+
+.has-light-text :is(.gh-comment-navigation, .gh-comment-continue) {
+  color: rgb(255 255 255 / 45%);
+}
+
+.has-light-text .gh-comments :is(.gh-comment-continue, .gh-comment-navigation a):hover {
+  color: rgb(255 255 255 / 70%);
 }
 
 .gh-comments-actions {
@@ -899,6 +934,9 @@
     width: 12px;
     height: 44px;
     border-end-start-radius: 12px 16px;
+  }
+  .gh-comment-replies:has(> .gh-comment-continue)::before {
+    height: 48px;
   }
 }
 

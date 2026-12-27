@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154, 155, 156, 157
+          149, 150, 151, 152, 153, 154, 155, 156, 157, 158
         ],
         "status": "in-progress",
         "evidence": [
@@ -2251,7 +2251,8 @@
           "#154 · G15d · migration/remediation/G15d-repeated-pagination.md · packages/parity/test/repeated-pagination.test.ts · A guest and the questioner clicked Load more twice before page two arrived. Both Ghost clients and the Worker requested page two twice, showed each question and the answer once in either response order and left one question for page three.",
           "#155 · G15d · migration/remediation/G15d-pending-sort.md · packages/parity/test/pending-sort.test.ts · A guest and the questioner chose Oldest while Best page two was pending. Both Ghost builds and the Worker agreed when Best arrived first or before the selection. After Oldest arrived first, Ghost hid Load more after 40 of 41 questions. The Worker kept all 41 reachable. Criterion 2 remains open.",
           "#156 · G15d · migration/remediation/G15d-reply-reads.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker displayed one answer under the older question. One POST and one replies read left the newer question unchanged until reload. A fresh guest saw the saved discussion at both widths.",
-          "#157 · G15d · migration/remediation/G15d-stale-replies.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker at 1280 and 390 pixels showed both answers once after a current or replayed pre-submit list. One POST and one GET replaced four Worker requests in the stale case. See migration/sessions/phase-8.5.md for the work commit."
+          "#157 · G15d · migration/remediation/G15d-stale-replies.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker at 1280 and 390 pixels showed both answers once after a current or replayed pre-submit list. One POST and one GET replaced four Worker requests in the stale case. See migration/sessions/phase-8.5.md for the work commit.",
+          "#158 · G15d · migration/remediation/G15d-deep-replies.md · packages/parity/test/deep-replies.test.ts · Both local Ghost clients and the Worker showed four reply levels on desktop and three on the phone. The subscriber followed the remaining replies and returned by browser Back, parent and full discussion links. The author reread all six relationships."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2280,7 +2281,8 @@
           "#154 · Independent review prompted checks of the question and reply text, IDs and parent relationships in each browser response. Sorting while a page is pending, changing data and failed reads remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#155 · Independent review confirmed the late Best response conflicts with the Oldest label on Ghost. The Worker keeps the selected order. Criterion 2 needs a decision. Mixed failures and additional clicks while sorting remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#156 · Independent review found that the next reply form opened in a detached group. The comparison now reopens the same editor and cancels before reload. Stale reads, simultaneous answers, parent edits and longer lists remain separate. See migration/sessions/phase-8.5.md for the work commit.",
-          "#157 · Visual review caught a missing connector between the two answers. The comparison now samples the line in the browser captures. Code review noted a reply removed between the POST and GET could still appear to its author until refresh. Moderation races, more pages and concurrent writes remain open."
+          "#157 · Visual review caught a missing connector between the two answers. The comparison now samples the line in the browser captures. Code review noted a reply removed between the POST and GET could still appear to its author until refresh. Moderation races, more pages and concurrent writes remain open.",
+          "#158 · Independent visual review caught a 420px desktop browser Back difference. Measuring the position before expanding the thread corrected it. Code review caught an inaccessible guest invitation. The existing sign-up and sign-in controls now appear after Reply. Popup parity and direct deep links remain open. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3314,6 +3316,62 @@
             "target": "apps/worker/src/source/comments.css · Each preceding answer or reply form extends the line to the next avatar. Check the saved, reloaded and guest views.",
             "gaps": ["G15"],
             "issues": [157]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Limit a chain of six replies to four levels on desktop and three on a phone",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · depthLimit selects four or three levels for the loaded Source discussion.",
+            "gaps": ["G15"],
+            "issues": [158]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/reply-tree.tsx",
+            "operation": "Link the last visible answer to its first hidden child without marking it",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · renderReplies indents each level and adds Read more replies at the limit. The link preserves the article address and sets the child fragment.",
+            "gaps": ["G15"],
+            "issues": [158]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/thread-graph.ts",
+            "operation": "Start a focused thread with the ancestor at the depth limit",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · threadFor follows the saved reply relationships to the visible ancestor. selectThread shows it with its descendants and the full count.",
+            "gaps": ["G15"],
+            "issues": [158]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Restore the plain article and visible levels when the reader uses browser Back",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · jumpToComment preserves the browser position before expanding the list. comments.css removes extra article padding while the focused view sets the available height.",
+            "gaps": ["G15"],
+            "issues": [158]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/focused-thread.tsx",
+            "operation": "Return from the focused thread to the parent link without marking the parent",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The Back link pushes the parent fragment and centers its text in the restored discussion.",
+            "gaps": ["G15"],
+            "issues": [158]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Show the full discussion at the heading with its composer and sorting control",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The discussion fragment restores the main list and scrolls to its start without highlighting a reply.",
+            "gaps": ["G15"],
+            "issues": [158]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/reply-button.tsx",
+            "operation": "Offer sign-up and sign-in when a guest chooses Reply in a focused thread",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · focusJoin reveals the existing invitation and focuses sign-up. Ghost opens a popup. Presentation and sign-in return navigation remain open.",
+            "gaps": ["G15"],
+            "issues": [158]
           }
         ]
       }
