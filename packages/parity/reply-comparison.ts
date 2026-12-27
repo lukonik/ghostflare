@@ -389,7 +389,10 @@ async function compare(
   page.off("request", observe);
 }
 
-export async function compareReplies(port: number, answers?: { button: Answer; keyboard: Answer }) {
+export async function withReplyReaders(
+  port: number,
+  run: (staff: Page, author: Page, reader: Page) => Promise<void>,
+) {
   await withMemberPublication(
     async ({ page: staff, password, origin, openViewer, mailUrl }) => {
       await staffLogin(staff, fixture.email, password);
@@ -402,10 +405,16 @@ export async function compareReplies(port: number, answers?: { button: Answer; k
       for (const page of [author, reader]) await loadLocalComments(page, bundle);
       for (const viewport of viewports) {
         for (const page of [author, reader]) await page.setViewportSize(viewport);
-        await compare(staff, author, reader, false, answers?.button);
-        await compare(staff, author, reader, true, answers?.keyboard);
+        await run(staff, author, reader);
       }
     },
     { port },
   );
+}
+
+export async function compareReplies(port: number, answers?: { button: Answer; keyboard: Answer }) {
+  await withReplyReaders(port, async (staff, author, reader) => {
+    await compare(staff, author, reader, false, answers?.button);
+    await compare(staff, author, reader, true, answers?.keyboard);
+  });
 }

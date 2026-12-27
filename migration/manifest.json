@@ -2219,7 +2219,7 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36, 131, 132, 133, 134, 135, 136, 137],
+        "issues": [36, 131, 132, 133, 134, 135, 136, 137, 138],
         "status": "in-progress",
         "evidence": [
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
@@ -2229,7 +2229,8 @@
           "#134 · G15d · migration/remediation/G15d-edit-comment.md · packages/parity/test/edit-comment.test.ts · At 1280 and 390 pixels both subscribers saw the revised question, edited label and the same reply after button and keyboard saves. Escape and Cancel sent no write.",
           "#135 · G15d · migration/remediation/G15d-comment-sorting.md · packages/parity/test/comment-sorting.test.ts · At 1280 and 390 pixels the second comment exposed the menu. The three orders, reply placement and unsent drafts agreed. Reload restored Best with empty fields.",
           "#136 · G15d · migration/remediation/G15d-first-reply.md · packages/parity/test/first-reply.test.ts · At 1280 and 390 pixels cancellation sent no write. The button and Ctrl+Enter each saved one reply on a fresh article. Both readers saw the same question and reply after reload.",
-          "#137 · G15d · migration/remediation/G15d-nested-reply.md · packages/parity/test/nested-reply.test.ts · Both Ghost clients and the Worker agreed on short and long previews, cancellation, request bodies and nested replies for both subscribers at 1280 and 390 pixels."
+          "#137 · G15d · migration/remediation/G15d-nested-reply.md · packages/parity/test/nested-reply.test.ts · Both Ghost clients and the Worker agreed on short and long previews, cancellation, request bodies and nested replies for both subscribers at 1280 and 390 pixels.",
+          "#138 · G15d · migration/remediation/G15d-permalink-reply.md · packages/parity/test/permalink-reply.test.ts · Both Ghost clients and the Worker centered the new reply and kept the original URL. Reload highlighted the linked question or answer. Both readers saw the saved relationships at 1280 and 390 pixels."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2239,7 +2240,8 @@
           "#134 · Independent review found link loss on Ctrl+Enter, different hover styles and an inactive Cancel during a save. Added checks for all three. Visual review found a separate difference in the sort control and spacing. See migration/sessions/phase-8.5.md for the work commit.",
           "#135 · Independent review caught extra count reads, a stale label after two identical selections and differences in the open menu outline and shadow. The reply editor remains separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#136 · Independent review found that the scroll target included the gap after the field and the new reply lacked a temporary highlight. Both regression checks passed after correction. See migration/sessions/phase-8.5.md for the work commit.",
-          "#137 · Independent code review found no blocking issue. Visual review caught a phone width difference. The regression check compares the actual field width with the Ghost frame. See migration/sessions/phase-8.5.md for the work commit."
+          "#137 · Independent code review found no blocking issue. Visual review caught a phone width difference. The regression check compares the actual field width with the Ghost frame. See migration/sessions/phase-8.5.md for the work commit.",
+          "#138 · Code review caught a late page load that could override a newer reply. The held-image check passed after correction. Visual review confirmed the filled buttons and phone reloads in 28 updated pairs. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2545,6 +2547,54 @@
             "target": "apps/worker/src/source/comments.js renders the branch recursively with indentation from comments.css. Both subscribers see all three rows. Deeper branches remain separate.",
             "gaps": ["G15"],
             "issues": [137]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Open a published Source article at the question or answer identified by its timestamp link",
+            "classification": "port",
+            "target": "The byline in apps/worker/src/source/comments.js links to the selected row on the current article. The test follows each link in a fresh document.",
+            "gaps": ["G15"],
+            "issues": [138]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+            "operation": "Focus the reply field at the linked comment and discard the draft without changing the URL or sending a write",
+            "classification": "port",
+            "target": "The reply composer in apps/worker/src/source/comments.js closes on Cancel and reopens empty under the same comment.",
+            "gaps": ["G15"],
+            "issues": [138]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Use the saved reply ID as the next scroll target while preserving both reply relationships",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js passes the ID from the successful POST to the discussion refresh. The original question and immediate answer remain distinct.",
+            "gaps": ["G15"],
+            "issues": [138]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Center the saved reply without replacing the article address and return to the original target on reload",
+            "classification": "port",
+            "target": "jumpToComment in apps/worker/src/source/comments.js gives the saved row priority for this refresh. A new document reads the original fragment. A newer navigation cancels a pending jump even if the URL stays the same.",
+            "gaps": ["G15"],
+            "issues": [138]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Temporarily mark the linked text on arrival and the new reply only when the article has no comment link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js clears the old mark and leaves both rows unmarked when a different comment is linked.",
+            "gaps": ["G15"],
+            "issues": [138]
+          },
+          {
+            "path": "clients/comments-ui/src/components/frame.tsx",
+            "operation": "Keep the saved response in view while restoring a plain article with a loading discussion",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.css reserves the initial 400px frame height until the first read settles in comments.js. The test checks the restored position of the saved text.",
+            "gaps": ["G15"],
+            "issues": [138]
           }
         ]
       }

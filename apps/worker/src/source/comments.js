@@ -295,7 +295,7 @@ function discussion(section) {
     const item = button(label, async () => {
       showOptions(false);
       sortLabel.data = label;
-      const pending = load(true, undefined, 1, value);
+      const pending = load(true, { pages: 1, sortBy: value });
       latestSort = pending;
       if (!(await pending) && latestSort === pending) sortLabel.data = options.get(order);
     });
@@ -430,15 +430,7 @@ function discussion(section) {
         if (draft) {
           const result = await draft.save(input.value);
           draft.close();
-          const refreshed = await load(true);
-          if (reply && refreshed && !location.hash.startsWith("#ghost-comments-")) {
-            const saved = document.getElementById("ghost-comments-" + result.comments[0].id);
-            if (saved) {
-              clearHighlight?.();
-              highlight(saved);
-              saved.scrollIntoView({ block: "center", behavior: "smooth" });
-            }
-          }
+          await load(true, { replyId: reply ? result.comments[0].id : undefined });
         } else {
           await addComment(compose(input.value));
           input.value = "";
@@ -783,7 +775,7 @@ function discussion(section) {
           "Are you sure you want to delete this comment?",
           "Delete comment",
           () => write(commentPath(id), "PUT", { comments: [{ id, status: "deleted" }] }),
-          () => load(true, row.id),
+          () => load(true, { focusId: row.id }),
         );
       };
       controls.append(
@@ -856,45 +848,70 @@ function discussion(section) {
     clearHighlight = clear;
   }
 
-  async function jumpToComment() {
+  function centerComment(row, behavior) {
+    const text = row.querySelector(":scope > .gh-comment-body > .gh-comment-content");
+    (text ?? row).scrollIntoView({ block: "center", behavior });
+  }
+
+  let navigation = 0;
+  async function jumpToComment(replyId) {
+    // A newer jump can keep the same hash, for example when a reply saves.
+    const current = ++navigation;
     clearHighlight?.();
     const hash = location.hash;
+    const superseded = () => current !== navigation || location.hash !== hash;
     permalinkStatus.textContent = "";
     const id = /^#ghost-comments-([\w-]+)$/.exec(hash)?.[1];
+    // A saved reply takes the reader to the new text without changing the link.
+    // While the URL points at another comment, neither row gets a fresh mark.
+    const saved = replyId && document.getElementById("ghost-comments-" + replyId);
+    if (saved) {
+      if (!id || id === replyId) highlight(saved);
+      centerComment(saved, "smooth");
+      return;
+    }
     if (!id) return;
+    if (section.hasAttribute("aria-busy")) {
+      // Chrome can restore the old scroll position after a fast first read.
+      // Let the page finish loading and the initial frame reservation clear.
+      if (document.readyState !== "complete") {
+        await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+      }
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (superseded()) return;
+    }
     let target = document.getElementById(hash.slice(1));
     if (!target) {
       try {
         const result = await request(commentPath(id) + "?include=post");
         const [comment] = (await result.json()).comments;
-        if (comment.post?.id !== postId || location.hash !== hash) return;
+        if (comment.post?.id !== postId || superseded()) return;
         // Request the default relations, including replies, after verifying the article.
         const thread = await request(commentPath(comment.parent_id || id));
         const [root] = (await thread.json()).comments;
-        if (location.hash !== hash) return;
+        if (superseded()) return;
         if (!document.getElementById(`ghost-comments-${root.id}`)) {
           const row = renderThread(root);
           if (row) list.prepend(row);
         }
         target = document.getElementById(hash.slice(1));
       } catch {
-        if (location.hash !== hash) return;
+        if (superseded()) return;
       }
     }
     if (target) {
       highlight(target);
-      const text = target.querySelector(":scope > .gh-comment-body > .gh-comment-content");
-      (text ?? target).scrollIntoView({ block: "center" });
+      centerComment(target, "auto");
     } else permalinkStatus.textContent = "The linked comment is no longer available.";
   }
 
-  async function load(refresh = false, focusId, pages = Math.max(1, loadedPages), sortBy) {
+  async function load(refresh = false, options = {}) {
     while (pendingLoad) {
       if (!refresh) return false;
       await pendingLoad;
     }
     if (!refresh && !nextPage) return false;
-    pendingLoad = readPages(refresh, focusId, pages, sortBy);
+    pendingLoad = readPages(refresh, options);
     try {
       return await pendingLoad;
     } finally {
@@ -902,7 +919,10 @@ function discussion(section) {
     }
   }
 
-  async function readPages(refresh, focusId, pages, sortBy) {
+  async function readPages(
+    refresh,
+    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId },
+  ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
     const requested = sortBy ?? order;
     more.disabled = true;
@@ -952,7 +972,7 @@ function discussion(section) {
       more.hidden = !nextPage;
       status.textContent = "";
       if (focusId) (document.getElementById(focusId) ?? title).focus({ preventScroll: true });
-      else void jumpToComment();
+      else void jumpToComment(replyId);
       return true;
     } catch (error) {
       status.textContent = error.message;
@@ -965,8 +985,9 @@ function discussion(section) {
   }
 
   title.tabIndex = -1;
-  window.addEventListener("hashchange", jumpToComment);
-  void load();
+  window.addEventListener("hashchange", () => void jumpToComment());
+  section.setAttribute("aria-busy", "true");
+  void load().finally(() => section.removeAttribute("aria-busy"));
 }
 
 const commentsSection = document.querySelector(".gh-comments[data-post-id]");

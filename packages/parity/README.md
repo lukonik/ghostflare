@@ -554,6 +554,28 @@ try {
 
 Only the changed runs should fail. They substitute the original question for the answer in a copy of the preview. The restored runs check the single line, its 100-character limit, cancellation, pending controls, the submission and both IDs. The saved API snippet retains the full answer. Compare the `ghost` and `worker` images by width and state under ignored `packages/parity/test-results/nested-reply/`. See the [results and limits](../../migration/remediation/G15d-nested-reply.md).
 
+## Compare replies from comment links
+
+Follow the [discussion setup and pinned build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2812–2819 free. The [comparison](test/permalink-reply.test.ts) uses the [same two subscribers](reply-comparison.ts) as the first and nested reply checks. It publishes one article for timestamp links and one for plain addresses at each width. A second test holds back a local image on a separate publication until the subscriber has saved an answer. Releasing the image must leave that answer in view. All sign-in messages stay in the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/permalink-reply.test.ts test/first-reply.test.ts test/nested-reply.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/permalink-reply.test.ts --mode changed --reporter=verbose
+    pnpm parity test/permalink-reply.test.ts test/first-reply.test.ts test/nested-reply.test.ts --reporter=verbose
+    pnpm parity test/permalink-reply.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only changed runs should fail. They report the linked question as highlighted after a save in a copy of the observation. The restored runs check both timestamp links, the plain address and each reload without scrolling to arrange the captures. Compare `ghost` and `worker` under ignored `packages/parity/test-results/permalink-reply/` by address, question or answer, action and width. See the [results and limits](../../migration/remediation/G15d-permalink-reply.md).
+
 ## Compare the first comment
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2724 and 2725. The [first comment test](test/first-comment.test.ts) uses Chrome, the local Comments UI 1.6.0 bundle on Ghost, a synthetic subscriber and six public posts. Set commenting to All members through the fixture. Each target gets its own disposable publication.

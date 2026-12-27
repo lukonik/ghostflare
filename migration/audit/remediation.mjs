@@ -4216,6 +4216,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 138,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["permalink-reply.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Open a published Source article at the question or answer identified by its timestamp link",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+        "Focus the reply field at the linked comment and discard the draft without changing the URL or sending a write",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Use the saved reply ID as the next scroll target while preserving both reply relationships",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center the saved reply without replacing the article address and return to the original target on reload",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Temporarily mark the linked text on arrival and the new reply only when the article has no comment link",
+      ],
+      [
+        "clients/comments-ui/src/components/frame.tsx",
+        "Keep the saved response in view while restoring a plain article with a loading discussion",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

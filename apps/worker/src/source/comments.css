@@ -5,6 +5,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Reserve the initial CommentsFrame height. Otherwise restoring the page can
+   anchor to Read more and skip past the replies as the thread loads. */
+.gh-comments[aria-busy="true"] {
+  min-height: 400px;
+}
+
 .gh-comments [hidden] {
   display: none !important;
 }
