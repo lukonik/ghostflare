@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159
+          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160
         ],
         "status": "in-progress",
         "evidence": [
@@ -2253,7 +2253,8 @@
           "#156 · G15d · migration/remediation/G15d-reply-reads.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker displayed one answer under the older question. One POST and one replies read left the newer question unchanged until reload. A fresh guest saw the saved discussion at both widths.",
           "#157 · G15d · migration/remediation/G15d-stale-replies.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker at 1280 and 390 pixels showed both answers once after a current or replayed pre-submit list. One POST and one GET replaced four Worker requests in the stale case. See migration/sessions/phase-8.5.md for the work commit.",
           "#158 · G15d · migration/remediation/G15d-deep-replies.md · packages/parity/test/deep-replies.test.ts · Both local Ghost clients and the Worker showed four reply levels on desktop and three on the phone. The subscriber followed the remaining replies and returned by browser Back, parent and full discussion links. The author reread all six relationships.",
-          "#159 · G15d · migration/remediation/G15d-direct-reply.md · packages/parity/test/deep-replies.test.ts · Direct entry and reload centered and temporarily marked only reply 5 on both Ghost clients and the Worker. Back returned to reply 4 on desktop and reply 3 on a phone. All seven messages and relationships matched on reread."
+          "#159 · G15d · migration/remediation/G15d-direct-reply.md · packages/parity/test/deep-replies.test.ts · Direct entry and reload centered and temporarily marked only reply 5 on both Ghost clients and the Worker. Back returned to reply 4 on desktop and reply 3 on a phone. All seven messages and relationships matched on reread.",
+          "#160 · G15d · migration/remediation/G15d-guest-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the Worker offered sign-up and sign-in, kept the focused thread through dismissal and passed the chosen reply to Portal. Generic sign-in had no destination. Staff found seven messages and no votes."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2284,7 +2285,8 @@
           "#156 · Independent review found that the next reply form opened in a detached group. The comparison now reopens the same editor and cancels before reload. Stale reads, simultaneous answers, parent edits and longer lists remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#157 · Visual review caught a missing connector between the two answers. The comparison now samples the line in the browser captures. Code review noted a reply removed between the POST and GET could still appear to its author until refresh. Moderation races, more pages and concurrent writes remain open.",
           "#158 · Independent visual review caught a 420px desktop browser Back difference. Measuring the position before expanding the thread corrected it. Code review caught an inaccessible guest invitation. The existing sign-up and sign-in controls now appear after Reply. Popup parity and direct deep links remain open. See migration/sessions/phase-8.5.md for the work commit.",
-          "#159 · Independent code review identified a gap in the visibility check. The comparison now checks each message body. Visual review of 30 captures confirmed the target and parent positions within two pixels and the earlier desktop footer difference. See migration/sessions/phase-8.5.md for the work commit."
+          "#159 · Independent code review identified a gap in the visibility check. The comparison now checks each message body. Visual review of 30 captures confirmed the target and parent positions within two pixels and the earlier desktop footer difference. See migration/sessions/phase-8.5.md for the work commit.",
+          "#160 · Independent code review found that a second keyboard action could keep a stale destination. The comparison now checks the latest answer. Independent visual review matched 30 captures with about a one-pixel desktop offset after dismissal. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3414,6 +3416,62 @@
             "target": "apps/worker/src/source/comments.js · The parent link changes the fragment, restores the question, visible answers and controls, and centers the ancestor.",
             "gaps": ["G15"],
             "issues": [159]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/reply-button.tsx",
+            "operation": "Open a guest invitation for the last reply while keeping the focused discussion in place",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Reply passes the selected answer ID to the guest prompt without opening the editor.",
+            "gaps": ["G15"],
+            "issues": [160]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/like-button.tsx",
+            "operation": "Ask guests to sign in for Like and Dislike without submitting a vote",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Both vote controls open the same invitation before any write.",
+            "gaps": ["G15"],
+            "issues": [160]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/cta-popup.tsx",
+            "operation": "Show the publication and both guest choices in a desktop card or full phone panel",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and comments.css · The popup shares invitation text and buttons with the inline guest prompt.",
+            "gaps": ["G15"],
+            "issues": [160]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/generic-popup.tsx",
+            "operation": "Dismiss with Escape and leave focus on the selected discussion action",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Opening the panel leaves focus on its trigger and Escape removes the overlay.",
+            "gaps": ["G15"],
+            "issues": [160]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/close-button.tsx",
+            "operation": "Dismiss by the close icon without revealing the inline invitation or moving the discussion",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and comments.css · Closing the panel leaves the focused thread intact and focus on the page.",
+            "gaps": ["G15"],
+            "issues": [160]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/cta-box.tsx",
+            "operation": "Pass the selected answer URL to Portal on sign-in and omit it on generic sign-in",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js, source.js and apps/worker/src/members/portal.tsx · Source encodes the live article address with the selected fragment. Portal recognizes that sign-in route without following the destination.",
+            "gaps": ["G15"],
+            "issues": [160]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Replace the selected reply when a guest activates a second Reply before dismissing the invitation",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The latest activation supplies the return link, even with the first prompt still open.",
+            "gaps": ["G15"],
+            "issues": [160]
           }
         ]
       }

@@ -11,6 +11,7 @@ function openPortal() {
         : "signin";
     location.replace("/members/portal/#/portal/" + action);
   } else if (
+    /^#\/portal\/signin\?redirect=[^&]+$/.test(location.hash) ||
     /^#\/portal\/(signin|signup(?:\/free)?|account(?:\/(?:plans|profile|newsletters(?:\/help)?))?)\/?$/.test(
       location.hash,
     )

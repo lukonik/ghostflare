@@ -16,6 +16,8 @@ type SignupDetails = { email: string; name: string };
 const memberEndpoint = "/members/api/member/";
 
 function portalScreen(hash: string): Screen | undefined {
+  // The return address belongs to the sign-in request. Never navigate to it here.
+  if (/^#\/portal\/signin\?redirect=[^&]+$/.test(hash)) return "signin";
   switch (hash.replace(/\/$/, "")) {
     case "#/portal":
       return "portal";

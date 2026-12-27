@@ -48,6 +48,7 @@ function discussion(section) {
         "M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2",
       ],
       check: ["M4 12l5 5L20 6"],
+      close: ["M1 23 23 1M1 1l22 22"],
       edit: ["M3 17 17 3a3 3 0 0 1 4 4L7 21l-5 1z", "M14 6l4 4"],
       delete: ["M3 6h18M9 6V3h6v3M6 6v15h12V6M10 10v7M14 10v7"],
       report: ["M4 22V4q4-3 8 0t8 0v11q-4 3-8 0t-8 0"],
@@ -113,11 +114,15 @@ function discussion(section) {
     return `${pad(date.getDate())} ${month} ${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
-  function portal(action, label, className) {
+  function portal(action, label, className, commentId) {
     return button(
       label,
       () => {
-        location.hash = `#/portal/${action}`;
+        if (commentId) {
+          const destination = new URL(location.href);
+          destination.hash = "ghost-comments-" + commentId;
+          location.hash = "#/portal/signin?redirect=" + encodeURIComponent(destination.href);
+        } else location.hash = `#/portal/${action}`;
       },
       className,
     );
@@ -584,10 +589,14 @@ function discussion(section) {
       });
       return;
     }
+    intro.replaceChildren(invitation(heading));
+  }
+
+  function invitation(heading, commentId) {
     const cta = node("div", "", "gh-comments-invite");
     cta.dataset.testid = "cta-box";
     const headingNode = node("h3", heading);
-    if (!roots.length) headingNode.className = "gh-comments-first";
+    if (commentId || !roots.length) headingNode.className = "gh-comments-first";
     const explain = node("p", `Become a ${paidOnly ? "paid " : ""}member of `);
     explain.append(node("strong", publication), " to start commenting.");
     const signUp = member
@@ -597,18 +606,41 @@ function discussion(section) {
     cta.append(headingNode, explain, signUp);
     if (!member) {
       const signIn = node("p", "Already a member?");
-      const signInButton = portal("signin", "Sign in", "gh-comments-signin");
+      const signInButton = portal("signin", "Sign in", "gh-comments-signin", commentId);
       signInButton.dataset.testid = "signin-button";
       signIn.append(signInButton);
       cta.append(signIn);
     }
-    intro.replaceChildren(cta);
+    return cta;
   }
 
-  function focusJoin() {
-    // The focused view hides the inline invitation until a guest tries to join.
-    intro.hidden = false;
-    intro.querySelector(".gh-comments-join")?.focus();
+  let guestPrompt;
+  function inviteToComment(id) {
+    if (member || paidOnly || commentingDisabled) {
+      intro.hidden = false;
+      intro.querySelector(".gh-comments-join")?.focus();
+      return;
+    }
+    // Keyboard navigation can reach another reply behind the open prompt.
+    // Keep the most recently chosen answer as the sign-in destination.
+    guestPrompt?.remove();
+    const overlay = node("div", "", "gh-comments-overlay");
+    const panel = node("div", "", "gh-comments-popup");
+    const heading = "Join the discussion";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", heading);
+    const close = button("", null, "gh-comments-close");
+    close.setAttribute("aria-label", "Close");
+    close.append(controlIcon("close"));
+    panel.append(invitation(heading, id), close);
+    overlay.append(panel);
+    overlay.addEventListener("mousedown", (event) => {
+      if (event.target === overlay) overlay.remove();
+    });
+    panel.addEventListener("click", () => overlay.remove());
+    // Ghost leaves keyboard focus on the action until the reader clicks inside.
+    guestPrompt = overlay;
+    section.append(overlay);
   }
 
   let activeMenu;
@@ -621,7 +653,10 @@ function discussion(section) {
     true,
   );
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") activeMenu?.close();
+    if (event.key === "Escape") {
+      guestPrompt?.remove();
+      activeMenu?.close();
+    }
   });
   window.addEventListener("resize", () => activeMenu?.position());
 
@@ -746,7 +781,7 @@ function discussion(section) {
     const owns = Boolean(member) && comment.member?.uuid === member;
     let likes = count?.likes ?? 0;
     let vote = comment.liked ? "like" : comment.disliked ? "dislike" : null;
-    const reply = button("Reply", () => (canComment ? openEditor(false) : focusJoin()));
+    const reply = button("Reply", () => (canComment ? openEditor(false) : inviteToComment(id)));
     reply.dataset.testid = "reply-button";
     if (canComment) reply.setAttribute("aria-expanded", "false");
     reply.prepend(controlIcon("reply"));
@@ -767,7 +802,7 @@ function discussion(section) {
       };
       const flipVote = async (score) => {
         const removing = vote === score;
-        if (!removing && !canComment) return focusJoin();
+        if (!removing && !canComment) return inviteToComment(id);
         like.disabled = true;
         dislike.disabled = true;
         error.textContent = "";
@@ -1384,7 +1419,10 @@ function discussion(section) {
     }
   }
 
-  window.addEventListener("hashchange", () => void jumpToComment({ hashChange: true }));
+  window.addEventListener("hashchange", () => {
+    guestPrompt?.remove();
+    void jumpToComment({ hashChange: true });
+  });
   section.setAttribute("aria-busy", "true");
   void load().finally(() => section.removeAttribute("aria-busy"));
 }

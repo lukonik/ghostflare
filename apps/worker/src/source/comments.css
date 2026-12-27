@@ -1027,6 +1027,86 @@
   margin-bottom: 8px;
 }
 
+.gh-comments-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3999999;
+  overflow: auto;
+  padding-top: 4vmin;
+  background: linear-gradient(rgb(0 0 0 / 20%), transparent);
+  backdrop-filter: blur(2px);
+}
+
+.gh-comments-popup {
+  position: relative;
+  margin: auto;
+  width: 500px;
+  padding: 32px;
+  background: white;
+  color: black;
+  border-radius: 12px;
+  box-shadow:
+    0 4px 2px rgb(0 0 0 / 3%),
+    0 9px 5px rgb(0 0 0 / 4%),
+    0 17px 10px rgb(0 0 0 / 5%),
+    0 31px 18px rgb(0 0 0 / 6%),
+    0 58px 33px rgb(0 0 0 / 7%),
+    0 138px 80px rgb(0 0 0 / 10%);
+}
+
+.gh-comments-popup .gh-comments-invite {
+  padding: 24px 0 12px;
+  color: rgb(0 0 0 / 40%);
+}
+
+.gh-comments-popup .gh-comments-invite h3 {
+  color: black;
+}
+
+.gh-comments-popup .gh-comments-invite h3 + p {
+  color: #525252;
+  padding-inline: 32px;
+}
+
+.gh-comments-close {
+  position: absolute;
+  top: 36px;
+  right: 32px;
+  padding: 4px 0 4px 4px;
+  opacity: 0.3;
+}
+
+.gh-comments-close:hover {
+  opacity: 0.4;
+}
+
+.gh-comments-close svg {
+  width: 16px;
+  height: 12px;
+}
+
+@media (width < 640px) {
+  .gh-comments-overlay {
+    padding: 0;
+  }
+  .gh-comments-popup {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    min-height: 100%;
+    padding: 68px 28px 28px;
+    border-radius: 0;
+  }
+  .gh-comments-popup .gh-comments-invite h3 + p {
+    padding-inline: 0;
+  }
+  .gh-comments-close {
+    top: 20px;
+    right: 24px;
+  }
+}
+
 @media (max-width: 639px) {
   .gh-comments-heading h2 span:first-child {
     display: none;

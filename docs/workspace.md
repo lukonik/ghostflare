@@ -232,6 +232,8 @@ In a [long exchange](../packages/parity/README.md#follow-deep-replies), choose *
 
 Opening [the fifth reply’s timestamp link](../packages/parity/README.md#follow-deep-replies) directly or reloading it centers and briefly highlights that reply. The first message in the focused view is still reply 4 on desktop or reply 3 on a phone. Choosing **← Back** centers that earlier message in the original discussion.
 
+As a guest under **All members**, choose **Reply**, **Like** or **Dislike** on an answer. [The invitation](../migration/remediation/G15d-guest-actions.md) opens above the discussion. Press **Escape** to return to the same action or use the close icon to dismiss it. Neither action posts a reply or casts a vote. **Sign in** passes the selected answer’s address to Portal. The invitation above the full discussion opens sign-in without a specific answer. Returning to the answer after authentication remains open.
+
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 
 The [Admin reply list](../packages/parity/README.md#compare-staff-reply-counts) at `GET /ghost/api/admin/comments/{id}/replies/` gives each row a direct reply count, likes, dislikes and reports. Use `?include=count.replies,count.direct_replies` for just the two reply counts. Staff can still read a hidden answer and its snippet. If its author deletes it while the response remains published, everyone gets the answer row with null HTML and `[removed]` in the response snippet.

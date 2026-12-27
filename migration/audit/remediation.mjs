@@ -4849,6 +4849,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 160,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/buttons/reply-button.tsx",
+        "Open a guest invitation for the last reply while keeping the focused discussion in place",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/like-button.tsx",
+        "Ask guests to sign in for Like and Dislike without submitting a vote",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/cta-popup.tsx",
+        "Show the publication and both guest choices in a desktop card or full phone panel",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/generic-popup.tsx",
+        "Dismiss with Escape and leave focus on the selected discussion action",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/close-button.tsx",
+        "Dismiss by the close icon without revealing the inline invitation or moving the discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content/cta-box.tsx",
+        "Pass the selected answer URL to Portal on sign-in and omit it on generic sign-in",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Replace the selected reply when a guest activates a second Reply before dismissing the invitation",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
