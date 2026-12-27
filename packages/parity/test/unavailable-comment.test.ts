@@ -1,23 +1,8 @@
 import type { Page } from "playwright";
 import { expect, test } from "vitest";
-import {
-  adminComments,
-  authorName,
-  json,
-  loadLocalComments,
-  membersComments,
-  opener,
-  readerEmail,
-  readerName,
-  setMode,
-  signInReader,
-  staffLogin,
-  thread,
-} from "../comment-fixture";
-import { fixture } from "../fixture";
-import { admin, withMemberPublication, worker } from "../member-helpers";
-import { viewports } from "../newsletter-editor-helpers";
-import { singlePostFixture } from "../publication";
+import { json, membersComments, opener, thread } from "../comment-fixture";
+import { checkLanding, withCommentLinks } from "../comment-links";
+import { worker } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
 const bundle = process.env.PARITY_COMMENTS_BUNDLE;
@@ -62,27 +47,8 @@ async function visit(page: Page, viewer: "guest" | "subscriber", address: string
     expect(changed ? !visible : visible, "Unavailable links show the notice").toBe(!restored);
     expect(await notice.count()).toBe(restored ? 0 : 1);
 
-    // Measure in the article viewport, including the offset of Ghost's iframe.
-    // Observe two settled positions without scrolling to arrange the capture.
     const discussion = page.locator(".gh-comments");
-    const destination = restored ? bodies.first() : discussion;
-    let previousY: number | undefined;
-    await expect
-      .poll(
-        async () => {
-          const box = await destination.boundingBox();
-          const settled = box && box.y === previousY;
-          previousY = box?.y;
-          // Ghost centers the 152px loading box for unavailable links. On restoration
-          // it centers the whole comment, slightly above or below its paragraph.
-          return settled
-            ? Math.abs(box.y + (restored ? box.height / 2 : 76) - height / 2)
-            : Infinity;
-        },
-        { timeout: 4000, message: "Land on the discussion or the restored comment" },
-      )
-      .toBeLessThan(restored ? 6 : 1);
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await checkLanding(page, restored ? bodies.first() : undefined);
     // Wait for the rows to finish fading in without advancing the highlight timer.
     await expect
       .poll(() =>
@@ -158,92 +124,24 @@ test(
   "Unavailable comment links lead to the discussion and restored links to the comment",
   { timeout: 180_000 },
   async () => {
-    await withMemberPublication(
-      async ({ page: staff, password, origin, openViewer, mailUrl }) => {
-        await staffLogin(staff, fixture.email, password);
-        await singlePostFixture(staff.request, origin);
-        await setMode(staff, "all");
-        const author = await openViewer();
-        const reader = await openViewer();
-        const guest = await openViewer();
-        await signInReader(author, staff, mailUrl, fixture.email, authorName, 1);
-        await signInReader(reader, staff, mailUrl, readerEmail, readerName, 2);
-        for (const page of [guest, reader]) await loadLocalComments(page, bundle);
-        for (const viewport of viewports) {
-          const [post] = (
-            await json(
-              await staff.request.post(admin + "posts/", {
-                data: {
-                  posts: [
-                    {
-                      title: "Landing changes " + viewport.width,
-                      html: fixture.html.repeat(32),
-                      status: "published",
-                    },
-                  ],
-                },
-                params: { source: "html" },
-              }),
-              201,
-              "Publish a tall article",
-            )
-          ).posts;
-          expect(post.visibility).toBe("public");
-          async function write(text: string) {
-            const html = "<p>" + text + "</p>";
-            const [saved] = (
-              await json(
-                await author.request.post(membersComments, {
-                  data: { comments: [{ post_id: post.id, html }] },
-                }),
-                201,
-                "Write a separate comment",
-              )
-            ).comments;
-            expect(saved).toMatchObject({
-              id: expect.any(String),
-              html,
-              status: "published",
-              parent_id: null,
-            });
-            return saved.id as string;
-          }
-          const question = await write(opener);
-          let id = "";
-          const link = origin + "/" + post.slug + "/#ghost-comments-";
-          for (const state of ["missing", "hidden", "restored", "deleted"] as const) {
-            if (state === "hidden") id = await write(leaf);
-            if (state !== "missing") {
-              const status = state === "restored" ? "published" : state;
-              const [actor, path] =
-                state === "deleted" ? [author, membersComments] : [staff, adminComments];
-              const result = await actor.request.put(path + id + "/", {
-                data: { comments: [{ status }] },
-              });
-              expect(
-                (await json(result, 200, "Change comment visibility")).comments[0],
-              ).toMatchObject({ id, status });
-            }
-            for (const [viewer, page] of [
-              ["guest", guest],
-              ["subscriber", reader],
-            ] as const) {
-              await page.setViewportSize(viewport);
-              const listing = await json(
-                await page.request.get(membersComments + "post/" + post.id + "/"),
-                200,
-                "Read the discussion",
-              );
-              expect(JSON.stringify(listing).includes(leaf)).toBe(state === "restored");
-              expect(listing.comments).toContainEqual(
-                expect.objectContaining({ id: question, html: "<p>" + opener + "</p>" }),
-              );
-              await visit(page, viewer, link + (state === "missing" ? missing : id), state);
-            }
-          }
+    await withCommentLinks(2820, async ({ postId, link, question, write, moderate, readers }) => {
+      let id = "";
+      for (const state of ["missing", "hidden", "restored", "deleted"] as const) {
+        if (state === "hidden") id = await write(leaf);
+        if (state !== "missing") await moderate(id, state);
+        for (const [viewer, page] of readers) {
+          const listing = await json(
+            await page.request.get(membersComments + "post/" + postId + "/"),
+            200,
+            "Read the discussion",
+          );
+          expect(JSON.stringify(listing).includes(leaf)).toBe(state === "restored");
+          expect(listing.comments).toContainEqual(
+            expect.objectContaining({ id: question, html: "<p>" + opener + "</p>" }),
+          );
+          await visit(page, viewer, link + (state === "missing" ? missing : id), state);
         }
-      },
-      { port: 2820 },
-    );
+      }
+    });
   },
 );

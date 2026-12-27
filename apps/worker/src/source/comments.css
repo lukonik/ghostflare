@@ -572,19 +572,7 @@
 }
 
 .gh-comment {
-  padding: 14px 0 24px;
   scroll-margin: 24px;
-}
-
-.gh-comment-hidden {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 6px;
-  font-size: 13px;
-}
-
-.gh-comment:has(> .gh-comment-byline) {
   --indent: 44px;
   --label: 14px;
   --body-size: 16.5px;
@@ -605,7 +593,7 @@
   line-height: 1.375;
 }
 
-.gh-comment-byline .gh-comment-avatar {
+:is(.gh-comment-byline, .gh-comment-hidden) .gh-comment-avatar {
   position: absolute;
   top: 0;
   left: 0;
@@ -639,24 +627,38 @@
   color: #fff;
 }
 
+.gh-comment-hidden {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 37px;
+  padding: 0 16px 7px var(--indent);
+  font-size: var(--body-size);
+  color: rgb(23 23 23 / 40%);
+}
+
+.gh-comment-hidden::before {
+  position: absolute;
+  inset: 36px auto 0 16px;
+  border-inline-start: 1px solid #d4d4d4;
+  content: "";
+}
+
 .gh-comment-hidden .gh-comment-avatar {
-  color: inherit;
-  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: #171717;
+  background: rgb(0 0 0 / 5%);
 }
 
 .gh-comment-hidden .gh-comment-avatar::after {
   content: "";
-  width: 18px;
-  height: 18px;
+  width: 28px;
+  height: 28px;
   color: inherit;
-  opacity: 0.18;
+  opacity: 0.2;
   background:
-    radial-gradient(circle at 50% 23%, currentColor 3.5px, transparent 4px),
-    radial-gradient(ellipse at 50% 100%, currentColor 7px, transparent 7.5px);
-}
-
-.gh-comment-hidden p {
-  font-size: 16px;
+    radial-gradient(circle at 48% 31%, currentColor 3.75px, transparent 4.3px),
+    radial-gradient(ellipse 8px 8.5px at 48% 85%, currentColor 96%, transparent);
+  clip-path: circle(11px at 48% 44%);
 }
 
 .gh-comment-body {
@@ -843,10 +845,16 @@
   color: #dc2626;
 }
 
-.has-light-text .gh-comment:has(> .gh-comment-byline) {
+.has-light-text .gh-comment {
   color: rgb(255 255 255 / 85%);
 }
 
+.has-light-text .gh-comment-hidden .gh-comment-avatar {
+  color: white;
+  background: rgb(255 255 255 / 15%);
+}
+
+.has-light-text .gh-comment-hidden,
 .has-light-text :is(.gh-comment-controls, .gh-comment-byline a, .gh-comment-edited),
 .has-light-text .gh-edit-cancel {
   color: rgb(255 255 255 / 60%);
@@ -867,7 +875,7 @@
 }
 
 @container (width < 640px) {
-  .gh-comment:has(> .gh-comment-byline) {
+  .gh-comment {
     --indent: 40px;
     --label: 13px;
     --body-size: 15px;

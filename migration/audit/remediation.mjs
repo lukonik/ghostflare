@@ -4280,6 +4280,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 140,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["parent-link.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Resolve the linked question by publication status even when a visible answer keeps its row in the discussion",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Count the published answer throughout hiding, restoring and deleting its question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show a hidden or removed message in place of the question and retain the visible answer below it",
+      ],
+      [
+        "clients/comments-ui/src/components/content/avatar.tsx",
+        "Replace the unavailable questioner’s portrait with a blank avatar while keeping the answer indented",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "On an unavailable question link bring the notice into view and leave a link to its published answer usable",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Mark only the published answer on its own link and restore the question highlight when staff show it again",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Follow a fragment change from a visible answer to its unavailable question without adding an initial visit notice",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

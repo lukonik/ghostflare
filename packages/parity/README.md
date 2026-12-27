@@ -597,6 +597,27 @@ try {
 
 Only changed runs should fail. They invert the observed notice visibility at **Unavailable links show the notice**. Compare `ghost` and `worker` in ignored `packages/parity/test-results/unavailable-comment/` by reader, state, visit and width. The test records the untouched landing and reload. After both captures for an absent ID, it scrolls down 150 pixels and reloads again to check the reader’s position. See the [results and limits](../../migration/remediation/G15d-unavailable-comment.md).
 
+## Compare links to questions with visible answers
+
+Follow the [discussion setup and pinned build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2822 and 2823 free. In the [comparison](test/parent-link.test.ts) a second subscriber answers a question on a tall public Source article. A guest and the answering subscriber open and reload both links before and after staff hide and restore the question and after its author deletes it. After reloading the answer with the question hidden or deleted, each reader also changes just the fragment to the unavailable question. The [shared fixture](comment-links.ts) uses All members and a local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/parent-link.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/parent-link.test.ts --mode changed --reporter=verbose
+    pnpm parity test/parent-link.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They invert the observed notice visibility at **Only a link to an unavailable question shows the notice**. In the ignored `packages/parity/test-results/parent-link/` directory, pair the `ghost` and `worker` captures by reader, question status, link, visit and width. The browser measures the landing before capturing the viewport. See the [results and limitations](../../migration/remediation/G15d-parent-link.md).
+
 ## Compare the first comment
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2724 and 2725. The [first comment test](test/first-comment.test.ts) uses Chrome, the local Comments UI 1.6.0 bundle on Ghost, a synthetic subscriber and six public posts. Set commenting to All members through the fixture. Each target gets its own disposable publication.

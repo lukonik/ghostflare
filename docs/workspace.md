@@ -202,6 +202,8 @@ Open a [comment link](../packages/parity/README.md#compare-replies-from-comment-
 
 A [link to a missing comment](../packages/parity/README.md#compare-unavailable-comment-links) brings you to a notice above the invitation or comment field. The same applies to a hidden or deleted comment without replies. The address stays the same. If staff restore the comment, reload the link to see it highlighted.
 
+If a [question still has an answer](../packages/parity/README.md#compare-links-to-questions-with-visible-answers), a placeholder shows where the hidden or deleted question was. Its link leads to the notice. The answer’s link still goes directly to the answer and highlights it. The count includes only published comments.
+
 The [sorting menu](../packages/parity/README.md#compare-discussion-sorting) appears after the second comment, including a reply. **Best** ranks questions by net votes, with newer questions first on a tie. Open the current order with **Space** or **Enter**, tab to **Newest** or **Oldest** and press **Enter**. Replies move with the question. Sorting keeps your unsent text. Reloading clears it and returns to **Best**.
 
 In the [first comment comparison](../packages/parity/README.md#compare-the-first-comment), press **c** or click your initials to start typing. **Escape** leaves your text in place. Choose **Add comment** on desktop or **Comment** on a phone. In the tested Chrome browser, **Ctrl+Enter** sends a line break even from an empty field. The button is inactive on an empty field. Three spaces enable it, but the publication rejects the comment. See the [recovery difference](../migration/remediation/G15d-first-comment.md#whitespace-refusal).

@@ -616,8 +616,9 @@ function discussion(section) {
           : "This comment has been removed.";
       const hidden = node("header", "", "gh-comment-hidden");
       const placeholder = node("span", "", "gh-comment-avatar");
+      placeholder.dataset.testid = "blank-avatar";
       placeholder.setAttribute("aria-hidden", "true");
-      hidden.append(placeholder, node("p", message, "gh-comments-muted"));
+      hidden.append(placeholder, node("p", message));
       row.append(hidden);
       if (descendants.childElementCount) {
         row.append(descendants);
@@ -854,7 +855,7 @@ function discussion(section) {
   }
 
   let navigation = 0;
-  async function jumpToComment(replyId) {
+  async function jumpToComment({ replyId, hashChange = false } = {}) {
     // A newer jump can keep the same hash, for example when a reply saves.
     const current = ++navigation;
     clearHighlight?.();
@@ -900,9 +901,14 @@ function discussion(section) {
         if (superseded()) return;
       }
     }
-    if (target) {
+    // A placeholder retains its ID for the answers below it. Ghost only
+    // navigates to that placeholder when changing fragments on the same page.
+    const placeholder = target?.querySelector(":scope > .gh-comment-hidden");
+    if (target && !placeholder) {
       highlight(target);
       centerComment(target, "auto");
+    } else if (hashChange && placeholder) {
+      placeholder.scrollIntoView({ block: "center", behavior: "smooth" });
     } else {
       permalinkStatus.textContent = "The linked comment is no longer available.";
       // Ghost scrolls to the discussion while its frame still has the loading
@@ -985,7 +991,7 @@ function discussion(section) {
       more.hidden = !nextPage;
       status.textContent = "";
       if (focusId) (document.getElementById(focusId) ?? title).focus({ preventScroll: true });
-      else void jumpToComment(replyId);
+      else void jumpToComment({ replyId });
       return true;
     } catch (error) {
       status.textContent = error.message;
@@ -998,7 +1004,7 @@ function discussion(section) {
   }
 
   title.tabIndex = -1;
-  window.addEventListener("hashchange", () => void jumpToComment());
+  window.addEventListener("hashchange", () => void jumpToComment({ hashChange: true }));
   section.setAttribute("aria-busy", "true");
   void load().finally(() => section.removeAttribute("aria-busy"));
 }
