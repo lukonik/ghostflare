@@ -4248,6 +4248,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 139,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["unavailable-comment.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Resolve the linked comment on a public article and distinguish a published leaf from an absent, hidden or deleted one",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Keep an unavailable leaf out of the reader discussion without dropping a visible question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Place the unavailable link notice between the discussion heading and the guest prompt or member editor",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Bring the discussion into view on arrival and reload when the comment link has no visible target",
+      ],
+      [
+        "clients/comments-ui/src/utils/helpers.ts",
+        "Position the discussion using the loading area and the viewport edge allowance for an unavailable link",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Highlight only the restored comment when the reader revisits the same link",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -265,7 +265,7 @@ function discussion(section) {
   title.after(commentCount);
   const status = node("p", "", "gh-comments-status");
   status.setAttribute("role", "status");
-  const permalinkStatus = node("p", "", "gh-comments-status");
+  const permalinkStatus = node("div", "", "gh-comments-missing");
   permalinkStatus.setAttribute("role", "status");
   const list = node("div", "", "gh-comment-list");
   list.dataset.testid = "comment-elements";
@@ -311,7 +311,7 @@ function discussion(section) {
   more.hidden = true;
   const retry = button("Retry", () => void load(true), "gh-comments-more");
   retry.hidden = true;
-  section.append(intro, sort, status, retry, permalinkStatus, list, more);
+  section.append(permalinkStatus, intro, sort, status, retry, list, more);
 
   function addComment(html, parent, replyTo) {
     return write("", "POST", {
@@ -871,7 +871,8 @@ function discussion(section) {
       return;
     }
     if (!id) return;
-    if (section.hasAttribute("aria-busy")) {
+    const initial = section.hasAttribute("aria-busy");
+    if (initial) {
       // Chrome can restore the old scroll position after a fast first read.
       // Let the page finish loading and the initial frame reservation clear.
       if (document.readyState !== "complete") {
@@ -902,7 +903,19 @@ function discussion(section) {
     if (target) {
       highlight(target);
       centerComment(target, "auto");
-    } else permalinkStatus.textContent = "The linked comment is no longer available.";
+    } else {
+      permalinkStatus.textContent = "The linked comment is no longer available.";
+      // Ghost scrolls to the discussion while its frame still has the loading
+      // indicator (128px) and bottom inset (24px). Preserve an in-view reading
+      // position on reload, correcting only the browser's pixel rounding at center.
+      const loadingHeight = 128 + 24;
+      const top = section.getBoundingClientRect().top;
+      const offset = top + (loadingHeight - window.innerHeight) / 2;
+      const outside = top < 64 || top + loadingHeight > window.innerHeight - 64;
+      if (outside || (initial && Math.abs(offset) < 2)) {
+        window.scrollBy({ top: offset, behavior: "smooth" });
+      }
+    }
   }
 
   async function load(refresh = false, options = {}) {

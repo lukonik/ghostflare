@@ -576,6 +576,27 @@ try {
 
 Only changed runs should fail. They report the linked question as highlighted after a save in a copy of the observation. The restored runs check both timestamp links, the plain address and each reload without scrolling to arrange the captures. Compare `ghost` and `worker` under ignored `packages/parity/test-results/permalink-reply/` by address, question or answer, action and width. See the [results and limits](../../migration/remediation/G15d-permalink-reply.md).
 
+## Compare unavailable comment links
+
+Follow the [discussion setup and pinned build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2820 and 2821 free. The [comparison](test/unavailable-comment.test.ts) uses a guest and a free subscriber. A separate author posts a question and a second comment without replies. Staff hide and restore the second comment before its author deletes it. All sign-in messages go to the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/unavailable-comment.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/unavailable-comment.test.ts --mode changed --reporter=verbose
+    pnpm parity test/unavailable-comment.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only changed runs should fail. They invert the observed notice visibility at **Unavailable links show the notice**. Compare `ghost` and `worker` in ignored `packages/parity/test-results/unavailable-comment/` by reader, state, visit and width. The test records the untouched landing and reload. After both captures for an absent ID, it scrolls down 150 pixels and reloads again to check the reader’s position. See the [results and limits](../../migration/remediation/G15d-unavailable-comment.md).
+
 ## Compare the first comment
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2724 and 2725. The [first comment test](test/first-comment.test.ts) uses Chrome, the local Comments UI 1.6.0 bundle on Ghost, a synthetic subscriber and six public posts. Set commenting to All members through the fixture. Each target gets its own disposable publication.
