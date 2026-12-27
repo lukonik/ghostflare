@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160
+          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161
         ],
         "status": "in-progress",
         "evidence": [
@@ -2254,7 +2254,8 @@
           "#157 · G15d · migration/remediation/G15d-stale-replies.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker at 1280 and 390 pixels showed both answers once after a current or replayed pre-submit list. One POST and one GET replaced four Worker requests in the stale case. See migration/sessions/phase-8.5.md for the work commit.",
           "#158 · G15d · migration/remediation/G15d-deep-replies.md · packages/parity/test/deep-replies.test.ts · Both local Ghost clients and the Worker showed four reply levels on desktop and three on the phone. The subscriber followed the remaining replies and returned by browser Back, parent and full discussion links. The author reread all six relationships.",
           "#159 · G15d · migration/remediation/G15d-direct-reply.md · packages/parity/test/deep-replies.test.ts · Direct entry and reload centered and temporarily marked only reply 5 on both Ghost clients and the Worker. Back returned to reply 4 on desktop and reply 3 on a phone. All seven messages and relationships matched on reread.",
-          "#160 · G15d · migration/remediation/G15d-guest-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the Worker offered sign-up and sign-in, kept the focused thread through dismissal and passed the chosen reply to Portal. Generic sign-in had no destination. Staff found seven messages and no votes."
+          "#160 · G15d · migration/remediation/G15d-guest-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the Worker offered sign-up and sign-in, kept the focused thread through dismissal and passed the chosen reply to Portal. Generic sign-in had no destination. Staff found seven messages and no votes.",
+          "#161 · G15d · migration/remediation/G15d-paid-actions.md · packages/parity/test/deep-replies.test.ts · Both Ghost builds and the Worker showed the paid invitation for Reply, Like and Dislike at two widths. Guest sign-in carried the final answer’s URL and free members opened plans. All seven messages and zero votes were preserved."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2286,7 +2287,8 @@
           "#157 · Visual review caught a missing connector between the two answers. The comparison now samples the line in the browser captures. Code review noted a reply removed between the POST and GET could still appear to its author until refresh. Moderation races, more pages and concurrent writes remain open.",
           "#158 · Independent visual review caught a 420px desktop browser Back difference. Measuring the position before expanding the thread corrected it. Code review caught an inaccessible guest invitation. The existing sign-up and sign-in controls now appear after Reply. Popup parity and direct deep links remain open. See migration/sessions/phase-8.5.md for the work commit.",
           "#159 · Independent code review identified a gap in the visibility check. The comparison now checks each message body. Visual review of 30 captures confirmed the target and parent positions within two pixels and the earlier desktop footer difference. See migration/sessions/phase-8.5.md for the work commit.",
-          "#160 · Independent code review found that a second keyboard action could keep a stale destination. The comparison now checks the latest answer. Independent visual review matched 30 captures with about a one-pixel desktop offset after dismissal. See migration/sessions/phase-8.5.md for the work commit."
+          "#160 · Independent code review found that a second keyboard action could keep a stale destination. The comparison now checks the latest answer. Independent visual review matched 30 captures with about a one-pixel desktop offset after dismissal. See migration/sessions/phase-8.5.md for the work commit.",
+          "#161 · Independent review found no blocker for these actions with zero prior votes. Visual review of 60 captures matched the invitations and focus states with small spacing differences after dismissal. Previously cast votes need a separate comparison. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3472,6 +3474,54 @@
             "target": "apps/worker/src/source/comments.js · The latest activation supplies the return link, even with the first prompt still open.",
             "gaps": ["G15"],
             "issues": [160]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Distinguish a guest and a free reader on a public article after comments become paid-only",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The saved discussion policy and current viewer determine eligibility independently of article access.",
+            "gaps": ["G15"],
+            "issues": [161]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/reply-button.tsx",
+            "operation": "Invite guests and free members to join a paid discussion in place of opening a reply editor",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Reply keeps the focused thread and passes the final answer to the invitation.",
+            "gaps": ["G15"],
+            "issues": [161]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/like-button.tsx",
+            "operation": "Open the paid invitation on Like and Dislike before either reader submits a new vote",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Both actions open the prompt and return before issuing a vote request.",
+            "gaps": ["G15"],
+            "issues": [161]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/cta-popup.tsx",
+            "operation": "Keep the paid invitation above the focused thread and use the signed-in reader’s heavier heading",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and comments.css · The popup distinguishes a guest from a free member and reuses the inline text and controls.",
+            "gaps": ["G15"],
+            "issues": [161]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/generic-popup.tsx",
+            "operation": "Dismiss the paid invitation by keyboard or close icon without moving the thread",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Escape preserves the chosen action’s focus. Clicking the close icon returns focus to the page.",
+            "gaps": ["G15"],
+            "issues": [161]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/cta-box.tsx",
+            "operation": "Offer guest sign-in for the selected answer or send a free member directly to the plans screen",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and source.js · Guest sign-in includes the selected answer’s URL. Upgrade now opens plans without a redirect.",
+            "gaps": ["G15"],
+            "issues": [161]
           }
         ]
       }

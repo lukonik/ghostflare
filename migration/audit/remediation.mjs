@@ -4885,6 +4885,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 161,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Distinguish a guest and a free reader on a public article after comments become paid-only",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/reply-button.tsx",
+        "Invite guests and free members to join a paid discussion in place of opening a reply editor",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/like-button.tsx",
+        "Open the paid invitation on Like and Dislike before either reader submits a new vote",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/cta-popup.tsx",
+        "Keep the paid invitation above the focused thread and use the signed-in reader’s heavier heading",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/generic-popup.tsx",
+        "Dismiss the paid invitation by keyboard or close icon without moving the thread",
+      ],
+      [
+        "clients/comments-ui/src/components/content/cta-box.tsx",
+        "Offer guest sign-in for the selected answer or send a free member directly to the plans screen",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

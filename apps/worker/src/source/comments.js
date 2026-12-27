@@ -596,7 +596,8 @@ function discussion(section) {
     const cta = node("div", "", "gh-comments-invite");
     cta.dataset.testid = "cta-box";
     const headingNode = node("h3", heading);
-    if (commentId || !roots.length) headingNode.className = "gh-comments-first";
+    // Ghost styles the popup by membership and the inline heading by discussion size.
+    if (commentId ? !member : !roots.length) headingNode.className = "gh-comments-first";
     const explain = node("p", `Become a ${paidOnly ? "paid " : ""}member of `);
     explain.append(node("strong", publication), " to start commenting.");
     const signUp = member
@@ -614,16 +615,12 @@ function discussion(section) {
     return cta;
   }
 
-  let guestPrompt;
+  let invitationOverlay;
   function inviteToComment(id) {
-    if (member || paidOnly || commentingDisabled) {
-      intro.hidden = false;
-      intro.querySelector(".gh-comments-join")?.focus();
-      return;
-    }
+    if (commentingDisabled) return;
     // Keyboard navigation can reach another reply behind the open prompt.
     // Keep the most recently chosen answer as the sign-in destination.
-    guestPrompt?.remove();
+    invitationOverlay?.remove();
     const overlay = node("div", "", "gh-comments-overlay");
     const panel = node("div", "", "gh-comments-popup");
     const heading = "Join the discussion";
@@ -639,7 +636,7 @@ function discussion(section) {
     });
     panel.addEventListener("click", () => overlay.remove());
     // Ghost leaves keyboard focus on the action until the reader clicks inside.
-    guestPrompt = overlay;
+    invitationOverlay = overlay;
     section.append(overlay);
   }
 
@@ -654,7 +651,7 @@ function discussion(section) {
   );
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      guestPrompt?.remove();
+      invitationOverlay?.remove();
       activeMenu?.close();
     }
   });
@@ -1420,7 +1417,7 @@ function discussion(section) {
   }
 
   window.addEventListener("hashchange", () => {
-    guestPrompt?.remove();
+    invitationOverlay?.remove();
     void jumpToComment({ hashChange: true });
   });
   section.setAttribute("aria-busy", "true");

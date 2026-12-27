@@ -563,7 +563,7 @@ Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/p
 
 ## Follow deep replies
 
-Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2865 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each of the six replies answers the preceding message.
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2869 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each of the six replies answers the preceding message.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -581,7 +581,7 @@ try {
 }
 ```
 
-Only the changed runs should fail. Expect 14 failures on each site. The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison contributes eight more failures. The browser follows the real links throughout.
+Only the changed runs should fail. Expect 26 failures on each site. The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures and the paid-only cases add twelve. The browser follows the real links throughout.
 
 Compare `packaged`, `ghost` and `worker` in the ignored `packages/parity/test-results/deep-replies/` directory. Match the viewport and step. The test centers **Read more replies** before the first click. Browser Back, the parent link and **See full discussion** each have their own landing check. Keep the desktop article first so it has no related reading below the discussion. See [navigation results and limits](../../migration/remediation/G15d-deep-replies.md).
 
@@ -592,6 +592,12 @@ For the [direct link comparison](../../migration/remediation/G15d-direct-reply.m
 Add `-t 'guest can'` to the commands above to run only the [guest comparison](../../migration/remediation/G15d-guest-actions.md). On separate visits, follow **Read more replies** and choose **Reply**, **Like** or **Dislike** on the final answer. Dismiss with **Escape**, reopen and click the close icon, then reopen and choose **Sign in**. Check the selected answer in the Portal address without submitting the sign-in form. On another visit activate the preceding **Reply** by keyboard while the first prompt is open. The generic inline invitation should omit the return address.
 
 Compare `Reply`, `Like`, `Dislike`, `escape` and `close` in `packages/parity/test-results/guest-actions/` by client and width. Changed runs substitute the thread’s entry address for the selected answer and keep the old selection after the keyboard change. Expect four **sign-in destination** failures per width. The fresh discussion and staff vote checks still use the original data.
+
+### Paid-only actions in a focused thread
+
+Add `-t 'Paid-only'` to the [deep reply commands](#follow-deep-replies) for the [two invitation cases](../../migration/remediation/G15d-paid-actions.md). After saving the six answers, select **Paid-members only** for comments. Leave the article public and the payment provider unset. Follow **Read more replies** as a guest and a free member. On separate visits choose **Reply**, **Like** and **Dislike** on the last answer. Dismiss with Escape and the close icon before reopening to check the destination. Stop at sign-in or the empty plans screen.
+
+Compare `Reply`, `Like`, `Dislike`, `escape` and `close` in `packages/parity/test-results/paid-guest-actions/` and `packages/parity/test-results/paid-free-actions/` by client and width. Changed mode substitutes the thread’s entry address for the selected answer on guest sign-in and signup for the free member’s plans screen. Expect three **sign-in destination** and three **upgrade destination** failures at each width. Verify the original discussion and zero votes on fresh reads.
 
 ## Compare a reply to a reply
 

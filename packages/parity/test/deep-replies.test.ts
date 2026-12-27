@@ -1,4 +1,4 @@
-import type { Locator, Page } from "playwright";
+import type { Locator, Page, Request } from "playwright";
 import { expect, test } from "vitest";
 import {
   adminComments,
@@ -6,12 +6,14 @@ import {
   json,
   loadLocalComments,
   membersComments,
+  readerEmail,
   readerName,
+  setMode,
   thread,
 } from "../comment-fixture";
 import { checkLanding } from "../comment-links";
 import { fixture } from "../fixture";
-import { admin, worker } from "../member-helpers";
+import { admin, identity, worker } from "../member-helpers";
 import { portalRoot, routeAssets } from "../portal-fixture";
 import { withReplyReaders } from "../reply-comparison";
 
@@ -228,27 +230,33 @@ test("Open a direct link to the fifth reply, reload and return to its parent", a
   });
 });
 
-async function checkPrompt(page: Page, box: Locator, close: Locator) {
+type Audience = "guest" | "paid-guest" | "paid-free";
+
+async function checkPrompt(page: Page, box: Locator, close: Locator, audience: Audience) {
   const phone = page.viewportSize()!.width === 390;
+  const free = audience === "paid-free";
+  const membership = audience === "guest" ? "member" : "paid member";
+  const height = free ? 212.5 : 235;
+  // The phone panel reserves 40px above the centered invitation.
+  const top = phone ? (page.viewportSize()!.height + 40 - height) / 2 : 64;
   const heading = box.getByRole("heading", { name: "Join the discussion", exact: true });
   const signup = box.getByTestId("signup-button");
   const signin = box.getByTestId("signin-button");
   await heading.waitFor({ timeout: 5000 });
-  await expect.poll(async () => (await heading.boundingBox())?.y).toBe(phone ? 348.5 : 88);
-  expect(
-    await box
-      .getByText("Become a member of " + fixture.site + " to start commenting.", { exact: true })
-      .isVisible(),
-  ).toBe(true);
-  expect(await box.getByText(/Already a member\?/).isVisible()).toBe(true);
-  expect(await signup.innerText()).toBe("Sign up now");
-  expect(await signin.innerText()).toBe("Sign in");
+  await expect.poll(async () => (await heading.boundingBox())?.y).toBe(top + 24);
+  expect(await heading.evaluate((el) => getComputedStyle(el).fontWeight)).toBe(
+    free ? "700" : "600",
+  );
+  const text = "Become a " + membership + " of " + fixture.site + " to start commenting.";
+  expect(await box.getByText(text, { exact: true }).isVisible()).toBe(true);
+  expect(await box.getByText(/Already a member\?/).isVisible()).toBe(!free);
+  expect(await box.getByRole("button").allTextContents()).toEqual(
+    free ? ["Upgrade now"] : ["Sign up now", "Sign in"],
+  );
   expect(await signup.isVisible()).toBe(true);
-  expect(await signin.isVisible()).toBe(true);
+  expect(await signin.isVisible()).toBe(!free);
   expect(await box.boundingBox()).toMatchObject(
-    phone
-      ? { x: 28, y: 324.5, width: 334, height: 235 }
-      : { x: 422, y: 64, width: 436, height: 235 },
+    phone ? { x: 28, y: top, width: 334, height } : { x: 422, y: top, width: 436, height },
   );
   expect(await close.boundingBox()).toEqual({
     x: phone ? 346 : 838,
@@ -258,147 +266,179 @@ async function checkPrompt(page: Page, box: Locator, close: Locator) {
   });
 }
 
-// Translate the pinned reply-signin-redirect cases to a real thread and Portal.
-test(
-  "A guest can dismiss the invitation or ask Portal to return to the last answer",
-  { timeout: 150_000 },
-  async () => {
-    await withReplyReaders(2864, async (staff, author, reader, _authorId, openViewer) => {
-      const { article, hash, ids, limit, verifySaved } = await seedDiscussion(
-        staff,
-        author,
-        reader,
+// Exercise the pinned CTA and reply-signin-redirect cases with a real thread and Portal.
+test.each([
+  {
+    audience: "guest",
+    title: "A guest can dismiss the invitation or ask Portal to return to the last answer",
+    port: 2864,
+  },
+  {
+    audience: "paid-guest",
+    title: "Paid-only actions invite a guest to sign in for the selected answer",
+    port: 2866,
+  },
+  { audience: "paid-free", title: "Paid-only actions invite a free member to upgrade", port: 2868 },
+] as const)("$title", { timeout: 150_000 }, async ({ audience, port }) => {
+  const free = audience === "paid-free";
+  let viewer: Page | undefined;
+  await withReplyReaders(port, async (staff, author, reader, _authorId, openViewer) => {
+    const { article, hash, ids, limit, verifySaved } = await seedDiscussion(staff, author, reader);
+    if (audience !== "guest") await setMode(staff, "paid");
+    const viewport = reader.viewportSize()!;
+    if (!viewer) {
+      viewer = free ? reader : await openViewer();
+      if (!free) await loadLocalComments(viewer, process.env.PARITY_COMMENTS_BUNDLE);
+      await routeAssets(viewer);
+    }
+    const page = viewer;
+    await page.setViewportSize(viewport);
+    await identity(page, free, readerEmail);
+    const discussion = thread(page);
+    const popup = worker ? page.getByRole("dialog") : page.frameLocator('iframe[title="ctaPopup"]');
+    const box = popup.getByTestId("cta-box");
+    const close = worker
+      ? popup.getByRole("button", { name: "Close" })
+      : popup.getByRole("button", { name: "", exact: true });
+    const writes: string[] = [];
+    function observe(request: Request) {
+      if (request.method() !== "GET" && new URL(request.url()).pathname.startsWith(membersComments))
+        writes.push(request.method());
+    }
+    page.on("request", observe);
+    const focusUrl = article + hash(limit + 1);
+    async function checkDiscussion() {
+      expect(page.url()).toBe(focusUrl);
+      expect(await discussion.getByTestId("count").innerText()).toBe("7 comments");
+      expect(await discussion.getByTestId("comment-content").allInnerTexts()).toEqual(
+        messages.slice(limit),
       );
-      const page = await openViewer();
-      const viewport = reader.viewportSize()!;
-      await page.setViewportSize(viewport);
-      await loadLocalComments(page, process.env.PARITY_COMMENTS_BUNDLE);
-      await routeAssets(page);
-      const discussion = thread(page);
-      const popup = worker
-        ? page.getByRole("dialog")
-        : page.frameLocator('iframe[title="ctaPopup"]');
-      const box = popup.getByTestId("cta-box");
-      const close = worker
-        ? popup.getByRole("button", { name: "Close" })
-        : popup.getByRole("button", { name: "", exact: true });
-      const writes: string[] = [];
-      page.on("request", (request) => {
-        if (
-          request.method() !== "GET" &&
-          new URL(request.url()).pathname.startsWith(membersComments)
-        )
-          writes.push(request.method());
+      expect(await discussion.getByTestId("comment-content").last().isVisible()).toBe(true);
+      expect(Math.abs((await page.locator(".gh-comments").boundingBox())!.y)).toBeLessThan(1);
+      expect(await discussion.getByTestId("back-to-parent").isVisible()).toBe(true);
+      expect(await discussion.getByTestId("see-full-discussion").isVisible()).toBe(true);
+      expect(await discussion.getByTestId("reply-form").count()).toBe(0);
+      expect(await discussion.getByTestId("cta-box").first().isVisible()).toBe(false);
+      expect(await discussion.locator("mark").count()).toBe(0);
+      expect(writes).toEqual([]);
+    }
+    async function capture(scene: string) {
+      if (changed) return;
+      await page.mouse.move(0, 0);
+      await page.screenshot({
+        animations: "disabled",
+        path:
+          "test-results/" +
+          audience +
+          "-actions/" +
+          target +
+          "-" +
+          scene +
+          "-" +
+          viewport.width +
+          ".png",
       });
-      const focusUrl = article + hash(limit + 1);
-      async function checkDiscussion() {
-        expect(page.url()).toBe(focusUrl);
-        expect(await discussion.getByTestId("count").innerText()).toBe("7 comments");
-        expect(await discussion.getByTestId("comment-content").allInnerTexts()).toEqual(
-          messages.slice(limit),
-        );
-        expect(await discussion.getByTestId("comment-content").last().isVisible()).toBe(true);
-        expect(Math.abs((await page.locator(".gh-comments").boundingBox())!.y)).toBeLessThan(1);
-        expect(await discussion.getByTestId("back-to-parent").isVisible()).toBe(true);
-        expect(await discussion.getByTestId("see-full-discussion").isVisible()).toBe(true);
-        expect(await discussion.getByTestId("reply-form").count()).toBe(0);
-        expect(await discussion.getByTestId("cta-box").first().isVisible()).toBe(false);
-        expect(await discussion.locator("mark").count()).toBe(0);
-        expect(writes).toEqual([]);
-      }
-      async function capture(scene: string) {
-        if (changed) return;
-        await page.mouse.move(0, 0);
-        await page.screenshot({
-          animations: "disabled",
-          path:
-            "test-results/guest-actions/" + target + "-" + scene + "-" + viewport.width + ".png",
+    }
+    const actions = ["Reply", "Like", "Dislike"];
+    if (audience === "guest") actions.push("Switch reply", "Inline");
+    for (const action of actions) {
+      await page.goto("about:blank");
+      expect((await page.goto(article))?.status()).toBe(200);
+      const inline = discussion.getByTestId("cta-box").first();
+      await inline.waitFor();
+      if (action === "Inline") {
+        await inline.getByTestId("signin-button").click();
+      } else {
+        await discussion.getByTestId("continue-thread-button").click();
+        await discussion.getByTestId("back-to-parent").waitFor();
+        await expect
+          .poll(async () => Math.abs((await page.locator(".gh-comments").boundingBox())!.y))
+          .toBeLessThan(1);
+        const answer = discussion.getByTestId("animated-comment").last();
+        expect(await answer.getByTestId("comment-content").innerText()).toBe(messages[6]);
+        const trigger = answer.getByRole("button", {
+          name: action === "Switch reply" ? "Reply" : action,
+          exact: true,
         });
-      }
-      for (const action of ["Reply", "Like", "Dislike", "Switch reply", "Inline"]) {
-        await page.goto("about:blank");
-        expect((await page.goto(article))?.status()).toBe(200);
-        const inline = discussion.getByTestId("cta-box").first();
-        await inline.waitFor();
-        if (action === "Inline") {
-          await inline.getByTestId("signin-button").click();
-        } else {
-          await discussion.getByTestId("continue-thread-button").click();
-          await discussion.getByTestId("back-to-parent").waitFor();
-          await expect
-            .poll(async () => Math.abs((await page.locator(".gh-comments").boundingBox())!.y))
-            .toBeLessThan(1);
-          const answer = discussion.getByTestId("animated-comment").last();
-          expect(await answer.getByTestId("comment-content").innerText()).toBe(messages[6]);
-          const trigger = answer.getByRole("button", {
-            name: action === "Switch reply" ? "Reply" : action,
-            exact: true,
-          });
-          const focused = () => trigger.evaluate((el) => el === document.activeElement);
+        const focused = () => trigger.evaluate((el) => el === document.activeElement);
+        await checkDiscussion();
+        const steps = action === "Switch reply" ? ["portal"] : ["escape", "close", "portal"];
+        for (const step of steps) {
+          await trigger.click();
+          await checkPrompt(page, box, close, audience);
+          expect(await focused()).toBe(true);
           await checkDiscussion();
-          const steps = action === "Switch reply" ? ["signin"] : ["escape", "close", "signin"];
-          for (const step of steps) {
-            await trigger.click();
-            await checkPrompt(page, box, close);
-            expect(await focused()).toBe(true);
-            await checkDiscussion();
-            if (step === "signin") {
-              if (action === "Switch reply") {
-                // Focus is still in the thread. Activate the previous Reply without
-                // closing the first prompt and check which answer reaches Portal.
-                for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+Tab");
-                const prior = discussion.getByTestId("reply-button").nth(-2);
-                expect(await prior.evaluate((el) => el === document.activeElement)).toBe(true);
-                await page.keyboard.press("Enter");
-                await checkPrompt(page, box, close);
-                await checkDiscussion();
-              }
-              await box.getByTestId("signin-button").click();
-              break;
+          if (step === "portal") {
+            if (action === "Switch reply") {
+              // Focus is still in the thread. Activate the previous Reply without
+              // closing the first prompt and check which answer reaches Portal.
+              for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+Tab");
+              const prior = discussion.getByTestId("reply-button").nth(-2);
+              expect(await prior.evaluate((el) => el === document.activeElement)).toBe(true);
+              await page.keyboard.press("Enter");
+              await checkPrompt(page, box, close, audience);
+              await checkDiscussion();
             }
-            if (step === "escape") {
-              await capture(action);
-              await page.keyboard.press("Escape");
-            } else await close.click();
-            await box.waitFor({ state: "hidden", timeout: 5000 });
-            if (step === "escape") expect(await focused()).toBe(true);
-            else
-              expect(await page.evaluate(() => document.activeElement === document.body)).toBe(
-                true,
-              );
-            await checkDiscussion();
-            if (action === "Reply") await capture(step);
+            await box.getByTestId(free ? "signup-button" : "signin-button").click();
+            break;
           }
+          if (step === "escape") {
+            await capture(action);
+            await page.keyboard.press("Escape");
+          } else await close.click();
+          await box.waitFor({ state: "hidden", timeout: 5000 });
+          if (step === "escape") expect(await focused()).toBe(true);
+          else
+            expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+          await checkDiscussion();
+          if (action === "Reply") await capture(step);
         }
-        const portal = portalRoot(page);
+      }
+      const portal = portalRoot(page);
+      if (free) {
+        await portal.getByText("Choose a plan", { exact: true }).waitFor({ timeout: 6000 });
+        await portal.getByText("Sorry, no paid plans are available.", { exact: true }).waitFor();
+      } else {
         await portal.getByRole("textbox", { name: /^Email/ }).waitFor({ timeout: 6000 });
         expect(
           await portal.getByRole("button", { name: "Continue", exact: true }).isVisible(),
         ).toBe(true);
-        const url = new URL(page.url());
-        expect(url.pathname).toBe(worker ? "/members/portal/" : new URL(article).pathname);
-        const signin = "#/portal/signin";
-        const redirect = (url: string) => signin + "?redirect=" + encodeURIComponent(url);
-        const selected = action === "Switch reply" ? 5 : 6;
-        const expected = action === "Inline" ? signin : redirect(article + hash(selected));
-        const observed =
-          changed && action !== "Inline"
-            ? redirect(action === "Switch reply" ? article + hash(6) : focusUrl)
-            : url.hash;
-        expect
-          .soft(observed, action + " sign-in destination at " + viewport.width + "px")
-          .toBe(expected);
-        expect(writes).toEqual([]);
       }
-      await verifySaved();
-      // Only the staff response exposes dislike totals.
-      const saved = await json(
-        await staff.request.get(adminComments + ids[0] + "/"),
-        200,
-        "Check every vote",
-      );
-      const counts = ids.map((id) => ({ id, count: { likes: 0, dislikes: 0 } }));
-      expect(saved.comments).toMatchObject([{ ...counts[0], replies: counts.slice(1) }]);
-    });
-  },
-);
+      const url = new URL(page.url());
+      expect(url.pathname).toBe(worker ? "/members/portal/" : new URL(article).pathname);
+      const signin = "#/portal/signin";
+      const redirect = (url: string) => signin + "?redirect=" + encodeURIComponent(url);
+      const selected = action === "Switch reply" ? 5 : 6;
+      const expected = free
+        ? "#/portal/account/plans"
+        : action === "Inline"
+          ? signin
+          : redirect(article + hash(selected));
+      const observed =
+        changed && action !== "Inline"
+          ? free
+            ? "#/portal/signup"
+            : redirect(action === "Switch reply" ? article + hash(6) : focusUrl)
+          : url.hash;
+      expect
+        .soft(
+          observed,
+          action + (free ? " upgrade" : " sign-in") + " destination at " + viewport.width + "px",
+        )
+        .toBe(expected);
+      expect(writes).toEqual([]);
+    }
+    page.off("request", observe);
+    await identity(page, free, readerEmail);
+    await verifySaved();
+    // Only the staff response exposes dislike totals.
+    const saved = await json(
+      await staff.request.get(adminComments + ids[0] + "/"),
+      200,
+      "Check every vote",
+    );
+    const counts = ids.map((id) => ({ id, count: { likes: 0, dislikes: 0 } }));
+    expect(saved.comments).toMatchObject([{ ...counts[0], replies: counts.slice(1) }]);
+    if (audience !== "guest") await setMode(staff, "all");
+  });
+});
