@@ -660,6 +660,26 @@ try {
 
 Only the changed runs should fail. They invert the observation on the fragment change at **Keep the initial notice until the answer reloads**. The normal Worker run also checks keyboard focus after deleting an answer with a published response. Compare `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/answer-fragment/` directory by viewer, question state, step and width. See the [results and limits](../../migration/remediation/G15d-answer-fragment.md).
 
+## Compare staff reply counts
+
+Follow the [discussion prerequisites](#compare-post-discussion-and-moderation) with ports 2828 and 2829 free. The [HTTP comparison](test/staff-replies.test.ts) uses one public article under **All members**. Two free subscribers use the local mailbox. The questioner likes the answer. The answering subscriber dislikes and reports the response. The Owner hides and restores the answer before its author deletes it.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/staff-replies.test.ts --reporter=verbose
+    pnpm parity test/staff-replies.test.ts --mode changed --reporter=verbose
+    pnpm parity test/staff-replies.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Only changed runs should fail. They add `replies: 0` to a copy of the first default Admin count at **staff / published default reply counts**. The [results](../../migration/remediation/G15d-staff-replies.md) compare both lists and three individual reads as Owner, guest and answering subscriber at each step. Run the [reader link comparison](#compare-links-to-answers-with-a-visible-response) separately for the thread on Source.
+
 ## Compare the first comment
 
 Use the [discussion prerequisites](#compare-post-discussion-and-moderation) and free ports 2724 and 2725. The [first comment test](test/first-comment.test.ts) uses Chrome, the local Comments UI 1.6.0 bundle on Ghost, a synthetic subscriber and six public posts. Set commenting to All members through the fixture. Each target gets its own disposable publication.

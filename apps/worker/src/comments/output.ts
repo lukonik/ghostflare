@@ -89,9 +89,9 @@ export function commentMapper(url: URL, admin: boolean, options: CommentRequest)
     admin,
     options,
   );
-  // Ghost's default member reply list loads direct replies and reactions.
-  // A direct read or an explicit include can still ask for the thread total.
-  const defaultReplyList = !admin && options.replyList && !include;
+  // Both reply lists omit the thread total unless explicitly requested.
+  // Direct reads still include it by default.
+  const defaultReplyList = options.replyList && !include;
   function project(values: object) {
     return fields
       ? Object.fromEntries(Object.entries(values).filter(([key]) => fields.has(key)))

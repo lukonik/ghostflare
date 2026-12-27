@@ -4392,6 +4392,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 143,
+    finding: "G15d",
+    group: "ghost",
+    tests: ["staff-replies.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Return the answer before its response in the default Admin reply page for the question",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Keep a hidden answer and a deleted answer with a visible response in the staff reply list and its page total",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Omit the thread total on default Admin reply lists while retaining direct counts, reactions and reports",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Count hidden replies for staff and exclude deleted content from the question’s totals while preserving the response",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Show the hidden answer and snippet to staff alone and remove both for everyone after author deletion",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

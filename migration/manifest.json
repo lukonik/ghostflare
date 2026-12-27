@@ -3329,7 +3329,7 @@
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
-          120, 123, 124, 125, 126, 129, 130, 141
+          120, 123, 124, 125, 126, 129, 130, 141, 143
         ],
         "operations": [
           {
@@ -8048,6 +8048,46 @@
             "target": "packages/database/src/comments.ts filters the thread by parent ID and counts both displayed rows for pagination on the member replies route.",
             "gaps": ["G15"],
             "issues": [141]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-controller.js",
+            "operation": "Return the answer before its response in the default Admin reply page for the question",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts orders Admin replies oldest first. packages/database/src/comments.ts selects both rows by the question ID.",
+            "gaps": ["G15"],
+            "issues": [143]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Keep a hidden answer and a deleted answer with a visible response in the staff reply list and its page total",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts counts both displayed rows and retains the path to the published response for staff.",
+            "gaps": ["G15"],
+            "issues": [143]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Omit the thread total on default Admin reply lists while retaining direct counts, reactions and reports",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts omits count.replies on the default staff reply page. Explicit counts and single reads still include it.",
+            "gaps": ["G15"],
+            "issues": [143]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Count hidden replies for staff and exclude deleted content from the question’s totals while preserving the response",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts counts the visible thread and immediate responses separately for staff and readers.",
+            "gaps": ["G15"],
+            "issues": [143]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Show the hidden answer and snippet to staff alone and remove both for everyone after author deletion",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts maps the reply IDs, member details and snippet using viewer-specific content from packages/database/src/comments.ts. The count-only include omits the member and snippet relations.",
+            "gaps": ["G15"],
+            "issues": [143]
           }
         ],
         "status": "in-progress",
@@ -8167,7 +8207,8 @@
           "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both sites returned false for paid_members_enabled with two saved tiers and no billing provider. Each accepted two local free proofs without the gated paragraph, subscriber delivery, draft changes or editions.",
           "#129 · G06b · migration/remediation/G06b-preview-readers.md · packages/parity/test/preview-readers.test.ts · In 90 shared draft views per site, the selected audience controlled the protected text. The reader session determined the subscription links and related cards before, during and after a complimentary grant.",
           "#130 · G05f · migration/remediation/G05f-read-more.md · packages/parity/test/source-read-more.test.ts · At 1280 and 390 pixels both sites kept 120px before Read more and an additional 48px when discussion was enabled and the reader could see the full article. The comparison measured the discussion content separately.",
-          "#141 · G15d · migration/remediation/G15d-middle-reply.md · packages/parity/test/middle-reply.test.ts · The guest and subscriber saw both rows on the replies route. The default counts matched Ghost after removing an extra field. Direct reads and explicit includes kept it. Both sites redacted the unavailable answer and its snippet."
+          "#141 · G15d · migration/remediation/G15d-middle-reply.md · packages/parity/test/middle-reply.test.ts · The guest and subscriber saw both rows on the replies route. The default counts matched Ghost after removing an extra field. Direct reads and explicit includes kept it. Both sites redacted the unavailable answer and its snippet.",
+          "#143 · G15d · migration/remediation/G15d-staff-replies.md · packages/parity/test/staff-replies.test.ts · Ghost and the corrected Worker agreed on 60 reads each. The default Admin reply list kept direct counts, reactions and reports. Direct reads and explicit includes kept the thread total. Staff alone could read hidden text and nobody could read deleted text."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -8284,7 +8325,8 @@
           "#126 · Independent review checked the scope of the free proof and unchanged subscriptions. Billing and existing-member personalization remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#129 · Independent review checked the separation of reader and preview state and 16 visual pairs. Full previews placed Read more higher on the Worker. Portal interaction and hosted caching remain unverified. See migration/sessions/phase-8.5.md for the work commit.",
           "#130 · Independent code and visual reviews checked Source spacing, reader access and discussion visibility. Loaded discussion controls still differ in height. Worker previews remain script-free. See migration/sessions/phase-8.5.md for the work commit.",
-          "#141 · Independent review confirmed the default member projection and the explicit count check. Staff reply counts need separate verification. See migration/sessions/phase-8.5.md for the work commit."
+          "#141 · Independent review confirmed the default member projection and the explicit count check. Staff reply counts need separate verification. See migration/sessions/phase-8.5.md for the work commit.",
+          "#143 · Independent code review confirmed the default staff count change and the controls for explicit includes and direct reads. See migration/sessions/phase-8.5.md for the work commit and review limits."
         ]
       }
     },
