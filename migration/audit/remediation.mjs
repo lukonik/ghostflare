@@ -4420,6 +4420,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 144,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["edit-answer.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Open the linked answer with its current text and submit the revision under the unavailable question",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Show the saved answer under the same parent without clearing the initial notice or restarting the highlight",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Keep the reading position and answer fragment when an edit updates a previously reached target",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "On reload of the edited answer show the revised text with a fresh highlight and no notice",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

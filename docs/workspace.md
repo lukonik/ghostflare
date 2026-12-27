@@ -204,7 +204,7 @@ A [link to a missing comment](../packages/parity/README.md#compare-unavailable-c
 
 If a [question still has an answer](../packages/parity/README.md#compare-links-to-questions-with-visible-answers), a placeholder shows where the hidden or deleted question was. Its link leads to the notice. The answer’s link still goes directly to the answer and highlights it. The count includes only published comments.
 
-If you opened the unavailable question first, [following the answer on the same page](../packages/parity/README.md#follow-an-answer-from-an-unavailable-question) leaves the notice above the discussion. The answer comes into view and its highlight fades. Reload the answer’s address to see the discussion without the notice.
+If you opened the unavailable question first, [following the answer on the same page](../packages/parity/README.md#follow-an-answer-from-an-unavailable-question) leaves the notice above the discussion. The answer comes into view and its highlight fades. If you wrote the answer, [editing it here](../packages/parity/README.md#edit-an-answer-after-following-its-link) keeps your place and leaves the notice visible. Reload the answer’s address to see the revised text highlighted without the notice.
 
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 

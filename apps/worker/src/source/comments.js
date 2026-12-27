@@ -430,7 +430,7 @@ function discussion(section) {
         if (draft) {
           const result = await draft.save(input.value);
           draft.close();
-          await load(true, { replyId: reply ? result.comments[0].id : undefined });
+          await load(true, reply ? { replyId: result.comments[0].id } : { afterEdit: true });
         } else {
           await addComment(compose(input.value));
           input.value = "";
@@ -854,16 +854,18 @@ function discussion(section) {
   }
 
   let navigation = 0;
-  async function jumpToComment({ replyId, hashChange = false } = {}) {
+  async function jumpToComment({ replyId, hashChange = false, afterEdit = false } = {}) {
     // A newer jump can keep the same hash, for example when a reply saves.
     const current = ++navigation;
     clearHighlight?.();
     const hash = location.hash;
     const superseded = () => current !== navigation || location.hash !== hash;
-    // Ghost keeps the initial link notice while a fragment change moves
-    // the highlight to another comment in the same discussion.
-    if (!hashChange) permalinkStatus.textContent = "";
     const id = /^#ghost-comments-([\w-]+)$/.exec(hash)?.[1];
+    // Editing a loaded discussion doesn't follow the link again. A target
+    // outside the refreshed pages still needs the separate lookup below.
+    if (afterEdit && id && document.getElementById(hash.slice(1))) return;
+    // A fragment change keeps the initial notice while moving the highlight.
+    if (!hashChange) permalinkStatus.textContent = "";
     // A saved reply takes the reader to the new text without changing the link.
     // While the URL points at another comment, neither row gets a fresh mark.
     const saved = replyId && document.getElementById("ghost-comments-" + replyId);
@@ -941,7 +943,7 @@ function discussion(section) {
 
   async function readPages(
     refresh,
-    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId },
+    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId, afterEdit },
   ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
     const requested = sortBy ?? order;
@@ -1000,7 +1002,7 @@ function discussion(section) {
           once: true,
         });
         destination.focus({ preventScroll: true });
-      } else void jumpToComment({ replyId });
+      } else void jumpToComment({ replyId, afterEdit });
       return true;
     } catch (error) {
       status.textContent = error.message;
