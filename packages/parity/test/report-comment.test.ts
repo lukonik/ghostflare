@@ -1,7 +1,6 @@
 import type { Page, Locator, Request } from "playwright";
 import { expect, test } from "vitest";
 import {
-  adminComments,
   authorName,
   json,
   loadLocalComments,
@@ -10,7 +9,7 @@ import {
   reply,
   thread,
 } from "../comment-fixture";
-import { initialRoutes, seedDiscussion } from "../discussion-fixture";
+import { checkReport, initialRoutes, reportQueue, seedDiscussion } from "../discussion-fixture";
 import { worker } from "../member-helpers";
 import { withReplyReaders } from "../reply-comparison";
 
@@ -18,13 +17,6 @@ const changed = import.meta.env.MODE === "changed";
 const bundle = process.env.PARITY_COMMENTS_BUNDLE;
 const packaged = !worker && !bundle;
 const target = worker ? "worker" : packaged ? "packaged" : "ghost";
-
-async function queue(staff: Page) {
-  const response = await staff.request.get(adminComments, {
-    params: { filter: "count.reports:>0" },
-  });
-  return (await json(response, 200, "Read the staff report queue")).comments;
-}
 
 for (const subject of ["question", "answer"] as const) {
   test("Report another subscriber’s " + subject, async () => {
@@ -147,7 +139,7 @@ for (const subject of ["question", "answer"] as const) {
       await writer.keyboard.press("Escape");
       await menu(writer).waitFor({ state: "hidden" });
       await page.bringToFront();
-      const before = await queue(staff);
+      const before = await reportQueue(staff);
       expect(before).toHaveLength(phone ? 1 : 0);
       expect(before).not.toContainEqual(expect.objectContaining({ id: targetId }));
       const label = phone ? "Report" : "Report comment";
@@ -232,7 +224,7 @@ for (const subject of ["question", "answer"] as const) {
       await close.click();
       await dismissed();
       expect(writes).toHaveLength(0);
-      expect(await queue(staff)).toEqual(before);
+      expect(await reportQueue(staff)).toEqual(before);
       await checkPublic();
       await reopen();
       await capture(page, "reopened");
@@ -251,12 +243,7 @@ for (const subject of ["question", "answer"] as const) {
       await capture(page, "sent");
       await expect.poll(() => writes.length).toBe(1);
       const [request] = writes;
-      expect(request.method()).toBe("POST");
-      expect(request.postData()).toBeNull();
-      expect(request.headers()["content-type"]).toBe("application/json");
-      const sent = await request.response();
-      expect(sent?.status()).toBe(204);
-      expect((await sent!.body()).length).toBe(0);
+      await checkReport(request);
       const endpoint = (key: string) =>
         new URL(membersComments + key + "/report/", page.url()).href;
       expect
@@ -268,7 +255,7 @@ for (const subject of ["question", "answer"] as const) {
       await dismissed();
       expect(await page.getByText("Comment reported.", { exact: true }).count()).toBe(0);
       await capture(page, "dismissed");
-      const reports = await queue(staff);
+      const reports = await reportQueue(staff);
       expect(reports).toHaveLength(before.length + 1);
       expect(reports).toEqual(
         expect.arrayContaining([

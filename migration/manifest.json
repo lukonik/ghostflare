@@ -2222,7 +2222,7 @@
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
-          167, 168, 169, 170, 171, 172, 173, 174, 175, 176
+          167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177
         ],
         "status": "in-progress",
         "evidence": [
@@ -2271,7 +2271,8 @@
           "#173 · G15d · migration/remediation/G15d-quote.md · packages/parity/test/edit-comment.test.ts · On both Ghost clients and the Worker, an unchanged save and a last-word edit kept the two quoted paragraphs, separate final paragraph, hard break and answer. Both subscribers reloaded the edited question. Guest and cross-member writes were refused.",
           "#174 · G15d · migration/remediation/G15d-highlight.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the link in a question or direct answer edited during or after its highlight. The mark stayed out of the editor and the request. Both subscribers saw the revision and replies after reload.",
           "#175 · G15d · migration/remediation/G15d-two-links.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept two identical labels linked to different destinations after editing between and after them in a question and a direct answer. Both subscribers saw the revised paragraph and replies on reload. An unchanged save kept a line feed inside the first address.",
-          "#176 · G15d · migration/remediation/G15d-report.md · packages/parity/test/report-comment.test.ts · On both Ghost clients and the Worker a subscriber could cancel without a write or report another member’s question or direct answer once. The staff queue gained only the selected message. Replies and links remained public."
+          "#176 · G15d · migration/remediation/G15d-report.md · packages/parity/test/report-comment.test.ts · On both Ghost clients and the Worker a subscriber could cancel without a write or report another member’s question or direct answer once. The staff queue gained only the selected message. Replies and links remained public.",
+          "#177 · G15d · migration/remediation/G15d-suspended-report.md · packages/parity/test/suspended-report.test.ts · On both Ghost clients and the Worker suspension kept the prior like visible, supplied the default support link and allowed one report of the linked answer. Other tested writes returned 403. Staff restored participation without changing the thread."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2319,7 +2320,8 @@
           "#173 · Independent review caught a stored telephone link lost on an unchanged save. The Worker regression checks both the plain display and the preserved destination. See migration/remediation/G15d-quote.md for visual review and migration/sessions/phase-8.5.md for the work commit.",
           "#174 · Independent review checked the filtered editor input and the original highlight timer on replacement. See migration/remediation/G15d-highlight.md for the timing checks and visual comparison and migration/sessions/phase-8.5.md for the work commit.",
           "#175 · Independent review caught a changed address when Save converted a line feed in an attribute to a break. The regression checks that the address survives an unchanged save. See migration/remediation/G15d-two-links.md for comparisons and migration/sessions/phase-8.5.md for the work commit.",
-          "#176 · Independent review checked the menu, keyboard and popup behavior, staff queue, shared fixtures and reloads. Phone menu clipping, dismissal during submission and slow responses remain open. See migration/remediation/G15d-report.md and migration/sessions/phase-8.5.md."
+          "#176 · Independent review checked the menu, keyboard and popup behavior, staff queue, shared fixtures and reloads. Phone menu clipping, dismissal during submission and slow responses remain open. See migration/remediation/G15d-report.md and migration/sessions/phase-8.5.md.",
+          "#177 · Independent review checked the notice, default address, read-only vote, report and shared checks. Added a check for report counts in guest reads. Custom support settings and live changes remain open. See migration/remediation/G15d-suspended-report.md and migration/sessions/phase-8.5.md."
         ],
         "operations": [
           {
@@ -4209,6 +4211,54 @@
             "target": "apps/worker/src/source/comments.js · Leave the public discussion intact after the 204 response.",
             "gaps": ["G15"],
             "issues": [176]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Switch between the composer and the suspension notice on each fresh visit by the questioner",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Use the current commenting permission and suppress the guest invitation while suspended.",
+            "gaps": ["G15"],
+            "issues": [177]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Resolve the default support destination for the suspended member without opening mail",
+            "classification": "replace",
+            "target": "apps/worker/src/source/comments.js · Derive noreply at the publication hostname without a port or leading www. Custom and managed addresses remain open.",
+            "gaps": ["G15"],
+            "issues": [177]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/commenting-disabled-box.tsx",
+            "operation": "Show the reason for the missing composer and a keyboard accessible Contact support link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Use the responsive notice layout and a focusable link in the accent color.",
+            "gaps": ["G15"],
+            "issues": [177]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Hide both own menus, reply buttons and voting controls but keep the other subscriber’s answer menu",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Use the author identity and suspension flag separately for each message.",
+            "gaps": ["G15"],
+            "issues": [177]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/like-count.tsx",
+            "operation": "Preserve the selected thumb and read-only counts for the question, linked answer and response",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep the saved like filled and the two zero counts unselected without adding a tab stop.",
+            "gaps": ["G15"],
+            "issues": [177]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/not-author-context-menu.tsx",
+            "operation": "Report the other subscriber’s answer from the only available menu during suspension",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Retain the report action and confirm the selected answer once while participation is disabled.",
+            "gaps": ["G15"],
+            "issues": [177]
           }
         ]
       }

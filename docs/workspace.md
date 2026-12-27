@@ -194,6 +194,8 @@ On a [saved comment](../packages/parity/README.md#compare-a-saved-comment-and-it
 
 To [report another member’s comment](../packages/parity/README.md#report-a-question-or-direct-answer), open the ellipsis beside their question or answer. Choose **Report comment** on desktop or **Report** on a phone. Choose **Cancel** to go back without sending. To confirm, choose **Report**. The button shows **Sending** and then **Sent** before the panel closes. Staff can find the comment under **Reported**. Reporting alone leaves the discussion visible.
 
+A member whose [commenting is disabled](../migration/remediation/G15d-suspended-report.md) can still report another member’s answer. Reopen the article after a permission change. The notice includes **Contact support**, which uses the default `noreply` address at the publication domain. Earlier likes remain visible. The member cannot change them, reply or edit their own comments until staff restore commenting.
+
 Choose **Edit** to [correct a saved question](../packages/parity/README.md#compare-edits-to-a-saved-comment). The caret starts at the end. Clearing the field disables **Save**. **Cancel** and **Escape** discard the change. **Save** updates the paragraph. In Chrome, **Ctrl+Enter** inserts a line break and saves. The byline shows **(edited)** and the reply stays visible.
 
 For a question or direct answer with [one link in a single paragraph](../packages/parity/README.md#edit-words-after-a-link), replace the words after the link and choose **Save**. The underlined label should still point to the same destination. Reload as the other subscriber and check the link and any replies.

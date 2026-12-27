@@ -1,6 +1,6 @@
-import type { Page } from "playwright";
+import type { Page, Request } from "playwright";
 import { expect } from "vitest";
-import { json, membersComments, opener, reply } from "./comment-fixture";
+import { adminComments, json, membersComments, opener, reply } from "./comment-fixture";
 import { fixture } from "./fixture";
 import { admin } from "./member-helpers";
 
@@ -53,3 +53,19 @@ export function twoRoutes(middle: string, end: string) {
 }
 
 export const initialRoutes = twoRoutes("first", "again.");
+
+export async function reportQueue(staff: Page) {
+  const response = await staff.request.get(adminComments, {
+    params: { filter: "count.reports:>0" },
+  });
+  return (await json(response, 200, "Read the staff report queue")).comments;
+}
+
+export async function checkReport(request: Request) {
+  expect(request.method()).toBe("POST");
+  expect(request.postData()).toBeNull();
+  expect(request.headers()["content-type"]).toBe("application/json");
+  const sent = await request.response();
+  expect(sent?.status()).toBe(204);
+  expect((await sent!.body()).length).toBe(0);
+}

@@ -540,6 +540,29 @@ At both widths, the answering subscriber reports the question. On the second art
 
 Reopen and confirm. Expect **Sending**, **Sent**, automatic dismissal and one new entry in the staff queue. Compare the target ID, public thread and reloads with the [paired results](../../migration/remediation/G15d-report.md). The changed runs substitute the other message’s ID in the observed URL. Expect four failures per site at **Report only the selected**. Actual requests remain unchanged. Compare the three builds in `test-results/report-comment/` under this package.
 
+## Report an answer while commenting is disabled
+
+Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2911 and 2912 free. The [comparison](test/suspended-report.test.ts) uses disposable publications, the loopback mailbox and the direct answer from the [report check](#report-a-question-or-direct-answer).
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/suspended-report.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/suspended-report.test.ts --mode changed --reporter=verbose
+    pnpm parity test/suspended-report.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Like the linked answer as the questioner. From Admin, disable commenting for the questioner and leave earlier comments visible. Reopen the article. From **Best**, press **Shift+Tab** to inspect **Contact support** without following the link. Tab forward to the answer’s ellipsis and press **Space**. Tab to the report command, press **Enter** and confirm once. Check the staff queue and guest thread. Restore commenting and reopen the article as the same subscriber.
+
+The changed runs append `-other` to a copy of the observed link. Expect **Support destination** failures at both widths. The normal runs should pass. Compare the captures under `test-results/suspended-report/` with the [paired results](../../migration/remediation/G15d-suspended-report.md).
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

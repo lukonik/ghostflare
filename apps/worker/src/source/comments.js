@@ -686,12 +686,14 @@ function discussion(section) {
     const count = canComment ? roots.length : (total ?? roots.length);
     const heading = count ? "Join the discussion" : "Start the conversation";
     if (commentingDisabled) {
-      const notice = node("div", "", "gh-comments-cta");
+      const notice = node("section", "", "gh-comments-invite gh-comments-disabled");
       notice.dataset.testid = "commenting-disabled-box";
-      notice.append(
-        node("h3", "Commenting disabled"),
-        node("p", "You can't post comments in this publication."),
-      );
+      const message = node("p", "You can't post comments in this publication. ");
+      const support = node("a", "Contact support");
+      // Ghost's default members_support_address is the local part "noreply".
+      support.href = "mailto:noreply@" + location.hostname.replace(/^www\./, "");
+      message.append(support, " for more information.");
+      notice.append(node("h3", "Commenting disabled"), message);
       intro.replaceChildren(notice);
       return;
     }
@@ -1006,7 +1008,8 @@ function discussion(section) {
       refreshVote();
       controls.append(like, dislike, reply);
     } else {
-      const likeCount = node("span", "", "gh-comments-muted");
+      const likeCount = node("span", "", "gh-comment-likes");
+      if (comment.liked) likeCount.classList.add("gh-comment-liked");
       likeCount.dataset.testid = "like-count";
       likeCount.setAttribute("aria-label", `${likes} likes`);
       likeCount.append(controlIcon("like"), String(likes));

@@ -5365,6 +5365,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 177,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["suspended-report.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Switch between the composer and the suspension notice on each fresh visit by the questioner",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Resolve the default support destination for the suspended member without opening mail",
+      ],
+      [
+        "clients/comments-ui/src/components/content/commenting-disabled-box.tsx",
+        "Show the reason for the missing composer and a keyboard accessible Contact support link",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Hide both own menus, reply buttons and voting controls but keep the other subscriber’s answer menu",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/like-count.tsx",
+        "Preserve the selected thumb and read-only counts for the question, linked answer and response",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/not-author-context-menu.tsx",
+        "Report the other subscriber’s answer from the only available menu during suspension",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -84,15 +84,6 @@
   text-decoration: underline;
 }
 
-.gh-comments-cta {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: 48px 12px 36px;
-  font-size: 16px;
-  text-align: center;
-}
-
 .gh-comments-invite {
   display: flex;
   flex-direction: column;
@@ -123,6 +114,29 @@
 
 .gh-comments-invite :is(strong, .gh-comments-first) {
   font-weight: 600;
+}
+
+.gh-comments-disabled :is(h3, h3 + p) {
+  color: #171717;
+}
+
+.gh-comments-disabled h3,
+.gh-comments-disabled a {
+  font-weight: 600;
+}
+
+.gh-comments-disabled h3 + p {
+  margin-bottom: 0;
+  text-wrap: balance;
+}
+
+.gh-comments-disabled a {
+  color: var(--accent);
+}
+
+.gh-comments .gh-comments-disabled a:hover {
+  opacity: 0.9;
+  text-decoration: none;
 }
 
 .gh-comments-join {
@@ -868,7 +882,7 @@
 }
 
 .gh-comment-controls button,
-.gh-comment-controls .gh-comments-muted {
+.gh-comment-likes {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -879,7 +893,8 @@
   color: rgb(0 0 0 / 75%);
 }
 
-.gh-comment-controls > button:is([aria-expanded="true"], [aria-pressed="true"]) {
+.gh-comment-controls > button:is([aria-expanded="true"], [aria-pressed="true"]),
+.gh-comment-liked {
   color: rgb(0 0 0 / 90%);
 }
 
@@ -888,7 +903,8 @@
   stroke: none;
 }
 
-.gh-comment-controls > button[aria-pressed="true"] svg {
+.gh-comment-controls > button[aria-pressed="true"] svg,
+.gh-comment-liked svg {
   fill: black;
   stroke: black;
 }
@@ -901,7 +917,8 @@
   fill: white;
 }
 
-.has-light-text .gh-comment-controls > button[aria-pressed="true"] svg {
+.has-light-text .gh-comment-controls > button[aria-pressed="true"] svg,
+.has-light-text .gh-comment-liked svg {
   fill: white;
   stroke: white;
 }
@@ -1000,7 +1017,8 @@
   color: white;
 }
 
-.has-light-text .gh-comment-controls > button[aria-pressed="true"] {
+.has-light-text .gh-comment-controls > button[aria-pressed="true"],
+.has-light-text .gh-comment-liked {
   color: rgb(255 255 255 / 90%);
 }
 
