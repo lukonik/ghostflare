@@ -5013,6 +5013,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 165,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends paged-answer.test.ts from #145.
+    operations: [
+      [
+        "clients/comments-ui/src/index.tsx",
+        "Keep the initial answer as the destination when the discussion fragment arrives during automatic pagination",
+      ],
+      [
+        "clients/comments-ui/src/components/content-box.tsx",
+        "Delay navigation to the discussion while waiting for the initial answer’s page",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Complete the automatic page read once when a reader returns to the same answer before it arrives",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center the loaded answer on a quick return and during motion without a competing scroll to the discussion",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Briefly highlight only the initial answer even when the discussion address remains after loading",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

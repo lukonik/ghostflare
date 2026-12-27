@@ -955,6 +955,12 @@ Only the changed runs should fail. They move the question to the front of the ob
 
 The restored Worker run also holds page two while the reader follows the same link again. Check for one page request and one highlighted answer. This extra check exercises the Worker’s loading sequence and skips both Ghost builds.
 
+### Return to a linked answer while page two loads
+
+Use the [same commands](#follow-an-answer-beyond-the-first-page) with `-t 'initial answer survives'` to isolate the [three visits](../../migration/remediation/G15d-pending-answer.md). Start at the answer on question 22. Hold the automatic second page and switch to `#ghost-comments`. Return immediately, return during a smooth scroll toward the discussion, then try staying at the discussion address. The test starts the scroll explicitly on both sites for the second visit. Ghost waits for page two before handling fragment changes.
+
+Compare `quick`, `moving` and `stay` under `packages/parity/test-results/pending-answer/` by client and width. Each capture shows the answer before the mark fades. Check for one second-page request, all 25 messages and a final distance under six pixels from center at both widths. Changed mode adds 12 pixels to the observed offset after the mark fades. Expect six failures at **Keep the answer centered after the mark fades**. The unfiltered Worker run also exercises the original quick return and its second answer lookup.
+
 ## Edit an answer after following its link
 
 Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2830 and 2831 free. In the [comparison](test/edit-answer.test.ts), the answering subscriber opens a hidden or deleted question, changes just the fragment to the answer and waits for the highlight to fade. The subscriber edits that answer, saves and reloads. A guest and the subscriber then read the thread through the member API.

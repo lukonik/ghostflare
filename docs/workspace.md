@@ -212,6 +212,8 @@ If you opened the unavailable question first, [following the answer on the same 
 
 When you open [a question or answer beyond the first 20 threads](../packages/parity/README.md#follow-a-question-beyond-the-first-page), Source loads the discussion in order through the page containing that question. The link highlights just the text you followed. **Load more** shows how many threads remain. Selecting it keeps you at the newly loaded comments. [Editing the linked answer](../packages/parity/README.md#follow-an-answer-beyond-the-first-page) keeps the loaded pages open. Reloading highlights the revised answer.
 
+If you open [a link to a reply on page two](../packages/parity/README.md#return-to-a-linked-answer-while-page-two-loads) and switch to `#ghost-comments` while that page is loading, the original reply still comes into view with a temporary highlight. The address keeps the last fragment you chose. Returning to the reply link before loading finishes uses the same page request.
+
 When you [post a new question after following a link](../packages/parity/README.md#post-a-question-after-following-a-comment-link), the new question appears above the threads you already loaded. The page moves to your question and the address keeps the original link. Reload to return to the linked message. If you started without a link, your new question gets a temporary highlight.
 
 If the [linked question is unavailable](../packages/parity/README.md#post-a-question-from-an-unavailable-link), the notice stays above the editor when you post. Your new question gets a temporary highlight. Reloading the same address shows the notice again with your question still first.

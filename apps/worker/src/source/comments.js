@@ -1159,13 +1159,22 @@ function discussion(section) {
     afterEdit = false,
     backToParent = false,
   } = {}) {
+    const hash = location.hash;
+    const id = linkedId();
+    const read = activeRead();
+    // Ghost mounts its fragment listener after loading the initial reply.
+    // A visit to the discussion in the meantime doesn't cancel that reply
+    // or start a competing scroll. A return still verifies the answer.
+    if (hashChange && hash === "#ghost-comments" && read?.openingAnswer) return;
+    let followingAnswer = hashChange && id && id === read?.openingAnswer;
+    if (read?.openingAnswer && !followingAnswer) read.openingAnswer = undefined;
     // A newer jump can keep the same hash, for example when a comment saves.
     const current = ++navigation;
     deferredHash = undefined;
     clearHighlight?.();
-    const hash = location.hash;
-    const superseded = () => current !== navigation || location.hash !== hash;
-    const id = linkedId();
+    const superseded = () =>
+      current !== navigation ||
+      (location.hash !== hash && !(followingAnswer && location.hash === "#ghost-comments"));
     if (hashChange) unavailableOnArrival = undefined;
     const continuation = id && id === continuingTo;
     continuingTo = undefined;
@@ -1239,7 +1248,9 @@ function discussion(section) {
           const rootId = "ghost-comments-" + (comment.parent_id || id);
           while (nextPage && !focusedId && !document.getElementById(rootId)) {
             // A newer fragment may need the page an earlier jump is still fetching.
-            const pending = activeRead()?.result ?? load();
+            if (initial && comment.parent_id) followingAnswer = true;
+            const pending =
+              activeRead()?.result ?? load(false, { openingAnswer: followingAnswer && id });
             if (!(await pending) || superseded()) return;
           }
           selectThread(id);
@@ -1265,7 +1276,8 @@ function discussion(section) {
     const placeholder = target?.querySelector(":scope > .gh-comment-hidden");
     if (target && !placeholder) {
       highlight(target);
-      centerComment(target, "auto");
+      // Retarget any motion already in progress instead of jumping mid-frame.
+      centerComment(target, followingAnswer && hashChange ? "smooth" : "auto");
     } else if (hashChange && placeholder) {
       placeholder.scrollIntoView({ block: "center", behavior: "smooth" });
     } else {
@@ -1315,7 +1327,7 @@ function discussion(section) {
       await activeRead().result;
     }
     if (!refresh && !nextPage) return false;
-    const current = { manual };
+    const current = { manual, openingAnswer: options.openingAnswer };
     if (sortBy) pendingSort = current;
     else pendingLoad = current;
     current.result = readPages(refresh, options, current);
