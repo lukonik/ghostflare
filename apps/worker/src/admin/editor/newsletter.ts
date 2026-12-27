@@ -187,14 +187,23 @@ export function useRecipientCount(
 }
 
 export type PreviewAudience = "free" | "paid" | "tier";
+export type WebPreviewAudience = PreviewAudience | "anonymous";
 
-// The shared article follows the reader choice, but has no newsletter parameter.
-export function previewAudienceParams(audience: PreviewAudience, tier?: string) {
+function previewAudienceParams(audience: WebPreviewAudience, tier?: string) {
   const params: Record<string, string> = {
-    member_status: audience === "free" ? "free" : "paid",
+    member_status: audience === "tier" ? "paid" : audience,
   };
   if (audience === "tier" && tier) params.member_tier = tier;
   return params;
+}
+
+// The frame and both Share actions use the same article, without a newsletter parameter.
+export function webPreviewUrl(url: string | null, audience: WebPreviewAudience, tier?: string) {
+  // A missing tier must not turn a restricted choice into a general paid preview.
+  if (!url || (audience === "tier" && !tier)) return null;
+  const link = new URL(url, window.location.origin);
+  link.search = new URLSearchParams(previewAudienceParams(audience, tier)).toString();
+  return link.href;
 }
 
 export function emailPreviewParams(newsletter: string, audience: PreviewAudience, tier?: string) {

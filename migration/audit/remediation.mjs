@@ -3955,6 +3955,27 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 128,
+    finding: "G15e",
+    group: "clients/admin",
+    // Extends the keyboard comparison already counted for #127.
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/preview/post-preview-modal.tsx",
+        "Offer the public visitor on Web and switch that choice to free on Email while retaining a selected tier",
+      ],
+      [
+        "clients/admin/src/editor/preview/preview-url.ts",
+        "Use the Web audience and only its applicable tier for both Copy preview link and Open in new tab",
+      ],
+      [
+        "clients/admin/src/editor/preview/browser-preview.tsx",
+        "Load the Web frame with the same simulated reader as the shared draft article across format changes",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -2,7 +2,6 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { ExternalLink, Link, Share } from "lucide-react";
 import { useState } from "react";
-import { previewAudienceParams, type PreviewAudience } from "./newsletter";
 import type { SetPreviewNotice } from "./preview-notice";
 
 const itemClass =
@@ -10,20 +9,12 @@ const itemClass =
 
 export function SharePreview({
   url,
-  audience,
-  tier,
   setNotice,
 }: {
   url: string | null;
-  audience: PreviewAudience;
-  tier?: string;
   setNotice: SetPreviewNotice;
 }) {
   const [hintOpen, setHintOpen] = useState(false);
-  // A missing tier must not turn a restricted choice into a general paid preview.
-  const available = url && (audience !== "tier" || tier);
-  const link = available ? new URL(url, window.location.origin) : null;
-  if (link) link.search = new URLSearchParams(previewAudienceParams(audience, tier)).toString();
 
   async function copy(href: string) {
     try {
@@ -38,7 +29,7 @@ export function SharePreview({
     <Menu>
       <Tooltip open={hintOpen} onOpenChange={setHintOpen}>
         <TooltipTrigger
-          render={<MenuTrigger type="button" disabled={!link} />}
+          render={<MenuTrigger type="button" disabled={!url} />}
           aria-label="Share"
           onFocus={(event) => {
             // The menu returns keyboard focus to its trigger after selection.
@@ -57,20 +48,20 @@ export function SharePreview({
           Share
         </TooltipContent>
       </Tooltip>
-      {link && (
+      {url && (
         <MenuContent
           align="end"
           sideOffset={4}
           className="z-50 rounded-[10px] border border-black/5 bg-white p-1 font-['Koenig_Inter',sans-serif] text-[13px] leading-[19.5px] tracking-[0.1px] shadow-md"
         >
-          <MenuItem value="copy" className={itemClass} onSelect={() => void copy(link.href)}>
+          <MenuItem value="copy" className={itemClass} onSelect={() => void copy(url)}>
             <Link aria-hidden size={16} />
             Copy preview link
           </MenuItem>
           <MenuItem
             value="open"
             className={itemClass}
-            render={<a href={link.href} target="_blank" rel="noopener noreferrer" />}
+            render={<a href={url} target="_blank" rel="noopener noreferrer" />}
           >
             <ExternalLink aria-hidden size={16} />
             Open in new tab

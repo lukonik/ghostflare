@@ -16,9 +16,9 @@ import {
 
 const title = "Late ferry connections";
 const gated = "The last boat leaves the harbor at midnight.";
-const output = "test-results/newsletter-editor-share";
 const choices = [
   { segment: "Free member", status: "free", access: false, scene: "free" },
+  { segment: "Public visitor", status: "anonymous", access: false, scene: "visitor" },
   { segment: "Paid member", status: "paid", access: true, scene: "paid" },
   { segment: "Specific tier", status: "paid", tier: tiers[0], access: true, scene: "harbor" },
   { segment: "Specific tier", status: "paid", tier: tiers[1], access: false, scene: "channel" },
@@ -53,7 +53,66 @@ async function clipboard(page: Page) {
   return attempts;
 }
 
-test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 }, async () => {
+async function webFrame(modal: Locator, expected: URL, access: boolean) {
+  const frame = modal.getByTestId("post-preview-browser-frame");
+  await frame.waitFor();
+  expect((await frame.getAttribute("src")) === expected.href, "Web frame audience URL").toBe(true);
+  // A new src can precede navigation. Read the article only after the frame has switched.
+  const article = frame.contentFrame().locator(".gh-content");
+  await expect
+    .poll(async () => (await article.evaluate(() => location.href)) === expected.href, {
+      message: "Web frame reached the selected audience",
+      timeout: 10000,
+    })
+    .toBe(true);
+  await article.getByText(body, { exact: true }).waitFor();
+  const text = await article.innerText();
+  expect(text.includes(gated), "Gated paragraph in Web preview").toBe(access);
+}
+
+async function switchToEmail(
+  page: Page,
+  modal: Locator,
+  path: string,
+  web: URL,
+  output: string,
+  scene: string,
+) {
+  const [read] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === path && response.request().method() === "GET",
+    ),
+    modal.getByRole("tab", { name: "Email", exact: true }).click(),
+  ]);
+  const after = new URL(web);
+  if (scene === "visitor") after.searchParams.set("member_status", "free");
+  const query = new URL(read.url()).searchParams;
+  if (import.meta.env.MODE === "changed" && scene === "visitor")
+    query.set("member_status", "anonymous");
+  expect(read.status()).toBe(200);
+  for (const key of ["member_status", "member_tier"]) {
+    expect(query.getAll(key), "Email audience after Web preview").toEqual(
+      after.searchParams.getAll(key),
+    );
+  }
+  const access = scene === "harbor";
+  const frame = modal.getByTestId("post-preview-email-frame").contentFrame();
+  await frame.getByText(body, { exact: true }).filter({ visible: true }).waitFor();
+  expect(
+    (await frame.locator("body").innerText()).includes(gated),
+    "Gated paragraph after switching to Email",
+  ).toBe(access);
+  await capture(page, output, "email-" + scene);
+  await modal.getByRole("tab", { name: "Web", exact: true }).click();
+  await webFrame(modal, after, access);
+}
+
+async function shareDraft(format: "Email" | "Web") {
+  const isWeb = format === "Web";
+  const output = isWeb
+    ? "test-results/newsletter-editor-web-share"
+    : "test-results/newsletter-editor-share";
   await withMemberPublication(
     async (site) => {
       const { page, password, origin } = site;
@@ -63,7 +122,7 @@ test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 
       });
       expect(session.status()).toBe(201);
       const [tierId] = await createPreviewTiers(api);
-      const { draft, checkState, checkMail } = await proofDraft(site, title, [page], {
+      const { draft, path, checkState, checkMail } = await proofDraft(site, title, [page], {
         restriction: { tierId, gated },
       });
       await enablePaidPreview(api);
@@ -73,14 +132,27 @@ test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 
       for (const size of viewports) {
         attempts.length = 0;
         await page.setViewportSize(viewports[0]);
-        const modal = await preview(page, draft.id);
+        const modal = page.getByTestId("post-preview-modal");
+        if (isWeb) {
+          await page.goto(`/ghost/#/editor/post/${draft.id}`);
+          await page.getByRole("button", { name: "Preview", exact: true }).click();
+          await modal.getByTestId("post-preview-browser-frame").waitFor();
+        } else {
+          await preview(page, draft.id);
+        }
 
         const share = modal.getByRole("button", { name: "Share", exact: true });
-        expect(await share.isVisible(), "Share in Email preview").toBe(true);
+        expect(await share.isVisible(), "Share in " + format + " preview").toBe(true);
 
         const copy = page.getByRole("menuitem", { name: "Copy preview link" });
         const open = page.getByRole("menuitem", { name: "Open in new tab" });
-        const combo = (name: string) => modal.getByRole("combobox", { name, exact: true });
+        const pick = async (name: string, label: string) => {
+          const control = modal.getByRole("combobox", { name, exact: true });
+          // Native selectOption alone can leave focus on the previous Share trigger.
+          await control.focus();
+          await select(page, control, label);
+          await focused(control);
+        };
         const enterMenu = async () => {
           await share.focus();
           await focused(share);
@@ -92,26 +164,34 @@ test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 
           await copy.waitFor({ state: "hidden" });
           await focused(share);
           expect(
-            await modal.getByRole("tab", { name: "Email" }).getAttribute("aria-selected"),
+            await modal
+              .getByRole("tab", { name: format, exact: true })
+              .getAttribute("aria-selected"),
           ).toBe("true");
         };
         let selected = "Free member";
         for (const { segment, status, tier, access, scene } of choices) {
+          if (!isWeb && status === "anonymous") continue;
           // Ghost hides the audience selectors on phones. Choose before resizing.
           await page.setViewportSize(viewports[0]);
-          if (selected !== segment) await select(page, combo("Preview as"), segment);
+          if (selected !== segment) await pick("Preview as", segment);
           selected = segment;
-          if (tier) await select(page, combo("Tier"), tier.name);
+          if (tier) await pick("Tier", tier.name);
           await page.setViewportSize(size);
-          await modal
-            .getByTestId("post-preview-email-frame")
-            .contentFrame()
-            .getByText(body, { exact: true })
-            .filter({ visible: true })
-            .waitFor();
           const expected = new URL("/p/" + draft.uuid + "/", origin);
           expected.searchParams.set("member_status", status);
           if (tier) expected.searchParams.set("member_tier", tier.slug);
+          if (isWeb) {
+            await webFrame(modal, expected, access);
+            await capture(page, output, "web-" + scene);
+          } else {
+            await modal
+              .getByTestId("post-preview-email-frame")
+              .contentFrame()
+              .getByText(body, { exact: true })
+              .filter({ visible: true })
+              .waitFor();
+          }
           if (scene === "free") {
             await modal.getByRole("button", { name: /^Close/ }).press("Shift+Tab");
             await focused(share);
@@ -120,7 +200,7 @@ test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 
             await dismissed();
             expect(attempts.length).toBe(0);
           }
-          if (scene === "paid") {
+          if (!isWeb && scene === "paid") {
             // The old Test alert must not cover the next copy result.
             await modal.getByRole("button", { name: "Test", exact: true }).click();
             const address = page.getByLabel("Send test email", { exact: true });
@@ -154,7 +234,7 @@ test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 
                 )
                 .toBe(true);
             }
-            if (scene === "paid") {
+            if (!isWeb && scene === "paid") {
               // Hover pauses Ghost's timer. Hit-test without moving the pointer.
               await expect
                 .poll(
@@ -203,7 +283,12 @@ test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 
           await article.setViewportSize(size);
           await article.waitForLoadState();
           const observed = new URL(article.url());
-          if (import.meta.env.MODE === "changed" && scene === "return" && size.width === 390)
+          if (
+            !isWeb &&
+            import.meta.env.MODE === "changed" &&
+            scene === "return" &&
+            size.width === 390
+          )
             observed.searchParams.set("member_tier", tiers[1].slug);
           expect(
             observed.href === expected.href,
@@ -221,6 +306,10 @@ test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 
           await capture(article, output, "article-" + scene);
           await article.close();
           await dismissed();
+          if (isWeb && (scene === "visitor" || tier)) {
+            await switchToEmail(page, modal, path, expected, output, scene);
+            if (scene === "visitor") selected = "Free member";
+          }
           await checkState();
           await checkMail([]);
         }
@@ -237,4 +326,10 @@ test("Owner shares the selected Email audience by keyboard", { timeout: 150_000 
       stripeSecret: "parity-fixture",
     },
   );
-});
+}
+
+test.each(["Email", "Web"] as const)(
+  "Owner shares the selected %s audience by keyboard",
+  { timeout: 150_000 },
+  shareDraft,
+);

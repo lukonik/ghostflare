@@ -775,9 +775,9 @@ pnpm build
 try {
     foreach ($target in 0, 1) {
         $env:PARITY_WORKER = "$target"
-        pnpm parity test/newsletter-editor-share.test.ts
-        pnpm parity test/newsletter-editor-share.test.ts --mode changed
-        pnpm parity test/newsletter-editor-share.test.ts
+        pnpm parity test/newsletter-editor-share.test.ts -t 'selected Email'
+        pnpm parity test/newsletter-editor-share.test.ts -t 'selected Email' --mode changed
+        pnpm parity test/newsletter-editor-share.test.ts -t 'selected Email'
     }
 } finally {
     Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
@@ -787,6 +787,28 @@ try {
 Expect the copied address and the new tab to carry the same draft UUID and audience. Paid and Harbor Pass show the protected paragraph. Free, Channel Pass and the return to free omit it. Select at desktop width before resizing because Ghost hides the selectors on phones. An invalid Test address exercises overlapping notifications without sending a request. Both sites should keep the draft private at its slug and create no edition or delivery.
 
 Changed mode adds Channel Pass to a copy of the last free article URL at 390 pixels. Expect **Opened preview follows the selected audience** to fail. Inspect captures in `test-results/newsletter-editor-share/` and keep the draft links private. See the [paired results and limits](../../migration/remediation/G15e-share.md).
+
+## Share a draft from Web preview
+
+Use the [same setup and clipboard substitute](#share-a-draft-from-email-preview). Run the [Web comparison](test/newsletter-editor-share.test.ts) on Ghost first. The final command checks both Web and Email.
+
+```powershell
+pnpm build
+try {
+    foreach ($target in 0, 1) {
+        $env:PARITY_WORKER = "$target"
+        pnpm parity test/newsletter-editor-share.test.ts -t 'selected Web'
+        pnpm parity test/newsletter-editor-share.test.ts -t 'selected Web' --mode changed
+        pnpm parity test/newsletter-editor-share.test.ts
+    }
+} finally {
+    Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Compare the Web frame, copied address and new tab for free, public visitor, paid, Harbor Pass, Channel Pass and free again. Only paid and Harbor Pass should show the protected paragraph. Choose at 1280 pixels before resizing to 390. Switch to Email and back after Public visitor and each tier. Expect free after the visitor and the same tier after either tier selection.
+
+Changed mode substitutes anonymous for free in a copy of the first Email preview query after Public visitor. Expect **Email audience after Web preview** to fail. The request itself stays unchanged. Keep the links and captures under `test-results/newsletter-editor-web-share/` private. See the [paired results and limits](../../migration/remediation/G15e-web-share.md).
 
 ## Compare newsletter performance
 

@@ -1,16 +1,24 @@
 import { Button } from "@ui-sdk/react/button";
 import { DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
-import { ExternalLink, Laptop, SlidersHorizontal, Smartphone, TriangleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  ChevronDown,
+  ExternalLink,
+  Laptop,
+  SlidersHorizontal,
+  Smartphone,
+  TriangleAlert,
+} from "lucide-react";
+import { useEffect, useState, type ComponentProps } from "react";
 import type { EditorialType, Post } from "./content";
 import { EmailSubject, type SubjectEditor } from "./email-subject";
-import { newsletterSelect } from "./newsletter-audience";
 import {
   useDefaultEmailAddress,
   useEmailPreview,
+  webPreviewUrl,
   type NewsletterOptions,
   type PreviewAudience,
+  type WebPreviewAudience,
 } from "./newsletter";
 import { usePreviewNotice, type SetPreviewNotice } from "./preview-notice";
 import { SendTestEmail } from "./send-test-email";
@@ -21,6 +29,22 @@ const segmentControl = "flex shrink-0 gap-0.5 rounded-full bg-[#f0f1f2] p-1";
 const segmentButton =
   "flex min-h-7 items-center justify-center rounded-full px-3 text-[13px] font-medium text-gray-600 hover:text-black data-selected:bg-white data-selected:text-black data-selected:shadow-xs aria-pressed:bg-white aria-pressed:text-black aria-pressed:shadow-xs";
 const phone = "overflow-hidden rounded-3xl border-8 border-white outline outline-black/10";
+
+function PreviewSelect(props: ComponentProps<"select">) {
+  return (
+    <div className="relative flex min-w-0 items-center">
+      <select
+        {...props}
+        className="h-8 max-w-60 min-w-0 cursor-pointer appearance-none rounded-full border border-transparent bg-white pr-8 pl-3 text-[13px] font-medium text-ellipsis [field-sizing:content] hover:bg-[#f7f8f8] focus:border-black/40 focus:ring-2 focus:ring-black/5 focus:outline-none"
+      />
+      <ChevronDown
+        aria-hidden
+        size={14}
+        className="pointer-events-none absolute right-2.5 text-black/45"
+      />
+    </div>
+  );
+}
 
 export function PostPreview({
   type,
@@ -48,21 +72,27 @@ export function PostPreview({
   const [controlsOpen, setControlsOpen] = useState(false);
   const { notice, setNotice } = usePreviewNotice();
   const [format, setFormat] = useState<"web" | "email">("web");
+  const [pickedAudience, setAudience] = useState<WebPreviewAudience>("free");
+  function changeFormat(next: "web" | "email") {
+    setFormat(next);
+    // Email has no public visitor. Returning to Web keeps the free selection.
+    if (next === "email") setAudience((current) => (current === "anonymous" ? "free" : current));
+  }
   const preparationError = subject?.preparationError;
   useEffect(() => {
-    if (preparationError) setFormat("email");
+    if (preparationError) changeFormat("email");
   }, [preparationError]);
   const [device, setDevice] = useState<Device>("desktop");
-  const [pickedAudience, setAudience] = useState<PreviewAudience>("free");
   const [pickedTier, setPickedTier] = useState<string>();
   const showEmail = format === "email" && Boolean(newsletter);
   const paidEnabled = newsletter?.settings.data?.paid === true;
-  const audience = paidEnabled ? pickedAudience : "free";
+  const audience = paidEnabled || pickedAudience === "anonymous" ? pickedAudience : "free";
   const tier = pickedTier
     ? newsletter?.tiers.find(({ slug }) => slug === pickedTier)
     : newsletter?.tiers[0];
   const canShowTier = Boolean(newsletter?.tiers.length);
   const showPhone = device === "mobile";
+  const articleUrl = newsletter ? webPreviewUrl(url, audience, tier?.slug) : url;
 
   return (
     <>
@@ -75,7 +105,7 @@ export function PostPreview({
         <Tabs
           value={showEmail ? "email" : "web"}
           onValueChange={(value) => {
-            if (value === "web" || value === "email") setFormat(value);
+            if (value === "web" || value === "email") changeFormat(value);
           }}
           className="flex h-full flex-col"
         >
@@ -131,26 +161,26 @@ export function PostPreview({
                       <Smartphone size={16} aria-hidden />
                     </Button>
                   </div>
-                  {showEmail && paidEnabled && (
+                  {(!showEmail || paidEnabled) && (
                     <>
-                      <select
+                      <PreviewSelect
                         aria-label="Preview as"
-                        className={newsletterSelect + " max-w-44"}
                         value={audience}
                         onChange={(event) =>
-                          setAudience(event.currentTarget.value as PreviewAudience)
+                          setAudience(event.currentTarget.value as WebPreviewAudience)
                         }
                       >
+                        {!showEmail && <option value="anonymous">Public visitor</option>}
                         <option value="free">Free member</option>
-                        <option value="paid">Paid member</option>
-                        {(canShowTier || audience === "tier") && (
+                        {paidEnabled && <option value="paid">Paid member</option>}
+                        {paidEnabled && (canShowTier || audience === "tier") && (
                           <option value="tier">Specific tier</option>
                         )}
-                      </select>
+                      </PreviewSelect>
                       {canShowTier && audience === "tier" && (
-                        <select
+                        <PreviewSelect
                           aria-label="Tier"
-                          className={newsletterSelect + " max-w-38"}
+                          title={tier?.name}
                           value={tier?.slug ?? ""}
                           onChange={(event) => setPickedTier(event.currentTarget.value)}
                         >
@@ -174,7 +204,7 @@ export function PostPreview({
                               </optgroup>
                             ) : null;
                           })}
-                        </select>
+                        </PreviewSelect>
                       )}
                     </>
                   )}
@@ -182,17 +212,12 @@ export function PostPreview({
               </div>
             )}
             <div
-              className={`ml-auto flex shrink-0 items-center gap-2 ${showEmail ? "min-[390px]:gap-4" : "sm:gap-4"}`}
+              className={`ml-auto flex shrink-0 items-center gap-2 ${newsletter ? "min-[390px]:gap-4" : "sm:gap-4"}`}
             >
-              {showEmail && (
-                <SharePreview
-                  url={preparationError ? null : url}
-                  audience={audience}
-                  tier={tier?.slug}
-                  setNotice={setNotice}
-                />
+              {newsletter && (
+                <SharePreview url={preparationError ? null : articleUrl} setNotice={setNotice} />
               )}
-              {url && !showEmail && !preparationError && (
+              {url && !newsletter && !preparationError && (
                 <a
                   href={url}
                   target="_blank"
@@ -216,7 +241,7 @@ export function PostPreview({
                   className="rounded-full bg-[#15171a] px-4 py-1.5 text-[13px] font-semibold text-white disabled:opacity-50"
                   disabled={!url}
                   onClick={() => {
-                    if (subject?.invalid || preparationError) setFormat("email");
+                    if (subject?.invalid || preparationError) changeFormat("email");
                     else onPublish();
                   }}
                 >
@@ -258,22 +283,28 @@ export function PostPreview({
                     showPhone ? "flex h-full justify-center bg-[#f1f2f3] p-3 sm:p-6" : "h-full"
                   }
                 >
-                  <iframe
-                    data-testid="post-preview-browser-frame"
-                    title={`${type} preview`}
-                    src={url}
-                    sandbox="allow-same-origin"
-                    className={
-                      showPhone
-                        ? `h-full w-full max-w-[396px] bg-white ${phone}`
-                        : "h-full w-full border-0"
-                    }
-                    onLoad={(event) => {
-                      event.currentTarget.contentWindow?.addEventListener("keydown", (key) => {
-                        if (key.key === "Escape") onClose();
-                      });
-                    }}
-                  />
+                  {articleUrl ? (
+                    <iframe
+                      data-testid="post-preview-browser-frame"
+                      title={`${type} preview`}
+                      src={articleUrl}
+                      sandbox="allow-same-origin"
+                      className={
+                        showPhone
+                          ? `h-full w-full max-w-[396px] bg-white ${phone}`
+                          : "h-full w-full border-0"
+                      }
+                      onLoad={(event) => {
+                        event.currentTarget.contentWindow?.addEventListener("keydown", (key) => {
+                          if (key.key === "Escape") onClose();
+                        });
+                      }}
+                    />
+                  ) : (
+                    <p role="status" className="m-auto p-4 text-sm text-gray-600">
+                      Choose a tier to preview this post.
+                    </p>
+                  )}
                 </div>
               </TabsPanel>
               {newsletter && (
@@ -288,7 +319,7 @@ export function PostPreview({
                       testEmail={testEmail}
                       setNotice={setNotice}
                       subject={subject}
-                      audience={audience}
+                      audience={audience === "anonymous" ? "free" : audience}
                       tier={audience === "tier" ? tier : undefined}
                       mobile={showPhone}
                     />
@@ -298,7 +329,7 @@ export function PostPreview({
             </>
           )}
         </Tabs>
-        {showEmail && notice}
+        {notice}
       </DialogContent>
     </>
   );
