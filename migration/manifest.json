@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154, 155
+          149, 150, 151, 152, 153, 154, 155, 156
         ],
         "status": "in-progress",
         "evidence": [
@@ -2249,7 +2249,8 @@
           "#152 · G15d · migration/remediation/G15d-submission-pagination.md · packages/parity/test/submission-pagination.test.ts · After a new question, Load more returned question 20 again on a plain article and question 40 again after a direct link. Both Ghost clients and the Worker displayed 42 unique questions and the answer under question 22.",
           "#153 · G15d · migration/remediation/G15d-edit-submission.md · packages/parity/test/unavailable-submission.test.ts and packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the notice and highlighted the new question after an edit on an unavailable link. The published control kept its own destination. Saving a question also picked up another reader’s revised answer.",
           "#154 · G15d · migration/remediation/G15d-repeated-pagination.md · packages/parity/test/repeated-pagination.test.ts · A guest and the questioner clicked Load more twice before page two arrived. Both Ghost clients and the Worker requested page two twice, showed each question and the answer once in either response order and left one question for page three.",
-          "#155 · G15d · migration/remediation/G15d-pending-sort.md · packages/parity/test/pending-sort.test.ts · A guest and the questioner chose Oldest while Best page two was pending. Both Ghost builds and the Worker agreed when Best arrived first or before the selection. After Oldest arrived first, Ghost hid Load more after 40 of 41 questions. The Worker kept all 41 reachable. Criterion 2 remains open."
+          "#155 · G15d · migration/remediation/G15d-pending-sort.md · packages/parity/test/pending-sort.test.ts · A guest and the questioner chose Oldest while Best page two was pending. Both Ghost builds and the Worker agreed when Best arrived first or before the selection. After Oldest arrived first, Ghost hid Load more after 40 of 41 questions. The Worker kept all 41 reachable. Criterion 2 remains open.",
+          "#156 · G15d · migration/remediation/G15d-reply-reads.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker displayed one answer under the older question. One POST and one replies read left the newer question unchanged until reload. A fresh guest saw the saved discussion at both widths."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2276,7 +2277,8 @@
           "#152 · Independent review caught the missing heading and phone editor on a plain reload. Both widths passed the stronger visibility check. A delayed Worker read respected a new scroll position. Exact offsets and a return to the same offset remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#153 · Independent review caught a stale answer when only the question text was updated. Replacing the returned thread passed the two-reader check. Visual review found the earlier desktop footer offset. Overlapping saves and reply additions or removals remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#154 · Independent review prompted checks of the question and reply text, IDs and parent relationships in each browser response. Sorting while a page is pending, changing data and failed reads remain separate. See migration/sessions/phase-8.5.md for the work commit.",
-          "#155 · Independent review confirmed the late Best response conflicts with the Oldest label on Ghost. The Worker keeps the selected order. Criterion 2 needs a decision. Mixed failures and additional clicks while sorting remain separate. See migration/sessions/phase-8.5.md for the work commit."
+          "#155 · Independent review confirmed the late Best response conflicts with the Oldest label on Ghost. The Worker keeps the selected order. Criterion 2 needs a decision. Mixed failures and additional clicks while sorting remain separate. See migration/sessions/phase-8.5.md for the work commit.",
+          "#156 · Independent review found that the next reply form opened in a detached group. The comparison now reopens the same editor and cancels before reload. Stale reads, simultaneous answers, parent edits and longer lists remain separate. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3230,6 +3232,46 @@
             "target": "apps/worker/src/source/comments.js · readPages ignores the superseded page. Ghost restores Best rows under Oldest and skips question 41. This difference needs a maintainer decision under G15d and #155.",
             "gaps": ["G15"],
             "issues": [155]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+            "operation": "Answer the older of two questions from a plain Source article as a second subscriber",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The reply form posts the article ID, older question ID, published status and paragraph once.",
+            "gaps": ["G15"],
+            "issues": [156]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Read the first page of the parent’s replies after posting a single answer",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · showSavedReply requests the replies with limit 100 and page 1. A longer result still uses the full refresh.",
+            "gaps": ["G15"],
+            "issues": [156]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Keep the other question and Best order in place while adding one to the discussion count",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · showSavedReply updates the answers and count without fetching the discussion again. Reload and a fresh guest read show the unrelated revision.",
+            "gaps": ["G15"],
+            "issues": [156]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Nest and temporarily highlight the one saved answer under the older question",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · renderReplies uses the returned rows. jumpToComment marks the saved text on the plain article.",
+            "gaps": ["G15"],
+            "issues": [156]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Reopen and cancel the same question’s reply editor after its answers change",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · openEditor finds the current reply group before inserting and focusing the next form. Cancel leaves the saved discussion intact.",
+            "gaps": ["G15"],
+            "issues": [156]
           }
         ]
       }

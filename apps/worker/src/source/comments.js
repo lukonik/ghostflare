@@ -434,7 +434,7 @@ function discussion(section) {
         if (draft) {
           const result = await draft.save(input.value);
           draft.close();
-          if (reply) await load(true, { savedId: result.comments[0].id });
+          if (reply) await showSavedReply(result.comments[0]);
           else if (!draft.replaceQuestion(result.comments[0]))
             await load(true, { afterEdit: true });
         } else {
@@ -455,6 +455,52 @@ function discussion(section) {
       }
     });
     return element;
+  }
+
+  async function showSavedReply(saved) {
+    const refresh = () => load(true, { savedId: saved.id });
+    const parent = roots.find((comment) => comment.id === saved.parent_id);
+    const row = document.getElementById("ghost-comments-" + saved.parent_id);
+    const group = row?.querySelector(":scope > .gh-comment-replies");
+    if (
+      activeRead() ||
+      typeof commentTotal !== "number" ||
+      saved.status !== "published" ||
+      parent?.status !== "published" ||
+      row?.parentElement !== list ||
+      !group ||
+      document.getElementById("ghost-comments-" + saved.id)
+    )
+      return refresh();
+
+    // Ghost refreshes the answers without reordering the questions or
+    // bringing in changes to other threads. Keep the parent's own controls.
+    let data;
+    try {
+      const response = await request(commentPath(parent.id) + "replies/?limit=100&page=1");
+      data = await response.json();
+    } catch {
+      return refresh();
+    }
+    // A sort, edit or second submission can replace the group during the read.
+    // Keep the full refresh for incomplete or superseded results.
+    const replies = data?.comments;
+    if (
+      activeRead() ||
+      !group.isConnected ||
+      drafts.has(parent.id) ||
+      data?.meta?.pagination?.next ||
+      !Array.isArray(replies) ||
+      !replies.every((item) => item.parent_id === parent.id) ||
+      !replies.some((item) => item.id === saved.id && item.status === "published")
+    )
+      return refresh();
+
+    if (activeMenu && group.contains(activeMenu.wrapper)) activeMenu.close();
+    group.replaceWith(renderReplies(parent.id, replies));
+    parent.replies = replies;
+    updateCount(commentTotal + 1);
+    return jumpToComment({ savedId: saved.id });
   }
 
   function showSavedQuestion(saved) {
@@ -810,7 +856,8 @@ function discussion(section) {
       if (editing) editor.append(draft);
       else {
         reply.setAttribute("aria-expanded", "true");
-        descendants.prepend(draft);
+        // A previous answer may have replaced this group since the row was created.
+        row.querySelector(":scope > .gh-comment-replies").prepend(draft);
       }
       const input = draft.querySelector("textarea");
       active = { input, close, editing };
@@ -866,23 +913,27 @@ function discussion(section) {
   }
 
   function renderThread(root) {
-    const replies = new Map((root.replies ?? []).map((reply) => [reply.id, reply]));
+    return renderComment(root, root.id, renderReplies(root.id, root.replies));
+  }
+
+  function renderReplies(rootId, answers) {
+    const replies = new Map((answers ?? []).map((reply) => [reply.id, reply]));
     const children = new Map();
     for (const reply of replies.values()) {
-      const parent = replies.has(reply.in_reply_to_id) ? reply.in_reply_to_id : root.id;
+      const parent = replies.has(reply.in_reply_to_id) ? reply.in_reply_to_id : rootId;
       const peers = children.get(parent) ?? [];
       peers.push(reply);
       children.set(parent, peers);
     }
-    function subtree(comment) {
+    function subtree(id) {
       const group = node("div", "", "gh-comment-replies");
-      for (const reply of children.get(comment.id) ?? []) {
-        const rendered = subtree(reply);
+      for (const reply of children.get(id) ?? []) {
+        const rendered = renderComment(reply, rootId, subtree(reply.id));
         if (rendered) group.append(rendered);
       }
-      return renderComment(comment, root.id, group);
+      return group;
     }
-    return subtree(root);
+    return subtree(rootId);
   }
 
   let clearHighlight;

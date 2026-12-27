@@ -4729,6 +4729,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 156,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["reply-reads.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+        "Answer the older of two questions from a plain Source article as a second subscriber",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Read the first page of the parent’s replies after posting a single answer",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Keep the other question and Best order in place while adding one to the discussion count",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Nest and temporarily highlight the one saved answer under the older question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Reopen and cancel the same question’s reply editor after its answers change",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

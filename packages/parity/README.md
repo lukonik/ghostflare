@@ -535,6 +535,29 @@ try {
 
 Only the changed runs should fail. They invert the observed empty submit state at **An empty reply has an inactive submit button**. The restored comparison checks entry focus, cancellation, a paused POST, saved HTML, reply placement, temporary highlighting and both subscribers’ views after reload. Pair `ghost` and `worker` images by state and width under ignored `packages/parity/test-results/first-reply/`. The [sorting comparison](#compare-discussion-sorting) checks an unsent reply while moving its question. See the [results and limits](../../migration/remediation/G15d-first-reply.md).
 
+## Compare reads after posting a reply
+
+Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2858 and 2859 free. The [comparison](test/reply-reads.test.ts) opens a public Source article with two questions as a second subscriber. The subscriber answers the older question. In one case the author revises the newer question after the subscriber opens the article.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/reply-reads.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/reply-reads.test.ts --mode changed --reporter=verbose
+    pnpm parity test/reply-reads.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Before reloading, the subscriber reopens the same reply editor and cancels. Use `-t unchanged` for the control or `-t edited` for the revision. Only changed runs should fail. They add a second POST to a copy of the recorded requests at **Only the parent’s replies follow the POST**.
+
+Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/reply-reads/` by case, stage and width. In the edited case, compare the first question in `open` and `saved` with its revised wording in `reload` and `guest`. See [results and limits](../../migration/remediation/G15d-reply-reads.md).
+
 ## Compare a reply to a reply
 
 Follow the [discussion setup and pinned build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2812–2815 free. The [nested comparison](test/nested-reply.test.ts) starts with a question and a saved answer. The questioner replies to a short answer by button and a longer answer by keyboard. The [shared steps](reply-comparison.ts) exercise both widths and reload as each reader. Sign-in messages stay in the local mailbox.

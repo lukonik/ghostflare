@@ -196,6 +196,8 @@ Choose **Edit** to [correct a saved question](../packages/parity/README.md#compa
 
 On a published article, choose **Reply** under a question to [answer it](../packages/parity/README.md#compare-a-first-reply). The editor opens under your name. **Cancel**, **Escape** in the field or choosing **Reply** again closes it. Send with **Add reply** on desktop or **Reply** on a phone. In Chrome, **Ctrl+Enter** adds a line break before sending. On a plain article URL the new reply appears under the question with a brief highlight.
 
+When you [answer one of two questions](../packages/parity/README.md#compare-reads-after-posting-a-reply), the count increases by one and the questions stay in order. If the author edited the other question while you were reading, reload the article to see the new wording and **(edited)** beside its timestamp.
+
 To [respond to an answer](../packages/parity/README.md#compare-a-reply-to-a-reply), choose **Reply** directly below it. Check the one-line preview under your name to confirm which answer you’re replying to. Your response appears one level below that answer.
 
 Open a [comment link](../packages/parity/README.md#compare-replies-from-comment-links) to highlight a question or answer. When you reply, the page brings your new response into view without highlighting it. The address still points to the original comment. Reload to return to it.
