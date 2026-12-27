@@ -2219,7 +2219,7 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140],
+        "issues": [36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141],
         "status": "in-progress",
         "evidence": [
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
@@ -2232,7 +2232,8 @@
           "#137 · G15d · migration/remediation/G15d-nested-reply.md · packages/parity/test/nested-reply.test.ts · Both Ghost clients and the Worker agreed on short and long previews, cancellation, request bodies and nested replies for both subscribers at 1280 and 390 pixels.",
           "#138 · G15d · migration/remediation/G15d-permalink-reply.md · packages/parity/test/permalink-reply.test.ts · Both Ghost clients and the Worker centered the new reply and kept the original URL. Reload highlighted the linked question or answer. Both readers saw the saved relationships at 1280 and 390 pixels.",
           "#139 · G15d · migration/remediation/G15d-unavailable-comment.md · packages/parity/test/unavailable-comment.test.ts · Both Ghost clients and the Worker showed a notice for missing, hidden and deleted leaves and highlighted the restored comment. Both readers kept their place after scrolling at 1280 and 390 pixels.",
-          "#140 · G15d · migration/remediation/G15d-parent-link.md · packages/parity/test/parent-link.test.ts · At 1280 and 390 pixels both Ghost builds and the Worker agreed on the notice, count, placeholder, redaction, surviving answer and highlight in 64 visits and on eight fragment changes."
+          "#140 · G15d · migration/remediation/G15d-parent-link.md · packages/parity/test/parent-link.test.ts · At 1280 and 390 pixels both Ghost builds and the Worker agreed on the notice, count, placeholder, redaction, surviving answer and highlight in 64 visits and on eight fragment changes.",
+          "#141 · G15d · migration/remediation/G15d-middle-reply.md · packages/parity/test/middle-reply.test.ts · Both local Ghost clients and the Worker retained the visible response and matched notices, actions, nesting, counts, URLs and highlights across 64 visits per build at 1280 and 390 pixels."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2245,7 +2246,8 @@
           "#137 · Independent code review found no blocking issue. Visual review caught a phone width difference. The regression check compares the actual field width with the Ghost frame. See migration/sessions/phase-8.5.md for the work commit.",
           "#138 · Code review caught a late page load that could override a newer reply. The held-image check passed after correction. Visual review confirmed the filled buttons and phone reloads in 28 updated pairs. See migration/sessions/phase-8.5.md for the work commit.",
           "#139 · Independent review confirmed the phone offset and caught unwanted recentering on reload. Both regression checks passed. Visual review covered 32 pairs. Desktop footer spacing remains open. See migration/sessions/phase-8.5.md for the work commit.",
-          "#140 · Independent review caught a same-page change from the answer to the hidden question. The regression check passed after separating that navigation from an initial visit. Visual review covered 64 pairs. See migration/sessions/phase-8.5.md for the work commit."
+          "#140 · Independent review caught a same-page change from the answer to the hidden question. The regression check passed after separating that navigation from an initial visit. Visual review covered 64 pairs. See migration/sessions/phase-8.5.md for the work commit.",
+          "#141 · Independent review checked the visible response and its controls. Desktop footer spacing and reverse fragment changes remain open. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2703,6 +2705,38 @@
             "target": "apps/worker/src/source/comments.js distinguishes hashchange from an article load and centers the existing placeholder without marking the answer.",
             "gaps": ["G15"],
             "issues": [140]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/thread-graph.ts",
+            "operation": "Nest the questioner’s response below the answer even when only its placeholder remains",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js groups the response by its immediate reply ID within the original question’s thread.",
+            "gaps": ["G15"],
+            "issues": [141]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Replace an unavailable answer with a blank portrait and message without removing controls on the question or response",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js preserves the answer’s position without buttons and renders the response with its own actions. apps/worker/src/source/comments.css indents both levels.",
+            "gaps": ["G15"],
+            "issues": [141]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Resolve an initial link to the middle answer separately from a link to the response and show the published count",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js checks whether the selected row is a placeholder and reads the post total independently of the displayed rows.",
+            "gaps": ["G15"],
+            "issues": [141]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Land at the notice for an unavailable answer and center the marked response or restored answer on its own link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js keeps the fragment and selects the discussion notice or the published paragraph for the linked reply on entry and reload.",
+            "gaps": ["G15"],
+            "issues": [141]
           }
         ]
       }
@@ -3253,7 +3287,7 @@
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
-          120, 123, 124, 125, 126, 129, 130
+          120, 123, 124, 125, 126, 129, 130, 141
         ],
         "operations": [
           {
@@ -7940,6 +7974,38 @@
             "target": "apps/worker/src/posts/public.ts excludes the current article. apps/worker/src/source/post-card.liquid shows the image, permitted excerpt or lock for each related post.",
             "gaps": ["G05"],
             "issues": [130]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Keep the unavailable answer in both reply lists when the response is published and exclude it from the question’s published counts",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts uses paths to retain both reply rows and project to count published replies separately from structural rows.",
+            "gaps": ["G15"],
+            "issues": [141]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Omit the thread total from default member reply lists and return it on direct reads and explicit count requests",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts marks the reply list. apps/worker/src/comments/output.ts omits count.replies by default on this reader route and preserves explicit requests.",
+            "gaps": ["G15"],
+            "issues": [141]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Redact the unavailable answer and its snippet in the surviving response while retaining both reply relationships",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts selects only published bodies and snippets for readers. apps/worker/src/comments/output.ts retains parent_id and in_reply_to_id and returns [removed] for the unavailable snippet.",
+            "gaps": ["G15"],
+            "issues": [141]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Return both replies in the question’s reply page through hiding, restoration and author deletion of the answer",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts filters the thread by parent ID and counts both displayed rows for pagination on the member replies route.",
+            "gaps": ["G15"],
+            "issues": [141]
           }
         ],
         "status": "in-progress",
@@ -8058,7 +8124,8 @@
           "#125 · G15e · migration/remediation/G15e-test-audiences.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Paid and Harbor Pass included the protected paragraph in previews and local proofs on both sites. Channel Pass and free excluded it in HTML and plaintext. Each site accepted eight tests for nonmembers with zero editions and no subscriber message.",
           "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both sites returned false for paid_members_enabled with two saved tiers and no billing provider. Each accepted two local free proofs without the gated paragraph, subscriber delivery, draft changes or editions.",
           "#129 · G06b · migration/remediation/G06b-preview-readers.md · packages/parity/test/preview-readers.test.ts · In 90 shared draft views per site, the selected audience controlled the protected text. The reader session determined the subscription links and related cards before, during and after a complimentary grant.",
-          "#130 · G05f · migration/remediation/G05f-read-more.md · packages/parity/test/source-read-more.test.ts · At 1280 and 390 pixels both sites kept 120px before Read more and an additional 48px when discussion was enabled and the reader could see the full article. The comparison measured the discussion content separately."
+          "#130 · G05f · migration/remediation/G05f-read-more.md · packages/parity/test/source-read-more.test.ts · At 1280 and 390 pixels both sites kept 120px before Read more and an additional 48px when discussion was enabled and the reader could see the full article. The comparison measured the discussion content separately.",
+          "#141 · G15d · migration/remediation/G15d-middle-reply.md · packages/parity/test/middle-reply.test.ts · The guest and subscriber saw both rows on the replies route. The default counts matched Ghost after removing an extra field. Direct reads and explicit includes kept it. Both sites redacted the unavailable answer and its snippet."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -8174,7 +8241,8 @@
           "#125 · Review checked the submitted paragraphs, subscriber state and private slugs. Existing-member personalization and live delivery remain outside this test. See migration/sessions/phase-8.5.md for the work commit.",
           "#126 · Independent review checked the scope of the free proof and unchanged subscriptions. Billing and existing-member personalization remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#129 · Independent review checked the separation of reader and preview state and 16 visual pairs. Full previews placed Read more higher on the Worker. Portal interaction and hosted caching remain unverified. See migration/sessions/phase-8.5.md for the work commit.",
-          "#130 · Independent code and visual reviews checked Source spacing, reader access and discussion visibility. Loaded discussion controls still differ in height. Worker previews remain script-free. See migration/sessions/phase-8.5.md for the work commit."
+          "#130 · Independent code and visual reviews checked Source spacing, reader access and discussion visibility. Loaded discussion controls still differ in height. Worker previews remain script-free. See migration/sessions/phase-8.5.md for the work commit.",
+          "#141 · Independent review confirmed the default member projection and the explicit count check. Staff reply counts need separate verification. See migration/sessions/phase-8.5.md for the work commit."
         ]
       }
     },

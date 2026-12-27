@@ -194,6 +194,7 @@ async function comments(
   const { format, includeParent } = commentMapper(url, admin, {
     flat,
     list: method === "GET" && (!id || subresource === "replies"),
+    replyList: subresource === "replies",
     method,
   });
   const action = subresource ?? (method === "POST" ? "add" : "edit");

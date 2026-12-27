@@ -25,7 +25,7 @@ interface LinkFixture {
   link: string;
   question: string;
   readers: readonly [readonly ["guest", Page], readonly ["subscriber", Page]];
-  write: (text: string, parent?: string) => Promise<string>;
+  write: (text: string, parent?: string, replyTo?: string) => Promise<string>;
   moderate: (id: string, state: Exclude<CommentState, "published">) => Promise<void>;
 }
 
@@ -62,12 +62,18 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
           )
         ).posts;
         expect(post.visibility).toBe("public");
-        async function write(text: string, parent?: string) {
+        const authors = new Map<string, Page>();
+        async function write(text: string, parent?: string, replyTo?: string) {
+          const actor = parent && !replyTo ? reader : author;
           const html = "<p>" + text + "</p>";
           const [saved] = (
             await json(
-              await (parent ? reader : author).request.post(membersComments, {
-                data: { comments: [{ post_id: post.id, html, parent_id: parent }] },
+              await actor.request.post(membersComments, {
+                data: {
+                  comments: [
+                    { post_id: post.id, html, parent_id: parent, in_reply_to_id: replyTo },
+                  ],
+                },
               }),
               201,
               "Write a comment",
@@ -78,7 +84,9 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
             html,
             status: "published",
             parent_id: parent ?? null,
+            in_reply_to_id: replyTo ?? null,
           });
+          authors.set(saved.id, actor);
           return saved.id as string;
         }
         const question = await write(opener);
@@ -97,7 +105,7 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
           async moderate(id, state) {
             const status = state === "restored" ? "published" : state;
             const [actor, path] =
-              state === "deleted" ? [author, membersComments] : [staff, adminComments];
+              state === "deleted" ? [authors.get(id)!, membersComments] : [staff, adminComments];
             const result = await actor.request.put(path + id + "/", {
               data: { comments: [{ status }] },
             });

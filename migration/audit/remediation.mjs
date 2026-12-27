@@ -4316,6 +4316,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 141,
+    finding: "G15d",
+    group: "ghost",
+    tests: ["middle-reply.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/comment.js",
+        "Keep the unavailable answer in both reply lists when the response is published and exclude it from the question’s published counts",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Omit the thread total from default member reply lists and return it on direct reads and explicit count requests",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Redact the unavailable answer and its snippet in the surviving response while retaining both reply relationships",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Return both replies in the question’s reply page through hiding, restoration and author deletion of the answer",
+      ],
+    ],
+  },
+  {
+    issue: 141,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/utils/thread-graph.ts",
+        "Nest the questioner’s response below the answer even when only its placeholder remains",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Replace an unavailable answer with a blank portrait and message without removing controls on the question or response",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Resolve an initial link to the middle answer separately from a link to the response and show the published count",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Land at the notice for an unavailable answer and center the marked response or restored answer on its own link",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

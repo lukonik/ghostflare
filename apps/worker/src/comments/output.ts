@@ -29,7 +29,7 @@ function includes(params: URLSearchParams, adminList: boolean) {
   return adminList ? names.map((name) => name.trim().toLowerCase()) : names;
 }
 
-type CommentRequest = { flat: boolean; list: boolean; method: string };
+type CommentRequest = { flat: boolean; list: boolean; replyList: boolean; method: string };
 
 function projection(
   params: URLSearchParams,
@@ -89,6 +89,9 @@ export function commentMapper(url: URL, admin: boolean, options: CommentRequest)
     admin,
     options,
   );
+  // Ghost's default member reply list loads direct replies and reactions.
+  // A direct read or an explicit include can still ask for the thread total.
+  const defaultReplyList = !admin && options.replyList && !include;
   function project(values: object) {
     return fields
       ? Object.fromEntries(Object.entries(values).filter(([key]) => fields.has(key)))
@@ -117,7 +120,7 @@ export function commentMapper(url: URL, admin: boolean, options: CommentRequest)
       pinned: !removed && row.pinned && showPin,
     };
     const counts = {
-      ...(!nested && requested("count.replies") && { replies: count.replies }),
+      ...(!nested && !defaultReplyList && requested("count.replies") && { replies: count.replies }),
       ...(requested("count.direct_replies") && { direct_replies: count.direct_replies }),
       ...(requested("count.likes") && { likes: count.likes }),
       ...(admin && requested("count.dislikes") && { dislikes: count.dislikes }),
