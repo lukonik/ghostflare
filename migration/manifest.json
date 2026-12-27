@@ -2221,7 +2221,7 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154, 155, 156
+          149, 150, 151, 152, 153, 154, 155, 156, 157
         ],
         "status": "in-progress",
         "evidence": [
@@ -2250,7 +2250,8 @@
           "#153 · G15d · migration/remediation/G15d-edit-submission.md · packages/parity/test/unavailable-submission.test.ts and packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the notice and highlighted the new question after an edit on an unavailable link. The published control kept its own destination. Saving a question also picked up another reader’s revised answer.",
           "#154 · G15d · migration/remediation/G15d-repeated-pagination.md · packages/parity/test/repeated-pagination.test.ts · A guest and the questioner clicked Load more twice before page two arrived. Both Ghost clients and the Worker requested page two twice, showed each question and the answer once in either response order and left one question for page three.",
           "#155 · G15d · migration/remediation/G15d-pending-sort.md · packages/parity/test/pending-sort.test.ts · A guest and the questioner chose Oldest while Best page two was pending. Both Ghost builds and the Worker agreed when Best arrived first or before the selection. After Oldest arrived first, Ghost hid Load more after 40 of 41 questions. The Worker kept all 41 reachable. Criterion 2 remains open.",
-          "#156 · G15d · migration/remediation/G15d-reply-reads.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker displayed one answer under the older question. One POST and one replies read left the newer question unchanged until reload. A fresh guest saw the saved discussion at both widths."
+          "#156 · G15d · migration/remediation/G15d-reply-reads.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker displayed one answer under the older question. One POST and one replies read left the newer question unchanged until reload. A fresh guest saw the saved discussion at both widths.",
+          "#157 · G15d · migration/remediation/G15d-stale-replies.md · packages/parity/test/reply-reads.test.ts · Both Ghost builds and the Worker at 1280 and 390 pixels showed both answers once after a current or replayed pre-submit list. One POST and one GET replaced four Worker requests in the stale case. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2278,7 +2279,8 @@
           "#153 · Independent review caught a stale answer when only the question text was updated. Replacing the returned thread passed the two-reader check. Visual review found the earlier desktop footer offset. Overlapping saves and reply additions or removals remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#154 · Independent review prompted checks of the question and reply text, IDs and parent relationships in each browser response. Sorting while a page is pending, changing data and failed reads remain separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#155 · Independent review confirmed the late Best response conflicts with the Oldest label on Ghost. The Worker keeps the selected order. Criterion 2 needs a decision. Mixed failures and additional clicks while sorting remain separate. See migration/sessions/phase-8.5.md for the work commit.",
-          "#156 · Independent review found that the next reply form opened in a detached group. The comparison now reopens the same editor and cancels before reload. Stale reads, simultaneous answers, parent edits and longer lists remain separate. See migration/sessions/phase-8.5.md for the work commit."
+          "#156 · Independent review found that the next reply form opened in a detached group. The comparison now reopens the same editor and cancels before reload. Stale reads, simultaneous answers, parent edits and longer lists remain separate. See migration/sessions/phase-8.5.md for the work commit.",
+          "#157 · Visual review caught a missing connector between the two answers. The comparison now samples the line in the browser captures. Code review noted a reply removed between the POST and GET could still appear to its author until refresh. Moderation races, more pages and concurrent writes remain open."
         ],
         "operations": [
           {
@@ -3272,6 +3274,46 @@
             "target": "apps/worker/src/source/comments.js · openEditor finds the current reply group before inserting and focusing the next form. Cancel leaves the saved discussion intact.",
             "gaps": ["G15"],
             "issues": [156]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Append the published answer when a stale list contains only the earlier answer",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · showSavedReply adds the saved response to a complete list for this parent when the ID is missing. An incomplete read keeps the full refresh.",
+            "gaps": ["G15"],
+            "issues": [157]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Use the current reply list without duplicating the answer returned by the POST",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · showSavedReply keeps the server order when the answer is present. Both cases increment the count once without fetching other threads.",
+            "gaps": ["G15"],
+            "issues": [157]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Show both answers under the same question and mark only the new text after a stale read",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · renderReplies places the answers at the same level and jumpToComment briefly marks the new one. Reload and fresh guest reads show both without marks.",
+            "gaps": ["G15"],
+            "issues": [157]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+            "operation": "Reopen the parent’s reply editor and cancel after recovering a missing answer",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The next editor takes focus with submission disabled. Cancel keeps both answers and makes no additional comment request.",
+            "gaps": ["G15"],
+            "issues": [157]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Continue the thread line from the first answer to the next answer at both widths",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.css · Each preceding answer or reply form extends the line to the next avatar. Check the saved, reloaded and guest views.",
+            "gaps": ["G15"],
+            "issues": [157]
           }
         ]
       }

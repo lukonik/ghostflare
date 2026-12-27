@@ -198,6 +198,8 @@ On a published article, choose **Reply** under a question to [answer it](../pack
 
 When you [answer one of two questions](../packages/parity/README.md#compare-reads-after-posting-a-reply), the count increases by one and the questions stay in order. If the author edited the other question while you were reading, reload the article to see the new wording and **(edited)** beside its timestamp.
 
+If the question already has one answer, your reply appears below it once, even when the [first list of replies](../migration/remediation/G15d-stale-replies.md) still shows only the earlier answer.
+
 To [respond to an answer](../packages/parity/README.md#compare-a-reply-to-a-reply), choose **Reply** directly below it. Check the one-line preview under your name to confirm which answer you’re replying to. Your response appears one level below that answer.
 
 Open a [comment link](../packages/parity/README.md#compare-replies-from-comment-links) to highlight a question or answer. When you reply, the page brings your new response into view without highlighting it. The address still points to the original comment. Reload to return to it.

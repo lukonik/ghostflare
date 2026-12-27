@@ -485,16 +485,24 @@ function discussion(section) {
     // A sort, edit or second submission can replace the group during the read.
     // Keep the full refresh for incomplete or superseded results.
     const replies = data?.comments;
+    const page = data?.meta?.pagination;
     if (
       activeRead() ||
       !group.isConnected ||
       drafts.has(parent.id) ||
-      data?.meta?.pagination?.next ||
+      page?.page !== 1 ||
+      page.next !== null ||
       !Array.isArray(replies) ||
-      !replies.every((item) => item.parent_id === parent.id) ||
-      !replies.some((item) => item.id === saved.id && item.status === "published")
+      page.total !== replies.length ||
+      !replies.every((item) => item?.parent_id === parent.id)
     )
       return refresh();
+
+    // The list can predate the POST. Keep its order and use the saved
+    // answer only when absent. Never replace a returned moderation state.
+    const current = replies.find((item) => item.id === saved.id);
+    if (current && current.status !== "published") return refresh();
+    if (!current) replies.push(saved);
 
     if (activeMenu && group.contains(activeMenu.wrapper)) activeMenu.close();
     group.replaceWith(renderReplies(parent.id, replies));

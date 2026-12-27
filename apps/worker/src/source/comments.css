@@ -210,11 +210,15 @@
   top: 0;
 }
 
-/* Join the question to the saved replies below the open form. */
-.gh-comment-reply:not(:last-child)::before {
+/* Continue the line past each answer or open form to the next avatar. */
+.gh-comment-replies > .gh-comment:not(:last-child) {
+  position: relative;
+}
+
+.gh-comment-replies > :not(:last-child)::before {
   content: "";
   position: absolute;
-  inset: 0 auto calc(-16px - var(--reply-gap)) -20px;
+  inset: 0 auto calc(-16px - var(--reply-gap, 0px)) -20px;
   width: 16px;
   border-inline-start: 1px solid #d4d4d4;
   border-block-end: 1px solid #d4d4d4;
@@ -420,9 +424,10 @@
   .gh-comment-reply {
     --reply-gap: 32px;
   }
-  .gh-comment-reply:not(:last-child)::before {
+  .gh-comment-replies > :not(:last-child)::before {
     inset-inline-start: -16px;
     width: 12px;
+    border-end-start-radius: 12px 16px;
   }
   .gh-comment-composer {
     padding-left: 40px;
@@ -742,7 +747,9 @@
   padding-inline-start: 0;
 }
 
-.gh-comment-replies .gh-comment-replies .gh-comment-replies::before {
+/* Flattened replies share a column, so a line to the left would join the wrong level. */
+.gh-comment-replies .gh-comment-replies .gh-comment-replies::before,
+.gh-comment-replies .gh-comment-replies .gh-comment-replies > .gh-comment::before {
   content: none;
 }
 
@@ -891,6 +898,7 @@
     inset-block-start: -28px;
     width: 12px;
     height: 44px;
+    border-end-start-radius: 12px 16px;
   }
 }
 

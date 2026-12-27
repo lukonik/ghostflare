@@ -4757,6 +4757,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 157,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends reply-reads.test.ts from #156.
+    operations: [
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Append the published answer when a stale list contains only the earlier answer",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Use the current reply list without duplicating the answer returned by the POST",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show both answers under the same question and mark only the new text after a stale read",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/reply-form.tsx",
+        "Reopen the parent’s reply editor and cancel after recovering a missing answer",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Continue the thread line from the first answer to the next answer at both widths",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

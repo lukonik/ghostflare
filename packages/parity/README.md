@@ -537,7 +537,7 @@ Only the changed runs should fail. They invert the observed empty submit state a
 
 ## Compare reads after posting a reply
 
-Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2858 and 2859 free. The [comparison](test/reply-reads.test.ts) opens a public Source article with two questions as a second subscriber. The subscriber answers the older question. In one case the author revises the newer question after the subscriber opens the article.
+Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2858 and 2859 free. The [comparison](test/reply-reads.test.ts) opens a public Source article with two questions as a second subscriber. The subscriber answers the older question, reopens the reply editor and cancels before reloading.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -554,9 +554,12 @@ try {
 }
 ```
 
-Before reloading, the subscriber reopens the same reply editor and cancels. Use `-t unchanged` for the control or `-t edited` for the revision. Only changed runs should fail. They add a second POST to a copy of the recorded requests at **Only the parent’s replies follow the POST**.
+Only changed runs should fail. They add a second POST to a copy of the recorded requests at **Only the parent’s replies follow the POST**. To run one pair, add the corresponding filter after the test filename in each command.
 
-Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/reply-reads/` by case, stage and width. In the edited case, compare the first question in `open` and `saved` with its revised wording in `reload` and `guest`. See [results and limits](../../migration/remediation/G15d-reply-reads.md).
+- With `-t "unchanged|edited"`, the older question starts without replies. In the edited case the author revises the other question after the subscriber opens the article. Check for the revision only in `reload` and `guest`. See [reads after posting](../../migration/remediation/G15d-reply-reads.md).
+- With `-t "current|stale"`, the older question already has one answer. In the stale case the browser receives the subscriber’s actual pre-submit list once after the POST. Check for both answers in order in `saved`, `reload` and `guest`. Only the new answer in `saved` should be marked. See [stale reply lists](../../migration/remediation/G15d-stale-replies.md).
+
+Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/reply-reads/` by case, stage and width.
 
 ## Compare a reply to a reply
 
