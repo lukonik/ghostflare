@@ -4444,6 +4444,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 145,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["paged-answer.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Look up the published answer missing from the first twenty threads on a direct article link",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Load the pages through the answer’s parent in Best order with the surrounding threads intact",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Hide the pagination control when the linked answer brings the last page into the discussion",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Retain the loaded threads and replace the edited answer once under its original question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center and mark the later answer on entry and reload while preserving the reading position on Save",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -244,13 +244,15 @@ test("Readers discuss a post and staff hide and restore it from Admin", async ()
       // Exercise Source's own permalink loader when the linked reply is off page one.
       if (worker) {
         await setBrowserMode(staff, "all", "All members");
-        for (let i = 1; i <= 20; i++) {
-          const newer = {
+        // Leave a third page to load manually after the link reaches page two.
+        for (let i = 1; i <= 40; i++) {
+          const entry = {
             member_id: authorId,
             post_id: postId,
-            html: `<p>Later crossing ${i}</p>`,
+            html: `<p>Crossing ${i}</p>`,
+            ...(i > 20 && { created_at: new Date(Date.UTC(2024, 0, 1, 0, 0, i)).toISOString() }),
           };
-          const added = await staff.request.post(adminComments, { data: { comments: [newer] } });
+          const added = await staff.request.post(adminComments, { data: { comments: [entry] } });
           expect(added.status()).toBe(201);
         }
         await anonymous.goto("about:blank");
@@ -258,8 +260,11 @@ test("Readers discuss a post and staff hide and restore it from Admin", async ()
         const linked = anonymous.locator("#ghost-comments-" + root.id);
         await linked.getByText(reply, { exact: true }).waitFor();
         await linked.getByText(authorName, { exact: true }).waitFor();
+        const messages = anonymous.getByTestId("comment-content");
+        expect(await messages.count()).toBe(41);
         await anonymous.getByRole("button", { name: "Show more comments" }).click();
         await anonymous.getByTestId("pagination-component").waitFor({ state: "hidden" });
+        expect(await messages.count()).toBe(42);
         expect(await anonymous.getByText(reply, { exact: true }).count()).toBe(1);
       }
 

@@ -660,6 +660,29 @@ try {
 
 Only the changed runs should fail. They invert the observation on the fragment change at **Keep the initial notice until the answer reloads**. The normal Worker run also checks keyboard focus after deleting an answer with a published response. Compare `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/answer-fragment/` directory by viewer, question state, step and width. See the [results and limits](../../migration/remediation/G15d-answer-fragment.md).
 
+## Follow an answer beyond the first page
+
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2832 and 2833 free. The [comparison](test/paged-answer.test.ts) uses a tall public article and 24 dated questions per width. A second subscriber answers question 22. Both subscribers use the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/paged-answer.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/paged-answer.test.ts --mode changed --reporter=verbose
+    pnpm parity test/paged-answer.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They move the question to the front of the observed list at **Keep the linked thread in Best order across pages**. Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/parity/test-results/paged-answer/` directory by step and width. The browser keeps its own scroll position during capture. See the [results and limits](../../migration/remediation/G15d-paged-answer.md).
+
+The restored Worker run also holds page two while the reader follows the same link again. Check for one page request and one highlighted answer. This extra check exercises the Worker’s loading sequence and skips both Ghost builds.
+
 ## Edit an answer after following its link
 
 Follow the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2830 and 2831 free. In the [comparison](test/edit-answer.test.ts), the answering subscriber opens a hidden or deleted question, changes just the fragment to the answer and waits for the highlight to fade. The subscriber edits that answer, saves and reloads. A guest and the subscriber then read the thread through the member API.

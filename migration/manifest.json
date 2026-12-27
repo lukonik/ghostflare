@@ -2219,7 +2219,7 @@
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
         "gaps": ["G02", "G06", "G15"],
-        "issues": [36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144],
+        "issues": [36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145],
         "status": "in-progress",
         "evidence": [
           "#36 · migration/sessions/phase-7.md · packages/parity/test/comments-browser.test.ts follows e2e/tests/public/comments-permissions.test.ts, e2e/tests/public/comment-replies.test.ts and clients/comments-ui/test/e2e/disabled-member.test.ts. See packages/parity/README.md for five desktop pairs.",
@@ -2235,7 +2235,8 @@
           "#140 · G15d · migration/remediation/G15d-parent-link.md · packages/parity/test/parent-link.test.ts · At 1280 and 390 pixels both Ghost builds and the Worker agreed on the notice, count, placeholder, redaction, surviving answer and highlight in 64 visits and on eight fragment changes.",
           "#141 · G15d · migration/remediation/G15d-middle-reply.md · packages/parity/test/middle-reply.test.ts · Both local Ghost clients and the Worker retained the visible response and matched notices, actions, nesting, counts, URLs and highlights across 64 visits per build at 1280 and 390 pixels.",
           "#142 · G15d · migration/remediation/G15d-answer-fragment.md · packages/parity/test/answer-fragment.test.ts · Across eight journeys per build both Ghost clients and the Worker kept the unavailable question notice when readers followed its answer on the same page. The answer stayed centered as its highlight faded. Reload cleared the notice.",
-          "#144 · G15d · migration/remediation/G15d-edit-answer.md · packages/parity/test/edit-answer.test.ts · In four journeys per build the two Ghost clients and the Worker kept the notice, position and fragment when the subscriber edited an answer. Reload highlighted the new text and cleared the notice. Guest and subscriber reads kept the question redacted."
+          "#144 · G15d · migration/remediation/G15d-edit-answer.md · packages/parity/test/edit-answer.test.ts · In four journeys per build the two Ghost clients and the Worker kept the notice, position and fragment when the subscriber edited an answer. Reload highlighted the new text and cleared the notice. Guest and subscriber reads kept the question redacted.",
+          "#145 · G15d · migration/remediation/G15d-paged-answer.md · packages/parity/test/paged-answer.test.ts · At both widths both Ghost clients and the Worker kept question 22 and its answer in order among 24 threads. Save preserved the address and position. Reload highlighted the revision. Both subscribers reread the two pages."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2251,7 +2252,8 @@
           "#140 · Independent review caught a same-page change from the answer to the hidden question. The regression check passed after separating that navigation from an initial visit. Visual review covered 64 pairs. See migration/sessions/phase-8.5.md for the work commit.",
           "#141 · Independent review checked the visible response and its controls. Desktop footer spacing and reverse fragment changes remain open. See migration/sessions/phase-8.5.md for the work commit.",
           "#142 · Visual review caught a focus outline around the answer. The new row focus check and deletion safeguard passed. Code review confirmed both corrections and flagged editing before reload for separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
-          "#144 · Independent code review prompted a wait for the count refresh and flagged links beyond the first page. Visual review covered 24 matched sets. The desktop footer difference remains. See migration/sessions/phase-8.5.md for the work commit."
+          "#144 · Independent code review prompted a wait for the count refresh and flagged links beyond the first page. Visual review covered 24 matched sets. The desktop footer difference remains. See migration/sessions/phase-8.5.md for the work commit.",
+          "#145 · Independent code review prompted a regression for following the link again during pagination. Visual review covered 12 sets of three captures. The Worker discussion sat about two to three pixels lower. Top-level links to later questions remain open. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -2813,6 +2815,46 @@
             "target": "apps/worker/src/source/comments.js resolves the answer on a fresh page load and centers and marks the saved paragraph.",
             "gaps": ["G15"],
             "issues": [144]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Look up the published answer missing from the first twenty threads on a direct article link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js reads the missing answer with its post and verifies the article before fetching further pages.",
+            "gaps": ["G15"],
+            "issues": [145]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Load the pages through the answer’s parent in Best order with the surrounding threads intact",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js uses the existing page reader until the parent appears, sharing a pending page read across jumps.",
+            "gaps": ["G15"],
+            "issues": [145]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/pagination.tsx",
+            "operation": "Hide the pagination control when the linked answer brings the last page into the discussion",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js updates the remaining page and hides the button when the list ends.",
+            "gaps": ["G15"],
+            "issues": [145]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Retain the loaded threads and replace the edited answer once under its original question",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js refreshes the loaded pages after the member update, preserving thread order and relationships.",
+            "gaps": ["G15"],
+            "issues": [145]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Center and mark the later answer on entry and reload while preserving the reading position on Save",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js centers and highlights the linked answer on entry and reload, skipping the second jump after edits. apps/worker/src/source/comments.css keeps the loading line at 22px.",
+            "gaps": ["G15"],
+            "issues": [145]
           }
         ]
       }

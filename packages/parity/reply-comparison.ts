@@ -391,7 +391,7 @@ async function compare(
 
 export async function withReplyReaders(
   port: number,
-  run: (staff: Page, author: Page, reader: Page) => Promise<void>,
+  run: (staff: Page, author: Page, reader: Page, authorId: string) => Promise<void>,
 ) {
   await withMemberPublication(
     async ({ page: staff, password, origin, openViewer, mailUrl }) => {
@@ -400,12 +400,12 @@ export async function withReplyReaders(
       await setMode(staff, "all");
       const author = await openViewer();
       const reader = await openViewer();
-      await signInReader(author, staff, mailUrl, fixture.email, authorName, 1);
+      const authorId = await signInReader(author, staff, mailUrl, fixture.email, authorName, 1);
       await signInReader(reader, staff, mailUrl, readerEmail, readerName, 2);
       for (const page of [author, reader]) await loadLocalComments(page, bundle);
       for (const viewport of viewports) {
         for (const page of [author, reader]) await page.setViewportSize(viewport);
-        await run(staff, author, reader);
+        await run(staff, author, reader, authorId);
       }
     },
     { port },

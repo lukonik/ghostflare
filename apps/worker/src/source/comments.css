@@ -910,6 +910,11 @@
   font-weight: 500;
 }
 
+.gh-comments-status {
+  /* Keep scroll anchoring symmetric when the loading message appears and clears. */
+  line-height: 22px;
+}
+
 .gh-comments-more {
   margin-top: 15px;
   border: var(--line);

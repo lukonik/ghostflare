@@ -891,13 +891,23 @@ function discussion(section) {
         const result = await request(commentPath(id) + "?include=post");
         const [comment] = (await result.json()).comments;
         if (comment.post?.id !== postId || superseded()) return;
-        // Request the default relations, including replies, after verifying the article.
-        const thread = await request(commentPath(comment.parent_id || id));
-        const [root] = (await thread.json()).comments;
-        if (superseded()) return;
-        if (!document.getElementById(`ghost-comments-${root.id}`)) {
-          const row = renderThread(root);
-          if (row) list.prepend(row);
+        if (comment.status === "published" && comment.parent_id && nextPage) {
+          // Keep the surrounding threads in order and include these pages in later edits.
+          const parent = "ghost-comments-" + comment.parent_id;
+          while (nextPage && !document.getElementById(parent)) {
+            // A newer fragment may need the page an earlier jump is still fetching.
+            const pending = pendingLoad ?? load(false, { followingLink: true });
+            if (!(await pending) || superseded()) return;
+          }
+        } else {
+          // Request the default relations, including replies, after verifying the article.
+          const thread = await request(commentPath(comment.parent_id || id));
+          const [root] = (await thread.json()).comments;
+          if (superseded()) return;
+          if (!document.getElementById(`ghost-comments-${root.id}`)) {
+            const row = renderThread(root);
+            if (row) list.prepend(row);
+          }
         }
         target = document.getElementById(hash.slice(1));
       } catch {
@@ -943,7 +953,7 @@ function discussion(section) {
 
   async function readPages(
     refresh,
-    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId, afterEdit },
+    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId, afterEdit, followingLink },
   ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
     const requested = sortBy ?? order;
@@ -958,6 +968,7 @@ function discussion(section) {
       const ids = new URLSearchParams({ ids: postId });
       const count =
         !sortBy &&
+        !followingLink &&
         request(`counts/?${ids}`)
           .then((response) => response.json())
           .then((data) => data[postId])
@@ -983,7 +994,7 @@ function discussion(section) {
       order = requested;
       nextPage = page;
       loadedPages = refresh ? read : loadedPages + read;
-      if (!sortBy) {
+      if (!sortBy && !followingLink) {
         const total = await count;
         commentCount.textContent =
           typeof total === "number" ? `${total} ${total === 1 ? "comment" : "comments"}` : "";
@@ -1002,7 +1013,7 @@ function discussion(section) {
           once: true,
         });
         destination.focus({ preventScroll: true });
-      } else void jumpToComment({ replyId, afterEdit });
+      } else if (!followingLink) void jumpToComment({ replyId, afterEdit });
       return true;
     } catch (error) {
       status.textContent = error.message;
