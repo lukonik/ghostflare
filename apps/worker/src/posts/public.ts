@@ -92,12 +92,11 @@ export async function preview(request: Request, env: ThemeEnv) {
   // cookie. Gate the draft before either theme sees it, outside shared caches.
   const active = await activeTheme(env);
   if (active === null) return new Response("Theme unavailable", { status: 503, headers });
-  const member = status !== "anonymous";
   // createPaidMemberShim includes all active paid tiers by default, or
   // just the specified slug, even if that tier has since been archived.
   const access =
     post.visibility === "public" ||
-    (member && post.visibility === "members") ||
+    (status !== "anonymous" && post.visibility === "members") ||
     (status === "paid" &&
       (post.visibility === "paid" ||
         (post.visibility === "tiers" &&
@@ -114,10 +113,13 @@ export async function preview(request: Request, env: ThemeEnv) {
   // An arbitrary uploaded document can replace the referrer policy. Keep
   // private URLs on reviewed Source templates until G05 covers other themes.
   const custom = active ? sourceDefaults : (await sourceSettings(env.THEMES)).values;
-  const response = await renderPage(request, env, active?.source ? active : undefined, custom, {
+  const response = await renderPage(
+    request,
+    env,
+    active?.source ? active : undefined,
+    custom,
     detail,
-    member,
-  });
+  );
   headers.forEach((value, key) => response.headers.set(key, value));
   response.headers.set(
     "content-security-policy",
@@ -407,7 +409,7 @@ async function renderPage(
   env: ThemeEnv,
   active: Awaited<ReturnType<typeof activeTheme>>,
   custom: SourceSettings,
-  preview?: { detail: PublicPost; member: boolean },
+  preview?: PublicPost,
   analytics?: ReturnType<typeof analyticsConfig>,
 ) {
   const { origin, pathname, search } = new URL(request.url);
@@ -431,8 +433,8 @@ async function renderPage(
       : undefined;
   if (archive && !tag && !author) return missingPage();
   if (archive?.[4]) return renderFeed(request, env, tag ?? undefined, author ?? undefined);
-  // A preview UUID grants access to one draft. A related query must use the
-  // authenticated reader even when the preview simulates another audience.
+  // The preview already has its simulated access and body. Source uses the
+  // actual reader for subscription prompts, navigation and related posts.
   const account = request.headers.has("cookie") && (await currentMember(request, env));
   const member = !!account;
   const reader: Reader = account ? { uuid: account.id } : "anonymous";
@@ -440,7 +442,7 @@ async function renderPage(
   const entry = /^\/([^/]+)\/(?:(edit)\/)?$/.exec(pathname);
   const slug = entry?.[1];
   const detail =
-    preview?.detail ??
+    preview ??
     (slug &&
       ((await repo.findPublicBySlug(segment(slug), reader)) ??
         (await createPostRepository(env.DB, "page").findPublicBySlug(segment(slug), reader))));
@@ -569,7 +571,7 @@ async function renderPage(
           }
         : undefined,
       member,
-      preview: preview && { member: preview.member },
+      preview: !!preview,
       theme: active?.name,
     },
     active?.source,

@@ -458,6 +458,28 @@ try {
 
 In Ghost 6.85.0 the member repository can leave status stale on a tier update without a configured provider. The [test preload](ghost-complimentary-tiers.cjs) reports provider readiness only in the async context of a product update when no Stripe client exists. Ghost computes the member status, stores the grant and serves the article. Separately, the Admin browser substitutes local placeholders on settings reads so Ghost offers **Add tier** and serves empty CSS for a blocked font preload. All tier and post writes use the real local APIs. This comparison excludes checkout, actual subscription billing and webhooks. See [G16](../../migration/gaps.md#g16).
 
+## Compare readers of a shared draft
+
+Use the [tier setup](#compare-paid-tiers-and-access) with loopback ports 37810 and 37811 free. Run from the repository root with `PARITY_TARGET` unset. The [shared preview comparison](test/preview-readers.test.ts) uses two signed-in readers, a guest and a tiered draft. One reader holds Harbor Pass. The other starts free, gains the same pass and loses it without signing out.
+
+```powershell
+pnpm build
+try {
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/preview-readers.test.ts --reporter=verbose
+    pnpm parity test/preview-readers.test.ts --mode changed --reporter=verbose
+    pnpm parity test/preview-readers.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Changed mode substitutes the upgrade destination for the first signup link in a copy of the observed actions. Expect **before-guest-free reader actions** to fail on both targets, then check the restored runs. Compare the matching `ghost-` and `worker-` files under the ignored `packages/parity/test-results/preview-readers/` directory. The names give the grant stage, actual reader, simulated audience and width.
+
+Only paid and Harbor Pass previews show the second paragraph. Check the prompt and the three related cards independently. A guest sees Subscribe now and Sign in on a restricted preview, even when the link simulates a free member. A member sees Upgrade your account even when simulating a public visitor. The paid card follows the real grant. See [results and limits](../../migration/remediation/G06b-preview-readers.md).
+
 ## Compare subscription changes
 
 Use Chrome, Docker and frozen dependencies from the workspace root. Leave loopback ports 2372–2374 free. The [comparison](test/billing-access.test.ts) starts a disposable publication, a mailbox and a [local Stripe substitute](stripe-provider.ts). It generates a new signing secret per run. No provider credentials or payment method are needed.

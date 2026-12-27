@@ -3976,6 +3976,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 129,
+    finding: "G06b",
+    group: "ghost",
+    tests: ["preview-readers.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/previews.js",
+        "Gate a shared draft for the explicit audience independently of the reader’s current grant",
+      ],
+      [
+        "ghost/core/frontend/services/theme-engine/middleware/update-local-template-options.js",
+        "Keep the signed-in reader as the theme member while previewing a different audience",
+      ],
+      [
+        "ghost/core/frontend/helpers/tpl/content-cta.hbs",
+        "Offer subscription and sign-in links to guests or an upgrade to signed-in readers when a shared draft is restricted",
+      ],
+      [
+        "ghost/core/frontend/helpers/get.js",
+        "Apply real grants to related excerpts and locks across changes of the simulated draft audience",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

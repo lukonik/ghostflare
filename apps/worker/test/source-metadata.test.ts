@@ -208,7 +208,7 @@ test("only the access-checked excerpt feeds cards and the schema", () => {
   expect(page).toContain('name="description" content="Long"');
   expect(page).toContain('name="twitter:description" content="Short"');
   expect(schema(page)).toMatchObject({ "@type": "Article", description: "Short" });
-  const preview = head({ view: "post", post, preview: { member: true } });
+  const preview = head({ view: "post", post, preview: true, member: true });
   expect(preview).toContain('content="noindex,nofollow"');
   expect(preview).not.toMatch(/<script|og:title|twitter:card/);
   expect(head({ useStructuredData: false })).not.toMatch(

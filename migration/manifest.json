@@ -2801,7 +2801,7 @@
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
-          120, 123, 124, 125, 126
+          120, 123, 124, 125, 126, 129
         ],
         "operations": [
           {
@@ -7432,6 +7432,38 @@
             "target": "apps/worker/src/auth/settings.ts reports paid_members_enabled from the signup policy and provider configuration independently of stored tiers.",
             "gaps": ["G15"],
             "issues": [126]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/previews.js",
+            "operation": "Gate a shared draft for the explicit audience independently of the reader’s current grant",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts computes draft access and filters its body before rendering the preview.",
+            "gaps": ["G06"],
+            "issues": [129]
+          },
+          {
+            "path": "ghost/core/frontend/services/theme-engine/middleware/update-local-template-options.js",
+            "operation": "Keep the signed-in reader as the theme member while previewing a different audience",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts resolves the current account and passes only a preview flag and the gated article to apps/worker/src/source/index.ts alongside the actual reader state.",
+            "gaps": ["G06"],
+            "issues": [129]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/tpl/content-cta.hbs",
+            "operation": "Offer subscription and sign-in links to guests or an upgrade to signed-in readers when a shared draft is restricted",
+            "classification": "port",
+            "target": "apps/worker/src/source/upgrade.liquid checks the article’s access flag and selects the actions using the theme member.",
+            "gaps": ["G06"],
+            "issues": [129]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/get.js",
+            "operation": "Apply real grants to related excerpts and locks across changes of the simulated draft audience",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts queries related posts with the current reader and no tier relation. apps/worker/src/source/post-card.liquid renders the filtered excerpt and lock.",
+            "gaps": ["G06"],
+            "issues": [129]
           }
         ],
         "status": "in-progress",
@@ -7548,7 +7580,8 @@
           "#123 · G15e · migration/remediation/G15e-refusals.md · packages/parity/test/newsletter-editor-refusals.test.ts · On both sites a subject PUT released after deletion returned 404 with the edit message and Post not found context. Later reads still returned 404. There were no editions or messages for the deleted post.",
           "#124 · G15e · migration/remediation/G15e-test-refusals.md · packages/parity/test/newsletter-editor-test-refusals.test.ts · After the Owner cleared a refused subject on a deleted draft, both sites returned 404 with Post not found and null context. The ID and both slugs stayed absent. No submission or edition was created for the deleted draft.",
           "#125 · G15e · migration/remediation/G15e-test-audiences.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Paid and Harbor Pass included the protected paragraph in previews and local proofs on both sites. Channel Pass and free excluded it in HTML and plaintext. Each site accepted eight tests for nonmembers with zero editions and no subscriber message.",
-          "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both sites returned false for paid_members_enabled with two saved tiers and no billing provider. Each accepted two local free proofs without the gated paragraph, subscriber delivery, draft changes or editions."
+          "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both sites returned false for paid_members_enabled with two saved tiers and no billing provider. Each accepted two local free proofs without the gated paragraph, subscriber delivery, draft changes or editions.",
+          "#129 · G06b · migration/remediation/G06b-preview-readers.md · packages/parity/test/preview-readers.test.ts · In 90 shared draft views per site, the selected audience controlled the protected text. The reader session determined the subscription links and related cards before, during and after a complimentary grant."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -7662,7 +7695,8 @@
           "#123 · The comparison checks collision details and preservation of the newer title, subject and body. A direct subject-only edit can bypass Ghost’s timestamp guard. Keep that difference open under G01b.",
           "#124 · Independent review checked the real deletion, POST response, local attempt counts and fresh reads. See migration/sessions/phase-8.5.md for the work commit. Earlier lease changes remain open.",
           "#125 · Review checked the submitted paragraphs, subscriber state and private slugs. Existing-member personalization and live delivery remain outside this test. See migration/sessions/phase-8.5.md for the work commit.",
-          "#126 · Independent review checked the scope of the free proof and unchanged subscriptions. Billing and existing-member personalization remain separate. See migration/sessions/phase-8.5.md for the work commit."
+          "#126 · Independent review checked the scope of the free proof and unchanged subscriptions. Billing and existing-member personalization remain separate. See migration/sessions/phase-8.5.md for the work commit.",
+          "#129 · Independent review checked the separation of reader and preview state and 16 visual pairs. Full previews placed Read more higher on the Worker. Portal interaction and hosted caching remain unverified. See migration/sessions/phase-8.5.md for the work commit."
         ]
       }
     },

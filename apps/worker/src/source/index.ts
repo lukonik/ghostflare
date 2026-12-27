@@ -77,7 +77,7 @@ export interface SourceOptions {
   };
   discussion?: { postId: string; member?: string; paid: boolean; disabled: boolean };
   theme?: string;
-  preview?: { member: boolean };
+  preview?: boolean;
 }
 
 // Only reviewed Source files may use raw HTML and bundled partials. Sandboxed
@@ -216,7 +216,6 @@ function present(post: SourcePost, origin: string, member: boolean, listing = fa
     access:
       post.access ?? (post.visibility === "public" || (post.visibility === "members" && member)),
     audience: audience(post),
-    member,
     url: "/" + encodeURIComponent(post.slug) + "/",
     author: post.authors.map(({ name }) => name).join(", "),
     authors: post.authors.map((author) => ({
@@ -305,9 +304,7 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   const { title, description } = site;
   const { tag, author, custom } = options;
   const post =
-    options.view !== "index" && options.post
-      ? present(options.post, origin, options.preview?.member ?? member)
-      : null;
+    options.view !== "index" && options.post ? present(options.post, origin, member) : null;
   const media = post && /class="kg-card kg-(file|audio|video)-card/.test(post.html);
   // Previews stay script-free. Use native playback inside the sandbox and
   // leave the stored HTML and public players untouched.
