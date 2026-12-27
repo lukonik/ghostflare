@@ -734,6 +734,29 @@ Revisit as a guest and both subscribers at every stage. Hiding the last reply le
 
 Changed mode substitutes three for the owner’s hidden count. Expect four **Owner count** failures across the two cases and eight **fragment at** failures in the preceding comparison. Both restored runs should pass. Compare captures under `test-results/source-moderation/` and `test-results/answer-moderation/` by role, state and width.
 
+## Return to Admin from a Source reply
+
+Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2927 and 2928 free. The [comparison](test/view-in-admin.test.ts) uses the [same reported answer](discussion-fixture.ts), two free subscribers, a staff-only owner and a local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/view-in-admin.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/view-in-admin.test.ts --mode changed --reporter=verbose
+    pnpm parity test/view-in-admin.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+In the answer panel choose **View on post** beside the two links. Once the highlight clears, open that message’s menu and follow **View in admin**. Check the new tab for one answer with a report and one reply. Choose **Show all comments**, then use browser Back. The same answer should return without a third list request. Repeat on “Thank you.” and check for zero reports and replies. Use a pointer at 1280 pixels and Enter on the Source link and Show all comments at 390 pixels.
+
+Changed mode substitutes the other reply’s ID in each observation. Expect four **selected ID** failures, then a pass on each restored run. Compare the captures under `test-results/view-in-admin/` by message, stage and width. See [results and limits](../../migration/remediation/G15d-view-in-admin.md).
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

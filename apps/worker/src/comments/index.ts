@@ -85,8 +85,16 @@ function listOptions(url: URL, options: CommentList) {
   if (options.staffId && options.parentId) options.order = "oldest";
   const filter = url.searchParams.get("filter");
   if (!filter) return options;
-  // Admin's useThreadComments sends one complete expression for the same target.
+  // These are complete Admin browse expressions, never public or partial filters.
   if (options.browseAll && url.searchParams.getAll("filter").length === 1) {
+    const selected = /^id:'([a-f0-9]{24})'$/.exec(filter);
+    if (selected) return { ...options, commentId: selected[1] };
+    const range = /^created_at:>='([^']+)'\+created_at:<'([^']+)'$/.exec(filter);
+    if (range) {
+      const iso = z.iso.datetime({ precision: 3 });
+      if (iso.safeParse(range[1]).success && iso.safeParse(range[2]).success)
+        return { ...options, createdRange: { from: range[1], until: range[2] } };
+    }
     const thread = /^\(parent_id:([a-f0-9]{24})\+in_reply_to_id:null\),in_reply_to_id:\1$/.exec(
       filter,
     );

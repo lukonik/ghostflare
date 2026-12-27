@@ -6025,6 +6025,106 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 186,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["view-in-admin.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/comments.tsx",
+        "Open one reply without list filters and push a clean Comments address on Show all comments",
+      ],
+      [
+        "clients/admin/src/comments/analytics/comments-analytics-helpers.ts",
+        "Bound the default list after Show all comments to 3660 days ending at the next publication midnight",
+      ],
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Render the linked reply alone with its author, post title, parent snippet, Hide and action menu",
+      ],
+      [
+        "clients/admin/src/comments/components/thread-link.ts",
+        "Keep the selected ID in the links to the parent and direct replies on the single row",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Distinguish the reported answer with a reply from the unreported response with no replies",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-menu.tsx",
+        "Open the corresponding Source article from each of the two messages in the answer panel",
+      ],
+    ],
+  },
+  {
+    issue: 186,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Request up to 100 newest rows with reply context, counts and either the selected ID or the default date bounds",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/query-client.ts",
+        "Reuse the selected reply on immediate Back without another comments request",
+      ],
+    ],
+  },
+  {
+    issue: 186,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Follow the owner’s View in admin link for the published answer or response without passing the article referrer",
+      ],
+    ],
+  },
+  {
+    issue: 186,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/components/ui/button.tsx",
+        "Activate Show all comments below the selected message by pointer or Enter",
+      ],
+    ],
+  },
+  {
+    issue: 186,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/comments.js",
+        "Require staff browse permission for the exact list address used by View in admin",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Forward the selected ID or half-open creation range to the flat staff list",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Return the selected nested message with its own parent, post, author and counts and preserve the report on the answer",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Apply ID and creation bounds before counting and paging the nondeleted Admin rows",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Show the question snippet for the answer and the linked answer’s plain text for the response in both lists",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

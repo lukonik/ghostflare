@@ -23,7 +23,8 @@ export function threadHref(params: URLSearchParams, id?: string) {
   const next = new URLSearchParams(params);
   if (id) next.set("thread", "is:" + id);
   else next.delete("thread");
-  return next.size ? "#/comments?" + next : "#/comments";
+  const base = params.has("id") ? "#/comments/" : "#/comments";
+  return next.size ? base + "?" + next : base;
 }
 
 export function ReplyContext({

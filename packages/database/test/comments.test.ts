@@ -161,6 +161,39 @@ test("flat Admin threads count and page only immediate replies to the selected c
   });
 });
 
+test("Admin can isolate a reply outside the list date range without changing its parent", async () => {
+  const dated = (day: number) => `2010-01-0${day}T00:00:00.000Z`;
+  const { id } = await comments.add(first, { ...root, staffId: "owner", createdAt: dated(1) });
+  const reply = await comments.add(second, {
+    parentId: id,
+    html: "Answer",
+    staffId: "owner",
+    createdAt: dated(2),
+  });
+  await comments.add(first, { ...root, staffId: "owner", createdAt: dated(3) });
+  const selected = { ...admin, commentId: reply.id };
+  expect(await comments.list(selected)).toMatchObject({
+    total: 1,
+    rows: [{ id: reply.id, parent_id: id }],
+  });
+  const createdRange = { from: dated(1), until: dated(2) };
+  expect(await comments.list({ ...admin, createdRange })).toMatchObject({
+    total: 1,
+    rows: [{ id }],
+  });
+  expect(await comments.list({ ...selected, createdRange })).toEqual({ total: 0, rows: [] });
+  await expect(comments.list({ ...selected, staffId: "writer" })).rejects.toMatchObject({
+    code: "forbidden",
+  });
+  for (const filter of [{ commentId: reply.id }, { createdRange }]) {
+    await expect(comments.list({ ...thread, ...filter })).rejects.toMatchObject({
+      code: "forbidden",
+    });
+  }
+  await comments.remove(second, reply.id);
+  expect(await comments.list(selected)).toEqual({ total: 0, rows: [] });
+});
+
 test("reply anchors never cross threads or posts and deleted roots remain valid", async () => {
   const postId = "second";
   await createPostRepository(db).create({ ...draft, id: postId, slug: postId }, "owner");

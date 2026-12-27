@@ -91,6 +91,8 @@ export type CommentList = Actor & {
   includeNested?: boolean;
   browseAll?: boolean;
   directReplyTo?: string;
+  commentId?: string;
+  createdRange?: { from: string; until: string };
   status?: CommentStatus;
   reported?: boolean;
   createdBefore?: string;
@@ -421,7 +423,11 @@ export function createCommentRepository(binding: D1Database) {
         throw new RangeError("Invalid page or limit");
       const admin = staffId !== undefined;
       const flat = admin && (options.browseAll ?? (postId === undefined && parentId === undefined));
-      if (directReplyTo !== undefined && !flat) throw new CommentError("forbidden");
+      if (
+        !flat &&
+        (directReplyTo !== undefined || options.commentId !== undefined || options.createdRange)
+      )
+        throw new CommentError("forbidden");
       const threaded = !flat && parentId === undefined;
       const check = sql`case ${permission(staffId, flat)} end`;
       const scope =
@@ -435,6 +441,8 @@ export function createCommentRepository(binding: D1Database) {
         ${admin ? sql`` : sql`and exists (select 1 from posts where id = c.post_id and status = 'published')`}
         ${postId !== undefined ? sql`and c.post_id = ${postId}` : sql``}
         ${flat ? sql`and c.status <> 'deleted'` : sql`and c.id in (select id from display)`}
+        ${options.commentId !== undefined ? sql`and c.id = ${options.commentId}` : sql``}
+        ${options.createdRange ? sql`and c.created_at >= ${options.createdRange.from} and c.created_at < ${options.createdRange.until}` : sql``}
         ${
           parentId !== undefined
             ? sql`and c.parent_id = ${parentId}`

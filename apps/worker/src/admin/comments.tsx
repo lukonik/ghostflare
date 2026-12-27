@@ -68,6 +68,16 @@ const filters = [
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+// Ghost bounds the default list to 3,660 publication days, including today.
+// View in admin looks up a single ID independently of that window.
+function allCommentsFilter() {
+  const end = new Date();
+  end.setUTCHours(24, 0, 0, 0);
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - 3660);
+  return `created_at:>='${start.toISOString()}'+created_at:<'${end.toISOString()}'`;
+}
+
 function postLink({ id, post }: Comment) {
   if (!post?.url || !URL.canParse(post.url, location.origin)) return;
   const url = new URL(post.url, location.origin);
@@ -97,7 +107,9 @@ function CommentMetrics({
       className={
         inThread
           ? "flex items-center gap-6 text-[11px] leading-[16.5px]"
-          : "flex items-center gap-3 font-['Koenig_Inter',sans-serif] text-xs sm:gap-5"
+          : params.has("id")
+            ? "ml-2 flex items-center gap-6 text-[11px] leading-[16.5px] tabular-nums"
+            : "flex items-center gap-3 font-['Koenig_Inter',sans-serif] text-xs sm:gap-5"
       }
     >
       <Tooltip>
@@ -126,6 +138,7 @@ function CommentMetrics({
         <span
           key={label}
           aria-label={label}
+          data-testid={label.toLowerCase() + "-metric"}
           role="group"
           title={label}
           className="flex items-center gap-1"
@@ -141,22 +154,25 @@ function CommentMetrics({
 
 export function Comments({ staffId, path }: { staffId: string; path: string }) {
   const params = new URLSearchParams(path.split("?")[1]);
-  const filter = filters.find(({ value }) => value === params.get("filter"))?.value ?? "";
+  const selected = /^is:([a-f0-9]{24})$/.exec(params.get("id") ?? "")?.[1];
+  const statusFilter = filters.find(({ value }) => value === params.get("filter"))?.value ?? "";
+  const filter = selected ? `id:'${selected}'` : statusFilter || allCommentsFilter();
   const listKey = ["admin", "comments", staffId];
   const client = useQueryClient();
   const [disable, setDisable] = useState<{ member: CommentMember; commentId: string }>();
   const [hidePrevious, setHidePrevious] = useState(false);
   const list = useInfiniteQuery({
     queryKey: [...listKey, filter],
+    staleTime: selected ? 5 * 60_000 : 0,
     initialPageParam: 1,
     queryFn: ({ pageParam }) => {
       const search = new URLSearchParams({
-        page: String(pageParam),
-        limit: "30",
-        include: adminCommentIncludes,
+        limit: !selected && statusFilter ? "30" : "100",
         order: "created_at desc",
+        include: adminCommentIncludes,
+        filter,
       });
-      if (filter) search.set("filter", filter);
+      if (pageParam > 1) search.set("page", String(pageParam));
       return getAdmin<CommentsResponse>(`comments/?${search}`);
     },
     getNextPageParam: ({ meta }) => meta.pagination.next,
@@ -206,19 +222,22 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
     const { id, status, member, pinned, parent_id } = comment;
     const hidden = status === "hidden";
     const url = postLink(comment);
+    const compact = inThread || !!selected;
     return (
       <div
         className={
           inThread
             ? "mt-4 flex flex-wrap items-center gap-3 text-[12px] text-[#6a6b6d]"
-            : "flex flex-wrap items-center gap-3 text-sm text-gray-600"
+            : selected
+              ? "flex flex-wrap items-center gap-3 text-xs text-[#6a6b6d]"
+              : "flex flex-wrap items-center gap-3 text-sm text-gray-600"
         }
       >
         {status !== "deleted" && (
           <Button
             aria-label={hidden ? "Show" : "Hide"}
             className={
-              inThread
+              compact
                 ? "flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium shadow-xs ring-1 ring-black/[0.08] hover:bg-black/5"
                 : "staff-button-outline flex items-center gap-1.5"
             }
@@ -226,11 +245,11 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
             onClick={() => update.mutate({ id, status: hidden ? "published" : "hidden" })}
           >
             {hidden ? (
-              <Eye size={inThread ? 12 : 16} aria-hidden />
+              <Eye size={compact ? 12 : 16} aria-hidden />
             ) : (
-              <EyeOff size={inThread ? 12 : 16} aria-hidden />
+              <EyeOff size={compact ? 12 : 16} aria-hidden />
             )}
-            <span className={inThread ? "max-md:hidden" : undefined}>
+            <span className={inThread ? "max-md:hidden" : selected ? "text-[#0b0c0d]" : undefined}>
               {hidden ? "Show" : "Hide"}
             </span>
           </Button>
@@ -329,24 +348,30 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
   return (
     <main className="min-w-0 flex-1 px-5 py-6 sm:px-10">
       <div className="mx-auto max-w-[1440px]">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-2xl font-bold tracking-tight">Comments</h1>
-          <label className="flex items-center gap-3 text-sm">
-            Status
-            <select
-              className="publication-input"
-              disabled={working}
-              value={filter}
-              onChange={(event) => changeFilter(event.currentTarget.value)}
-            >
-              {filters.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </header>
+        {selected ? (
+          <header className="flex h-14 items-start pt-2 font-['Koenig_Inter',sans-serif]">
+            <h1 className="text-[15px] leading-6 font-semibold">Comments</h1>
+          </header>
+        ) : (
+          <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-2xl font-bold tracking-tight">Comments</h1>
+            <label className="flex items-center gap-3 text-sm">
+              Status
+              <select
+                className="publication-input"
+                disabled={working}
+                value={statusFilter}
+                onChange={(event) => changeFilter(event.currentTarget.value)}
+              >
+                {filters.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </header>
+        )}
         {list.isPending && <p role="status">Loading comments…</p>}
         {list.error && (
           <p role="alert" className="mb-4 text-sm text-red-700">
@@ -369,10 +394,12 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
         {comments && (
           <div
             data-testid="comments-list"
-            className="divide-y divide-black/10 border-y border-black/10"
+            className={selected ? "pt-px" : "divide-y divide-black/10 border-y border-black/10"}
           >
             {comments.length === 0 && (
-              <p className="px-4 py-10 text-center text-sm text-gray-600">No comments found.</p>
+              <p className="px-4 py-10 text-center text-sm text-gray-600">
+                {selected ? "Comment not found" : "No comments found."}
+              </p>
             )}
             {comments.map((comment) => {
               const { id, status, created_at, pinned, member, post } = comment;
@@ -389,7 +416,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                   </span>
                   <div className="min-w-0 grow">
                     {/* Keep Ghost's text measure next to the thumbnail column and wide analytics rail. */}
-                    <div className="lg:mr-[152px] xl:mr-[596px]">
+                    <div className={selected ? "lg:mr-[152px]" : "lg:mr-[152px] xl:mr-[596px]"}>
                       <header className="flex items-center gap-1">
                         <strong className="inline-flex max-w-3/5 shrink-0 items-center gap-1 text-sm leading-5 font-semibold">
                           <span className="truncate">{name}</span>
@@ -421,7 +448,14 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                         >
                           {timestamp(created_at)}
                         </time>
-                        {post && <span className="truncate text-[#626568]">on {post.title}</span>}
+                        {post && (
+                          <span className="truncate text-[#626568]">
+                            on{" "}
+                            <span className={selected ? "font-medium" : undefined}>
+                              {post.title}
+                            </span>
+                          </span>
+                        )}
                         {hidden && <span className="rounded bg-gray-100 px-2 text-xs">Hidden</span>}
                         {pinned && <span className="rounded bg-gray-100 px-2 text-xs">Pinned</span>}
                       </header>
@@ -440,6 +474,16 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                 </article>
               );
             })}
+          </div>
+        )}
+        {selected && comments && (
+          <div className="flex justify-center py-8">
+            <Button
+              className="h-8 rounded-full px-3 font-['Koenig_Inter',sans-serif] text-[13px] font-medium tracking-[0.1px] shadow-xs ring-1 ring-black/[0.08] hover:bg-black/5"
+              onClick={() => changeFilter("")}
+            >
+              Show all comments
+            </Button>
           </div>
         )}
         {list.hasNextPage && (
