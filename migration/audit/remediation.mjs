@@ -5073,6 +5073,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 167,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends paged-answer.test.ts from #145.
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Wait for the linked answer’s parent page before presenting the initial discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content-box.tsx",
+        "Withhold the heading, count, editor, sorting controls and questions while the linked answer loads",
+      ],
+      [
+        "clients/comments-ui/src/components/content/loading.tsx",
+        "Center the spinner in the discussion column above the bottom inset",
+      ],
+      [
+        "clients/comments-ui/src/images/icons/spinner.svg",
+        "Show a rotating half ring while fetching the opening answer’s page",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Reveal the full discussion before centering the linked answer on entry or return during the same read",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

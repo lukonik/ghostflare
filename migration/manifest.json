@@ -2221,7 +2221,8 @@
         "gaps": ["G02", "G06", "G15"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
-          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166
+          149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
+          167
         ],
         "status": "in-progress",
         "evidence": [
@@ -2260,7 +2261,8 @@
           "#163 · G15d · migration/remediation/G15d-focused-reply.md · packages/parity/test/deep-replies.test.ts · Both local Ghost clients and the Worker refreshed only the question’s replies. Reply 7 appeared on desktop and behind a second link on the phone. Fresh reads preserved all eight messages and the direct link marked only the new answer.",
           "#164 · G15d · migration/remediation/G15d-focused-edit.md · packages/parity/test/deep-replies.test.ts · Both Ghost builds and the corrected Worker saved reply 5 with one PUT and no discussion reads. The sixth reply remained visible. Reopening retained the revision and the questioner verified all seven messages and relationships.",
           "#165 · G15d · migration/remediation/G15d-pending-answer.md · packages/parity/test/paged-answer.test.ts · Both Ghost builds and the Worker centered and marked the initial answer after a quick return, a return during motion and a stay at the discussion address. One second-page read supplied the remaining threads.",
-          "#166 · G15d · migration/remediation/G15d-full-edit.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the corrected Worker saved a direct answer in the full discussion with one PUT and no additional reads. The nested response remained visible. The questioner verified all three messages and relationships."
+          "#166 · G15d · migration/remediation/G15d-full-edit.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the corrected Worker saved a direct answer in the full discussion with one PUT and no additional reads. The nested response remained visible. The questioner verified all three messages and relationships.",
+          "#167 · G15d · migration/remediation/G15d-loading-answer.md · packages/parity/test/paged-answer.test.ts · Both Ghost clients and the Worker showed the spinner with no messages or controls while the second page was pending. Four reads delivered all 25 messages and only the linked answer was highlighted."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2298,7 +2300,8 @@
           "#163 · Independent review confirmed the question and reply IDs, request scope and retained fallbacks. Visual review of 24 captures found small vertical offsets. Editing in a focused thread remains separate. See migration/sessions/phase-8.5.md for the work commit.",
           "#164 · Independent review confirmed the replacement and refresh guards. Visual review of 30 captures found a small desktop offset. Edits in the ordinary discussion need a separate comparison. See migration/sessions/phase-8.5.md for the work commit.",
           "#165 · Independent review checked navigation ownership, manual reads and the unchanged six-pixel limit. Visual review of 18 captures found a two to four pixel vertical offset. The Worker still shows the first page while Ghost shows a spinner. See migration/sessions/phase-8.5.md for the work commit.",
-          "#166 · Independent review confirmed the reply checks and flagged an overlapping reply read for separate comparison. Visual review of 24 captures confirmed the edit and nesting. The desktop footer remains about 48px lower. See migration/sessions/phase-8.5.md for the work commit."
+          "#166 · Independent review confirmed the reply checks and flagged an overlapping reply read for separate comparison. Visual review of 24 captures confirmed the edit and nesting. The desktop footer remains about 48px lower. See migration/sessions/phase-8.5.md for the work commit.",
+          "#167 · Independent review checked which navigation restores the layout before scrolling. The comparison now alters the measured message count. Visual review of 24 captures matched the spinners and found a two to three pixel offset after loading. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3764,6 +3767,46 @@
             "target": "apps/worker/src/source/comments.js · Close the editor and render the saved answer at the same position without another navigation.",
             "gaps": ["G15"],
             "issues": [166]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Wait for the linked answer’s parent page before presenting the initial discussion",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep the first page available for finding the thread without exposing it to the reader.",
+            "gaps": ["G15"],
+            "issues": [167]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content-box.tsx",
+            "operation": "Withhold the heading, count, editor, sorting controls and questions while the linked answer loads",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.css and comments.js · Hide the discussion below the loading indicator and leave the composer shortcut inactive.",
+            "gaps": ["G15"],
+            "issues": [167]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/loading.tsx",
+            "operation": "Center the spinner in the discussion column above the bottom inset",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.css · Give the spinner a 128px row with a 24px bottom margin and retain the discussion’s 24px bottom padding.",
+            "gaps": ["G15"],
+            "issues": [167]
+          },
+          {
+            "path": "clients/comments-ui/src/images/icons/spinner.svg",
+            "operation": "Show a rotating half ring while fetching the opening answer’s page",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js and comments.css · Draw a half ring inside a 48px square and rotate it with the existing animation.",
+            "gaps": ["G15"],
+            "issues": [167]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Reveal the full discussion before centering the linked answer on entry or return during the same read",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Restore layout in the active navigation before scrolling and highlighting the answer.",
+            "gaps": ["G15"],
+            "issues": [167]
           }
         ]
       }

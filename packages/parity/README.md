@@ -961,6 +961,12 @@ Only the changed runs should fail. They move the question to the front of the ob
 
 The restored Worker run also holds page two while the reader follows the same link again. Check for one page request and one highlighted answer. This extra check exercises the Worker’s loading sequence and skips both Ghost builds.
 
+### Wait for a linked answer on page two
+
+Use the [answer link commands](#follow-an-answer-beyond-the-first-page) with `-t 'A linked answer waits'`. The second subscriber opens their answer on question 22 of 24. While page two is held, check the spinner below the article without moving the reader. No messages, heading, count, editor, sort or pagination controls should be visible. After release, check the four discussion reads, 25 messages in Best order, temporary highlight, landing within six pixels of center and the questioner’s fresh reads.
+
+Compare `loading` and `direct` in `packages/parity/test-results/pending-answer/` by client and viewport. The first image clips the full page around the spinner. The second shows the viewport after landing. Changed mode adds 20 to the visible message count. Expect **Hide page one while the answer loads** to fail at both widths. See the [measurements and review](../../migration/remediation/G15d-loading-answer.md).
+
 ### Return to a linked answer while page two loads
 
 Use the [same commands](#follow-an-answer-beyond-the-first-page) with `-t 'initial answer survives'` to isolate the [three visits](../../migration/remediation/G15d-pending-answer.md). Start at the answer on question 22. Hold the automatic second page and switch to `#ghost-comments`. Return immediately, return during a smooth scroll toward the discussion, then try staying at the discussion address. The test starts the scroll explicitly on both sites for the second visit. Ghost waits for page two before handling fragment changes.

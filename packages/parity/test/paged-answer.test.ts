@@ -1,9 +1,11 @@
+import type { Page, Request } from "playwright";
 import { expect, test } from "vitest";
 import { json, membersComments, opener, reply, thread } from "../comment-fixture";
 import { checkLanding } from "../comment-links";
 import { seedDiscussion } from "../paged-discussion";
 import { worker } from "../member-helpers";
 import { withReplyReaders } from "../reply-comparison";
+import { checkDiscussionReads } from "../submit-question";
 
 const changed = import.meta.env.MODE === "changed";
 const target = worker ? "worker" : process.env.PARITY_COMMENTS_BUNDLE ? "ghost" : "packaged";
@@ -103,7 +105,7 @@ test(
   },
 );
 
-// The Worker renders page one before it requests the linked thread. A second
+// The Worker reads page one before it requests the linked thread. A second
 // navigation can reach the same answer while that page request is still pending.
 test.runIf(worker && !changed)(
   "Following the link again shares the pending page read",
@@ -149,117 +151,172 @@ test.runIf(worker && !changed)(
   },
 );
 
-test(
-  "The initial answer survives a discussion fragment while its page loads",
-  { timeout: 120_000 },
-  async () => {
-    await withReplyReaders(2832, async (staff, author, page, authorId) => {
-      const { post, questions, answer, read } = await seedDiscussion(staff, page, authorId, 24);
-      const article = new URL("/" + post.slug + "/", page.url()).href;
-      const discussion = article + "#ghost-comments";
-      const address = discussion + "-" + answer;
-      const secondPage = (url: URL) =>
-        url.pathname.replace(/\/?$/, "/") === membersComments + "post/" + post.id + "/" &&
-        url.searchParams.get("page") === "2";
-      const root = thread(page);
-      const bodies = root.getByTestId("comment-content");
-      const body = bodies.filter({ hasText: reply });
-      const marks = root.locator("mark");
-      const loading = worker
-        ? root.getByText("Loading comments…", { exact: true })
-        : root.getByTestId("loading");
-      const { width, height } = page.viewportSize()!;
-      const expected = [...questions];
-      expected.splice(questions.indexOf(opener) + 1, 0, reply);
+async function checkLoading(page: Page, address: string) {
+  const section = page.locator(".gh-comments");
+  const root = thread(page);
+  const loading = root.getByTestId("loading");
+  const width = page.viewportSize()!.width;
+  // The comments frame initially reserves 400px, then fits the spinner and bottom inset.
+  await expect.poll(async () => (await section.boundingBox())?.height).toBe(152);
+  const bounds = (await section.boundingBox())!;
+  const row = (await loading.boundingBox())!;
+  const icon = (await loading.locator("svg").boundingBox())!;
+  expect([row.width, row.height, row.y - bounds.y]).toEqual([width === 390 ? 341 : 720, 128, 0]);
+  expect([icon.width, icon.height, icon.y - row.y]).toEqual([48, 48, 28]);
+  expect(icon.x + icon.width / 2).toBeCloseTo(row.x + row.width / 2);
+  expect(Math.abs(icon.x + icon.width / 2 - width / 2)).toBeLessThan(1);
+  const controls = root.locator(
+    "button:visible, a:visible, textarea:visible, [contenteditable=true]:visible",
+  );
+  expect(await controls.count()).toBe(0);
+  for (const name of ["count", "main-form", "comments-sorting-form", "pagination-component"]) {
+    expect(await root.getByTestId(name).isVisible()).toBe(false);
+  }
+  expect(await root.getByRole("heading").count()).toBe(0);
+  expect(await root.getByText("Loading comments…", { exact: true }).isVisible()).toBe(false);
+  // Capture the discussion below the fold without scrolling the reader to it.
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  if (!changed)
+    await page.screenshot({
+      path: `test-results/pending-answer/${target}-loading-${width}.png`,
+      fullPage: true,
+      clip: { x: 0, y: Math.round(bounds.y) - 100, width, height: 352 },
+    });
+  expect(page.url()).toBe(address);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+}
 
-      for (const visit of ["quick", "moving", "stay"]) {
-        await page.goto("about:blank");
-        let release!: () => void;
-        const gate = new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        let reads = 0;
-        await page.route(secondPage, async (route) => {
-          reads++;
-          await gate;
-          await route.continue();
-        });
-        try {
-          const requested = page.waitForRequest((req) => secondPage(new URL(req.url())));
-          expect((await page.goto(address))?.status()).toBe(200);
-          await requested;
-          await loading.waitFor({ timeout: 5000 });
-          // Ghost has only its spinner. The Worker has already rendered page one.
-          expect(await bodies.allInnerTexts()).toEqual(worker ? questions.slice(0, 20) : []);
-          expect(await marks.count()).toBe(0);
-          expect(await page.goto(discussion)).toBeNull();
-          if (visit === "moving") {
-            // Ghost hasn't mounted its fragment listener yet. Start the same
-            // movement on each site and return between two actual scroll frames.
-            await page
-              .locator(".gh-comments")
-              .evaluate((section) =>
-                section.scrollIntoView({ behavior: "smooth", block: "start" }),
-              );
-            await page.waitForFunction(() => scrollY > 50, null, { timeout: 3000 });
-          }
-          if (visit !== "stay") {
-            const lookup =
-              worker &&
-              page.waitForResponse(
-                (res) => new URL(res.url()).pathname === membersComments + answer + "/",
-              );
-            expect(await page.goto(address)).toBeNull();
-            if (lookup) await (await lookup).finished();
-          }
-          if (visit !== "quick") {
-            const motion = await page.locator(".gh-comments").evaluate(async (section) => {
-              const before = scrollY;
-              await new Promise(requestAnimationFrame);
-              await new Promise(requestAnimationFrame);
-              return { before, after: scrollY, top: section.getBoundingClientRect().top };
-            });
-            if (visit === "moving") {
-              expect(motion.after).toBeGreaterThan(motion.before);
-              expect(motion.top).toBeGreaterThan(0);
-            } else {
-              expect.soft(motion.after, "Wait for the linked page before scrolling").toBe(0);
-            }
-          }
-          expect(await loading.isVisible()).toBe(true);
-          expect(await body.count()).toBe(0);
-        } finally {
-          release();
-        }
-        await body.waitFor({ timeout: 8000 });
-        await marks.first().waitFor({ timeout: 5000 });
-        expect(await loading.isVisible()).toBe(false);
-        expect(await bodies.allInnerTexts()).toEqual(expected);
-        expect(await root.getByTestId("count").innerText()).toBe("25 comments");
-        expect(await root.getByTestId("pagination-component").isVisible()).toBe(false);
-        expect(await marks.allInnerTexts()).toEqual([reply]);
-        await checkLanding(page, body);
-        const url = visit === "stay" ? discussion : address;
-        expect(page.url()).toBe(url);
-        if (!changed)
-          await page.screenshot({
-            path: `test-results/pending-answer/${target}-${visit}-${width}.png`,
-          });
-        await marks.first().waitFor({ state: "hidden", timeout: 5000 });
-        await checkLanding(page, body);
-        const box = (await body.boundingBox())!;
-        const offset = box.y + box.height / 2 - height / 2;
+test.each([
+  { title: "A linked answer waits for page two before showing the discussion", visits: ["direct"] },
+  {
+    title: "The initial answer survives a discussion fragment while its page loads",
+    visits: ["quick", "moving", "stay"],
+  },
+])("$title", { timeout: 120_000 }, async ({ visits }) => {
+  await withReplyReaders(2832, async (staff, author, page, authorId) => {
+    const { post, questions, answer, read } = await seedDiscussion(staff, page, authorId, 24);
+    const article = new URL("/" + post.slug + "/", page.url()).href;
+    const discussion = article + "#ghost-comments";
+    const address = discussion + "-" + answer;
+    const secondPage = (url: URL) =>
+      url.pathname.replace(/\/?$/, "/") === membersComments + "post/" + post.id + "/" &&
+      url.searchParams.get("page") === "2";
+    const root = thread(page);
+    const bodies = root.getByTestId("comment-content");
+    const body = bodies.filter({ hasText: reply });
+    const marks = root.locator("mark");
+    const loading = root.getByTestId("loading");
+    const { width, height } = page.viewportSize()!;
+    const expected = [...questions];
+    expected.splice(questions.indexOf(opener) + 1, 0, reply);
+
+    for (const visit of visits) {
+      await page.goto("about:blank");
+      const requests: Request[] = [];
+      function record(req: Request) {
+        if (new URL(req.url()).pathname.startsWith(membersComments)) requests.push(req);
+      }
+      if (visit === "direct") page.on("request", record);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reads = 0;
+      await page.route(secondPage, async (route) => {
+        reads++;
+        await gate;
+        await route.continue();
+      });
+      try {
+        const requested = page.waitForRequest((req) => secondPage(new URL(req.url())));
+        expect((await page.goto(address))?.status()).toBe(200);
+        await requested;
+        const visible = bodies.filter({ visible: true });
+        const count = await visible.count();
         expect
           .soft(
-            Math.abs(changed ? offset + 12 : offset),
-            `Keep the answer centered after the mark fades (${visit}, ${width}px)`,
+            changed && visit === "direct" ? count + 20 : count,
+            `Hide page one while the answer loads (${width}px)`,
           )
-          .toBeLessThan(6);
-        expect(page.url()).toBe(url);
-        expect(reads).toBe(1);
-        await page.unroute(secondPage);
+          .toBe(0);
+        await loading.waitFor({ timeout: 5000 });
+        expect(await marks.count()).toBe(0);
+        if (visit === "direct") await checkLoading(page, address);
+        else expect(await page.goto(discussion)).toBeNull();
+        if (visit === "moving") {
+          // Ghost hasn't mounted its fragment listener yet. Start the same
+          // movement on each site and return between two actual scroll frames.
+          await page
+            .locator(".gh-comments")
+            .evaluate((section) => section.scrollIntoView({ behavior: "smooth", block: "start" }));
+          await page.waitForFunction(() => scrollY > 50, null, { timeout: 3000 });
+        }
+        if (visit === "quick" || visit === "moving") {
+          const lookup =
+            worker &&
+            page.waitForResponse(
+              (res) => new URL(res.url()).pathname === membersComments + answer + "/",
+            );
+          expect(await page.goto(address)).toBeNull();
+          if (lookup) await (await lookup).finished();
+        }
+        if (visit === "stay" || visit === "moving") {
+          const motion = await page.locator(".gh-comments").evaluate(async (section) => {
+            const before = scrollY;
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+            return { before, after: scrollY, top: section.getBoundingClientRect().top };
+          });
+          if (visit === "moving") {
+            expect(motion.after).toBeGreaterThan(motion.before);
+            expect(motion.top).toBeGreaterThan(0);
+          } else {
+            expect.soft(motion.after, "Wait for the linked page before scrolling").toBe(0);
+          }
+        }
+        expect(await loading.isVisible()).toBe(true);
+        expect(await visible.count()).toBe(0);
+        expect(await body.count()).toBe(0);
+      } finally {
+        release();
       }
-      await read(author);
-    });
-  },
-);
+      await body.waitFor({ timeout: 8000 });
+      await marks.first().waitFor({ timeout: 5000 });
+      expect(await loading.isVisible()).toBe(false);
+      expect(await bodies.allInnerTexts()).toEqual(expected);
+      expect(await bodies.filter({ visible: true }).count()).toBe(25);
+      expect(await root.getByTestId("count").innerText()).toBe("25 comments");
+      expect(await root.getByTestId("main-form").isVisible()).toBe(true);
+      expect(await root.getByTestId("comments-sorting-form").getByRole("button").innerText()).toBe(
+        "Best",
+      );
+      expect(await root.getByTestId("pagination-component").isVisible()).toBe(false);
+      expect(await marks.allInnerTexts()).toEqual([reply]);
+      await checkLanding(page, body);
+      const url = visit === "stay" ? discussion : address;
+      expect(page.url()).toBe(url);
+      if (!changed)
+        await page.screenshot({
+          path: `test-results/pending-answer/${target}-${visit}-${width}.png`,
+        });
+      await marks.first().waitFor({ state: "hidden", timeout: 5000 });
+      await checkLanding(page, body);
+      const box = (await body.boundingBox())!;
+      const offset = box.y + box.height / 2 - height / 2;
+      expect
+        .soft(
+          Math.abs(changed && visit !== "direct" ? offset + 12 : offset),
+          `Keep the answer centered after the mark fades (${visit}, ${width}px)`,
+        )
+        .toBeLessThan(6);
+      expect(page.url()).toBe(url);
+      expect(reads).toBe(1);
+      await page.unroute(secondPage);
+      if (visit === "direct") {
+        page.off("request", record);
+        await checkDiscussionReads(requests, post.id, { id: answer, secondPage: true });
+      }
+    }
+    await read(author);
+  });
+});

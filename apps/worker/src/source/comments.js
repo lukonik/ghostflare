@@ -42,6 +42,7 @@ function discussion(section) {
       ],
       reply: ["M2 10l8-8v5c6 0 11 3 12 11-3-4-7-5-12-5v5Z"],
       down: ["M1 7.5 12 18.5 23 7.5"],
+      loading: ["M4 12a8 8 0 0 1 16 0"],
       more: ["M4.5 16h.01 M12 16h.01 M19.5 16h.01"],
       link: [
         "M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2",
@@ -266,6 +267,13 @@ function discussion(section) {
     dialog.showModal();
   }
 
+  const loading = node("div", "", "gh-comments-loading");
+  loading.dataset.testid = "loading";
+  loading.setAttribute("role", "status");
+  loading.setAttribute("aria-label", "Loading comments");
+  loading.hidden = true;
+  loading.append(controlIcon("loading"));
+  section.prepend(loading);
   const intro = node("div", "", "gh-comments-intro");
   const commentCount = node("span", "", "gh-comments-muted");
   commentCount.dataset.testid = "count";
@@ -584,6 +592,7 @@ function discussion(section) {
       document.addEventListener("keydown", (event) => {
         if (
           event.key.toLowerCase() !== "c" ||
+          !loading.hidden ||
           event.repeat ||
           event.isComposing ||
           event.ctrlKey ||
@@ -1169,6 +1178,7 @@ function discussion(section) {
     // or start a competing scroll. A return still verifies the answer.
     if (hashChange && hash === "#ghost-comments" && read?.openingAnswer) return;
     let followingAnswer = hashChange && id && id === read?.openingAnswer;
+    if (hashChange && !followingAnswer) loading.hidden = true;
     if (read?.openingAnswer && !followingAnswer) read.openingAnswer = undefined;
     // A newer jump can keep the same hash, for example when a comment saves.
     const current = ++navigation;
@@ -1271,6 +1281,10 @@ function discussion(section) {
           target = document.getElementById(hash.slice(1));
       } catch {
         if (superseded()) return;
+      } finally {
+        // A return to the same answer can resume from the shared page read first.
+        // The active jump needs the full layout before it scrolls to the row.
+        if (!superseded()) loading.hidden = true;
       }
     }
     // A placeholder retains its ID for the answers below it. Ghost only
@@ -1412,6 +1426,15 @@ function discussion(section) {
       roots = refresh ? comments : [...roots, ...comments];
       order = requested;
       nextPage = page;
+      // Don't expose page one while the initial link still needs a later thread.
+      // The first read must finish before that navigation can request another page.
+      if (
+        !loadedPages &&
+        nextPage &&
+        linkedId() &&
+        !document.getElementById(location.hash.slice(1))
+      )
+        loading.hidden = false;
       loadedPages = refresh ? read : loadedPages + read;
       if (!sortBy && !appending) updateCount(await count);
       more.hidden = !nextPage;
@@ -1445,6 +1468,7 @@ function discussion(section) {
       return true;
     } catch (error) {
       if (manual && pendingLoad !== current) return false;
+      loading.hidden = true;
       status.textContent = error.message;
       retry.hidden = false;
       return false;
