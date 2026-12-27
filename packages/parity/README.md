@@ -632,6 +632,29 @@ Report the answer once as the questioner. As the owner, click the zero beside â€
 
 Changed mode substitutes the question ID for the answer ID in a copy of the responseâ€™s reply target. Expect **Direct reply target** failures at both widths. The restored runs should pass. Compare `test-results/admin-thread/` with the [paired results](../../migration/remediation/G15d-admin-thread.md).
 
+## Follow reply context in Admin Comments
+
+Follow the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2919 and 2920 free. The [comparison](test/admin-context.test.ts) uses the [reported answer](discussion-fixture.ts) from the [reply count check](#open-a-reply-thread-in-admin-comments). Both free subscribers can comment under All members. Keep mail local.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/admin-context.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/admin-context.test.ts --mode changed --reporter=verbose
+    pnpm parity test/admin-context.test.ts test/admin-thread.test.ts test/report-details.test.ts test/reported-answer.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+As owner, follow **Which pier?** above the reported answer. The panel shows the question and the answer. Choose **Close**. Starting at **Hide** on the same answer, press **Shift+Tab** past both article links to the question. Press **Enter**, then **Back**. Repeat from **Thank you.** using the one-line answer snippet. This time one **Shift+Tab** from **Hide** reaches the link. Check the article, the selected answer and its one response. Verify the report flag in the list and revisit the discussion as both readers.
+
+Changed mode swaps the observed selection with the other message ID in a copy of each result. Expect **Selected question** and **Selected answer** failures at both widths. Restored runs should pass. Compare `test-results/admin-context/` with the [paired results](../../migration/remediation/G15d-admin-context.md).
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

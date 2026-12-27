@@ -5617,6 +5617,94 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 181,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["admin-context.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Show a single line of parent text above each reply and preserve the complete text in the link",
+      ],
+      [
+        "clients/admin/src/comments/components/thread-link.ts",
+        "Address the question from its direct answer and the answer from the next response",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-header.tsx",
+        "Keep the two subscriber names readable above the one-line reply context",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-content.tsx",
+        "Tab backwards from Hide through the two article links in the answer to its question snippet",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Show parent context only when the selected message is itself a reply",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-sidebar.tsx",
+        "Present the article and the selected question or answer above its one immediate response",
+      ],
+    ],
+  },
+  {
+    issue: 181,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Load reply context in the main list with the same Admin relations as the selected message",
+      ],
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Read the selected question or answer and its direct replies by separate paths",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/query-client.ts",
+        "Reuse the pointer reads on keyboard entry without reusing the other message’s replies",
+      ],
+    ],
+  },
+  {
+    issue: 181,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/components/ui/sheet.tsx",
+        "Focus Close after each snippet opens the panel and restore the list on Close or Back",
+      ],
+    ],
+  },
+  {
+    issue: 181,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Provide plain snippets for the first-level and nested rows of the flat Admin list",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Distinguish the two replies on the original question from its one immediate answer",
+      ],
+      [
+        "ghost/core/server/api/endpoints/comment-replies.js",
+        "Omit report counts on the selected answer and retain the flag when listed beneath the question",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Deny the guest and each subscriber all four Admin thread requests made from reply context",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

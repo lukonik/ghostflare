@@ -26,7 +26,30 @@ export function threadHref(params: URLSearchParams, id?: string) {
   return next.size ? "#/comments?" + next : "#/comments";
 }
 
+export function ReplyContext({
+  comment,
+  params,
+}: Pick<ThreadProps, "params"> & { comment: Comment }) {
+  const target = comment.in_reply_to_id || comment.parent_id;
+  if (!target || !comment.in_reply_to_snippet) return null;
+  return (
+    <div
+      className={`mb-1 line-clamp-1 max-w-3xl text-[#88898c] ${comment.status === "hidden" ? "opacity-50" : ""}`}
+    >
+      Replied to:&nbsp;
+      <a
+        data-testid="replied-to-link"
+        className="hover:text-[#0b0c0d] focus-visible:outline-auto"
+        href={threadHref(params, target)}
+      >
+        {comment.in_reply_to_snippet}
+      </a>
+    </div>
+  );
+}
+
 const metrics = "count.direct_replies,count.likes,count.dislikes,count.reports,parent,in_reply_to";
+export const adminCommentIncludes = "member,post,count.replies," + metrics;
 
 function useThreadRead(staffId: string, path: string) {
   return useQuery({
@@ -47,7 +70,6 @@ function ThreadRow({
   comment: Comment;
   children?: ReactNode;
 }) {
-  const target = comment.in_reply_to_id || comment.parent_id;
   const selected = children !== undefined;
   return (
     <div className="flex w-full gap-2 md:gap-3">
@@ -67,16 +89,9 @@ function ThreadRow({
             </time>
             {comment.status === "hidden" && <span>Hidden</span>}
           </div>
-          {selected && target && comment.in_reply_to_snippet && (
-            <div className="mb-1 truncate text-xs leading-[18px] text-[#88898c]">
-              Replied to:&nbsp;
-              <a
-                data-testid="replied-to-link"
-                className="hover:text-black"
-                href={threadHref(params, target)}
-              >
-                {comment.in_reply_to_snippet}
-              </a>
+          {selected && (
+            <div className="text-xs leading-[18px]">
+              <ReplyContext comment={comment} params={params} />
             </div>
           )}
           <div className="mt-2 mb-1 line-clamp-2 wrap-break-word [&_blockquote]:border-l-[3px] [&_blockquote]:pl-3">
@@ -98,7 +113,7 @@ function ThreadPanel({ id, params, staffId, actions }: ThreadProps & { id: strin
     include: "member,post," + metrics,
     filter: "(parent_id:" + id + "+in_reply_to_id:null),in_reply_to_id:" + id,
   });
-  const detail = new URLSearchParams({ include: "member,post,count.replies," + metrics });
+  const detail = new URLSearchParams({ include: adminCommentIncludes });
   const replies = useThreadRead(staffId, "comments/?" + list);
   const selected = useThreadRead(staffId, "comments/" + id + "/?" + detail);
   const comment = selected.data?.comments[0];

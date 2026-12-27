@@ -13,6 +13,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import {
   Check,
+  Dot,
   Ellipsis,
   ExternalLink,
   Eye,
@@ -28,8 +29,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { adminRequest, getAdmin } from "./api";
-import { CommentThread, threadHref } from "./comment-thread";
-import { metricHint } from "./comment-display";
+import { adminCommentIncludes, CommentThread, ReplyContext, threadHref } from "./comment-thread";
+import { answerBody, metricHint, Portrait, timestamp } from "./comment-display";
 import { ReportCount } from "./comment-reports";
 
 export interface CommentMember {
@@ -66,12 +67,6 @@ const filters = [
 ];
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
-function commentText(html: string | null) {
-  const template = document.createElement("template");
-  template.innerHTML = (html ?? "").replace(/<(?:br\b[^>]*|\/(?:p|li|blockquote))>/gi, "\n");
-  return template.content.textContent?.trim();
-}
 
 function postLink({ id, post }: Comment) {
   if (!post?.url || !URL.canParse(post.url, location.origin)) return;
@@ -158,7 +153,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
       const search = new URLSearchParams({
         page: String(pageParam),
         limit: "30",
-        include: "member,post,count.likes,count.dislikes,count.direct_replies,count.reports",
+        include: adminCommentIncludes,
         order: "created_at desc",
       });
       if (filter) search.set("filter", filter);
@@ -332,9 +327,9 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
   }
 
   return (
-    <main className="min-w-0 flex-1 px-6 py-8 sm:px-10 lg:pt-14">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
+    <main className="min-w-0 flex-1 px-5 py-6 sm:px-10">
+      <div className="mx-auto max-w-[1440px]">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-bold tracking-tight">Comments</h1>
           <label className="flex items-center gap-3 text-sm">
             Status
@@ -384,48 +379,62 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
               const hidden = status === "hidden";
               const name = member?.name || "Member";
               return (
-                <article key={id} data-testid="comment-list-row" className="flex gap-3 py-5">
-                  <span
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700"
-                    aria-hidden
-                  >
-                    {name.slice(0, 1).toUpperCase()}
+                <article
+                  key={id}
+                  data-testid="comment-list-row"
+                  className="flex gap-3 pt-4 pb-8 font-['Koenig_Inter',sans-serif] text-[13px] leading-[1.5] tracking-[0.1px] text-[#0b0c0d] md:py-6"
+                >
+                  <span className="mt-0.5 shrink-0" aria-hidden>
+                    <Portrait compact member={member} />
                   </span>
-                  <div className="min-w-0">
-                    <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-                      <strong className="inline-flex items-center gap-1">
-                        {name}
-                        {member?.can_comment === false && (
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={<span />}
-                              data-testid="commenting-disabled-indicator"
-                              aria-label="Comments disabled"
-                              role="img"
-                            >
-                              <MessageCircleOff size={14} className="text-[#88898c]" aria-hidden />
-                            </TooltipTrigger>
-                            <TooltipContent className="z-50 rounded-md bg-black px-2 py-1 text-xs text-white">
-                              Comments disabled
-                            </TooltipContent>
-                          </Tooltip>
-                        )}
-                      </strong>
-                      {post && <span className="text-gray-600">on {post.title}</span>}
-                      <time className="text-xs text-gray-600" dateTime={created_at}>
-                        {timeFormat.format(new Date(created_at))}
-                      </time>
-                      {hidden && <span className="rounded bg-gray-100 px-2 text-xs">Hidden</span>}
-                      {pinned && <span className="rounded bg-gray-100 px-2 text-xs">Pinned</span>}
-                    </header>
-                    <p
-                      className="my-2 text-sm wrap-break-word whitespace-pre-wrap"
-                      data-testid="comment-content"
-                    >
-                      {status === "deleted"
-                        ? "This comment has been deleted."
-                        : commentText(comment.html)}
-                    </p>
+                  <div className="min-w-0 grow">
+                    {/* Keep Ghost's text measure next to the thumbnail column and wide analytics rail. */}
+                    <div className="lg:mr-[152px] xl:mr-[596px]">
+                      <header className="flex items-center gap-1">
+                        <strong className="inline-flex max-w-3/5 shrink-0 items-center gap-1 text-sm leading-5 font-semibold">
+                          <span className="truncate">{name}</span>
+                          {member?.can_comment === false && (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={<span />}
+                                data-testid="commenting-disabled-indicator"
+                                aria-label="Comments disabled"
+                                role="img"
+                              >
+                                <MessageCircleOff
+                                  size={14}
+                                  className="text-[#88898c]"
+                                  aria-hidden
+                                />
+                              </TooltipTrigger>
+                              <TooltipContent className="z-50 rounded-md bg-black px-2 py-1 text-xs text-white">
+                                Comments disabled
+                              </TooltipContent>
+                            </Tooltip>
+                          )}
+                        </strong>
+                        <Dot size={16} className="shrink-0 text-[#88898c]/50" aria-hidden />
+                        <time
+                          className="shrink-0 text-xs text-[#88898c]"
+                          title={timeFormat.format(new Date(created_at))}
+                          dateTime={created_at}
+                        >
+                          {timestamp(created_at)}
+                        </time>
+                        {post && <span className="truncate text-[#626568]">on {post.title}</span>}
+                        {hidden && <span className="rounded bg-gray-100 px-2 text-xs">Hidden</span>}
+                        {pinned && <span className="rounded bg-gray-100 px-2 text-xs">Pinned</span>}
+                      </header>
+                      <ReplyContext comment={comment} params={params} />
+                      <div
+                        className="mt-2 mb-3 text-sm leading-[1.5] wrap-break-word [&_blockquote]:border-l-[3px] [&_blockquote]:pl-3"
+                        data-testid="comment-content"
+                      >
+                        {status === "deleted"
+                          ? "This comment has been deleted."
+                          : answerBody(comment.html, true)}
+                      </div>
+                    </div>
                     {actions(comment)}
                   </div>
                 </article>
