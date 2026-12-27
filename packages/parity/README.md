@@ -563,7 +563,7 @@ Compare the `packaged`, `ghost` and `worker` captures in the ignored `packages/p
 
 ## Follow deep replies
 
-Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860 and 2861 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each of the six replies answers the preceding message.
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2860–2863 free. The [comparison](test/deep-replies.test.ts) alternates two subscribers on a public Source article under **All members**. Each of the six replies answers the preceding message.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -581,9 +581,11 @@ try {
 }
 ```
 
-Only the changed runs should fail. They substitute the last visible reply for the first hidden one in a copy of the link destination. Expect **Continue at the first hidden reply** at both widths. The browser still follows the original link.
+Only the changed runs should fail. Expect six failures on each site. The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The browser follows the real links throughout.
 
 Compare `packaged`, `ghost` and `worker` in the ignored `packages/parity/test-results/deep-replies/` directory. Match the viewport and step. The test centers **Read more replies** before the first click. Browser Back, the parent link and **See full discussion** each have their own landing check. Keep the desktop article first so it has no related reading below the discussion. See [navigation results and limits](../../migration/remediation/G15d-deep-replies.md).
+
+For the [direct link comparison](../../migration/remediation/G15d-direct-reply.md), open the same folder and compare `direct`, `direct-faded`, `reload`, `reload-faded` and `direct-parent`. The subscriber opens the fifth reply in a fresh discussion at each width. Entry and reload should center and briefly mark only that reply. **← Back** should center the earlier message without a mark. To run just this comparison, add `-t 'Open a direct link'` to the commands above. The changed runs then report only the four highlight failures.
 
 ## Compare a reply to a reply
 

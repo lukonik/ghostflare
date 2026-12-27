@@ -4821,6 +4821,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 159,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Open the fifth answer directly on a public article and retain its fragment",
+      ],
+      [
+        "clients/comments-ui/src/utils/thread-graph.ts",
+        "Show replies four through six on desktop and three through six on a phone for the same link",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center the linked fifth reply on direct entry and reload while the ancestor heads the view",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Briefly mark only the fifth reply and keep the same messages in place after the mark fades",
+      ],
+      [
+        "clients/comments-ui/src/components/content/focused-thread.tsx",
+        "Return from a reloaded deep link to the ancestor in the main discussion without a highlight",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

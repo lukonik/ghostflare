@@ -230,6 +230,8 @@ If you [follow a link on the same article](../packages/parity/README.md#follow-a
 
 In a [long exchange](../packages/parity/README.md#follow-deep-replies), choose **Read more replies** after the fourth reply on desktop or the third on a phone. The last visible reply appears at the top of the shorter thread. Choose **← Back** to return to that reply in context or **See full discussion** to return to the discussion heading.
 
+Opening [the fifth reply’s timestamp link](../packages/parity/README.md#follow-deep-replies) directly or reloading it centers and briefly highlights that reply. The first message in the focused view is still reply 4 on desktop or reply 3 on a phone. Choosing **← Back** centers that earlier message in the original discussion.
+
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 
 The [Admin reply list](../packages/parity/README.md#compare-staff-reply-counts) at `GET /ghost/api/admin/comments/{id}/replies/` gives each row a direct reply count, likes, dislikes and reports. Use `?include=count.replies,count.direct_replies` for just the two reply counts. Staff can still read a hidden answer and its snippet. If its author deletes it while the response remains published, everyone gets the answer row with null HTML and `[removed]` in the response snippet.
