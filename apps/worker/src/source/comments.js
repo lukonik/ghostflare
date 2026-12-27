@@ -49,6 +49,7 @@ function discussion(section) {
         "M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2",
       ],
       check: ["M4 12l5 5L20 6"],
+      sent: ["M22 10a10 10 0 1 1-4-6", "M7 12l4 4L22 5"],
       close: ["M1 23 23 1M1 1l22 22"],
       edit: ["M3 17 17 3a3 3 0 0 1 4 4L7 21l-5 1z", "M14 6l4 4"],
       delete: ["M3 6h18M9 6V3h6v3M6 6v15h12V6M10 10v7M14 10v7"],
@@ -132,7 +133,7 @@ function discussion(section) {
   async function request(path, method = "GET", body) {
     const headers = { Accept: "application/json" };
     if (member && method !== "GET") headers["X-Ghostflare-Member"] = member;
-    if (body) headers["Content-Type"] = "application/json";
+    if (body || path.endsWith("/report/")) headers["Content-Type"] = "application/json";
     const response = await fetch(base + path, {
       method,
       headers,
@@ -747,29 +748,74 @@ function discussion(section) {
     return cta;
   }
 
-  let invitationOverlay;
-  function inviteToComment(id) {
-    if (commentingDisabled) return;
-    // Keyboard navigation can reach another reply behind the open prompt.
-    // Keep the most recently chosen answer as the sign-in destination.
-    invitationOverlay?.remove();
+  let activeOverlay;
+  function openPopup(heading, content) {
+    // Keyboard navigation can reach another comment behind the open prompt.
+    activeOverlay?.remove();
     const overlay = node("div", "", "gh-comments-overlay");
     const panel = node("div", "", "gh-comments-popup");
-    const heading = "Join the discussion";
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", heading);
-    const close = button("", null, "gh-comments-close");
+    const close = button("", () => overlay.remove(), "gh-comments-close");
     close.setAttribute("aria-label", "Close");
     close.append(controlIcon("close"));
-    panel.append(invitation(heading, id), close);
+    panel.append(content, close);
     overlay.append(panel);
     overlay.addEventListener("mousedown", (event) => {
       if (event.target === overlay) overlay.remove();
     });
-    panel.addEventListener("click", () => overlay.remove());
     // Ghost leaves keyboard focus on the action until the reader clicks inside.
-    invitationOverlay = overlay;
+    activeOverlay = overlay;
     section.append(overlay);
+    return { panel, overlay };
+  }
+
+  function inviteToComment(id) {
+    if (commentingDisabled) return;
+    const heading = "Join the discussion";
+    const { panel, overlay } = openPopup(heading, invitation(heading, id));
+    panel.addEventListener("click", () => overlay.remove());
+  }
+
+  function reportComment(id) {
+    const heading = "Report this comment?";
+    const content = node("div", "", "gh-comment-report");
+    const { overlay } = openPopup(heading, content);
+    const error = node("p", "", "gh-comments-error");
+    error.setAttribute("role", "alert");
+    const actions = node("div");
+    const submit = button("Report", send, "gh-report-submit");
+    submit.setAttribute("aria-live", "polite");
+    actions.append(
+      submit,
+      button("Cancel", () => overlay.remove()),
+    );
+    content.append(
+      node("h3", heading),
+      node("p", "Your request will be sent to the owner of this site."),
+      error,
+      actions,
+    );
+
+    async function send() {
+      if (submit.dataset.progress) return;
+      error.textContent = "";
+      submit.dataset.progress = "sending";
+      submit.replaceChildren(controlIcon("loading"), "Sending");
+      // Ghost waits a second before dispatch. Keep focus on the same button.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      if (!overlay.isConnected) return;
+      try {
+        await write(commentPath(id) + "report/", "POST");
+        submit.dataset.progress = "sent";
+        submit.replaceChildren(controlIcon("sent"), "Sent");
+        setTimeout(() => overlay.remove(), 750);
+      } catch (failure) {
+        error.textContent = failure.message;
+        delete submit.dataset.progress;
+        submit.textContent = "Report";
+      }
+    }
   }
 
   let activeMenu;
@@ -783,7 +829,7 @@ function discussion(section) {
   );
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      invitationOverlay?.remove();
+      activeOverlay?.remove();
       activeMenu?.close();
     }
   });
@@ -846,6 +892,11 @@ function discussion(section) {
         });
         item.dataset.testid = icon;
         if (icon === "delete") item.className = "gh-comment-delete";
+        if (icon === "report") {
+          const label = node("span", text);
+          label.append(node("span", " comment", "gh-report-detail"));
+          item.replaceChildren(label);
+        }
         item.prepend(controlIcon(icon));
         menu.append(item);
       }
@@ -1113,19 +1164,7 @@ function discussion(section) {
         ]),
       );
     } else if (member && !owns) {
-      const report = (trigger) => {
-        confirmAction(
-          trigger,
-          "Report comment",
-          "Send this comment to the publication for review?",
-          "Report comment",
-          () => write(commentPath(id) + "report/", "POST"),
-          () => {
-            error.textContent = "Comment reported.";
-          },
-        );
-      };
-      controls.append(commentActions(row, [["report", "Report", report]]));
+      controls.append(commentActions(row, [["report", "Report", () => reportComment(id)]]));
     }
     const body = node("div", "", "gh-comment-body");
     body.append(content, controls, error, editor);
@@ -1628,7 +1667,7 @@ function discussion(section) {
   }
 
   window.addEventListener("hashchange", () => {
-    invitationOverlay?.remove();
+    activeOverlay?.remove();
     void jumpToComment({ hashChange: true });
   });
   section.setAttribute("aria-busy", "true");

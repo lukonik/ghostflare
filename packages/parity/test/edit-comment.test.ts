@@ -18,7 +18,8 @@ import {
 } from "../comment-fixture";
 import { checkLanding } from "../comment-links";
 import { fixture } from "../fixture";
-import { admin, withMemberPublication, worker } from "../member-helpers";
+import { initialRoutes, seedDiscussion as seed, twoRoutes } from "../discussion-fixture";
+import { withMemberPublication, worker } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
 import { singlePostFixture } from "../publication";
 import { withReplyReaders } from "../reply-comparison";
@@ -41,44 +42,6 @@ async function capture(page: Page, scene: string) {
     animations: direct && new URL(page.url()).hash ? "allow" : "disabled",
     path: `test-results/edit-comment/${target}-${scene}-${page.viewportSize()?.width}.png`,
   });
-}
-
-async function seed(
-  staff: Page,
-  author: Page,
-  reader: Page,
-  width: number,
-  question = html(opener),
-  answer = html(reply),
-) {
-  const [post] = (
-    await json(
-      await staff.request.post(admin + "posts/", {
-        data: {
-          posts: [{ title: "Sunday crossing " + width, html: fixture.html, status: "published" }],
-        },
-        params: { source: "html" },
-      }),
-      201,
-      "Publish article",
-    )
-  ).posts;
-  expect(post.visibility).toBe("public");
-  async function add(page: Page, body: string, parent_id?: string) {
-    const [comment] = (
-      await json(
-        await page.request.post(membersComments, {
-          data: { comments: [{ post_id: post.id, html: body, parent_id }] },
-        }),
-        201,
-        "Seed discussion",
-      )
-    ).comments;
-    return comment.id as string;
-  }
-  const id = await add(author, question);
-  const child = await add(reader, answer, id);
-  return { path: "/" + post.slug + "/", postId: post.id as string, id, child };
 }
 
 type Discussion = Awaited<ReturnType<typeof seed>>;
@@ -816,16 +779,6 @@ test("Edit a linked answer during and after its highlight", async () => {
 });
 
 const destinations = ["/maps/", "/updates/"];
-function twoRoutes(middle: string, end: string) {
-  const link = (href: string) =>
-    '<a target="_blank" rel="ugc noopener noreferrer nofollow" href="' + href + '">the route</a>';
-  return {
-    text: "Check the route " + middle + " and the route " + end,
-    body: html("Check " + link("/maps/") + " " + middle + " and " + link("/updates/") + " " + end),
-  };
-}
-
-const initialRoutes = twoRoutes("first", "again.");
 
 async function editTwoLinks(
   writer: Page,

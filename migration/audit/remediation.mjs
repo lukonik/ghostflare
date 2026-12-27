@@ -5333,6 +5333,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 176,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["report-comment.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/context-menus/comment-context-menu.tsx",
+        "Offer reporting on another subscriber’s published message and keep guest and author actions distinct",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/not-author-context-menu.tsx",
+        "Reach the responsive report command after Copy link by keyboard or pointer",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/generic-popup.tsx",
+        "Open the report panel over the thread and dismiss it without a write before confirmation",
+      ],
+      [
+        "clients/comments-ui/src/components/popups/report-popup.tsx",
+        "Confirm once, show Sending and Sent and dismiss the successful report on desktop and phone",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Report the selected question or direct answer with one bodyless JSON POST",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Keep the reported message and replies visible while the staff queue gains the selected report",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

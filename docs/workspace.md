@@ -192,6 +192,8 @@ On a public article, guests can tab between **Sign up now** and **Sign in** in t
 
 On a [saved comment](../packages/parity/README.md#compare-a-saved-comment-and-its-author-menu), choose the ellipsis beside Reply. As its author, press **Space** to open the menu, then **Tab** through **Copy link**, **Edit** and **Delete**. Press **Escape** to dismiss it. Copy link leaves the article’s query string out of the shared address. The timestamp takes you to the comment on the current page and keeps the query string.
 
+To [report another member’s comment](../packages/parity/README.md#report-a-question-or-direct-answer), open the ellipsis beside their question or answer. Choose **Report comment** on desktop or **Report** on a phone. Choose **Cancel** to go back without sending. To confirm, choose **Report**. The button shows **Sending** and then **Sent** before the panel closes. Staff can find the comment under **Reported**. Reporting alone leaves the discussion visible.
+
 Choose **Edit** to [correct a saved question](../packages/parity/README.md#compare-edits-to-a-saved-comment). The caret starts at the end. Clearing the field disables **Save**. **Cancel** and **Escape** discard the change. **Save** updates the paragraph. In Chrome, **Ctrl+Enter** inserts a line break and saves. The byline shows **(edited)** and the reply stays visible.
 
 For a question or direct answer with [one link in a single paragraph](../packages/parity/README.md#edit-words-after-a-link), replace the words after the link and choose **Save**. The underlined label should still point to the same destination. Reload as the other subscriber and check the link and any replies.

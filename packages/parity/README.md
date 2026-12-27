@@ -517,6 +517,29 @@ With this filter and `--mode changed`, expect four failures per site at **The fi
 
 To check a line feed inside a saved address, use `-t "newline in its destination"` with ports 2905–2906 free. The question uses `/ma&#10;ps/` for the first link. Open **Edit** and choose **Save** without typing. The link must keep the line feed in its address. In changed mode, replacing the line feed with `<br>` in a copy of the submitted address should fail twice per site at **A newline in the first destination stays inside the link**.
 
+## Report a question or direct answer
+
+Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2907–2910 free. Use the disposable publications and loopback mailbox. The [comparison](test/report-comment.test.ts) uses the [same linked messages](#edit-between-and-after-two-links) on separate articles under All members.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/report-comment.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/report-comment.test.ts --mode changed --reporter=verbose
+    pnpm parity test/report-comment.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+At both widths, the answering subscriber reports the question. On the second article, the questioner reports the direct answer. Start on **Reply**, press **Tab** and **Space** and tab to **Report comment** or **Report**. Only the packaged client skips **Copy link**. Press **Enter**, tab through to **Cancel** and press **Enter**. Reopen and dismiss with the close button. Check that neither action wrote a report.
+
+Reopen and confirm. Expect **Sending**, **Sent**, automatic dismissal and one new entry in the staff queue. Compare the target ID, public thread and reloads with the [paired results](../../migration/remediation/G15d-report.md). The changed runs substitute the other message’s ID in the observed URL. Expect four failures per site at **Report only the selected**. Actual requests remain unchanged. Compare the three builds in `test-results/report-comment/` under this package.
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

@@ -2222,7 +2222,7 @@
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
-          167, 168, 169, 170, 171, 172, 173, 174, 175
+          167, 168, 169, 170, 171, 172, 173, 174, 175, 176
         ],
         "status": "in-progress",
         "evidence": [
@@ -2270,7 +2270,8 @@
           "#172 · G15d · migration/remediation/G15d-further-edits.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the link when adding and revising a second line and when changing the words after a link in a direct answer. Both subscribers saw the same authors, nesting and edits after reload. Guest and cross-member writes were refused.",
           "#173 · G15d · migration/remediation/G15d-quote.md · packages/parity/test/edit-comment.test.ts · On both Ghost clients and the Worker, an unchanged save and a last-word edit kept the two quoted paragraphs, separate final paragraph, hard break and answer. Both subscribers reloaded the edited question. Guest and cross-member writes were refused.",
           "#174 · G15d · migration/remediation/G15d-highlight.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the link in a question or direct answer edited during or after its highlight. The mark stayed out of the editor and the request. Both subscribers saw the revision and replies after reload.",
-          "#175 · G15d · migration/remediation/G15d-two-links.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept two identical labels linked to different destinations after editing between and after them in a question and a direct answer. Both subscribers saw the revised paragraph and replies on reload. An unchanged save kept a line feed inside the first address."
+          "#175 · G15d · migration/remediation/G15d-two-links.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept two identical labels linked to different destinations after editing between and after them in a question and a direct answer. Both subscribers saw the revised paragraph and replies on reload. An unchanged save kept a line feed inside the first address.",
+          "#176 · G15d · migration/remediation/G15d-report.md · packages/parity/test/report-comment.test.ts · On both Ghost clients and the Worker a subscriber could cancel without a write or report another member’s question or direct answer once. The staff queue gained only the selected message. Replies and links remained public."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2317,7 +2318,8 @@
           "#172 · Independent review identified a lost caret during a reply update. The Worker regression in packages/parity/test/deep-replies.test.ts now passes for a draft and a saved break. The #169 decision remains open. See migration/remediation/G15d-further-edits.md for visual review and migration/sessions/phase-8.5.md for the work commit.",
           "#173 · Independent review caught a stored telephone link lost on an unchanged save. The Worker regression checks both the plain display and the preserved destination. See migration/remediation/G15d-quote.md for visual review and migration/sessions/phase-8.5.md for the work commit.",
           "#174 · Independent review checked the filtered editor input and the original highlight timer on replacement. See migration/remediation/G15d-highlight.md for the timing checks and visual comparison and migration/sessions/phase-8.5.md for the work commit.",
-          "#175 · Independent review caught a changed address when Save converted a line feed in an attribute to a break. The regression checks that the address survives an unchanged save. See migration/remediation/G15d-two-links.md for comparisons and migration/sessions/phase-8.5.md for the work commit."
+          "#175 · Independent review caught a changed address when Save converted a line feed in an attribute to a break. The regression checks that the address survives an unchanged save. See migration/remediation/G15d-two-links.md for comparisons and migration/sessions/phase-8.5.md for the work commit.",
+          "#176 · Independent review checked the menu, keyboard and popup behavior, staff queue, shared fixtures and reloads. Phone menu clipping, dismissal during submission and slow responses remain open. See migration/remediation/G15d-report.md and migration/sessions/phase-8.5.md."
         ],
         "operations": [
           {
@@ -4159,6 +4161,54 @@
             "target": "apps/worker/src/source/comments.js · Render the returned question and replies or replace the matching answer with its descendants intact.",
             "gaps": ["G15"],
             "issues": [175]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/comment-context-menu.tsx",
+            "operation": "Offer reporting on another subscriber’s published message and keep guest and author actions distinct",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Check membership and authorship on the question and each reply.",
+            "gaps": ["G15"],
+            "issues": [176]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/not-author-context-menu.tsx",
+            "operation": "Reach the responsive report command after Copy link by keyboard or pointer",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Show the full label on desktop and the short one in a narrow discussion.",
+            "gaps": ["G15"],
+            "issues": [176]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/generic-popup.tsx",
+            "operation": "Open the report panel over the thread and dismiss it without a write before confirmation",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Share the discussion overlay and keep the original message in the tab order.",
+            "gaps": ["G15"],
+            "issues": [176]
+          },
+          {
+            "path": "clients/comments-ui/src/components/popups/report-popup.tsx",
+            "operation": "Confirm once, show Sending and Sent and dismiss the successful report on desktop and phone",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep the submit button focused through feedback and show success after the local response.",
+            "gaps": ["G15"],
+            "issues": [176]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Report the selected question or direct answer with one bodyless JSON POST",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Write to the selected member report endpoint while preserving the existing member check.",
+            "gaps": ["G15"],
+            "issues": [176]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Keep the reported message and replies visible while the staff queue gains the selected report",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Leave the public discussion intact after the 204 response.",
+            "gaps": ["G15"],
+            "issues": [176]
           }
         ]
       }
