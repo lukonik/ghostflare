@@ -6,6 +6,7 @@ function discussion(section) {
   const base = "/members/api/comments/";
   const title = section.querySelector("h2");
   let roots = [];
+  let commentTotal;
   let nextPage = 1;
   let pendingLoad;
   let loadedPages = 0;
@@ -432,13 +433,15 @@ function discussion(section) {
         if (draft) {
           const result = await draft.save(input.value);
           draft.close();
-          await load(true, reply ? { replyId: result.comments[0].id } : { afterEdit: true });
+          await load(true, reply ? { savedId: result.comments[0].id } : { afterEdit: true });
         } else {
-          await addComment(compose(input.value));
+          const result = await addComment(compose(input.value));
           input.value = "";
           update();
           input.blur();
-          await load(true);
+          // Ghost scrolls with the editor header still open. Clearing the busy
+          // state afterward moves the saved text up by the height of the header.
+          await showSavedQuestion(result.comments[0]);
         }
       } catch (failure) {
         error.textContent = failure.message;
@@ -449,6 +452,34 @@ function discussion(section) {
       }
     });
     return element;
+  }
+
+  function showSavedQuestion(saved) {
+    // Keep the existing refresh for unavailable links and incomplete reads.
+    // A concurrent read may already include the new question.
+    if (
+      permalinkStatus.textContent ||
+      pendingLoad ||
+      typeof commentTotal !== "number" ||
+      saved.status !== "published" ||
+      document.getElementById("ghost-comments-" + saved.id)
+    ) {
+      return load(true);
+    }
+    // Ghost prepends the POST response without shifting the loaded page boundary.
+    roots.unshift(saved);
+    list.prepend(renderThread(saved));
+    updateCount(commentTotal + 1);
+    return jumpToComment({ savedId: saved.id });
+  }
+
+  function updateCount(total) {
+    commentTotal = total;
+    commentCount.textContent =
+      typeof total === "number" ? `${total} ${total === 1 ? "comment" : "comments"}` : "";
+    sort.hidden = (total ?? roots.length) <= 1 && !nextPage;
+    if (sort.hidden) showOptions(false);
+    renderIntro(total);
   }
 
   function revealReplyForm(element) {
@@ -857,8 +888,8 @@ function discussion(section) {
 
   let navigation = 0;
   let deferredHash;
-  async function jumpToComment({ replyId, hashChange = false, afterEdit = false } = {}) {
-    // A newer jump can keep the same hash, for example when a reply saves.
+  async function jumpToComment({ savedId, hashChange = false, afterEdit = false } = {}) {
+    // A newer jump can keep the same hash, for example when a comment saves.
     const current = ++navigation;
     deferredHash = undefined;
     clearHighlight?.();
@@ -870,11 +901,11 @@ function discussion(section) {
     if (afterEdit && id && document.getElementById(hash.slice(1))) return;
     // A fragment change keeps the initial notice while moving the highlight.
     if (!hashChange) permalinkStatus.textContent = "";
-    // A saved reply takes the reader to the new text without changing the link.
+    // A saved question or reply takes the reader to the new text without changing the link.
     // While the URL points at another comment, neither row gets a fresh mark.
-    const saved = replyId && document.getElementById("ghost-comments-" + replyId);
+    const saved = savedId && document.getElementById("ghost-comments-" + savedId);
     if (saved) {
-      if (!id || id === replyId) highlight(saved);
+      if (!id || id === savedId) highlight(saved);
       centerComment(saved, "smooth");
       return;
     }
@@ -967,7 +998,7 @@ function discussion(section) {
 
   async function readPages(
     refresh,
-    { focusId, pages = Math.max(1, loadedPages), sortBy, replyId, afterEdit, manual },
+    { focusId, pages = Math.max(1, loadedPages), sortBy, savedId, afterEdit, manual },
   ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
     const requested = sortBy ?? order;
@@ -1013,14 +1044,7 @@ function discussion(section) {
       order = requested;
       nextPage = page;
       loadedPages = refresh ? read : loadedPages + read;
-      if (!sortBy && !appending) {
-        const total = await count;
-        commentCount.textContent =
-          typeof total === "number" ? `${total} ${total === 1 ? "comment" : "comments"}` : "";
-        sort.hidden = (total ?? roots.length) <= 1 && !nextPage;
-        if (sort.hidden) showOptions(false);
-        renderIntro(total);
-      }
+      if (!sortBy && !appending) updateCount(await count);
       more.hidden = !nextPage;
       if (nextPage) {
         const remaining = pagination.total - pagination.page * pagination.limit;
@@ -1042,7 +1066,7 @@ function discussion(section) {
         // A lookup for the previous order must not pull in another page.
         navigation++;
         clearHighlight?.();
-      } else if (!appending) void jumpToComment({ replyId, afterEdit });
+      } else if (!appending) void jumpToComment({ savedId, afterEdit });
       else if (deferredHash === location.hash && document.getElementById(deferredHash.slice(1))) {
         void jumpToComment({ hashChange: true });
       }

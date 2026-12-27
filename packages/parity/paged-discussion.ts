@@ -78,8 +78,10 @@ export async function seedDiscussion(staff: Page, page: Page, authorId: string, 
     member: { name: readerName },
   });
   const path = membersComments + "post/" + post.id + "/";
-  const pages = Math.ceil(total / 20);
-  async function read(viewer: Page, text = reply) {
+  const originals = ids.map((id, index) => ({ id, html: "<p>" + questions[index] + "</p>" }));
+  async function read(viewer: Page, text = reply, added?: { id: string; html: string }) {
+    const expected = added ? [added, ...originals] : originals;
+    const pages = Math.ceil(expected.length / 20);
     for (let number = 1; number <= pages; number++) {
       const data = await json(
         await viewer.request.get(path, { params: { order, page: number, limit: 20 } }),
@@ -88,13 +90,14 @@ export async function seedDiscussion(staff: Page, page: Page, authorId: string, 
       );
       expect(data.meta.pagination).toMatchObject({
         page: number,
-        total,
+        total: expected.length,
         pages,
         next: number < pages ? number + 1 : null,
       });
       expect(data.comments).toMatchObject(
-        ids.slice((number - 1) * 20, number * 20).map((id) => ({
+        expected.slice((number - 1) * 20, number * 20).map(({ id, html }) => ({
           id,
+          html,
           parent_id: null,
           member: { name: authorName },
           status: "published",

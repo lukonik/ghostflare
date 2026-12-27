@@ -4573,6 +4573,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 150,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["linked-submission.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Prepend a subscriber’s new question to the loaded discussion and increment the count including replies",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pagination.tsx",
+        "Keep the remaining question count and the last visible thread after a top-level submission",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Scroll to the new question with the editor expanded and follow the original question or answer again on reload",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Highlight the new question on a plain article and leave both messages unmarked when another comment is linked",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

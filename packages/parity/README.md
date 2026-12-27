@@ -685,6 +685,29 @@ Only the changed runs should fail. The pending case adds a target lookup to a co
 
 Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/unloaded-fragment/` by viewer, link, step and width. The test places Load more 300 pixels below the top of the viewport before the click. It records the resulting position without adjusting the view. Compare `pending`, `pending-loaded` and `pending-reload` with `fragment`, `fragment-loaded` and `reload`. See the results for [a link before Load more](../../migration/remediation/G15d-unloaded-fragment.md) and [a link during Load more](../../migration/remediation/G15d-pending-fragment.md).
 
+## Post a question after following a comment link
+
+Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2840 and 2841 free. The [comparison](test/linked-submission.test.ts) uses two free subscribers and a local mailbox. At each width the author posts a new question after following a link to question 22 of 41 or its answer. A third article has no fragment.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/linked-submission.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($target in 0, 1) {
+    $env:PARITY_WORKER = "$target"
+    pnpm parity test/linked-submission.test.ts --mode changed --reporter=verbose
+    pnpm parity test/linked-submission.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Only the changed runs should fail. They add one to the observed request count at **Saving makes only one discussion request**. To run just the answer link or the plain control append `-t answer` or `-t plain`.
+
+Compare the `packaged`, `ghost` and `worker` screenshots under the ignored `packages/parity/test-results/linked-submission/` by link, step and width. On the plain article the test aligns the count 100 pixels from the top after the discussion loads. Before submission it waits for any initial mark to disappear and the editor to expand. It positions the button 340 pixels below the top of the viewport before clicking. The saved and reloaded views show the resulting positions without further adjustment. See [results and measurements](../../migration/remediation/G15d-linked-submission.md).
+
 ## Sort a discussion after following a link
 
 Use the [discussion setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2836 and 2837 free. The [comparison](test/linked-sorting.test.ts) uses two free subscribers, a guest and loopback mail. A guest and the questioner follow direct links to question 22 of 41 and its answer at both widths.
