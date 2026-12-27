@@ -102,6 +102,7 @@ async function checkStored(
         expect.objectContaining({
           id: child,
           parent_id: id,
+          in_reply_to_id: null,
           status: "published",
           html: html(revisedAnswer ?? reply),
           edited_at: revisedAnswer ? expect.any(String) : null,
@@ -369,6 +370,67 @@ const edits = {
   revise: { remove: "ticket.", type: "pass.", ending: "first.<br>Bring a pass." },
 };
 
+async function openEdit(author: Page, reader: Page, guest: Page, id: string, answer = false) {
+  const endpoint = membersComments + id + "/";
+  const row = thread(author)
+    .getByTestId("animated-comment")
+    .nth(answer ? 1 : 0);
+  const form = row.getByTestId("form");
+  const editor = form.getByTestId("editor");
+  const requests: Request[] = [];
+  function record(req: Request) {
+    if (new URL(req.url()).pathname.startsWith(membersComments)) requests.push(req);
+  }
+  author.on("request", record);
+  await row.getByTestId("more-button").first().getByRole("button").first().click();
+  await row.getByRole("button", { name: "Edit", exact: true }).click();
+
+  async function save(
+    body: string,
+    mutation: { label: string; alter: (html: string) => string },
+    shortcut = false,
+  ) {
+    const stored = body.replace("<br>", "<br />");
+    const [response] = await Promise.all([
+      author.waitForResponse(
+        (res) =>
+          res.request().method() === "PUT" &&
+          new URL(res.url()).pathname.replace(/\/?$/, "/") === endpoint,
+      ),
+      shortcut
+        ? editor.press("Control+Enter")
+        : form.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
+    expect(new URL(response.url()).pathname).toBe(endpoint);
+    expect(new URL(response.url()).search).toBe("");
+    const sent = response.request().postDataJSON();
+    if (changed) {
+      const observed = sent.comments[0];
+      observed.html = mutation.alter(observed.html);
+    }
+    expect.soft(sent, mutation.label).toEqual({ comments: [{ id, html: body }] });
+    const { comments } = await json(response, 200, "Save the formatted comment");
+    expect(comments).toMatchObject([{ id, html: stored, edited_at: expect.any(String) }]);
+    await form.waitFor({ state: "hidden" });
+    expect(await row.evaluate(() => document.activeElement === document.body)).toBe(true);
+    for (const actor of [guest, reader]) {
+      const denial = await actor.request.put(endpoint, {
+        data: { comments: [{ id, html: html("Changed") }] },
+      });
+      expect(denial.status()).toBe(actor === guest ? 401 : 403);
+    }
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toBe(response.request());
+    return { comments, stored };
+  }
+
+  function checkWritesAfterReload() {
+    author.off("request", record);
+    expect(requests.filter((request) => request.method() !== "GET")).toHaveLength(1);
+  }
+  return { row, editor, save, checkWritesAfterReload };
+}
+
 async function editRoute(
   author: Page,
   reader: Page,
@@ -384,20 +446,13 @@ async function editRoute(
   const original = firstLine + (action === "revise" ? ticket : "");
   const text = "Check the route " + ending.replace("<br>", "");
   const body = linked.replace("first.", ending);
-  const stored = body.replace("<br>", "<br />");
-  const endpoint = membersComments + id + "/";
-  const row = thread(author)
-    .getByTestId("animated-comment")
-    .nth(action === "answer" ? 1 : 0);
-  const form = row.getByTestId("form");
-  const editor = form.getByTestId("editor");
-  const requests: Request[] = [];
-  function record(req: Request) {
-    if (new URL(req.url()).pathname.startsWith(membersComments)) requests.push(req);
-  }
-  author.on("request", record);
-  await row.getByTestId("more-button").first().getByRole("button").first().click();
-  await row.getByRole("button", { name: "Edit", exact: true }).click();
+  const { row, editor, save, checkWritesAfterReload } = await openEdit(
+    author,
+    reader,
+    guest,
+    id,
+    action === "answer",
+  );
   await checkCommentInput(editor, original);
   await checkRoute(editor);
   expect(await breaksBeforeCaret(editor)).toBe(savedBreak ? 1 : 0);
@@ -420,47 +475,19 @@ async function editRoute(
     );
   }
   await capture(author, scene + "-editor");
-  const [response] = await Promise.all([
-    author.waitForResponse(
-      (res) =>
-        res.request().method() === "PUT" &&
-        new URL(res.url()).pathname.replace(/\/?$/, "/") === endpoint,
-    ),
-    shortcut
-      ? editor.press("Control+Enter")
-      : form.getByRole("button", { name: "Save", exact: true }).click(),
-  ]);
-  expect(new URL(response.url()).pathname).toBe(endpoint);
-  expect(new URL(response.url()).search).toBe("");
-  const sent = response.request().postDataJSON();
-  if (changed) {
-    const observed = sent.comments[0];
-    observed.html = savedBreak
-      ? observed.html.replace("<br>", "")
-      : observed.html.replace("/maps/", "/other/");
-  }
-  expect
-    .soft(
-      sent,
-      savedBreak ? "Save keeps the existing break" : "The submitted link keeps its destination",
-    )
-    .toEqual({ comments: [{ id, html: body }] });
-  const { comments } = await json(response, 200, "Edit the linked comment");
-  expect(comments).toMatchObject([{ id, html: stored, edited_at: expect.any(String) }]);
-  await form.waitFor({ state: "hidden" });
-  expect(await row.evaluate(() => document.activeElement === document.body)).toBe(true);
-  for (const actor of [guest, reader]) {
-    const denial = await actor.request.put(endpoint, {
-      data: { comments: [{ id, html: html("Changed") }] },
-    });
-    expect(denial.status()).toBe(actor === guest ? 401 : 403);
-  }
-  expect(requests).toHaveLength(1);
-  expect(requests[0]).toBe(response.request());
-  function checkWritesAfterReload() {
-    author.off("request", record);
-    expect(requests.filter((request) => request.method() !== "GET")).toHaveLength(1);
-  }
+  const { comments, stored } = await save(
+    body,
+    savedBreak
+      ? {
+          label: "Save keeps the existing break",
+          alter: (value) => value.replace("<br>", ""),
+        }
+      : {
+          label: "The submitted link keeps its destination",
+          alter: (value) => value.replace("/maps/", "/other/"),
+        },
+    shortcut,
+  );
   return { comments, text, stored, scene, hasBreak, checkWritesAfterReload };
 }
 
@@ -637,6 +664,155 @@ test("Edit words after a link in a direct answer with a response", async () => {
       await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
     }
     checkWritesAfterReload();
+  });
+});
+
+const quote = "<blockquote><p>This is a quote</p><p>This is a new line</p></blockquote>";
+const paragraph = "This is a new paragraph";
+
+async function checkQuote(container: Locator, text: string) {
+  const block = container.locator(":scope > blockquote");
+  expect(await block.count()).toBe(1);
+  expect(await block.locator(":scope > p").allInnerTexts()).toEqual([
+    "This is a quote",
+    "This is a new line",
+  ]);
+  expect(await container.locator(":scope > blockquote + p").allTextContents()).toEqual([text]);
+  expect(
+    await block.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const first = el.firstElementChild!.getBoundingClientRect();
+      const second = el.lastElementChild!.getBoundingClientRect();
+      const after = el.nextElementSibling!.getBoundingClientRect();
+      return [
+        style.borderLeft,
+        first.x - after.x,
+        second.top - first.bottom,
+        after.top - second.bottom,
+      ];
+    }),
+  ).toEqual(["3px solid rgb(255, 26, 117)", 13, 12, 12]);
+}
+
+test("Edit the paragraph after a saved quote or save it unchanged", async () => {
+  await withReplyReaders(2891, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    for (const revise of [false, true]) {
+      const scene = revise ? "quote-revise" : "quote-unchanged";
+      const original = quote + html(paragraph + "<br>");
+      const data = await seed(staff, author, reader, author.viewportSize()!.width, original);
+      const { id, child } = data;
+      async function check(page: Page, text: string, edited: boolean) {
+        await checkThread(page, data, text, edited);
+        const row = thread(page).getByTestId("animated-comment").first();
+        const question = row.getByTestId("comment-content").first();
+        await checkQuote(question, text);
+        expect(await question.innerHTML()).toBe(quote + html(text + "<br>"));
+        expect(await row.getByTestId("animated-comment").count()).toBe(1);
+      }
+      await checkStored(guest, data, original.replace("<br>", "<br />"), false);
+      for (const viewer of [author, reader]) {
+        await viewer.goto(data.path);
+        await check(viewer, paragraph, false);
+      }
+      await capture(author, scene + "-before");
+      const { row, editor, save, checkWritesAfterReload } = await openEdit(
+        author,
+        reader,
+        guest,
+        id,
+      );
+      // On a phone the menu can leave the pointer over Cancel.
+      await author.mouse.move(0, 0);
+      const quotedText = "This is a quoteThis is a new line";
+      await checkCommentInput(editor, quotedText + paragraph);
+      await checkQuote(editor, paragraph);
+      expect(await breaksBeforeCaret(editor)).toBe(1);
+      expect(await row.getByText(reply, { exact: true }).isVisible()).toBe(true);
+      await capture(author, scene + "-opened");
+      const text = revise ? "This is a new message" : paragraph;
+      if (revise) {
+        await author.keyboard.press("ArrowLeft");
+        await checkCommentInput(editor, quotedText + paragraph);
+        expect(await breaksBeforeCaret(editor)).toBe(0);
+        for (let i = 0; i < "paragraph".length; i++) await author.keyboard.press("Backspace");
+        await author.keyboard.type("message");
+        await checkCommentInput(editor, quotedText + text);
+        expect(await breaksBeforeCaret(editor)).toBe(0);
+        await checkQuote(editor, text);
+        await capture(author, scene + "-typed");
+      }
+      const { comments, stored } = await save(quote + html(text + "<br>"), {
+        label: "Save preserves the quote around both paragraphs",
+        alter: (value) => value.replace("<blockquote>", "").replace("</blockquote>", ""),
+      });
+      expect(comments).toMatchObject([
+        {
+          id,
+          parent_id: null,
+          member: { name: authorName },
+          status: "published",
+          replies: [
+            {
+              id: child,
+              parent_id: id,
+              in_reply_to_id: null,
+              html: html(reply),
+              member: { name: readerName },
+              edited_at: null,
+            },
+          ],
+        },
+      ]);
+      await check(author, text, true);
+      await capture(author, scene + "-saved");
+      await checkStored(guest, data, stored, true);
+      for (const viewer of [author, reader]) {
+        await viewer.reload();
+        await check(viewer, text, true);
+        await capture(viewer, scene + (viewer === author ? "-author" : "-reader"));
+      }
+      checkWritesAfterReload();
+    }
+  });
+});
+
+// A stored link can have a non-clickable label in the discussion. Saving
+// unchanged must not replace the stored destination with that display text.
+test.runIf(worker && !changed)("An unchanged quote preserves a display-only link", async () => {
+  await withReplyReaders(2893, async (staff, author, reader, _id, openViewer) => {
+    const guest = await openViewer();
+    const original =
+      quote.replace(
+        "a quote",
+        '<a target="_blank" rel="ugc noopener noreferrer nofollow" href="tel:123">the office</a>',
+      ) + html(paragraph + "<br />");
+    const data = await seed(staff, author, reader, author.viewportSize()!.width, original);
+    await checkStored(guest, data, original, false);
+    await author.goto(data.path);
+    await checkThread(author, data, paragraph, false);
+    const row = thread(author).getByTestId("animated-comment").first();
+    async function checkLabel() {
+      expect(await row.locator("blockquote p").first().innerText()).toBe("This is the office");
+      expect(await row.locator("blockquote a").count()).toBe(0);
+    }
+    await checkLabel();
+    await row.getByTestId("more-button").first().getByRole("button").first().click();
+    await row.getByRole("button", { name: "Edit", exact: true }).click();
+    const [response] = await Promise.all([
+      author.waitForResponse(
+        (res) =>
+          res.request().method() === "PUT" &&
+          new URL(res.url()).pathname === membersComments + data.id + "/",
+      ),
+      row.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
+    const { comments } = await json(response, 200, "Save without changing the quote");
+    expect(comments[0].html).toBe(original);
+    await checkStored(guest, data, original, true);
+    await author.reload();
+    await checkThread(author, data, paragraph, true);
+    await checkLabel();
   });
 });
 

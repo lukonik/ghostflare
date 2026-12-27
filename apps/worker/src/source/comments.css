@@ -735,6 +735,17 @@
   margin-top: 0.6em;
 }
 
+:is(.gh-comment-content, .gh-composer-field [contenteditable]) blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+}
+
+:is(.gh-comment-content, .gh-composer-field [contenteditable])
+  :is(blockquote + p, blockquote p + p) {
+  margin-top: 12px;
+}
+
 .gh-comment-content mark {
   padding-block: 2px;
   color: inherit;

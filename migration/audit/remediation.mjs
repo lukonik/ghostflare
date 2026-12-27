@@ -5245,6 +5245,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 173,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends edit-comment.test.ts from #134.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Open a saved quote and a separate paragraph with the caret after its final break",
+      ],
+      [
+        "clients/comments-ui/src/utils/editor.ts",
+        "Move back across the final break and replace only the last word after the quote",
+      ],
+      [
+        "clients/comments-ui/src/styles/iframe.css",
+        "Indent and separate both quoted paragraphs from the following text in the editor and the discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/form.tsx",
+        "Serialize the two quoted paragraphs and the separate paragraph with one break on both an unchanged and a revised save",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Submit each save after a quote as one update to the original question",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Show the edited label and the existing answer after saving the question with its quote",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

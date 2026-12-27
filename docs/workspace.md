@@ -198,6 +198,8 @@ For a question or direct answer with [one link in a single paragraph](../package
 
 After saving a linked question with **Ctrl+Enter**, reopen **Edit**. Press **Left Arrow** once to edit the words before the break, or start typing on the empty second line. Save, reload and edit the second line again. The link on the first line and the line break should survive both saves.
 
+In a question with [a saved quote followed by a paragraph](../packages/parity/README.md#edit-after-a-saved-quote), choose **Edit**. If the paragraph ends in a line break, press **Left Arrow** once before revising the last word. Choose **Save**. The accent bar should still mark just the quoted paragraphs. Check that the answer stays in place and only the question shows **(edited)**, even on an unchanged save.
+
 On a published article, choose **Reply** under a question to [answer it](../packages/parity/README.md#compare-a-first-reply). The editor opens under your name. **Cancel**, **Escape** in the field or choosing **Reply** again closes it. Send with **Add reply** on desktop or **Reply** on a phone. In Chrome, **Ctrl+Enter** adds a line break before sending. On a plain article URL the new reply appears under the question with a brief highlight.
 
 When you [answer one of two questions](../packages/parity/README.md#compare-reads-after-posting-a-reply), the count increases by one and the questions stay in order. If the author edited the other question while you were reading, reload the article to see the new wording and **(edited)** beside its timestamp.

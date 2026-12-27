@@ -2222,7 +2222,7 @@
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
-          167, 168, 169, 170, 171, 172
+          167, 168, 169, 170, 171, 172, 173
         ],
         "status": "in-progress",
         "evidence": [
@@ -2267,7 +2267,8 @@
           "#169 · G15d · migration/remediation/G15d-reply-draft.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients reset an open edit to the published answer when another reply arrived. The Worker kept the draft and now restores focus and selection. Continued typing changed the saved wording. Editing after delivery agreed. Criterion 2 remains open.",
           "#170 · G15d · migration/remediation/G15d-linked-text.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the relative link and existing reply when the questioner replaced the trailing words. Only unchanged Ctrl+Enter added a hard break. Denials and both subscribers’ reloads agreed at both widths.",
           "#171 · G15d · migration/remediation/G15d-saved-break.md · packages/parity/test/edit-comment.test.ts · After Ctrl+Enter and reload, both Ghost clients and the corrected Worker kept the link, one break and the existing reply when the questioner changed the words before the break. The direct edit added no break. Both subscribers’ reloads and denied edits agreed at both widths.",
-          "#172 · G15d · migration/remediation/G15d-further-edits.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the link when adding and revising a second line and when changing the words after a link in a direct answer. Both subscribers saw the same authors, nesting and edits after reload. Guest and cross-member writes were refused."
+          "#172 · G15d · migration/remediation/G15d-further-edits.md · packages/parity/test/edit-comment.test.ts · Both Ghost clients and the Worker kept the link when adding and revising a second line and when changing the words after a link in a direct answer. Both subscribers saw the same authors, nesting and edits after reload. Guest and cross-member writes were refused.",
+          "#173 · G15d · migration/remediation/G15d-quote.md · packages/parity/test/edit-comment.test.ts · On both Ghost clients and the Worker, an unchanged save and a last-word edit kept the two quoted paragraphs, separate final paragraph, hard break and answer. Both subscribers reloaded the edited question. Guest and cross-member writes were refused."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2311,7 +2312,8 @@
           "#169 · Independent review traced the draft reset to editor recreation and found no further blocker in the focus correction. Visual review of 72 captures confirmed the different saved text after mid-edit delivery at both widths. A maintainer decision is required on draft loss. See migration/sessions/phase-8.5.md for the work commit.",
           "#170 · Independent code review confirmed the link loss on the original Worker and identified a separate question about editing after a saved break. Visual review matched the discussion in 48 captures. The desktop footer difference remains. See migration/sessions/phase-8.5.md for the work commit.",
           "#171 · Independent review verified the caret and request checks and flagged edits with text after the break for separate comparison. Visual review compared 26 Ghost and Worker pairs. The previous desktop footer difference remains on the direct edit. See migration/sessions/phase-8.5.md for the work commit.",
-          "#172 · Independent review identified a lost caret during a reply update. The Worker regression in packages/parity/test/deep-replies.test.ts now passes for a draft and a saved break. The #169 decision remains open. See migration/remediation/G15d-further-edits.md for visual review and migration/sessions/phase-8.5.md for the work commit."
+          "#172 · Independent review identified a lost caret during a reply update. The Worker regression in packages/parity/test/deep-replies.test.ts now passes for a draft and a saved break. The #169 decision remains open. See migration/remediation/G15d-further-edits.md for visual review and migration/sessions/phase-8.5.md for the work commit.",
+          "#173 · Independent review caught a stored telephone link lost on an unchanged save. The Worker regression checks both the plain display and the preserved destination. See migration/remediation/G15d-quote.md for visual review and migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -4025,6 +4027,54 @@
             "target": "apps/worker/src/source/comments.js · Use the returned question or replace the matching answer while keeping its descendants.",
             "gaps": ["G15"],
             "issues": [172]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+            "operation": "Open a saved quote and a separate paragraph with the caret after its final break",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Clone the filtered blocks together and place the caret at the end of the last paragraph.",
+            "gaps": ["G15"],
+            "issues": [173]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/editor.ts",
+            "operation": "Move back across the final break and replace only the last word after the quote",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep the hard break separate from the extra line box used to place the caret.",
+            "gaps": ["G15"],
+            "issues": [173]
+          },
+          {
+            "path": "clients/comments-ui/src/styles/iframe.css",
+            "operation": "Indent and separate both quoted paragraphs from the following text in the editor and the discussion",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.css · Apply the accent border, inset and paragraph spacing in both views.",
+            "gaps": ["G15"],
+            "issues": [173]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/form.tsx",
+            "operation": "Serialize the two quoted paragraphs and the separate paragraph with one break on both an unchanged and a revised save",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Omit the caret placeholder while retaining the edited blocks.",
+            "gaps": ["G15"],
+            "issues": [173]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Submit each save after a quote as one update to the original question",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Send the question ID and HTML in a single member PUT.",
+            "gaps": ["G15"],
+            "issues": [173]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Show the edited label and the existing answer after saving the question with its quote",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Replace the question and its replies with the returned thread.",
+            "gaps": ["G15"],
+            "issues": [173]
           }
         ]
       }

@@ -450,7 +450,7 @@ Only the changed runs should fail. They add ten pixels to a copy of the first me
 
 ## Compare edits to a saved comment
 
-Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853 and 2883–2888 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
+Use the [same local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2808, 2809, 2852, 2853, 2883–2888 and 2891–2892 free. Run the [edit comparison](test/edit-comment.test.ts) from the repository root.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -485,6 +485,14 @@ Try [two more edits](../../migration/remediation/G15d-further-edits.md) on fresh
 For every save check the underlined label, destination, focus, exact PUT and stored paragraph. A guest and the other subscriber should get 401 and 403 respectively when trying to overwrite the revision. Reload as both subscribers. Only the revised comment should show **(edited)**.
 
 The changed runs edit copies of the observed PUTs. Substituting `/other/` on the [first edit](../../migration/remediation/G15d-linked-text.md) of each question or answer should fail eight times per site at **The submitted link keeps its destination**. Removing the break from each later edit should fail six times at **Save keeps the existing break**. Compare the `*-link-*.png` captures in the edit folder.
+
+### Edit after a saved quote
+
+Add `-t "saved quote"` to the [edit commands](#compare-edits-to-a-saved-comment). On two public articles under **All members**, start with [the same saved quote](../../migration/remediation/G15d-quote.md) and another subscriber’s answer. At 1280 and 390 pixels, choose **Edit**. On the first article, immediately choose **Save**. On the second, press **Left Arrow** once, use Backspace nine times, type `message` and choose **Save**.
+
+Check for two paragraphs beside the accent bar followed by a separate paragraph and one saved break. Compare the PUT, response and fresh public read. Reload as both subscribers and check the edited label, bylines and reply. Compare `*-quote-*.png` in the edit folder. The changed runs remove only the enclosing quote tags in copies of the PUTs. Expect four failures per site at **Save preserves the quote around both paragraphs**.
+
+On the Worker, run the restored command with `-t "display-only link"` for the [unchanged save regression](../../migration/remediation/G15d-quote.md#unchanged-links). The telephone label stays plain in the discussion. Verify that the stored destination survives Save.
 
 ## Compare discussion sorting
 
