@@ -959,14 +959,29 @@
   bottom: 24px;
 }
 
-.gh-comment-menu button {
+.gh-comment-menu :is(button, a) {
   padding: 8px 12px;
   gap: 12px;
   border-radius: 4px;
   text-align: left;
 }
 
-.gh-comment-menu button:hover {
+.gh-comment-staff-menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  color: inherit;
+}
+
+.gh-comment-staff-menu button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gh-comments .gh-comment-staff-menu a:not(.gh-button):hover {
+  text-decoration: none;
+}
+
+.gh-comment-menu :is(button:enabled, a):hover {
   background: rgb(0 0 0 / 5%);
 }
 

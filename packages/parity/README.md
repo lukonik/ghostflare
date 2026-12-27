@@ -680,6 +680,33 @@ Open the question again with **Enter**. From **Close** press **Tab** seven times
 
 Changed mode substitutes the current thread’s address for each observed destination. Expect **Answer link** and **Question link** failures at both widths. Restored runs should pass. Compare `test-results/admin-panel/` with the [paired results](../../migration/remediation/G15d-admin-panel.md).
 
+## Open an Admin reply on Source
+
+Follow the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2923 and 2924 free. The [comparison](test/view-on-post.test.ts) uses the [reported answer](discussion-fixture.ts) under All members, two free subscribers, local mail and an owner signed in only to Admin.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/view-on-post.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/view-on-post.test.ts --mode changed --reporter=verbose
+    pnpm parity test/view-on-post.test.ts --reporter=verbose
+    pnpm parity test/admin-panel.test.ts --mode changed --reporter=verbose
+    pnpm parity test/admin-panel.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Choose the reply count beside the reported answer. From **Close**, press **Tab** six times to reach **Comment actions**. Press **Enter** twice. Check the new article tab, the address ending in `#ghost-comments-{answer-id}` and the temporary highlight over the two links. Check the signup prompt and the author’s text after the highlight fades. Open the reply’s menu without choosing a command.
+
+Close the tab. Focus should return to the same button. Press **Tab** twice and repeat for **Thank you.** Check its own ID and highlight. Repeat both trips by pointer. Visit the answer link as a guest and check that no staff menu appears.
+
+Changed mode swaps the two observed fragments without changing navigation. Expect eight **fragment at** failures across both widths. The [panel comparison](#navigate-inside-the-thread-panel) should still detect four changed links. Run both checks again without changed mode. See [paired results and limits](../../migration/remediation/G15d-view-on-post.md) and the captures under `test-results/view-on-post/`.
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

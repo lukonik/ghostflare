@@ -54,6 +54,10 @@ function discussion(section) {
       edit: ["M3 17 17 3a3 3 0 0 1 4 4L7 21l-5 1z", "M14 6l4 4"],
       delete: ["M3 6h18M9 6V3h6v3M6 6v15h12V6M10 10v7M14 10v7"],
       report: ["M4 22V4q4-3 8 0t8 0v11q-4 3-8 0t-8 0"],
+      external: ["M15 3h6v6M10 14 21 3M10 4H4v16h16v-6"],
+      hide: ["M3 3l18 18M9 5q8-2 13 7l-3 4M5 7l-3 5q6 10 14 6M9 9a4 4 0 0 0 6 6"],
+      pin: ["M9 3h6M10 3l-1 9-3 3h12l-3-3-1-9M12 15v6"],
+      unpin: ["M3 3l18 18M9 3h6M14 3l1 8M9 9v3l-3 3h9M12 15v6"],
     };
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
@@ -837,7 +841,7 @@ function discussion(section) {
   });
   window.addEventListener("resize", () => activeMenu?.position());
 
-  function commentActions(row, actions) {
+  function commentActions(row, actions, adminLink) {
     const wrapper = node("div", "", "gh-comment-more");
     wrapper.dataset.testid = "more-button";
     const trigger = button("", toggle);
@@ -887,11 +891,32 @@ function discussion(section) {
       copy.dataset.testid = "copy-link-button";
       copy.append(controlIcon("link"), label);
       menu.append(copy);
+      if (adminLink) {
+        menu.classList.add("gh-comment-staff-menu");
+        const link = node("a");
+        link.href = adminLink;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.dataset.testid = "view-in-admin-button";
+        link.append(controlIcon("external"), node("span", "View in admin"));
+        link.addEventListener("click", close);
+        menu.append(link);
+      }
       for (const [icon, text, run] of actions) {
-        const item = button(text, () => {
-          close();
-          run(trigger);
-        });
+        const item = button(
+          text,
+          run &&
+            (() => {
+              close();
+              run(trigger);
+            }),
+        );
+        // Staff changes still belong in Admin until the discussion can
+        // retain hidden messages for the moderator to restore.
+        if (!run) {
+          item.disabled = true;
+          item.title = "Manage this comment in Admin";
+        }
         item.dataset.testid = icon;
         if (icon === "delete") item.className = "gh-comment-delete";
         if (icon === "report") {
@@ -909,6 +934,27 @@ function discussion(section) {
     }
 
     return wrapper;
+  }
+
+  // A staff session alone cannot post as a reader. Keep the role lookup out
+  // of the shared article and never replace the public rows with staff data.
+  let moderator;
+  async function checkModerator() {
+    try {
+      const response = await fetch("/ghost/api/admin/users/me/?include=roles", {
+        credentials: "same-origin",
+        mode: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+      });
+      if (!response.ok) return false;
+      const { users } = await response.json();
+      return users[0].roles.some(({ name }) =>
+        ["Owner", "Administrator", "Super Editor"].includes(name),
+      );
+    } catch {
+      return false;
+    }
   }
 
   function renderComment(comment, rootId, descendants) {
@@ -1168,6 +1214,16 @@ function discussion(section) {
       );
     } else if (member && !owns) {
       controls.append(commentActions(row, [["report", "Report", () => reportComment(id)]]));
+    } else if (!member) {
+      moderator ??= checkModerator();
+      void moderator.then((allowed) => {
+        if (!allowed) return;
+        const url = new URL("/ghost/#/comments/?id=is:" + encodeURIComponent(id), location.origin);
+        const actions = [["hide", "Hide comment"]];
+        if (!comment.parent_id)
+          actions.unshift(comment.pinned ? ["unpin", "Unpin comment"] : ["pin", "Pin comment"]);
+        controls.append(commentActions(row, actions, url.href));
+      });
     }
     const body = node("div", "", "gh-comment-body");
     body.append(content, controls, error, editor);

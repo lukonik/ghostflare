@@ -5785,6 +5785,94 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 183,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["view-on-post.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Offer separate Comment actions for the selected answer and the response beneath it",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-menu.tsx",
+        "Open the published article at the selected panel message in a separate tab without a referrer or opener",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-sidebar.tsx",
+        "Keep the reported answer selected with its original parent context and direct response after closing each article",
+      ],
+    ],
+  },
+  {
+    issue: 183,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/components/ui/dropdown-menu.tsx",
+        "Return focus to the correct trigger after following a link in a thread menu",
+      ],
+      [
+        "clients/shade/src/components/ui/sheet.tsx",
+        "Keep keyboard focus inside the answer panel between the two visits to Source",
+      ],
+    ],
+  },
+  {
+    issue: 183,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Recognize a signed-in moderator separately from membership on a public discussion with a linked reply",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Resolve the current staff role once while all three public messages render",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center the reply addressed by the new tab without selecting its parent",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Highlight the linked answer or its immediate response and keep the two article links intact",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Keep the signup invitation and omit the composer when the owner has no reader session",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Show the moderator the link back to Admin for the exact reply opened from the panel",
+      ],
+    ],
+  },
+  {
+    issue: 183,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Check current staff roles on the article without embedding staff identity in shared HTML",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Restrict both thread reads to staff during the return trip from the public article",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Keep the single-read report count absent and the recorded report visible in the queue after visiting both reply links",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

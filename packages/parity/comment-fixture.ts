@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import type { APIRequestContext, APIResponse, Locator, Page, Response } from "playwright";
+import type {
+  APIRequestContext,
+  APIResponse,
+  BrowserContext,
+  Locator,
+  Page,
+  Response,
+} from "playwright";
 import { assert, expect } from "vitest";
 import { fixture } from "./fixture";
 import { admin, followLink, requestLink, worker } from "./member-helpers";
@@ -20,7 +27,7 @@ export const authorName = "Ferry Passenger";
 export const frame = 'iframe[title="comments-frame"]';
 const commentsScript = "https://cdn.jsdelivr.net/ghost/comments-ui@~1.6/umd/comments-ui.min.js";
 
-export async function loadLocalComments(page: Page, bundle?: string) {
+export async function loadLocalComments(page: Page | BrowserContext, bundle?: string) {
   if (worker) return;
   // Fulfill these requests from local fixtures. Other external resources remain blocked.
   await page.route(commentsScript, (route) =>
