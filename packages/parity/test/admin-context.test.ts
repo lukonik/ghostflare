@@ -3,7 +3,6 @@ import { expect, test } from "vitest";
 import { adminThreads, watchComments } from "../admin-thread-fixture";
 import { adminComments, authorName, json, readerName } from "../comment-fixture";
 import { initialRoutes } from "../discussion-fixture";
-import { fixture } from "../fixture";
 import { worker } from "../member-helpers";
 import { withReplyReaders } from "../reply-comparison";
 
@@ -17,7 +16,6 @@ test("Follow the question and answer snippets from the Admin Comments list", asy
     const {
       id,
       child,
-      response,
       width,
       rows,
       row,
@@ -28,10 +26,12 @@ test("Follow the question and answer snippets from the Admin Comments list", asy
       answerThread,
       listing,
       verifyAccess,
+      panel,
+      close,
+      verifyPanel,
+      verifyReads,
       verifyUnchanged,
     } = await adminThreads(staff, author, reader, authorId, guest);
-    const panel = staff.getByRole("dialog", { name: "Thread", exact: true });
-    const close = panel.getByRole("button", { name: "Close", exact: true });
     const flag = row.getByRole("button", { name: "1", exact: true });
     const focus = (item: Locator) =>
       expect.poll(() => item.evaluate((n) => n === document.activeElement)).toBe(true);
@@ -73,25 +73,25 @@ test("Follow the question and answer snippets from the Admin Comments list", asy
     }
     await capture("list");
 
-    for (const [index, entry] of [
-      {
-        source: row,
-        name: "question",
-        text: "Which pier?",
-        key: id,
-        next: child,
-        thread: questionThread,
-      },
-      {
-        source: rows.filter({ hasText: "Thank you." }),
-        name: "answer",
-        text: initialRoutes.text,
-        key: child,
-        next: response.id,
-        thread: answerThread,
-      },
-    ].entries()) {
-      const { source, name, text, key, next, thread } = entry;
+    for (const [index, entry] of (
+      [
+        {
+          source: row,
+          name: "question",
+          text: "Which pier?",
+          key: id,
+          thread: questionThread,
+        },
+        {
+          source: rows.filter({ hasText: "Thank you." }),
+          name: "answer",
+          text: initialRoutes.text,
+          key: child,
+          thread: answerThread,
+        },
+      ] as const
+    ).entries()) {
+      const { source, name, text, key, thread } = entry;
       const link = source.getByTestId("replied-to-link");
       const question = name === "question";
       expect(await link.innerText()).toBe(text);
@@ -119,55 +119,11 @@ test("Follow the question and answer snippets from the Admin Comments list", asy
         font: "13px",
         decoration: "none",
       });
-      const paths = thread.paths;
       await verifyAccess(thread);
       const count = 1 + 2 * (index + 1);
       async function opened() {
         await focus(close);
-        const selected = panel.getByTestId("comment-thread-row-" + key);
-        const reply = panel.getByTestId("comment-thread-row-" + next);
-        await reply.waitFor();
-        await expect
-          .poll(() => panel.boundingBox())
-          .toEqual(
-            width === 390
-              ? { x: 97.5, y: 0, width: 292.5, height: 844 }
-              : { x: 860, y: 0, width: 420, height: 800 },
-          );
-        expect(staff.url()).toBe(new URL(href(key), listURL).href);
-        expect(await panel.getByRole("heading").allInnerTexts()).toEqual(["Thread", title]);
-        expect(await panel.getByText(fixture.body, { exact: true }).isVisible()).toBe(true);
-        expect(
-          await panel
-            .locator('[data-testid^="comment-thread-row-"]')
-            .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-testid"))),
-        ).toEqual([key, next].map((k) => "comment-thread-row-" + k));
-        for (const [message, by, body] of [
-          [selected, question ? authorName : readerName, text],
-          [reply, question ? readerName : authorName, question ? initialRoutes.text : "Thank you."],
-        ] as const) {
-          expect(await message.getByText(by, { exact: true }).isVisible()).toBe(true);
-          expect(await message.getByText(body, { exact: true }).isVisible()).toBe(true);
-        }
-        expect(await panel.getByTestId("replies-metric").allInnerTexts()).toEqual([
-          "1",
-          question ? "1" : "0",
-        ]);
-        const context = panel.getByTestId("replied-to-link");
-        expect(await context.count()).toBe(question ? 0 : 1);
-        if (!question) {
-          expect(await context.innerText()).toBe("Which pier?");
-          expect(await context.getAttribute("href")).toBe(href(id));
-        }
-        expect(await panel.getByRole("button", { name: "1", exact: true }).count()).toBe(
-          question ? 1 : 0,
-        );
-        expect(
-          await panel
-            .getByRole("link", { name: "the route", exact: true })
-            .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("href"))),
-        ).toEqual(["/maps/", "/updates/"]);
-        expect(await panel.innerText()).not.toContain("@example");
+        await verifyPanel(name);
         expect(requests).toHaveLength(count);
       }
       async function closed() {
@@ -187,19 +143,10 @@ test("Follow the question and answer snippets from the Admin Comments list", asy
       await link.click();
       await opened();
       await capture(name + "-open");
-      for (const [i, path] of paths.entries()) {
-        const req = requests.find((r) => r.url() === new URL(path, listURL).href);
-        expect(req?.method()).toBe("GET");
-        const result = await json((await req!.response())!, 200, "Open the " + name);
-        expect(result).toEqual(i === 0 ? thread.selected : thread.replies);
-        if (i === 0)
-          expect
-            .soft(
-              changed ? (question ? child : id) : result.comments[0].id,
-              "Selected " + name + " at " + width,
-            )
-            .toBe(key);
-      }
+      const selectedId = await verifyReads(name, requests);
+      expect
+        .soft(changed ? (question ? child : id) : selectedId, "Selected " + name + " at " + width)
+        .toBe(key);
       await close.click();
       await closed();
       await staff.mouse.move(1, 1);

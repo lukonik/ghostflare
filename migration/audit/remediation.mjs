@@ -5705,6 +5705,86 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 182,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["admin-panel.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Follow the linked answer’s direct reply count inside its question by pointer or Enter",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Return through the selected answer’s parent snippet without showing a second snippet on the response",
+      ],
+      [
+        "clients/admin/src/comments/components/thread-link.ts",
+        "Change the thread selection in both directions while keeping each visit in browser history",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-sidebar.tsx",
+        "Retain the same article title and excerpt while replacing the question and answer with the answer and response",
+      ],
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Dismiss the current question and use Back to reopen the preceding answer",
+      ],
+    ],
+  },
+  {
+    issue: 182,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Switch both the single read and the direct reply filter when following a count inside the panel",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/query-client.ts",
+        "Reuse both thread results throughout the return trip, Back and keyboard navigation",
+      ],
+    ],
+  },
+  {
+    issue: 182,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/components/ui/sheet.tsx",
+        "Keep focus in the open panel when an activated link disappears and refocus Close after Back reopens it",
+      ],
+    ],
+  },
+  {
+    issue: 182,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Separate the direct answer from the response to it on consecutive flat Admin thread pages",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Return the question snippet for the selected answer on the second thread read",
+      ],
+      [
+        "ghost/core/server/api/endpoints/comment-replies.js",
+        "Preserve the report on the listed answer when the selected answer omits the report count",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Restrict both pairs of thread navigation reads to staff while leaving the public discussion unchanged",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

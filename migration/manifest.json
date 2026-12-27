@@ -680,7 +680,8 @@
         "issues": [
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
-          105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181
+          105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
+          182
         ],
         "operations": [
           {
@@ -1900,6 +1901,46 @@
             "target": "apps/worker/src/admin/comment-thread.tsx · ThreadPanel renders the post and the direct replies for the current ID.",
             "gaps": ["G15"],
             "issues": [181]
+          },
+          {
+            "path": "clients/admin/src/comments/components/comment-metrics.tsx",
+            "operation": "Follow the linked answer’s direct reply count inside its question by pointer or Enter",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comments.tsx · CommentMetrics links the positive count to the answer and shows View replies.",
+            "gaps": ["G15"],
+            "issues": [182]
+          },
+          {
+            "path": "clients/admin/src/comments/components/comment-thread-list.tsx",
+            "operation": "Return through the selected answer’s parent snippet without showing a second snippet on the response",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-thread.tsx · ThreadRow exposes ReplyContext only on the selected answer.",
+            "gaps": ["G15"],
+            "issues": [182]
+          },
+          {
+            "path": "clients/admin/src/comments/components/thread-link.ts",
+            "operation": "Change the thread selection in both directions while keeping each visit in browser history",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-thread.tsx · threadHref replaces the thread parameter in a new link for each destination.",
+            "gaps": ["G15"],
+            "issues": [182]
+          },
+          {
+            "path": "clients/admin/src/comments/components/comment-thread-sidebar.tsx",
+            "operation": "Retain the same article title and excerpt while replacing the question and answer with the answer and response",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-thread.tsx · ThreadPanel pairs each selected message with its own immediate replies.",
+            "gaps": ["G15"],
+            "issues": [182]
+          },
+          {
+            "path": "clients/admin/src/comments/components/comments-list.tsx",
+            "operation": "Dismiss the current question and use Back to reopen the preceding answer",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-thread.tsx · CommentThread follows the hash and close replaces the current history entry.",
+            "gaps": ["G15"],
+            "issues": [182]
           }
         ],
         "status": "in-progress",
@@ -1962,7 +2003,8 @@
           "#178 · G15d · migration/remediation/G15d-reported-answer.md · packages/parity/test/reported-answer.test.ts · The owner canceled a checked choice, suspended the answer’s author without hiding comments and restored commenting. The report and thread remained intact on Ghost and the Worker.",
           "#179 · G15d · migration/remediation/G15d-report-details.md · packages/parity/test/report-details.test.ts · The owner opened the positive count by pointer and keyboard at both widths. The zero on the question opened nothing. All three dismissals preserved the report and the thread.",
           "#180 · G15d · migration/remediation/G15d-admin-thread.md · packages/parity/test/admin-thread.test.ts · The owner opened the answer by pointer and keyboard at both widths, saw the two links and one immediate response, dismissed the thread three ways and stayed on the list after Back.",
-          "#181 · G15d · migration/remediation/G15d-admin-context.md · packages/parity/test/admin-context.test.ts · The owner followed both snippets by pointer and keyboard at 1280 and 390 pixels. The longer text occupied one line with an ellipsis. The selected question and answer each showed only their immediate reply."
+          "#181 · G15d · migration/remediation/G15d-admin-context.md · packages/parity/test/admin-context.test.ts · The owner followed both snippets by pointer and keyboard at 1280 and 390 pixels. The longer text occupied one line with an ellipsis. The selected question and answer each showed only their immediate reply.",
+          "#182 · G15d · migration/remediation/G15d-admin-panel.md · packages/parity/test/admin-panel.test.ts · The owner navigated from the question to its answer and back by pointer and keyboard at 1280 and 390 pixels. Back retraced both links. Escape and Close replaced the current selection with the list."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2025,7 +2067,8 @@
           "#178 · Independent visual review caught missing focus feedback on restoration. Added a ring check. Code review distinguished menu navigation from the two additional stops for count details on Ghost. See migration/remediation/G15d-reported-answer.md and migration/sessions/phase-8.5.md.",
           "#179 · Visual review caught underlined links, dark tooltips and a heavy keyboard outline. Code review prompted a correction to the initials for single and longer names. See migration/remediation/G15d-report-details.md.",
           "#180 · Visual review identified the clipped phone name and keyboard focus differences. Code review found a history entry on dismissal. See migration/remediation/G15d-admin-thread.md.",
-          "#181 · Independent review caught clipped subscriber names. The revised checks measure all three bylines and both snippet widths. See migration/remediation/G15d-admin-context.md."
+          "#181 · Independent review caught clipped subscriber names. The revised checks measure all three bylines and both snippet widths. See migration/remediation/G15d-admin-context.md.",
+          "#182 · Independent review of 54 captures confirmed the focused count and parent link. Both use the browser outline. The comparison checks both destinations and tab stops. See migration/remediation/G15d-admin-panel.md."
         ]
       }
     },
@@ -2084,7 +2127,7 @@
         "gaps": ["G01", "G02", "G03", "G04", "G08", "G09", "G10", "G11", "G12", "G14", "G15"],
         "issues": [
           9, 11, 12, 14, 26, 30, 34, 35, 37, 38, 41, 42, 60, 61, 103, 111, 112, 121, 122, 124, 125,
-          126, 179, 180, 181
+          126, 179, 180, 181, 182
         ],
         "operations": [
           {
@@ -2378,6 +2421,22 @@
             "target": "apps/worker/src/admin/comment-thread.tsx · useThreadRead keeps the two ID pairs separate for the current staff member.",
             "gaps": ["G15"],
             "issues": [181]
+          },
+          {
+            "path": "clients/admin-x-framework/src/api/comments.ts",
+            "operation": "Switch both the single read and the direct reply filter when following a count inside the panel",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-thread.tsx · ThreadPanel uses the new ID for detail and the two branches of the direct reply expression.",
+            "gaps": ["G15"],
+            "issues": [182]
+          },
+          {
+            "path": "clients/admin-x-framework/src/utils/query-client.ts",
+            "operation": "Reuse both thread results throughout the return trip, Back and keyboard navigation",
+            "classification": "port",
+            "target": "apps/worker/src/admin/comment-thread.tsx · useThreadRead keys each path by staff ID with five minutes of freshness.",
+            "gaps": ["G15"],
+            "issues": [182]
           }
         ],
         "status": "in-progress",
@@ -2402,7 +2461,8 @@
           "#126 · G15e · migration/remediation/G15e-free-preview.md · packages/parity/test/newsletter-editor-test-audiences.test.ts · Both settings reads distinguished disabled from enabled. For disabled memberships the GET and Test POST used the second newsletter and free status without a tier at each width.",
           "#179 · G15d · migration/remediation/G15d-report-details.md · packages/parity/test/report-details.test.ts · Both applications made one staff GET for three openings per answer and no member or comment writes from Admin.",
           "#180 · G15d · migration/remediation/G15d-admin-thread.md · packages/parity/test/admin-thread.test.ts · Three openings used one answer GET and one filtered list GET at each width. Both responses matched direct reads.",
-          "#181 · G15d · migration/remediation/G15d-admin-context.md · packages/parity/test/admin-context.test.ts · The flat list and selected message requested the same includes. Four openings used four thread GETs per width, two for each distinct target."
+          "#181 · G15d · migration/remediation/G15d-admin-context.md · packages/parity/test/admin-context.test.ts · The flat list and selected message requested the same includes. Four openings used four thread GETs per width, two for each distinct target.",
+          "#182 · G15d · migration/remediation/G15d-admin-panel.md · packages/parity/test/admin-panel.test.ts · The owner’s four thread GETs matched both complete pairs of responses. Parent navigation, Back and keyboard entry reused the first reads."
         ],
         "review": [
           "#26 · Independent review found premature saves and stranded uploads. The Worker checks audio locally and excludes a newly uploaded video while it lacks its poster. G03 records Ghost’s different failure behavior.",
@@ -2426,7 +2486,8 @@
           "#126 · Code review checked both requests and the retained enabled case. Both sites caught a tier inserted into a copy of the last free POST. Live setting changes during Preview remain unchecked.",
           "#179 · Independent review checked request scoping. The browser comparison verifies the path, the complete response and the absence of an early request. See migration/remediation/G15d-report-details.md.",
           "#180 · Independent review distinguished the two comment reads from separate Admin session refreshes. See migration/remediation/G15d-admin-thread.md.",
-          "#181 · Independent review identified a difference in the initial list includes. The comparison checks the corrected include set and all four thread URLs. Dashboard dates and page size remain separate. See migration/remediation/G15d-admin-context.md."
+          "#181 · Independent review identified a difference in the initial list includes. The comparison checks the corrected include set and all four thread URLs. Dashboard dates and page size remain separate. See migration/remediation/G15d-admin-context.md.",
+          "#182 · The checks compare each browser URL and response with a separate expectation and count all comment requests. Longer cache lifetimes remain untested. See migration/remediation/G15d-admin-panel.md."
         ]
       }
     },
@@ -4709,19 +4770,21 @@
         "classification": "replace",
         "target": "Admin controls on shadcn/ui and UI SDK with Tailwind and Lucide. Compare visual states, keyboard navigation and focus.",
         "gaps": ["G15", "G18"],
-        "issues": [30, 179, 180, 181],
+        "issues": [30, 179, 180, 181, 182],
         "status": "in-progress",
         "evidence": [
           "#30 · migration/sessions/phase-7.md · packages/parity/test/admin-interactions.test.ts checks focus inside the mobile drawer, Escape and the keyboard shortcut on both targets. The Worker also returns focus to the toggle.",
           "#179 · G15d · migration/remediation/G15d-report-details.md · packages/parity/test/report-details.test.ts · Both publications displayed the two fresh times and distinguished the zero and positive flag tooltips at both widths.",
           "#180 · G15d · migration/remediation/G15d-admin-thread.md · packages/parity/test/admin-thread.test.ts · Both widths matched the right panel dimensions, Close focus, body focus after dismissal and the positive and zero tooltips.",
-          "#181 · G15d · migration/remediation/G15d-admin-context.md · packages/parity/test/admin-context.test.ts · Both pointer and keyboard openings focused Close. The button and browser Back dismissed the panel and left the document body focused."
+          "#181 · G15d · migration/remediation/G15d-admin-context.md · packages/parity/test/admin-context.test.ts · Both pointer and keyboard openings focused Close. The button and browser Back dismissed the panel and left the document body focused.",
+          "#182 · G15d · migration/remediation/G15d-admin-panel.md · packages/parity/test/admin-panel.test.ts · Opening from the list focused Close. Following either in-panel link focused the dialog, with Close and the question link next in the answer. Dismissal left the body focused."
         ],
         "review": [
           "#30 · Independent visual review compared 23 pairs. Mobile settings now fill the viewport, tag rows stack and both saved forms show their loaded values. G15 records omitted actions and layout differences.",
           "#179 · Independent visual comparison led to the white tooltip correction. The check also waits for View reports on keyboard focus. See migration/remediation/G15d-report-details.md.",
           "#180 · Independent visual review compared pointer entry, focused entry and dismissal at both widths. See migration/remediation/G15d-admin-thread.md.",
-          "#181 · Independent visual review compared both panels and the return to the list at each width. Focus transfer and history are browser assertions. See migration/remediation/G15d-admin-context.md."
+          "#181 · Independent visual review compared both panels and the return to the list at each width. Focus transfer and history are browser assertions. See migration/remediation/G15d-admin-context.md.",
+          "#182 · The browser checked focus after both activations and each Back step. Forced colors and screen reader output remain open. See migration/remediation/G15d-admin-panel.md."
         ],
         "operations": [
           {
@@ -4771,6 +4834,14 @@
             "target": "apps/worker/src/admin/comment-thread.tsx · The UI SDK dialog follows the thread URL and leaves focus on the document body on dismissal.",
             "gaps": ["G15"],
             "issues": [181]
+          },
+          {
+            "path": "clients/shade/src/components/ui/sheet.tsx",
+            "operation": "Keep focus in the open panel when an activated link disappears and refocus Close after Back reopens it",
+            "classification": "replace",
+            "target": "apps/worker/src/admin/comment-thread.tsx · The UI SDK dialog keeps its focus boundary across selections and initializes on Close each time it opens.",
+            "gaps": ["G15"],
+            "issues": [182]
           }
         ]
       }
@@ -5117,7 +5188,7 @@
           55, 56, 57, 58, 59, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78,
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
-          120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181
+          120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182
         ],
         "operations": [
           {
@@ -9996,6 +10067,38 @@
             "target": "apps/worker/src/comments/index.ts · Staff access is required before reading the selected message or replies.",
             "gaps": ["G15"],
             "issues": [181]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Separate the direct answer from the response to it on consecutive flat Admin thread pages",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts · The staff browse filter distinguishes parent and immediate reply IDs.",
+            "gaps": ["G15"],
+            "issues": [182]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Return the question snippet for the selected answer on the second thread read",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts · commentMapper uses the parent of the selected first-level reply.",
+            "gaps": ["G15"],
+            "issues": [182]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/comment-replies.js",
+            "operation": "Preserve the report on the listed answer when the selected answer omits the report count",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts · Detail and browse requests apply their respective include lists.",
+            "gaps": ["G15"],
+            "issues": [182]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Restrict both pairs of thread navigation reads to staff while leaving the public discussion unchanged",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · The Admin read and browse handlers use staff authorization.",
+            "gaps": ["G15"],
+            "issues": [182]
           }
         ],
         "status": "in-progress",
@@ -10119,7 +10222,8 @@
           "#143 · G15d · migration/remediation/G15d-staff-replies.md · packages/parity/test/staff-replies.test.ts · Ghost and the corrected Worker agreed on 60 reads each. The default Admin reply list kept direct counts, reactions and reports. Direct reads and explicit includes kept the thread total. Staff alone could read hidden text and nobody could read deleted text.",
           "#179 · G15d · migration/remediation/G15d-report-details.md · packages/parity/test/report-details.test.ts · The owner received one report and an empty page. Both subscribers and the guest received 403 for each staff path. The discussion stayed public without report details.",
           "#180 · G15d · migration/remediation/G15d-admin-thread.md · packages/parity/test/admin-thread.test.ts · The owner received the selected comment and one direct response. Guests and both subscribers received 403. The report queue, permissions and public discussion stayed unchanged.",
-          "#181 · G15d · migration/remediation/G15d-admin-context.md · packages/parity/test/admin-context.test.ts · The flat rows contained the two snippets. Only the owner among the four viewers could read either thread through Admin. The report, permissions and public discussion stayed unchanged."
+          "#181 · G15d · migration/remediation/G15d-admin-context.md · packages/parity/test/admin-context.test.ts · The flat rows contained the two snippets. Only the owner among the four viewers could read either thread through Admin. The report, permissions and public discussion stayed unchanged.",
+          "#182 · G15d · migration/remediation/G15d-admin-panel.md · packages/parity/test/admin-panel.test.ts · Each selected message had one direct reply. The answer retained its report in the list. A guest and both subscribers received 403 on all four paths. Their public views and permissions stayed unchanged."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -10240,7 +10344,8 @@
           "#143 · Independent code review confirmed the default staff count change and the controls for explicit includes and direct reads. See migration/sessions/phase-8.5.md for the work commit and review limits.",
           "#179 · Independent review checked the permission guard, private response and upgrade. Local tests exercised interrupted migration, unknown legacy times and revoked access. Broader activity and engagement remain open. See migration/remediation/G15d-report-details.md.",
           "#180 · Independent review identified the default relation fallback. The revised check includes both report-only requests and the mixed request. D1 checks cover both filter branches and paging. See migration/remediation/G15d-admin-thread.md.",
-          "#181 · Independent review checked access and report projections in the shared fixture. Other roles, histories and moderation remain open. See migration/remediation/G15d-admin-context.md."
+          "#181 · Independent review checked access and report projections in the shared fixture. Other roles, histories and moderation remain open. See migration/remediation/G15d-admin-context.md.",
+          "#182 · The checks distinguish the reported answer under its question from the single read without a report count. Further moderation remains open. See migration/remediation/G15d-admin-panel.md."
         ]
       }
     },

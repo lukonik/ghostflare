@@ -655,6 +655,31 @@ As owner, follow **Which pier?** above the reported answer. The panel shows the 
 
 Changed mode swaps the observed selection with the other message ID in a copy of each result. Expect **Selected question** and **Selected answer** failures at both widths. Restored runs should pass. Compare `test-results/admin-context/` with the [paired results](../../migration/remediation/G15d-admin-context.md).
 
+## Navigate inside the thread panel
+
+Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2921 and 2922 free. The [panel comparison](test/admin-panel.test.ts) uses the same [reported answer](discussion-fixture.ts) as the [main list comparison](#follow-reply-context-in-admin-comments). Use All members and local mail.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/admin-panel.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/admin-panel.test.ts --mode changed --reporter=verbose
+    pnpm parity test/admin-panel.test.ts test/admin-context.test.ts test/admin-thread.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+As the owner, follow **Which pier?** above the reported answer in the main list. Inside the panel select the answer’s reply count. Check for **Thank you.** and follow **Which pier?** above the selected answer. Press **Back** three times to see the answer, the question and the list in order.
+
+Open the question again with **Enter**. From **Close** press **Tab** seven times to reach the answer’s reply count. Press **Enter**, then **Tab** twice to reach the question link. Press **Enter**, **Escape**, then **Back**. The answer should reopen with **Close** focused. Choose **Close** and check the flag and both subscribers’ discussion controls.
+
+Changed mode substitutes the current thread’s address for each observed destination. Expect **Answer link** and **Question link** failures at both widths. Restored runs should pass. Compare `test-results/admin-panel/` with the [paired results](../../migration/remediation/G15d-admin-panel.md).
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

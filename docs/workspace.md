@@ -200,6 +200,8 @@ To [open the reply thread](../packages/parity/README.md#open-a-reply-thread-in-a
 
 To [see what a reply refers to](../packages/parity/README.md#follow-reply-context-in-admin-comments), follow the text after **Replied to** in the main list. A direct answer takes you to the question. A response to that answer takes you to the answer itself. The link shows one line even when the message is longer. Use **Back** to return to the list.
 
+To [move between threads](../packages/parity/README.md#navigate-inside-the-thread-panel), open a question and select the reply count beside an answer in the panel. You’ll see the answer and its direct responses. Follow **Replied to** above the answer to read the question again. **Back** retraces each visit. **Escape** closes the panel, and **Back** can still reopen the preceding thread.
+
 To [suspend the answer’s author](../packages/parity/README.md#moderate-a-reported-answer-in-admin), open the ellipsis on that answer and choose **Disable commenting**. Check the name before confirming. Leave **Hide all previous comments** clear to keep the discussion visible. Canceling resets the checkbox. The crossed-out speech bubble marks the member’s comments until you choose **Enable commenting**. Both actions keep the report.
 
 A member whose [commenting is disabled](../migration/remediation/G15d-suspended-report.md) can still report another member’s answer. Reopen the article after a permission change. The notice includes **Contact support**, which uses the default `noreply` address at the publication domain. Earlier likes remain visible. The member cannot change them, reply or edit their own comments until staff restore commenting.

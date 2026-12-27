@@ -106,7 +106,7 @@ function CommentMetrics({
           render={replies ? <a href={threadHref(params, comment.id)} /> : <span />}
           className={
             replies
-              ? "flex cursor-pointer items-center gap-1 rounded-[1px] hover:opacity-70 focus-visible:outline-2 focus-visible:outline-black"
+              ? `flex cursor-pointer items-center gap-1 hover:opacity-70 ${inThread ? "focus-visible:outline-auto" : "rounded-[1px] focus-visible:outline-2 focus-visible:outline-black"}`
               : "flex items-center gap-1"
           }
         >
