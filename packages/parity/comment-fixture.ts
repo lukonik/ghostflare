@@ -41,26 +41,26 @@ export function thread(page: Page) {
   return worker ? page.locator("#comments") : page.frameLocator(frame);
 }
 
-export async function checkCommentInput(input: Locator, text: string) {
-  await expect
-    .poll(() =>
-      input.evaluate((el) => {
-        const selection = document.getSelection();
-        const area = el instanceof HTMLTextAreaElement;
-        const range = document.createRange();
-        if (!area && selection?.focusNode && el.contains(selection.focusNode)) {
-          range.selectNodeContents(el);
-          range.setEnd(selection.focusNode, selection.focusOffset);
-        }
-        return [
-          el === document.activeElement,
-          area ? el.value : el.textContent,
-          area ? el.selectionStart === el.selectionEnd : selection?.isCollapsed,
-          area ? el.selectionEnd : range.toString().length,
-        ];
-      }),
-    )
-    .toEqual([true, text, true, text.length]);
+export function commentInputState(input: Locator) {
+  return input.evaluate((el) => {
+    const selection = document.getSelection();
+    const area = el instanceof HTMLTextAreaElement;
+    const range = document.createRange();
+    if (!area && selection?.focusNode && el.contains(selection.focusNode)) {
+      range.selectNodeContents(el);
+      range.setEnd(selection.focusNode, selection.focusOffset);
+    }
+    return [
+      el === document.activeElement,
+      area ? el.value : el.textContent,
+      area ? el.selectionStart === el.selectionEnd : selection?.isCollapsed,
+      area ? el.selectionEnd : range.toString().length,
+    ] as const;
+  });
+}
+
+export async function checkCommentInput(input: Locator, text: string, caret = text.length) {
+  await expect.poll(() => commentInputState(input)).toEqual([true, text, true, caret]);
 }
 
 export async function json(response: APIResponse | Response, status: number, description: string) {

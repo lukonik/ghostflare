@@ -530,9 +530,24 @@ function discussion(section) {
       if (!document.getElementById("ghost-comments-" + saved.id)) return;
     } else {
       if (activeMenu && group.contains(activeMenu.wrapper)) activeMenu.close();
-      group.replaceWith(renderReplies(parent.id, replies));
+      replaceReplies(group, renderReplies(parent.id, replies));
     }
     return jumpToComment({ savedId: saved.id });
+  }
+
+  function replaceReplies(group, replacement) {
+    // The author may be typing in an earlier answer when the list arrives.
+    // Restore only that editor, leaving the new reply in charge of scrolling.
+    const input = group.querySelector(".gh-comment-edit textarea:focus:read-write");
+    const selection = input && [input.selectionStart, input.selectionEnd, input.selectionDirection];
+    group.replaceWith(replacement);
+    if (!input) return;
+    const answer = document.getElementById(input.closest(".gh-comment").id);
+    const editor = answer?.querySelector(":scope > .gh-comment-body .gh-comment-edit textarea");
+    if (editor && replacement.contains(editor) && editor.value === input.value) {
+      editor.focus({ preventScroll: true });
+      editor.setSelectionRange(...selection);
+    }
   }
 
   function showSavedQuestion(saved) {

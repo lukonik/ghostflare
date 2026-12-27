@@ -242,6 +242,8 @@ To [edit your answer in the full discussion](../packages/parity/README.md#edit-a
 
 If you [edit an earlier answer while another reply is still loading](../packages/parity/README.md#edit-while-a-reply-list-loads), the earlier list can put the old text back on screen after **Save**. Reload to see the saved edit. To keep the revision visible throughout, wait for the new reply to appear before choosing **Edit**.
 
+If the new reply arrives [while you are still typing](../packages/parity/README.md#keep-typing-when-replies-arrive), the Worker keeps your draft and cursor in the earlier answer. Ghost 6.85.0 restores the published text and moves the cursor to the end. Check the wording before choosing **Save**. [This difference is under review](../migration/remediation/G15d-reply-draft.md#draft-loss-decision).
+
 To [edit the fifth reply](../packages/parity/README.md#edit-a-deep-reply), follow **Read more replies** as its author. Open the menu beside that answer and choose **Edit**. Change the text and choose **Save**. The answer gains an **(edited)** label and the sixth reply stays below it. Choose **See full discussion** and follow **Read more replies** again to see the revision in context.
 
 As a guest under **All members**, choose **Reply**, **Like** or **Dislike** on an answer. [The invitation](../migration/remediation/G15d-guest-actions.md) opens above the discussion. Press **Escape** to return to the same action or use the close icon to dismiss it. Neither action posts a reply or casts a vote. **Sign in** passes the selected answer’s address to Portal. The invitation above the full discussion opens sign-in without a specific answer. Returning to the answer after authentication remains open.

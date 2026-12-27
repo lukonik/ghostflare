@@ -581,9 +581,9 @@ try {
 }
 ```
 
-Only the changed runs should fail. Expect twelve failed tests on each site. The 44 altered observations include the same four saved vote assertions in the light and dark runs.
+Only the changed runs should fail. Expect fourteen failed tests on each site. The 48 altered observations include the same four saved vote assertions in the light and dark runs.
 
-The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures, the paid-only invitations add twelve and the saved votes add eight. Posting and editing from the focused thread add two each. Editing in the full discussion adds two. Changing the first answer in the two reply lists adds four. The browser follows the real links throughout.
+The continuation check substitutes the last visible reply for the first hidden one in a copy of the destination. Expect **Continue at the first hidden reply** once per width. The direct link check substitutes the focused ancestor for reply 5 in the observed highlights. Expect **Mark only the fifth reply** on entry and reload at each width. The guest comparison under All members adds eight failures, the paid-only invitations add twelve and the saved votes add eight. Posting and editing from the focused thread add two each. Editing in the full discussion adds two. Changing the first answer in the two reply lists adds four. Shifting the observed caret before continued typing adds four. The browser follows the real links throughout.
 
 Compare `packaged`, `ghost` and `worker` in the ignored `packages/parity/test-results/deep-replies/` directory. Match the viewport and step. The test centers **Read more replies** before the first click. Browser Back, the parent link and **See full discussion** each have their own landing check. Keep the desktop article first so it has no related reading below the discussion. See [navigation results and limits](../../migration/remediation/G15d-deep-replies.md).
 
@@ -632,6 +632,14 @@ Add `-t 'Edit an answer with a'` to the [deep reply commands](#follow-deep-repli
 Compare `pending`, `editing`, `put`, `list` and `reload` by client and width under `packages/parity/test-results/reply-edit-pending/` and `reply-edit-settled/`. The list capture precedes editing in the settled case. The questioner reads the saved discussion independently at each response. Changed mode alters the observed first answer after the list arrives. Expect four **First answer after** failures per site.
 
 With the Worker selected, use `-t 'A refresh cannot'` on ports 2882 and 2883 to check sorting while the list is pending. A new draft must survive delivery of the old list. This regression uses the real posted reply and leaves the new draft unsent.
+
+### Keep typing when replies arrive
+
+Add `-t 'Keep typing'` to the [deep reply commands](#follow-deep-replies). Reuse ports 2880 and 2881 after the other edit cases finish. In [the same conversation](#edit-while-a-reply-list-loads), type “The east pier.” in the first answer and put the caret just before “east”. Let the list arrive, wait for the new reply’s highlight to fade and type `north` without clicking the editor. Choose **Save** and reload. Repeat with the list delivered before opening **Edit**.
+
+Compare `pending`, `editing`, `list`, `typed`, `put` and `reload` under `packages/parity/test-results/reply-draft-pending/` and `reply-draft-settled/`. In the settled case `list` precedes `editing`. Changed mode adds one to the observed caret offset, giving four **Caret before continued typing** failures per site. The [mid-edit difference](../../migration/remediation/G15d-reply-draft.md#draft-loss-decision) remains open even when both runs pass.
+
+On the Worker, add `-t 'A reply list leaves'` to the regular run on ports 2882 and 2883. Move into the main comment field before releasing the list. The next keystroke should go to that field and the unsaved edit should remain available.
 
 ## Compare a reply to a reply
 

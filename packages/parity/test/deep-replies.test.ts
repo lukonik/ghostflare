@@ -4,6 +4,7 @@ import {
   adminComments,
   authorName,
   checkCommentInput,
+  commentInputState,
   json,
   loadLocalComments,
   membersComments,
@@ -959,18 +960,28 @@ async function holdReplies(reader: Page, listPath: string) {
     release = resolve;
   });
   let fetched: Promise<APIResponse> | undefined;
-  await reader.route(
-    (url) => url.pathname.replace(/\/?$/, "/") === listPath,
-    async (route) => {
-      fetched = route.fetch();
-      const response = await fetched;
+  let delivery: Promise<void> | undefined;
+  const origin = new URL(reader.url()).origin;
+  const matches = (url: URL) =>
+    url.origin === origin && url.pathname.replace(/\/?$/, "/") === listPath;
+  // Keep the route installed through delivery. Removing a one-shot route
+  // while other requests are in flight can race the context's local-only handler.
+  await reader.route(matches, (route) => {
+    if (fetched) return route.fallback();
+    fetched = route.fetch();
+    delivery = fetched.then(async (response) => {
       await gate;
       await route.fulfill({ response });
-    },
-    { times: 1 },
-  );
+    });
+    return delivery;
+  });
   return {
     release,
+    async close() {
+      release();
+      await delivery;
+      await reader.unroute(matches);
+    },
     async read() {
       await expect.poll(() => !!fetched).toBe(true);
       return json(await fetched!, 200, "Read both replies before editing");
@@ -978,12 +989,29 @@ async function holdReplies(reader: Page, listPath: string) {
   };
 }
 
-test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (mode) => {
+test.each(["pending", "settled"] as const)("Edit an answer with a %s reply list", (mode) =>
+  compareReplyEdit(mode, false),
+);
+
+test.each(["pending", "settled"] as const)("Keep typing with a %s reply list", (mode) =>
+  compareReplyEdit(mode, true),
+);
+
+async function compareReplyEdit(mode: "pending" | "settled", keepTyping: boolean) {
   await withReplyReaders(2880, async (staff, author, reader) => {
     const question = "Which pier?";
     const original = "The west pier.";
-    const revised = "The east pier.";
+    const draft = "The east pier.";
     const second = "Board at eight.";
+    const duringEdit = keepTyping && mode === "pending";
+    // #169 is open. Ghost resets this unsaved edit on delivery. Preserve
+    // both observations, including the different text actually sent by Save.
+    const reset = duringEdit && !worker;
+    const beforeTyping = reset ? original : draft;
+    const insertion = reset ? original.length : 4;
+    const revised = !keepTyping ? draft : reset ? "The west pier.north" : "The northeast pier.";
+    const savedBeforeList = mode === "pending" && !keepTyping;
+    const folder = (keepTyping ? "reply-draft-" : "reply-edit-") + mode;
     const {
       article,
       root,
@@ -996,7 +1024,7 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
       capture,
       checkLevels,
       waitForFade,
-    } = await openDiscussion(staff, author, reader, "reply-edit-" + mode, [question, original]);
+    } = await openDiscussion(staff, author, reader, folder, [question, original]);
     await checkLevels(0, 2);
     await checkDiscussionReads(requests, post.id);
 
@@ -1006,6 +1034,7 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
     const replyForm = root.getByTestId("reply-form");
     const replyInput = replyForm.getByTestId("editor");
     const editForm = first.getByTestId("form");
+    const editor = editForm.getByTestId("editor");
     const marks = bodies.locator("mark");
     const listPath = membersComments + ids[0] + "/replies/";
     const editPath = membersComments + ids[1] + "/";
@@ -1035,7 +1064,8 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
     }
 
     async function checkView(stage: "pending" | "put" | "list" | "reload") {
-      const waiting = stage === "pending" || (stage === "put" && mode === "pending");
+      const waiting = stage === "pending" || (stage === "put" && savedBeforeList);
+      const editing = stage === "list" && duringEdit;
       const edited = stage === "put" || stage === "reload";
       const texts = [question, edited ? revised : original, ...(waiting ? [] : [second])];
       await expect
@@ -1058,11 +1088,18 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
         expect(await position()).toBe(before);
         expect((await first.boundingBox())!.y - firstY, "Space for the busy reply form").toBe(228);
       }
-      const visible = await bodies.allInnerTexts();
-      if (changed && stage === "list") visible[1] += " (changed)";
-      expect
-        .soft(visible, "First answer after the " + mode + " list at " + width + "px")
-        .toEqual(texts);
+      expect(await editForm.isVisible()).toBe(editing);
+      if (editing) {
+        expect(await first.getByTestId("comment-content").isVisible()).toBe(false);
+        expect(await bodies.filter({ visible: true }).allInnerTexts()).toEqual([question, second]);
+        await checkCommentInput(editor, beforeTyping, insertion);
+      } else {
+        const visible = await bodies.allInnerTexts();
+        if (changed && !keepTyping && stage === "list") visible[1] += " (changed)";
+        expect
+          .soft(visible, "First answer after the " + mode + " list at " + width + "px")
+          .toEqual(texts);
+      }
       expect(await root.getByText("(edited)", { exact: true }).count()).toBe(edited ? 1 : 0);
       expect(await first.getByText("(edited)", { exact: true }).isVisible()).toBe(edited);
       expect(await rows.count()).toBe(texts.length);
@@ -1079,7 +1116,7 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
       }
       expect(await marks.allInnerTexts()).toEqual(stage === "list" ? [second] : []);
       await capture(stage);
-      await stored(stage === "list" ? mode === "pending" : edited);
+      await stored(stage === "list" ? savedBeforeList : edited);
     }
 
     const held = await holdReplies(reader, listPath);
@@ -1091,7 +1128,8 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
       await checkView("list");
       await marks.first().waitFor({ state: "hidden", timeout: 5000 });
       await checkLanding(reader, bodies.last());
-      expect(await bodies.allInnerTexts()).toEqual([question, original, second]);
+      if (duringEdit) await checkCommentInput(editor, beforeTyping, insertion);
+      else expect(await bodies.allInnerTexts()).toEqual([question, original, second]);
       expect(await root.getByText("(edited)", { exact: true }).count()).toBe(0);
     }
 
@@ -1122,15 +1160,39 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
       const atEdit = await position();
       await first.getByTestId("more-button").getByRole("button").first().click();
       await first.getByRole("button", { name: "Edit", exact: true }).click();
-      const editor = editForm.getByTestId("editor");
       await checkCommentInput(editor, original);
       await editor.press("Control+a");
       await editor.press("Backspace");
       await checkCommentInput(editor, "");
-      await editor.fill(revised);
-      await checkCommentInput(editor, revised);
+      if (keepTyping) await reader.keyboard.type(draft);
+      else await editor.fill(draft);
+      await checkCommentInput(editor, draft);
+      if (keepTyping) {
+        for (let i = draft.length; i > 4; i--) await reader.keyboard.press("ArrowLeft");
+        await checkCommentInput(editor, draft, 4);
+      }
       expect(await replyForm.isVisible()).toBe(mode === "pending");
       await capture("editing");
+      if (duringEdit) await deliver();
+      const atSave = await position();
+      if (keepTyping) {
+        if (!duringEdit) expect(atSave).toBe(atEdit);
+        expect(requests.map((req) => req.method())).toEqual(["POST", "GET"]);
+        // Locator actions could refocus a replacement editor and hide a lost caret.
+        const [focused, value, collapsed, caret] = await commentInputState(editor);
+        expect
+          .soft(
+            [focused, value, collapsed, changed ? caret + 1 : caret],
+            "Caret before continued typing with a " + mode + " list at " + width + "px",
+          )
+          .toEqual([true, beforeTyping, true, insertion]);
+        await reader.keyboard.type("north");
+        await checkCommentInput(editor, revised, insertion + 5);
+        expect(await position()).toBe(atSave);
+        expect(reader.url()).toBe(article);
+        await stored(false);
+        await capture("typed");
+      }
       const [updated] = await Promise.all([
         reader.waitForResponse(
           (res) =>
@@ -1147,10 +1209,10 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
       ]);
       await bodies.getByText(revised, { exact: true }).waitFor({ timeout: 5000 });
       await checkView("put");
-      expect(await position()).toBe(atEdit);
-      if (mode === "pending") await deliver();
+      expect(await position()).toBe(duringEdit ? atSave : atEdit);
+      if (savedBeforeList) await deliver();
     } finally {
-      held.release();
+      await held.close();
     }
 
     expect(
@@ -1182,6 +1244,45 @@ test.each(["pending", "settled"])("Edit an answer with a %s reply list", async (
     }
     await checkView("reload");
     reader.off("request", record);
+  });
+}
+
+test.runIf(worker)("A reply list leaves focus where the author moved it", async () => {
+  await withReplyReaders(2882, async (staff, author, reader) => {
+    const { root, ids, checkLevels, requests, record } = await openDiscussion(
+      staff,
+      author,
+      reader,
+      "reply-draft-focus",
+      ["Which pier?", "The west pier."],
+    );
+    await checkLevels(0, 2);
+    const reply = root.getByTestId("reply-form");
+    const answer = root.getByTestId("animated-comment").nth(1);
+    const edit = answer.getByTestId("form").getByTestId("editor");
+    const main = root.getByTestId("main-form").getByTestId("editor");
+    const held = await holdReplies(reader, membersComments + ids[0] + "/replies/");
+    try {
+      await root.getByTestId("reply-button").first().click();
+      await reply.getByTestId("editor").fill("Board at eight.");
+      await reply.getByTestId("submit-form-button").click();
+      await held.read();
+      await answer.getByTestId("more-button").getByRole("button").first().click();
+      await answer.getByRole("button", { name: "Edit", exact: true }).click();
+      await edit.fill("The east pier.");
+      await checkCommentInput(edit, "The east pier.");
+      await main.fill("When");
+      await checkCommentInput(main, "When");
+      held.release();
+      await root.locator("mark").filter({ hasText: "Board at eight." }).waitFor({ timeout: 5000 });
+      await reader.keyboard.type("?");
+      await checkCommentInput(main, "When?");
+      expect(await edit.inputValue()).toBe("The east pier.");
+      expect(requests.filter((req) => req.method() !== "GET")).toHaveLength(1);
+    } finally {
+      await held.close();
+      reader.off("request", record);
+    }
   });
 });
 
@@ -1225,7 +1326,7 @@ test.runIf(worker)("A refresh cannot reopen a posted reply or discard the next d
       expect(await root.getByTestId("count").innerText()).toBe("3 comments");
       expect(requests.filter((req) => req.method() !== "GET")).toHaveLength(1);
     } finally {
-      held.release();
+      await held.close();
       reader.off("request", record);
     }
   });

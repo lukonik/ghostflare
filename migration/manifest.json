@@ -2222,7 +2222,7 @@
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
-          167, 168
+          167, 168, 169
         ],
         "status": "in-progress",
         "evidence": [
@@ -2263,7 +2263,8 @@
           "#165 · G15d · migration/remediation/G15d-pending-answer.md · packages/parity/test/paged-answer.test.ts · Both Ghost builds and the Worker centered and marked the initial answer after a quick return, a return during motion and a stay at the discussion address. One second-page read supplied the remaining threads.",
           "#166 · G15d · migration/remediation/G15d-full-edit.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the corrected Worker saved a direct answer in the full discussion with one PUT and no additional reads. The nested response remained visible. The questioner verified all three messages and relationships.",
           "#167 · G15d · migration/remediation/G15d-loading-answer.md · packages/parity/test/paged-answer.test.ts · Both Ghost clients and the Worker showed the spinner with no messages or controls while the second page was pending. Four reads delivered all 25 messages and only the linked answer was highlighted.",
-          "#168 · G15d · migration/remediation/G15d-reply-edit.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the Worker let the author edit while a second reply loads. The earlier list restores the old text on screen until reload. The questioner reads the saved revision throughout. Editing after the list arrives keeps the revision visible."
+          "#168 · G15d · migration/remediation/G15d-reply-edit.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients and the Worker let the author edit while a second reply loads. The earlier list restores the old text on screen until reload. The questioner reads the saved revision throughout. Editing after the list arrives keeps the revision visible.",
+          "#169 · G15d · migration/remediation/G15d-reply-draft.md · packages/parity/test/deep-replies.test.ts · Both Ghost clients reset an open edit to the published answer when another reply arrived. The Worker kept the draft and now restores focus and selection. Continued typing changed the saved wording. Editing after delivery agreed. Criterion 2 remains open."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -2303,7 +2304,8 @@
           "#165 · Independent review checked navigation ownership, manual reads and the unchanged six-pixel limit. Visual review of 18 captures found a two to four pixel vertical offset. The Worker still shows the first page while Ghost shows a spinner. See migration/sessions/phase-8.5.md for the work commit.",
           "#166 · Independent review confirmed the reply checks and flagged an overlapping reply read for separate comparison. Visual review of 24 captures confirmed the edit and nesting. The desktop footer remains about 48px lower. See migration/sessions/phase-8.5.md for the work commit.",
           "#167 · Independent review checked which navigation restores the layout before scrolling. The comparison now alters the measured message count. Visual review of 24 captures matched the spinners and found a two to three pixel offset after loading. See migration/sessions/phase-8.5.md for the work commit.",
-          "#168 · Independent review caught a submitted reply reopening as a draft after sorting. The Worker now excludes posted drafts from restoration. Visual review confirmed the busy form and found different reload offsets after the rows finished fading in. See migration/sessions/phase-8.5.md for the work commit."
+          "#168 · Independent review caught a submitted reply reopening as a draft after sorting. The Worker now excludes posted drafts from restoration. Visual review confirmed the busy form and found different reload offsets after the rows finished fading in. See migration/sessions/phase-8.5.md for the work commit.",
+          "#169 · Independent review traced the draft reset to editor recreation and found no further blocker in the focus correction. Visual review of 72 captures confirmed the different saved text after mid-edit delivery at both widths. A maintainer decision is required on draft loss. See migration/sessions/phase-8.5.md for the work commit."
         ],
         "operations": [
           {
@@ -3857,6 +3859,46 @@
             "target": "apps/worker/src/source/comments.js · Fetch the count and first page in Best order and render the edited label on the first answer only.",
             "gaps": ["G15"],
             "issues": [168]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/reply-tree.tsx",
+            "operation": "Keep the first answer open for editing when the second direct answer arrives",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Render the new replies under the same question and reopen the author’s edit by answer ID.",
+            "gaps": ["G15"],
+            "issues": [169]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/hooks.ts",
+            "operation": "Compare the unsaved text with the original answer when the reply list refreshes the editor",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep the locally edited text on delivery. Ghost resets to the published HTML. The difference requires a decision under #169.",
+            "gaps": ["G15"],
+            "issues": [169]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+            "operation": "Check keyboard focus and the insertion point before continuing an edit without refocusing",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Return focus and selection only to the active answer’s edit field. Ghost places the caret at the end of the reset text.",
+            "gaps": ["G15"],
+            "issues": [169]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Center and briefly highlight only the new reply while the first answer is still being edited",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Restore focus without scrolling before navigating to the newly posted answer.",
+            "gaps": ["G15"],
+            "issues": [169]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Save the text produced by continued typing and verify both direct answers as the questioner and after reload",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Send the edited paragraph in one PUT and display the persisted revision on the first answer alone. The two sites save different text after a mid-edit delivery.",
+            "gaps": ["G15"],
+            "issues": [169]
           }
         ]
       }

@@ -5133,6 +5133,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 169,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [], // Extends deep-replies.test.ts from #158.
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/reply-tree.tsx",
+        "Keep the first answer open for editing when the second direct answer arrives",
+      ],
+      [
+        "clients/comments-ui/src/utils/hooks.ts",
+        "Compare the unsaved text with the original answer when the reply list refreshes the editor",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/edit-form.tsx",
+        "Check keyboard focus and the insertion point before continuing an edit without refocusing",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center and briefly highlight only the new reply while the first answer is still being edited",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Save the text produced by continued typing and verify both direct answers as the questioner and after reload",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
