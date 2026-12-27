@@ -607,7 +607,6 @@ function discussion(section) {
     const { id, count, status: visibility } = comment;
     const row = node("article", "", "gh-comment");
     row.id = `ghost-comments-${id}`;
-    row.tabIndex = -1;
     row.dataset.testid = "animated-comment";
     if (visibility !== "published") {
       const message =
@@ -861,7 +860,9 @@ function discussion(section) {
     clearHighlight?.();
     const hash = location.hash;
     const superseded = () => current !== navigation || location.hash !== hash;
-    permalinkStatus.textContent = "";
+    // Ghost keeps the initial link notice while a fragment change moves
+    // the highlight to another comment in the same discussion.
+    if (!hashChange) permalinkStatus.textContent = "";
     const id = /^#ghost-comments-([\w-]+)$/.exec(hash)?.[1];
     // A saved reply takes the reader to the new text without changing the link.
     // While the URL points at another comment, neither row gets a fresh mark.
@@ -990,8 +991,16 @@ function discussion(section) {
       }
       more.hidden = !nextPage;
       status.textContent = "";
-      if (focusId) (document.getElementById(focusId) ?? title).focus({ preventScroll: true });
-      else void jumpToComment({ replyId });
+      if (focusId) {
+        // Restore focus after deletion without making ordinary fragment
+        // navigation focus and outline the whole comment.
+        const destination = document.getElementById(focusId) ?? title;
+        destination.tabIndex = -1;
+        destination.addEventListener("blur", () => destination.removeAttribute("tabindex"), {
+          once: true,
+        });
+        destination.focus({ preventScroll: true });
+      } else void jumpToComment({ replyId });
       return true;
     } catch (error) {
       status.textContent = error.message;
@@ -1003,7 +1012,6 @@ function discussion(section) {
     }
   }
 
-  title.tabIndex = -1;
   window.addEventListener("hashchange", () => void jumpToComment({ hashChange: true }));
   section.setAttribute("aria-busy", "true");
   void load().finally(() => section.removeAttribute("aria-busy"));

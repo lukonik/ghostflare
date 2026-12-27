@@ -204,6 +204,8 @@ A [link to a missing comment](../packages/parity/README.md#compare-unavailable-c
 
 If a [question still has an answer](../packages/parity/README.md#compare-links-to-questions-with-visible-answers), a placeholder shows where the hidden or deleted question was. Its link leads to the notice. The answer’s link still goes directly to the answer and highlights it. The count includes only published comments.
 
+If you opened the unavailable question first, [following the answer on the same page](../packages/parity/README.md#follow-an-answer-from-an-unavailable-question) leaves the notice above the discussion. The answer comes into view and its highlight fades. Reload the answer’s address to see the discussion without the notice.
+
 If an [answer has a response](../packages/parity/README.md#compare-links-to-answers-with-a-visible-response), hiding or deleting the answer leaves the response in its original place. Readers can still follow the response link. The answer’s placeholder has no actions, and the reader API replaces the quoted snippet with `[removed]`.
 
 The [sorting menu](../packages/parity/README.md#compare-discussion-sorting) appears after the second comment, including a reply. **Best** ranks questions by net votes, with newer questions first on a tie. Open the current order with **Space** or **Enter**, tab to **Newest** or **Oldest** and press **Enter**. Replies move with the question. Sorting keeps your unsent text. Reloading clears it and returns to **Best**.

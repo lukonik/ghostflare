@@ -120,6 +120,20 @@ export async function withCommentLinks(port: number, run: (site: LinkFixture) =>
   );
 }
 
+export function rowActions(rows: Locator) {
+  // A nested response owns its own buttons, even inside a placeholder's subtree.
+  return rows.evaluateAll((items) =>
+    items.map((row) =>
+      Array.from(row.querySelectorAll("button"))
+        .filter((button) => button.closest('[data-testid="animated-comment"]') === row)
+        .map(
+          (button) =>
+            button.dataset.testid ?? button.closest("[data-testid]")?.getAttribute("data-testid"),
+        ),
+    ),
+  );
+}
+
 export async function checkLanding(page: Page, paragraph?: Locator) {
   // Measure in the article viewport, including the offset of Ghost's iframe.
   // Observe two settled positions without scrolling to arrange the capture.

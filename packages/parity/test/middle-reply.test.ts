@@ -9,7 +9,7 @@ import {
   reply,
   thread,
 } from "../comment-fixture";
-import { checkLanding, type CommentState, withCommentLinks } from "../comment-links";
+import { checkLanding, type CommentState, rowActions, withCommentLinks } from "../comment-links";
 import { worker } from "../member-helpers";
 
 const changed = import.meta.env.MODE === "changed";
@@ -137,24 +137,13 @@ async function visit(
       missing ? [] : [link === "answer" ? reply : thanks],
     );
 
-    // A nested response owns its own buttons, even inside a placeholder's subtree.
-    const actions = await rows.evaluateAll((items) =>
-      items.map((row) =>
-        Array.from(row.querySelectorAll("button"))
-          .filter((button) => button.closest('[data-testid="animated-comment"]') === row)
-          .map(
-            (button) =>
-              button.dataset.testid ?? button.closest("[data-testid]")?.getAttribute("data-testid"),
-          ),
-      ),
-    );
     const controls = [
       "like-button",
       "dislike-button",
       "reply-button",
       ...(viewer === "guest" ? [] : ["more-button"]),
     ];
-    expect(actions).toEqual([controls, redacted ? [] : controls, controls]);
+    expect(await rowActions(rows)).toEqual([controls, redacted ? [] : controls, controls]);
     const blank = root.getByTestId("blank-avatar");
     const label = root.getByText(/^This comment has been (hidden|removed)\.$/);
     expect(await blank.count()).toBe(redacted ? 1 : 0);

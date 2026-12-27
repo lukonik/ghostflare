@@ -4364,6 +4364,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 142,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["answer-fragment.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "On reload resolve the answer link afresh and omit the initial notice even though the question is unavailable",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Center a loaded answer on a fragment change without clearing the unavailable question notice",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Clear the answer highlight independently of the initial link notice and the selected fragment",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Keep the published answer and its reader controls under the unavailable question throughout the switch and reload",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Keep the linked answer row unfocused while marking its text on a fragment change",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
