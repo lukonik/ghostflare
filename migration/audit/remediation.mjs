@@ -7953,6 +7953,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 213,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-occupied.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/api.js",
+        "Treat the successful email request as accepted even when the address belongs to another subscriber",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Show the same inbox instruction on Account Home without revealing whether another subscriber owns the address",
+      ],
+    ],
+  },
+  {
+    issue: 213,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Resolve the exact proposed email independently of the requesting member",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/controllers/member-controller.js",
+        "Return Created without sending a change link for a different member’s exact email address",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

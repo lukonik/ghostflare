@@ -715,6 +715,25 @@ try {
 
 Each changed run should fail six checks in each of four cases. It swaps the active address after Back, while verification is pending and after confirmation, reverses the request result and clears both notices in copies of the observations. Expect four passes per site in normal mode. Pair the ignored captures in `packages/parity/test-results/email-change/` by step, route and width. The [results and limits](../../migration/remediation/G16a-email-change.md) cover an unnamed free subscriber changing one address. Run the [Worker checks](../../apps/worker/test/member-email.test.ts) separately with `pnpm --filter @ghostflare/worker exec vitest run test/member-email.test.ts`.
 
+## Compare an occupied address with an unused one
+
+Follow the [new address setup](#verify-a-new-member-email-address) with ports 2983 and 2984 available. The [comparison](test/email-occupied.test.ts) starts eight disposable publications per run. In each one the first subscriber keeps only the default newsletter selected. The second selects only **Sunday digest**. Keep local logs and verification links private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/email-occupied.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-occupied.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Expect nine failed comparisons per case in changed mode. It reverses the response check, clears the notice, adds an unexpected message or removes the expected one, shows the notice on both fresh visits and reverses four newsletter selections on copies of the observations. Normal mode should pass all eight cases. Pair the captures in `test-results/email-occupied/` by step, destination, route and width. Repeat the [new address comparison](#verify-a-new-member-email-address) to exercise the [shared Save checks](portal-email.ts) through confirmation. See [results and limits](../../migration/remediation/G16a-email-occupied.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.
