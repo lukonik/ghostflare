@@ -27,6 +27,10 @@ type EditContext = {
   account: (email: string, name: string | null) => Promise<void>;
 };
 
+type PendingAction =
+  | { change: (context: EditContext) => Promise<Newsletter[]> }
+  | { signOut: (reader: Page, uuid: string) => Promise<void> };
+
 export function pendingEmailVisits(action: string) {
   return viewports.flatMap((viewport) =>
     ["unchanged", action].map((edit) => ({ viewport, edit, scene: edit + "-" + viewport.width })),
@@ -35,12 +39,11 @@ export function pendingEmailVisits(action: string) {
 
 export async function confirmPendingEmail(
   { viewport, edit, scene }: ReturnType<typeof pendingEmailVisits>[number],
-  options: {
+  options: PendingAction & {
     port: number;
     folder: string;
     name?: string;
     comments?: boolean;
-    change: (context: EditContext) => Promise<Newsletter[]>;
     reopened?: (portal: Locator, editing: boolean) => Promise<void>;
   },
 ) {
@@ -51,7 +54,8 @@ export async function confirmPendingEmail(
       const reader = await openViewer();
       await reader.setViewportSize(viewport);
       const { uuid, newsletters, id, list } = await subscribeToDigest(staff, reader, mailUrl);
-      const editing = edit !== "unchanged";
+      const editing = edit !== "unchanged" && "change" in options;
+      const signingOut = edit !== "unchanged" && "signOut" in options;
       const name = editing ? (options.name ?? null) : null;
       const comments = editing ? (options.comments ?? true) : true;
       let choices = newsletters;
@@ -60,7 +64,7 @@ export async function confirmPendingEmail(
         [address, "updateEmail"],
       ];
 
-      async function check(stage: "before" | "pending" | "ready" | "confirmed") {
+      async function check(stage: "before" | "pending" | "ready" | "guest" | "confirmed") {
         const email = stage === "confirmed" ? address : readerEmail;
         const other = email === address ? readerEmail : address;
         const saved = stage === "ready" || stage === "confirmed";
@@ -72,10 +76,26 @@ export async function confirmPendingEmail(
           name: saved ? name : null,
           enable_comment_notifications: saved ? comments : true,
         };
-        expect(await identity(reader, true, email)).toBe(uuid);
-        const profile = await json(await reader.request.get(memberPath), 200, "Reader profile");
-        expect(profile).toMatchObject({ ...expected, paid: false, subscriptions: [] });
-        expect(await list(email)).toMatchObject([{ ...expected, id }]);
+        if (stage === "guest") {
+          await identity(reader, false);
+        } else {
+          expect(await identity(reader, true, email)).toBe(uuid);
+          const profile = await json(await reader.request.get(memberPath), 200, "Reader profile");
+          expect(profile).toMatchObject({ ...expected, paid: false, subscriptions: [] });
+          if (saved) {
+            expect.soft(changed ? other : profile.email, stage + " email").toBe(email);
+            expect
+              .soft(changed ? (name ? null : newName) : profile.name, stage + " name")
+              .toBe(name);
+          }
+        }
+        const members = await list(email);
+        expect(members).toMatchObject([{ ...expected, id }]);
+        if (stage === "guest") {
+          expect
+            .soft(changed ? other : members[0].email, "Admin address after sign-out")
+            .toBe(email);
+        }
         expect(await list(other)).toEqual([]);
         expect((await reader.request.get(admin + "users/me/")).status()).toBe(403);
         const me = await json(await staff.request.get(admin + "users/me/"), 200, "Owner retained");
@@ -83,12 +103,11 @@ export async function confirmPendingEmail(
         await identity(staff, false);
         const mail = await memberMail(mailUrl, [readerEmail, address]);
         expect
-          .soft(changed && saved ? mail.slice(0, 1) : mail, stage + " inboxes")
+          .soft(
+            changed && (saved || stage === "guest") ? mail.slice(0, 1) : mail,
+            stage + " inboxes",
+          )
           .toEqual(stage === "before" ? delivery.slice(0, 1) : delivery);
-        if (saved) {
-          expect.soft(changed ? other : profile.email, stage + " email").toBe(email);
-          expect.soft(changed ? (name ? null : newName) : profile.name, stage + " name").toBe(name);
-        }
       }
 
       await routeAssets(reader, pinnedPortal);
@@ -168,6 +187,11 @@ export async function confirmPendingEmail(
       await account(readerEmail, name);
       await capture("ready");
       await check("ready");
+      if (signingOut) {
+        await options.signOut(reader, uuid);
+        await capture("guest");
+        await check("guest");
+      }
 
       const [response] = await Promise.all([
         reader.waitForResponse(
@@ -176,7 +200,11 @@ export async function confirmPendingEmail(
         followLink(reader, mailUrl, "updateEmail", 2, address),
       ]);
       expect.soft(changed ? 400 : response.status(), "Confirmation redirect").toBe(302);
+      const redirect = new URL(response.headers().location, origin);
       const landing = new URL(reader.url());
+      expect(redirect.href === landing.href, "Follow the confirmation redirect directly").toBe(
+        true,
+      );
       expect
         .soft(
           !changed &&
@@ -237,6 +265,7 @@ export async function confirmPendingEmail(
           "PUT " + memberPath,
           "POST " + memberPath + "email/",
           ...(editing ? ["PUT " + memberPath] : []),
+          ...(signingOut ? ["DELETE /members/api/session/"] : []),
         ]);
     },
     { port: options.port },

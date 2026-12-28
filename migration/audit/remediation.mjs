@@ -8421,6 +8421,58 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 222,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-pending-signout.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-footer.tsx",
+        "Offer Sign out while the original address is still active",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/account-home-page.tsx",
+        "Dispatch the pending subscriber’s sign-out from Account Home",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Choose ordinary sign-out without canceling the email change",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Return the pending subscriber to Source after the single-session DELETE",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Show the successful email change after following the verification link as a guest",
+      ],
+    ],
+  },
+  {
+    issue: 222,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/app.js",
+        "Route the pending subscriber’s session deletion and later confirmation independently",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Return 204 on sign-out and redirect to the publication after confirmation from the guest view",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Clear the current reader’s cookies and establish a session again on email confirmation",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Confirm the original address change after ordinary sign-out without replacing the subscriber",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

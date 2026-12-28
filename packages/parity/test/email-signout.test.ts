@@ -12,7 +12,14 @@ import {
 } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
 import { submitSignInCode } from "../portal-code";
-import { digest, subscribeToDigest, memberMail, watchEmailSave } from "../portal-email";
+import {
+  digest,
+  guestLinks,
+  memberMail,
+  signOutFromAccount,
+  subscribeToDigest,
+  watchEmailSave,
+} from "../portal-email";
 import { freshOpen, portalRoot, routeAssets } from "../portal-fixture";
 import { singlePostFixture } from "../publication";
 
@@ -108,27 +115,10 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
       await check(address, true, 2);
       await capture("confirmed");
 
-      const [logout] = await Promise.all([
-        reader.waitForResponse(
-          (r) => r.url() === origin + sessionPath && r.request().method() === "DELETE",
-        ),
-        signOut.click(),
-      ]);
-      const request = logout.request();
-      const body = request.postData() ? request.postDataJSON() : null;
-      expect.soft(changed ? { all: true } : body, "Single-session DELETE").toEqual({ all: false });
-      expect.soft(request.headers()["content-type"]).toBe("application/json");
-      if (worker) expect(request.headers()["x-ghostflare-member"]).toBe(uuid);
-      expect(logout.status()).toBe(204);
-      await reader.waitForURL(origin + "/");
-      expect.soft(changed ? "/account/" : reader.url(), "Return destination").toBe(origin + "/");
+      await signOutFromAccount(reader, uuid);
       const menu = reader.getByRole("button", { name: "Menu", exact: true });
       async function guestNavigation(step: "guest" | "closed") {
-        if (viewport.width === 390) await menu.click();
-        const nav = reader.locator(".gh-navigation-members");
-        await nav.getByRole("link", { name: "Sign in", exact: true }).waitFor();
-        await nav.getByRole("link", { name: "Subscribe", exact: true }).waitFor();
-        const links = (await nav.locator("a").allTextContents()).map((s) => s.trim());
+        const links = await guestLinks(reader);
         expect
           .soft(changed && step === "closed" ? ["Account"] : links, "Guest navigation")
           .toEqual(["Sign in", "Subscribe"]);

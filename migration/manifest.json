@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221
+          219, 220, 221, 222
         ],
         "status": "in-progress",
         "evidence": [
@@ -6228,7 +6228,8 @@
           "#218 · G16a · migration/remediation/G16a-email-name.md · packages/parity/test/email-name.test.ts · Compare the name save, popup dismissal and original confirmation with no intervening edit. Reopen settings and Manage at both widths.",
           "#219 · G16a · migration/remediation/G16a-email-newsletter.md · packages/parity/test/email-newsletter.test.ts · Compare adding the default newsletter with no edit at both widths. Check the PUT, popup, confirmation and reopened switches.",
           "#220 · G16a · migration/remediation/G16a-email-comments.md · packages/parity/test/email-comments.test.ts · Compare Comments on and off at both widths with the packaged client, source build and Worker. Reopen Manage after confirming the original link.",
-          "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · packages/parity/test/email-unsubscribe.test.ts · Check both widths on packaged Portal, the source build and the Worker. Compare the switches, button, help and notices before and after confirmation."
+          "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · packages/parity/test/email-unsubscribe.test.ts · Check both widths on packaged Portal, the source build and the Worker. Compare the switches, button, help and notices before and after confirmation.",
+          "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · packages/parity/test/email-pending-signout.test.ts · Compare ordinary sign-out before confirmation with remaining signed in at 1280 and 390 pixels. Check guest navigation, notices, account details and the three switches."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6252,7 +6253,8 @@
           "#218 · G16a · migration/remediation/G16a-email-name.md · Independent review checked notice dismissal and the saved name. The packaged client and the source build label the named account row differently.",
           "#219 · G16a · migration/remediation/G16a-email-newsletter.md · Independent review checked the newsletter-only PUT and the notice. Slow response timing remains separate.",
           "#220 · G16a · migration/remediation/G16a-email-comments.md · Independent visual review confirmed the switches and notices in 28 sets of three captures. Comments alignment, shading and the surrounding page differ.",
-          "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · Independent review of 28 sets of three captures confirmed switch and button states, help visibility, notices and addresses. Background, shading and alignment differ."
+          "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · Independent review of 28 sets of three captures confirmed switch and button states, help visibility, notices and addresses. Background, shading and alignment differ.",
+          "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · Independent visual review of 26 sets of three captures confirmed the guest actions, notices, addresses and preferences. The standalone backdrop, spacing, icons and row shading differ."
         ],
         "operations": [
           {
@@ -7038,6 +7040,46 @@
             "target": "apps/worker/src/members/portal.tsx · Use the timed account notice and Close notification button on the newsletter screen.",
             "gaps": ["G16"],
             "issues": [221]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-footer.tsx",
+            "operation": "Offer Sign out while the original address is still active",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Keep Sign out available on Account Home after requesting verification.",
+            "gaps": ["G16"],
+            "issues": [222]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/account-home-page.tsx",
+            "operation": "Dispatch the pending subscriber’s sign-out from Account Home",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Call the logout handler from the account footer.",
+            "gaps": ["G16"],
+            "issues": [222]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Choose ordinary sign-out without canceling the email change",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · End the displayed reader’s session and clear the member view on success.",
+            "gaps": ["G16"],
+            "issues": [222]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Return the pending subscriber to Source after the single-session DELETE",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Send JSON with all set to false and the displayed UUID. Replace the current page with the publication root on 204.",
+            "gaps": ["G16"],
+            "issues": [222]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Show the successful email change after following the verification link as a guest",
+            "classification": "replace",
+            "target": "apps/worker/src/source/source.js · Show the timed success notice on Source when the redirect and signed-in account agree.",
+            "gaps": ["G16"],
+            "issues": [222]
           }
         ]
       }
@@ -7547,7 +7589,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221
+          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222
         ],
         "operations": [
           {
@@ -13978,6 +14020,38 @@
             "target": "packages/database/src/members.ts · Require the matching member, old address and version and recheck the destination before changing only the email.",
             "gaps": ["G16"],
             "issues": [221]
+          },
+          {
+            "path": "ghost/core/server/web/members/app.js",
+            "operation": "Route the pending subscriber’s session deletion and later confirmation independently",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Route the session DELETE and the verification navigation separately.",
+            "gaps": ["G16"],
+            "issues": [222]
+          },
+          {
+            "path": "ghost/core/server/services/members/middleware.js",
+            "operation": "Return 204 on sign-out and redirect to the publication after confirmation from the guest view",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · End the session with an empty response. Redirect a successful confirmation to the root with the action and success flags.",
+            "gaps": ["G16"],
+            "issues": [222]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-ssr.js",
+            "operation": "Clear the current reader’s cookies and establish a session again on email confirmation",
+            "classification": "replace",
+            "target": "apps/worker/src/members/session.ts · Clear the member cookies at sign-out and issue a Better Auth session for the confirmed UUID and address.",
+            "gaps": ["G16"],
+            "issues": [222]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Confirm the original address change after ordinary sign-out without replacing the subscriber",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Check the UUID, previous address, version and availability of the destination before changing the existing member in D1.",
+            "gaps": ["G16"],
+            "issues": [222]
           }
         ],
         "status": "in-progress",
@@ -14137,7 +14211,8 @@
           "#218 · G16a · migration/remediation/G16a-email-name.md · packages/parity/test/email-name.test.ts · Track both inboxes, signed identity, Admin ID, active address, saved name, independent owner and optional newsletter before and after confirmation. See apps/worker/test/member-email.test.ts for stale and competing requests.",
           "#219 · G16a · migration/remediation/G16a-email-newsletter.md · packages/parity/test/email-newsletter.test.ts · Check both addresses, inboxes, signed reader, owner and Admin identities before and after the original link. See apps/worker/test/member-email.test.ts for stale links, rejected edits and rollback.",
           "#220 · G16a · migration/remediation/G16a-email-comments.md · packages/parity/test/email-comments.test.ts · Compare the reader and Admin records, identities, address and inboxes at four stages. See apps/worker/test/member-email.test.ts for rollback and stale changes.",
-          "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · packages/parity/test/email-unsubscribe.test.ts · Check both identities, saved preferences, independent owner and two inboxes. See apps/worker/test/member-email.test.ts for rollback and stale changes."
+          "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · packages/parity/test/email-unsubscribe.test.ts · Check both identities, saved preferences, independent owner and two inboxes. See apps/worker/test/member-email.test.ts for rollback and stale changes.",
+          "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · packages/parity/test/email-pending-signout.test.ts · Check the guest reads, original address in Admin, confirmation redirect, restored identity, two inboxes and independent staff access."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -14294,7 +14369,8 @@
           "#218 · G16a · migration/remediation/G16a-email-name.md · Independent review checked the session guard, prior version, address binding and confirmation conditions. Other intervening writes remain separate.",
           "#219 · G16a · migration/remediation/G16a-email-newsletter.md · Independent review checked the session, address and version guards and the conditional newsletter writes. Combined edits remain separate.",
           "#220 · G16a · migration/remediation/G16a-email-comments.md · Independent review checked single-field edits, current sessions, stale changes and rollback. Both boolean values passed locally. The browser comparison covers turning Comments off.",
-          "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · Independent code review checked the exact two-field edit, session, version and address guards, rollback and stale links. All 28 focused Worker tests passed."
+          "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · Independent code review checked the exact two-field edit, session, version and address guards, rollback and stale links. All 28 focused Worker tests passed.",
+          "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · Independent code review confirmed the guest reads, owner isolation and original confirmation checks. One additional Ghost desktop confirmation failed. Its unchanged isolated and whole-file reruns passed. The cause remains open."
         ]
       }
     },

@@ -883,6 +883,32 @@ Changed mode should detect 19 deliberate differences per unchanged visit and 28 
 
 Compare the 28 sets of captures under `test-results/email-unsubscribe/` by step, action and width. Start with Sunday digest and Comments on. Choose **Unsubscribe from all emails** before opening the verification link. Check the notice, all three switches, **Get help** and the disabled button. Confirm the original link and reopen **Manage**. The unchanged controls should retain the initial choices. See [results and limits](../../migration/remediation/G16a-email-unsubscribe.md).
 
+## Sign out before confirming a new email
+
+Use the [local email setup](#verify-a-new-member-email-address) and the [pinned Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`. Keep loopback ports 2995 and 2996 free. Run each client in sequence. The [comparison](test/email-pending-signout.test.ts) starts a new publication for every visit. Keep mail, logs and browser data private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-pending-signout.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-pending-signout.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Changed mode should detect 17 differences per unchanged visit and 22 per signed-out visit. The five extra checks alter observations of the DELETE body, destination, guest links, Admin address and inboxes. Each normal run should pass all four visits.
+
+Compare the 26 sets of captures under `test-results/email-pending-signout/` by step, action and width. Only signed-out visits have a `guest` frame. The reader should see **Sign in** and **Subscribe** while Admin still lists the original address. After following the verification link in the same browser, reopen **Edit** and **Manage**. Both visits should show the new address with Sunday digest and Comments on. See [results and limits](../../migration/remediation/G16a-email-pending-signout.md) and repeat [sign-out after confirmation](#sign-out-after-confirming-a-new-email) for the shared controls.
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.
