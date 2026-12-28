@@ -248,7 +248,9 @@ To [suspend the answer’s author](../packages/parity/README.md#moderate-a-repor
 
 Checking [Hide all previous comments](../packages/parity/README.md#hide-previous-comments-across-articles) also hides the member’s published comments on other articles. A visible response stays below a placeholder for the hidden answer. **Enable commenting** lets the member post again. It leaves those comments hidden. Use **Show** on an individual comment to restore it.
 
-A member whose [commenting is disabled](../migration/remediation/G15d-suspended-report.md) can still report another member’s answer. Reopen the article after a permission change. The notice includes **Contact support**, which uses the default `noreply` address at the publication domain. Earlier likes remain visible. The member cannot change them, reply or edit their own comments until staff restore commenting.
+For a [temporary suspension](../packages/parity/README.md#let-a-commenting-suspension-expire), send a JSON POST to `/ghost/api/admin/members/{id}/commenting/disable/` with a `reason`, a future ISO timestamp in `expires_at` and `hide_comments: false`. After expiry the member can post again without staff intervention. Read `can_comment` for current permission. The member record keeps `commenting.disabled: true`, `disabled_reason` and `disabled_until` even after a successful post.
+
+A member whose [commenting is disabled](../migration/remediation/G15d-suspended-report.md) can still report another member’s answer. Reopen the article after a permission change. The notice includes **Contact support**, which uses the default `noreply` address at the publication domain. Earlier likes remain visible. The member cannot change them, reply or edit their own comments while the suspension is active.
 
 Choose **Edit** to [correct a saved question](../packages/parity/README.md#compare-edits-to-a-saved-comment). The caret starts at the end. Clearing the field disables **Save**. **Cancel** and **Escape** discard the change. **Save** updates the paragraph. In Chrome, **Ctrl+Enter** inserts a line break and saves. The byline shows **(edited)** and the reply stays visible.
 

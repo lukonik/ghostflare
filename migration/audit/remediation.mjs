@@ -7573,6 +7573,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 207,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["suspension-expiry.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-header.tsx",
+        "Clear the disabled indicator when the answering subscriber’s suspension expires",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-menu.tsx",
+        "Offer Enable commenting during the suspension and Disable commenting after expiry",
+      ],
+    ],
+  },
+  {
+    issue: 207,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Determine commenting access from the effective permission on each new article visit",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Replace the answering subscriber’s disabled notice with the main form after expiry",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Restore actions on the question, answer and response after the temporary restriction ends",
+      ],
+    ],
+  },
+  {
+    issue: 207,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/member-commenting.ts",
+        "Accept the owner’s future expires_at and hide_comments set to false for a reported answer’s author",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+        "Save the temporary restriction without hiding the reported answer or its response",
+      ],
+      [
+        "ghost/core/server/services/members/commenting/member-commenting-codec.ts",
+        "Preserve the reason and ISO expiry across member reads and successful posting",
+      ],
+      [
+        "ghost/core/server/services/members/commenting/member-commenting.ts",
+        "Allow commenting after the deadline while retaining the disabled flag",
+      ],
+      [
+        "ghost/core/server/models/member.js",
+        "Recompute can_comment from the same restriction on a fresh member read",
+      ],
+      [
+        "ghost/core/server/services/members/utils.js",
+        "Return both effective permission and the retained restriction to the signed-in answer author",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Keep the restriction and report count in staff rows and out of public threads across expiry",
+      ],
+      [
+        "ghost/core/server/web/comments/routes.js",
+        "Reject a top-level comment before expiry and accept the same submission afterwards",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

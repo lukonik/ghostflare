@@ -586,6 +586,29 @@ At 1280 and 390 pixels, confirm **Disable commenting** on the reported answer wi
 
 Expect eight deliberate failures per width in changed mode. The comparison alters the checkbox payload, report count, two redacted details, two public counts and both posting permissions in copies of the results. The ordinary runs save captures under `test-results/bulk-suspension/`. Match the `packaged`, `ghost` and `worker` prefixes by viewer, article, stage and width. See [results and limits](../../migration/remediation/G15d-bulk-suspension.md).
 
+## Let a commenting suspension expire
+
+Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2971 and 2972 free. The [comparison](test/suspension-expiry.test.ts) uses two free subscribers under **All members**, a separate owner session and local mail.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/suspension-expiry.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/suspension-expiry.test.ts --mode changed --reporter=verbose
+    pnpm parity test/suspension-expiry.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Each width uses a 15-second suspension. The comparison finishes the refusal before the deadline, waits until one second past it and repeats the reads and submission. Expect 403 followed by 201. No clock changes or manual enable are needed.
+
+Changed mode should fail seven assertions per width. It drops the expiry and menu action and reverses the answering subscriber’s permission at both stages, then assigns a parent to the new top-level comment. Only copies change. Match the normal captures under `test-results/suspension-expiry/` by viewer, stage and width across `packaged`, `ghost` and `worker`. See the [observations and limits](../../migration/remediation/G15d-suspension-expiry.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.
