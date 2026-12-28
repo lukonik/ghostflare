@@ -133,6 +133,56 @@ export async function signedMemberClaims(page: Page, token: string) {
   return claims;
 }
 
+// Keep request IDs local to this publication, including across changes of access.
+export function entitlementChecks() {
+  const seen = new Set<string>();
+  const changed = import.meta.env.MODE === "changed";
+  return async (
+    page: Page,
+    stage: string,
+    member?: { email: string; uuid: string; tier?: string },
+  ) => {
+    const response = await page.request.get("/members/api/entitlements", { maxRedirects: 0 });
+    const label = "Entitlements / " + stage;
+    expect(response.status(), label).toBe(member ? 200 : 204);
+    expect(response.headers()["content-type"], label).toBeUndefined();
+    if (worker) expect(response.headers()["cache-control"]).toContain("no-store");
+    if (!member) {
+      const length = (await response.body()).length;
+      expect.soft(changed ? 1 : length, label + " empty body").toBe(0);
+      return;
+    }
+    const claims = await signedMemberClaims(page, await response.text());
+    expect(Object.keys(claims).sort(), label).toEqual([
+      "active_tier_ids",
+      "aud",
+      "exp",
+      "iat",
+      "iss",
+      "jti",
+      "kid",
+      "member_uuid",
+      "paid",
+      "scope",
+      "sub",
+    ]);
+    expect(typeof claims.jti === "string" && !!claims.jti && !seen.has(claims.jti), label).toBe(
+      true,
+    );
+    seen.add(claims.jti);
+    expect.soft(changed ? "old" : claims.sub, label + " address").toBe(member.email);
+    expect.soft(changed ? "other" : claims.member_uuid, label + " UUID").toBe(member.uuid);
+    expect
+      .soft(changed ? "members:identity" : claims.scope, label + " scope")
+      .toBe("members:entitlements:read");
+    expect.soft(changed ? 600 : claims.exp - claims.iat, label + " lifetime").toBe(300);
+    const paid = !!member.tier;
+    expect.soft(changed ? !paid : claims.paid, label + " paid").toBe(paid);
+    const tiers = changed ? (paid ? [] : ["extra"]) : claims.active_tier_ids;
+    expect.soft(tiers, label + " tiers").toEqual(member.tier ? [member.tier] : []);
+  };
+}
+
 export async function signOut(page: Page) {
   const status = await page.evaluate(
     async () => (await fetch("/members/api/session/", { method: "DELETE" })).status,

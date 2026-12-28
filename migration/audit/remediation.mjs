@@ -8505,6 +8505,34 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 224,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Apply a permanent complimentary tier, switch it or restore free access for the selected member",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+        "Represent a current permanent grant as one active complimentary subscription in the reader and Admin records",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Resolve each reader’s entitlement from the same session after the owner changes a grant",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Derive paid access and the active tier list independently for readers who share or leave a tier",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/token-service.js",
+        "Sign the current complimentary or free access state with a fresh identifier after each tier change",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

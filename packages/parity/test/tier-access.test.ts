@@ -4,6 +4,7 @@ import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
 import {
   admin,
+  entitlementChecks,
   followLink,
   requestLink,
   withMemberPublication,
@@ -100,6 +101,8 @@ function checkMember(member: any, tierId: string | undefined, source: string) {
   expect(member.subscriptions, source).toHaveLength(tierId ? 1 : 0);
   if (tierId) {
     expect(member.subscriptions[0], source).toMatchObject({
+      status: "active",
+      current_period_end: null,
       tier: { id: tierId },
       plan: { nickname: "Complimentary" },
       price: { nickname: "Complimentary" },
@@ -125,7 +128,8 @@ async function setTier(staff: Page, member: { id: string; email: string }, tierI
 
 function checkRaw(raw: string, article: Article, allowed: boolean, surface: string) {
   const marker = article.secret.split(" ").slice(0, 2).join(" ");
-  expect(raw.includes(allowed ? article.secret : marker), surface + " gated paragraph").toBe(
+  const check = changed ? expect.soft : expect;
+  check(raw.includes(allowed ? article.secret : marker), surface + " gated paragraph").toBe(
     allowed,
   );
 }
@@ -176,7 +180,7 @@ async function sourceArticle(
     expect(await related.innerText()).toContain(articles[0].preview);
     checkRaw(raw, articles[0], false, viewer + " related tier card");
   }
-  const stale = changed && viewer === "revoked" && article.visibility === "paid";
+  const stale = changed && capture && viewer === "revoked" && article.visibility === "paid";
   checkRaw(stale ? raw + article.secret : raw, article, allowed, viewer + " raw HTML");
   checkRaw(await page.content(), article, allowed, viewer + " DOM");
   expect(raw.includes(`<p>${article.preview}</p>`), "Preview in raw HTML").toBe(true);
@@ -259,7 +263,7 @@ async function keyedContent(page: Page, key: string, tierId: string) {
 
 test("Selected and paid audiences get the right Source body as complimentary tiers change", async () => {
   await withMemberPublication(
-    async ({ page: staff, read, mailUrl, password, openViewer }) => {
+    async ({ page: staff, read, mailUrl, password, owner, openViewer }) => {
       const login = await staff.request.post(admin + "session/", {
         data: { username: fixture.email, password },
       });
@@ -280,6 +284,7 @@ test("Selected and paid audiences get the right Source body as complimentary tie
         }
       }
       const [harbor, channel] = tierIds;
+      expect(harbor).not.toBe(channel);
       const directory = await json(
         await staff.request.get(admin + "tiers/?limit=1&page=2"),
         200,
@@ -294,12 +299,19 @@ test("Selected and paid audiences get the right Source body as complimentary tie
       const key = (await home?.text())?.match(/data-key="([a-f0-9]+)"/)?.[1];
       assert(key, "Expected a Content API key");
 
-      const members = [];
+      const members: {
+        label: string;
+        member: { id: string; email: string };
+        uuid: string;
+        page: Page;
+        tier?: string;
+      }[] = [];
       for (const [index, viewer] of viewers.entries()) {
         const response = await staff.request.post(admin + "members/", {
           data: { members: [{ email: viewer.email, name: viewer.label, newsletters: [] }] },
         });
         const [saved] = (await json(response, 201, "Create a free member")).members;
+        assert(typeof saved.uuid === "string" && saved.uuid.length > 0, "Expected a member UUID");
         const member = { id: saved.id, email: viewer.email };
         checkMember(saved, undefined, "New Admin API member");
         const tier = tierIds[index - 1];
@@ -309,23 +321,46 @@ test("Selected and paid audiences get the right Source body as complimentary tie
         await page.goto("/");
         await requestLink(page, "signin", viewer.email);
         await followLink(page, mailUrl, "signin", index + 1, viewer.email);
-        members.push({ ...viewer, member, uuid: saved.uuid, page, tier });
+        members.push({ label: viewer.label, member, uuid: saved.uuid, page, tier });
       }
 
+      const entitlements = entitlementChecks();
+      async function checkAccess(stage: string) {
+        await entitlements(anonymous, stage + " guest");
+        await entitlements(staff, stage + " owner");
+        const me = await json(await staff.request.get(admin + "users/me/"), 200, "Owner retained");
+        expect(me.users).toMatchObject([{ id: owner.id, email: fixture.email }]);
+        const directory = await json(
+          await staff.request.get(admin + "members/?include=tiers"),
+          200,
+          "List the three readers after " + stage,
+        );
+        expect(directory.members).toHaveLength(members.length);
+        for (const { page, member, uuid, label, tier } of members) {
+          const source = stage + " " + label;
+          const { email, id } = member;
+          await entitlements(page, source, { email, uuid, tier });
+          expect((await page.request.get(admin + "users/me/")).status(), source).toBe(403);
+          const account = await json(await page.request.get("/members/api/member/"), 200, source);
+          expect(account, source).toMatchObject({ email, uuid, paid: !!tier });
+          checkMember(account, tier, source + " profile");
+          const listed = directory.members.find((row: { id: string }) => row.id === id);
+          expect(listed, source).toMatchObject({ email, uuid, comped: !!tier });
+          expect(
+            listed.tiers.map(({ id }: { id: string }) => id),
+            source,
+          ).toEqual(tier ? [tier] : []);
+          checkMember(listed, tier, source + " Admin");
+        }
+      }
+
+      await checkAccess("initial");
       for (const article of articles) {
         await sourceArticle(anonymous, article, false, "anonymous", true);
         await sourceArticle(anonymous, article, false, "anonymous", false);
       }
       await keyedContent(anonymous, key, harbor);
       for (const member of members) {
-        const account = await member.page.request.get("/members/api/member/");
-        const result = await json(account, 200, "Read the signed-in member");
-        expect(result).toMatchObject({
-          email: member.email,
-          uuid: member.uuid,
-          paid: !!member.tier,
-        });
-        checkMember(result, member.tier, "Member API before changing entitlement");
         await sourceArticle(member.page, articles[0], member.tier === harbor, member.label, true);
         await sourceArticle(member.page, articles[1], !!member.tier, member.label, true);
         await keyedContent(member.page, key, harbor);
@@ -335,13 +370,28 @@ test("Selected and paid audiences get the right Source body as complimentary tie
       await sourceArticle(matching.page, articles[0], true, matching.label, false);
       await sourceArticle(matching.page, articles[1], true, matching.label, false);
       await warmAnonymous(read, key);
-      // Two readers briefly share a tier. Switching one must not affect the other.
-      await setTier(staff, free.member, harbor);
-      await sourceArticle(free.page, articles[0], true, "same-tier", false);
-      await sourceArticle(matching.page, articles[0], true, "matching", false);
-      await setTier(staff, free.member, undefined);
-      await sourceArticle(free.page, articles[0], false, "free", false);
-      await sourceArticle(matching.page, articles[0], true, "matching", false);
+
+      async function changeTier(
+        reader: (typeof members)[number],
+        tier: string | undefined,
+        stage: string,
+      ) {
+        await setTier(staff, reader.member, tier);
+        reader.tier = tier;
+        await checkAccess(stage);
+      }
+
+      // Two readers briefly share a tier. Removing one must not affect the other.
+      for (const [tier, stage] of [
+        [harbor, "shared"],
+        [undefined, "removed"],
+      ] as const) {
+        await changeTier(free, tier, stage);
+        await sourceArticle(free.page, articles[0], !!tier, stage, false);
+        await sourceArticle(matching.page, articles[0], true, "matching", false);
+        await warmAnonymous(read, key);
+        await keyedContent(free.page, key, harbor);
+      }
 
       // Reuse the original cookies and URLs through a switch, a revocation and a grant.
       for (const [member, tier, label] of [
@@ -349,11 +399,7 @@ test("Selected and paid audiences get the right Source body as complimentary tie
         [matching, undefined, "revoked"],
         [free, harbor, "granted"],
       ] as const) {
-        await setTier(staff, member.member, tier);
-        const account = await member.page.request.get("/members/api/member/");
-        const result = await json(account, 200, "Read entitlement in the same member session");
-        expect(result).toMatchObject({ email: member.email, uuid: member.uuid, paid: !!tier });
-        checkMember(result, tier, "Member API after changing entitlement");
+        await changeTier(member, tier, label);
 
         for (const article of articles) {
           const allowed = article.visibility === "tiers" ? tier === harbor : !!tier;

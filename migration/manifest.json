@@ -7589,7 +7589,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223
+          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224
         ],
         "operations": [
           {
@@ -14100,6 +14100,46 @@
             "target": "apps/worker/src/members/index.ts · Serve the member key set for the shared comparison to select the response key by ID.",
             "gaps": ["G16"],
             "issues": [223]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+            "operation": "Apply a permanent complimentary tier, switch it or restore free access for the selected member",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Apply the owner’s selection by member ID in a D1 batch using memberGrant in packages/database/src/tiers.ts.",
+            "gaps": ["G16"],
+            "issues": [224]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+            "operation": "Represent a current permanent grant as one active complimentary subscription in the reader and Admin records",
+            "classification": "port",
+            "target": "apps/worker/src/members/subscriptions.ts · Return a zero-price Complimentary plan for the granted tier with active status and no end date.",
+            "gaps": ["G16"],
+            "issues": [224]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-ssr.js",
+            "operation": "Resolve each reader’s entitlement from the same session after the owner changes a grant",
+            "classification": "replace",
+            "target": "apps/worker/src/members/index.ts · Resolve the Better Auth member session and load its current profile by UUID on each read.",
+            "gaps": ["G16"],
+            "issues": [224]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Derive paid access and the active tier list independently for readers who share or leave a tier",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Project the current D1 grants and membership status for each UUID independently of other members on the same tier.",
+            "gaps": ["G16"],
+            "issues": [224]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/token-service.js",
+            "operation": "Sign the current complimentary or free access state with a fresh identifier after each tier change",
+            "classification": "replace",
+            "target": "apps/worker/src/members/session.ts · Issue a new five-minute response with jose, the current paid flag and exact active tier IDs.",
+            "gaps": ["G16"],
+            "issues": [224]
           }
         ],
         "status": "in-progress",
@@ -14261,7 +14301,8 @@
           "#220 · G16a · migration/remediation/G16a-email-comments.md · packages/parity/test/email-comments.test.ts · Compare the reader and Admin records, identities, address and inboxes at four stages. See apps/worker/test/member-email.test.ts for rollback and stale changes.",
           "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · packages/parity/test/email-unsubscribe.test.ts · Check both identities, saved preferences, independent owner and two inboxes. See apps/worker/test/member-email.test.ts for rollback and stale changes.",
           "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · packages/parity/test/email-pending-signout.test.ts · Check the guest reads, original address in Admin, confirmation redirect, restored identity, two inboxes and independent staff access.",
-          "#223 · G16a · migration/remediation/G16a-email-entitlements.md · packages/parity/test/email-pending-signout.test.ts · Both Ghost clients and the corrected Worker verified the same free member before, during and after confirmation. Ordinary sign-out and the independent owner each yielded empty 204 responses."
+          "#223 · G16a · migration/remediation/G16a-email-entitlements.md · packages/parity/test/email-pending-signout.test.ts · Both Ghost clients and the corrected Worker verified the same free member before, during and after confirmation. Ordinary sign-out and the independent owner each yielded empty 204 responses.",
+          "#224 · G16a · migration/remediation/G16a-tier-entitlements.md · packages/parity/test/tier-access.test.ts · Ghost and the Worker agreed on 18 signed and 12 empty reads across six states. The same sessions retained the correct profiles and access after the owner’s edits."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -14420,7 +14461,8 @@
           "#220 · G16a · migration/remediation/G16a-email-comments.md · Independent review checked single-field edits, current sessions, stale changes and rollback. Both boolean values passed locally. The browser comparison covers turning Comments off.",
           "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · Independent code review checked the exact two-field edit, session, version and address guards, rollback and stale links. All 28 focused Worker tests passed.",
           "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · Independent code review confirmed the guest reads, owner isolation and original confirmation checks. One additional Ghost desktop confirmation failed. Its unchanged isolated and whole-file reruns passed. The cause remains open.",
-          "#223 · G16a · migration/remediation/G16a-email-entitlements.md · Independent review confirmed the session UUID lookup, private responses and separation of the two scopes. All three clients detected 116 entitlement differences alongside the 78 earlier controls. Nonempty tiers need separate verification."
+          "#223 · G16a · migration/remediation/G16a-email-entitlements.md · Independent review confirmed the session UUID lookup, private responses and separation of the two scopes. All three clients detected 116 entitlement differences alongside the 78 earlier controls. Nonempty tiers need separate verification.",
+          "#224 · G16a · migration/remediation/G16a-tier-entitlements.md · Independent code review confirmed the 121 controls, staff isolation, exact tier changes and retained free email checks. Visual review covered 28 Source and two Admin pairs. Discussion rendering and tier controls differ."
         ]
       }
     },
