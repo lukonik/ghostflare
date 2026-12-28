@@ -937,7 +937,7 @@ function discussion(section) {
   }
 
   // A staff session alone cannot post as a reader. Keep the role lookup out
-  // of the shared article and never replace the public rows with staff data.
+  // of the shared article and staff account fields out of the discussion.
   let moderator;
   const adminComments = "/ghost/api/admin/comments/";
   async function checkModerator() {
@@ -957,27 +957,33 @@ function discussion(section) {
     } catch {
       return false;
     }
-    if (initialCommentId) {
-      // Ghost also reads the first staff page on a permalink, but preserves the
-      // public rows loaded for the target, including any expanded replies.
-      const params = new URLSearchParams({ limit: "20", page: "1", order: bestOrder });
-      try {
-        const page = await request(
-          `post/${encodeURIComponent(postId)}/?${params}`,
-          "GET",
-          undefined,
-          adminComments,
-        );
-        await page.arrayBuffer();
-      } catch {
-        // A failed browse does not change the role already established above.
+    // Keep just the hidden reply bodies for this staff visit. On a permalink
+    // Ghost still makes the request but keeps the public rows for navigation.
+    const bodies = new Map();
+    const params = new URLSearchParams({ limit: "20", page: "1", order: bestOrder });
+    try {
+      const page = await request(
+        `post/${encodeURIComponent(postId)}/?${params}`,
+        "GET",
+        undefined,
+        adminComments,
+      );
+      const { comments } = await page.json();
+      if (!initialCommentId) {
+        for (const root of comments) {
+          for (const reply of root.replies ?? []) {
+            if (reply.status === "hidden") bodies.set(reply.id, reply.html);
+          }
+        }
       }
+    } catch {
+      // A failed browse does not change the role already established above.
     }
-    return true;
+    return bodies;
   }
 
-  // Only retain a reply that this staff visitor hid in the open discussion.
-  // A fresh public read must still redact hidden rows, even with the same ID.
+  // Match by object after the first render so a later public read cannot
+  // inherit the body of an earlier reply with the same ID.
   const retainedReplies = new WeakSet();
 
   async function moderateReply(id, status) {
@@ -1012,6 +1018,15 @@ function discussion(section) {
       row.append(hidden);
       if (descendants.childElementCount) {
         row.append(descendants);
+        if (!member && !loadedPages && comment.parent_id && visibility === "hidden") {
+          moderator ??= checkModerator();
+          void moderator.then((bodies) => {
+            if (!bodies || !row.isConnected) return;
+            comment.html = bodies.get(id) ?? null;
+            retainedReplies.add(comment);
+            row.replaceWith(renderComment(comment, rootId, descendants));
+          });
+        }
         return row;
       }
       return null;
@@ -1291,7 +1306,8 @@ function discussion(section) {
       });
     }
     const body = node("div", "", "gh-comment-body");
-    body.append(content, controls, error, editor);
+    if (!retained || comment.html) body.append(content);
+    body.append(controls, error, editor);
     row.append(header, body, descendants);
     // A quick edit replaces the row while its original highlight is still active.
     if (activeHighlight?.id === row.id) activeHighlight.decorate(row);

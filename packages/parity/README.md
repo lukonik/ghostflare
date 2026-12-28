@@ -827,6 +827,30 @@ After [opening the hidden answer’s thread](#open-the-hidden-answer-thread), ch
 
 The final reload simulates a 500 response for the first staff discussion page after a successful role lookup. The owner should still see the three published messages and their menus. Changed mode repeats the three substitutions from the hidden thread case and substitutes the count from the open article for the count after reload. Expect four **Owner count** failures, two **selected ID** failures and two **Hidden thread body** failures per site. Compare matching states in `test-results/restore-thread/`. See the [paired results and limits](../../migration/remediation/G15d-restore-thread.md).
 
+## Revisit a hidden Source answer
+
+Follow the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2935 and 2936 free. The [comparison](test/source-moderation.test.ts) uses the [reported answer](#restore-a-hidden-answer-from-the-admin-thread) on a fresh public article per width. Use the staff-only owner, two free subscribers and local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$case = "Revisit a hidden Source answer"
+pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+After hiding the answer on Source, open the plain article as staff. Check both links. Reload with a simulated 500 on the staff discussion read. The answer body should disappear while the owner keeps the menu. Reload the original answer link without the simulation. The unavailable notice should appear above the discussion. Use **View in admin** from that answer and restore it in the thread.
+
+Changed mode should fail nine comparisons per width. It flips the notice and swaps the visible text for each of the three visits. It also changes the count after hiding, the selected ID and the hidden thread body’s opacity. Vitest can group identical failures across widths. Compare matching names under `test-results/revisit-answer/` and see the [paired results and limits](../../migration/remediation/G15d-revisit-answer.md).
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

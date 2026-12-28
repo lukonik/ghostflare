@@ -6441,6 +6441,98 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 190,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Show a hidden answer from its Admin thread after opening the menu on a redacted Source reply",
+      ],
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Retain the reported answer selection on dismissal and Back after the staff permalink visit",
+      ],
+    ],
+  },
+  {
+    issue: 190,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Publish the answer by ID after following View in admin from a hidden answer with no displayed body",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/api/hooks.ts",
+        "Refresh the selected answer, thread detail and reply list after restoring a reply reached from an unavailable link",
+      ],
+    ],
+  },
+  {
+    issue: 190,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Distinguish a staff visit to the plain article from a reload at a hidden answer and a failed staff browse",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Request the first staff page once in Best order on a fresh visit while the reported answer is hidden",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Keep the public count at two while the owner sees controls for three messages",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Show the unavailable notice on the hidden answer fragment and omit it on a plain visit",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Keep the hidden author and visible response when the owner sees a redacted answer without a body",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer View in admin and Show comment on the hidden reply with and without the two links",
+      ],
+    ],
+  },
+  {
+    issue: 190,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Resolve the staff role before fetching the post discussion on a visit to the hidden answer",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Deny the staff discussion and visibility change to the guest and both subscribers while the answer is hidden",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Return a null public answer body and removed snippet while retaining the original HTML and snippet on the staff page",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the discussion, direct replies and answer on Hide and after Show from the revisited answer",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Preserve the report and both subscribers’ commenting permissions across the hidden visits and restoration",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

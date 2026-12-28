@@ -28,6 +28,7 @@ export async function viewInAdmin(
   name: "answer" | "response",
   status: "published" | "hidden",
   visit?: {
+    revisit?: boolean;
     verifyAfterThread: () => Promise<void>;
     verifyShow?: (request: Request) => Promise<void>;
   },
@@ -36,13 +37,15 @@ export async function viewInAdmin(
   const address = article.url();
   const context = article.context();
   const hidden = status === "hidden";
-  const folder = visit?.verifyShow
-    ? "restore-thread"
-    : visit
-      ? "hidden-thread"
-      : hidden
-        ? "hidden-in-admin"
-        : "view-in-admin";
+  const folder = visit?.revisit
+    ? "revisit-answer"
+    : visit?.verifyShow
+      ? "restore-thread"
+      : visit
+        ? "hidden-thread"
+        : hidden
+          ? "hidden-in-admin"
+          : "view-in-admin";
   const answer = name === "answer";
   const key: string = answer ? child : response.id;
   // Staff retain all three rows, including the original HTML, counts and reply context.
