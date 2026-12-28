@@ -6841,6 +6841,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 196,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Use the complete staff page on a plain return to a hidden pinned question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Dim the pinned question alone for staff and preserve both replies under the reader placeholder",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pinned-label.tsx",
+        "Retain the owner’s Unpin button while the public label is absent",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer Show comment beside Unpin comment on the hidden question without a copy link",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Preserve pin state and change the public count by one on Hide and Show",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Read the restored pinned question once after Show and skip the detail read after Hide",
+      ],
+    ],
+  },
+  {
+    issue: 196,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Send just the ID and status when hiding and showing the pinned question on Source",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Deny the guest and both subscribers staff reads and changes to the hidden pin",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Keep the original pin through hidden and published status changes",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Suppress priority for the hidden public placeholder but keep the staff pin first in Best",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Mask the hidden question body and pin on public lists and details while keeping both replies",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the public discussion and pinned question detail after both moderation writes",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

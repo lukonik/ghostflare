@@ -912,7 +912,7 @@ function discussion(section) {
               run(trigger);
             }),
         );
-        // A hidden question still needs Admin for pin changes.
+        // Use Admin to add a new pin to a hidden question.
         if (!run) {
           item.disabled = true;
           item.title = "Manage this comment in Admin";
@@ -973,16 +973,24 @@ function discussion(section) {
     try {
       const { comments, meta } = await staffPage(bestOrder);
       if (!initialCommentId) {
-        // A plain visit can have no public rows at all. Only merge into the
-        // original Best list when both reads cover the whole discussion.
+        // Public placeholders lose their pin and can move behind a newer
+        // question. Take the staff order and display fields together, only
+        // while both reads still cover the original, complete Best page.
         if (
           roots === firstPage &&
           !pendingSort &&
           !linkedId() &&
           !nextPage &&
-          !meta.pagination.next
-        )
-          includeHiddenQuestions(comments);
+          !meta.pagination.next &&
+          comments.some((question) => question.status === "hidden")
+        ) {
+          const questions = comments.map(displayComment);
+          list.replaceChildren(...questions.map(renderThread).filter(Boolean));
+          roots = questions;
+          // The invitation style follows the list. Its text uses the public count.
+          if (!firstPage.length && commentTotal !== undefined) renderIntro(commentTotal);
+          return bodies;
+        }
         for (const root of comments) {
           if (root.status === "hidden") bodies.set(root.id, root.html);
           for (const reply of root.replies ?? []) {
@@ -1018,23 +1026,6 @@ function discussion(section) {
     if (status === "hidden") retainedComments.add(comment);
     if (item.replies) comment.replies = item.replies.map(displayComment);
     return comment;
-  }
-
-  function includeHiddenQuestions(comments) {
-    const empty = !roots.length;
-    for (const [index, item] of comments.entries()) {
-      if (
-        item.status !== "hidden" ||
-        item.replies?.length ||
-        roots.some((row) => row.id === item.id)
-      )
-        continue;
-      const question = displayComment(item);
-      roots.splice(index, 0, question);
-      list.insertBefore(renderThread(question), list.children[index] ?? null);
-    }
-    // The invitation style follows the list. Its text still uses the public count.
-    if (empty && roots.length && commentTotal !== undefined) renderIntro(commentTotal);
   }
 
   async function moderateComment(id, status) {
@@ -1363,7 +1354,7 @@ function discussion(section) {
         const actions = retained
           ? [["show", "Show comment", toggleVisibility]]
           : [["hide", "Hide comment", toggleVisibility]];
-        const pin = !retained && !comment.parent_id;
+        const pin = !comment.parent_id && (!retained || comment.pinned);
         if (!comment.parent_id) {
           const action = pin ? togglePin : undefined;
           actions.unshift(

@@ -2169,13 +2169,13 @@ Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) 
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
-pnpm parity test/pin-question.test.ts --reporter=verbose
+pnpm parity test/pin-question.test.ts -t "Pin a question" --reporter=verbose
 try {
   $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
   foreach ($site in "0", "1") {
     $env:PARITY_WORKER = $site
-    pnpm parity test/pin-question.test.ts --mode changed --reporter=verbose
-    pnpm parity test/pin-question.test.ts --reporter=verbose
+    pnpm parity test/pin-question.test.ts -t "Pin a question" --mode changed --reporter=verbose
+    pnpm parity test/pin-question.test.ts -t "Pin a question" --reporter=verbose
   }
 } finally {
   Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -2185,3 +2185,26 @@ try {
 In **Best**, pin “Which pier?” above “Which day?”. Reload and unpin it from its menu. Pin it again and unpin it from the byline. Compare both replies, the two links and the report throughout. Under `test-results/pin-question/`, match each stage, viewer and width across `packaged`, `ghost` and `worker`. Compare `unpin-label-1280` on hover and `unpin-label-390` after Tab.
 
 Changed mode reverses two observed orders, flips four saved pin values, removes the guest label and changes one subscriber’s question detail. Expect eight failed assertions per width followed by a clean run in normal mode. See [results and limits](../../migration/remediation/G15d-pin-question.md).
+
+## Hide and restore a pinned question on Source
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2951 and 2952 free. The [comparison](test/pin-question.test.ts) uses the same two public questions as the [pin comparison](#pin-and-unpin-a-published-question-on-source). The owner signs in only to Admin. Both subscribers use the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/pin-question.test.ts -t "Hide a pinned" --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/pin-question.test.ts -t "Hide a pinned" --mode changed --reporter=verbose
+    pnpm parity test/pin-question.test.ts -t "Hide a pinned" --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Pin “Which pier?” in **Best**, hide it, reopen the plain article, choose **Show comment** and reload. Under `test-results/hidden-pin/`, compare the same viewer, stage and width across `packaged`, `ghost` and `worker`. Check the owner’s dimmed first question and the readers’ second-place placeholder. Both replies stay visible.
+
+Expect 11 deliberate failures at each width in changed mode. The test reverses three orders, changes three label counts, flips the pin on four staff responses and removes it from one subscriber’s detail. Repeat without changed mode for the [restored results](../../migration/remediation/G15d-hidden-pin.md).

@@ -23,8 +23,13 @@ const target = worker ? "worker" : bundle ? "ghost" : "packaged";
 const buttons = ["like-button", "dislike-button", "reply-button"];
 const actions = [...buttons, "more-button"];
 
-test("Pin a question in Best and unpin it from the menu and the byline", async () => {
-  await withReplyReaders(2949, async (staff, author, reader, authorId, openViewer) => {
+test("Pin a question in Best and unpin it from the menu and the byline", () => comparePin("unpin"));
+test("Hide a pinned question in Best and show it on a fresh visit", () => comparePin("hide"));
+
+function comparePin(flow: "hide" | "unpin") {
+  const folder = flow === "hide" ? "hidden-pin" : "pin-question";
+  const port = flow === "hide" ? 2951 : 2949;
+  return withReplyReaders(port, async (staff, author, reader, authorId, openViewer) => {
     const guest = await openViewer();
     const { id, child, postId, width, before, queue, publicPath } = await reportedAnswer(
       staff,
@@ -69,13 +74,13 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
       replies: [],
     };
     const responseId = before[0].replies[1].id;
-    function questions(pinned: boolean) {
+    function questions(pinned: boolean, hidden = false, publicRead = false) {
       const selected = {
         id,
         pinned,
         parent_id: null,
-        html: "<p>Which pier?</p>",
-        status: "published",
+        html: hidden && publicRead ? null : "<p>Which pier?</p>",
+        status: hidden ? "hidden" : "published",
         member: { name: authorName },
         created_at: before[0].created_at,
         replies: [
@@ -91,6 +96,7 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
             id: responseId,
             parent_id: id,
             in_reply_to_id: child,
+            in_reply_to_snippet: initialRoutes.text,
             status: "published",
             html: "<p>Thank you.</p>",
             member: { name: authorName },
@@ -100,6 +106,9 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
       return pinned ? [selected, newer] : [newer, selected];
     }
     const payload = (pinned: boolean) => ({ comments: [{ id, pinned }] });
+    const visibility = (hidden: boolean) => ({
+      comments: [{ id, status: hidden ? "hidden" : "published" }],
+    });
     const requests: Request[] = [];
     let changing = false;
     function observe(req: Request) {
@@ -114,23 +123,27 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
       if (!changed)
         await page.screenshot({
           animations: "disabled",
-          path: "test-results/pin-question/" + [target, scene, width].join("-") + ".png",
+          path: "test-results/" + folder + "/" + [target, scene, width].join("-") + ".png",
         });
     }
     const root = thread(staff);
     const label = root.getByTestId("pinned-comment-label");
     const menu = root.getByTestId("comment-context-menu-inner");
-    async function view(page: Page, scene: string, pinned: boolean) {
+    async function view(page: Page, scene: string, pinned: boolean, hidden = false) {
       const owner = page === staff;
+      const placeholder = hidden && !owner;
       const frame = thread(page);
       const rows = frame.getByTestId("animated-comment");
       const earlier = ["Which pier?", initialRoutes.text, "Thank you."];
+      if (placeholder) earlier.shift();
       const order = pinned ? [...earlier, "Which day?"] : ["Which day?", ...earlier];
       const texts = frame.getByTestId("comment-content");
       await expect
         .poll(() => texts.allInnerTexts(), { message: "Best / " + scene, timeout: 8000 })
         .toEqual(order);
-      if (scene === "owner-pinned" || scene === "owner-reloaded-unpinned")
+      if (
+        ["owner-pinned", "owner-reloaded-unpinned", "owner-return", "guest-hidden"].includes(scene)
+      )
         expect
           .soft(
             changed ? order.slice().reverse() : await texts.allInnerTexts(),
@@ -138,19 +151,42 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
           )
           .toEqual(order);
       const controls = order.map(() => (page === guest ? buttons : actions));
-      if (pinned && owner) controls[0] = ["pinned-comment-label", ...actions];
-      await expect.poll(() => rowActions(rows)).toEqual(controls);
-      await expect.poll(() => bodyOpacities(page)).toEqual([1, 1, 1, 1]);
+      if (placeholder) controls.splice(1, 0, []);
+      if (pinned && owner)
+        controls[0] = ["pinned-comment-label", ...(hidden ? ["more-button"] : actions)];
+      await expect
+        .poll(() => rowActions(rows), { message: "Controls / " + scene })
+        .toEqual(controls);
+      await expect
+        .poll(() => bodyOpacities(page))
+        .toEqual(placeholder ? [1, 1, 1] : [hidden ? 0.3 : 1, 1, 1, 1]);
       expect(page.url()).toBe(url);
-      expect(await frame.getByTestId("count").innerText()).toBe("4 comments");
+      expect(await frame.getByTestId("count").innerText()).toBe(
+        hidden ? "3 comments" : "4 comments",
+      );
       expect(await frame.getByTestId("comments-sorting-form").getByRole("button").innerText()).toBe(
         "Best",
       );
       expect(await frame.getByTestId("main-form").isVisible()).toBe(!owner && page !== guest);
       const question = rows.nth(pinned ? 0 : 1);
       expect(await question.getByTestId("animated-comment").count()).toBe(2);
-      expect(await question.locator('a[href="#ghost-comments-' + id + '"]').isVisible()).toBe(true);
-      expect(await question.getByText(authorName, { exact: true }).count()).toBe(2);
+      expect(await question.getByText("Hidden for members", { exact: true }).isVisible()).toBe(
+        hidden && owner,
+      );
+      expect(
+        await question.getByText("This comment has been hidden.", { exact: true }).isVisible(),
+      ).toBe(placeholder);
+      expect(await question.getByTestId("blank-avatar").count()).toBe(Number(placeholder));
+      expect(await question.locator('a[href="#ghost-comments-' + id + '"]').isVisible()).toBe(
+        !placeholder,
+      );
+      const answer = question.getByTestId("animated-comment").first();
+      expect(
+        await answer.getByTestId("animated-comment").getByTestId("comment-content").allInnerTexts(),
+      ).toEqual(["Thank you."]);
+      expect(await question.getByText(authorName, { exact: true }).count()).toBe(
+        placeholder ? 1 : 2,
+      );
       expect(await question.getByText(readerName, { exact: true }).isVisible()).toBe(true);
       const links = question.getByTestId("comment-content").getByRole("link");
       expect(await links.allInnerTexts()).toEqual(["the route", "the route"]);
@@ -165,17 +201,24 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
       if (pinned) {
         expect(await question.getByTestId("pinned-comment-label").isVisible()).toBe(true);
         expect(await badge.innerText()).toContain("Pinned");
-        if (!owner) expect(await badge.evaluate((el) => el.tagName)).toBe("SPAN");
+        if (owner) expect(await unpin.isEnabled()).toBe(true);
+        else expect(await badge.evaluate((el) => el.tagName)).toBe("SPAN");
       }
+      if (scene === "owner-return" || scene === "guest-return")
+        expect
+          .soft(changed ? Number(!pinned) : await badge.count(), "Hidden pin label / " + scene)
+          .toBe(Number(pinned));
       if (scene === "guest-pinned")
         expect.soft(changed ? 0 : await badge.count(), "Guest label").toBe(1);
       const content = await frame.getByTestId("comment-elements").innerHTML();
+      if (placeholder) expect(content).not.toContain("Which pier?");
       for (const field of [fixture.email, readerEmail, report.comment_reports[0].id])
         expect(content).not.toContain(field);
       await page.locator(".gh-comments").evaluate((el) => el.scrollIntoView({ block: "center" }));
       await capture(page, scene);
     }
-    async function readers(stage: string, pinned: boolean) {
+    async function readers(stage: string, staffPin: boolean, hidden = false) {
+      const pinned = staffPin && !hidden;
       for (const [name, page] of [
         ["guest", guest],
         ["author", author],
@@ -183,22 +226,35 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
       ] as const) {
         await page.bringToFront();
         const denied = await json(
-          await page.request.put(path, { data: payload(!pinned) }),
+          await page.request.put(path, { data: payload(!staffPin) }),
           403,
           "Reader cannot change pin",
         );
         expect(denied.errors).toMatchObject([{ type: "NoPermissionError" }]);
+        if (hidden) {
+          const refused = await json(
+            await page.request.put(path, { data: visibility(false) }),
+            403,
+            "Reader cannot restore",
+          );
+          expect(refused.errors).toMatchObject([{ type: "NoPermissionError" }]);
+          const privatePage = await json(
+            await page.request.get(browse),
+            403,
+            "No reader access to the staff discussion",
+          );
+          expect(privatePage.errors).toMatchObject([{ type: "NoPermissionError" }]);
+        }
         const listing = await json(await page.request.get(publicPath), 200, "Public Best order");
-        expect(listing.comments).toMatchObject(questions(pinned));
+        const expected = questions(pinned, hidden, true);
+        expect(listing.comments).toMatchObject(expected);
         expect(listing.meta.pagination.total).toBe(2);
         const detail = await json(
           await page.request.get(membersComments + id + "/"),
           200,
           "Public question",
         );
-        expect(detail.comments).toMatchObject([
-          { id, pinned, status: "published", html: "<p>Which pier?</p>" },
-        ]);
+        expect(detail.comments).toMatchObject([expected[pinned ? 0 : 1]]);
         if (stage === "pinned" && page === reader)
           expect
             .soft(changed ? false : detail.comments[0].pinned, "Subscriber pin detail")
@@ -225,17 +281,31 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
             commenting: { disabled: false },
           });
         }
-        expect((await page.goto(url))?.status()).toBe(200);
-        await view(page, name + "-" + stage, pinned);
+        const doc = await page.goto(url);
+        expect(doc?.status()).toBe(200);
+        if (hidden) {
+          expect(raw).not.toContain("Which pier?");
+          expect(await doc!.text()).not.toContain("Which pier?");
+        }
+        await view(page, name + "-" + stage, pinned, hidden);
       }
       expect(await reports()).toEqual(report);
       expect(await reportQueue(staff)).toEqual(
         queue.map((entry: { id: string; parent: object }) =>
-          entry.id === child ? { ...entry, parent: { ...entry.parent, pinned } } : entry,
+          entry.id === child
+            ? {
+                ...entry,
+                parent: {
+                  ...entry.parent,
+                  pinned: staffPin,
+                  status: hidden ? "hidden" : "published",
+                },
+              }
+            : entry,
         ),
       );
     }
-    async function checkRequests(pinned: boolean, visit: boolean) {
+    async function checkRequests(pinned: boolean, visit: boolean, hidden = false) {
       expect(requests).toHaveLength(visit ? 2 : 3);
       const [first, ...reads] = requests.splice(0);
       expect([first.method(), first.url()]).toEqual(
@@ -263,7 +333,7 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
       for (const list of reads) {
         expect([list.method(), list.url()]).toEqual(["GET", new URL(browse, url).href]);
         const refreshed = await json((await list.response())!, 200, "Staff Best order");
-        expect(refreshed.comments).toMatchObject(questions(pinned));
+        expect(refreshed.comments).toMatchObject(questions(pinned, hidden));
         expect(refreshed.meta.pagination).toEqual({
           page: 1,
           limit: 20,
@@ -274,13 +344,14 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
         });
       }
     }
-    async function visit(stage: string, pinned: boolean) {
+    async function visit(stage: string, pinned: boolean, hidden = false) {
       await staff.bringToFront();
-      const response = stage === "before" ? await staff.goto(url) : await staff.reload();
+      const response = stage === "before" || hidden ? await staff.goto(url) : await staff.reload();
       expect(response?.status()).toBe(200);
       await identity(staff, false);
-      await view(staff, "owner-" + stage, pinned);
-      await checkRequests(pinned, true);
+      if (hidden) expect(await response!.text()).not.toContain("Which pier?");
+      await view(staff, "owner-" + stage, pinned, hidden);
+      await checkRequests(pinned, true, hidden);
     }
     async function change(stage: string, pinned: boolean, byline = false) {
       await staff.bringToFront();
@@ -334,12 +405,66 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
       await checkRequests(pinned, false);
       changing = false;
     }
+    async function moderate(hide: boolean) {
+      await staff.bringToFront();
+      await root.getByTestId("more-button").first().getByRole("button").click();
+      const command = hide ? "Hide comment" : "Show comment";
+      expect(await menu.innerText()).toBe(
+        (hide && target !== "packaged" ? "Copy link\n" : "") +
+          "View in admin\nUnpin comment\n" +
+          command,
+      );
+      expect(await menu.getByRole("link").getAttribute("href")).toBe(
+        new URL("/ghost/#/comments/?id=is:" + id, url).href,
+      );
+      expect(await menu.getByRole("button", { name: "Unpin comment" }).isEnabled()).toBe(true);
+      const action = menu.getByRole("button", { name: command });
+      expect(await action.isEnabled()).toBe(true);
+      await capture(staff, hide ? "menu-hide" : "menu-show");
+      changing = true;
+      if (width === 390) await action.press("Enter");
+      else await action.click();
+      await menu.waitFor({ state: "hidden" });
+      await view(staff, hide ? "owner-hidden" : "owner-shown", true, hide);
+      expect(requests.map((r) => r.method())).toEqual(hide ? ["PUT"] : ["PUT", "GET"]);
+      for (const req of requests.splice(0)) {
+        expect(req.url()).toBe(new URL(path, url).href);
+        const res = (await req.response())!;
+        if (req.method() === "PUT") {
+          expect(req.postDataJSON()).toEqual(visibility(hide));
+          expect(res.headers()["x-cache-invalidate"]).toBe(
+            "/api/members/comments/" + discussion + ", /api/members/comments/" + id + "/",
+          );
+        } else expect(req.postData()).toBeNull();
+        const result = await json(res, 200, command);
+        expect(result.comments).toMatchObject([questions(true, hide)[0]]);
+        expect
+          .soft(
+            changed ? false : result.comments[0].pinned,
+            command + " retains pin / " + req.method(),
+          )
+          .toBe(true);
+      }
+      changing = false;
+    }
     staff.on("request", observe);
     try {
       await visit("before", false);
       await readers("before", false);
       await change("pinned", true);
       await readers("pinned", true);
+      if (flow === "hide") {
+        await moderate(true);
+        await readers("hidden", true, true);
+        await visit("return", true, true);
+        await readers("return", true, true);
+        await moderate(false);
+        await readers("shown", true);
+        await visit("final", true);
+        await readers("final", true);
+        expect(requests).toHaveLength(0);
+        return;
+      }
       await visit("reloaded-pinned", true);
       await change("unpinned", false);
       await readers("unpinned", false);
@@ -354,4 +479,4 @@ test("Pin a question in Best and unpin it from the menu and the byline", async (
       await guest.close();
     }
   });
-});
+}

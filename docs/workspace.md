@@ -222,7 +222,9 @@ As the owner signed in only to Admin, you can [return to a hidden question with 
 
 For a [question without replies](../packages/parity/README.md#revisit-hidden-questions-without-replies), reopen the plain article. In a single-page discussion, the owner can choose **Show comment** even when the count is zero. Readers see no row for that question until the owner restores it. Use Admin for discussions spanning multiple pages.
 
-As the owner signed in only to Admin, open the menu on a published top-level question and choose [**Pin comment**](../packages/parity/README.md#pin-and-unpin-a-published-question-on-source). In **Best**, the question moves above newer questions with its replies. Readers see **Pinned** beside the timestamp. Choose **Unpin comment** from the same menu or activate the label to return the question to its usual position. Use Admin for hidden questions.
+As the owner signed in only to Admin, open the menu on a published top-level question and choose [**Pin comment**](../packages/parity/README.md#pin-and-unpin-a-published-question-on-source). In **Best**, the question moves above newer questions with its replies. Readers see **Pinned** beside the timestamp. Choose **Unpin comment** from the same menu or activate the label to return the question to its usual position.
+
+If you [hide the pinned question](../packages/parity/README.md#hide-and-restore-a-pinned-question-on-source) and reopen the plain article, the dimmed question stays first in a single-page discussion. Readers see its visible replies under a placeholder in ordinary **Best** order. Choose **Show comment** to restore the question and its pin for readers. Use Admin to add a pin to a hidden question.
 
 To [suspend the answer’s author](../packages/parity/README.md#moderate-a-reported-answer-in-admin), open the ellipsis on that answer and choose **Disable commenting**. Check the name before confirming. Leave **Hide all previous comments** clear to keep the discussion visible. Canceling resets the checkbox. The crossed-out speech bubble marks the member’s comments until you choose **Enable commenting**. Both actions keep the report.
 
