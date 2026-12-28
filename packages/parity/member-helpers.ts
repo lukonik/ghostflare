@@ -232,6 +232,7 @@ interface MailOptions {
 }
 
 export interface MailPublication {
+  disableMemberEmail: (id: string) => Promise<void>;
   setMemberTime?: (time: number) => Promise<void>;
   restart?: (postId: string, deadline: number) => void | Promise<void>;
   collisions?: () => unknown[];
@@ -274,6 +275,7 @@ export async function withMailPublication(
   let mailUrl: string;
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
   let collisions: MailPublication["collisions"];
+  let disableMemberEmail: MailPublication["disableMemberEmail"];
   let setMemberTime: MailPublication["setMemberTime"];
   let tick: MailPublication["tick"];
   let restart: MailPublication["restart"];
@@ -332,6 +334,15 @@ export async function withMailPublication(
         options.restartable,
         options.memberClock,
       );
+      disableMemberEmail = async (id) => {
+        const result = await publication.db
+          .prepare(
+            "UPDATE member_profile SET email_disabled = 1 WHERE id = ? AND email_disabled = 0",
+          )
+          .bind(id)
+          .run();
+        expect(result.meta.changes).toBe(1);
+      };
       if (options.memberClock) setMemberTime = publication.setMemberTime;
       if (options.restartable) restart = publication.restart;
       if (options.controlClock) tick = publication.tick;
@@ -390,6 +401,11 @@ export async function withMailPublication(
         options.collisionMetrics,
         options.restartable,
       );
+      disableMemberEmail = async (id) => {
+        // Only the runner's disposable SQLite publication has fixtureSql.
+        assert.match(id, /^[a-f0-9]{24}$/);
+        ghost.fixtureSql(`UPDATE members SET email_disabled = 1 WHERE id = '${id}'`);
+      };
       if (options.memberClock) {
         setMemberTime = async (time) => {
           expect(ghost.tick(time, time, 0)).toEqual([]);
@@ -427,6 +443,7 @@ export async function withMailPublication(
       mailUrl,
       replayNewsletter,
       pollNewsletterEvents,
+      disableMemberEmail,
       collisions,
       restart,
       setMemberTime,

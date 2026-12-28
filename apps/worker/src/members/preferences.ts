@@ -135,7 +135,7 @@ function account(env: StaffEnv, member: MemberProfile) {
     created_at: member.created_at,
     can_comment: member.can_comment,
     commenting: member.commenting,
-    email_suppression: { suppressed: false, info: null },
+    email_suppression: member.email_suppression,
   };
 }
 

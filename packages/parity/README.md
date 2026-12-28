@@ -1024,6 +1024,34 @@ The [comparison](test/email-signout.test.ts) confirms a new address, signs out a
 
 At each width, expect 14 deliberate differences for **code** and 28 for **expiry**, then two restored passes. Pair the seven views in `test-results/email-code/` and ten in `test-results/email-code-expiry/` per width and client. See [outcomes and limits](../../migration/remediation/G16a-code-expiry.md) and retain the separate [email-change expiry checks](#compare-expiry-of-an-unused-email-change-link).
 
+## Compare Account Home with disabled email
+
+Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 free. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-disabled.test.ts --mode changed --reporter=verbose
+    if (!$LASTEXITCODE) { throw "Expected deliberate differences on $site" }
+    pnpm parity test/email-disabled.test.ts --reporter=verbose
+    if ($LASTEXITCODE) { throw "Check the five restored visits on $site" }
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+The [comparison](test/email-disabled.test.ts) selects Sunday digest alone. In the disabled visits the fixture changes only the subscriber’s existing email flag. At 1280 and 390 pixels, check **Emails → Manage → Back** and reopen Account Home. Ordinary email opens preferences. Disabled email opens an explanation. In the separate single-newsletter case with comments off, check that the newsletter switch stays on alongside the warning at both widths.
+
+Expect 17 deliberate differences per ordinary or disabled visit and two in the single-newsletter case, then five passes per client. Pair the 18 views per client in `test-results/email-disabled/` by step, fixture and width. Leave **Re-enable emails** untouched. The [results and limits](../../migration/remediation/G16a-email-disabled.md) distinguish delivery status from newsletter consent.
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

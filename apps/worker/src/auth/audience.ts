@@ -43,7 +43,7 @@ function serializeMember(env: StaffEnv, member: MemberProfile) {
     enable_updates_and_announcements: member.enable_updates_and_announcements,
     can_comment: member.can_comment,
     commenting: member.commenting,
-    email_suppression: { suppressed: false, info: null },
+    email_suppression: member.email_suppression,
     subscribed: member.subscribed,
     newsletters: member.newsletters.map(({ id, name, description, status }) => ({
       id,

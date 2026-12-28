@@ -205,6 +205,7 @@ export function MemberPortal() {
     signedIn &&
     (screen === "account/plans" ||
       screen === "account/profile" ||
+      screen === "email-suppressed" ||
       screen === "account/newsletters/help");
   useEffect(() => {
     const modal = dialog.current;
@@ -242,7 +243,9 @@ export function MemberPortal() {
     // Back on the returned help screen goes home, unlike a fresh help visit.
     if (page === "account/profile") profileFromHelp.current = screen === "account/newsletters/help";
     else if (page !== "account/newsletters/help") profileFromHelp.current = false;
-    history.replaceState(history.state, "", "#/portal/" + page);
+    // The delivery notice is a step inside Account Home. The public
+    // newsletters/disabled fragment belongs to the separate help page.
+    if (page !== "email-suppressed") history.replaceState(history.state, "", "#/portal/" + page);
     setScreen(page);
     setError("");
     setNotice("");
@@ -454,6 +457,7 @@ export function MemberPortal() {
   const accountScreen =
     resolvedScreen === "account/plans" ||
     resolvedScreen === "account/profile" ||
+    (resolvedScreen === "email-suppressed" && member?.email_suppression.suppressed) ||
     resolvedScreen === "account/newsletters" ||
     resolvedScreen === "account/newsletters/help"
       ? resolvedScreen

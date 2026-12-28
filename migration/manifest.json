@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226, 227, 228
+          219, 220, 221, 222, 225, 226, 227, 228, 229
         ],
         "status": "in-progress",
         "evidence": [
@@ -6233,7 +6233,8 @@
           "#225 · G16a · migration/remediation/G16a-browser-signout.md · packages/parity/test/member-signout.test.ts · The Account Home control sent all set to false, returned the caller to guest navigation and kept the other browser signed in on both Ghost clients and the Worker.",
           "#226 · G16a · migration/remediation/G16a-email-browsers.md · packages/parity/test/email-browsers.test.ts · After confirmation, both Ghost clients and the Worker showed the new address, Sunday digest alone and Comments on in each signed-in browser. The second browser stayed signed out only after all-device sign-out.",
           "#227 · G16a · migration/remediation/G16a-email-expiry.md · packages/parity/test/email-expiry.test.ts · Both Portal clients and the Worker displayed the invalid link warning and original address on expiry. A second request succeeded. Manage retained the same three choices.",
-          "#228 · G16a · migration/remediation/G16a-code-expiry.md · packages/parity/test/email-signout.test.ts · Both Ghost clients and the Worker showed the expired login warning and retry link at both widths. A new request returned the free subscriber to Source with the same address and choices."
+          "#228 · G16a · migration/remediation/G16a-code-expiry.md · packages/parity/test/email-signout.test.ts · Both Ghost clients and the Worker showed the expired login warning and retry link at both widths. A new request returned the free subscriber to Source with the same address and choices.",
+          "#229 · G16a · migration/remediation/G16a-email-disabled.md · packages/parity/test/email-disabled.test.ts · Both Portal clients and the Worker distinguish the ordinary preferences from the disabled delivery explanation at both widths. Back and reopening preserve the row and member choices."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6262,7 +6263,8 @@
           "#225 · G16a · migration/remediation/G16a-browser-signout.md · Independent visual review covered 26 desktop pairs and eight additional pinned captures. The account backdrop, dialog spacing and discussion composer differ.",
           "#226 · G16a · migration/remediation/G16a-email-browsers.md · Independent review checked one verification request, the original fourth message and both browsers’ saved choices. Backdrop and discussion layout differences remain open.",
           "#227 · G16a · migration/remediation/G16a-email-expiry.md · Independent review checked 21 matched desktop views per client. The warning, updated address and choices agreed. Dialog backdrop, spacing and discussion differences remain open.",
-          "#228 · G16a · migration/remediation/G16a-code-expiry.md · Independent review checked the account destination and direct retry. Later welcome feedback and URL cleanup on Source remain open."
+          "#228 · G16a · migration/remediation/G16a-code-expiry.md · Independent review checked the account destination and direct retry. Later welcome feedback and URL cleanup on Source remain open.",
+          "#229 · G16a · migration/remediation/G16a-email-disabled.md · Independent review found a missing single-newsletter switch. The corrected Worker keeps both controls. Visual review covered 18 matched sets. Re-enabling delivery and the missing help link remain open."
         ],
         "operations": [
           {
@@ -7208,6 +7210,54 @@
             "target": "apps/worker/src/members/email-notice.css · Use the red warning icon and the surrounding text color for the underlined retry link.",
             "gaps": ["G02", "G16"],
             "issues": [228]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Offer Manage when the signed-in member has disabled email",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Check suppression independently of the newsletter count and comment preference.",
+            "gaps": ["G16"],
+            "issues": [229]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+            "operation": "Choose the Emails row text and Manage destination from suppression status",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Show the warning at both widths while keeping the ordinary preference path.",
+            "gaps": ["G16"],
+            "issues": [229]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/account-home-page.css",
+            "operation": "Fit the disabled email warning beside Manage on desktop and phone",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Keep the warning icon and use the shorter phone wording.",
+            "gaps": ["G16"],
+            "issues": [229]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-suppressed-page.tsx",
+            "operation": "Explain disabled delivery before the reader chooses whether to resume it",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Show the reason and no preference switches. Re-enable emails remains disabled pending the separate write.",
+            "gaps": ["G16"],
+            "issues": [229]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-suppressed-page.css",
+            "operation": "Present the delivery icon and explanation in the disabled email dialog",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Center the warning, heading and text below the Back and Close controls.",
+            "gaps": ["G16"],
+            "issues": [229]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Return from the disabled email explanation to the same Account Home",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Keep the warning as an internal step with Back to the signed-in account.",
+            "gaps": ["G16"],
+            "issues": [229]
           }
         ]
       }
@@ -7718,7 +7768,7 @@
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
-          228
+          228, 229
         ],
         "operations": [
           {
@@ -14421,6 +14471,38 @@
             "target": "apps/worker/src/members/index.ts · Redirect to the local account with TOKEN_EXPIRED and success=false. Do not issue cookies on expiry.",
             "gaps": ["G02", "G16"],
             "issues": [228]
+          },
+          {
+            "path": "ghost/core/server/data/schema/schema.ts",
+            "operation": "Read the disabled email flag separately from newsletter associations",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Map the existing D1 column as a boolean in the paged profile read.",
+            "gaps": ["G16"],
+            "issues": [229]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+            "operation": "Apply the disabled flag to individual and listed members without a provider suppression record",
+            "classification": "port",
+            "target": "packages/database/src/members.ts · Return the suppression state with null details and preserve the selected newsletters.",
+            "gaps": ["G16"],
+            "issues": [229]
+          },
+          {
+            "path": "ghost/core/server/services/members/utils.js",
+            "operation": "Include the disabled email result in the signed-in account response",
+            "classification": "port",
+            "target": "apps/worker/src/members/preferences.ts · Pass the nested suppression result through without exposing the database flag or changing signed-link preferences.",
+            "gaps": ["G16"],
+            "issues": [229]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/members.js",
+            "operation": "Report disabled email in the Admin listing independently of active newsletter consent",
+            "classification": "port",
+            "target": "apps/worker/src/auth/audience.ts · Serialize suppression alongside the existing subscribed value and newsletter list.",
+            "gaps": ["G16"],
+            "issues": [229]
           }
         ],
         "status": "in-progress",
@@ -14587,7 +14669,8 @@
           "#225 · G16a · migration/remediation/G16a-browser-signout.md · packages/parity/test/member-signout.test.ts · Both sites agreed on default, single and all-device sign-out, the Portal control and fresh sign-in. Only all-device sign-out ended the other browser’s session. The unrelated subscriber, owner and saved preferences stayed independent.",
           "#226 · G16a · migration/remediation/G16a-email-browsers.md · packages/parity/test/email-browsers.test.ts · Both sites agreed across 48 browser checks each. The confirming reader returned to full access in all three cases. The other active browser picked up the new address. The unrelated member and owner stayed independent.",
           "#227 · G16a · migration/remediation/G16a-email-expiry.md · packages/parity/test/email-expiry.test.ts · Ghost and the Worker returned 302 with TOKEN_EXPIRED on the late first visit and success on the new request. The same member kept the full article and the owner stayed separate.",
-          "#228 · G16a · migration/remediation/G16a-code-expiry.md · packages/parity/test/email-signout.test.ts · The original Worker returned 400. Ghost and the corrected Worker returned 200 followed by a 302 with TOKEN_EXPIRED. The Worker response prevents caching. The reader stayed signed out until a new request succeeded."
+          "#228 · G16a · migration/remediation/G16a-code-expiry.md · packages/parity/test/email-signout.test.ts · The original Worker returned 400. Ghost and the corrected Worker returned 200 followed by a 302 with TOKEN_EXPIRED. The Worker response prevents caching. The reader stayed signed out until a new request succeeded.",
+          "#229 · G16a · migration/remediation/G16a-email-disabled.md · packages/parity/test/email-disabled.test.ts · The original Worker reported normal delivery in both APIs. Both Ghost clients and the corrected Worker saw the disabled flag alongside active newsletter consent, with no change to the member or owner."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -14751,7 +14834,8 @@
           "#225 · G16a · migration/remediation/G16a-browser-signout.md · Independent code review confirmed 320 deliberate differences per site and the additional 84 on the pinned client. Email changes in two browsers remain separate.",
           "#226 · G16a · migration/remediation/G16a-email-browsers.md · Independent code review checked the article-first order and 369 deliberate differences on Ghost. Both Portal builds and the Worker passed all three restored visits. Expiry remains separate.",
           "#227 · G16a · migration/remediation/G16a-email-expiry.md · Independent review verified the initial 400, 111 deliberate differences and both restored visits per client. Prior cleanup can still cause a generic refusal.",
-          "#228 · G16a · migration/remediation/G16a-code-expiry.md · Independent review verified the separate expiry result, unchanged conditions on redemption and 84 deliberate differences on each client. Pruned records remain separate."
+          "#228 · G16a · migration/remediation/G16a-code-expiry.md · Independent review verified the separate expiry result, unchanged conditions on redemption and 84 deliberate differences on each client. Pruned records remain separate.",
+          "#229 · G16a · migration/remediation/G16a-email-disabled.md · Independent review checked the individual and paged reads, omitted raw flag, unchanged writes and separate staff access. Provider suppression details remain separate."
         ]
       }
     },

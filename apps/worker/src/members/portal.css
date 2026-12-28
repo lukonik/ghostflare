@@ -269,6 +269,62 @@
     color: #696969;
     margin-top: 3px;
   }
+  & .member-delivery-description {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 6px;
+    color: #e00;
+    font-family: system-ui, sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0.2px;
+  }
+  & .member-delivery-warning {
+    position: relative;
+    display: block;
+    width: 20px;
+    aspect-ratio: 1;
+    flex: none;
+    color: #a3a3a3;
+    & svg:first-child {
+      width: 90%;
+      height: 90%;
+      transform: rotate(10deg);
+    }
+    & svg:last-child {
+      position: absolute;
+      width: 46%;
+      height: 46%;
+      bottom: 1px;
+      right: 0;
+      color: red;
+      background: white;
+    }
+  }
+  & .member-disabled-email {
+    font-family: system-ui, sans-serif;
+    & .member-delivery-warning {
+      width: 38px;
+      margin: 40px auto 18px;
+    }
+    & h2 {
+      margin: 0 0 14px;
+      font-size: 24px;
+      line-height: 1.1;
+      letter-spacing: -0.019em;
+    }
+    & p {
+      margin: 0 14px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #777;
+    }
+    & button.member-action {
+      height: 42px;
+      margin-top: 36px;
+    }
+  }
   & .member-row-action {
     color: var(--member-accent, #17191c);
     font-weight: 500;
@@ -429,6 +485,12 @@
     }
     & .member-account-home {
       background: #f7f7f7;
+    }
+    & .member-desktop-word {
+      display: none;
+    }
+    & .member-disabled-email button.member-action {
+      margin-top: 28px;
     }
     & dialog[open]:has(.member-credit) {
       display: flex;

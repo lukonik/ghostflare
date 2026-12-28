@@ -174,6 +174,7 @@ const profile = sqliteTable("member_profile", {
   expertise: text(),
   commentingReason: text("commenting_reason"),
   commentingUntil: text("commenting_until"),
+  email_disabled: integer({ mode: "boolean" }).notNull(),
   enable_comment_notifications: integer({ mode: "boolean" }).notNull(),
   enable_updates_and_announcements: integer({ mode: "boolean" }),
 });
@@ -186,11 +187,12 @@ const links = sqliteTable("member_newsletters", {
 export type Newsletter = typeof newsletters.$inferSelect;
 export type MemberProfile = Omit<
   typeof profile.$inferSelect,
-  "commentingReason" | "commentingUntil"
+  "commentingReason" | "commentingUntil" | "email_disabled"
 > &
   CommentingState & {
     name: string | null;
     email: string;
+    email_suppression: { suppressed: boolean; info: null };
     avatar_image: string | null;
     created_at: string;
     updated_at: string;
@@ -399,10 +401,16 @@ async function readProfiles(
       .where(filter),
   ]);
   const members = new Map<string, MemberProfile>();
-  for (const { commentingReason, commentingUntil, ...person } of people) {
+  for (const {
+    commentingReason,
+    commentingUntil,
+    email_disabled: suppressed,
+    ...person
+  } of people) {
     members.set(person.uuid, {
       ...person,
       ...commentingState(commentingReason, commentingUntil),
+      email_suppression: { suppressed, info: null },
       name: person.name || null,
       created_at: person.created_at.toISOString(),
       updated_at: person.updated_at.toISOString(),

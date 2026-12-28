@@ -1,4 +1,4 @@
-import { CircleUserRound } from "lucide-react";
+import { CircleUserRound, Send, X } from "lucide-react";
 import type { FormEvent } from "react";
 
 export const newsletterNotice = "Email preferences updated.";
@@ -10,6 +10,7 @@ export type AccountScreen =
   | "account"
   | "account/plans"
   | "account/profile"
+  | "email-suppressed"
   | "account/newsletters"
   | "account/newsletters/help";
 
@@ -43,6 +44,7 @@ export type Account = {
   uuid: string;
   status: "free" | "comped" | "paid";
   email: string;
+  email_suppression: { suppressed: boolean };
   name: string | null;
   newsletters: Newsletter[];
   enable_comment_notifications: boolean;
@@ -65,6 +67,15 @@ type MemberAccountProps = {
   logout: () => void;
 };
 
+function DeliveryWarning() {
+  return (
+    <span className="member-delivery-warning" aria-hidden>
+      <Send strokeWidth={1.7} />
+      <X strokeWidth={4} />
+    </span>
+  );
+}
+
 export function MemberAccount({
   member,
   screen,
@@ -82,7 +93,8 @@ export function MemberAccount({
   );
   const commentsEnabled = !!site?.comments_enabled && site.comments_enabled !== "off";
   const newsletters = site?.newsletters ?? [];
-  const managePreferences = newsletters.length > 1 || commentsEnabled;
+  const suppressed = member.email_suppression.suppressed;
+  const managePreferences = suppressed || newsletters.length > 1 || commentsEnabled;
   const fallback = `noreply@${location.hostname}`;
   const supportAddress = site?.support_email_address || fallback;
   const sender = site?.default_email_address || fallback;
@@ -203,6 +215,25 @@ export function MemberAccount({
     );
   }
 
+  if (screen === "email-suppressed") {
+    return (
+      <div className="member-disabled-email">
+        <DeliveryWarning />
+        <h2 id="member-title" tabIndex={-1}>
+          Emails disabled
+        </h2>
+        <p>
+          You're not receiving emails because you either marked a recent message as spam, or because
+          messages could not be delivered to your provided email address.
+        </p>
+        {/* Removing a suppression is separate from changing newsletter preferences. */}
+        <button type="button" className="member-action" disabled>
+          Re-enable emails
+        </button>
+      </div>
+    );
+  }
+
   if (screen === "account/newsletters") {
     return (
       <>
@@ -284,33 +315,43 @@ export function MemberAccount({
             </span>
           </div>
         )}
-        {managePreferences ? (
+        {managePreferences && (
           <button
             className="member-row"
             data-test-button="manage-newsletters"
             aria-label="Manage email preferences"
-            onClick={() => navigate("account/newsletters")}
+            aria-describedby={suppressed ? "member-email-warning" : undefined}
+            onClick={() => navigate(suppressed ? "email-suppressed" : "account/newsletters")}
             disabled={busy}
           >
             <span>
               <span className="member-row-label">Emails</span>
-              <span className="member-row-description">Update your preferences</span>
+              {suppressed ? (
+                <span className="member-delivery-description" id="member-email-warning">
+                  <DeliveryWarning />
+                  <span>
+                    You're <span className="member-desktop-word">currently </span>not receiving
+                    emails
+                  </span>
+                </span>
+              ) : (
+                <span className="member-row-description">Update your preferences</span>
+              )}
             </span>
             <span className="member-row-action" aria-hidden>
               Manage
             </span>
           </button>
-        ) : (
-          !!newsletters.length && (
-            <PreferenceButton
-              label="Email newsletter"
-              description={subscribed ? "Subscribed" : "Unsubscribed"}
-              testId="default-newsletter-toggle"
-              checked={subscribed}
-              busy={busy}
-              onClick={() => changeNewsletters(subscribed ? [] : newsletters)}
-            />
-          )
+        )}
+        {newsletters.length === 1 && !commentsEnabled && (
+          <PreferenceButton
+            label="Email newsletter"
+            description={subscribed ? "Subscribed" : "Unsubscribed"}
+            testId="default-newsletter-toggle"
+            checked={subscribed}
+            busy={busy}
+            onClick={() => changeNewsletters(subscribed ? [] : newsletters)}
+          />
         )}
       </div>
       {!site && <DirectoryStatus site={site} />}

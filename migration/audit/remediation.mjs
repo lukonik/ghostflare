@@ -8733,6 +8733,62 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 229,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-disabled.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Offer Manage when the signed-in member has disabled email",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+        "Choose the Emails row text and Manage destination from suppression status",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/account-home-page.css",
+        "Fit the disabled email warning beside Manage on desktop and phone",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.tsx",
+        "Explain disabled delivery before the reader chooses whether to resume it",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.css",
+        "Present the delivery icon and explanation in the disabled email dialog",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Return from the disabled email explanation to the same Account Home",
+      ],
+    ],
+  },
+  {
+    issue: 229,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Read the disabled email flag separately from newsletter associations",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+        "Apply the disabled flag to individual and listed members without a provider suppression record",
+      ],
+      [
+        "ghost/core/server/services/members/utils.js",
+        "Include the disabled email result in the signed-in account response",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/members.js",
+        "Report disabled email in the Admin listing independently of active newsletter consent",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

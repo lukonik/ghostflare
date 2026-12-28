@@ -268,6 +268,7 @@ test("newsletter count excludes other choices, opt-outs and disabled email witho
   } = await page();
   expect(total).toBe(1);
   expect(person).toMatchObject({ ...reader, newsletters: [daily, weekly] });
+  expect(person.email_suppression).toEqual({ suppressed: false, info: null });
   expect(await browseMembers(db, { ...all, audience, search: "other" })).toEqual({
     members: [],
     total: 0,
@@ -291,11 +292,22 @@ test("newsletter count excludes other choices, opt-outs and disabled email witho
   expect(await page()).toEqual({ members: [], total: 0 });
   const saved = await getMemberByUuid(db, person.uuid);
   expect(saved).toMatchObject({ subscribed: true, newsletters: [weekly] });
+  expect(saved?.email_suppression).toEqual({ suppressed: true, info: null });
   expect(saved).not.toHaveProperty("email_disabled");
-  expect((await browseMembers(db, all)).total).toBe(3);
+  const directory = await browseMembers(db, all);
+  expect(directory.total).toBe(3);
+  expect(directory.members).toContainEqual(saved);
+  for (const member of directory.members) {
+    expect(member.email_suppression).toEqual({ suppressed: member.id === person.id, info: null });
+    expect(member).not.toHaveProperty("email_disabled");
+  }
   expect(await events()).toEqual(before);
   await db.prepare("UPDATE member_profile SET email_disabled = 0").run();
   expect((await page()).total).toBe(1);
+  expect((await getMember(db, person.id))?.email_suppression).toEqual({
+    suppressed: false,
+    info: null,
+  });
   await db.prepare("UPDATE newsletters SET status = 'archived' WHERE id = ?").bind(weekly.id).run();
   expect(await page()).toEqual({ members: [], total: 0 });
 });
