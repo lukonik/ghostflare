@@ -2916,7 +2916,7 @@
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
           167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 183, 184, 185, 186, 187, 188, 189,
-          190, 191, 192
+          190, 191, 192, 193
         ],
         "status": "in-progress",
         "evidence": [
@@ -2976,7 +2976,8 @@
           "#189 · G15d · migration/remediation/G15d-restore-thread.md · packages/parity/test/source-moderation.test.ts · Fresh readers saw all three comments. The original Source tab showed two and offered Show comment until reload. The reload highlighted the published answer and showed three.",
           "#190 · G15d · migration/remediation/G15d-revisit-answer.md · packages/parity/test/source-moderation.test.ts · At both widths the plain article showed both links. The fragment showed the unavailable notice and no body. A failed staff browse kept the controls without the links or notice.",
           "#191 · G15d · migration/remediation/G15d-show-answer.md · packages/parity/test/source-moderation.test.ts · After Show both links and the response appeared with the initial notice. Reloading cleared the notice and highlighted only the answer.",
-          "#192 · G15d · migration/remediation/G15d-question-moderation.md · packages/parity/test/source-moderation.test.ts · The owner hid and showed the question without leaving the article. Only the question dimmed. Both links and the nested response stayed visible."
+          "#192 · G15d · migration/remediation/G15d-question-moderation.md · packages/parity/test/source-moderation.test.ts · The owner hid and showed the question without leaving the article. Only the question dimmed. Both links and the nested response stayed visible.",
+          "#193 · G15d · migration/remediation/G15d-revisit-question.md · packages/parity/test/source-moderation.test.ts · On returning to the hidden question the owner could restore it from either address. Only the plain visit showed its body. Only the link showed the unavailable notice until reload."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -3035,7 +3036,8 @@
           "#189 · Independent review caught lost moderator menus when the secondary staff read failed. Both Ghost clients and the revised Worker kept all three controls after a simulated 500. Reloading while hidden and simultaneous sign-in remain open. See migration/remediation/G15d-restore-thread.md.",
           "#190 · Fresh reader contexts retained placeholders. Sorting, later pages and simultaneous member and staff sessions remain separate. See migration/remediation/G15d-revisit-answer.md.",
           "#191 · The comparison covers one staff-only owner and one answer with a published response. Phone clipping and top-level moderation remain open. See migration/remediation/G15d-show-answer.md.",
-          "#192 · The original Worker disabled Hide on questions. Pinning, reload while hidden and concurrent edits remain separate. See migration/remediation/G15d-question-moderation.md."
+          "#192 · The original Worker disabled Hide on questions. Pinning, reload while hidden and concurrent edits remain separate. See migration/remediation/G15d-question-moderation.md.",
+          "#193 · Checks cover a hidden parent with two visible descendants on the first page. Pinning and sorting while hidden remain open. See migration/remediation/G15d-revisit-question.md."
         ],
         "operations": [
           {
@@ -5333,6 +5335,62 @@
             "target": "apps/worker/src/source/comments.js · The count moves from three to two and back to three in the open discussion.",
             "gaps": ["G15"],
             "issues": [192]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Use the staff question body on a plain visit but keep public rows on a hidden question link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The initial staff lookup retains hidden questions alongside hidden replies only without a comment fragment.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Render a hidden question above the linked answer and response for the returning owner",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · After role confirmation, the placeholder gains the author, timestamp, status and menu even without the question text.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+            "operation": "Offer Show comment on the revisited question with or without its body",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The owner can restore the selected question from both menus and keep its View in admin link.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Restore the revisited question in place and count it once alongside the two replies",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Show refreshes the question fields from the detail read and raises the count from two to three.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/admin-api.ts",
+            "operation": "Request the full published question once after Show from each return path",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The owner reads the question by ID without a member UUID after the successful write.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Preserve the initial unavailable question notice through Show and clear it on reload",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The notice belongs to the initial missing target and never appears on the plain article.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Highlight the restored question only on the next reload of its link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Reloading the published fragment marks only the question and leaves both replies unmarked.",
+            "gaps": ["G15"],
+            "issues": [193]
           }
         ]
       }
@@ -6006,7 +6064,7 @@
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
-          188, 189, 190, 191, 192
+          188, 189, 190, 191, 192, 193
         ],
         "operations": [
           {
@@ -11285,6 +11343,46 @@
             "target": "packages/database/src/comments.ts · Both replies remain published and the report stays on the answer.",
             "gaps": ["G15"],
             "issues": [192]
+          },
+          {
+            "path": "ghost/core/frontend/src/admin-auth/message-handler.js",
+            "operation": "Confirm the staff role before browsing the hidden question on either return path",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · The staff-only owner loads the first page once on returning and again on the published reload.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Refuse a staff browse and restoration by all three readers returning to the hidden question",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Reader contexts receive 403 even when the member and owner share an address.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Provide the full hidden question to the owner and null public HTML above the two published replies",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts · Public responses retain the linked answer and nested snippet without the hidden question body or report details.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-controller.js",
+            "operation": "Invalidate the article discussion and question detail on restoration from each revisit",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Show names the same two public paths as Hide, without a parent replies path.",
+            "gaps": ["G15"],
+            "issues": [193]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Keep the original report and both posting permissions when the returning owner shows the question",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts · Only the parent changes visibility. The linked answer, response and posting permissions survive both visits.",
+            "gaps": ["G15"],
+            "issues": [193]
           }
         ],
         "status": "in-progress",
@@ -11419,7 +11517,8 @@
           "#189 · G15d · migration/remediation/G15d-restore-thread.md · packages/parity/test/source-moderation.test.ts · Both status writes retained the response and one report. Fresh guest and subscriber visits recovered the answer and snippet. All nonstaff reads of the staff paths and moderation attempts returned 403.",
           "#190 · G15d · migration/remediation/G15d-revisit-answer.md · packages/parity/test/source-moderation.test.ts · Fresh guests and subscribers saw no hidden links in HTML or public JSON. Restoration returned all three messages with the original report and permissions.",
           "#191 · G15d · migration/remediation/G15d-show-answer.md · packages/parity/test/source-moderation.test.ts · Show sent one status change and one detail read. Fresh readers saw the restored links and reply context. The report and posting permissions stayed intact.",
-          "#192 · G15d · migration/remediation/G15d-question-moderation.md · packages/parity/test/source-moderation.test.ts · Both changes invalidated the discussion and question detail. Readers saw a placeholder between writes. The report and both commenting permissions survived."
+          "#192 · G15d · migration/remediation/G15d-question-moderation.md · packages/parity/test/source-moderation.test.ts · Both changes invalidated the discussion and question detail. Readers saw a placeholder between writes. The report and both commenting permissions survived.",
+          "#193 · G15d · migration/remediation/G15d-revisit-question.md · packages/parity/test/source-moderation.test.ts · Both paths used one staff discussion read on return, one Show write and one detail read. The hidden body stayed private on fresh reader visits. The report and permissions survived."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -11551,7 +11650,8 @@
           "#189 · The check covers the invalidation header and fresh local views. Distributed invalidation and notification delivery remain separate. See migration/remediation/G15d-restore-thread.md.",
           "#190 · Evidence covers local publications with one report and one visible response. Distributed invalidation and delivery remain open. See migration/remediation/G15d-revisit-answer.md.",
           "#191 · Other staff roles, failed reads after publication, simultaneous updates and distributed invalidation remain separate. See migration/remediation/G15d-show-answer.md.",
-          "#192 · The comparison covers local writes and reads as a staff-only owner. Other roles, failed detail reads and hosted invalidation remain separate. See migration/remediation/G15d-question-moderation.md."
+          "#192 · The comparison covers local writes and reads as a staff-only owner. Other roles, failed detail reads and hosted invalidation remain separate. See migration/remediation/G15d-question-moderation.md.",
+          "#193 · The comparisons use local publications and a staff-only owner. Failed detail reads, concurrent writes and hosted cache behavior remain separate. See migration/remediation/G15d-revisit-question.md."
         ]
       }
     },

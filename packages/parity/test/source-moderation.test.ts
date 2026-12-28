@@ -1,13 +1,15 @@
-import type { Page, Request } from "playwright";
+import type { Locator, Page, Request } from "playwright";
 import { expect, test } from "vitest";
 import { type Listing, viewInAdmin } from "../admin-selection";
 import { adminThreads, watchComments } from "../admin-thread-fixture";
 import {
   adminComments,
+  authorName,
   json,
   loadLocalComments,
   membersComments,
   readerEmail,
+  readerName,
   thread,
 } from "../comment-fixture";
 import { rowActions } from "../comment-links";
@@ -43,6 +45,13 @@ async function checkLinks(page: Page) {
   ).toEqual(["/maps/", "/updates/"]);
 }
 
+async function checkQuestionByline(question: Locator) {
+  // The questioner also wrote the nested response. That byline alone is insufficient.
+  const names = question.getByText(authorName, { exact: true });
+  expect(await names.count()).toBe(2);
+  expect(await names.first().isVisible()).toBe(true);
+}
+
 test("Hide and restore a reply on Source from the Admin thread", () => moderate("response"));
 test("Hide and restore a reported answer above a visible response", () => moderate("answer"));
 
@@ -61,9 +70,14 @@ test("Show a hidden answer from its reloaded Source link", () => moderate("answe
 
 test("Hide and show a question on Source", () => moderate("question"));
 
+test("Return to a hidden question on the plain article and choose Show comment", () =>
+  moderate("question", "show-plain"));
+test("Return to a hidden question by reloading its link and choose Show comment", () =>
+  moderate("question", "show"));
+
 async function moderate(
   selection: "question" | "answer" | "response",
-  openHidden?: "list" | "thread" | "restore" | "revisit" | "show",
+  openHidden?: "list" | "thread" | "restore" | "revisit" | "show" | "show-plain",
 ) {
   const previous: Listing = [];
   const answer = selection === "answer";
@@ -71,9 +85,22 @@ async function moderate(
   const index = question ? 0 : answer ? 1 : 2;
   const revisit = openHidden === "revisit";
   const restore = openHidden === "restore" || revisit;
-  const show = openHidden === "show";
-  const folders = { show: "show-answer", revisit: "revisit-answer", restore: "restore-thread" };
-  const ports = { show: 2937, revisit: 2935, restore: 2933, thread: 2931, list: 2929 };
+  const plainVisit = openHidden === "show-plain";
+  const show = openHidden === "show" || plainVisit;
+  const folders = {
+    "show-plain": "show-question-plain",
+    show: question ? "show-question-link" : "show-answer",
+    revisit: "revisit-answer",
+    restore: "restore-thread",
+  };
+  const ports = {
+    "show-plain": 2941,
+    show: question ? 2943 : 2937,
+    revisit: 2935,
+    restore: 2933,
+    thread: 2931,
+    list: 2929,
+  };
   const captures = {
     question: "question-moderation",
     answer: "answer-moderation",
@@ -298,31 +325,40 @@ async function moderate(
       for (const stage of stages) {
         // Show in Admin refreshes the discussion for readers, but the existing Source tab keeps its local state.
         const hidden = stage === "hidden" || stage === "return";
-        if (show && (stage === "restored" || stage === "reload")) {
+        const afterShow = show && (stage === "restored" || stage === "reload");
+        const unavailable = show && !plainVisit && stage === "restored";
+        if (afterShow) {
           const reload = stage === "reload";
+          const highlight = reload && !plainVisit;
           if (reload) {
             const doc = await article.reload();
             expect(doc?.status()).toBe(200);
-            await mark.waitFor({ timeout: 5000 });
+            if (highlight) await mark.waitFor({ timeout: 5000 });
+            // With no highlight to wait for, let Ghost finish fading in the three rows.
+            else await expect.poll(() => bodyOpacities(article)).toEqual([1, 1, 1]);
           }
           const marks = await mark.allInnerTexts();
           expect
-            .soft(changed ? (reload ? [] : [messages[1]]) : marks, "Restored highlight / " + stage)
-            .toEqual(reload ? [messages[1]] : []);
-          if (reload) {
+            .soft(
+              changed ? (highlight ? [] : [messages[index]]) : marks,
+              "Restored highlight / " + stage,
+            )
+            .toEqual(highlight ? [messages[index]] : []);
+          if (highlight) {
             await capture(article, "owner-highlight");
             await mark.waitFor({ state: "hidden", timeout: 5000 });
           }
           await expect.poll(() => rowActions(rows)).toEqual([actions, actions, actions]);
           const visible = await notice.isVisible();
-          expect.soft(changed ? !visible : visible, "Restored notice / " + stage).toBe(!reload);
+          expect.soft(changed ? !visible : visible, "Restored notice / " + stage).toBe(unavailable);
           expect(
-            await selected
+            await rows
+              .nth(1)
               .getByTestId("animated-comment")
               .getByTestId("comment-content")
               .allInnerTexts(),
           ).toEqual(["Thank you."]);
-          expect(await selected.getByText("Harbor Reader", { exact: true }).isVisible()).toBe(true);
+          expect(await rows.nth(1).getByText(readerName, { exact: true }).isVisible()).toBe(true);
           expect(await mark.count()).toBe(0);
           await article
             .locator(".gh-comments")
@@ -331,7 +367,9 @@ async function moderate(
         if (stage !== "return" && stage !== "reload") await freshViews(stage, hidden);
         await article.bringToFront();
         await identity(article, false);
-        expect(article.url()).toBe(post.url + "#ghost-comments-" + selectedId);
+        expect(article.url()).toBe(
+          post.url + (plainVisit && afterShow ? "" : "#ghost-comments-" + selectedId),
+        );
         expect(await root.getByTestId("signup-button").innerText()).toBe("Sign up now");
         expect(await root.getByTestId("main-form").count()).toBe(0);
         expect(await root.getByTestId("comment-content").allInnerTexts()).toEqual(messages);
@@ -364,6 +402,7 @@ async function moderate(
           .soft(observed, "Only the selected message dims at " + width)
           .toEqual(messages.map((_, i) => (hidden && i === index ? 0.3 : 1)));
         if (question) {
+          await checkQuestionByline(selected);
           const nested = selected.getByTestId("animated-comment");
           expect(
             await nested
@@ -373,7 +412,7 @@ async function moderate(
               .allInnerTexts(),
           ).toEqual([messages[2]]);
           expect(await mark.count()).toBe(0);
-          expect(await notice.isVisible()).toBe(false);
+          expect(await notice.isVisible()).toBe(unavailable);
         }
         await capture(article, "owner-" + stage);
         await root.getByTestId("more-button").nth(index).locator("button").click();
@@ -393,7 +432,7 @@ async function moderate(
         expect(await action.isEnabled(), command).toBe(true);
         await capture(article, "menu-" + stage);
         if (stage === "restored" && show) {
-          expect(await notice.isVisible()).toBe(true);
+          expect(await notice.isVisible()).toBe(unavailable);
           expect(await mark.count()).toBe(0);
           continue;
         }
@@ -410,14 +449,13 @@ async function moderate(
         }
         if (hidden && show) {
           await verifyModeration(requests[0], "hidden");
-          await revisitAnswer(article, "fragment");
+          await revisitComment(article, plainVisit ? "plain" : "fragment");
           await freshViews("revisited", true);
           await article.bringToFront();
-          expect(await notice.isVisible()).toBe(true);
-          expect(await root.getByTestId("comment-content").allInnerTexts()).toEqual([
-            messages[0],
-            messages[2],
-          ]);
+          expect(await notice.isVisible()).toBe(!plainVisit);
+          expect(await root.getByTestId("comment-content").allInnerTexts()).toEqual(
+            messages.filter((_, i) => plainVisit || i !== index),
+          );
         } else if (hidden && openHidden && !question) {
           if (restore) await verifyModeration(requests[0], "hidden");
           if (revisit) {
@@ -429,18 +467,18 @@ async function moderate(
             ]);
             try {
               await plain.setViewportSize(staff.viewportSize()!);
-              await revisitAnswer(plain, "plain");
+              await revisitComment(plain, "plain");
               await plain.route(
                 browse.href,
                 (route) =>
                   route.fulfill({ status: 500, json: { errors: [{ message: "Unavailable" }] } }),
                 { times: 1 },
               );
-              await revisitAnswer(plain, "failed");
+              await revisitComment(plain, "failed");
             } finally {
               await plain.close();
             }
-            await revisitAnswer(article, "fragment");
+            await revisitComment(article, "fragment");
             await freshViews("revisited", true);
             await article.bringToFront();
           }
@@ -541,7 +579,7 @@ async function moderate(
         await verifyModeration(requests[2], "published", true);
       }
 
-      async function revisitAnswer(page: Page, label: "plain" | "fragment" | "failed") {
+      async function revisitComment(page: Page, label: "plain" | "fragment" | "failed") {
         const fragment = label === "fragment";
         const full = label === "plain";
         const reads: Request[] = [];
@@ -556,14 +594,15 @@ async function moderate(
           const doc = full ? await page.goto(post.url) : await page.reload();
           expect(doc?.status()).toBe(200);
           const source = await doc!.text();
-          for (const value of ["the route", "/maps/", "/updates/", fixture.email, readerEmail])
+          const privateBody = question ? [messages[0]] : ["the route", "/maps/", "/updates/"];
+          for (const value of [...privateBody, fixture.email, readerEmail])
             expect(source).not.toContain(value);
           await identity(page, false);
           const discussion = page.locator(".gh-comments");
           if (!fragment) await discussion.evaluate((el) => el.scrollIntoView({ block: "center" }));
           const view = thread(page);
           const items = view.getByTestId("animated-comment");
-          const answerRow = items.nth(1);
+          const hiddenRow = items.nth(index);
           const bodies = view.getByTestId("comment-content");
           const notice = view.getByText("The linked comment is no longer available.", {
             exact: true,
@@ -571,11 +610,11 @@ async function moderate(
           await expect
             .poll(() => rowActions(items), {
               timeout: 7000,
-              message: "Moderator controls on a hidden answer",
+              message: "Moderator controls on a hidden " + selection,
             })
-            .toEqual([actions, ["more-button"], actions]);
+            .toEqual(messages.map((_, i) => (i === index ? ["more-button"] : actions)));
           if (fragment) await notice.waitFor({ timeout: 5000 });
-          expect(page.url()).toBe(post.url + (fragment ? "#ghost-comments-" + child : ""));
+          expect(page.url()).toBe(post.url + (fragment ? "#ghost-comments-" + selectedId : ""));
           expect(await view.getByTestId("count").innerText()).toBe("2 comments");
           expect(await view.getByTestId("signup-button").innerText()).toBe("Sign up now");
           expect(await view.getByTestId("main-form").count()).toBe(0);
@@ -583,44 +622,50 @@ async function moderate(
           expect(await view.locator("mark").count()).toBe(0);
           const visible = await notice.isVisible();
           expect
-            .soft(changed ? !visible : visible, "Hidden answer notice / " + label)
+            .soft(changed ? !visible : visible, "Hidden " + selection + " notice / " + label)
             .toBe(fragment);
           const texts = await bodies.allInnerTexts();
-          const redacted = [messages[0], messages[2]];
+          const redacted = messages.filter((_, i) => i !== index);
           expect
-            .soft(changed ? (full ? redacted : messages) : texts, "Hidden answer text / " + label)
+            .soft(
+              changed ? (full ? redacted : messages) : texts,
+              "Hidden " + selection + " text / " + label,
+            )
             .toEqual(full ? messages : redacted);
-          const rendered = await answerRow.innerHTML();
+          const rendered = await hiddenRow.innerHTML();
           for (const value of [fixture.email, readerEmail, report.comment_reports[0].id])
             expect(rendered).not.toContain(value);
-          if (!full) {
-            expect(await bodies.getByRole("link").count()).toBe(0);
-            for (const value of ["the route", "/maps/", "/updates/"])
-              expect(rendered).not.toContain(value);
-          } else await checkLinks(page);
-          expect(await answerRow.getByText("Harbor Reader", { exact: true }).isVisible()).toBe(
-            true,
-          );
-          expect(await answerRow.getByText("Hidden for members", { exact: true }).isVisible()).toBe(
+          if (!full) for (const value of privateBody) expect(rendered).not.toContain(value);
+          if (question || full) await checkLinks(page);
+          else expect(await bodies.getByRole("link").count()).toBe(0);
+          if (question) await checkQuestionByline(hiddenRow);
+          else
+            expect(await hiddenRow.getByText(readerName, { exact: true }).isVisible()).toBe(true);
+          expect(await hiddenRow.getByText("Hidden for members", { exact: true }).isVisible()).toBe(
             true,
           );
           expect(
-            await answerRow.locator('a[href="#ghost-comments-' + child + '"]').isVisible(),
+            await hiddenRow.locator('a[href="#ghost-comments-' + selectedId + '"]').isVisible(),
           ).toBe(true);
           expect(
-            await answerRow
+            await items
+              .nth(1)
               .getByTestId("animated-comment")
               .getByTestId("comment-content")
               .allInnerTexts(),
           ).toEqual(["Thank you."]);
-          await expect.poll(() => bodyOpacities(page)).toEqual(full ? [1, 0.3, 1] : [1, 1]);
+          await expect
+            .poll(() => bodyOpacities(page))
+            .toEqual(full ? messages.map((_, i) => (i === index ? 0.3 : 1)) : [1, 1]);
           await discussion.evaluate((el) => el.scrollIntoView({ block: "center" }));
           await capture(page, "owner-" + label);
-          await view.getByTestId("more-button").nth(1).locator("button").click();
+          await view.getByTestId("more-button").nth(index).locator("button").click();
           const popup = view.getByTestId("comment-context-menu-inner");
-          expect(await popup.innerText()).toBe("View in admin\nShow comment");
+          expect(await popup.innerText()).toBe(
+            "View in admin\n" + (question ? "Pin comment\n" : "") + "Show comment",
+          );
           expect(await popup.getByRole("link").getAttribute("href")).toBe(
-            new URL("/ghost/#/comments/?id=is:" + child, post.url).href,
+            new URL("/ghost/#/comments/?id=is:" + selectedId, post.url).href,
           );
           expect(await popup.getByRole("button", { name: "Show comment" }).isEnabled()).toBe(true);
           await capture(page, "owner-" + label + "-menu");
@@ -644,15 +689,15 @@ async function moderate(
         expect(result.comments).toMatchObject([
           {
             id,
-            status: "published",
+            status: question ? status : "published",
             html: "<p>Which pier?</p>",
             count: { replies: 2, direct_replies: 1 },
             replies: [
               {
                 id: child,
                 parent_id: id,
-                status,
-                html,
+                status: question ? "published" : status,
+                html: initialRoutes.body,
                 count: { direct_replies: 1, reports: 1 },
               },
               {

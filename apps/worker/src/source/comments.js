@@ -957,7 +957,7 @@ function discussion(section) {
     } catch {
       return false;
     }
-    // Keep just the hidden reply bodies for this staff visit. On a permalink
+    // Keep just the hidden bodies for this staff visit. On a permalink
     // Ghost still makes the request but keeps the public rows for navigation.
     const bodies = new Map();
     const params = new URLSearchParams({ limit: "20", page: "1", order: bestOrder });
@@ -971,6 +971,7 @@ function discussion(section) {
       const { comments } = await page.json();
       if (!initialCommentId) {
         for (const root of comments) {
+          if (root.status === "hidden") bodies.set(root.id, root.html);
           for (const reply of root.replies ?? []) {
             if (reply.status === "hidden") bodies.set(reply.id, reply.html);
           }
@@ -1019,7 +1020,7 @@ function discussion(section) {
       row.append(hidden);
       if (descendants.childElementCount) {
         row.append(descendants);
-        if (!member && !loadedPages && comment.parent_id && visibility === "hidden") {
+        if (!member && !loadedPages && visibility === "hidden") {
           moderator ??= checkModerator();
           void moderator.then((bodies) => {
             if (!bodies || !row.isConnected) return;

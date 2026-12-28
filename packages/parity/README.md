@@ -2115,3 +2115,27 @@ try {
 Follow the question snippet on the reported answer in Admin. Open **View on post** on the question. After the highlight fades, choose **Hide comment** and then **Show comment** on the question in the same Source tab. Compare the owner, menu, guest and both subscribers before, between and after those actions in `test-results/question-moderation/`. Match the viewer, stage and width across all three clients.
 
 Changed mode substitutes the old count, dims the entire thread and drops both reply IDs from the observation after Show. Expect three failures per width. See the [paired observations and limits](../../migration/remediation/G15d-question-moderation.md).
+
+## Return to a hidden question on Source
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2941–2944 free. The [two comparisons](test/source-moderation.test.ts) run on separate public Source articles. Each has a question, a reported answer with two links and a published response. The owner signs in only to Admin. Both subscribers can comment under **All members**. Use the isolated mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$case = "Return to a hidden question"
+pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+[Hide the question](#hide-and-show-a-question-on-source) on Source. On the first article visit its plain address. On the second reload the question link. Open the question menu, choose **Show comment** and reload each address. Match client, width and scene under `test-results/show-question-plain/` and `test-results/show-question-link/`. Compare the owner’s initial view, menu, restored discussion and reload with fresh visits by the guest and both subscribers.
+
+Changed mode alters the count, dimming, hidden text, notice, returned reply IDs and highlights on disposable observations. Expect nine failed assertions per case at each width. See [the results and limits](../../migration/remediation/G15d-revisit-question.md).

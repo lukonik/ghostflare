@@ -6653,6 +6653,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 193,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Use the staff question body on a plain visit but keep public rows on a hidden question link",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Render a hidden question above the linked answer and response for the returning owner",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer Show comment on the revisited question with or without its body",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Restore the revisited question in place and count it once alongside the two replies",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Request the full published question once after Show from each return path",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Preserve the initial unavailable question notice through Show and clear it on reload",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Highlight the restored question only on the next reload of its link",
+      ],
+    ],
+  },
+  {
+    issue: 193,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Confirm the staff role before browsing the hidden question on either return path",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Refuse a staff browse and restoration by all three readers returning to the hidden question",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Provide the full hidden question to the owner and null public HTML above the two published replies",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the article discussion and question detail on restoration from each revisit",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Keep the original report and both posting permissions when the returning owner shows the question",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
