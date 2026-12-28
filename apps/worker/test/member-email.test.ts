@@ -401,6 +401,81 @@ test.each(["off", "on"])(
   },
 );
 
+const unsubscribeAll = { newsletters: [], enable_comment_notifications: false };
+
+test("unsubscribing from all emails keeps the pending address change and both opt-outs", async () => {
+  const { reader, cookie, identity } = await signup();
+  expect(reader.newsletters).toHaveLength(1);
+  expect(reader.enable_comment_notifications).toBe(true);
+  expect((await change(identity)).status).toBe(201);
+  const pending = lastLink();
+  const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+  const saved = await request("/members/api/member/", unsubscribeAll, headers, "PUT");
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({
+    uuid: reader.uuid,
+    email: oldEmail,
+    ...unsubscribeAll,
+  });
+  expect((await request(pending, undefined, { cookie })).status).toBe(302);
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    id: reader.id,
+    email: newEmail,
+    ...unsubscribeAll,
+  });
+  expect(mail.map(({ to }) => to)).toEqual([oldEmail, newEmail]);
+});
+
+test("a failed unsubscribe rolls back the comment flag and pending email version", async () => {
+  const { reader, identity } = await signup();
+  expect((await change(identity)).status).toBe(201);
+  const pending = lastLink();
+  const session = await DB.prepare("SELECT id FROM member_session").first<string>("id");
+  if (!session) throw new Error("Missing member session");
+  await DB.prepare(`CREATE TRIGGER reject_unsubscribe BEFORE DELETE ON member_newsletters BEGIN
+    SELECT RAISE(ABORT, 'rejected unsubscribe'); END`).run();
+  try {
+    await expect(editMember(DB, reader.uuid, unsubscribeAll, session)).rejects.toThrow(
+      /rejected unsubscribe/,
+    );
+  } finally {
+    await DB.prepare("DROP TRIGGER reject_unsubscribe").run();
+  }
+  cookies(await request(pending));
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    email: newEmail,
+    enable_comment_notifications: true,
+    newsletters: reader.newsletters,
+  });
+});
+
+test.each(["signed link", "retained newsletter", "comments on", "extra field"])(
+  "unsubscribe cannot restore an email link invalidated by a different edit / %s",
+  async (edit) => {
+    const { reader, cookie, identity } = await signup();
+    expect((await change(identity)).status).toBe(201);
+    const stale = lastLink();
+    const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+    const save = (fields: object) => request("/members/api/member/", fields, headers, "PUT");
+    if (edit === "signed link") {
+      expect(await editMember(DB, reader.uuid, unsubscribeAll)).toBe(true);
+    } else {
+      const other = {
+        "retained newsletter": { newsletters: [{ id: reader.newsletters[0].id }] },
+        "comments on": { enable_comment_notifications: true },
+        "extra field": { name: "Reader" },
+      }[edit];
+      expect((await save({ ...unsubscribeAll, ...other })).status).toBe(200);
+    }
+    expect((await save(unsubscribeAll)).status).toBe(200);
+    await refuse(stale);
+    expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+      email: oldEmail,
+      ...unsubscribeAll,
+    });
+  },
+);
+
 test("a failed comment preference write rolls back the pending email version", async () => {
   const { reader, identity } = await signup();
   expect((await change(identity)).status).toBe(201);

@@ -731,14 +731,16 @@ export async function editMember(
         .onConflictDoNothing(),
     );
   }
-  if (
-    sessionId !== undefined &&
-    Object.keys(changes).length === 1 &&
+  const fieldCount = Object.keys(changes).length;
+  const singleEdit =
+    fieldCount === 1 &&
     (changes.name !== undefined ||
       changes.newsletters !== undefined ||
-      enable_comment_notifications !== undefined)
-  ) {
-    // These single-field account edits keep matching email changes valid.
+      enable_comment_notifications !== undefined);
+  // Portal's Unsubscribe from all emails clears both preferences in one PUT.
+  const unsubscribeAll =
+    fieldCount === 2 && changes.newsletters?.length === 0 && enable_comment_notifications === false;
+  if (sessionId !== undefined && (singleEdit || unsubscribeAll)) {
     // Match the pre-edit row so returning to an old address cannot revive a
     // stale link. Roll back the version too if a preference write fails.
     const pending = db

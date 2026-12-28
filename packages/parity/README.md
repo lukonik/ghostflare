@@ -857,6 +857,32 @@ Expect 17 deliberate failures per unchanged visit and 22 per edited visit in cha
 
 Pair the 28 sets of three captures under `test-results/email-comments/` by step, edit and width. On the edited visits, compare the initial switches with the saved choices and notice. Dismiss the notice on desktop and wait for it to disappear on the phone. After confirmation the subscriber should still receive only Sunday digest. Comments should be off only on edited visits. Repeat the [name](#confirm-an-email-change-after-editing-a-name) and [newsletter](#confirm-an-email-change-after-adding-a-newsletter) visits for the shared profile and Admin reads. See [results and limits](../../migration/remediation/G16a-email-comments.md).
 
+## Confirm an email change after unsubscribing from all emails
+
+Use the [local email setup](#verify-a-new-member-email-address) and the [separate Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`. Leave ports 2993 and 2994 free. The [comparison](test/email-unsubscribe.test.ts) uses a free reader, an independent owner and local mailboxes. Keep logs, browser data and mail private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-unsubscribe.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-unsubscribe.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Changed mode should detect 19 deliberate differences per unchanged visit and 28 per unsubscribe visit. The latter also changes the initial choices and actions, the combined request and returned preferences, the saved switches and actions and the notice close control. All four normal visits should pass on each client.
+
+Compare the 28 sets of captures under `test-results/email-unsubscribe/` by step, action and width. Start with Sunday digest and Comments on. Choose **Unsubscribe from all emails** before opening the verification link. Check the notice, all three switches, **Get help** and the disabled button. Confirm the original link and reopen **Manage**. The unchanged controls should retain the initial choices. See [results and limits](../../migration/remediation/G16a-email-unsubscribe.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

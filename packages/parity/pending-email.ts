@@ -41,6 +41,7 @@ export async function confirmPendingEmail(
     name?: string;
     comments?: boolean;
     change: (context: EditContext) => Promise<Newsletter[]>;
+    reopened?: (portal: Locator, editing: boolean) => Promise<void>;
   },
 ) {
   await withMemberPublication(
@@ -227,6 +228,7 @@ export async function confirmPendingEmail(
           .soft(changed ? String(selected !== "true") : selected, "Reopened Comments")
           .toBe(String(comments));
       }
+      await options.reopened?.(portal, editing);
       await capture("choices");
       const writes = requests.filter((r) => !r.startsWith("GET "));
       expect

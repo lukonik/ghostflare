@@ -101,7 +101,9 @@ For signed-in writes pass the live member session ID to `editMember`. Only the a
 
 A signed-in reader can save a [name](../../migration/remediation/G16a-email-name.md), a [newsletter selection](../../migration/remediation/G16a-email-newsletter.md) or the [comment notification preference](../../migration/remediation/G16a-email-comments.md) separately while verifying a new email address. `editMember` advances matching pending versions in the same D1 batch as the member and preference writes. Every write checks the same live session. A failed newsletter insert or profile update rolls the batch back.
 
-Only pending changes matching the previous UUID, address and version advance. An edit still saves when none match. The link keeps its expiry and use count. Combined edits and writes through a signed unsubscribe link do not carry pending versions forward. Confirmation rechecks the current member, address, version, grants, provider status and destination before changing the email.
+The signed-in [Unsubscribe from all emails](../../migration/remediation/G16a-email-unsubscribe.md) action also preserves pending verification when it submits exactly an empty newsletter list and `enable_comment_notifications: false`. A failed newsletter removal rolls back the notification change and both versions. Other combined edits and writes through a signed unsubscribe link do not carry pending versions forward.
+
+Only pending changes matching the previous UUID, address and version advance. An edit still saves when none match. The link keeps its expiry and use count. Confirmation rechecks the current member, address, version, grants, provider status and destination before changing the email.
 
 ## Paid tiers and complimentary access
 

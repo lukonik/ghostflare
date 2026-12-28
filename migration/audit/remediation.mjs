@@ -8361,6 +8361,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 221,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-unsubscribe.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+        "Open Manage to unsubscribe while a new address awaits verification",
+      ],
+      [
+        "clients/portal/src/components/common/newsletter-management.jsx",
+        "Disable Unsubscribe from all emails and hide Get help once all three switches are off",
+      ],
+      [
+        "clients/portal/src/components/pages/account-email-page.jsx",
+        "Clear the newsletter choices and turn off Comments together while confirmation is pending",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Apply the combined save to the pending subscriber and show the unsubscribe notice",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Send one preference PUT with an empty newsletter list and comment notifications off",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the unsubscribe notice before confirming the new address",
+      ],
+    ],
+  },
+  {
+    issue: 221,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/account/routes.ts",
+        "Identify the subscriber opting out of all emails during address verification",
+      ],
+      [
+        "ghost/core/server/api/endpoints/members-account.ts",
+        "Bind both opt-outs to the current member while verification is pending",
+      ],
+      [
+        "ghost/core/server/services/members/account-service.ts",
+        "Accept an empty newsletter list and the disabled comment flag in one edit and return the saved account",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Remove active newsletter choices and disable comment notifications during an address change",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Confirm the new address after unsubscribing from all emails without restoring either preference",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

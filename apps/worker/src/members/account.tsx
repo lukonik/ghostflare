@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 export const newsletterNotice = "Email preferences updated.";
 export const commentNotice = "Comment preferences updated.";
+export const unsubscribeNotice = "Unsubscribed from all emails.";
 export const profileNotice = "Account details updated successfully";
 
 export type AccountScreen =
@@ -406,7 +407,7 @@ export function EmailPreferences({
               newsletters: [],
               ...(commentsEnabled ? { enable_comment_notifications: false } : {}),
             },
-            "Unsubscribed from all emails.",
+            unsubscribeNotice,
           )
         }
       >

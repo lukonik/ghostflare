@@ -7,6 +7,7 @@ import {
   commentNotice,
   newsletterNotice,
   profileNotice,
+  unsubscribeNotice,
   type Account,
   type AccountScreen,
   type AccountUpdate,
@@ -81,7 +82,8 @@ export function MemberPortal() {
   const accountNotice =
     notice === inboxNotice ||
     notice === profileNotice ||
-    (screen === "account/newsletters" && (notice === newsletterNotice || notice === commentNotice));
+    (screen === "account/newsletters" &&
+      (notice === newsletterNotice || notice === commentNotice || notice === unsubscribeNotice));
   useEffect(() => {
     if (!accountNotice && notice !== signInNotice) return;
     const timer = window.setTimeout(() => setNotice(""), 3000);
