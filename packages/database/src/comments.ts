@@ -82,6 +82,7 @@ export interface Comment {
 }
 
 type Actor = { memberId?: string; staffId?: AdminActor; includeParent?: boolean };
+type DetailActor = Actor & { publicReplies?: boolean };
 export type CommentList = Actor & {
   page: number;
   limit: number;
@@ -262,9 +263,10 @@ type Row = Omit<
 
 // Do not load public comment bodies, snippets or Admin-only fields and
 // redact them later. The SELECT is the redaction boundary for every route.
-function project(actor: Actor) {
+function project(actor: Actor, staffReplies: boolean) {
   const admin = actor.staffId !== undefined;
   const show = visible(admin);
+  const counted = visible(staffReplies);
   return sql`select i.nested, c.id, c.post_id, c.parent_id, c.in_reply_to_id,
     ${
       actor.includeParent
@@ -293,10 +295,10 @@ function project(actor: Actor) {
           : sql``
       }) as post,
     json_object(
-      'replies', (select count(*) from comments where parent_id = c.id and status ${show}),
+      'replies', (select count(*) from comments where parent_id = c.id and status ${counted}),
       'direct_replies', (select count(*) from comments where parent_id = c.id
-        and in_reply_to_id is null and status ${show}) +
-        (select count(*) from comments where in_reply_to_id = c.id and status ${show}),
+        and in_reply_to_id is null and status ${counted}) +
+        (select count(*) from comments where in_reply_to_id = c.id and status ${counted}),
       'likes', (select count(*) from comment_likes where comment_id = c.id and score = 1)
       ${
         admin
@@ -351,11 +353,11 @@ function items(threaded: boolean) {
   )`;
 }
 
-function single(id: string, actor: Actor, guard: SQL) {
-  const admin = actor.staffId !== undefined;
-  return sql`with recursive ${paths(sql`parent_id = ${id}`, admin)},
+function single(id: string, actor: DetailActor, guard: SQL) {
+  const staffReplies = actor.staffId !== undefined && !actor.publicReplies;
+  return sql`with recursive ${paths(sql`parent_id = ${id}`, staffReplies)},
     heads as (select id, 1 as position from comments where id = ${id} and ${guard}),
-    ${items(true)} ${project(actor)}`;
+    ${items(true)} ${project(actor, staffReplies)}`;
 }
 
 export function createCommentRepository(binding: D1Database) {
@@ -377,7 +379,7 @@ export function createCommentRepository(binding: D1Database) {
     return results;
   }
 
-  async function read(id: string, actor: Actor, check: SQL, write?: SQL) {
+  async function read(id: string, actor: DetailActor, check: SQL, write?: SQL) {
     const results = write
       ? await checked(check, [write, single(id, actor, sql`changes() = 1`)], actor.memberId)
       : await checked(check, [single(id, actor, sql`(${check}) is null`)]);
@@ -471,7 +473,7 @@ export function createCommentRepository(binding: D1Database) {
         sql`${flat ? sql`with` : sql`${cte},`} heads as (
           select c.id, row_number() over (order by ${sort}) as position ${filter}
           order by position limit ${limit} offset ${offset}
-        ), ${items(threaded)} ${project(options)}`,
+        ), ${items(threaded)} ${project(options, admin)}`,
       ]);
       return {
         total: Number(summary.results[0].total),
@@ -542,9 +544,11 @@ export function createCommentRepository(binding: D1Database) {
           : patch.pinned
             ? sql`coalesce(pinned_at, strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
             : sql`pinned_at`;
+      // Ghost edits return staff fields with public reply paths and totals.
+      // A subsequent Admin detail read includes hidden replies again.
       return read(
         id,
-        { staffId },
+        { staffId, publicReplies: true },
         check,
         sql`update comments set
         status = coalesce(${patch.status ?? null}, status), pinned_at = ${pin}

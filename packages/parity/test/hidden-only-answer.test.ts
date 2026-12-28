@@ -61,7 +61,12 @@ async function seed(staff: Page, author: Page, reader: Page) {
 }
 
 test("Show the only answer before its hidden question on the plain article", () =>
-  withReplyReaders(2967, async (staff, author, reader, _authorId, openViewer) => {
+  compare("answer"));
+test("Show the hidden question before its only answer on the plain article", () =>
+  compare("question"));
+
+function compare(first: "question" | "answer") {
+  return withReplyReaders(2967, async (staff, author, reader, _authorId, openViewer) => {
     const viewport = author.viewportSize()!;
     const { width } = viewport;
     const guest = await openViewer();
@@ -83,10 +88,13 @@ test("Show the only answer before its hidden question on the plain article", () 
     const browse = adminComments + discussion;
     const payload = (id: string, status: string) => ({ comments: [{ id, status }] });
 
-    // A single visible answer keeps its hidden parent in the public tree.
-    // With both hidden only the staff list still has a root.
-    function state(count: 0 | 1 | 2) {
-      const hidden = (item: typeof question) => (item === question ? count < 2 : count === 0);
+    const questionFirst = first === "question";
+    const folder = questionFirst ? "question-first" : "hidden-only-answer";
+    const firstStage = first + "-shown";
+
+    function state(...hiddenMessages: (typeof question)[]) {
+      const count = messages.length - hiddenMessages.length;
+      const hidden = (item: typeof question) => hiddenMessages.includes(item);
       function record(item: typeof question, owner: boolean) {
         return {
           id: item.id,
@@ -98,8 +106,8 @@ test("Show the only answer before its hidden question on the plain article", () 
           member: { name: item.name, ...(owner && { can_comment: true }) },
         };
       }
-      function tree(owner: boolean) {
-        const hasAnswer = owner || count > 0;
+      function tree(owner: boolean, includeHiddenReplies = owner) {
+        const hasAnswer = includeHiddenReplies || !hidden(answer);
         return {
           ...record(question, owner),
           count: { replies: Number(hasAnswer), direct_replies: Number(hasAnswer) },
@@ -120,7 +128,7 @@ test("Show the only answer before its hidden question on the plain article", () 
       if (!changed)
         await page.screenshot({
           animations: "disabled",
-          path: "test-results/hidden-only-answer/" + [target, scene, width].join("-") + ".png",
+          path: "test-results/" + folder + "/" + [target, scene, width].join("-") + ".png",
         });
     }
 
@@ -129,15 +137,17 @@ test("Show the only answer before its hidden question on the plain article", () 
       const subscriber = page === author || page === reader;
       const root = thread(page);
       const rows = root.getByTestId("animated-comment");
+      // A visible answer needs a parent placeholder. A visible question needs no child.
       const present = owner || count > 0;
+      const hasAnswer = owner || !hidden(answer);
       const visible = messages.filter((item) => owner || !hidden(item));
-      const placeholder = !owner && count === 1;
+      const placeholder = !owner && hidden(question) && hasAnswer;
       const prompt = count ? "Join the discussion" : "Start the conversation";
       expect(page.url()).toBe(url);
       const label = count === 1 ? "1 comment" : count + " comments";
       await expect.poll(() => root.getByTestId("count").innerText()).toBe(label);
       const controls = present
-        ? messages.map((item) => {
+        ? (hasAnswer ? messages : [question]).map((item) => {
             if (hidden(item)) return owner ? ["more-button"] : [];
             return page === guest ? buttons : actions;
           })
@@ -155,9 +165,9 @@ test("Show the only answer before its hidden question on the plain article", () 
       await expect
         .poll(() => bodyOpacities(page))
         .toEqual(visible.map((item) => (hidden(item) ? 0.3 : 1)));
-      if (present) {
-        const nested = rows.first().getByTestId("animated-comment");
-        expect(await nested.count()).toBe(1);
+      const nested = rows.first().getByTestId("animated-comment");
+      expect(await nested.count()).toBe(Number(hasAnswer));
+      if (hasAnswer) {
         expect(await nested.getByText(readerName, { exact: true }).isVisible()).toBe(true);
         expect(await nested.getByTestId("comment-content").innerText()).toBe(answer.text);
         expect(await nested.locator('a[href^="#ghost-comments-"]').getAttribute("href")).toBe(
@@ -172,7 +182,7 @@ test("Show the only answer before its hidden question on the plain article", () 
         .isVisible();
       expect
         .soft(
-          changed && scene === "guest-answer-shown" ? !missing : missing,
+          changed && scene === "guest-" + firstStage ? !missing : missing,
           "Question placeholder / " + scene,
         )
         .toBe(placeholder);
@@ -268,7 +278,7 @@ test("Show the only answer before its hidden question on the plain article", () 
           expect(address.search).toBe("?ids=" + postId);
           expect
             .soft(
-              changed && scene === "owner-answer-shown" ? 0 : data[postId],
+              changed && scene === "owner-" + firstStage ? 0 : data[postId],
               "Public count / " + scene,
             )
             .toBe(count);
@@ -373,6 +383,7 @@ test("Show the only answer before its hidden question on the plain article", () 
           : [["PUT", path]],
       );
       const [put] = calls;
+      expect(put.headers()["content-type"]).toBe("application/json");
       expect(put.postDataJSON()).toEqual(payload(item.id, show ? "published" : "hidden"));
       const base = "/api/members/comments/";
       for (const req of calls) {
@@ -386,10 +397,32 @@ test("Show the only answer before its hidden question on the plain article", () 
             ].join(", "),
           );
         }
-        const result = await json(res, 200, label);
-        expect(result.comments).toMatchObject([
-          item === question ? current.tree(true) : current.record(item, true),
-        ]);
+        const result = await json(res, 200, req.method() + " " + stage);
+        const [saved] = result.comments;
+        if (stage === "question-shown") {
+          const replies = saved.replies.map((reply: { id: string }) => reply.id);
+          expect
+            .soft(
+              changed ? (req === put ? [answer.id] : []) : replies,
+              req.method() + " replies / " + stage,
+            )
+            .toEqual(req === put ? [] : [answer.id]);
+        }
+        // Moderation writes use public reply relations, even for the owner.
+        const expected =
+          item === question
+            ? current.tree(true, req !== put)
+            : {
+                ...current.record(item, true),
+                replies: [],
+                count: { replies: 0, direct_replies: 0 },
+              };
+        expect(result.comments, req.method() + " / " + stage).toMatchObject([expected]);
+        const reactions = { likes: 0, ...(req !== put && { dislikes: 0, reports: 0 }) };
+        expect(saved.count).toEqual({ ...expected.count, ...reactions });
+        for (const reply of saved.replies) {
+          expect(reply.count).toEqual({ direct_replies: 0, ...reactions });
+        }
         if (req !== put)
           expect
             .soft(changed ? "hidden" : result.comments[0].status, "Show detail / " + stage)
@@ -412,14 +445,14 @@ test("Show the only answer before its hidden question on the plain article", () 
       await visit(reader, "reader-" + stage, current);
     }
     try {
-      await revisit("published", state(2));
-      for (const [item, stage, count] of [
-        [question, "question-hidden", 1],
-        [answer, "both-hidden", 0],
-        [answer, "answer-shown", 1],
-        [question, "restored", 2],
+      await revisit("published", state());
+      const [firstShown, lastShown] = questionFirst ? [question, answer] : [answer, question];
+      for (const [item, stage, current] of [
+        [question, "question-hidden", state(question)],
+        [answer, "both-hidden", state(question, answer)],
+        [firstShown, firstStage, state(lastShown)],
+        [lastShown, "restored", state()],
       ] as const) {
-        const current = state(count);
         await moderate(item, stage, current);
         await revisit(stage, current);
       }
@@ -427,4 +460,5 @@ test("Show the only answer before its hidden question on the plain article", () 
       await other.close();
       await guest.close();
     }
-  }));
+  });
+}

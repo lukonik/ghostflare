@@ -114,6 +114,33 @@ test("moderation preserves only paths to visible replies and redacts the whole p
   });
 });
 
+test("showing a question returns public replies before the full staff read", async () => {
+  const { id } = await comments.add(first, root);
+  const answer = await comments.add(second, { parentId: id, html: "Answer" });
+  await comments.moderate("owner", id, { status: "hidden" });
+  await comments.moderate("owner", answer.id, { status: "hidden" });
+
+  const shown = await comments.moderate("owner", id, { status: "published" });
+  expect(shown).toMatchObject({
+    id,
+    html: root.html,
+    status: "published",
+    member: { email: "Dana@example.test", can_comment: true },
+    count: { replies: 0, direct_replies: 0 },
+    replies: [],
+  });
+  expect(await comments.get(id, undefined, "owner")).toMatchObject({
+    count: { replies: 1, direct_replies: 1 },
+    replies: [{ id: answer.id, status: "hidden", html: answer.html }],
+  });
+  expect((await comments.get(id, second)).replies).toEqual([]);
+  await comments.moderate("owner", answer.id, { status: "published" });
+  expect(await comments.get(id)).toMatchObject({
+    count: { replies: 1, direct_replies: 1 },
+    replies: [{ id: answer.id, status: "published", html: answer.html }],
+  });
+});
+
 test("flat Admin threads count and page only immediate replies to the selected comment", async () => {
   const { id: parentId } = await comments.add(first, root);
   const answer = await comments.add(second, { parentId, html: "Answer" });

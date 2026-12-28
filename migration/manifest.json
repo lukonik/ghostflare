@@ -2916,7 +2916,7 @@
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
           167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 183, 184, 185, 186, 187, 188, 189,
-          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203
+          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204
         ],
         "status": "in-progress",
         "evidence": [
@@ -2987,7 +2987,8 @@
           "#200 · G15d · migration/remediation/G15d-return-last-reply.md · packages/parity/test/source-moderation.test.ts · At both widths the owner returned to a dimmed reply under the reported answer and could choose Show comment. Fresh readers saw two messages before Show and three afterward. Both links and the reply placement survived reload.",
           "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · The hidden reply link showed the notice and two messages even to the owner. The owner chose Show on the plain article. The original link then highlighted the last reply for all four viewers.",
           "#202 · G15d · migration/remediation/G15d-hidden-question-links.md · packages/parity/test/hidden-questions.test.ts · A hidden question link showed the unavailable notice, the public count and no target menu. Show in a second tab restored the original question and its highlight for all four viewers.",
-          "#203 · G15d · migration/remediation/G15d-hidden-only-answer.md · packages/parity/test/hidden-only-answer.test.ts · The owner retained both dimmed messages at count zero. Showing the answer alone restored the question placeholder for readers. Showing the question restored both messages and Best."
+          "#203 · G15d · migration/remediation/G15d-hidden-only-answer.md · packages/parity/test/hidden-only-answer.test.ts · The owner retained both dimmed messages at count zero. Showing the answer alone restored the question placeholder for readers. Showing the question restored both messages and Best.",
+          "#204 · G15d · migration/remediation/G15d-question-first.md · packages/parity/test/hidden-only-answer.test.ts · After restoring the question the owner could show the answer in the same tab. Readers saw just the question until the answer returned."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -3057,7 +3058,8 @@
           "#200 · The plain visit covers a complete first page without a fragment. Reloading the hidden response link and paginated staff discussions remain separate. See migration/remediation/G15d-return-last-reply.md.",
           "#201 · Compared the direct link and plain article at both widths with both local Ghost clients and the Worker. Direct links to hidden questions without replies remain separate. See migration/remediation/G15d-hidden-reply-link.md.",
           "#202 · Compared the only question and the older of two at both widths. Questions with hidden replies and paginated discussions remain separate. See migration/remediation/G15d-hidden-question-links.md.",
-          "#203 · Compared fresh visits for four viewers and both widths with the owner’s actions in place. Restoring the question first and loading direct links remain separate. See migration/remediation/G15d-hidden-only-answer.md."
+          "#203 · Compared fresh visits for four viewers and both widths with the owner’s actions in place. Restoring the question first and loading direct links remain separate. See migration/remediation/G15d-hidden-only-answer.md.",
+          "#204 · Checked the two restoration orders, menus, links, count and fresh reader views. Phone menu placement and keyboard navigation remain open. See migration/remediation/G15d-question-first.md."
         ],
         "operations": [
           {
@@ -5931,6 +5933,46 @@
             "target": "apps/worker/src/source/comments.js · Change the selected message and public count once per action and refresh the selected detail on each Show.",
             "gaps": ["G15"],
             "issues": [203]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Refresh the question before restoring the only hidden answer in the same tab",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Use the follow-up detail for the selected message and retain the hidden child for the next action.",
+            "gaps": ["G15"],
+            "issues": [204]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Show only the restored question to readers while staff retain the dimmed answer",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep both staff links and render no placeholder for a hidden leaf.",
+            "gaps": ["G15"],
+            "issues": [204]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+            "operation": "Offer Show on the hidden answer after its question returns",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep the answer’s Admin link and Show action without a Pin action.",
+            "gaps": ["G15"],
+            "issues": [204]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Restore Best only when the answer rejoins the visible question",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Update the count on each Show and keep Best absent at one published message.",
+            "gaps": ["G15"],
+            "issues": [204]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/main-form.tsx",
+            "operation": "Return both subscribers to the Join prompt when only the question returns",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep both editors available as the first public root returns without its answer.",
+            "gaps": ["G15"],
+            "issues": [204]
           }
         ]
       }
@@ -6604,7 +6646,7 @@
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
-          188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203
+          188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204
         ],
         "operations": [
           {
@@ -12403,6 +12445,46 @@
             "target": "apps/worker/src/comments/index.ts · Invalidate the article discussion and detail on all four writes and the replies path on both answer writes.",
             "gaps": ["G15"],
             "issues": [203]
+          },
+          {
+            "path": "ghost/core/frontend/src/admin-auth/message-handler.js",
+            "operation": "Refresh first the question and then the answer through the owner's Admin session",
+            "classification": "replace",
+            "target": "apps/worker/src/source/comments.js · Use a same-origin PUT followed by one GET for each selected ID.",
+            "gaps": ["G15"],
+            "issues": [204]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-controller.js",
+            "operation": "Apply different reply visibility to the moderation response and subsequent staff read",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Use the moderation result for PUT and request a fresh staff detail for GET.",
+            "gaps": ["G15"],
+            "issues": [204]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Restore a question without publishing its only hidden answer",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts · Change the selected status in place and preserve the two authors and their posting permissions.",
+            "gaps": ["G15"],
+            "issues": [204]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Omit the hidden leaf from the question edit and count it again on the staff read",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts · Apply public paths and both public reply counts to moderation writes while retaining staff fields.",
+            "gaps": ["G15"],
+            "issues": [204]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Return the question without the hidden answer in the edit and include that answer on the staff detail",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts · Serialize the selected replies and counts for each response and keep the hidden body null on public reads.",
+            "gaps": ["G15"],
+            "issues": [204]
           }
         ],
         "status": "in-progress",
@@ -12548,7 +12630,8 @@
           "#200 · G15d · migration/remediation/G15d-return-last-reply.md · packages/parity/test/source-moderation.test.ts · The owner read both replies while the reader list omitted the last one and its direct detail had null HTML. Show sent one PUT and one detail GET. The report and both posting permissions survived. Reader attempts to moderate or browse as staff returned 403.",
           "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · While hidden, public detail returned null HTML and the staff list included both replies on each visit. Show restored the response with its parent and target intact. The report and both posting permissions survived.",
           "#202 · G15d · migration/remediation/G15d-hidden-question-links.md · packages/parity/test/hidden-questions.test.ts · Public lists omitted the hidden question and direct reads returned null HTML. The owner retained the staff row in the plain tab. Hide and Show preserved both subscribers’ posting permissions.",
-          "#203 · G15d · migration/remediation/G15d-hidden-only-answer.md · packages/parity/test/hidden-only-answer.test.ts · The public page lost the thread while both messages were hidden. Staff retained one root and its answer. Each Show restored only its own public body and both free accounts kept posting rights."
+          "#203 · G15d · migration/remediation/G15d-hidden-only-answer.md · packages/parity/test/hidden-only-answer.test.ts · The public page lost the thread while both messages were hidden. Staff retained one root and its answer. Each Show restored only its own public body and both free accounts kept posting rights.",
+          "#204 · G15d · migration/remediation/G15d-question-first.md · packages/parity/test/hidden-only-answer.test.ts · The Worker returned one hidden reply on the first Show PUT. The corrected edit returns zero and the following staff GET returns one. See packages/database/test/comments.test.ts."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -12691,7 +12774,8 @@
           "#200 · Checked local role-specific lists, details, status changes and invalidation headers. Simultaneous sign-in, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-return-last-reply.md.",
           "#201 · Checked the staff and public reads on owner visits and reader API responses. Request timing, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-hidden-reply-link.md.",
           "#202 · Checked public requests for all viewers and staff requests in both tabs. Hosted cache invalidation and notifications remain open. See migration/remediation/G15d-hidden-question-links.md.",
-          "#203 · Checked the two lists, public details, posting permissions, four staff updates and both Show reads. Hosted cache invalidation and notification delivery remain open. See migration/remediation/G15d-hidden-only-answer.md."
+          "#203 · Checked the two lists, public details, posting permissions, four staff updates and both Show reads. Hosted cache invalidation and notification delivery remain open. See migration/remediation/G15d-hidden-only-answer.md.",
+          "#204 · Checked public reply paths and counts on moderation separately from staff field access, direct reads and posting permissions. Distributed eviction remains open. See migration/remediation/G15d-question-first.md."
         ]
       }
     },

@@ -428,6 +428,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G15d", 202, "ghost", [], 7],
   ["G15d", 203, "clients/comments-ui", ["hidden-only-answer.test.ts"], 7],
   ["G15d", 203, "ghost", [], 7],
+  ["G15d", 204, "clients/comments-ui", [], 5],
+  ["G15d", 204, "ghost", [], 5],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

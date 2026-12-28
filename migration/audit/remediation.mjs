@@ -7377,6 +7377,62 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 204,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Refresh the question before restoring the only hidden answer in the same tab",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show only the restored question to readers while staff retain the dimmed answer",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer Show on the hidden answer after its question returns",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Restore Best only when the answer rejoins the visible question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/main-form.tsx",
+        "Return both subscribers to the Join prompt when only the question returns",
+      ],
+    ],
+  },
+  {
+    issue: 204,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Refresh first the question and then the answer through the owner's Admin session",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Apply different reply visibility to the moderation response and subsequent staff read",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Restore a question without publishing its only hidden answer",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Omit the hidden leaf from the question edit and count it again on the staff read",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Return the question without the hidden answer in the edit and include that answer on the staff detail",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

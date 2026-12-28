@@ -226,6 +226,8 @@ If you [open a link to that hidden question](../packages/parity/README.md#reload
 
 If you hide a question and then its only answer, readers see an empty discussion. As the owner signed in only to Admin, reopen the plain article to see both dimmed messages. [Show the answer first](../packages/parity/README.md#restore-the-only-answer-before-its-hidden-question) and readers will see it under “This comment has been hidden.” Choose **Show comment** on the question to restore its text and byline too.
 
+If you [show the question first](../packages/parity/README.md#restore-the-question-before-its-only-answer), readers see the question alone. The answer stays dimmed for you. Open its menu in the same tab and choose **Show comment** to restore it. Readers can now see both messages.
+
 As the owner signed in only to Admin, open the menu on a published top-level question and choose [**Pin comment**](../packages/parity/README.md#pin-and-unpin-a-published-question-on-source). In **Best**, the question moves above newer questions with its replies. Readers see **Pinned** beside the timestamp. Choose **Unpin comment** from the same menu or activate the label to return the question to its usual position.
 
 With [two published pins](../packages/parity/README.md#repeat-one-of-two-published-pins-on-source), the question pinned most recently comes first. Repeating the first pin through the Admin API leaves that order intact. Unpin either question to leave the other at the top.

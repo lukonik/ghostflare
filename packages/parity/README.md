@@ -2209,7 +2209,13 @@ try {
 
 As the owner signed in only to Admin, hide the question, then the answer. Reload the article without a fragment. Both dimmed messages should remain available to the owner at zero comments. Choose **Show comment** on the answer. On a fresh visit the guest and subscribers should see the answer below “This comment has been hidden.” Show the question too and check that both messages return in order.
 
-Only changed mode should fail. Expect seven failures per width for the staff rows, guest invitation, hidden answer detail, two Show responses, public count and question placeholder. Match the `packaged`, `ghost` and `worker` captures in `test-results/hidden-only-answer/` by viewer, stage and width. The `menu` captures precede each action, `live` follows it in the same tab and `owner` shows a fresh visit. See [results and limits](../../migration/remediation/G15d-hidden-only-answer.md).
+The commands run both restoration orders on separate publications. Only changed mode should fail. For the answer first, expect seven failures per width for the staff rows, guest invitation, hidden answer detail, two Show responses, public count and question placeholder. Match the `packaged`, `ghost` and `worker` captures in `test-results/hidden-only-answer/` by viewer, stage and width. The `menu` captures precede each action, `live` follows it in the same tab and `owner` shows a fresh visit. See [results and limits](../../migration/remediation/G15d-hidden-only-answer.md).
+
+## Restore the question before its only answer
+
+Use the [same setup and commands](#restore-the-only-answer-before-its-hidden-question). To select just this order, add `-t "Show the hidden question"` to each parity command. After hiding both messages and reloading the plain article, choose **Show comment** on the question. In the Admin API the PUT returns no replies. The next GET returns the hidden answer. The owner can still open its menu and restore it without reloading. Until then, the guest and both subscribers see one question and no reply or placeholder.
+
+Changed mode should detect nine differences per width. In addition to the seven checks above, it adds a reply to the observed PUT and drops the reply from the GET. Compare the captures in `test-results/question-first/`, especially `live-question-shown`, `guest-question-shown` and `menu-restored`. See the [request comparison and reproduction steps](../../migration/remediation/G15d-question-first.md).
 
 ## Pin and unpin a published question on Source
 
