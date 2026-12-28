@@ -7097,6 +7097,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 200,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Replace the public first page on a plain owner visit when a hidden last reply is absent",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Read the staff discussion on return and the final reply after Show without a member session",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Display the dimmed response under the linked answer for staff and omit its row for readers",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer View in admin and Show comment on the last reply when the owner returns",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Restore the final reply from the plain article and increase the visible count once",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Show the public count of two alongside three staff rows on a plain visit",
+      ],
+    ],
+  },
+  {
+    issue: 200,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Use the staff session for the plain revisit and restoration of the last reply",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Reserve the hidden response in the staff discussion and its status changes for moderators",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Return the hidden last reply to staff and preserve the report on its answer through Show",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Exclude a hidden last reply and its contribution to reply counts from public lists",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Redact the hidden response in reader detail while preserving its parent and reply target",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the discussion, question replies and response detail on Hide and Show of the last reply",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

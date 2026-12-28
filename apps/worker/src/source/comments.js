@@ -964,8 +964,8 @@ function discussion(section) {
     try {
       const { comments, meta } = await staffPage(bestOrder);
       if (!initialCommentId) {
-        // Public placeholders lose their pin and can move behind a newer
-        // question. Take the staff order and display fields together, only
+        // Public lists drop hidden replies with no visible descendants and
+        // can move hidden pins. Use the staff rows and order together only
         // while both reads still cover the original, complete Best page.
         if (
           roots === firstPage &&
@@ -973,7 +973,11 @@ function discussion(section) {
           !linkedId() &&
           !nextPage &&
           !meta.pagination.next &&
-          comments.some((question) => question.status === "hidden")
+          comments.some(
+            (question) =>
+              question.status === "hidden" ||
+              question.replies?.some((reply) => reply.status === "hidden"),
+          )
         ) {
           const questions = comments.map(displayComment);
           list.replaceChildren(...questions.map(renderThread).filter(Boolean));

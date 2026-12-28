@@ -2277,3 +2277,27 @@ try {
 In **Best**, pin and hide “Which pier?” above “Which day?”. As the owner, guest and each subscriber select **Newest**, **Oldest** and **Best** in turn. Wait for each result. Compare the same viewer and width under `test-results/sort-hidden-pin/` across `packaged`, `ghost` and `worker`. Only the owner sees the dimmed question first in all three orders with a pin and **Show comment**. The reader placeholder leads only in **Oldest**. Show the question and reload.
 
 Expect 20 deliberate failures per width in changed mode. Twelve reverse the sorted question IDs, two reverse the displayed order, one removes the guest label and five flip returned pin values. Repeat without changed mode for the [restored results](../../migration/remediation/G15d-sort-hidden-pin.md).
+
+## Return to a hidden last reply on Source
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2959 and 2960 free. The [browser comparison](test/source-moderation.test.ts) uses a public article, a staff owner, two free subscribers and a guest. All sign-in messages stay local.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$case = "Return to a hidden last reply"
+pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Hide “Thank you.” from its menu on Source. Open the article without the fragment. The staff owner should see a dimmed reply beneath the two-link answer with **Show comment** available. Readers should see just the question and answer. After Show and reload, expect all three messages. Compare the same viewer, width and stage under `test-results/show-response-plain/` across `packaged`, `ghost` and `worker`.
+
+Changed mode introduces seven differences at each width. It changes the count after Hide, the notice and text on return, and the highlight and notice both after Show and after reload. Run without changed mode for the [restored results](../../migration/remediation/G15d-return-last-reply.md).

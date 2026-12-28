@@ -62,6 +62,8 @@ test("Return to a hidden question on the plain article and choose Show comment",
   moderate("question", "show-plain"));
 test("Return to a hidden question by reloading its link and choose Show comment", () =>
   moderate("question", "show"));
+test("Return to a hidden last reply on the plain article and choose Show comment", () =>
+  moderate("response", "show-plain"));
 
 async function moderate(
   selection: "question" | "answer" | "response",
@@ -76,13 +78,13 @@ async function moderate(
   const plainVisit = openHidden === "show-plain";
   const show = openHidden === "show" || plainVisit;
   const folders = {
-    "show-plain": "show-question-plain",
+    "show-plain": question ? "show-question-plain" : "show-response-plain",
     show: question ? "show-question-link" : "show-answer",
     revisit: "revisit-answer",
     restore: "restore-thread",
   };
   const ports = {
-    "show-plain": 2941,
+    "show-plain": question ? 2941 : 2959,
     show: question ? 2943 : 2937,
     revisit: 2935,
     restore: 2933,
@@ -292,9 +294,17 @@ async function moderate(
       const selected = rows.nth(index);
       const menu = root.getByTestId("comment-context-menu-inner");
       const requests: Request[] = [];
+      const initialReads: Request[] = [];
       await expect.poll(() => rowActions(rows)).toEqual([actions, actions, actions]);
       article.on("request", (r) => {
         const { pathname } = new URL(r.url());
+        if (
+          plainVisit &&
+          selection === "response" &&
+          r.method() === "GET" &&
+          (pathname.startsWith(membersComments) || pathname === admin + "users/me/")
+        )
+          initialReads.push(r);
         if (
           r.isNavigationRequest() ||
           pathname.startsWith(adminComments) ||
@@ -303,6 +313,30 @@ async function moderate(
         )
           requests.push(r);
       });
+      async function verifyInitialReads(hidden: boolean) {
+        // The owner's public list also omits a hidden last reply. Only the staff read adds it.
+        const roles = admin + "users/me/";
+        const counts = membersComments + "counts/";
+        const list = membersComments + "post/" + post.id + "/";
+        const reads = initialReads.splice(0);
+        expect(reads.map((r) => new URL(r.url()).pathname).sort()).toEqual(
+          [roles, counts, list].sort(),
+        );
+        for (const req of reads) {
+          const url = new URL(req.url());
+          const res = (await req.response())!;
+          expect(res.status()).toBe(200);
+          if (url.pathname === roles) expect(url.search).toBe("?include=roles");
+          else if (url.pathname === counts) {
+            expect(url.search).toBe("?ids=" + post.id);
+            expect((await res.json())[post.id]).toBe(hidden ? 2 : 3);
+          } else {
+            expect([...url.searchParams].sort()).toEqual([...browse.searchParams].sort());
+            const replies = hidden ? [{ id: child }] : [{ id: child }, { id: response.id }];
+            expect((await res.json()).comments).toMatchObject([{ id, replies }]);
+          }
+        }
+      }
       const notice = root.getByText("The linked comment is no longer available.", { exact: true });
       const stages = show
         ? ["before", "hidden", "restored", "reload"]
@@ -319,6 +353,8 @@ async function moderate(
           const reload = stage === "reload";
           const highlight = reload && !plainVisit;
           if (reload) {
+            // Show must not supply any of the public reads expected from the reload.
+            expect(initialReads).toHaveLength(0);
             const doc = await article.reload();
             expect(doc?.status()).toBe(200);
             if (highlight) await mark.waitFor({ timeout: 5000 });
@@ -337,6 +373,7 @@ async function moderate(
             await mark.waitFor({ state: "hidden", timeout: 5000 });
           }
           await expect.poll(() => rowActions(rows)).toEqual([actions, actions, actions]);
+          if (reload && plainVisit && selection === "response") await verifyInitialReads(false);
           const visible = await notice.isVisible();
           expect.soft(changed ? !visible : visible, "Restored notice / " + stage).toBe(unavailable);
           expect(
@@ -438,6 +475,7 @@ async function moderate(
         if (hidden && show) {
           await verifyModeration(requests[0], "hidden");
           await revisitComment(article, plainVisit ? "plain" : "fragment");
+          if (plainVisit && selection === "response") await verifyInitialReads(true);
           await freshViews("revisited", true);
           await article.bringToFront();
           expect(await notice.isVisible()).toBe(!plainVisit);
@@ -507,6 +545,7 @@ async function moderate(
           expect(requests.map((r) => r.method())).toEqual(hidden ? ["PUT", "PUT", "GET"] : ["PUT"]);
       }
       if (show) {
+        expect(initialReads).toHaveLength(0);
         const events = requests.filter(
           (r) => !r.isNavigationRequest() || r.frame() === article.mainFrame(),
         );
@@ -582,7 +621,7 @@ async function moderate(
           const doc = full ? await page.goto(post.url) : await page.reload();
           expect(doc?.status()).toBe(200);
           const source = await doc!.text();
-          const privateBody = question ? [messages[0]] : ["the route", "/maps/", "/updates/"];
+          const privateBody = answer ? ["the route", "/maps/", "/updates/"] : [messages[index]];
           for (const value of [...privateBody, fixture.email, readerEmail])
             expect(source).not.toContain(value);
           await identity(page, false);
@@ -627,8 +666,10 @@ async function moderate(
           if (question || full) await checkLinks(page);
           else expect(await bodies.getByRole("link").count()).toBe(0);
           if (question) await checkQuestionByline(hiddenRow);
-          else
-            expect(await hiddenRow.getByText(readerName, { exact: true }).isVisible()).toBe(true);
+          else {
+            const name = answer ? readerName : authorName;
+            expect(await hiddenRow.getByText(name, { exact: true }).isVisible()).toBe(true);
+          }
           expect(await hiddenRow.getByText("Hidden for members", { exact: true }).isVisible()).toBe(
             true,
           );
@@ -684,7 +725,7 @@ async function moderate(
               {
                 id: child,
                 parent_id: id,
-                status: question ? "published" : status,
+                status: answer ? status : "published",
                 html: initialRoutes.body,
                 count: { direct_replies: 1, reports: 1 },
               },
@@ -693,7 +734,7 @@ async function moderate(
                 parent_id: id,
                 in_reply_to_id: child,
                 in_reply_to_snippet: initialRoutes.text,
-                status: "published",
+                status: selection === "response" ? status : "published",
                 html: "<p>Thank you.</p>",
                 count: { direct_replies: 0, reports: 0 },
               },
