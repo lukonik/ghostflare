@@ -1,6 +1,7 @@
 import { CircleUserRound } from "lucide-react";
 import type { FormEvent } from "react";
 
+export const newsletterNotice = "Email preferences updated.";
 export const profileNotice = "Account details updated successfully";
 
 export type AccountScreen =
@@ -95,7 +96,7 @@ export function MemberAccount({
   }
 
   function changeNewsletters(selection: Newsletter[]) {
-    update({ newsletters: selection.map(({ id }) => ({ id })) }, "Email preferences updated.");
+    update({ newsletters: selection.map(({ id }) => ({ id })) }, newsletterNotice);
   }
 
   if (screen === "account/plans") {
@@ -353,7 +354,7 @@ export function EmailPreferences({
     const selection = subscribed
       ? member.newsletters.filter(({ id }) => id !== newsletter.id)
       : [...member.newsletters, newsletter];
-    update({ newsletters: selection.map(({ id }) => ({ id })) }, "Email preferences updated.");
+    update({ newsletters: selection.map(({ id }) => ({ id })) }, newsletterNotice);
   }
 
   return (

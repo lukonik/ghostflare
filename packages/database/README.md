@@ -99,7 +99,9 @@ Apply [0015_member_preferences.sql](migrations/0015_member_preferences.sql) afte
 
 For signed-in writes pass the live member session ID to `editMember`. Only the authenticated signed-link paths may omit it. The [D1 tests](test/members.test.ts) cover migration, concurrent registration, revoked or mismatched sessions, pagination with multiple subscriptions, transition counts and rollback after a failed insert. Use the [browser and HTTP checks](../parity/README.md#compare-member-profiles-and-subscriptions) for the two API projections and sign-out.
 
-When a signed-in reader saves only a name, `editMember` advances the version on matching pending email changes in the same batch as the profile update. Both writes require a live session for that reader. Only pending changes matching the previous UUID, address and version advance. The name saves even if none match. The link keeps its original expiry and use count. An unrelated profile write still invalidates the old version. [Confirmation](../../migration/remediation/G16a-email-name.md) rechecks the current member, address, version, grants, provider status and destination before changing the email.
+A signed-in reader can save [just a name](../../migration/remediation/G16a-email-name.md) or [just a newsletter selection](../../migration/remediation/G16a-email-newsletter.md) while verifying a new email address. `editMember` advances matching pending versions in the same D1 batch as the member and newsletter writes. Every write checks the same live session. A failed newsletter insert rolls the batch back.
+
+Only pending changes matching the previous UUID, address and version advance. An edit still saves when none match. The link keeps its expiry and use count. Combined edits and writes through a signed unsubscribe link do not carry pending versions forward. Confirmation rechecks the current member, address, version, grants, provider status and destination before changing the email.
 
 ## Paid tiers and complimentary access
 

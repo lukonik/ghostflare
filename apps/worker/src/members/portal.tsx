@@ -4,6 +4,7 @@ import { plansSource } from "./plans-source";
 import {
   MemberAccount,
   PreferenceButton,
+  newsletterNotice,
   profileNotice,
   type Account,
   type AccountScreen,
@@ -76,7 +77,10 @@ export function MemberPortal() {
   const sourceReturn = useRef<string | null>(null);
   const profileFromHelp = useRef(false);
 
-  const accountNotice = notice === inboxNotice || notice === profileNotice;
+  const accountNotice =
+    notice === inboxNotice ||
+    notice === profileNotice ||
+    (screen === "account/newsletters" && notice === newsletterNotice);
   useEffect(() => {
     if (!accountNotice && notice !== signInNotice) return;
     const timer = window.setTimeout(() => setNotice(""), 3000);

@@ -8241,6 +8241,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 219,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-newsletter.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+        "Open Manage from the original account while verification is pending and return there with Back",
+      ],
+      [
+        "clients/portal/src/components/common/newsletter-management.jsx",
+        "Append the default newsletter ID while retaining the selected digest",
+      ],
+      [
+        "clients/portal/src/components/pages/account-email-page.jsx",
+        "Keep the newsletter panel open and show the preference message after adding a newsletter",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Separate the newsletter preference update from the outstanding email change",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Send just the newsletter IDs and read the member returned by the profile PUT",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the newsletter success popup manually or automatically during a pending email change",
+      ],
+    ],
+  },
+  {
+    issue: 219,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/account/routes.ts",
+        "Authenticate the newsletter selection while email verification is pending",
+      ],
+      [
+        "ghost/core/server/api/endpoints/members-account.ts",
+        "Apply the newsletter selection to the current account before email confirmation",
+      ],
+      [
+        "ghost/core/server/services/members/account-service.ts",
+        "Accept a newsletter-only change and reread the original address with both subscriptions",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Add the default newsletter without removing the digest during a pending address change",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Confirm the original email change after a separate newsletter selection without resetting subscriptions",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

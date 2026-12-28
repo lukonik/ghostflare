@@ -686,29 +686,6 @@ export async function editMember(
     })
     .where(and(eq(user.id, uuid), allowed))
     .returning({ id: user.id });
-  if (sessionId !== undefined && changes.name !== undefined && Object.keys(changes).length === 1) {
-    // A name edit leaves a pending email change valid. Compare against the
-    // pre-edit row so a later rename cannot revive a stale link, even if the
-    // member has changed back to the original address. Do not extend expiry.
-    const pending = db
-      .update(verification)
-      .set({
-        value: sql`json_set(value, '$.version',
-          (select ${updatedAt} from member_user where id = ${uuid}))`,
-      })
-      .where(
-        and(
-          allowed,
-          sql`expires_at >= ${now.getTime()} and uses < 7 and json_valid(value)
-            and json_extract(value, '$.action') = 'updateEmail'
-            and json_extract(value, '$.uuid') = ${uuid}
-            and (json_extract(value, '$.oldEmail'), json_extract(value, '$.version')) =
-              (select email, updated_at from member_user where id = ${uuid})`,
-        ),
-      );
-    const [, changed] = await db.batch([pending, person]);
-    return changed.length > 0;
-  }
   const { expertise, enable_comment_notifications, enable_updates_and_announcements } = changes;
   const writes = [];
   if (
@@ -753,6 +730,33 @@ export async function editMember(
       where ${chosen} and ${allowed}`)
         .onConflictDoNothing(),
     );
+  }
+  if (
+    sessionId !== undefined &&
+    Object.keys(changes).length === 1 &&
+    (changes.name !== undefined || changes.newsletters !== undefined)
+  ) {
+    // A signed-in name or newsletter edit keeps matching email changes valid.
+    // Match the pre-edit row so returning to an old address cannot revive a
+    // stale link. Roll back the version too if a newsletter write fails.
+    const pending = db
+      .update(verification)
+      .set({
+        value: sql`json_set(value, '$.version',
+          (select ${updatedAt} from member_user where id = ${uuid}))`,
+      })
+      .where(
+        and(
+          allowed,
+          sql`expires_at >= ${now.getTime()} and uses < 7 and json_valid(value)
+            and json_extract(value, '$.action') = 'updateEmail'
+            and json_extract(value, '$.uuid') = ${uuid}
+            and (json_extract(value, '$.oldEmail'), json_extract(value, '$.version')) =
+              (select email, updated_at from member_user where id = ${uuid})`,
+        ),
+      );
+    const [, changed] = await db.batch([pending, person, ...writes]);
+    return changed.length > 0;
   }
   const [changed] = await db.batch([person, ...writes]);
   return changed.length > 0;

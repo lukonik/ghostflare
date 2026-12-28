@@ -805,6 +805,32 @@ Expect 16 deliberate failures per unchanged visit and 19 per renamed visit. Chan
 
 All four normal visits should pass on each run. Compare the 28 sets of three captures in `test-results/email-name/` by step, edit and width. Only the renamed visits have `typed` and `saved` frames. The desktop reader closes the name notice. The phone reader waits for automatic dismissal. In both cases the original link must confirm the new address and preserve the saved name. See [results, source differences and limits](../../migration/remediation/G16a-email-name.md). Repeat [sign-out and return](#sign-out-after-confirming-a-new-email) for the shared Sunday digest fixture.
 
+## Confirm an email change after adding a newsletter
+
+Follow the [email change setup](#verify-a-new-member-email-address) and keep `$portal` from the [pinned Portal build](#confirm-an-email-change-after-editing-a-name). Leave loopback ports 2989 and 2990 free. The [browser test](test/email-newsletter.test.ts) uses a new owner and an unnamed free subscriber on each publication. Keep the local inboxes, logs and browser data private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-newsletter.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-newsletter.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Changed mode should catch 16 deliberate differences on each unchanged visit and 20 on each edited visit. The four extra checks alter the initial choices, submitted IDs, updated switches and availability of Close notification. The [shared steps](pending-email.ts) also check the original verification message, address, name, owner and subscriber identities, writes, redirect and reopened choices. On a normal run all four visits should pass.
+
+Pair the 28 sets of three captures in `test-results/email-newsletter/` by step, edit and width. Only the edited visits have `initial` and `saved` frames. The reader closes the newsletter notice manually on desktop and waits for it to disappear on the phone. After confirmation the control retains Sunday digest alone. The edited account has both switches on. See [results and limits](../../migration/remediation/G16a-email-newsletter.md). Repeat the [name comparison](#confirm-an-email-change-after-editing-a-name) for the shared steps.
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

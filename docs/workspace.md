@@ -87,6 +87,8 @@ In Admin, an Owner, Administrator or Super Editor can open **Members**, search b
 
 As a free subscriber, choose **Account → Edit**, enter an unused email and save. Before following the local verification link, edit just the name and save again. The new name should appear beside the original address. Follow the first link in the new inbox, then reopen **Account**. Check the [saved name and newsletter choices](../packages/parity/README.md#confirm-an-email-change-after-editing-a-name) under the new address.
 
+On a separate visit, start with Sunday digest alone and request a new email address. Open **Emails → Manage** and turn on the publication newsletter without turning off the digest. Follow the original link in the new inbox. Reopen **Manage** and [check both switches](../packages/parity/README.md#confirm-an-email-change-after-adding-a-newsletter). Admin should show the same subscriber with both newsletters at the new address.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe

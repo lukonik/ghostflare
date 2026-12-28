@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  addNewsletter,
   browseMembers,
   editMember,
   getMemberByUuid,
@@ -333,6 +334,95 @@ test("a name save keeps the original email link and does not revive a competing 
   expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
     name: "Returned",
     email: oldEmail,
+  });
+});
+
+test("adding a newsletter keeps the pending email change and both selections", async () => {
+  const digest = await addNewsletter(
+    DB,
+    { name: "Sunday digest", slug: "digest", description: null, subscribe_on_signup: false },
+    "owner",
+  );
+  if (!digest) throw new Error("Missing optional newsletter");
+  const { reader, cookie, identity } = await signup();
+  const [primary] = reader.newsletters;
+  const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+  const select = (...ids: string[]) =>
+    request("/members/api/member/", { newsletters: ids.map((id) => ({ id })) }, headers, "PUT");
+  expect((await select(digest.id)).status).toBe(200);
+  expect((await change(identity)).status).toBe(201);
+  const original = lastLink();
+  const saved = await select(digest.id, primary.id);
+  expect(saved.status).toBe(200);
+  const newsletters = [{ id: primary.id }, { id: digest.id }];
+  expect(await saved.json()).toMatchObject({ uuid: reader.uuid, email: oldEmail, newsletters });
+  expect(mail.map(({ to }) => to)).toEqual([oldEmail, newEmail]);
+  const result = await request(original, undefined, { cookie });
+  expect(result.status).toBe(302);
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    id: reader.id,
+    email: newEmail,
+    newsletters,
+  });
+});
+
+test("a failed subscription insert rolls back the pending email version with the selection", async () => {
+  const { reader, identity } = await signup();
+  await editMember(DB, reader.uuid, { newsletters: [] });
+  expect((await change(identity)).status).toBe(201);
+  const pending = lastLink();
+  const session = await DB.prepare("SELECT id FROM member_session").first<string>("id");
+  if (!session) throw new Error("Missing member session");
+  await DB.prepare(`CREATE TRIGGER reject_membership BEFORE INSERT ON member_newsletters BEGIN
+    SELECT RAISE(ABORT, 'rejected subscription'); END`).run();
+  try {
+    await expect(
+      editMember(DB, reader.uuid, { newsletters: [reader.newsletters[0].id] }, session),
+    ).rejects.toThrow(/rejected subscription/);
+  } finally {
+    await DB.prepare("DROP TRIGGER reject_membership").run();
+  }
+  cookies(await request(pending));
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    email: newEmail,
+    newsletters: [],
+  });
+});
+
+test("a newsletter edit cannot revive a pending address invalidated by a combined edit", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const { reader, cookie, identity } = await signup();
+    const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+    expect((await change(identity)).status).toBe(201);
+    const stale = lastLink();
+    const edit = (fields: object) => request("/members/api/member/", fields, headers, "PUT");
+    expect((await edit({ name: "Reader", newsletters: [] })).status).toBe(200);
+    const newsletters = [{ id: reader.newsletters[0].id }];
+    expect((await edit({ newsletters })).status).toBe(200);
+    await refuse(stale);
+    expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({ email: oldEmail, newsletters });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a rejected newsletter edit leaves the pending email and selection intact", async () => {
+  const { reader, cookie, identity } = await signup();
+  expect((await change(identity)).status).toBe(201);
+  const pending = lastLink();
+  const wrong = { cookie, "X-Ghostflare-Member": "other" };
+  const edit = await request("/members/api/member/", { newsletters: [] }, wrong, "PUT");
+  expect(edit.status).toBe(409);
+  await DB.prepare("UPDATE member_session SET expires_at = 1").run();
+  const session = await DB.prepare("SELECT id FROM member_session").first<string>("id");
+  if (!session) throw new Error("Missing member session");
+  expect(await editMember(DB, reader.uuid, { newsletters: [] }, session)).toBe(false);
+  cookies(await request(pending));
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    id: reader.id,
+    email: newEmail,
+    newsletters: reader.newsletters,
   });
 });
 
