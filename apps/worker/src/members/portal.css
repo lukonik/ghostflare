@@ -66,6 +66,17 @@
   & .member-close {
     right: 30px;
   }
+  & button.member-guest-close {
+    top: 24px;
+    right: 24px;
+    padding: 3px;
+    /* The Lucide X spans half its viewBox. Center a 19px mark in a 44px target. */
+    & svg {
+      width: 38px;
+      height: 38px;
+      stroke-width: 0.64;
+    }
+  }
   & .member-back {
     left: 24px;
   }

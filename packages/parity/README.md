@@ -736,7 +736,7 @@ Expect nine failed comparisons per case in changed mode. It reverses the respons
 
 ## Sign out after confirming a new email
 
-Follow the [new address setup](#verify-a-new-member-email-address) with ports 2985 and 2986 available. The [comparison](test/email-signout.test.ts) uses separate owner and subscriber contexts, an optional newsletter and isolated local inboxes. It tests [return by link](../../migration/remediation/G16a-email-signout.md), [return by code](../../migration/remediation/G16a-email-code.md) and [correcting a code](../../migration/remediation/G16a-email-correction.md) in separate publications. Keep mail, codes, links and logs private.
+Follow the [new address setup](#verify-a-new-member-email-address) with ports 2985 and 2986 available. The [comparison](test/email-signout.test.ts) uses separate owner and subscriber contexts, an optional newsletter and isolated local inboxes. It tests [return by link](../../migration/remediation/G16a-email-signout.md), [return by code](../../migration/remediation/G16a-email-code.md), [correcting a code](../../migration/remediation/G16a-email-correction.md) and [closing the form](../../migration/remediation/G16a-email-dismissal.md) in separate publications. Keep mail, codes, links and logs private.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -753,9 +753,13 @@ try {
 
 Expect ten deliberate failures for the link and fourteen for the code at each width. Changed mode alters copies of the email change response check, notice, sign-out body, destination, guest account visibility, sign-in mail, return redirect, welcome message and both newsletter selections. The code visit also changes the field properties, recipient, submission count and verification navigation. A separate direct sign-in checks those four code observations again. The live sign-out targets only the current session.
 
-The correction visit adds eight deliberate changes to the fourteen code checks at each width. They cover the refused submission count, response, message, retained entry and controls, message position, inboxes, guest controls and partial edit. Expect 96 deliberate failures across seven visits.
+The correction visit adds eight deliberate changes to the fourteen code checks at each width. They cover the refused submission count, response, message, retained entry and controls, message position, inboxes, guest controls and partial edit.
 
-Normal mode should pass all seven visits. Check Account Home on arrival before reopening it. Direct sign-in should return to Source. Pair the seven account states per width in `test-results/email-signout/` for the link and `test-results/email-code/` for the code. The inbox capture precedes code entry. In `test-results/email-correction/` also pair the refusal after Tab and Shift+Tab. The screenshot hides the digits while the test checks the retained value in memory. Repeat [the adjacent comparisons](../../migration/remediation/G16a-email-correction.md#reproduce) for the mail helper, stale controls and membership settings.
+The dismissal visit expects 29 deliberate failures at each width. After the refusal it also checks the close target and label on both forms, the destination, guest navigation, empty email field, absence of stale state, inboxes and lack of further submissions. Expect 154 deliberate failures in total. Normal mode should pass all nine visits.
+
+Check Account Home on arrival before reopening it. Direct sign-in should return to Source. Pair the seven account states per width in `test-results/email-signout/` for the link and `test-results/email-code/` for the code. The inbox capture precedes code entry. In `test-results/email-correction/` also pair the refusal after Tab and Shift+Tab. The screenshot hides the digits while the test checks the retained value in memory.
+
+For dismissal, follow the Account Home fragment in the same tab without forcing a reload. Compare the seven pairs per width in `test-results/email-dismissal/`, including the refused entry, guest navigation after closing and the reopened sign-in form. Repeat [the adjacent comparisons](../../migration/remediation/G16a-email-dismissal.md#reproduce) for the mail helper, stale controls and membership settings.
 
 ## Moderate a reported answer in Admin
 

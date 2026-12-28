@@ -177,6 +177,7 @@ export function MemberPortal() {
       setNotice(signInNotice);
   }, [screen, signedIn, signinAllowed]);
   const freeSignupAllowed = policy === "all";
+  const guestAccount = screen === "account" && member === null && signinAllowed;
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
   const choosingNewsletters = !!signupNewsletters;
@@ -227,7 +228,9 @@ export function MemberPortal() {
     setNotice("");
   };
   const close = () => {
-    if (signedIn && sourceReturn.current) {
+    // Account Home also opens for guests, who can dismiss sign-in before
+    // they have a session. Return only to the validated Source path.
+    if (sourceReturn.current && (signedIn || guestAccount)) {
       location.replace(sourceReturn.current);
       return;
     }
@@ -495,8 +498,8 @@ export function MemberPortal() {
           </button>
         )}
         <button
-          className="member-close"
-          aria-label={backFirst ? "Close popup" : "Close"}
+          className={guestAccount ? "member-close member-guest-close" : "member-close"}
+          aria-label={backFirst || guestAccount ? "Close popup" : "Close"}
           onClick={close}
           disabled={busy}
         >

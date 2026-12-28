@@ -8149,6 +8149,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 217,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/components/pages/magic-link-page.jsx",
+        "Offer dismissal alongside a refused sign-in code on the guest account route",
+      ],
+      [
+        "clients/portal/src/components/common/close-button.tsx",
+        "Expose the Close popup button on both guest Account Home forms",
+      ],
+      [
+        "clients/portal/src/components/frame.styles.ts",
+        "Size and position the guest account close target on desktop and phone",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Dismiss the failed sign-in without submitting another code or starting a session",
+      ],
+      [
+        "clients/portal/src/utils/helpers.js",
+        "Remove the Account Home fragment on dismissal and return to the guest homepage",
+      ],
+      [
+        "clients/portal/src/app.jsx",
+        "Handle an Account Home fragment change after a guest closes a refused code entry",
+      ],
+      [
+        "clients/portal/src/components/pages/signin-page.jsx",
+        "Start with an empty editable email field after reopening guest Account Home",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

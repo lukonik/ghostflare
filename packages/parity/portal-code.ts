@@ -6,13 +6,13 @@ import { portalRoot } from "./portal-fixture";
 const changed = import.meta.env.MODE === "changed";
 const verifyPath = "/members/api/verify-otc/";
 
-export async function returnByCode(
+export async function submitSignInCode(
   reader: Page,
   mailUrl: string,
   address: string,
   sent: Response,
   destination: "/" | "/#/portal/account/",
-  afterRefusal?: () => Promise<void>,
+  afterRefusal?: () => Promise<"retry" | "dismissed">,
 ) {
   const origin = new URL(reader.url()).origin;
   const portal = portalRoot(reader);
@@ -146,7 +146,10 @@ export async function returnByCode(
     // Tabbing back selects the digits. Collapse the selection before the
     // screenshot so the browser cannot paint selected text over the mask.
     await field.press("End");
-    await afterRefusal();
+    if ((await afterRefusal()) === "dismissed") {
+      expect.soft(changed ? 2 : posts, "No retry on dismissal").toBe(1);
+      return;
+    }
     await field.press("Backspace");
     expect
       .soft(
