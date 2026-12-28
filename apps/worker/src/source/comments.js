@@ -912,7 +912,7 @@ function discussion(section) {
               run(trigger);
             }),
         );
-        // Pinning still belongs in Admin.
+        // A hidden question still needs Admin for pin changes.
         if (!run) {
           item.disabled = true;
           item.title = "Manage this comment in Admin";
@@ -940,6 +940,17 @@ function discussion(section) {
   // of the shared article and staff account fields out of the discussion.
   let moderator;
   const adminComments = "/ghost/api/admin/comments/";
+  async function staffPage(order) {
+    const params = new URLSearchParams({ limit: "20", page: "1", order });
+    const page = await request(
+      `post/${encodeURIComponent(postId)}/?${params}`,
+      "GET",
+      undefined,
+      adminComments,
+    );
+    return page.json();
+  }
+
   async function checkModerator(firstPage) {
     try {
       const response = await fetch("/ghost/api/admin/users/me/?include=roles", {
@@ -959,15 +970,8 @@ function discussion(section) {
     }
     // On a permalink Ghost reads the staff page but keeps the public rows for navigation.
     const bodies = new Map();
-    const params = new URLSearchParams({ limit: "20", page: "1", order: bestOrder });
     try {
-      const page = await request(
-        `post/${encodeURIComponent(postId)}/?${params}`,
-        "GET",
-        undefined,
-        adminComments,
-      );
-      const { comments, meta } = await page.json();
+      const { comments, meta } = await staffPage(bestOrder);
       if (!initialCommentId) {
         // A plain visit can have no public rows at all. Only merge into the
         // original Best list when both reads cover the whole discussion.
@@ -996,6 +1000,26 @@ function discussion(section) {
   // inherit the body of an earlier comment with the same ID.
   const retainedComments = new WeakSet();
 
+  // Keep staff-only member details and report counts out of the rendered thread.
+  function displayComment(item) {
+    const { id, html, created_at, edited_at, pinned, status, parent_id, in_reply_to_id } = item;
+    const comment = {
+      id,
+      html,
+      created_at,
+      edited_at,
+      pinned,
+      status,
+      parent_id,
+      in_reply_to_id,
+      member: { name: item.member?.name },
+      count: { likes: item.count.likes },
+    };
+    if (status === "hidden") retainedComments.add(comment);
+    if (item.replies) comment.replies = item.replies.map(displayComment);
+    return comment;
+  }
+
   function includeHiddenQuestions(comments) {
     const empty = !roots.length;
     for (const [index, item] of comments.entries()) {
@@ -1005,20 +1029,7 @@ function discussion(section) {
         roots.some((row) => row.id === item.id)
       )
         continue;
-      // The public list omits these questions. Keep only display fields,
-      // without the staff-only member fields, and preserve the staff page's order.
-      const { id, html, created_at, edited_at, pinned } = item;
-      const question = {
-        id,
-        html,
-        created_at,
-        edited_at,
-        pinned,
-        status: "hidden",
-        member: { name: item.member?.name },
-        count: { likes: item.count.likes },
-      };
-      retainedComments.add(question);
+      const question = displayComment(item);
       roots.splice(index, 0, question);
       list.insertBefore(renderThread(question), list.children[index] ?? null);
     }
@@ -1038,6 +1049,18 @@ function discussion(section) {
     if (current.id !== id || current.status !== status)
       throw new Error("Unable to reload this comment.");
     return current;
+  }
+
+  function pinLabel(unpin) {
+    const label = unpin ? button("", unpin) : node("span");
+    label.className = "gh-comment-pin";
+    label.dataset.testid = "pinned-comment-label";
+    label.append(controlIcon("pin"), node("span", "Pinned"));
+    if (unpin) {
+      label.setAttribute("aria-label", "Unpin comment");
+      label.append(controlIcon("unpin"), node("span", "Unpin"));
+    }
+    return label;
   }
 
   function renderComment(comment, rootId, descendants) {
@@ -1089,7 +1112,8 @@ function discussion(section) {
       permalink.append(node("span", "·"), time);
       header.append(permalink);
     }
-    if (comment.pinned) header.append(node("span", "Pinned", "gh-comments-muted"));
+    const badge = comment.pinned && pinLabel();
+    if (badge) header.append(badge);
     if (comment.edited_at) header.append(node("span", "\u00a0(edited)", "gh-comment-edited"));
     const content = node("div", "", "gh-comment-content");
     content.dataset.testid = "comment-content";
@@ -1339,9 +1363,43 @@ function discussion(section) {
         const actions = retained
           ? [["show", "Show comment", toggleVisibility]]
           : [["hide", "Hide comment", toggleVisibility]];
-        if (!comment.parent_id)
-          actions.unshift(comment.pinned ? ["unpin", "Unpin comment"] : ["pin", "Pin comment"]);
-        controls.append(commentActions(row, actions, url.href, !retained));
+        const pin = !retained && !comment.parent_id;
+        if (!comment.parent_id) {
+          const action = pin ? togglePin : undefined;
+          actions.unshift(
+            comment.pinned ? ["unpin", "Unpin comment", action] : ["pin", "Pin comment", action],
+          );
+        }
+        const menu = commentActions(row, actions, url.href, !retained);
+        const trigger = menu.querySelector("button");
+        const unpin = pin && badge && pinLabel(togglePin);
+        if (unpin) badge.replaceWith(unpin);
+        controls.append(menu);
+
+        async function togglePin() {
+          if (trigger.disabled) return;
+          trigger.disabled = true;
+          if (unpin) unpin.disabled = true;
+          error.textContent = "";
+          try {
+            const pinned = !comment.pinned;
+            const result = await request(
+              commentPath(id),
+              "PUT",
+              { comments: [{ id, pinned }] },
+              adminComments,
+            );
+            const [saved] = (await result.json()).comments;
+            if (saved.id !== id || saved.pinned !== pinned)
+              throw new Error("Unable to update this comment.");
+            await load(true, { pages: 1, sortBy: order, afterPin: true });
+          } catch (failure) {
+            error.textContent = failure.message;
+          } finally {
+            trigger.disabled = false;
+            if (unpin) unpin.disabled = false;
+          }
+        }
       });
     }
     const body = node("div", "", "gh-comment-body");
@@ -1742,7 +1800,7 @@ function discussion(section) {
 
   async function readPages(
     refresh,
-    { focusId, pages = Math.max(1, loadedPages), sortBy, savedId, afterEdit, manual },
+    { focusId, pages = Math.max(1, loadedPages), sortBy, savedId, afterEdit, afterPin, manual },
     current,
   ) {
     // Use one order throughout this read. Commit it only after the list succeeds.
@@ -1768,12 +1826,21 @@ function discussion(section) {
           .then((data) => data[postId])
           .catch(() => undefined);
       do {
-        const params = new URLSearchParams({ page: String(page), limit: "20", order: requested });
-        const data = await readPage(
-          `post/${encodeURIComponent(postId)}/?${params}`,
-          manual ? current : null,
-        );
-        comments.push(...data.comments);
+        let data;
+        if (afterPin) {
+          // Both Ghost clients refresh the same staff page twice on Pin and Unpin.
+          // Use the final result without combining rows from different reads.
+          const [, latest] = await Promise.all([staffPage(requested), staffPage(requested)]);
+          data = latest;
+          comments.push(...data.comments.map(displayComment));
+        } else {
+          const params = new URLSearchParams({ page: String(page), limit: "20", order: requested });
+          data = await readPage(
+            `post/${encodeURIComponent(postId)}/?${params}`,
+            manual ? current : null,
+          );
+          comments.push(...data.comments);
+        }
         pagination = data.meta.pagination;
         page = pagination.next;
         read++;

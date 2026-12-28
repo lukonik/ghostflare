@@ -6777,6 +6777,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 195,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["pin-question.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Resolve staff access to pin controls independently of the member editor",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Switch between Pin comment and Unpin comment on the published question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Keep the pin on the older question’s byline as the thread changes position",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pinned-label.tsx",
+        "Offer Unpin on the owner’s label and a static Pinned label to readers",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Refresh the current Best order after a pin or either unpin action",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Request the first staff discussion page in Best order without member impersonation",
+      ],
+    ],
+  },
+  {
+    issue: 195,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Send the selected question ID and pin boolean once per Source action",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Require a staff session to pin or unpin from a public discussion",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Set and clear the selected published question’s pin without editing the reported answer",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Promote the older pinned question ahead of the newer question at equal scores",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Return the published pin state in the public listing and detail without staff report data",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the discussion and question detail after a Source pin change",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

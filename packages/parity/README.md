@@ -2162,3 +2162,26 @@ try {
 On Source, hide “Which pier?” on its own and below “Which day?”. Visit the plain article again, choose **Show comment** and reload. Under `test-results/hidden-questions/`, match the case (`only` or `pair`), viewer, stage and width across `packaged`, `ghost` and `worker`. Compare the owner's menu and question with the guest and both subscribers on fresh visits.
 
 Changed mode drops the hidden question from the staff view, substitutes stale counts twice, reverses the guest invitation, exposes text in a copy of the author's detail response and changes the observed Show status. Expect six failed assertions per case at each width. See [results and limits](../../migration/remediation/G15d-hidden-questions.md).
+
+## Pin and unpin a published question on Source
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2949 and 2950 free. The [browser comparison](test/pin-question.test.ts) uses two free subscribers, a guest and an owner signed in only to Admin. The article is public with **All members** selected. Sign-in messages stay in the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/pin-question.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/pin-question.test.ts --mode changed --reporter=verbose
+    pnpm parity test/pin-question.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+In **Best**, pin “Which pier?” above “Which day?”. Reload and unpin it from its menu. Pin it again and unpin it from the byline. Compare both replies, the two links and the report throughout. Under `test-results/pin-question/`, match each stage, viewer and width across `packaged`, `ghost` and `worker`. Compare `unpin-label-1280` on hover and `unpin-label-390` after Tab.
+
+Changed mode reverses two observed orders, flips four saved pin values, removes the guest label and changes one subscriber’s question detail. Expect eight failed assertions per width followed by a clean run in normal mode. See [results and limits](../../migration/remediation/G15d-pin-question.md).
