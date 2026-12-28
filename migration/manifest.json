@@ -6201,7 +6201,7 @@
         "classification": "port",
         "target": "apps/worker/src/members/portal.tsx handles sign-in, profile updates and newsletter choices. The reference browser uses the pinned Portal script. Compare tier changes and billing redirects separately.",
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
-        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110],
+        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209],
         "status": "in-progress",
         "evidence": [
           "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts.",
@@ -6212,7 +6212,8 @@
           "#32 · migration/sessions/phase-7.md · packages/parity/test/tier-access.test.ts checks signed-in upgrade links and the Worker plan route for a restricted reader.",
           "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares Account at 1280 x 800 and 390 x 844 after activation, scheduled cancellation and termination with the same cookie.",
           "#108 · G15h · migration/remediation/G15h-readers.md · packages/parity/test/subscription-readers.test.ts · Portal views reached via offered Source links and direct #/portal* hashes matched Ghost 6.85.0 across all four policies and return to Public, including local mail delivery and member state checks.",
-          "#110 · G15h · migration/remediation/G15h-controls.md · packages/parity/test/subscription-controls-api.test.ts · On both sites a guest saw the signup name field by default and after restoration. Disabling the option removed it while preserving email signup."
+          "#110 · G15h · migration/remediation/G15h-controls.md · packages/parity/test/subscription-controls-api.test.ts · On both sites a guest saw the signup name field by default and after restoration. Disabling the option removed it while preserving email signup.",
+          "#209 · G15d · migration/remediation/G15d-portal-support.md · packages/parity/test/portal-support.test.ts · Ghost and the corrected Worker used the owner’s new address for both links and help text on fresh visits at both widths. The two sender instructions, member identity and newsletter choices stayed unchanged."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6223,7 +6224,8 @@
           "#32 · Review found a missing upgrade destination. The Worker now opens a no-plans screen. Provider checkout and billing remain open under #33.",
           "#33 · Paired review confirmed the corrected price fits on mobile, the expiry date agrees and the ended plan disappears. G16 records missing billing actions, receipts and backdrop differences.",
           "#108 · Independent code review caught an auto-logout deadlock under Nobody, missing offered-link and direct-hash coverage, and stale-tab error handling; all were fixed and cleared. Visual review caught a wrapped invite-only notice; reinspection cleared all six desktop Portal pairs.",
-          "#110 · Independent review checked the saved option and reader projection. This check covers the ordinary free signup form. Offer and paid signup views remain separate."
+          "#110 · Independent review checked the saved option and reader projection. This check covers the ordinary free signup form. Offer and paid signup views remain separate.",
+          "#209 · Independent review checked the directory and the two destinations. Eight visual pairs showed visible focus. Help navigation, layout, sender overrides and the separate no-plans link remain open. See migration/remediation/G15d-portal-support.md."
         ],
         "operations": [
           {
@@ -6337,6 +6339,70 @@
             "target": "apps/worker/src/source/source.js submits signup requests and surfaces server 400 refusal messages with .gh-form.error styling in screen.css.",
             "gaps": ["G15", "G16"],
             "issues": [108]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Load the calculated support address with the site settings on a fresh Portal visit",
+            "classification": "replace",
+            "target": "apps/worker/src/members/preferences.ts · Return the public address with the newsletter directory in one private, uncached response.",
+            "gaps": ["G15", "G16"],
+            "issues": [209]
+          },
+          {
+            "path": "clients/portal/src/utils/helpers.js",
+            "operation": "Use the publication’s calculated support address for an account with the default or a custom recipient",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Read support_email_address from the directory independently of the newsletter sender.",
+            "gaps": ["G15", "G16"],
+            "issues": [209]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/account-home-page.tsx",
+            "operation": "Give the signed-in subscriber’s account footer the current support recipient",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Resolve the footer address for each fresh account visit.",
+            "gaps": ["G15", "G16"],
+            "issues": [209]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-footer.tsx",
+            "operation": "Offer the account Contact support link with keyboard focus and the resolved mailto destination",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Render a named link after Sign out for the free subscriber.",
+            "gaps": ["G15", "G16"],
+            "issues": [209]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+            "operation": "Open email preferences from Manage with two active newsletters and no suppression",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Show both choices with the subscriber’s original selection.",
+            "gaps": ["G15", "G16"],
+            "issues": [209]
+          },
+          {
+            "path": "clients/portal/src/components/common/newsletter-management.jsx",
+            "operation": "Open Get help without submitting a change to the subscriber’s newsletter selection",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Open the help screen from the active subscriber’s preferences.",
+            "gaps": ["G15", "G16"],
+            "issues": [209]
+          },
+          {
+            "path": "clients/portal/src/utils/helpers.js",
+            "operation": "Use the publication’s default sender when the first newsletter has no sender override",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Read default_email_address separately from the support recipient.",
+            "gaps": ["G15", "G16"],
+            "issues": [209]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-receiving-faq.tsx",
+            "operation": "Show the member email and both sender instructions with a keyboard accessible link to the displayed support address",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Use the sender for contact and allowlist instructions and the support recipient for help.",
+            "gaps": ["G15", "G16"],
+            "issues": [209]
           }
         ]
       }

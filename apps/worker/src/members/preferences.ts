@@ -10,6 +10,7 @@ import {
 } from "@ghostflare/database/members";
 import { publicationSettings } from "@ghostflare/database/staff";
 import { signupSettings } from "./signup-access";
+import { supportAddress } from "./support-address";
 import { memberSubscriptions } from "./subscriptions";
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
@@ -29,13 +30,14 @@ function newsletterFields({ id, uuid, name, description, sort_order }: Newslette
   return { id, uuid, name, description, sort_order };
 }
 
-export async function portalNewsletters(env: StaffEnv) {
+export async function portalNewsletters({ env, origin }: Members) {
   const [site, newsletters] = await Promise.all([
     publicationSettings(env.DB),
     listNewsletters(env.DB),
   ]);
   return json({
     title: site.title,
+    support_email_address: supportAddress(site.members_support_address, origin),
     default_email_address: z.email().safeParse(env.DEFAULT_EMAIL_ADDRESS).data,
     comments_enabled: site.comments_enabled,
     portal_name: site.portal_name,

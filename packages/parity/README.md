@@ -632,6 +632,26 @@ try {
 
 Changed mode should fail 12 assertions on each site. For each address it alters copies of the saved and public fields, then the link and return focus at both widths. The restored runs should pass. Match the `packaged`, `ghost` and `worker` captures under `test-results/support-address/` by viewer, setting and width. See [results and limits](../../migration/remediation/G15d-support-address.md).
 
+## Check the support address in Portal
+
+Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0034](../database/migrations/0034_members_support_address.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
+
+```powershell
+pnpm build
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/portal-support.test.ts --mode changed --reporter=verbose
+    pnpm parity test/portal-support.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Expect 28 failures in changed mode and a passing restored run on each site. For each address and width the test alters copies of both destinations, both return-focus results, the visible address and the two sender instructions. It never activates the links. Compare the eight pairs under `packages/parity/test-results/portal-support/` by screen, address and width. See [results and limits](../../migration/remediation/G15d-portal-support.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

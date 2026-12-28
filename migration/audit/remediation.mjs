@@ -7717,6 +7717,46 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 209,
+    finding: "G15d",
+    group: "clients/portal",
+    tests: ["portal-support.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/api.js",
+        "Load the calculated support address with the site settings on a fresh Portal visit",
+      ],
+      [
+        "clients/portal/src/utils/helpers.js",
+        "Use the publication’s calculated support address for an account with the default or a custom recipient",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/account-home-page.tsx",
+        "Give the signed-in subscriber’s account footer the current support recipient",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-footer.tsx",
+        "Offer the account Contact support link with keyboard focus and the resolved mailto destination",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+        "Open email preferences from Manage with two active newsletters and no suppression",
+      ],
+      [
+        "clients/portal/src/components/common/newsletter-management.jsx",
+        "Open Get help without submitting a change to the subscriber’s newsletter selection",
+      ],
+      [
+        "clients/portal/src/utils/helpers.js",
+        "Use the publication’s default sender when the first newsletter has no sender override",
+      ],
+      [
+        "clients/portal/src/components/pages/email-receiving-faq.tsx",
+        "Show the member email and both sender instructions with a keyboard accessible link to the displayed support address",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

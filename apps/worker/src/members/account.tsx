@@ -21,6 +21,7 @@ export type PortalSite = {
   members_signup_access: "all" | "paid" | "invite" | "none";
   portal_name: boolean;
   accent_color?: string;
+  support_email_address: string;
   default_email_address?: string;
   newsletters: Newsletter[];
 };
@@ -76,8 +77,9 @@ export function MemberAccount({
   const commentsEnabled = !!site?.comments_enabled && site.comments_enabled !== "off";
   const newsletters = site?.newsletters ?? [];
   const managePreferences = newsletters.length > 1 || commentsEnabled;
-  const supportAddress = `noreply@${location.hostname}`;
-  const sender = site?.default_email_address || supportAddress;
+  const fallback = `noreply@${location.hostname}`;
+  const supportAddress = site?.support_email_address || fallback;
+  const sender = site?.default_email_address || fallback;
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

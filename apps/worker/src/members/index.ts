@@ -224,7 +224,7 @@ export async function handleMembers(
     case "GET /members/api/integrity-token":
       return new Response(integrityToken(ctx), { headers: privateHeaders });
     case "GET /members/portal/newsletters":
-      return portalNewsletters(env);
+      return portalNewsletters(ctx);
     case "GET /members/api/member":
     case "PUT /members/api/member":
       return memberAccount(ctx, false);
