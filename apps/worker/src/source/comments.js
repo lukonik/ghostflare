@@ -1810,11 +1810,13 @@ function discussion(section) {
           .catch(() => undefined);
       do {
         let data;
-        if (afterPin) {
-          // Both Ghost clients refresh the same staff page twice on Pin and Unpin.
-          // Use the final result without combining rows from different reads.
-          const [, latest] = await Promise.all([staffPage(requested), staffPage(requested)]);
-          data = latest;
+        if (sortBy && (await moderator)) {
+          // A public sort would replace hidden questions with unpinned placeholders.
+          // Pin and Unpin refresh twice. An explicit sort needs just one staff read.
+          if (afterPin) {
+            const [, latest] = await Promise.all([staffPage(requested), staffPage(requested)]);
+            data = latest;
+          } else data = await staffPage(requested);
           comments.push(...data.comments.map(displayComment));
         } else {
           const params = new URLSearchParams({ page: String(page), limit: "20", order: requested });

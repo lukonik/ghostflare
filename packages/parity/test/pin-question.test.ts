@@ -31,13 +31,27 @@ test("Change the pin on a hidden question in Best and show it again", () =>
 test("Repeat the first of two published pins in Best and remove both", { timeout: 120_000 }, () =>
   comparePin("two"),
 );
+test("Sort a hidden pin by Newest, Oldest and Best before showing it", { timeout: 120_000 }, () =>
+  comparePin("sort"),
+);
 
 type Question = "older" | "newer";
+const orders = {
+  Best: "count__net_score desc, created_at desc",
+  Newest: "created_at desc",
+  Oldest: "created_at asc",
+};
+type Order = keyof typeof orders;
 // Expected pins in display order, most recently set first.
 type Pins = readonly Question[];
 
-function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
+function olderLeads(pins: Pins, label: Order) {
+  return pins.length ? pins[0] === "older" : label === "Oldest";
+}
+
+function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two" | "sort") {
   const { folder, port } = {
+    sort: { folder: "sort-hidden-pin", port: 2957 },
     two: { folder: "two-pins", port: 2955 },
     unpin: { folder: "pin-question", port: 2949 },
     hide: { folder: "hidden-pin", port: 2951 },
@@ -57,7 +71,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
     await loadLocalComments(guest, bundle);
     const url = new URL("/sunday-crossing-" + width + "/", staff.url()).href;
     const discussion = "post/" + postId + "/";
-    const best = { limit: "20", page: "1", order: "count__net_score desc, created_at desc" };
+    const best = { limit: "20", page: "1", order: orders.Best };
     const browse = adminComments + discussion + "?" + new URLSearchParams(best);
     const reports = async () =>
       json(await staff.request.get(adminComments + child + "/reports/"), 200, "Reported answer");
@@ -81,7 +95,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
     };
     const responseId = before[0].replies[1].id;
     const ids = { older: id, newer: other.id };
-    function questions(pins: Pins, hidden = false, publicRead = false) {
+    function questions(pins: Pins, hidden = false, publicRead = false, label: Order = "Best") {
       const selected = {
         id,
         pinned: pins.includes("older"),
@@ -111,7 +125,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
         ],
       };
       const later = { ...newer, pinned: pins.includes("newer") };
-      return pins[0] === "older" ? [selected, later] : [later, selected];
+      return olderLeads(pins, label) ? [selected, later] : [later, selected];
     }
     const path = (which: Question) => adminComments + ids[which] + "/";
     const payload = (which: Question, pinned: boolean) => ({
@@ -139,9 +153,15 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
     }
     const root = thread(staff);
     const menu = root.getByTestId("comment-context-menu-inner");
-    async function view(page: Page, scene: string, pins: Pins, hidden = false) {
+    async function view(
+      page: Page,
+      scene: string,
+      pins: Pins,
+      hidden = false,
+      sort: Order = "Best",
+    ) {
       const pinned = pins.includes("older");
-      const olderFirst = pins[0] === "older";
+      const olderFirst = olderLeads(pins, sort);
       const owner = page === staff;
       const placeholder = hidden && !owner;
       const frame = thread(page);
@@ -151,7 +171,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
       const order = olderFirst ? [...earlier, "Which day?"] : ["Which day?", ...earlier];
       const texts = frame.getByTestId("comment-content");
       await expect
-        .poll(() => texts.allInnerTexts(), { message: "Best / " + scene, timeout: 8000 })
+        .poll(() => texts.allInnerTexts(), { message: sort + " / " + scene, timeout: 8000 })
         .toEqual(order);
       if (
         [
@@ -174,8 +194,8 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
           )
           .toEqual(order);
       const controls = order.map(() => (page === guest ? buttons : actions));
-      if (placeholder) controls.splice(1, 0, []);
       const index = olderFirst ? 0 : 1;
+      if (placeholder) controls.splice(index, 0, []);
       const laterIndex = olderFirst ? 3 : 0;
       if (owner && hidden) controls[index] = ["more-button"];
       if (owner && pinned) controls[index] = ["pinned-comment-label", ...controls[index]];
@@ -192,7 +212,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
         hidden ? "3 comments" : "4 comments",
       );
       expect(await frame.getByTestId("comments-sorting-form").getByRole("button").innerText()).toBe(
-        "Best",
+        sort,
       );
       expect(await frame.getByTestId("main-form").isVisible()).toBe(!owner && page !== guest);
       const question = rows.nth(index);
@@ -506,7 +526,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
       await checkRequests(pins, false, hidden, which);
       changing = false;
     }
-    async function moderate(hide: boolean) {
+    async function openModeration(hide: boolean, scene: string) {
       await staff.bringToFront();
       await root.getByTestId("more-button").first().getByRole("button").click();
       const command = hide ? "Hide comment" : "Show comment";
@@ -521,7 +541,11 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
       expect(await menu.getByRole("button", { name: "Unpin comment" }).isEnabled()).toBe(true);
       const action = menu.getByRole("button", { name: command });
       expect(await action.isEnabled()).toBe(true);
-      await capture(staff, hide ? "menu-hide" : "menu-show");
+      await capture(staff, scene);
+      return { action, command };
+    }
+    async function moderate(hide: boolean) {
+      const { action, command } = await openModeration(hide, hide ? "menu-hide" : "menu-show");
       changing = true;
       if (width === 390) await action.press("Enter");
       else await action.click();
@@ -547,6 +571,85 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
           .toBe(true);
       }
       changing = false;
+    }
+    async function sortHidden(page: Page, name: string, label: Order) {
+      const owner = page === staff;
+      const pins: Pins = owner ? ["older"] : [];
+      const scene = name + "-" + label;
+      const frame = thread(page);
+      const sorting = frame.getByTestId("comments-sorting-form");
+      const reads: Request[] = [];
+      function isDiscussion(req: Request) {
+        const { pathname } = new URL(req.url());
+        return pathname.startsWith(admin) || pathname.startsWith(membersComments);
+      }
+      function record(req: Request) {
+        if (isDiscussion(req)) reads.push(req);
+      }
+      await page.bringToFront();
+      page.on("request", record);
+      try {
+        await sorting.getByRole("button").click();
+        const choice = sorting.getByRole("menuitem", { name: label, exact: true });
+        const [req] = await Promise.all([
+          page.waitForRequest(isDiscussion, { timeout: 8000 }),
+          width === 390 ? choice.press("Enter") : choice.click(),
+        ]);
+        const address = new URL(req.url());
+        const expectedPath = owner ? adminComments + discussion : publicPath;
+        expect(address.origin).toBe(new URL(url).origin);
+        expect(address.pathname.replace(/\/?$/, "/"), "Sort endpoint / " + scene).toBe(
+          expectedPath,
+        );
+        expect([...address.searchParams].sort()).toEqual(
+          Object.entries({ ...best, order: orders[label] }).sort(),
+        );
+        const data = await json((await req.response())!, 200, "Sorted discussion / " + scene);
+        const expected = questions(pins, true, !owner, label);
+        expect(data.comments).toMatchObject(expected);
+        expect(data.meta.pagination).toEqual({
+          page: 1,
+          limit: 20,
+          total: 2,
+          pages: 1,
+          prev: null,
+          next: null,
+        });
+        if (!owner) {
+          const raw = JSON.stringify(data);
+          for (const field of [
+            "Which pier?",
+            fixture.email,
+            readerEmail,
+            report.comment_reports[0].id,
+            '"reports"',
+            '"can_comment"',
+          ])
+            expect(raw).not.toContain(field);
+        }
+        const ids = data.comments.map((item: { id: string }) => item.id);
+        expect
+          .soft(changed ? ids.reverse() : ids, "Sorted IDs / " + scene)
+          .toEqual(expected.map((item) => item.id));
+        await expect
+          .poll(() =>
+            frame.getByTestId("comment-elements").evaluate((el) => getComputedStyle(el).opacity),
+          )
+          .toBe("1");
+        await view(page, scene, pins, true, label);
+        if (owner && label !== "Best") {
+          await openModeration(false, "menu-" + label);
+          await root.getByTestId("count").click();
+          await menu.waitFor({ state: "hidden" });
+        }
+      } finally {
+        page.off("request", record);
+      }
+      expect(
+        reads.map((req) => req.method()),
+        scene,
+      ).toEqual(["GET"]);
+      if (owner) expect(requests.splice(0)).toEqual(reads);
     }
     staff.on("request", observe);
     try {
@@ -579,7 +682,14 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
       if (flow !== "unpin") {
         await moderate(true);
         await readers("hidden", ["older"], true);
-        if (flow === "change-hidden") {
+        if (flow === "sort") {
+          for (const label of ["Newest", "Oldest", "Best"] as const) {
+            await sortHidden(staff, "owner", label);
+            await sortHidden(guest, "guest", label);
+            await sortHidden(author, "author", label);
+            await sortHidden(reader, "reader", label);
+          }
+        } else if (flow === "change-hidden") {
           await change("unpinned-hidden", [], "hidden");
           await readers("unpinned-hidden", [], true);
           await visit("return", [], true);

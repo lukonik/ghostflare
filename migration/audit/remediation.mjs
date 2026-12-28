@@ -7033,6 +7033,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 199,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/forms/sorting-form.tsx",
+        "Select Newest, Oldest and Best with a hidden pin and show the selected label",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Choose the staff or public discussion after each change of order while the older question is hidden",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Request page one in the selected order for a moderator without a reader session",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Read each selected order through the public discussion for a guest and two subscribers",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Keep the hidden question dimmed for staff and its two visible replies under the reader placeholder as it moves",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Keep Show and Unpin available after each sort and show the question after returning to Best",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pinned-label.tsx",
+        "Retain the owner’s Unpin button across sorts and restore static reader pins on Show",
+      ],
+    ],
+  },
+  {
+    issue: 199,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Forward the owner’s selected order to the staff post discussion while the first question is hidden",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Reserve the sorted staff discussion and restoration of the hidden pin for authorized staff",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Include the hidden pin on sorted staff pages and keep the visible reply path on public pages",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Order the hidden pin first for staff and apply the selected order to its public placeholder",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Return the hidden question with a null body and false pin in each sorted reader response",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -228,6 +228,8 @@ With [two published pins](../packages/parity/README.md#repeat-one-of-two-publish
 
 If you [hide the pinned question](../packages/parity/README.md#hide-and-restore-a-pinned-question-on-source) and reopen the plain article, the dimmed question stays first in a single-page discussion. Readers see its visible replies under a placeholder in ordinary **Best** order.
 
+When you [sort a discussion with a hidden pin](../packages/parity/README.md#sort-a-hidden-pin-on-source), the dimmed question stays first for staff in **Newest**, **Oldest** and **Best**. Its menu still offers **Show comment**. For readers, the placeholder moves with the selected order and keeps its visible replies.
+
 You can [change the pin while the question is hidden](../packages/parity/README.md#change-the-pin-on-a-hidden-source-question). Open the menu beside **Hidden for members** and choose **Unpin comment** or **Pin comment**. Only staff see the change in order. Choose **Show comment** to make the question and its current pin visible to readers again.
 
 To [suspend the answer’s author](../packages/parity/README.md#moderate-a-reported-answer-in-admin), open the ellipsis on that answer and choose **Disable commenting**. Check the name before confirming. Leave **Hide all previous comments** clear to keep the discussion visible. Canceling resets the checkbox. The crossed-out speech bubble marks the member’s comments until you choose **Enable commenting**. Both actions keep the report.
