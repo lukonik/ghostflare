@@ -1,0 +1,67 @@
+# Restoring a hidden Source answer from the Admin thread
+
+[Phase 8.5 · #189](https://github.com/lukonik/ghostflare/issues/189) · 28 December 2026 · [G15d](../gaps.md#g15) · Stories 6, 15, 20, 21 and 23 · Requires #30, #31, #32, #36, #133, #137, #138, #143, #144, #176, #178, #179, #180, #181, #182, #183, #184, #185, #186, #187 and #188.
+
+## Paired results
+
+[Batch 143](https://github.com/lukonik/ghostflare/blob/229dbc0634188f896eb4c9c2afd81241d7d26a1d/migration/sessions/phase-8.5.md#resume) assigned [Show inside the thread](G15d-hidden-thread.md#restoring-from-the-thread). The [Playwright comparison](../../packages/parity/test/source-moderation.test.ts) ran on local Ghost 6.85.0 with SQLite and both Comments UI 1.6.0 builds, then the Worker with local D1. All sign-in messages stayed on loopback.
+
+Under **All members**, Ferry Passenger asked “Which pier?” on a public article. Harbor Reader posted an answer with two links. Ferry Passenger replied “Thank you.” and reported the answer once. Both free subscribers could comment. The owner used the questioner’s synthetic address in a separate browser context with a staff session only. Each width used a new article.
+
+The owner followed **View on post** from the answer panel, hid the answer on Source and chose **View in admin** on that hidden reply. The selected list showed one answer, one reply and one report. The owner followed the reply count and chose **Show** inside the thread.
+
+| Visit | Both Ghost clients and the revised Worker |
+| --- | --- |
+| Hidden answer | The owner saw two comments, retained both destinations and could still see the response. Fresh guest and subscriber visits showed a placeholder between the question and its visible response. Both links disappeared. The reply snippet was `[removed]`. |
+| Show in Admin | The answer regained full opacity, the badge disappeared and Hide replaced Show. Both links kept their order. The one response stayed visible. The answer still linked to its question. |
+| Panel | The 420-pixel desktop panel and 292.5-pixel phone panel stayed open at the same address. Focus moved from Close on entry to the dialog after Show. On the phone both sets of counts wrapped below Hide. Both menus occupied separate lines. |
+| Close and Back | The owner used the pointer at 1280 × 800 and Enter and Escape at 390 × 844. Focus returned to the page body. Both visits kept one fully visible answer with Hide, one direct reply and one report. |
+| Fresh readers | The guest and both subscribers saw all three messages again. The saved destinations and response snippet returned. Only subscribers had a composer. Neither member lost permission to comment. |
+| Original Source tab | On return the staff owner still saw two comments, a dimmed answer, Hidden for members and Show comment. There was no second write on Source. Reloading the same fragment highlighted the restored answer. All three messages, their controls, the count and Hide comment returned. |
+
+## Staff reads and permissions
+
+The [selection helper](../../packages/parity/admin-selection.ts) and [thread fixture](../../packages/parity/admin-thread-fixture.ts) compare each publication’s own origin, IDs, UUIDs and dates. The original Admin panel kept its two reads. The new tab made seven discussion requests.
+
+1. One ID-filtered list GET selected the hidden answer. Two GETs fetched its detail and immediate replies. The [detail include](G15d-admin-thread.md) omits the report total, so the panel displayed an inactive zero before and after Show.
+2. Show sent one PUT to `/ghost/api/admin/comments/{answer}/` with the answer ID and status `published`. Both the earlier Hide on Source and this PUT returned 200 with the original HTML, author and direct reply count. The checks compare both response bodies and the ordered `X-Cache-Invalidate` paths for the post discussion, the question’s replies and the answer.
+3. The ID-filtered list, detail and replies were fetched once each after the PUT. The comparison checks the full queries, rows and pagination independently of arrival order. Dismissal replaced the thread history entry with the encoded selection. Back returned to the initial literal colon. Neither action added a discussion read.
+4. On Source reload the staff request selected page one with a limit of 20 in Best order. The answer still had one report. The linked response retained the original snippet. The report detail and queue matched their initial values after restoration.
+
+The guest and both subscribers tried the selected list, both thread queries before, during and after hiding, and the staff post discussion. Each site denied 48 nonstaff reads and 18 moderation attempts with 403 across both widths. Fresh public JSON omitted private report and account fields. While hidden, the public HTML and discussion responses omitted both destinations.
+
+## Reproduce
+
+Use the [reference](../../docs/reference.md), [workspace](../../docs/workspace.md) and [paired commands](../../packages/parity/README.md#restore-a-hidden-answer-from-the-admin-thread). Compare `{packaged,ghost,worker}-answer-{menu,selected,thread,restored,closed,back}-{1280,390}.png` and `{packaged,ghost,worker}-owner-{before,hidden,return,reload}-{1280,390}.png` under the ignored `packages/parity/test-results/restore-thread/` directory.
+
+Run the [five adjacent groups](G15d-view-on-post.md#reproduce) with the pinned bundle on each site. Also run `pnpm parity test/view-on-post.test.ts test/source-moderation.test.ts test/view-in-admin.test.ts --reporter=verbose`. When counting the focused comparison separately, use `-t "^(?!.*Restore a hidden answer from the Admin thread)"` on this last group. Repeat the [database, content, inventory, manifest and audit checks](G15d-comment-sorting.md#reproduce) and [warm preview and serial Worker tests](G05f-read-more.md#worker-preview-startup).
+
+For the original mismatch, use a disposable copy of [229dbc0](https://github.com/lukonik/ghostflare/commit/229dbc0634188f896eb4c9c2afd81241d7d26a1d) with only the updated [selection helper](../../packages/parity/admin-selection.ts) and [moderation comparison](../../packages/parity/test/source-moderation.test.ts). Build that Worker and run the focused case with `PARITY_WORKER=1`. The staff discussion GET should be missing after the article GET. For the review finding, have the secondary browse catch return false in a disposable copy of the revised Worker and rebuild. The 500 simulation should lose all three menus.
+
+## Correction and review
+
+The pinned [thread tests](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/comments/comments.acceptance.test.tsx#L80-L138) cover navigation and dismissal. The [moderation tests](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/comments-ui/test/e2e/admin-moderation.test.ts#L235-L300) cover hidden comments and replies. This comparison joins those actions across two tabs. [Show](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin-x-framework/src/api/comments.ts#L169-L183) invalidates the staff queries. The [controller](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/services/comments/comments-controller.js#L96-L131) supplies the three invalidation paths.
+
+Both Ghost clients read the [first staff page](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/comments-ui/src/utils/admin-api.ts#L75-L110) when the article reloaded. [Ghost keeps the permalink rows](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/comments-ui/src/app.tsx#L160-L216) already loaded for the target. The [original Worker](https://github.com/lukonik/ghostflare/blob/229dbc0634188f896eb4c9c2afd81241d7d26a1d/apps/worker/src/source/comments.js#L939-L958) omitted the staff GET after confirming the role. The desktop run stopped at that missing request. [Source](../../apps/worker/src/source/comments.js) now shares a single first-page read among the staff controls on an initial comment link. The public rows stay in place. Neither the staff response nor the role is embedded in shared article HTML.
+
+Independent code review found that the first correction made moderator controls depend on the success of the second read. A 500 on that read removed all three menus from the first Worker revision. On both Ghost clients and the corrected Worker the owner kept the controls, both links and all three published messages. A missing or failed role check still grants no controls. The reviewer confirmed the correction. No Admin component, permission or database change was required.
+
+The independent visual reviewer checked 20 matched states and widths across all three clients and revisited 15 captures after the correction. All 20 Ghost pairs initially matched byte for byte. On the final run 18 pairs matched exactly. The desktop thread differed by two pixels before Show and one pixel after it. On keyboard activation both panels showed an outline. The surrounding Admin navigation differs, including a missing Members icon in the Worker phone bar. On the phone Ghost clips Show comment on Source while the Worker keeps it visible. The Worker’s desktop footer starts roughly 47 pixels lower. The phone discussion shifted by two to three pixels on reload between sites. The screenshots cover the owner. The browser checks establish focus, requests, permissions and fresh reader behavior separately.
+
+## Verification and limits
+
+Each site detected eight deliberate changes with the pinned bundle. At each width the case substituted the published count during hiding, a different selected ID, the visible response’s opacity on the hidden answer and the stale count after reload. Both Ghost builds and the revised Worker passed the restored case including the secondary 500. During development the checks were corrected to read response bodies before navigation, include the staff page on reload and measure phone wrapping again after Show. A duplicate local fixture launch hit an occupied port and a premature retry used the first revision. Both were excluded from the passing results.
+
+Across 40 files, 95 shared cases passed on each site and eight additional Worker cases passed. The counts include the focused comparison once. Worker groups two through five ran on the first correction. The final build covered the simulated 500, deep replies, pending sorting and all three staff navigation and moderation files. The [whitespace refusal](G15d-first-comment.md#whitespace-refusal), [late Best page](G15d-pending-sort.md#late-page-decision) and [unsaved edit](G15d-reply-draft.md#draft-loss-decision) observations remain open for maintainer decisions.
+
+Both frozen installs, builds, typecheck, lint, formatting, pin, reference startup, smoke and shutdown passed. The client build reported pnpm settings, the Node range for `i18next-parser`, Vite configuration compatibility and plugin timing warnings. Vite flagged large Worker chunks. All 25 content observations agreed. The 193 database tests and 130 Worker tests passed. The unconfigured preview passed the warm-up, isolated default check and serial suite. It took 2.274 seconds in the serial run.
+
+Independent inventory review verified 18 operations on 18 distinct source paths in five groups. Removing the #189 additions recovered the previous manifest exactly. Regeneration retained 10,202 paths in 69 groups and six pending decisions. All 310 migration checks passed. The historical audit retains 37 scenarios, 359 operations, 66 comparison files and 95 proposals. Remediation adds 1,033 operations and 122 files. This case extends the existing moderation comparison.
+
+This check covers an immediate return to a published answer by an owner signed in only as staff. Additional filters, analytics, pinning, concurrent changes, a simultaneous member session, later pages, role changes, full keyboard order, assistive technology, distributed invalidation and notification delivery remain separate. No exception was approved. [Release review](../sessions/phase-9.md) stays blocked.
+
+## Revisiting a hidden answer
+
+The [upstream staff checks](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/comments-ui/test/e2e/admin-moderation.test.ts#L235-L300) distinguish what a moderator sees from what a guest sees. [Ghost’s initial role lookup](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/comments-ui/src/app.tsx#L160-L216) can replace the first public page on a plain visit. For an initial comment fragment it retains the public rows. The [Worker](../../apps/worker/src/source/comments.js) retains the rows that the public discussion supplied. This source difference needs a comparison while the answer is still hidden.
+
+Use the same reported answer with its published response. After **Hide comment** on Source, compare the staff-only owner’s fresh visit to the plain article and a reload at the hidden answer fragment. At both widths check the notice, links, text, counts, controls, staff reads, reply placement and fresh guest and subscriber privacy. Restore from the Admin thread and verify the report, permissions and published discussion. Keep sorting, further moderation, other roles, concurrent changes, additional pages and notification delivery separate.

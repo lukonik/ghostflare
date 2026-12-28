@@ -6329,6 +6329,118 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 189,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Replace Show with Hide on the restored answer while keeping the published response in the open thread",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-header.tsx",
+        "Remove the Hidden badge and restore the portrait, name and time to full strength",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-content.tsx",
+        "Restore the two linked phrases and their parent context to full opacity without changing the response",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Retain the reported answer’s one reply and the separate list and panel report counts after Show",
+      ],
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Keep the single published answer selected on closing the refreshed thread and returning via Back",
+      ],
+    ],
+  },
+  {
+    issue: 189,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Publish the hidden answer by ID from the open thread with one status update",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/api/hooks.ts",
+        "Invalidate the visible selection and both thread queries on successful restoration",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/query-client.ts",
+        "Reuse the refreshed answer selection on dismissal and Back without another discussion request",
+      ],
+    ],
+  },
+  {
+    issue: 189,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Keep the open article’s local hidden answer and reduced count through restoration in another tab",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show the owner a dimmed answer before reload and the complete published controls after reload",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer Show comment on return to the existing tab and Hide comment after reloading the article",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Keep the public permalink rows when a staff-only owner reloads the restored answer",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Read the first staff page in Best order after resolving the moderator role on a comment permalink",
+      ],
+    ],
+  },
+  {
+    issue: 189,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/components/ui/sheet.tsx",
+        "Focus the open thread after Show and the page body after closing the restored thread",
+      ],
+    ],
+  },
+  {
+    issue: 189,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Require staff access to restore an answer and reload the staff discussion for its post",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the post discussion, parent replies and individual answer when publishing a hidden reply",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Restore only the reported answer without changing the response, report or commenting permissions",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Return the original answer HTML and response snippet to fresh readers after staff restoration",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -939,6 +939,7 @@ function discussion(section) {
   // A staff session alone cannot post as a reader. Keep the role lookup out
   // of the shared article and never replace the public rows with staff data.
   let moderator;
+  const adminComments = "/ghost/api/admin/comments/";
   async function checkModerator() {
     try {
       const response = await fetch("/ghost/api/admin/users/me/?include=roles", {
@@ -949,12 +950,30 @@ function discussion(section) {
       });
       if (!response.ok) return false;
       const { users } = await response.json();
-      return users[0].roles.some(({ name }) =>
+      const allowed = users[0].roles.some(({ name }) =>
         ["Owner", "Administrator", "Super Editor"].includes(name),
       );
+      if (!allowed) return false;
     } catch {
       return false;
     }
+    if (initialCommentId) {
+      // Ghost also reads the first staff page on a permalink, but preserves the
+      // public rows loaded for the target, including any expanded replies.
+      const params = new URLSearchParams({ limit: "20", page: "1", order: bestOrder });
+      try {
+        const page = await request(
+          `post/${encodeURIComponent(postId)}/?${params}`,
+          "GET",
+          undefined,
+          adminComments,
+        );
+        await page.arrayBuffer();
+      } catch {
+        // A failed browse does not change the role already established above.
+      }
+    }
+    return true;
   }
 
   // Only retain a reply that this staff visitor hid in the open discussion.
@@ -963,12 +982,11 @@ function discussion(section) {
 
   async function moderateReply(id, status) {
     const path = commentPath(id);
-    const prefix = "/ghost/api/admin/comments/";
-    const result = await request(path, "PUT", { comments: [{ id, status }] }, prefix);
+    const result = await request(path, "PUT", { comments: [{ id, status }] }, adminComments);
     const [saved] = (await result.json()).comments;
     if (saved.id !== id || saved.status !== status) throw new Error("Unable to update this reply.");
     if (status === "hidden") return;
-    const detail = await request(path, "GET", undefined, prefix);
+    const detail = await request(path, "GET", undefined, adminComments);
     const [current] = (await detail.json()).comments;
     if (current.id !== id || current.status !== status)
       throw new Error("Unable to reload this reply.");
@@ -1450,6 +1468,7 @@ function discussion(section) {
   }
 
   const linkedId = () => /^#ghost-comments-([\w-]+)$/.exec(location.hash)?.[1];
+  const initialCommentId = linkedId();
   phone.addEventListener("change", () => {
     if (
       focusedId ||

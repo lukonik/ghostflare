@@ -803,6 +803,30 @@ After [opening the hidden answer in Admin](#open-a-hidden-reply-in-admin), follo
 
 Changed mode substitutes the published response’s measured opacity for the hidden answer’s, the other reply’s ID for the selection and the published count for the owner’s reduced count. Expect two failures each for **Hidden thread body**, **selected ID** and **Owner count** per site. Compare the menu, selection, thread, closed panel and Back captures by width in `test-results/hidden-thread/`. See the [results and limits](../../migration/remediation/G15d-hidden-thread.md).
 
+## Restore a hidden answer from the Admin thread
+
+Follow the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2933 and 2934 free. The [browser case](test/source-moderation.test.ts) uses a fresh discussion per width, two free subscribers, a staff-only owner and loopback mail.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$case = "Restore a hidden answer from the Admin thread"
+pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+After [opening the hidden answer’s thread](#open-the-hidden-answer-thread), choose **Show** on the answer. Check focus, the three refreshed reads, the answer and its response. Close the panel, use Back and compare the selected row with the original report. Check the fresh reader views before returning to the open article. Compare the count, moderation menu and reply after reload.
+
+The final reload simulates a 500 response for the first staff discussion page after a successful role lookup. The owner should still see the three published messages and their menus. Changed mode repeats the three substitutions from the hidden thread case and substitutes the count from the open article for the count after reload. Expect four **Owner count** failures, two **selected ID** failures and two **Hidden thread body** failures per site. Compare matching states in `test-results/restore-thread/`. See the [paired results and limits](../../migration/remediation/G15d-restore-thread.md).
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.
