@@ -463,6 +463,8 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G16a", 225, "ghost", ["member-signout.test.ts"], 6],
   ["G16a", 226, "clients/portal", ["email-browsers.test.ts"], 3],
   ["G16a", 226, "ghost", [], 4],
+  ["G16a", 227, "clients/portal", ["email-expiry.test.ts"], 5],
+  ["G16a", 227, "ghost", [], 5],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

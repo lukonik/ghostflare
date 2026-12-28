@@ -968,6 +968,34 @@ try {
 
 Changed mode should detect 130 differences for **stay**, 127 for **portal** and 112 for **all**. The restored visits should pass. Confirm the original link in the requesting browser. The second browser should see the new address after **stay** and **portal**. After **all** it should still see the guest preview. Compare the 1280 × 720 captures in `test-results/email-browsers/` by choice, step and browser. See [outcomes and review](../../migration/remediation/G16a-email-browsers.md) and rerun [sign-out across browsers](#compare-member-sign-out-across-browsers) and [single-browser confirmation](#sign-out-before-confirming-a-new-email).
 
+## Compare expiry of an unused email-change link
+
+Use the [local publication setup](#verify-a-new-member-email-address) and [source-built Portal](#confirm-an-email-change-after-editing-a-name) in `$portal`. Leave ports 3013 and 3014 free. Run from the workspace root after `pnpm build`. Keep the local mailbox, links, credentials, signed responses, screenshots and logs private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-expiry.test.ts --mode changed --reporter=verbose
+    if (!$LASTEXITCODE) { throw "Expected deliberate differences on $site" }
+    pnpm parity test/email-expiry.test.ts --reporter=verbose
+    if ($LASTEXITCODE) { throw "Check the two restored visits on $site" }
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+The [comparison](test/email-expiry.test.ts) uses separate publications for immediate confirmation and a first visit after 25 hours. Only the disposable server clocks change. The signed-in subscriber follows the original link from the isolated inbox. Expect 37 deliberate differences for **fresh** and 74 for **expired**, then two passes per client in ordinary mode. Compare all 21 views at 1280 × 720 under `test-results/email-expiry/` by visit and step.
+
+After expiry, look for **Could not update email! Invalid link.** on the homepage and the original address on Account Home. Request the same new address again. The new message should lead to **Success! Your email is updated.** and the updated address. See the [results and cleanup limit](../../migration/remediation/G16a-email-expiry.md). Repeat the [two-browser comparison](#confirm-an-email-change-in-two-browsers) separately.
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

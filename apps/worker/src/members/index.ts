@@ -6,7 +6,9 @@ import { z } from "zod";
 import {
   confirmMemberEmail,
   emailChangeSource,
+  expiredUnusedLink,
   getMemberByUuid,
+  isCurrentEmailChange,
   pruneMembers,
   registerMember,
   session,
@@ -401,27 +403,40 @@ async function redeemCode(ctx: Members, query: URLSearchParams) {
   return useSignInCode(ctx.env.DB, linkId(ctx, companionToken(ctx, ref)), active?.user.id);
 }
 
+async function expiredEmailChange(ctx: Members, identifier: string) {
+  const value = await expiredUnusedLink(ctx.env.DB, identifier);
+  const pending = value && changeEmail.safeParse(JSON.parse(value)).data;
+  return pending ? isCurrentEmailChange(ctx.env.DB, pending) : false;
+}
+
 async function exchange(ctx: Members, url: URL) {
   const query = url.searchParams;
   const headers = new Headers(privateHeaders);
-  const value = query.has("otc_verification")
-    ? await redeemCode(ctx, query)
-    : await useLink(ctx.env.DB, linkId(ctx, query.get("token")!));
+  const identifier = query.has("otc_verification") ? null : linkId(ctx, query.get("token")!);
+  const value = identifier ? await useLink(ctx.env.DB, identifier) : await redeemCode(ctx, query);
   const record = value ? challenge.safeParse(JSON.parse(value)).data : undefined;
   const change = record?.action === "updateEmail" || query.getAll("action").includes("updateEmail");
   const result = (!change && localURL(ctx, query.get("r"))) || new URL("/", ctx.origin);
   result.searchParams.delete("token");
   result.searchParams.delete("otc_verification");
   let success = false;
-  if (
-    change &&
-    (record?.action !== "updateEmail" ||
+  if (change) {
+    if (
       query.getAll("action").length !== 1 ||
       query.get("action") !== "updateEmail" ||
-      query.getAll("token").length !== 1 ||
-      !(await confirmMemberEmail(ctx.env.DB, record)))
-  )
-    return badRequest("Invalid verification link.");
+      query.getAll("token").length !== 1
+    )
+      return badRequest("Invalid verification link.");
+    if (!value && identifier && (await expiredEmailChange(ctx, identifier))) {
+      headers.set(
+        "Location",
+        ctx.origin + "/?action=updateEmail&errorCode=TOKEN_EXPIRED&success=false",
+      );
+      return new Response(null, { status: 302, headers });
+    }
+    if (record?.action !== "updateEmail" || !(await confirmMemberEmail(ctx.env.DB, record)))
+      return badRequest("Invalid verification link.");
+  }
   if (record) {
     // The stored challenge determines whether this may create an identity.
     // Neither the action nor the choices come from the redirect's query.

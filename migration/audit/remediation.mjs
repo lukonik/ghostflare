@@ -8625,6 +8625,62 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 227,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-expiry.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/actions.js",
+        "Submit another change to the same proposed address after the original request expires",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Distinguish the invalid link warning from a successful email confirmation on the publication homepage",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Identify an expired address change with a red warning beside the feedback",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Show the original address after expiry and the confirmed address on recovery",
+      ],
+      [
+        "clients/portal/src/components/common/newsletter-management.jsx",
+        "Preserve the subscriber’s newsletter and comment choices through expiry and recovery",
+      ],
+    ],
+  },
+  {
+    issue: 227,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/api.js",
+        "Set the lifetime of an unused email-change request to one day",
+      ],
+      [
+        "ghost/core/server/services/members/single-use-token-provider.js",
+        "Reject an unused email-change link past its total lifetime before applying the change",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Return the reader to the homepage with the email action and expiry outcome on a late first visit",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Keep the original address and entitlements on expiry and apply the replacement request to the same free member",
+      ],
+      [
+        "ghost/core/frontend/web/site.js",
+        "Retain the member’s article access and anonymous preview through expiry and a subsequent email change",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

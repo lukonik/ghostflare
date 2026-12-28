@@ -21,7 +21,7 @@ const site = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
 const otherEmail = "passenger@example.test";
 const teaser = "A new sailing starts on Sunday.";
 
-async function publish(staff: Page) {
+export async function publish(staff: Page) {
   const { root } = JSON.parse(content(teaser).lexical);
   const { children } = JSON.parse(content(fixture.body).lexical).root;
   root.children.push({ type: "paywall", version: 1 }, ...children);
@@ -52,7 +52,7 @@ async function addSubscriber(
   };
 }
 
-async function article(page: Page, full: boolean, scene: string) {
+export async function article(page: Page, full: boolean, scene: string) {
   const response = await page.goto(postPath, { waitUntil: "load" });
   assert(response);
   expect(response.status(), scene).toBe(200);
@@ -82,6 +82,14 @@ async function article(page: Page, full: boolean, scene: string) {
       expect(await link.getAttribute("href")).toBe("#/portal/" + action);
     }
   }
+}
+
+export async function anonymousArticle(read: MemberFixture["read"], warm: boolean) {
+  const response = await read(postPath);
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html.includes(teaser) && !html.includes("The morning ferry")).toBe(true);
+  if (worker && warm) expect(response.headers.get("x-ghostflare-cache")).toBe("HIT");
 }
 
 type ReaderState = { firstSignedIn?: boolean; secondSignedIn?: boolean; email?: string };
@@ -129,14 +137,6 @@ export async function subscriberBrowsers(
     });
   }
 
-  async function anonymous(warm: boolean) {
-    const response = await read(postPath);
-    expect(response.status).toBe(200);
-    const html = await response.text();
-    expect(html.includes(teaser) && !html.includes("The morning ferry")).toBe(true);
-    if (worker && warm) expect(response.headers.get("x-ghostflare-cache")).toBe("HIT");
-  }
-
   async function check(
     stage: string,
     { firstSignedIn = true, secondSignedIn = true, email = readerEmail }: ReaderState = {},
@@ -171,7 +171,7 @@ export async function subscriberBrowsers(
         expect(me.status(), scene).toBe(403);
       }
     }
-    await anonymous(true);
+    await anonymousArticle(read, true);
     const { members } = await json(await staff.request.get(admin + "members/"), 200, stage);
     expect(members).toHaveLength(2);
     for (const { id, profile } of [current, other]) {
@@ -190,8 +190,8 @@ export async function subscriberBrowsers(
     expect.soft(changed && newAddress ? mail.slice(1) : mail, stage + " inboxes").toEqual(delivery);
   }
 
-  await anonymous(false);
-  await anonymous(true);
+  await anonymousArticle(read, false);
+  await anonymousArticle(read, true);
   return { first, second, uuid: member.profile.uuid, check, signIn, capture, delivery };
 }
 

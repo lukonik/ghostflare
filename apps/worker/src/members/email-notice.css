@@ -31,6 +31,14 @@
     line-height: 18px;
     text-align: center;
   }
+  &.expired::before {
+    content: "!";
+    background: #ff1a1a;
+    border-radius: 0;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    font: 700 12px/22px sans-serif;
+    height: 18px;
+  }
   & button {
     display: grid;
     place-items: center;

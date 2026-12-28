@@ -325,6 +325,72 @@ test("only confirmation changes the same free identity and old sign-in and signu
   expect(mail.length).toBe(3);
 });
 
+test("an expired email link keeps the session and a fresh request works", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const { reader, cookie, identity } = await signup();
+    expect((await change(identity)).status).toBe(201);
+    const expired = lastLink();
+    vi.setSystemTime(Date.now() + 25 * 3_600_000);
+    const response = await request(expired, undefined, { cookie });
+    expect(response.status).toBe(302);
+    expect(
+      response.headers.get("Location") ===
+        origin + "/?action=updateEmail&errorCode=TOKEN_EXPIRED&success=false",
+    ).toBe(true);
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(await DB.prepare("SELECT count(*) n FROM member_session").first("n")).toBe(1);
+    const account = await request("/members/api/member/", undefined, { cookie });
+    expect(await account.json()).toMatchObject({ uuid: reader.uuid, email: oldEmail });
+    const person = () => getMemberByUuid(DB, reader.uuid);
+    expect(await person()).toMatchObject({ id: reader.id, email: oldEmail });
+    expect(mail.map(({ to }) => to)).toEqual([oldEmail, newEmail]);
+
+    expect((await change(await token(cookie))).status).toBe(201);
+    const replacement = lastLink();
+    expect(replacement.href !== expired.href).toBe(true);
+    await refuse(expired); // The next request prunes expired challenges.
+    cookies(await request(replacement, undefined, { cookie }));
+    expect(await person()).toMatchObject({ id: reader.id, email: newEmail });
+    expect(mail.map(({ to }) => to)).toEqual([oldEmail, newEmail, newEmail]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("only a well-formed, unused and current email change can report expiry", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const { reader, identity } = await signup();
+    const signin = await link("signin");
+    signin.searchParams.set("action", "updateEmail");
+    expect((await change(identity)).status).toBe(201);
+    const used = lastLink();
+    const duplicate = new URL(used);
+    duplicate.searchParams.append("action", "updateEmail");
+    await refuse(duplicate);
+    expect((await change(identity)).status).toBe(201);
+    const pending = lastLink();
+    vi.setSystemTime(Date.now() + 25 * 3_600_000);
+    await refuse(used);
+    await refuse(signin);
+    const unknown = new URL(pending);
+    unknown.searchParams.set("token", "unknown");
+    await refuse(unknown);
+    for (const field of ["token", "action", "otc_verification"]) {
+      const malformed = new URL(pending);
+      malformed.searchParams.append(field, "invalid");
+      await refuse(malformed);
+    }
+    await editMember(DB, reader.uuid, { name: "Reader" });
+    await refuse(pending);
+    expect((await getMemberByUuid(DB, reader.uuid))?.email).toBe(oldEmail);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("a name save keeps the original email link and does not revive a competing change", async () => {
   const { reader, cookie, identity } = await signup();
   const headers = { cookie, "X-Ghostflare-Member": reader.uuid };

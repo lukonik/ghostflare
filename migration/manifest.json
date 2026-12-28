@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226
+          219, 220, 221, 222, 225, 226, 227
         ],
         "status": "in-progress",
         "evidence": [
@@ -6231,7 +6231,8 @@
           "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · packages/parity/test/email-unsubscribe.test.ts · Check both widths on packaged Portal, the source build and the Worker. Compare the switches, button, help and notices before and after confirmation.",
           "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · packages/parity/test/email-pending-signout.test.ts · Compare ordinary sign-out before confirmation with remaining signed in at 1280 and 390 pixels. Check guest navigation, notices, account details and the three switches.",
           "#225 · G16a · migration/remediation/G16a-browser-signout.md · packages/parity/test/member-signout.test.ts · The Account Home control sent all set to false, returned the caller to guest navigation and kept the other browser signed in on both Ghost clients and the Worker.",
-          "#226 · G16a · migration/remediation/G16a-email-browsers.md · packages/parity/test/email-browsers.test.ts · After confirmation, both Ghost clients and the Worker showed the new address, Sunday digest alone and Comments on in each signed-in browser. The second browser stayed signed out only after all-device sign-out."
+          "#226 · G16a · migration/remediation/G16a-email-browsers.md · packages/parity/test/email-browsers.test.ts · After confirmation, both Ghost clients and the Worker showed the new address, Sunday digest alone and Comments on in each signed-in browser. The second browser stayed signed out only after all-device sign-out.",
+          "#227 · G16a · migration/remediation/G16a-email-expiry.md · packages/parity/test/email-expiry.test.ts · Both Portal clients and the Worker displayed the invalid link warning and original address on expiry. A second request succeeded. Manage retained the same three choices."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6258,7 +6259,8 @@
           "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · Independent review of 28 sets of three captures confirmed switch and button states, help visibility, notices and addresses. Background, shading and alignment differ.",
           "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · Independent visual review of 26 sets of three captures confirmed the guest actions, notices, addresses and preferences. The standalone backdrop, spacing, icons and row shading differ.",
           "#225 · G16a · migration/remediation/G16a-browser-signout.md · Independent visual review covered 26 desktop pairs and eight additional pinned captures. The account backdrop, dialog spacing and discussion composer differ.",
-          "#226 · G16a · migration/remediation/G16a-email-browsers.md · Independent review checked one verification request, the original fourth message and both browsers’ saved choices. Backdrop and discussion layout differences remain open."
+          "#226 · G16a · migration/remediation/G16a-email-browsers.md · Independent review checked one verification request, the original fourth message and both browsers’ saved choices. Backdrop and discussion layout differences remain open.",
+          "#227 · G16a · migration/remediation/G16a-email-expiry.md · Independent review checked 21 matched desktop views per client. The warning, updated address and choices agreed. Dialog backdrop, spacing and discussion differences remain open."
         ],
         "operations": [
           {
@@ -7124,6 +7126,46 @@
             "target": "apps/worker/src/members/account.tsx · Render the saved newsletter selection and comment flag in Manage.",
             "gaps": ["G02", "G16"],
             "issues": [226]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Submit another change to the same proposed address after the original request expires",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Read the current identity again and request a new verification message through Account settings.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Distinguish the invalid link warning from a successful email confirmation on the publication homepage",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Display fixed confirmation text or the invalid link warning for the signed-in reader on Source.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
+          },
+          {
+            "path": "clients/portal/src/components/notification.styles.ts",
+            "operation": "Identify an expired address change with a red warning beside the feedback",
+            "classification": "port",
+            "target": "apps/worker/src/members/email-notice.css · Use a red triangle for the expiry notice and retain the green check for success.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Show the original address after expiry and the confirmed address on recovery",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Reopen Account Home with the active address from the current profile.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
+          },
+          {
+            "path": "clients/portal/src/components/common/newsletter-management.jsx",
+            "operation": "Preserve the subscriber’s newsletter and comment choices through expiry and recovery",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Render the saved subscriptions and comment notification setting when Manage reopens.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
           }
         ]
       }
@@ -7633,7 +7675,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226
+          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227
         ],
         "operations": [
           {
@@ -14264,6 +14306,46 @@
             "target": "apps/worker/src/posts/public.ts · Resolve the reader before serving the warm article and keep the signed-out browser on its preview.",
             "gaps": ["G02", "G16"],
             "issues": [226]
+          },
+          {
+            "path": "ghost/core/server/services/members/api.js",
+            "operation": "Set the lifetime of an unused email-change request to one day",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Set the deadline 24 hours from creation for each verification request.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
+          },
+          {
+            "path": "ghost/core/server/services/members/single-use-token-provider.js",
+            "operation": "Reject an unused email-change link past its total lifetime before applying the change",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Guard the D1 write by the deadline. Identify an expired unused request only if its saved change still matches the account.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
+          },
+          {
+            "path": "ghost/core/server/services/members/middleware.js",
+            "operation": "Return the reader to the homepage with the email action and expiry outcome on a late first visit",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Redirect an expired unused change without issuing cookies or forwarding the link. Keep other refusals separate.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Keep the original address and entitlements on expiry and apply the replacement request to the same free member",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Preserve the original record on refusal and recheck the destination and source in the conditional update. Read identity and entitlements through apps/worker/src/members/session.ts.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
+          },
+          {
+            "path": "ghost/core/frontend/web/site.js",
+            "operation": "Retain the member’s article access and anonymous preview through expiry and a subsequent email change",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/public.ts · Resolve member access on every article visit and keep the public preview separate in the warm cache.",
+            "gaps": ["G02", "G16"],
+            "issues": [227]
           }
         ],
         "status": "in-progress",
@@ -14428,7 +14510,8 @@
           "#223 · G16a · migration/remediation/G16a-email-entitlements.md · packages/parity/test/email-pending-signout.test.ts · Both Ghost clients and the corrected Worker verified the same free member before, during and after confirmation. Ordinary sign-out and the independent owner each yielded empty 204 responses.",
           "#224 · G16a · migration/remediation/G16a-tier-entitlements.md · packages/parity/test/tier-access.test.ts · Ghost and the Worker agreed on 18 signed and 12 empty reads across six states. The same sessions retained the correct profiles and access after the owner’s edits.",
           "#225 · G16a · migration/remediation/G16a-browser-signout.md · packages/parity/test/member-signout.test.ts · Both sites agreed on default, single and all-device sign-out, the Portal control and fresh sign-in. Only all-device sign-out ended the other browser’s session. The unrelated subscriber, owner and saved preferences stayed independent.",
-          "#226 · G16a · migration/remediation/G16a-email-browsers.md · packages/parity/test/email-browsers.test.ts · Both sites agreed across 48 browser checks each. The confirming reader returned to full access in all three cases. The other active browser picked up the new address. The unrelated member and owner stayed independent."
+          "#226 · G16a · migration/remediation/G16a-email-browsers.md · packages/parity/test/email-browsers.test.ts · Both sites agreed across 48 browser checks each. The confirming reader returned to full access in all three cases. The other active browser picked up the new address. The unrelated member and owner stayed independent.",
+          "#227 · G16a · migration/remediation/G16a-email-expiry.md · packages/parity/test/email-expiry.test.ts · Ghost and the Worker returned 302 with TOKEN_EXPIRED on the late first visit and success on the new request. The same member kept the full article and the owner stayed separate."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -14590,7 +14673,8 @@
           "#223 · G16a · migration/remediation/G16a-email-entitlements.md · Independent review confirmed the session UUID lookup, private responses and separation of the two scopes. All three clients detected 116 entitlement differences alongside the 78 earlier controls. Nonempty tiers need separate verification.",
           "#224 · G16a · migration/remediation/G16a-tier-entitlements.md · Independent code review confirmed the 121 controls, staff isolation, exact tier changes and retained free email checks. Visual review covered 28 Source and two Admin pairs. Discussion rendering and tier controls differ.",
           "#225 · G16a · migration/remediation/G16a-browser-signout.md · Independent code review confirmed 320 deliberate differences per site and the additional 84 on the pinned client. Email changes in two browsers remain separate.",
-          "#226 · G16a · migration/remediation/G16a-email-browsers.md · Independent code review checked the article-first order and 369 deliberate differences on Ghost. Both Portal builds and the Worker passed all three restored visits. Expiry remains separate."
+          "#226 · G16a · migration/remediation/G16a-email-browsers.md · Independent code review checked the article-first order and 369 deliberate differences on Ghost. Both Portal builds and the Worker passed all three restored visits. Expiry remains separate.",
+          "#227 · G16a · migration/remediation/G16a-email-expiry.md · Independent review verified the initial 400, 111 deliberate differences and both restored visits per client. Prior cleanup can still cause a generic refusal."
         ]
       }
     },

@@ -220,6 +220,7 @@ interface MailOptions {
   port?: number;
   secondReader?: boolean;
   controlClock?: boolean;
+  memberClock?: boolean;
   collisionMetrics?: boolean;
   useStructuredData?: boolean;
   complimentaryTiers?: boolean;
@@ -231,6 +232,7 @@ interface MailOptions {
 }
 
 export interface MailPublication {
+  setMemberTime?: (time: number) => Promise<void>;
   restart?: (postId: string, deadline: number) => void | Promise<void>;
   collisions?: () => unknown[];
   tick?: (time: number, slot: number, copies: number) => Promise<void> | number[];
@@ -272,6 +274,7 @@ export async function withMailPublication(
   let mailUrl: string;
   let reader: Awaited<ReturnType<typeof import("./worker-target").workerPublication>>["reader"];
   let collisions: MailPublication["collisions"];
+  let setMemberTime: MailPublication["setMemberTime"];
   let tick: MailPublication["tick"];
   let restart: MailPublication["restart"];
   let editionIds: MailPublication["editionIds"];
@@ -327,7 +330,9 @@ export async function withMailPublication(
         options.controlClock,
         false,
         options.restartable,
+        options.memberClock,
       );
+      if (options.memberClock) setMemberTime = publication.setMemberTime;
       if (options.restartable) restart = publication.restart;
       if (options.controlClock) tick = publication.tick;
       if (options.controlClock && options.acceptBulk) {
@@ -374,7 +379,7 @@ export async function withMailPublication(
     } else {
       const ghost = staffGhostPublication(
         options.port,
-        options.controlClock,
+        options.controlClock || options.memberClock,
         options.useStructuredData,
         options.complimentaryTiers,
         options.stripeSecret,
@@ -385,6 +390,11 @@ export async function withMailPublication(
         options.collisionMetrics,
         options.restartable,
       );
+      if (options.memberClock) {
+        setMemberTime = async (time) => {
+          expect(ghost.tick(time, time, 0)).toEqual([]);
+        };
+      }
       if (options.restartable) restart = ghost.restart;
       if (options.collisionMetrics) collisions = ghost.collisions;
       if (options.analytics) analyticsOrigin = `http://127.0.0.1:${(options.port ?? 2372) + 2}`;
@@ -419,6 +429,7 @@ export async function withMailPublication(
       pollNewsletterEvents,
       collisions,
       restart,
+      setMemberTime,
       tick,
       editionIds,
       publishedRevisions,

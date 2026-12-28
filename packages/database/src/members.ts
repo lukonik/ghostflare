@@ -112,6 +112,15 @@ export async function useLink(db: D1Database, identifier: string) {
     .first<string>("value");
 }
 
+// A failed useLink alone cannot distinguish expiry from a missing or used link.
+export async function expiredUnusedLink(db: D1Database, identifier: string) {
+  return db
+    .prepare(`SELECT value FROM member_verification
+    WHERE identifier = ?1 AND expires_at < ?2 AND uses = 0 AND json_valid(value)`)
+    .bind(identifier, Date.now())
+    .first<string>("value");
+}
+
 // A code has the full lifetime even if a mail scanner opened the link.
 // Redeeming it retires both credentials in a single write across isolates.
 export async function useSignInCode(db: D1Database, identifier: string, active?: string) {
@@ -608,28 +617,35 @@ export async function emailChangeSource(binding: D1Database, uuid: string, oldEm
     .get();
 }
 
+type EmailChange = { uuid: string; oldEmail: string; email: string; version: number };
+
+function matchesEmailChange({ uuid, oldEmail, email, version }: EmailChange) {
+  return and(
+    canChangeEmail(uuid, oldEmail),
+    eq(user.updatedAt, new Date(version)),
+    sql`not exists (select 1 from member_user where email = ${email} and id <> ${uuid})`,
+  );
+}
+
+// Only report expiry if the link would otherwise still match the account.
+export async function isCurrentEmailChange(binding: D1Database, change: EmailChange) {
+  const current = await drizzle(binding)
+    .select({ id: user.id })
+    .from(user)
+    .where(matchesEmailChange(change))
+    .get();
+  return !!current;
+}
+
 // Recheck eligibility, the original member version and destination address
 // in the write itself. A stale link must never select a new owner by email.
-export async function confirmMemberEmail(
-  binding: D1Database,
-  {
-    uuid,
-    oldEmail,
-    email,
-    version,
-  }: { uuid: string; oldEmail: string; email: string; version: number },
-) {
+export async function confirmMemberEmail(binding: D1Database, change: EmailChange) {
+  const { email, oldEmail } = change;
   const db = drizzle(binding);
   const update = db
     .update(user)
     .set({ email, emailVerified: true, updatedAt: sql`max(updated_at + 1, ${Date.now()})` })
-    .where(
-      and(
-        canChangeEmail(uuid, oldEmail),
-        eq(user.updatedAt, new Date(version)),
-        sql`not exists (select 1 from member_user where email = ${email} and id <> ${uuid})`,
-      ),
-    )
+    .where(matchesEmailChange(change))
     .returning({ uuid: user.id });
   const [saved] = await db.batch([
     update,

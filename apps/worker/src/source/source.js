@@ -35,17 +35,18 @@ window.addEventListener("hashchange", openPortal);
 // The verification link returns to Source, outside the Portal document.
 function showEmailConfirmation() {
   const params = new URLSearchParams(location.search);
-  if (
-    params.get("action") !== "updateEmail" ||
-    params.get("success") !== "true" ||
-    !document.querySelector(".gh-account")
-  )
-    return;
+  if (params.get("action") !== "updateEmail" || !document.querySelector(".gh-account")) return;
+  const success = params.get("success");
+  const expired = success === "false" && params.get("errorCode") === "TOKEN_EXPIRED";
+  if (success !== "true" && !expired) return;
   const notice = document.createElement("div");
   notice.className = "member-email-notice";
   const message = document.createElement("span");
   message.setAttribute("role", "status");
-  message.textContent = "Success! Your email is updated.";
+  if (expired) notice.classList.add("expired");
+  message.textContent = expired
+    ? "Could not update email! Invalid link."
+    : "Success! Your email is updated.";
   const close = document.createElement("button");
   close.type = "button";
   close.setAttribute("aria-label", "Close notification");

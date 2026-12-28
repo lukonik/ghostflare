@@ -28,6 +28,7 @@ export async function workerPublication(
   controlClock = false,
   https = false,
   restartable = false,
+  memberClock = false,
 ) {
   const port = await localPort();
   const origin = (https ? "https" : "http") + "://127.0.0.1:" + port;
@@ -36,6 +37,21 @@ export async function workerPublication(
   const chunks = readdirSync(server, { recursive: true, encoding: "utf8" }).filter(
     (name) => name.endsWith(".js") && name !== entry,
   );
+  const modules = Object.fromEntries(
+    [entry, ...chunks].map((path) => [
+      path.replaceAll("\\", "/"),
+      { type: "esm", contents: readFileSync(join(server, path), "utf8") },
+    ]),
+  );
+  if (memberClock) {
+    modules["member-clock.js"] = {
+      type: "esm",
+      contents: readFileSync(new URL("./member-clock.mjs", import.meta.url), "utf8").replace(
+        "./index.js",
+        "./" + entry,
+      ),
+    };
+  }
   const bindings = {
     ...settings,
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
@@ -61,13 +77,8 @@ export async function workerPublication(
         compatibilityDate: config.compatibility_date,
         compatibilityFlags: config.compatibility_flags,
         manifest: {
-          mainModule: entry,
-          modules: Object.fromEntries(
-            [entry, ...chunks].map((path) => [
-              path.replaceAll("\\", "/"),
-              { type: "esm", contents: readFileSync(join(server, path), "utf8") },
-            ]),
-          ),
+          mainModule: memberClock ? "member-clock.js" : entry,
+          modules,
         },
         assets: { directory: join(server, config.assets.directory), hasUserWorker: true },
         triggers:
@@ -120,6 +131,15 @@ export async function workerPublication(
       await db.batch(unstable_splitSqlQuery(sql).map((statement) => db.prepare(statement)));
     }
     const reader = secondReader ? await worker.getWorker("reader") : undefined;
+    async function setMemberTime(time: number) {
+      if (!memberClock || !Number.isSafeInteger(time))
+        throw new Error("Expected a local member clock");
+      for (const instance of [await worker.getWorker(config.name), reader]) {
+        if (!instance) continue;
+        const result = await instance.fetch("http://clock.invalid/" + time);
+        if ((await result.text()) !== String(time)) throw new Error("Worker clock failed");
+      }
+    }
     async function tick(time: number, _slot: number, copies: number) {
       const [cron] = config.triggers.crons;
       if (cron !== "* * * * *") throw new Error("Expected a one-minute Cron Trigger");
@@ -149,6 +169,7 @@ export async function workerPublication(
     return {
       origin,
       reader,
+      setMemberTime,
       tick,
       get db() {
         return db;
