@@ -16,17 +16,23 @@ function openPortal() {
       location.hash,
     )
   ) {
-    // Portal runs in a separate document. Carry only the two public success
-    // flags when the sign-in redirect opens Account Home.
+    // Portal runs in a separate document. Only carry the public result
+    // of a sign-in returning to Account Home, never the original query.
     const params = new URLSearchParams(location.search);
-    const returned =
-      /^#\/portal\/account\/?$/.test(location.hash) &&
-      params.get("action") === "signin" &&
-      params.get("success") === "true" &&
-      document.querySelector(".gh-account");
-    location.replace(
-      "/members/portal/" + (returned ? "?action=signin&success=true" : "") + location.hash,
-    );
+    let result = "";
+    if (/^#\/portal\/account\/?$/.test(location.hash) && params.get("action") === "signin") {
+      const member = document.querySelector(".gh-account");
+      if (member && params.get("success") === "true") {
+        result = "?action=signin&success=true";
+      } else if (
+        !member &&
+        params.get("success") === "false" &&
+        params.get("errorCode") === "TOKEN_EXPIRED"
+      ) {
+        result = "?action=signin&errorCode=TOKEN_EXPIRED&success=false";
+      }
+    }
+    location.replace("/members/portal/" + result + location.hash);
   }
 }
 openPortal();

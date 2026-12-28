@@ -736,10 +736,10 @@ Expect nine failed comparisons per case in changed mode. It reverses the respons
 
 ## Sign out after confirming a new email
 
-Follow the [new address setup](#verify-a-new-member-email-address) with ports 2985 and 2986 available. The [comparison](test/email-signout.test.ts) uses separate owner and subscriber contexts, an optional newsletter and isolated local inboxes. It tests [return by link](../../migration/remediation/G16a-email-signout.md), [return by code](../../migration/remediation/G16a-email-code.md), [correcting a code](../../migration/remediation/G16a-email-correction.md) and [closing the form](../../migration/remediation/G16a-email-dismissal.md) in separate publications. Keep mail, codes, links and logs private.
+Follow the [new address setup](#verify-a-new-member-email-address) with ports 2985 and 2986 available. The [comparison](test/email-signout.test.ts) uses separate owner and subscriber contexts, an optional newsletter and isolated local inboxes. It tests [return by link](../../migration/remediation/G16a-email-signout.md), [return by code](../../migration/remediation/G16a-email-code.md), [correcting a code](../../migration/remediation/G16a-email-correction.md), [closing the form](../../migration/remediation/G16a-email-dismissal.md) and [first entry after expiry](#compare-first-entry-of-an-expired-sign-in-code) in separate publications. Keep mail, codes, links and logs private.
 
 ```powershell
-Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
 try {
   foreach ($site in "0", "1") {
     $env:PARITY_WORKER = $site
@@ -755,7 +755,7 @@ Expect ten deliberate failures for the link and fourteen for the code at each wi
 
 The correction visit adds eight deliberate changes to the fourteen code checks at each width. They cover the refused submission count, response, message, retained entry and controls, message position, inboxes, guest controls and partial edit.
 
-The dismissal visit expects 29 deliberate failures at each width. After the refusal it also checks the close target and label on both forms, the destination, guest navigation, empty email field, absence of stale state, inboxes and lack of further submissions. Expect 154 deliberate failures in total. Normal mode should pass all nine visits.
+The dismissal visit expects 29 deliberate failures at each width. After the refusal it also checks the close target and label on both forms, the destination, guest navigation, empty email field, absence of stale state, inboxes and lack of further submissions. Expiry and recovery add 28 differences at each width. Expect 210 deliberate failures in total. Normal mode should pass all 11 visits.
 
 Check Account Home on arrival before reopening it. Direct sign-in should return to Source. Pair the seven account states per width in `test-results/email-signout/` for the link and `test-results/email-code/` for the code. The inbox capture precedes code entry. In `test-results/email-correction/` also pair the refusal after Tab and Shift+Tab. The screenshot hides the digits while the test checks the retained value in memory.
 
@@ -995,6 +995,34 @@ try {
 The [comparison](test/email-expiry.test.ts) uses separate publications for immediate confirmation and a first visit after 25 hours. Only the disposable server clocks change. The signed-in subscriber follows the original link from the isolated inbox. Expect 37 deliberate differences for **fresh** and 74 for **expired**, then two passes per client in ordinary mode. Compare all 21 views at 1280 × 720 under `test-results/email-expiry/` by visit and step.
 
 After expiry, look for **Could not update email! Invalid link.** on the homepage and the original address on Account Home. Request the same new address again. The new message should lead to **Success! Your email is updated.** and the updated address. See the [results and cleanup limit](../../migration/remediation/G16a-email-expiry.md). Repeat the [two-browser comparison](#confirm-an-email-change-in-two-browsers) separately.
+
+## Compare first entry of an expired sign-in code
+
+Use the [sign-out setup](#sign-out-after-confirming-a-new-email) and [source-built Portal](#confirm-an-email-change-after-editing-a-name) in `$portal`. Keep ports 2985 and 2986 free. Run from the workspace root after `pnpm build`. Keep local messages, codes, links, credentials, signed responses, screenshots and logs private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-signout.test.ts -t '(expiry|code) at' --mode changed --reporter=verbose
+    if (!$LASTEXITCODE) { throw "Expected deliberate differences on $site" }
+    pnpm parity test/email-signout.test.ts -t '(expiry|code) at' --reporter=verbose
+    if ($LASTEXITCODE) { throw "Check sign-in and recovery on $site" }
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+The [comparison](test/email-signout.test.ts) confirms a new address, signs out and opens Account Home. The **code** visit enters the subscriber’s own code immediately. The **expiry** visit advances only the disposable server clock by 25 hours before first entry. The warning should offer **Click here to retry**. Use the new message to sign in and check the address and choices again.
+
+At each width, expect 14 deliberate differences for **code** and 28 for **expiry**, then two restored passes. Pair the seven views in `test-results/email-code/` and ten in `test-results/email-code-expiry/` per width and client. See [outcomes and limits](../../migration/remediation/G16a-code-expiry.md) and retain the separate [email-change expiry checks](#compare-expiry-of-an-unused-email-change-link).
 
 ## Moderate a reported answer in Admin
 

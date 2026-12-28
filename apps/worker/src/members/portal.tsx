@@ -23,6 +23,7 @@ type SentMail = { email: string; codeRef?: string; redirect?: string };
 const memberEndpoint = "/members/api/member/";
 const inboxNotice = "Check your inbox to verify email update";
 const signInNotice = "You've successfully signed in.";
+const expiredSignIn = "Could not sign in. Login link expired.";
 
 async function requestEmailChange(uuid: string, email: string) {
   const session = await fetch("/members/api/session/", { cache: "no-store" });
@@ -85,14 +86,17 @@ export function MemberPortal() {
     (screen === "account/newsletters" &&
       (notice === newsletterNotice || notice === commentNotice || notice === unsubscribeNotice));
   useEffect(() => {
-    if (!accountNotice && notice !== signInNotice) return;
-    const timer = window.setTimeout(() => setNotice(""), 3000);
+    if (!accountNotice && notice !== signInNotice && notice !== expiredSignIn) return;
+    // Keep the retry link available until the reader acts or closes the warning.
+    const timer =
+      notice === expiredSignIn ? undefined : window.setTimeout(() => setNotice(""), 3000);
     return () => {
       window.clearTimeout(timer);
-      if (notice === signInNotice) {
+      if (notice === signInNotice || notice === expiredSignIn) {
         const url = new URL(location.href);
         url.searchParams.delete("action");
         url.searchParams.delete("success");
+        if (notice === expiredSignIn) url.searchParams.delete("errorCode");
         history.replaceState(history.state, "", url.href);
       }
     };
@@ -180,13 +184,20 @@ export function MemberPortal() {
   const policy = site?.members_signup_access;
   const signinAllowed = policy !== undefined && policy !== "none";
   useEffect(() => {
-    if (screen !== "account" || !signedIn || !signinAllowed) return;
+    if (screen !== "account" || !loaded || !signinAllowed) return;
     const params = new URLSearchParams(location.search);
-    if (params.get("action") === "signin" && params.get("success") === "true")
-      setNotice(signInNotice);
-  }, [screen, signedIn, signinAllowed]);
+    if (params.get("action") !== "signin") return;
+    if (signedIn && params.get("success") === "true") setNotice(signInNotice);
+    if (
+      !signedIn &&
+      params.get("success") === "false" &&
+      params.get("errorCode") === "TOKEN_EXPIRED"
+    )
+      setNotice(expiredSignIn);
+  }, [screen, loaded, signedIn, signinAllowed]);
   const freeSignupAllowed = policy === "all";
   const guestAccount = screen === "account" && member === null && signinAllowed;
+  const expired = guestAccount && notice === expiredSignIn;
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
   const choosingNewsletters = !!signupNewsletters;
@@ -736,9 +747,12 @@ export function MemberPortal() {
           </>
         )}
         {dialogError && <p role="alert">{dialogError}</p>}
-        {accountNotice || (notice === signInNotice && member) ? (
-          <div className="member-email-notice" data-testid="popup-notification-success">
-            <span role="status">
+        {accountNotice || (notice === signInNotice && member) || expired ? (
+          <div
+            className={expired ? "member-email-notice expired" : "member-email-notice"}
+            data-testid={expired ? "popup-notification-error" : "popup-notification-success"}
+          >
+            <span role={expired ? "alert" : "status"}>
               {notice === signInNotice && (
                 <>
                   <strong>
@@ -748,6 +762,12 @@ export function MemberPortal() {
                 </>
               )}
               {notice}
+              {expired && (
+                <>
+                  <br />
+                  <a href="/#/portal/signin">Click here to retry</a>
+                </>
+              )}
             </span>
             <button type="button" aria-label="Close notification" onClick={() => setNotice("")}>
               <X aria-hidden size={16} strokeWidth={1.5} />
@@ -755,7 +775,8 @@ export function MemberPortal() {
           </div>
         ) : (
           notice &&
-          notice !== signInNotice && (
+          notice !== signInNotice &&
+          notice !== expiredSignIn && (
             <p role="status" data-testid="popup-notification-success">
               {notice}
             </p>

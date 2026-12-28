@@ -39,6 +39,14 @@
     font: 700 12px/22px sans-serif;
     height: 18px;
   }
+  & a {
+    color: inherit;
+    font-weight: 500;
+    text-decoration: underline;
+  }
+  & a:hover {
+    opacity: 0.8;
+  }
   & button {
     display: grid;
     place-items: center;

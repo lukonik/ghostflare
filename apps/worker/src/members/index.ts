@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   confirmMemberEmail,
   emailChangeSource,
+  expiredSignInCode,
   expiredUnusedLink,
   getMemberByUuid,
   isCurrentEmailChange,
@@ -325,8 +326,11 @@ const codeRequest = z.object({
   autoRedirect: z.boolean().optional(),
 });
 
-const codeProof = (ctx: Members, ref: string, timestamp: string) =>
-  mac(ctx.secret, "member-otc-return:" + ref + ":" + timestamp);
+const codeProof = (ctx: Members, ref: string, timestamp: string, purpose: "return" | "expired") =>
+  mac(ctx.secret, "member-otc-" + purpose + ":" + ref + ":" + timestamp);
+
+const signInCode = login.extend({ action: z.literal("signin"), otcHash: z.string() });
+const expiredCode = Symbol("expired sign-in code");
 
 async function verifyCode(ctx: Members, input: object) {
   const data = codeRequest.safeParse(input).data;
@@ -358,12 +362,12 @@ async function verifyCode(ctx: Members, input: object) {
     .from(verification)
     .where(eq(verification.identifier, identifier))
     .get();
-  const record = row && JSON.parse(row.value);
+  const record = row && signInCode.safeParse(JSON.parse(row.value)).data;
+  const expired = row && row.expiresAt.getTime() < now;
   if (
     !constantTimeEqual(codeHash(ctx, otcRef, otc), record?.otcHash ?? "0".repeat(64)) ||
-    !row ||
-    row.expiresAt.getTime() < now ||
-    record.action !== "signin"
+    !record ||
+    (expired && (await expiredSignInCode(ctx.env.DB, identifier)) !== row.value)
   )
     return failure(400, "BadRequestError", "Invalid verification code.", { code: "INVALID_OTC" });
   const active = await readMemberSession(ctx);
@@ -378,7 +382,9 @@ async function verifyCode(ctx: Members, input: object) {
       : localURL(ctx, data.redirect || ctx.request.headers.get("referer"));
   const url = memberUrl(ctx, otcRef, "signin", referrer);
   const timestamp = String(Math.floor(now / 1000));
-  url.searchParams.set("otc_verification", timestamp + ":" + codeProof(ctx, otcRef, timestamp));
+  // A failure proof cannot authorize a sign-in, even if the clock changes.
+  const proof = codeProof(ctx, otcRef, timestamp, expired ? "expired" : "return");
+  url.searchParams.set("otc_verification", timestamp + ":" + proof);
   return json({ redirectUrl: url.href });
 }
 
@@ -395,12 +401,18 @@ async function redeemCode(ctx: Members, query: URLSearchParams) {
     !z.uuid().safeParse(ref).success ||
     !/^\d+:[a-f0-9]{64}$/.test(proof) ||
     age < 0 ||
-    age > 300 ||
-    !constantTimeEqual(codeProof(ctx, ref, timestamp), digest)
+    age > 300
   )
     return;
+  const expired = constantTimeEqual(codeProof(ctx, ref, timestamp, "expired"), digest);
+  if (!expired && !constantTimeEqual(codeProof(ctx, ref, timestamp, "return"), digest)) return;
   const active = await readMemberSession(ctx);
-  return useSignInCode(ctx.env.DB, linkId(ctx, companionToken(ctx, ref)), active?.user.id);
+  const identifier = linkId(ctx, companionToken(ctx, ref));
+  if (expired)
+    return (await expiredSignInCode(ctx.env.DB, identifier, active?.user.id))
+      ? expiredCode
+      : undefined;
+  return useSignInCode(ctx.env.DB, identifier, active?.user.id);
 }
 
 async function expiredEmailChange(ctx: Members, identifier: string) {
@@ -414,7 +426,8 @@ async function exchange(ctx: Members, url: URL) {
   const headers = new Headers(privateHeaders);
   const identifier = query.has("otc_verification") ? null : linkId(ctx, query.get("token")!);
   const value = identifier ? await useLink(ctx.env.DB, identifier) : await redeemCode(ctx, query);
-  const record = value ? challenge.safeParse(JSON.parse(value)).data : undefined;
+  const record =
+    typeof value === "string" ? challenge.safeParse(JSON.parse(value)).data : undefined;
   const change = record?.action === "updateEmail" || query.getAll("action").includes("updateEmail");
   const result = (!change && localURL(ctx, query.get("r"))) || new URL("/", ctx.origin);
   result.searchParams.delete("token");
@@ -454,7 +467,10 @@ async function exchange(ctx: Members, url: URL) {
     }
   }
   if (!success && change) return badRequest("Invalid verification link.");
-  if (!success) result.searchParams.set("errorCode", "INVALID_TOKEN");
+  if (value === expiredCode) {
+    result.searchParams.set("action", "signin");
+    result.searchParams.set("errorCode", "TOKEN_EXPIRED");
+  } else if (!success) result.searchParams.set("errorCode", "INVALID_TOKEN");
   result.searchParams.set("success", String(success));
   headers.set("Location", result.href);
   return new Response(null, { status: 302, headers });

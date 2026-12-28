@@ -121,19 +121,29 @@ export async function expiredUnusedLink(db: D1Database, identifier: string) {
     .first<string>("value");
 }
 
-// A code has the full lifetime even if a mail scanner opened the link.
-// Redeeming it retires both credentials in a single write across isolates.
-export async function useSignInCode(db: D1Database, identifier: string, active?: string) {
-  return db
-    .prepare(`DELETE FROM member_verification
-    WHERE identifier = ?1 AND expires_at >= ?2 AND json_valid(value)
+const matchingSignInCode = `identifier = ?1 AND json_valid(value)
       AND json_extract(value, '$.action') = 'signin'
       AND json_type(value, '$.otcHash') = 'text'
       AND (?3 IS NULL OR ?3 = json_extract(value, '$.uuid'))
       AND EXISTS (SELECT 1 FROM member_user
         WHERE id = json_extract(member_verification.value, '$.uuid')
-          AND email = json_extract(member_verification.value, '$.email'))
-    RETURNING value`)
+          AND email = json_extract(member_verification.value, '$.email'))`;
+
+// The expiry notice is only for an untouched challenge that still belongs to this reader.
+export async function expiredSignInCode(db: D1Database, identifier: string, active?: string) {
+  return db
+    .prepare(`SELECT value FROM member_verification
+    WHERE ${matchingSignInCode} AND expires_at < ?2 AND uses = 0`)
+    .bind(identifier, Date.now(), active ?? null)
+    .first<string>("value");
+}
+
+// A code has the full lifetime even if a mail scanner opened the link.
+// Redeeming it retires both credentials in a single write across isolates.
+export async function useSignInCode(db: D1Database, identifier: string, active?: string) {
+  return db
+    .prepare(`DELETE FROM member_verification
+    WHERE ${matchingSignInCode} AND expires_at >= ?2 RETURNING value`)
     .bind(identifier, Date.now(), active ?? null)
     .first<string>("value");
 }

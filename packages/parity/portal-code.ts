@@ -12,8 +12,13 @@ export async function submitSignInCode(
   address: string,
   sent: Response,
   destination: "/" | "/#/portal/account/",
-  afterRefusal?: () => Promise<"retry" | "dismissed">,
+  options: {
+    afterRefusal?: () => Promise<"retry" | "dismissed">;
+    beforeEntry?: () => Promise<void>;
+    replacement?: boolean;
+  } = {},
 ) {
+  const { afterRefusal, beforeEntry, replacement } = options;
   const origin = new URL(reader.url()).origin;
   const portal = portalRoot(reader);
   const field = portal.getByRole("textbox", { name: "Code", exact: true });
@@ -47,12 +52,17 @@ export async function submitSignInCode(
     await fetch(mailUrl)
   ).json();
   const codes = messages.filter((m) => m.memberCode);
-  const { to, memberCode, memberLink } = codes[0] ?? {};
+  const { to, memberCode, memberLink } = codes.at(-1) ?? {};
   assert(memberCode && /^\d{6}$/.test(memberCode), "Missing six-digit code");
-  expect.soft(changed ? [] : codes.map((m) => m.to), "Code recipient").toEqual([address]);
+  expect
+    .soft(changed ? [] : codes.map((m) => m.to), "Code recipient")
+    .toEqual(replacement ? [address, address] : [address]);
   assert(
     to === address && memberLink && new URL(memberLink).searchParams.get("action") === "signin",
   );
+
+  // Advance only after reading the unchanged message from the local inbox.
+  await beforeEntry?.();
 
   // Read the response while the popup still exists. Keep both the submitted
   // credentials and the intermediate redirect out of assertion diagnostics.
@@ -162,14 +172,16 @@ export async function submitSignInCode(
       .toBe(true);
   }
 
-  const [verified, exchange] = await Promise.all([
-    enter(memberCode),
+  const [, exchange] = await Promise.all([
+    enter(memberCode).then((response) => {
+      expect(response.status(), "Code verification status").toBe(200);
+    }),
     reader.waitForResponse(
       (r) => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/members/",
     ),
   ]);
   expect.soft(changed ? 0 : posts, "Automatic verification").toBe(afterRefusal ? 2 : 1);
-  expect([verified.status(), exchange.status()]).toEqual([200, 302]);
+  expect(exchange.status()).toBe(302);
   const url = new URL(exchange.url());
   expect
     .soft(
@@ -187,4 +199,5 @@ export async function submitSignInCode(
     { waitUntil: "domcontentloaded" },
   );
   expect(url.searchParams.get("r") === origin + destination, "Sign-in return path").toBe(true);
+  return exchange;
 }

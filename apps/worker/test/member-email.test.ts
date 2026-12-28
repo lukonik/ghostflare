@@ -151,6 +151,7 @@ async function codeChallenge() {
     const response = await verify({ redirect: destination });
     expect(response.status).toBe(200);
     expect(response.headers.has("Set-Cookie")).toBe(false);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
     const { redirectUrl } = await response.json();
     return new URL(redirectUrl);
   };
@@ -179,11 +180,16 @@ test("staff-only sign-in conceals membership and only explicit member sign-in of
   expect((await verify({}, { Origin: "https://other.example.test" })).status).toBe(400);
 });
 
-test("only one code return succeeds and it retires the link without granting a staff session", async () => {
-  await registerMember(DB, { email: oldEmail, name: "" });
-  const { verify, redirect, companion } = await codeChallenge();
-  const url = await redirect(origin + "/#/portal/account/");
-  expect(url.origin === origin && url.pathname === "/members/").toBe(true);
+async function invalidCodeReturn(url: URL, cookie?: string) {
+  const response = await request(url, undefined, cookie ? { cookie } : undefined);
+  expect(response.status).toBe(302);
+  expect(response.headers.has("Set-Cookie")).toBe(false);
+  const destination = new URL(response.headers.get("Location")!);
+  expect(destination.searchParams.get("errorCode") === "INVALID_TOKEN").toBe(true);
+  expect(destination.searchParams.get("success") === "false").toBe(true);
+}
+
+async function checkInvalidProof(url: URL) {
   const proof = url.searchParams.get("otc_verification");
   if (!proof) throw new Error("Missing code return proof");
   const changed = proof.slice(0, -1) + (proof.endsWith("0") ? "1" : "0");
@@ -191,8 +197,16 @@ test("only one code return succeeds and it retires the link without granting a s
     const invalid = new URL(url);
     if (replacement === null) invalid.searchParams.delete("otc_verification");
     else invalid.searchParams.set("otc_verification", replacement);
-    expect((await request(invalid)).headers.has("Set-Cookie")).toBe(false);
+    await invalidCodeReturn(invalid);
   }
+}
+
+test("only one code return succeeds and it retires the link without granting a staff session", async () => {
+  await registerMember(DB, { email: oldEmail, name: "" });
+  const { verify, redirect, companion } = await codeChallenge();
+  const url = await redirect(origin + "/#/portal/account/");
+  expect(url.origin === origin && url.pathname === "/members/").toBe(true);
+  await checkInvalidProof(url);
   const returns = await Promise.all([request(url), request(url)]);
   const winners = returns.filter((response) => response.headers.has("Set-Cookie"));
   expect(winners.length).toBe(1);
@@ -227,10 +241,75 @@ test("ordinary link use and time limits stay independent of code expiry", async 
     clock.mockRestore();
   }
   const third = await codeChallenge();
+  cookies(await request(third.companion));
   const expired = await third.redirect();
   await DB.prepare("UPDATE member_verification SET expires_at = 0").run();
+  // A previously opened link is outside the unused-code expiry flow.
   expect((await third.verify()).status).toBe(400);
   expect((await request(expired)).headers.has("Set-Cookie")).toBe(false);
+});
+
+test("an unused expired code returns private failure feedback and a new code signs in", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    await registerMember(DB, { email: oldEmail, name: "" });
+    const first = await codeChallenge();
+    vi.setSystemTime(Date.now() + 25 * 3_600_000);
+    const url = await first.redirect(origin + "/#/portal/account/");
+    const response = await request(url);
+    expect(response.status).toBe(302);
+    expect(
+      response.headers.get("Location") ===
+        origin + "/?action=signin&errorCode=TOKEN_EXPIRED&success=false#/portal/account/",
+    ).toBe(true);
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect((await request(first.companion)).headers.has("Set-Cookie")).toBe(false);
+    expect(await DB.prepare("SELECT uses FROM member_verification").first("uses")).toBe(0);
+    expect(await DB.prepare("SELECT count(*) n FROM member_session").first("n")).toBe(0);
+    expect(await DB.prepare("SELECT count(*) n FROM staff_session").first("n")).toBe(0);
+    const replacement = await codeChallenge();
+    expect((await first.verify()).status).toBe(400); // The new request pruned the old record.
+    await invalidCodeReturn(url);
+    const cookie = cookies(await request(await replacement.redirect()));
+    const account = await request("/members/api/member/", undefined, { cookie });
+    expect((await account.json()).email === oldEmail).toBe(true);
+    expect(mail.map(({ to }) => to)).toEqual([oldEmail, oldEmail]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("expiry feedback needs the correct code, an intact proof and the same current member", async () => {
+  await registerMember(DB, { email: oldEmail, name: "" });
+  const cookie = cookies(await request(await link("signup", "another@example.test")));
+  const { verify, redirect, wrong } = await codeChallenge();
+  const fresh = await redirect();
+  await DB.prepare("UPDATE member_verification SET expires_at = 0").run();
+  await invalidCodeReturn(fresh);
+  expect((await verify({ otc: wrong })).status).toBe(400);
+  expect((await verify({}, { cookie })).status).toBe(409);
+  const expired = await redirect();
+  await invalidCodeReturn(expired, cookie);
+  for (const field of ["token", "action", "otc_verification"]) {
+    const duplicate = new URL(expired);
+    duplicate.searchParams.append(field, duplicate.searchParams.get(field)!);
+    await invalidCodeReturn(duplicate);
+  }
+  await checkInvalidProof(expired);
+  // Even if a deadline changes between requests, a failure proof cannot sign in.
+  await DB.prepare("UPDATE member_verification SET expires_at = ?")
+    .bind(Date.now() + 60_000)
+    .run();
+  await invalidCodeReturn(expired);
+  await DB.prepare("UPDATE member_verification SET expires_at = 0").run();
+  await DB.prepare("UPDATE member_user SET email = ? WHERE email = ?")
+    .bind(newEmail, oldEmail)
+    .run();
+  await registerMember(DB, { email: oldEmail, name: "Replacement" });
+  await invalidCodeReturn(expired);
+  expect((await verify()).status).toBe(400);
+  expect(await DB.prepare("SELECT count(*) n FROM member_session").first("n")).toBe(1);
 });
 
 test("a code cannot replace another active member or follow a reassigned address", async () => {

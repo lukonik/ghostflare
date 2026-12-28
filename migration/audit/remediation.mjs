@@ -8681,6 +8681,58 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 228,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/components/pages/magic-link-page.jsx",
+        "Submit the first complete entry of the mailed code with the original account destination",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Verify a code from the original message and follow the returned address even after the email has aged",
+      ],
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Distinguish a failed Account Home sign-in from a success that dismisses itself",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Offer a new direct sign-in from the expired login warning on the guest account form",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Identify the expired login warning and underline the retry link",
+      ],
+    ],
+  },
+  {
+    issue: 228,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/members-api/controllers/router-controller.js",
+        "Return a verification redirect for correct first entry of a retained sign-in code after its lifetime",
+      ],
+      [
+        "ghost/core/server/services/members/single-use-token-provider.js",
+        "Check the total lifetime separately from the emailed digits before using the code",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Create no session after expiry and establish the same member on a new sign-in request",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Return to the requested account with the sign-in action and expiry error without forwarding credentials",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

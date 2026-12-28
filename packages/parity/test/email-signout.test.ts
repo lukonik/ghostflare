@@ -22,6 +22,7 @@ import {
 } from "../portal-email";
 import { freshOpen, portalRoot, routeAssets } from "../portal-fixture";
 import { singlePostFixture } from "../publication";
+import { pinnedPortal } from "../subscriber-browsers";
 
 const changed = import.meta.env.MODE === "changed";
 const memberPath = "/members/api/member/";
@@ -29,7 +30,7 @@ const sessionPath = "/members/api/session/";
 const address = "confirmed@example.test";
 
 const cases = viewports.flatMap((viewport) =>
-  ["link", "code", "correction", "dismissal"].map((via) => ({
+  ["link", "code", "correction", "dismissal", "expiry"].map((via) => ({
     viewport,
     via,
     width: viewport.width,
@@ -38,7 +39,7 @@ const cases = viewports.flatMap((viewport) =>
 
 test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, via }) => {
   await withMemberPublication(
-    async ({ page: staff, password, owner, openViewer, mailUrl, origin }) => {
+    async ({ page: staff, password, owner, openViewer, mailUrl, origin, setMemberTime }) => {
       await staffLogin(staff, fixture.email, password);
       await singlePostFixture(staff.request, origin);
       const reader = await openViewer();
@@ -48,9 +49,17 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
         [readerEmail, "signup"],
         [address, "updateEmail"],
         [address, "signin"],
+        [address, "signin"],
       ];
       async function check(email: string, signedIn: boolean, count: number, afterError = false) {
-        const expected = { uuid, email, status: "free", newsletters, name: null };
+        const expected = {
+          uuid,
+          email,
+          status: "free",
+          newsletters,
+          name: null,
+          enable_comment_notifications: true,
+        };
         if (signedIn) {
           expect(await identity(reader, true, email)).toBe(uuid);
           const profile = await json(await reader.request.get(memberPath), 200, "Reader profile");
@@ -65,7 +74,7 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
         expect(await list(email)).toMatchObject([{ ...expected, id }]);
         expect(await list(email === address ? readerEmail : address)).toEqual([]);
         const mail = await memberMail(mailUrl, [readerEmail, address]);
-        const awaitingSignIn = count === 3 && !signedIn;
+        const awaitingSignIn = count >= 3 && !signedIn;
         expect
           .soft(
             changed && awaitingSignIn ? mail.slice(0, 2) : mail,
@@ -74,7 +83,7 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
           .toEqual(delivery.slice(0, count));
       }
 
-      await routeAssets(reader);
+      await routeAssets(reader, pinnedPortal);
       const portal = portalRoot(reader);
       const home = portal.getByText("Your account", { exact: true });
       const signOut = portal.getByText("Sign out", { exact: true });
@@ -90,9 +99,9 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
         await reader.screenshot({
           path:
             "test-results/email-" +
-            (via === "link" ? "signout" : via) +
+            (via === "link" ? "signout" : via === "expiry" ? "code-expiry" : via) +
             "/" +
-            (worker ? "worker-" : "ghost-") +
+            (worker ? "worker-" : pinnedPortal ? "pin-" : "ghost-") +
             step +
             "-" +
             viewport.width +
@@ -141,21 +150,28 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
         )
           signInRequests.push(request.method() + " " + path);
       });
-      await email.fill(address);
-      await capture("signin");
-      const [sent] = await Promise.all([
-        reader.waitForResponse(
-          (r) =>
-            r.url() === origin + "/members/api/send-magic-link/" && r.request().method() === "POST",
-        ),
-        portal.getByRole("button", { name: "Continue", exact: true }).click(),
-      ]);
-      expect(sent.status()).toBe(201);
-      const input = sent.request().postDataJSON();
-      expect([input.email, input.emailType]).toEqual([address, "signin"]);
-      await portal.getByText(/check your email/i).waitFor();
-      await capture("inbox");
-      await check(address, false, 3);
+      async function requestSignIn(replacement = false) {
+        await email.fill(address);
+        if (!replacement) await capture("signin");
+        const [sent] = await Promise.all([
+          reader.waitForResponse(
+            (r) =>
+              r.url() === origin + "/members/api/send-magic-link/" &&
+              r.request().method() === "POST",
+          ),
+          portal.getByRole("button", { name: "Continue", exact: true }).click(),
+        ]);
+        expect(sent.status()).toBe(201);
+        const input = sent.request().postDataJSON();
+        expect([input.email, input.emailType]).toEqual([address, "signin"]);
+        await portal.getByText(/check your email/i).waitFor();
+        await capture(replacement ? "replacement" : "inbox");
+        await check(address, false, replacement ? 4 : 3);
+        return sent;
+      }
+      const sent = await requestSignIn();
+      // The first response body is no longer available after the redirect.
+      const originalRef = via === "expiry" ? (await sent.json()).otc_ref : undefined;
       async function closeAccountForm() {
         const close = portal.getByRole("button", { name: /^Close( popup)?$/ });
         const box = await close.boundingBox();
@@ -218,7 +234,9 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
         return "dismissed";
       }
       if (via === "dismissal") {
-        await submitSignInCode(reader, mailUrl, address, sent, "/#/portal/account/", afterRefusal);
+        await submitSignInCode(reader, mailUrl, address, sent, "/#/portal/account/", {
+          afterRefusal,
+        });
         expect(requests.filter((r) => r.startsWith("DELETE "))).toEqual(["DELETE " + sessionPath]);
         return;
       }
@@ -228,57 +246,136 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
         ),
         via === "link"
           ? followLink(reader, mailUrl, "signin", 3, address)
-          : submitSignInCode(
-              reader,
-              mailUrl,
-              address,
-              sent,
-              "/#/portal/account/",
-              via === "correction" ? afterRefusal : undefined,
-            ),
+          : submitSignInCode(reader, mailUrl, address, sent, "/#/portal/account/", {
+              afterRefusal: via === "correction" ? afterRefusal : undefined,
+              beforeEntry:
+                via === "expiry"
+                  ? async () => {
+                      assert(setMemberTime);
+                      await setMemberTime(Date.now() + 25 * 60 * 60 * 1000);
+                      await check(address, false, 3);
+                    }
+                  : undefined,
+            }),
       ]);
       expect(response.status()).toBe(302);
       const result = new URL(response.headers().location, origin);
-      expect
-        .soft(
-          !changed &&
-            result.origin === origin &&
-            result.pathname === "/" &&
-            result.searchParams.get("success") === "true" &&
-            result.searchParams.get("action") === "signin" &&
-            result.hash === "#/portal/account/" &&
-            result.searchParams.size === 2,
-          "Return to Account Home",
-        )
-        .toBe(true);
-      await home.waitFor();
-      await portal.getByText(address, { exact: true }).waitFor();
-      // Source opens a dedicated Portal document on the Worker after the
-      // common redirect. Check that hop before manually reopening the account.
-      const landing = new URL(reader.url());
-      expect(
-        landing.origin === origin &&
-          landing.pathname === (worker ? "/members/portal/" : "/") &&
-          landing.hash === "#/portal/account/" &&
-          landing.searchParams.get("success") === "true" &&
-          landing.searchParams.get("action") === "signin" &&
-          landing.searchParams.size === 2,
-        "Account landing screen",
-      ).toBe(true);
       const notification = worker
         ? reader
         : reader.frameLocator('iframe[title="portal-notification"]');
-      const welcome = notification.getByText("Welcome back!", { exact: true });
-      await welcome.waitFor();
-      const description = notification.getByText(/You've successfully signed in\./);
-      expect.soft(!changed && (await description.isVisible()), "Welcome message").toBe(true);
-      await capture("landing");
-      await check(address, true, 3);
-      await welcome.waitFor({ state: "hidden" });
-      await expect.poll(() => new URL(reader.url()).search === "").toBe(true);
-      expect(new URL(reader.url()).hash).toBe("#/portal/account/");
+      const portalPath = worker ? "/members/portal/" : "/";
+      const expired = via === "expiry";
+      function accountResult(url: URL, path: string) {
+        return (
+          url.origin === origin &&
+          url.pathname === path &&
+          url.hash === "#/portal/account/" &&
+          url.searchParams.get("success") === String(!expired) &&
+          url.searchParams.get("action") === "signin" &&
+          url.searchParams.get("errorCode") === (expired ? "TOKEN_EXPIRED" : null) &&
+          url.searchParams.size === (expired ? 3 : 2)
+        );
+      }
+      expect.soft(!changed && accountResult(result, "/"), "Return to Account Home").toBe(true);
+      // Source opens a separate Portal document on the Worker after the common redirect.
+      if (expired) {
+        expect((await response.headerValue("set-cookie")) === null).toBe(true);
+        if (worker) expect(response.headers()["cache-control"]).toContain("no-store");
+        await portal.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+        const warning = notification.getByText(/Could not sign in\. Login link expired\./);
+        const retry = notification.getByRole("link", { name: "Click here to retry", exact: true });
+        await retry.waitFor();
+        expect
+          .soft(!changed && accountResult(new URL(reader.url()), portalPath), "Expired landing")
+          .toBe(true);
+        expect.soft(!changed && (await warning.isVisible()), "Expired code warning").toBe(true);
+        expect
+          .soft(
+            !changed &&
+              (await email.inputValue()) === "" &&
+              (await email.isEditable()) &&
+              !(await home.isVisible()) &&
+              !(await signOut.isVisible()) &&
+              !(await portal.locator('input[name="otc"]').count()),
+            "Signed-out account form",
+          )
+          .toBe(true);
+        const href = await retry.getAttribute("href");
+        expect
+          .soft(
+            !changed && !!href && new URL(href, origin).href === origin + "/#/portal/signin",
+            "Retry target",
+          )
+          .toBe(true);
+        await check(address, false, 3, true);
+        await capture("expired");
+        await retry.click();
+        await reader.waitForURL(origin + portalPath + "#/portal/signin");
+        await email.waitFor();
+        expect
+          .soft(
+            !changed &&
+              (await email.inputValue()) === "" &&
+              (await email.isEditable()) &&
+              !(await retry.isVisible()),
+            "Clean sign-in form",
+          )
+          .toBe(true);
+        await check(address, false, 3);
+        await capture("retry");
+        const next = await requestSignIn(true);
+        expect((await next.json()).otc_ref !== originalRef, "New sign-in request").toBe(true);
+        const recovered = await submitSignInCode(reader, mailUrl, address, next, "/", {
+          replacement: true,
+        });
+        assert(recovered);
+        const target = new URL(recovered.headers().location, origin);
+        expect
+          .soft(
+            !changed &&
+              target.href === reader.url() &&
+              target.origin === origin &&
+              target.pathname === "/" &&
+              !target.hash &&
+              target.searchParams.size === 2 &&
+              target.searchParams.get("action") === "signin" &&
+              target.searchParams.get("success") === "true",
+            "Recovered on Source",
+          )
+          .toBe(true);
+        if (viewport.width === 390) await menu.click();
+        await reader
+          .locator(".gh-navigation-members")
+          .getByRole("link", { name: "Account", exact: true })
+          .waitFor();
+        await capture("recovered");
+        await check(address, true, 4);
+        const sequence = [
+          "POST /members/api/send-magic-link/",
+          "POST /members/api/verify-otc/",
+          "GET /members/",
+        ];
+        expect
+          .soft(changed ? [] : signInRequests, "One entry per request")
+          .toEqual([...sequence, ...sequence]);
+      } else {
+        await home.waitFor();
+        await portal.getByText(address, { exact: true }).waitFor();
+        expect(accountResult(new URL(reader.url()), portalPath), "Account landing screen").toBe(
+          true,
+        );
+        const welcome = notification.getByText("Welcome back!", { exact: true });
+        await welcome.waitFor();
+        const description = notification.getByText(/You've successfully signed in\./);
+        expect.soft(!changed && (await description.isVisible()), "Welcome message").toBe(true);
+        await capture("landing");
+        await check(address, true, 3);
+        await welcome.waitFor({ state: "hidden" });
+        await expect.poll(() => new URL(reader.url()).search === "").toBe(true);
+        expect(new URL(reader.url()).hash).toBe("#/portal/account/");
+      }
       await account(address);
-      await check(address, true, 3);
+      await check(address, true, expired ? 4 : 3);
       await capture("returned");
       await portal.getByText("Manage", { exact: true }).click();
       for (const name of [fixture.site, digest]) {
@@ -293,7 +390,7 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
       await capture("choices");
       expect(requests.filter((r) => r.startsWith("DELETE "))).toEqual(["DELETE " + sessionPath]);
     },
-    { port: 2985 },
+    { port: 2985, memberClock: via === "expiry" || via === "code" },
   );
 });
 
@@ -308,7 +405,7 @@ test("A direct sign-in by code returns to Source", async () => {
       await followLink(reader, mailUrl, "signup", 1, readerEmail);
       const uuid = await identity(reader, true, readerEmail);
       await signOut(reader);
-      await routeAssets(reader);
+      await routeAssets(reader, pinnedPortal);
       await freshOpen(reader, "/#/portal/signin");
       const portal = portalRoot(reader);
       await portal.getByRole("textbox", { name: /^Email/ }).fill(readerEmail);
