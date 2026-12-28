@@ -246,6 +246,8 @@ You can [change the pin while the question is hidden](../packages/parity/README.
 
 To [suspend the answer’s author](../packages/parity/README.md#moderate-a-reported-answer-in-admin), open the ellipsis on that answer and choose **Disable commenting**. Check the name before confirming. Leave **Hide all previous comments** clear to keep the discussion visible. Canceling resets the checkbox. The crossed-out speech bubble marks the member’s comments until you choose **Enable commenting**. Both actions keep the report.
 
+Checking [Hide all previous comments](../packages/parity/README.md#hide-previous-comments-across-articles) also hides the member’s published comments on other articles. A visible response stays below a placeholder for the hidden answer. **Enable commenting** lets the member post again. It leaves those comments hidden. Use **Show** on an individual comment to restore it.
+
 A member whose [commenting is disabled](../migration/remediation/G15d-suspended-report.md) can still report another member’s answer. Reopen the article after a permission change. The notice includes **Contact support**, which uses the default `noreply` address at the publication domain. Earlier likes remain visible. The member cannot change them, reply or edit their own comments until staff restore commenting.
 
 Choose **Edit** to [correct a saved question](../packages/parity/README.md#compare-edits-to-a-saved-comment). The caret starts at the end. Clearing the field disables **Save**. **Cancel** and **Escape** discard the change. **Save** updates the paragraph. In Chrome, **Ctrl+Enter** inserts a line break and saves. The byline shows **(edited)** and the reply stays visible.

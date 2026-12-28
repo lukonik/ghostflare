@@ -7489,6 +7489,90 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 206,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: ["bulk-suspension.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/comments/components/disable-commenting-dialog.tsx",
+        "Confirm the checked choice by keyboard on a reported answer",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-menu.tsx",
+        "Disable commenting with the answer ID and the checked option, then enable from the same hidden row",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-header.tsx",
+        "Distinguish a member restriction from the hidden status of two comments on different articles",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Keep the original report and direct reply on the answer through a bulk hide and permission change",
+      ],
+    ],
+  },
+  {
+    issue: 206,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/members.ts",
+        "Send hide_comments with the answer reason and refresh the Admin list after both permission changes",
+      ],
+    ],
+  },
+  {
+    issue: 206,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Switch from the main form to the disabled notice on both articles, including the empty discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Preserve the visible response below the hidden answer after restoring commenting",
+      ],
+    ],
+  },
+  {
+    issue: 206,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/member-commenting.ts",
+        "Apply the owner’s checked suspension and clear the reason on enable",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+        "Limit hiding to published messages from the suspended subscriber and keep them hidden on enable",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Apply the checked bulk status update across articles while preserving the report and relationships",
+      ],
+      [
+        "ghost/core/server/web/comments/routes.js",
+        "Refuse a new top-level comment on each article during the suspension",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Count published replies while retaining the path through a bulk-hidden answer",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Withhold both bulk-hidden bodies and redact the response snippet even after commenting resumes",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

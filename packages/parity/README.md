@@ -563,6 +563,29 @@ Like the linked answer as the questioner. From Admin, disable commenting for the
 
 The changed runs append `-other` to a copy of the observed link. Expect **Support destination** failures at both widths. The normal runs should pass. Compare the captures under `test-results/suspended-report/` with the [paired results](../../migration/remediation/G15d-suspended-report.md).
 
+## Hide previous comments across articles
+
+Use the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2969 and 2970 free. The [comparison](test/bulk-suspension.test.ts) uses local mail and two free subscribers under **All members**. The owner signs in only to Admin.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/bulk-suspension.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/bulk-suspension.test.ts --mode changed --reporter=verbose
+    pnpm parity test/bulk-suspension.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+At 1280 and 390 pixels, confirm **Disable commenting** on the reported answer with **Hide all previous comments** checked. Then choose **Enable commenting** from that answer. On fresh visits the subscriber regains the editor, the answer stays hidden above a visible response and the earlier article stays at zero comments.
+
+Expect eight deliberate failures per width in changed mode. The comparison alters the checkbox payload, report count, two redacted details, two public counts and both posting permissions in copies of the results. The ordinary runs save captures under `test-results/bulk-suspension/`. Match the `packaged`, `ghost` and `worker` prefixes by viewer, article, stage and width. See [results and limits](../../migration/remediation/G15d-bulk-suspension.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

@@ -182,5 +182,5 @@ export async function reportedAnswer(
   const row = rows.filter({ hasText: readerName });
   await row.waitFor();
   expect(await row.innerText()).toContain(initialRoutes.text);
-  return { id, child, postId, width, before, visit, queue, readerId, publicPath, rows, row };
+  return { id, child, postId, path, width, before, visit, queue, readerId, publicPath, rows, row };
 }
