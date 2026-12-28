@@ -6201,7 +6201,7 @@
         "classification": "port",
         "target": "apps/worker/src/members/portal.tsx handles sign-in, profile updates and newsletter choices. The reference browser uses the pinned Portal script. Compare tier changes and billing redirects separately.",
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
-        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213],
+        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214],
         "status": "in-progress",
         "evidence": [
           "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts.",
@@ -6217,7 +6217,8 @@
           "#210 · G15d · migration/remediation/G15d-empty-plans.md · packages/parity/test/empty-plans.test.ts · At both widths, direct visits and Upgrade now on both sites showed the notice without a support link. Back led to the current account link. Closing returned to Source and preserved the free subscription.",
           "#211 · G15d · migration/remediation/G15d-portal-help.md · packages/parity/test/portal-help.test.ts · On both sites at both widths with either support setting, profile Back restored help after the shortcut and Home after Edit. Close returned to the homepage or article. Subscriber state stayed unchanged.",
           "#212 · G16a · migration/remediation/G16a-email-change.md · packages/parity/test/email-change.test.ts · Compare Back, Save, pending and confirmed addresses and both notices at 1280 and 390 pixels through Account Home and newsletter help.",
-          "#213 · G16a · migration/remediation/G16a-email-occupied.md · packages/parity/test/email-occupied.test.ts · Compare Edit and the newsletter help shortcut at 1280 and 390 pixels with two free subscribers. Reopen both profiles and check their separate newsletter choices."
+          "#213 · G16a · migration/remediation/G16a-email-occupied.md · packages/parity/test/email-occupied.test.ts · Compare Edit and the newsletter help shortcut at 1280 and 390 pixels with two free subscribers. Reopen both profiles and check their separate newsletter choices.",
+          "#214 · G16a · migration/remediation/G16a-email-signout.md · packages/parity/test/email-signout.test.ts · Compare the single-session DELETE, Source guest navigation, sign-in at the confirmed address and newsletter switches at both widths."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6233,7 +6234,8 @@
           "#210 · Independent review found that the Worker stayed in Portal after closing from an article with a non-ASCII slug. The new comparison passed on each publication’s own permalink after correction. Eight visual pairs show the same actions. Initial phone focus, credit clipping on Ghost and the background still differ. See migration/remediation/G15d-empty-plans.md.",
           "#211 · Independent review found the missing article return and an unchecked first Tab on help. The extended comparison covers both. Sixteen screenshot pairs show the shortcut and the same profile fields. Email editing and help layout remain open. See migration/remediation/G15d-portal-help.md.",
           "#212 · G16a · migration/remediation/G16a-email-change.md · Independent visual review compared both profile routes and notices. Focus styling, the separate Portal backdrop and the desktop help offset differ.",
-          "#213 · G16a · migration/remediation/G16a-email-occupied.md · Independent visual review covered 32 pairs. Both routes gave the same notice and selections. Focus styling, panel position, spacing and the backdrop differ."
+          "#213 · G16a · migration/remediation/G16a-email-occupied.md · Independent visual review covered 32 pairs. Both routes gave the same notice and selections. Focus styling, panel position, spacing and the backdrop differ.",
+          "#214 · G16a · migration/remediation/G16a-email-signout.md · Independent visual review compared 12 pairs. Guest navigation and account controls agree. Code entry, focus styling, labels and the page behind Portal differ."
         ],
         "operations": [
           {
@@ -6643,6 +6645,38 @@
             "target": "apps/worker/src/members/portal.tsx · Retain the current email and show the pending notice for both destinations.",
             "gaps": ["G16"],
             "issues": [213]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-footer.tsx",
+            "operation": "Offer Sign out on Account Home after confirming the new member address",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Keep the footer action on the same free subscriber’s account.",
+            "gaps": ["G16"],
+            "issues": [214]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/account-home-page.tsx",
+            "operation": "Dispatch a sign-out for the current member from the account footer",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Send the displayed member UUID with the request and reload on an account switch.",
+            "gaps": ["G16"],
+            "issues": [214]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Send the single-session DELETE as JSON and return to the publication root on success",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Send all set to false and replace the current page with the homepage after 204.",
+            "gaps": ["G16"],
+            "issues": [214]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Request a sign-in link from the guest account screen for the newly confirmed address",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Offer sign-in and request the returning subscriber’s link. Code entry remains open.",
+            "gaps": ["G16"],
+            "issues": [214]
           }
         ]
       }
@@ -7152,7 +7186,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207, 208, 212, 213
+          206, 207, 208, 212, 213, 214
         ],
         "operations": [
           {
@@ -13327,6 +13361,38 @@
             "target": "apps/worker/src/members/index.ts · Stop before delivery when the destination belongs to the second member.",
             "gaps": ["G02", "G16"],
             "issues": [213]
+          },
+          {
+            "path": "ghost/core/server/web/members/app.js",
+            "operation": "Route the JSON session DELETE from Portal after the address change",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Read the explicit single-session request before checking the current member.",
+            "gaps": ["G02", "G16"],
+            "issues": [214]
+          },
+          {
+            "path": "ghost/core/server/services/members/middleware.js",
+            "operation": "Return 204 after the member signs out with the new address",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Finish the current reader’s sign-out independently of the owner’s Admin access.",
+            "gaps": ["G02", "G16"],
+            "issues": [214]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-ssr.js",
+            "operation": "End the current member session and clear its cookies after email confirmation",
+            "classification": "replace",
+            "target": "apps/worker/src/members/index.ts · Delete the current Better Auth session and expire both member cookies using session.ts.",
+            "gaps": ["G02", "G16"],
+            "issues": [214]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Resolve the same free subscriber on return by sign-in link without applying signup newsletters",
+            "classification": "replace",
+            "target": "apps/worker/src/members/session.ts · Complete Better Auth sign-in for the existing member at the confirmed address.",
+            "gaps": ["G02", "G16"],
+            "issues": [214]
           }
         ],
         "status": "in-progress",
@@ -13479,7 +13545,8 @@
           "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · The stored restriction survived expiry and a successful post. A repeated top-level submission changed from 403 to 201. The original discussion and report persisted.",
           "#208 · G15d · migration/remediation/G15d-support-address.md · packages/parity/test/support-address.test.ts · Owner writes returned 200 and fresh Admin and Content reads agreed. The subscriber’s 403 and invalid input’s 422 preserved the default. The suspension, report and discussion persisted.",
           "#212 · G16a · migration/remediation/G16a-email-change.md · packages/parity/test/email-change.test.ts · Match the email request and local confirmation, both inboxes, signed identity, Admin ID, newsletter choices and owner continuity. apps/worker/test/member-email.test.ts covers Worker guards.",
-          "#213 · G16a · migration/remediation/G16a-email-occupied.md · packages/parity/test/email-occupied.test.ts · Check the 201 response and its exact body against local delivery. Verify both identities, Admin records and the independent owner before and after the request and on fresh visits."
+          "#213 · G16a · migration/remediation/G16a-email-occupied.md · packages/parity/test/email-occupied.test.ts · Check the 201 response and its exact body against local delivery. Verify both identities, Admin records and the independent owner before and after the request and on fresh visits.",
+          "#214 · G16a · migration/remediation/G16a-email-signout.md · packages/parity/test/email-signout.test.ts · Check the active email, member UUID, Admin ID, optional newsletter, both inboxes and owner access before and after sign-out and on return."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -13629,7 +13696,8 @@
           "#207 · The comparison uses wall time on local SQLite and D1, away from the exact expiry instant. Clock skew and concurrent moderation remain separate. See migration/remediation/G15d-suspension-expiry.md.",
           "#208 · The self-hosted case had no verification step. Managed domains, delivery and changes in an already open tab remain separate. See migration/remediation/G15d-support-address.md.",
           "#212 · G16a · migration/remediation/G16a-email-change.md · Independent review found a regression with two pending signup links. Binding on first open preserves choices on sequential opens. Simultaneous confirmations and billing remain open.",
-          "#213 · G16a · migration/remediation/G16a-email-occupied.md · Independent review prompted explicit notice checks on fresh visits by both members. Case variants, other collations and competing changes remain open."
+          "#213 · G16a · migration/remediation/G16a-email-occupied.md · Independent review prompted explicit notice checks on fresh visits by both members. Case variants, other collations and competing changes remain open.",
+          "#214 · G16a · migration/remediation/G16a-email-signout.md · Independent review confirmed the request correction and prompted a second stale account check with the JSON body in packages/parity/test/member-portal.test.ts. Other browsers and all-device sign-out remain separate."
         ]
       }
     },

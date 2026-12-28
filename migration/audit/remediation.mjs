@@ -7985,6 +7985,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 214,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-signout.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-footer.tsx",
+        "Offer Sign out on Account Home after confirming the new member address",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/account-home-page.tsx",
+        "Dispatch a sign-out for the current member from the account footer",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Send the single-session DELETE as JSON and return to the publication root on success",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Request a sign-in link from the guest account screen for the newly confirmed address",
+      ],
+    ],
+  },
+  {
+    issue: 214,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/app.js",
+        "Route the JSON session DELETE from Portal after the address change",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Return 204 after the member signs out with the new address",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "End the current member session and clear its cookies after email confirmation",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Resolve the same free subscriber on return by sign-in link without applying signup newsletters",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

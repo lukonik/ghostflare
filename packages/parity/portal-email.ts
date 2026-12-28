@@ -9,6 +9,20 @@ const sessionPath = "/members/api/session/";
 const emailPath = memberPath + "email/";
 export const pendingEmailNotice = "Check your inbox to verify email update";
 
+export async function memberMail(mailUrl: string, addresses: string[]) {
+  const response = await fetch(mailUrl);
+  expect(response.status).toBe(200);
+  const messages: { to: string; memberLink?: string }[] = await response.json();
+  // Include every member link and all mail to the test inboxes, even if
+  // no link was recognized. Keep the links themselves out of comparisons.
+  return messages
+    .filter(({ to, memberLink }) => memberLink || addresses.includes(to))
+    .map(({ to, memberLink }) => [
+      to,
+      memberLink ? new URL(memberLink).searchParams.get("action") : null,
+    ]);
+}
+
 export function watchEmailSave(reader: Page) {
   const portal = portalRoot(reader);
   const requests: string[] = [];

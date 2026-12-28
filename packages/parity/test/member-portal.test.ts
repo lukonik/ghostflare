@@ -254,11 +254,15 @@ test.runIf(worker)("Stale Portal controls cannot update or sign out the next rea
       toggle.click(),
     ]);
     expect(rejected.status()).toBe(409);
-    const staleLogout = await page.request.delete("/members/api/session/", {
-      headers: { "X-Ghostflare-Member": String(first) },
-    });
-    expect(staleLogout.status()).toBe(409);
-    await identity(page, true, email);
+    // Check both an older tab and the current Portal's explicit single-session request.
+    for (const data of [undefined, { all: false }]) {
+      const staleLogout = await page.request.delete("/members/api/session/", {
+        headers: { "X-Ghostflare-Member": String(first) },
+        data,
+      });
+      expect(staleLogout.status()).toBe(409);
+      await identity(page, true, email);
+    }
     const result = await second.request.get("/members/api/member/");
     expect((await result.json()).newsletters.map((item: { name: string }) => item.name)).toEqual([
       fixture.site,

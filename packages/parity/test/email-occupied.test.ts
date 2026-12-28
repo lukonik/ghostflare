@@ -11,7 +11,7 @@ import {
   worker,
 } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
-import { pendingEmailNotice, watchEmailSave } from "../portal-email";
+import { memberMail, pendingEmailNotice, watchEmailSave } from "../portal-email";
 import { freshOpen, portalRoot, routeAssets } from "../portal-fixture";
 import { openHelp } from "../portal-support";
 import { singlePostFixture } from "../publication";
@@ -22,18 +22,8 @@ const unused = "unused@example.test";
 const digest = "Sunday digest";
 const memberPath = "/members/api/member/";
 
-async function inboxes(mailUrl: string) {
-  const response = await fetch(mailUrl);
-  expect(response.status).toBe(200);
-  const messages: { to: string; memberLink?: string }[] = await response.json();
-  // Ignore staff notifications. Include all member links and every message
-  // to a test address, even a message with no recognizable link.
-  return messages
-    .filter(({ to, memberLink }) => memberLink || [readerEmail, peerEmail, unused].includes(to))
-    .map(({ to, memberLink }) => [
-      to,
-      memberLink ? new URL(memberLink).searchParams.get("action") : null,
-    ]);
+function inboxes(mailUrl: string) {
+  return memberMail(mailUrl, [readerEmail, peerEmail, unused]);
 }
 
 const cases = viewports.flatMap((viewport) =>

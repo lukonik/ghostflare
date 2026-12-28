@@ -734,6 +734,25 @@ try {
 
 Expect nine failed comparisons per case in changed mode. It reverses the response check, clears the notice, adds an unexpected message or removes the expected one, shows the notice on both fresh visits and reverses four newsletter selections on copies of the observations. Normal mode should pass all eight cases. Pair the captures in `test-results/email-occupied/` by step, destination, route and width. Repeat the [new address comparison](#verify-a-new-member-email-address) to exercise the [shared Save checks](portal-email.ts) through confirmation. See [results and limits](../../migration/remediation/G16a-email-occupied.md).
 
+## Sign out after confirming a new email
+
+Follow the [new address setup](#verify-a-new-member-email-address) with ports 2985 and 2986 available. The [comparison](test/email-signout.test.ts) uses separate owner and subscriber contexts, an optional newsletter and isolated local inboxes. Keep logs and sign-in links private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/email-signout.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-signout.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Expect eight deliberate failures per width. Changed mode alters copies of the email change response check, notice, sign-out body, destination, guest account visibility, sign-in mail and both newsletter selections. The live sign-out still targets only the current session. Normal mode should pass at both widths. Pair the six states per width in `test-results/email-signout/`. Repeat [the occupied address checks](#compare-an-occupied-address-with-an-unused-one) for the shared mail helper and [the adjacent comparisons](../../migration/remediation/G16a-email-signout.md#reproduce) for stale controls and membership settings.
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

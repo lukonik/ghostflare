@@ -350,7 +350,8 @@ export function MemberPortal() {
     try {
       const response = await fetch("/members/api/session/", {
         method: "DELETE",
-        headers: { "X-Ghostflare-Member": member.uuid },
+        headers: { "Content-Type": "application/json", "X-Ghostflare-Member": member.uuid },
+        body: JSON.stringify({ all: false }),
       });
       if (response.status === 409) return location.reload();
       if (response.status !== 204) throw new Error();
