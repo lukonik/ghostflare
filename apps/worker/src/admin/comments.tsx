@@ -229,7 +229,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
           inThread
             ? "mt-4 flex flex-wrap items-center gap-3 text-[12px] text-[#6a6b6d]"
             : selected
-              ? "flex flex-wrap items-center gap-3 text-xs text-[#6a6b6d]"
+              ? "flex flex-nowrap items-center gap-3 text-xs text-[#6a6b6d]"
               : "flex flex-wrap items-center gap-3 text-sm text-gray-600"
         }
       >
@@ -404,6 +404,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
             {comments.map((comment) => {
               const { id, status, created_at, pinned, member, post } = comment;
               const hidden = status === "hidden";
+              const dim = hidden ? "opacity-50" : "";
               const name = member?.name || "Member";
               return (
                 <article
@@ -411,57 +412,63 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                   data-testid="comment-list-row"
                   className="flex gap-3 pt-4 pb-8 font-['Koenig_Inter',sans-serif] text-[13px] leading-[1.5] tracking-[0.1px] text-[#0b0c0d] md:py-6"
                 >
-                  <span className="mt-0.5 shrink-0" aria-hidden>
+                  <span className={`mt-0.5 shrink-0 ${dim}`} aria-hidden>
                     <Portrait compact member={member} />
                   </span>
                   <div className="min-w-0 grow">
                     {/* Keep Ghost's text measure next to the thumbnail column and wide analytics rail. */}
                     <div className={selected ? "lg:mr-[152px]" : "lg:mr-[152px] xl:mr-[596px]"}>
-                      <header className="flex items-center gap-1">
-                        <strong className="inline-flex max-w-3/5 shrink-0 items-center gap-1 text-sm leading-5 font-semibold">
-                          <span className="truncate">{name}</span>
-                          {member?.can_comment === false && (
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={<span />}
-                                data-testid="commenting-disabled-indicator"
-                                aria-label="Comments disabled"
-                                role="img"
-                              >
-                                <MessageCircleOff
-                                  size={14}
-                                  className="text-[#88898c]"
-                                  aria-hidden
-                                />
-                              </TooltipTrigger>
-                              <TooltipContent className="z-50 rounded-md bg-black px-2 py-1 text-xs text-white">
-                                Comments disabled
-                              </TooltipContent>
-                            </Tooltip>
-                          )}
-                        </strong>
-                        <Dot size={16} className="shrink-0 text-[#88898c]/50" aria-hidden />
-                        <time
-                          className="shrink-0 text-xs text-[#88898c]"
-                          title={timeFormat.format(new Date(created_at))}
-                          dateTime={created_at}
-                        >
-                          {timestamp(created_at)}
-                        </time>
-                        {post && (
-                          <span className="truncate text-[#626568]">
-                            on{" "}
-                            <span className={selected ? "font-medium" : undefined}>
-                              {post.title}
+                      <header className="flex items-center gap-2">
+                        <div className={`flex min-w-0 items-center gap-1 ${dim}`}>
+                          <strong className="inline-flex max-w-3/5 shrink-0 items-center gap-1 text-sm leading-5 font-semibold">
+                            <span className="truncate">{name}</span>
+                            {member?.can_comment === false && (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={<span />}
+                                  data-testid="commenting-disabled-indicator"
+                                  aria-label="Comments disabled"
+                                  role="img"
+                                >
+                                  <MessageCircleOff
+                                    size={14}
+                                    className="text-[#88898c]"
+                                    aria-hidden
+                                  />
+                                </TooltipTrigger>
+                                <TooltipContent className="z-50 rounded-md bg-black px-2 py-1 text-xs text-white">
+                                  Comments disabled
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+                          </strong>
+                          <Dot size={16} className="shrink-0 text-[#88898c]/50" aria-hidden />
+                          <time
+                            className="shrink-0 text-xs text-[#88898c]"
+                            title={timeFormat.format(new Date(created_at))}
+                            dateTime={created_at}
+                          >
+                            {timestamp(created_at)}
+                          </time>
+                          {post && (
+                            <span className="truncate text-[#626568]">
+                              on{" "}
+                              <span className={selected ? "font-medium" : undefined}>
+                                {post.title}
+                              </span>
                             </span>
+                          )}
+                        </div>
+                        {hidden && (
+                          <span className="inline-flex h-[18px] shrink-0 items-center rounded-full bg-[#ebecee] px-[7px] text-[11px] font-semibold tracking-normal text-[#0b0c0d]/70">
+                            Hidden
                           </span>
                         )}
-                        {hidden && <span className="rounded bg-gray-100 px-2 text-xs">Hidden</span>}
                         {pinned && <span className="rounded bg-gray-100 px-2 text-xs">Pinned</span>}
                       </header>
                       <ReplyContext comment={comment} params={params} />
                       <div
-                        className="mt-2 mb-3 text-sm leading-[1.5] wrap-break-word [&_blockquote]:border-l-[3px] [&_blockquote]:pl-3"
+                        className={`mt-2 mb-3 text-sm leading-[1.5] wrap-break-word [&_blockquote]:border-l-[3px] [&_blockquote]:pl-3 ${dim}`}
                         data-testid="comment-content"
                       >
                         {status === "deleted"

@@ -713,13 +713,13 @@ Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-a
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
-pnpm parity test/source-moderation.test.ts --reporter=verbose
+pnpm parity test/source-moderation.test.ts -t "Hide and restore" --reporter=verbose
 try {
   $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
   foreach ($site in "0", "1") {
     $env:PARITY_WORKER = $site
-    pnpm parity test/source-moderation.test.ts --mode changed --reporter=verbose
-    pnpm parity test/source-moderation.test.ts --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t "Hide and restore" --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t "Hide and restore" --reporter=verbose
     pnpm parity test/view-on-post.test.ts --mode changed --reporter=verbose
     pnpm parity test/view-on-post.test.ts --reporter=verbose
   }
@@ -756,6 +756,29 @@ try {
 In the answer panel choose **View on post** beside the two links. Once the highlight clears, open that message’s menu and follow **View in admin**. Check the new tab for one answer with a report and one reply. Choose **Show all comments**, then use browser Back. The same answer should return without a third list request. Repeat on “Thank you.” and check for zero reports and replies. Use a pointer at 1280 pixels and Enter on the Source link and Show all comments at 390 pixels.
 
 Changed mode substitutes the other reply’s ID in each observation. Expect four **selected ID** failures, then a pass on each restored run. Compare the captures under `test-results/view-in-admin/` by message, stage and width. See [results and limits](../../migration/remediation/G15d-view-in-admin.md).
+
+## Open a hidden reply in Admin
+
+Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2929 and 2930 free. The [two cases](test/source-moderation.test.ts) use separate publications with the same reported answer, local mail and an owner signed in only as staff.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/source-moderation.test.ts -t "View in admin" --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t "View in admin" --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t "View in admin" --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+[Hide the answer or its response](#hide-and-restore-a-reply-on-source). Before restoring it, choose **View in admin** on the hidden reply. Check the dimmed message, full-strength Hidden badge, Show button, parent link and counts. Choose **Show all comments** and use Back. Close the new tab and restore the reply in the original article. Compare the reader views, report and permissions at each stage.
+
+Changed mode substitutes the published count and the other reply’s ID in the observations. Expect four **Owner count** and four **selected ID** failures per site. Compare the menu, selection, full list and Back captures by width and reply in `test-results/hidden-in-admin/`. See the [shared selection checks](admin-selection.ts) and [results](../../migration/remediation/G15d-hidden-in-admin.md).
 
 ## Compare discussion sorting
 

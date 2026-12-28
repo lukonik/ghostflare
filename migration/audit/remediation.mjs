@@ -6125,6 +6125,102 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 187,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/comments/comments.tsx",
+        "Switch from the hidden reply to the dated list and restore the ID selection on Back",
+      ],
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Dim the hidden reply’s portrait and context while retaining Show and Comment actions in the selected and full lists",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-header.tsx",
+        "Dim the hidden author and post line while leaving the Hidden badge at full opacity",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-content.tsx",
+        "Display the hidden answer’s two links or the hidden response at half opacity for staff",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Keep the hidden answer’s reply link and report available and the hidden response’s zero counts inactive",
+      ],
+    ],
+  },
+  {
+    issue: 187,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Load the hidden reply by ID with its author, post, counts and parent and then request the default dated list",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/query-client.ts",
+        "Restore the hidden reply from the selected list on immediate Back without another browse",
+      ],
+    ],
+  },
+  {
+    issue: 187,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Open Admin from the hidden reply’s menu without Copy link and keep Show comment available on return",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Retain the hidden reply during a separate Admin visit and restore it on the original article",
+      ],
+    ],
+  },
+  {
+    issue: 187,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/components/ui/badge.tsx",
+        "Distinguish the Hidden label from the faded reply header on both list views",
+      ],
+    ],
+  },
+  {
+    issue: 187,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/comments.js",
+        "Restrict both hidden reply selections and visibility changes to the staff owner among the four visitors",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Preserve the report, author permissions and staff context through the hidden list visit and restoration",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Keep hidden replies in the staff list and staff counts while excluding them from the public totals",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Retain the hidden answer’s original snippet for the staff response row while redacting it on fresh reader views",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

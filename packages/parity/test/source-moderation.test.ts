@@ -1,6 +1,7 @@
 import type { Page, Request } from "playwright";
 import { expect, test } from "vitest";
-import { adminThreads } from "../admin-thread-fixture";
+import { type Listing, viewInAdmin } from "../admin-selection";
+import { adminThreads, watchComments } from "../admin-thread-fixture";
 import {
   adminComments,
   json,
@@ -33,12 +34,20 @@ async function checkLinks(page: Page) {
 test("Hide and restore a reply on Source from the Admin thread", () => moderate("response"));
 test("Hide and restore a reported answer above a visible response", () => moderate("answer"));
 
-async function moderate(selection: "answer" | "response") {
+test("View in admin from the hidden reported answer before restoring it on Source", () =>
+  moderate("answer", true));
+test("View in admin from the hidden response before restoring it on Source", () =>
+  moderate("response", true));
+
+async function moderate(selection: "answer" | "response", openHidden = false) {
+  const previous: Listing = [];
   const answer = selection === "answer";
   const index = answer ? 1 : 2;
   const folder = answer ? "answer-moderation" : "source-moderation";
-  await withReplyReaders(2925, async (staff, author, reader, authorId, openViewer) => {
+  const port = openHidden ? 2929 : 2925;
+  await withReplyReaders(port, async (staff, author, reader, authorId, openViewer) => {
     const guest = await openViewer();
+    const discussion = await adminThreads(staff, author, reader, authorId, guest);
     const {
       id,
       child,
@@ -51,7 +60,7 @@ async function moderate(selection: "answer" | "response") {
       verifyAccess,
       verifyPanel,
       verifyUnchanged,
-    } = await adminThreads(staff, author, reader, authorId, guest);
+    } = discussion;
     const context = staff.context();
     if (width === 1280) await loadLocalComments(context, bundle);
     await loadLocalComments(guest, bundle);
@@ -68,7 +77,7 @@ async function moderate(selection: "answer" | "response") {
     const queue = await reportQueue(staff);
     const payload = (status: string) => ({ comments: [{ id: reply, status }] });
     const capture = async (page: Page, scene: string) => {
-      if (!changed)
+      if (!changed && !openHidden)
         await page.screenshot({
           animations: "disabled",
           path: "test-results/" + folder + "/" + [target, scene, width].join("-") + ".png",
@@ -174,8 +183,10 @@ async function moderate(selection: "answer" | "response") {
         ),
       );
     }
+    const panelReads = watchComments(staff);
     await row.getByTestId("replies-metric").click();
     await verifyPanel("answer");
+    await discussion.verifyReads("answer", panelReads.requests);
     await panel
       .getByRole("button", { name: "Comment actions" })
       .nth(index - 1)
@@ -255,6 +266,19 @@ async function moderate(selection: "answer" | "response") {
         expect(await action.isEnabled(), command).toBe(true);
         await capture(article, "menu-" + stage);
         if (stage === "restored") break;
+        if (hidden && openHidden) {
+          await viewInAdmin(
+            article,
+            [guest, author, reader],
+            discussion,
+            previous,
+            selection,
+            "hidden",
+          );
+          await article.bringToFront();
+          await root.getByTestId("more-button").nth(index).locator("button").click();
+          await action.waitFor();
+        }
         if (width === 390) await action.press("Enter");
         else await action.click();
         await menu.waitFor({ state: "hidden" });
@@ -311,6 +335,9 @@ async function moderate(selection: "answer" | "response") {
       await article.close();
     }
     await verifyAccess(answerThread);
+    expect(panelReads.requests).toHaveLength(2);
+    panelReads.stop();
     await verifyUnchanged();
+    previous.unshift(...discussion.listing);
   });
 }
