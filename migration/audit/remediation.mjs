@@ -8533,6 +8533,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 225,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/actions.js",
+        "Use ordinary sign-out from Account Home when the reader also has another browser",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Request single-session sign-out and return the caller to the publication root while the second browser stays signed in",
+      ],
+    ],
+  },
+  {
+    issue: 225,
+    finding: "G16a",
+    group: "ghost",
+    tests: ["member-signout.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/web/members/app.js",
+        "Accept the bodyless and both JSON forms of member sign-out",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "End the selected sessions with an empty 204 while preserving independent staff access",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Choose between signing out this browser and all browsers for the current subscriber",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Limit all-device sign-out to the active member and resolve the same subscriber on a new sign-in",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Invalidate the member’s other browser on all-device sign-out without changing newsletter choices",
+      ],
+      [
+        "ghost/core/frontend/web/site.js",
+        "Apply the current browser’s membership on the next visit to the warm members-only article",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -911,6 +911,36 @@ The same browser reads `GET /members/api/entitlements` before requesting the add
 
 Compare the 26 sets of captures under `test-results/email-pending-signout/` by step, action and width. Only signed-out visits have a `guest` frame. The reader should see **Sign in** and **Subscribe** while Admin still lists the original address. After following the verification link in the same browser, reopen **Edit** and **Manage**. Both visits should show the new address with Sunday digest and Comments on. See [results and limits](../../migration/remediation/G16a-email-pending-signout.md) and repeat [sign-out after confirmation](#sign-out-after-confirming-a-new-email) for the shared controls.
 
+## Compare member sign-out across browsers
+
+Use the [local email setup](#verify-a-new-member-email-address) and [pinned Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`. Leave loopback ports 2997 and 2998 free. The [comparison](test/member-signout.test.ts) starts a fresh publication for each sign-out choice. Keep all mail, credentials, links, signed responses, captures and logs private.
+
+Run these commands in PowerShell from the workspace root. The three direct requests need no Portal bundle. Repeat the Account Home control with both builds of Portal 2.72.0.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    $filter = @()
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+      $filter = @("-t", "portal")
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/member-signout.test.ts @filter --mode changed --reporter=verbose
+    pnpm parity test/member-signout.test.ts @filter --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Two separate Chrome contexts sign in by local mail as the same subscriber. A third reader has a different account. The owner signs in only to Admin. The second browser visits the warm article before the comparison makes a profile, identity or entitlement request there. Only **all** should sign that browser out. Signing back in on the first browser should leave the second browser in its previous state.
+
+Changed mode should catch 82 differences each for **default** and **single**, 72 for **all** and 84 for **portal**. Expect all four restored visits to pass, plus the separate pinned Portal visit. Pair the 1280 × 720 captures under `test-results/member-signout/` by choice, step and browser. See the [expected states and review](../../migration/remediation/G16a-browser-signout.md). Repeat the [pending confirmation](#sign-out-before-confirming-a-new-email) and [complimentary tier](#compare-paid-tiers-and-access) controls separately.
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.
