@@ -6969,6 +6969,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 198,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Recover both pins and their order when the owner reloads after the repeat",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Select each question in turn and offer Unpin on the older of two pinned questions",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Keep the linked answer and response with the older question as it moves past the newer pin",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pinned-label.tsx",
+        "Show two independent owner controls or two static reader labels and activate the last remaining pin",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Refresh Best when the owner adds a second pin or removes one of two pins",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Read both pin states together on page one after each menu or byline action",
+      ],
+    ],
+  },
+  {
+    issue: 198,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Address each pin write to the selected question after the two rows exchange places",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Reject pin changes to either question by guests and subscribers including the two question authors",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Preserve the first pin time on a repeated true value and clear each pin separately",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Order two published questions by descending pin time before the Best tie-break on staff and public reads",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Expose each published pin independently in public lists and both question details through both removals",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Identify the public discussion and the selected detail for invalidation even when the first pin is repeated",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

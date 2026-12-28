@@ -28,8 +28,17 @@ test("Hide a pinned question in Best and show it on a fresh visit", () => compar
 test("Change the pin on a hidden question in Best and show it again", () =>
   comparePin("change-hidden"));
 
-function comparePin(flow: "hide" | "unpin" | "change-hidden") {
+test("Repeat the first of two published pins in Best and remove both", { timeout: 120_000 }, () =>
+  comparePin("two"),
+);
+
+type Question = "older" | "newer";
+// Expected pins in display order, most recently set first.
+type Pins = readonly Question[];
+
+function comparePin(flow: "hide" | "unpin" | "change-hidden" | "two") {
   const { folder, port } = {
+    two: { folder: "two-pins", port: 2955 },
     unpin: { folder: "pin-question", port: 2949 },
     hide: { folder: "hidden-pin", port: 2951 },
     "change-hidden": { folder: "change-hidden-pin", port: 2953 },
@@ -47,17 +56,9 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
     if (width === 1280) await loadLocalComments(staff, bundle);
     await loadLocalComments(guest, bundle);
     const url = new URL("/sunday-crossing-" + width + "/", staff.url()).href;
-    const path = adminComments + id + "/";
     const discussion = "post/" + postId + "/";
-    const browse =
-      adminComments +
-      discussion +
-      "?" +
-      new URLSearchParams({
-        limit: "20",
-        page: "1",
-        order: "count__net_score desc, created_at desc",
-      });
+    const best = { limit: "20", page: "1", order: "count__net_score desc, created_at desc" };
+    const browse = adminComments + discussion + "?" + new URLSearchParams(best);
     const reports = async () =>
       json(await staff.request.get(adminComments + child + "/reports/"), 200, "Reported answer");
     const report = await reports();
@@ -72,17 +73,18 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
     const newer = {
       id: other.id,
       parent_id: null,
-      pinned: false,
+      created_at: other.created_at,
       html: "<p>Which day?</p>",
       member: { name: readerName },
       status: "published",
       replies: [],
     };
     const responseId = before[0].replies[1].id;
-    function questions(pinned: boolean, hidden = false, publicRead = false) {
+    const ids = { older: id, newer: other.id };
+    function questions(pins: Pins, hidden = false, publicRead = false) {
       const selected = {
         id,
-        pinned,
+        pinned: pins.includes("older"),
         parent_id: null,
         html: hidden && publicRead ? null : "<p>Which pier?</p>",
         status: hidden ? "hidden" : "published",
@@ -108,9 +110,13 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
           },
         ],
       };
-      return pinned ? [selected, newer] : [newer, selected];
+      const later = { ...newer, pinned: pins.includes("newer") };
+      return pins[0] === "older" ? [selected, later] : [later, selected];
     }
-    const payload = (pinned: boolean) => ({ comments: [{ id, pinned }] });
+    const path = (which: Question) => adminComments + ids[which] + "/";
+    const payload = (which: Question, pinned: boolean) => ({
+      comments: [{ id: ids[which], pinned }],
+    });
     const visibility = (hidden: boolean) => ({
       comments: [{ id, status: hidden ? "hidden" : "published" }],
     });
@@ -132,22 +138,27 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
         });
     }
     const root = thread(staff);
-    const label = root.getByTestId("pinned-comment-label");
     const menu = root.getByTestId("comment-context-menu-inner");
-    async function view(page: Page, scene: string, pinned: boolean, hidden = false) {
+    async function view(page: Page, scene: string, pins: Pins, hidden = false) {
+      const pinned = pins.includes("older");
+      const olderFirst = pins[0] === "older";
       const owner = page === staff;
       const placeholder = hidden && !owner;
       const frame = thread(page);
       const rows = frame.getByTestId("animated-comment");
       const earlier = ["Which pier?", initialRoutes.text, "Thank you."];
       if (placeholder) earlier.shift();
-      const order = pinned ? [...earlier, "Which day?"] : ["Which day?", ...earlier];
+      const order = olderFirst ? [...earlier, "Which day?"] : ["Which day?", ...earlier];
       const texts = frame.getByTestId("comment-content");
       await expect
         .poll(() => texts.allInnerTexts(), { message: "Best / " + scene, timeout: 8000 })
         .toEqual(order);
       if (
         [
+          "owner-both",
+          "owner-repeat",
+          "guest-repeat",
+          "owner-remaining",
           "owner-pinned",
           "owner-reloaded-unpinned",
           "owner-return",
@@ -164,9 +175,12 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
           .toEqual(order);
       const controls = order.map(() => (page === guest ? buttons : actions));
       if (placeholder) controls.splice(1, 0, []);
-      const index = pinned ? 0 : 1;
+      const index = olderFirst ? 0 : 1;
+      const laterIndex = olderFirst ? 3 : 0;
       if (owner && hidden) controls[index] = ["more-button"];
       if (owner && pinned) controls[index] = ["pinned-comment-label", ...controls[index]];
+      if (owner && pins.includes("newer"))
+        controls[laterIndex] = ["pinned-comment-label", ...controls[laterIndex]];
       await expect
         .poll(() => rowActions(rows), { message: "Controls / " + scene })
         .toEqual(controls);
@@ -208,15 +222,28 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
         "/updates/",
       ]);
       const badge = frame.getByTestId("pinned-comment-label");
-      expect(await badge.count()).toBe(Number(pinned));
-      const unpin = frame.getByRole("button", { name: "Unpin comment", exact: true });
-      expect(await unpin.count()).toBe(Number(owner && pinned));
-      if (pinned) {
-        expect(await question.getByTestId("pinned-comment-label").isVisible()).toBe(true);
-        expect(await badge.innerText()).toContain("Pinned");
-        if (owner) expect(await unpin.isEnabled()).toBe(true);
-        else expect(await badge.evaluate((el) => el.tagName)).toBe("SPAN");
+      expect(await badge.count()).toBe(pins.length);
+      const unpin = { name: "Unpin comment", exact: true };
+      expect(await frame.getByRole("button", unpin).count()).toBe(owner ? pins.length : 0);
+      const later = rows.nth(laterIndex);
+      expect(await later.getByText(readerName, { exact: true }).isVisible()).toBe(true);
+      expect(await later.locator('a[href="#ghost-comments-' + other.id + '"]').isVisible()).toBe(
+        true,
+      );
+      for (const [which, row] of [
+        ["older", question],
+        ["newer", later],
+      ] as const) {
+        const label = row.getByTestId("pinned-comment-label");
+        expect(await label.count(), which + " / " + scene).toBe(Number(pins.includes(which)));
+        if (!pins.includes(which)) continue;
+        expect(await label.isVisible()).toBe(true);
+        expect(await label.innerText()).toContain("Pinned");
+        if (owner) expect(await row.getByRole("button", unpin).isEnabled()).toBe(true);
+        else expect(await label.evaluate((el) => el.tagName)).toBe("SPAN");
       }
+      if (["owner-both", "owner-repeat", "reader-repeat"].includes(scene))
+        expect.soft(changed ? 1 : await badge.count(), "Both pins / " + scene).toBe(2);
       if (
         ["owner-return", "guest-return", "owner-repinned-hidden", "guest-repinned-hidden"].includes(
           scene,
@@ -234,23 +261,28 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
       await page.locator(".gh-comments").evaluate((el) => el.scrollIntoView({ block: "center" }));
       await capture(page, scene);
     }
-    async function readers(stage: string, staffPin: boolean, hidden = false) {
-      const pinned = staffPin && !hidden;
+    async function readers(stage: string, staffPins: Pins, hidden = false) {
+      const pins = hidden ? [] : staffPins;
+      const checked: Question[] = flow === "two" ? ["older", "newer"] : ["older"];
       for (const [name, page] of [
         ["guest", guest],
         ["author", author],
         ["reader", reader],
       ] as const) {
         await page.bringToFront();
-        const denied = await json(
-          await page.request.put(path, { data: payload(!staffPin) }),
-          403,
-          "Reader cannot change pin",
-        );
-        expect(denied.errors).toMatchObject([{ type: "NoPermissionError" }]);
+        for (const which of checked) {
+          const denied = await json(
+            await page.request.put(path(which), {
+              data: payload(which, !staffPins.includes(which)),
+            }),
+            403,
+            "Reader cannot change pin",
+          );
+          expect(denied.errors).toMatchObject([{ type: "NoPermissionError" }]);
+        }
         if (hidden) {
           const refused = await json(
-            await page.request.put(path, { data: visibility(false) }),
+            await page.request.put(path("older"), { data: visibility(false) }),
             403,
             "Reader cannot restore",
           );
@@ -262,21 +294,30 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
           );
           expect(privatePage.errors).toMatchObject([{ type: "NoPermissionError" }]);
         }
-        const listing = await json(await page.request.get(publicPath), 200, "Public Best order");
-        const expected = questions(pinned, hidden, true);
+        const listing = await json(await page.request.get(publicPath), 200, "Public default order");
+        const expected = questions(pins, hidden, true);
         expect(listing.comments).toMatchObject(expected);
         expect(listing.meta.pagination.total).toBe(2);
-        const detail = await json(
-          await page.request.get(membersComments + id + "/"),
-          200,
-          "Public question",
-        );
-        expect(detail.comments).toMatchObject([expected[pinned ? 0 : 1]]);
-        if (stage === "pinned" && page === reader)
-          expect
-            .soft(changed ? false : detail.comments[0].pinned, "Subscriber pin detail")
-            .toBe(true);
-        const raw = JSON.stringify([listing, detail]);
+        const details = [];
+        for (const which of checked) {
+          const detail = await json(
+            await page.request.get(membersComments + ids[which] + "/"),
+            200,
+            "Public question",
+          );
+          const question = expected.find((entry) => entry.id === ids[which]);
+          expect(detail.comments).toMatchObject([question]);
+          if (stage === "pinned" && page === reader)
+            expect
+              .soft(changed ? false : detail.comments[0].pinned, "Subscriber pin detail")
+              .toBe(true);
+          if (stage === "repeat" && page === reader)
+            expect
+              .soft(changed ? false : detail.comments[0].pinned, "Subscriber repeat / " + which)
+              .toBe(true);
+          details.push(detail);
+        }
+        const raw = JSON.stringify([listing, ...details]);
         for (const field of [
           fixture.email,
           readerEmail,
@@ -298,13 +339,28 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
             commenting: { disabled: false },
           });
         }
-        const doc = await page.goto(url);
-        expect(doc?.status()).toBe(200);
-        if (hidden) {
-          expect(raw).not.toContain("Which pier?");
-          expect(await doc!.text()).not.toContain("Which pier?");
+        // With equal scores the default order can look just like Best. Check the browser query too.
+        const reads: Request[] = [];
+        function record(req: Request) {
+          if (new URL(req.url()).pathname.replace(/\/?$/, "/") === publicPath) reads.push(req);
         }
-        await view(page, name + "-" + stage, pinned, hidden);
+        page.on("request", record);
+        try {
+          const doc = await page.goto(url);
+          expect(doc?.status()).toBe(200);
+          if (hidden) {
+            expect(raw).not.toContain("Which pier?");
+            expect(await doc!.text()).not.toContain("Which pier?");
+          }
+          await view(page, name + "-" + stage, pins, hidden);
+        } finally {
+          page.off("request", record);
+        }
+        expect(reads.map((req) => req.method())).toEqual(["GET"]);
+        expect(Object.fromEntries(new URL(reads[0].url()).searchParams)).toEqual(best);
+        const result = await json((await reads[0].response())!, 200, "Public Best order");
+        expect(result.comments).toMatchObject(expected);
+        expect(result.meta.pagination.total).toBe(2);
       }
       expect(await reports()).toEqual(report);
       expect(await reportQueue(staff)).toEqual(
@@ -314,7 +370,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
                 ...entry,
                 parent: {
                   ...entry.parent,
-                  pinned: staffPin,
+                  pinned: staffPins.includes("older"),
                   status: hidden ? "hidden" : "published",
                 },
               }
@@ -322,35 +378,54 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
         ),
       );
     }
-    async function checkRequests(pinned: boolean, visit: boolean, hidden = false) {
+    async function savedPin(
+      response: Parameters<typeof json>[0],
+      which: Question,
+      pins: Pins,
+      hidden = false,
+    ) {
+      const pinned = pins.includes(which);
+      expect(response.headers()["x-cache-invalidate"]).toBe(
+        "/api/members/comments/" + discussion + ", /api/members/comments/" + ids[which] + "/",
+      );
+      const saved = await json(response, 200, "Save question pin");
+      expect(saved.comments).toMatchObject([
+        {
+          id: ids[which],
+          pinned,
+          status: hidden ? "hidden" : "published",
+          html: which === "older" ? "<p>Which pier?</p>" : newer.html,
+        },
+      ]);
+      expect
+        .soft(changed ? !pinned : saved.comments[0].pinned, "Saved pin / " + pinned)
+        .toBe(pinned);
+    }
+    async function checkRequests(
+      pins: Pins,
+      visit: boolean,
+      hidden = false,
+      which: Question = "older",
+    ) {
       expect(requests).toHaveLength(visit ? 2 : 3);
       const [first, ...reads] = requests.splice(0);
       expect([first.method(), first.url()]).toEqual(
         visit
           ? ["GET", new URL(admin + "users/me/?include=roles", url).href]
-          : ["PUT", new URL(path, url).href],
+          : ["PUT", new URL(path(which), url).href],
       );
 
       const response = (await first.response())!;
       expect(response.status()).toBe(200);
       if (!visit) {
-        expect(first.postDataJSON()).toEqual(payload(pinned));
-        expect(response.headers()["x-cache-invalidate"]).toBe(
-          "/api/members/comments/" + discussion + ", /api/members/comments/" + id + "/",
-        );
-        const saved = await json(response, 200, "Save question pin");
-        expect(saved.comments).toMatchObject([
-          { id, pinned, status: hidden ? "hidden" : "published", html: "<p>Which pier?</p>" },
-        ]);
-        expect
-          .soft(changed ? !pinned : saved.comments[0].pinned, "Saved pin / " + pinned)
-          .toBe(pinned);
+        expect(first.postDataJSON()).toEqual(payload(which, pins.includes(which)));
+        await savedPin(response, which, pins, hidden);
       }
       // Both Ghost builds browse the same first page twice after each pin change.
       for (const list of reads) {
         expect([list.method(), list.url()]).toEqual(["GET", new URL(browse, url).href]);
         const refreshed = await json((await list.response())!, 200, "Staff Best order");
-        expect(refreshed.comments).toMatchObject(questions(pinned, hidden));
+        expect(refreshed.comments).toMatchObject(questions(pins, hidden));
         expect(refreshed.meta.pagination).toEqual({
           page: 1,
           limit: 20,
@@ -361,21 +436,27 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
         });
       }
     }
-    async function visit(stage: string, pinned: boolean, hidden = false) {
+    async function visit(stage: string, pins: Pins, hidden = false) {
       await staff.bringToFront();
       const response = stage === "before" || hidden ? await staff.goto(url) : await staff.reload();
       expect(response?.status()).toBe(200);
       await identity(staff, false);
       if (hidden) expect(await response!.text()).not.toContain("Which pier?");
-      await view(staff, "owner-" + stage, pinned, hidden);
-      await checkRequests(pinned, true, hidden);
+      await view(staff, "owner-" + stage, pins, hidden);
+      await checkRequests(pins, true, hidden);
     }
     async function change(
       stage: string,
-      pinned: boolean,
+      pins: Pins,
       via: "menu" | "byline" | "hidden" = "menu",
+      which: Question = "older",
     ) {
       await staff.bringToFront();
+      const pinned = pins.includes(which);
+      const row = root
+        .getByTestId("animated-comment")
+        .filter({ hasText: which === "older" ? "Which pier?" : "Which day?" });
+      const label = row.getByTestId("pinned-comment-label");
       let action = label;
       const hidden = via === "hidden";
       if (via === "byline") {
@@ -387,7 +468,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
               return [backgroundColor, borderColor];
             });
           const rest = await colors();
-          await root.locator('a[href="#ghost-comments-' + id + '"]').press("Tab");
+          await root.locator('a[href="#ghost-comments-' + ids[which] + '"]').press("Tab");
           expect(await label.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
           expect(await colors(), "Keyboard focus retains pin colors").toEqual(rest);
         } else await label.hover();
@@ -400,11 +481,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
           .toBe("1");
         await capture(staff, "unpin-label");
       } else {
-        await root
-          .getByTestId("more-button")
-          .nth(pinned ? 1 : 0)
-          .getByRole("button")
-          .click();
+        await row.getByTestId("more-button").first().getByRole("button").click();
         const text = pinned ? "Pin comment" : "Unpin comment";
         expect(await menu.innerText()).toBe(
           (hidden || target === "packaged" ? "" : "Copy link\n") +
@@ -415,7 +492,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
         if (hidden)
           expect(await menu.getByRole("button", { name: "Show comment" }).isEnabled()).toBe(true);
         expect(await menu.getByRole("link").getAttribute("href")).toBe(
-          new URL("/ghost/#/comments/?id=is:" + id, url).href,
+          new URL("/ghost/#/comments/?id=is:" + ids[which], url).href,
         );
         action = menu.getByRole("button", { name: text, exact: true });
         await capture(staff, "menu-" + stage);
@@ -425,8 +502,8 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
       if (width === 390) await action.press("Enter");
       else await action.click();
       await menu.waitFor({ state: "hidden" });
-      await view(staff, "owner-" + stage, pinned, hidden);
-      await checkRequests(pinned, false, hidden);
+      await view(staff, "owner-" + stage, pins, hidden);
+      await checkRequests(pins, false, hidden, which);
       changing = false;
     }
     async function moderate(hide: boolean) {
@@ -449,10 +526,10 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
       if (width === 390) await action.press("Enter");
       else await action.click();
       await menu.waitFor({ state: "hidden" });
-      await view(staff, hide ? "owner-hidden" : "owner-shown", true, hide);
+      await view(staff, hide ? "owner-hidden" : "owner-shown", ["older"], hide);
       expect(requests.map((r) => r.method())).toEqual(hide ? ["PUT"] : ["PUT", "GET"]);
       for (const req of requests.splice(0)) {
-        expect(req.url()).toBe(new URL(path, url).href);
+        expect(req.url()).toBe(new URL(path("older"), url).href);
         const res = (await req.response())!;
         if (req.method() === "PUT") {
           expect(req.postDataJSON()).toEqual(visibility(hide));
@@ -461,7 +538,7 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
           );
         } else expect(req.postData()).toBeNull();
         const result = await json(res, 200, command);
-        expect(result.comments).toMatchObject([questions(true, hide)[0]]);
+        expect(result.comments).toMatchObject([questions(["older"], hide)[0]]);
         expect
           .soft(
             changed ? false : result.comments[0].pinned,
@@ -473,39 +550,61 @@ function comparePin(flow: "hide" | "unpin" | "change-hidden") {
     }
     staff.on("request", observe);
     try {
-      await visit("before", false);
-      await readers("before", false);
-      await change("pinned", true);
-      await readers("pinned", true);
-      if (flow !== "unpin") {
-        await moderate(true);
-        await readers("hidden", true, true);
-        if (flow === "change-hidden") {
-          await change("unpinned-hidden", false, "hidden");
-          await readers("unpinned-hidden", false, true);
-          await visit("return", false, true);
-          await readers("return", false, true);
-          await change("repinned-hidden", true, "hidden");
-          await readers("repinned-hidden", true, true);
-        } else {
-          await visit("return", true, true);
-          await readers("return", true, true);
-        }
-        await moderate(false);
-        await readers("shown", true);
-        await visit("final", true);
-        await readers("final", true);
+      await visit("before", []);
+      await readers("before", []);
+      if (flow === "two") {
+        await change("newer", ["newer"], "menu", "newer");
+        await readers("newer", ["newer"]);
+        // Separate the original pins and the repeat even on second-precision storage.
+        await delay(1100);
+        const both: Pins = ["older", "newer"];
+        await change("both", both);
+        await readers("both", both);
+        await delay(1100);
+        const repeat = await staff.request.put(path("newer"), { data: payload("newer", true) });
+        await savedPin(repeat, "newer", both);
+        await visit("repeat", both);
+        await readers("repeat", both);
+        await change("remaining", ["newer"]);
+        await readers("remaining", ["newer"]);
+        await change("cleared", [], "byline", "newer");
+        await readers("cleared", []);
+        await visit("final", []);
+        await readers("final", []);
         expect(requests).toHaveLength(0);
         return;
       }
-      await visit("reloaded-pinned", true);
-      await change("unpinned", false);
-      await readers("unpinned", false);
-      await visit("reloaded-unpinned", false);
-      await change("repinned", true);
-      await change("byline", false, "byline");
-      await readers("byline", false);
-      await visit("final", false);
+      await change("pinned", ["older"]);
+      await readers("pinned", ["older"]);
+      if (flow !== "unpin") {
+        await moderate(true);
+        await readers("hidden", ["older"], true);
+        if (flow === "change-hidden") {
+          await change("unpinned-hidden", [], "hidden");
+          await readers("unpinned-hidden", [], true);
+          await visit("return", [], true);
+          await readers("return", [], true);
+          await change("repinned-hidden", ["older"], "hidden");
+          await readers("repinned-hidden", ["older"], true);
+        } else {
+          await visit("return", ["older"], true);
+          await readers("return", ["older"], true);
+        }
+        await moderate(false);
+        await readers("shown", ["older"]);
+        await visit("final", ["older"]);
+        await readers("final", ["older"]);
+        expect(requests).toHaveLength(0);
+        return;
+      }
+      await visit("reloaded-pinned", ["older"]);
+      await change("unpinned", []);
+      await readers("unpinned", []);
+      await visit("reloaded-unpinned", []);
+      await change("repinned", ["older"]);
+      await change("byline", [], "byline");
+      await readers("byline", []);
+      await visit("final", []);
       expect(requests).toHaveLength(0);
     } finally {
       staff.off("request", observe);

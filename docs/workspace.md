@@ -224,6 +224,8 @@ For a [question without replies](../packages/parity/README.md#revisit-hidden-que
 
 As the owner signed in only to Admin, open the menu on a published top-level question and choose [**Pin comment**](../packages/parity/README.md#pin-and-unpin-a-published-question-on-source). In **Best**, the question moves above newer questions with its replies. Readers see **Pinned** beside the timestamp. Choose **Unpin comment** from the same menu or activate the label to return the question to its usual position.
 
+With [two published pins](../packages/parity/README.md#repeat-one-of-two-published-pins-on-source), the question pinned most recently comes first. Repeating the first pin through the Admin API leaves that order intact. Unpin either question to leave the other at the top.
+
 If you [hide the pinned question](../packages/parity/README.md#hide-and-restore-a-pinned-question-on-source) and reopen the plain article, the dimmed question stays first in a single-page discussion. Readers see its visible replies under a placeholder in ordinary **Best** order.
 
 You can [change the pin while the question is hidden](../packages/parity/README.md#change-the-pin-on-a-hidden-source-question). Open the menu beside **Hidden for members** and choose **Unpin comment** or **Pin comment**. Only staff see the change in order. Choose **Show comment** to make the question and its current pin visible to readers again.

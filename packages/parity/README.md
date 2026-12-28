@@ -2211,7 +2211,7 @@ Expect 11 deliberate failures at each width in changed mode. The test reverses t
 
 ## Change the pin on a hidden Source question
 
-Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2953 and 2954 free. The [pin comparison](test/pin-question.test.ts) uses two questions in **Best** under **All members**. The owner signs in only to Admin. Two free subscribers use the local mailbox.
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2949–2956 free for the full file. The [hidden pin case](test/pin-question.test.ts) uses 2953 and 2954 and two questions in **Best** under **All members**. The owner signs in only to Admin. Two free subscribers use the local mailbox.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -2230,4 +2230,27 @@ try {
 
 Pin and hide “Which pier?”, unpin it, reopen the plain article and pin it again while hidden. Choose **Show comment** and reload. Compare the same viewer and width under `test-results/change-hidden-pin/` across `packaged`, `ghost` and `worker`. In `owner-unpinned-hidden` and `owner-return` the dimmed question follows “Which day?”. In `owner-repinned-hidden` it comes first. The guest and both subscribers still see a placeholder second with both replies.
 
-Expect 17 deliberate failures per width in changed mode. Five reverse the order, five change label counts and seven change a returned pin value. The restored run includes the two earlier pin cases on ports 2949–2952. See the [results and limits](../../migration/remediation/G15d-change-hidden-pin.md).
+Expect 17 deliberate failures per width in changed mode. Five reverse the order, five change label counts and seven change a returned pin value. The restored run includes all four pin cases. See the [results and limits](../../migration/remediation/G15d-change-hidden-pin.md).
+
+## Repeat one of two published pins on Source
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2949–2956 free. The [two-pin case](test/pin-question.test.ts) uses 2955 and 2956. The owner signs in only to Admin. Two free subscribers use the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/pin-question.test.ts -t "Repeat the first" --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/pin-question.test.ts -t "Repeat the first" --mode changed --reporter=verbose
+    pnpm parity test/pin-question.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+In **Best**, pin “Which day?” and then “Which pier?” at least a second apart. Wait another second. Send the first pin again through the Admin API and reload. Compare the same viewer and width in `test-results/two-pins/` across `packaged`, `ghost` and `worker`. In `owner-both` and `owner-repeat`, “Which pier?” should lead with both replies and both questions should have pins. Remove its pin from the menu. In `owner-remaining`, only “Which day?” should have a pin. Activate that label to remove it and reload.
+
+Expect 14 deliberate failures per width in changed mode. Four reverse the order, three change a label count and seven change a returned pin. The restored run includes all four pin cases. See the [results and limits](../../migration/remediation/G15d-two-pins.md).
