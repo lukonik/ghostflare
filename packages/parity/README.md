@@ -2139,3 +2139,26 @@ try {
 [Hide the question](#hide-and-show-a-question-on-source) on Source. On the first article visit its plain address. On the second reload the question link. Open the question menu, choose **Show comment** and reload each address. Match client, width and scene under `test-results/show-question-plain/` and `test-results/show-question-link/`. Compare the owner’s initial view, menu, restored discussion and reload with fresh visits by the guest and both subscribers.
 
 Changed mode alters the count, dimming, hidden text, notice, returned reply IDs and highlights on disposable observations. Expect nine failed assertions per case at each width. See [the results and limits](../../migration/remediation/G15d-revisit-question.md).
+
+## Revisit hidden questions without replies
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2945–2948 free. The [browser cases](test/hidden-questions.test.ts) use separate public articles under **All members**. Two free subscribers use the local mailbox. The owner signs in only to Admin.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/hidden-questions.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/hidden-questions.test.ts --mode changed --reporter=verbose
+    pnpm parity test/hidden-questions.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+On Source, hide “Which pier?” on its own and below “Which day?”. Visit the plain article again, choose **Show comment** and reload. Under `test-results/hidden-questions/`, match the case (`only` or `pair`), viewer, stage and width across `packaged`, `ghost` and `worker`. Compare the owner's menu and question with the guest and both subscribers on fresh visits.
+
+Changed mode drops the hidden question from the staff view, substitutes stale counts twice, reverses the guest invitation, exposes text in a copy of the author's detail response and changes the observed Show status. Expect six failed assertions per case at each width. See [results and limits](../../migration/remediation/G15d-hidden-questions.md).

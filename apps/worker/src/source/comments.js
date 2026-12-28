@@ -940,7 +940,7 @@ function discussion(section) {
   // of the shared article and staff account fields out of the discussion.
   let moderator;
   const adminComments = "/ghost/api/admin/comments/";
-  async function checkModerator() {
+  async function checkModerator(firstPage) {
     try {
       const response = await fetch("/ghost/api/admin/users/me/?include=roles", {
         credentials: "same-origin",
@@ -957,8 +957,7 @@ function discussion(section) {
     } catch {
       return false;
     }
-    // Keep just the hidden bodies for this staff visit. On a permalink
-    // Ghost still makes the request but keeps the public rows for navigation.
+    // On a permalink Ghost reads the staff page but keeps the public rows for navigation.
     const bodies = new Map();
     const params = new URLSearchParams({ limit: "20", page: "1", order: bestOrder });
     try {
@@ -968,8 +967,18 @@ function discussion(section) {
         undefined,
         adminComments,
       );
-      const { comments } = await page.json();
+      const { comments, meta } = await page.json();
       if (!initialCommentId) {
+        // A plain visit can have no public rows at all. Only merge into the
+        // original Best list when both reads cover the whole discussion.
+        if (
+          roots === firstPage &&
+          !pendingSort &&
+          !linkedId() &&
+          !nextPage &&
+          !meta.pagination.next
+        )
+          includeHiddenQuestions(comments);
         for (const root of comments) {
           if (root.status === "hidden") bodies.set(root.id, root.html);
           for (const reply of root.replies ?? []) {
@@ -986,6 +995,36 @@ function discussion(section) {
   // Match by object after the first render so a later public read cannot
   // inherit the body of an earlier comment with the same ID.
   const retainedComments = new WeakSet();
+
+  function includeHiddenQuestions(comments) {
+    const empty = !roots.length;
+    for (const [index, item] of comments.entries()) {
+      if (
+        item.status !== "hidden" ||
+        item.replies?.length ||
+        roots.some((row) => row.id === item.id)
+      )
+        continue;
+      // The public list omits these questions. Keep only display fields,
+      // without the staff-only member fields, and preserve the staff page's order.
+      const { id, html, created_at, edited_at, pinned } = item;
+      const question = {
+        id,
+        html,
+        created_at,
+        edited_at,
+        pinned,
+        status: "hidden",
+        member: { name: item.member?.name },
+        count: { likes: item.count.likes },
+      };
+      retainedComments.add(question);
+      roots.splice(index, 0, question);
+      list.insertBefore(renderThread(question), list.children[index] ?? null);
+    }
+    // The invitation style follows the list. Its text still uses the public count.
+    if (empty && roots.length && commentTotal !== undefined) renderIntro(commentTotal);
+  }
 
   async function moderateComment(id, status) {
     const path = commentPath(id);
@@ -1021,7 +1060,6 @@ function discussion(section) {
       if (descendants.childElementCount) {
         row.append(descendants);
         if (!member && !loadedPages && visibility === "hidden") {
-          moderator ??= checkModerator();
           void moderator.then((bodies) => {
             if (!bodies || !row.isConnected) return;
             comment.html = bodies.get(id) ?? null;
@@ -1272,7 +1310,6 @@ function discussion(section) {
     } else if (member && !owns) {
       controls.append(commentActions(row, [["report", "Report", () => reportComment(id)]]));
     } else if (!member) {
-      moderator ??= checkModerator();
       void moderator.then((allowed) => {
         if (!allowed) return;
         const url = new URL("/ghost/#/comments/?id=is:" + encodeURIComponent(id), location.origin);
@@ -1744,6 +1781,8 @@ function discussion(section) {
       // A successful sort replaces the old page boundary. A late append
       // must not put the previous order back under the new label.
       if (manual && pendingLoad !== current) return false;
+      // Start the role check once per visit, independently of visible rows.
+      if (!member && !loadedPages) moderator ??= checkModerator(comments);
       const rendered = comments.map(renderThread).filter(Boolean);
       if (!loadedPages && !refresh && page) restoreDiscussionStart();
       if (refresh) {
@@ -1754,7 +1793,7 @@ function discussion(section) {
           if (!document.getElementById(comment.id)) list.append(comment);
         }
       }
-      roots = refresh ? comments : [...roots, ...comments];
+      roots = appending ? [...roots, ...comments] : comments;
       order = requested;
       nextPage = page;
       // Don't expose page one while the initial link still needs a later thread.

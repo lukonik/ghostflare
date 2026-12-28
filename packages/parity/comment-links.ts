@@ -12,6 +12,7 @@ import {
   setMode,
   signInReader,
   staffLogin,
+  thread,
 } from "./comment-fixture";
 import { fixture } from "./fixture";
 import { admin, withMemberPublication } from "./member-helpers";
@@ -124,6 +125,19 @@ export async function withCommentLinks(
     },
     { port },
   );
+}
+
+export async function bodyOpacities(page: Page) {
+  return thread(page)
+    .getByTestId("comment-content")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => {
+        let value = 1;
+        for (let el: Element | null = node; el; el = el.parentElement)
+          value *= Number(getComputedStyle(el).opacity);
+        return value;
+      }),
+    );
 }
 
 export function rowActions(rows: Locator) {

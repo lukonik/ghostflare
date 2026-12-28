@@ -6717,6 +6717,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 194,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["hidden-questions.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Check the staff role and load the initial discussion even when the only question is hidden",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Show the author and dimmed body of a hidden question without replies only to the moderator",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Keep Show comment available for the returning owner on an otherwise absent question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/cta-box.tsx",
+        "Use the published count for the invitation even with one hidden question visible to the owner",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Remove the sort control while only one of two questions is public",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Show a hidden question without replies in place and restore the public count once",
+      ],
+    ],
+  },
+  {
+    issue: 194,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Confirm the owner role on a plain Source article with no visible questions",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Refuse staff reads and restoration by readers when the hidden question has no replies",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Keep hidden questions without descendants out of public lists while retaining their staff positions",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Redact the hidden question detail even for its author when there are no replies",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the article and question detail on Hide and Show without a replies path",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

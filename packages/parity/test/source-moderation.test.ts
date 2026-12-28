@@ -12,7 +12,7 @@ import {
   readerName,
   thread,
 } from "../comment-fixture";
-import { rowActions } from "../comment-links";
+import { bodyOpacities, rowActions } from "../comment-links";
 import { initialRoutes, reportQueue } from "../discussion-fixture";
 import { fixture } from "../fixture";
 import { admin, identity, worker } from "../member-helpers";
@@ -25,18 +25,6 @@ const messages = ["Which pier?", initialRoutes.text, "Thank you."];
 const buttons = ["like-button", "dislike-button", "reply-button"];
 const actions = [...buttons, "more-button"];
 
-async function bodyOpacities(page: Page) {
-  return thread(page)
-    .getByTestId("comment-content")
-    .evaluateAll((nodes) =>
-      nodes.map((node) => {
-        let value = 1;
-        for (let el: Element | null = node; el; el = el.parentElement)
-          value *= Number(getComputedStyle(el).opacity);
-        return value;
-      }),
-    );
-}
 async function checkLinks(page: Page) {
   const links = thread(page).getByTestId("comment-content").getByRole("link");
   expect(await links.allInnerTexts()).toEqual(["the route", "the route"]);
