@@ -652,6 +652,28 @@ try {
 
 Expect 28 failures in changed mode and a passing restored run on each site. For each address and width the test alters copies of both destinations, both return-focus results, the visible address and the two sender instructions. It never activates the links. Compare the eight pairs under `packages/parity/test-results/portal-support/` by screen, address and width. See [results and limits](../../migration/remediation/G15d-portal-support.md).
 
+## Check Portal when no paid plans are available
+
+Use the [reference and workspace setup](#check-the-support-address-in-portal) and the [separate Comments UI build](#compare-a-saved-comment-and-its-author-menu). Keep ports 2977 and 2978 free for [empty plans](test/empty-plans.test.ts), plus 2804–2805 and 2975–2976 for the adjacent checks. Use a free subscriber and an owner in separate browser sessions. Keep Stripe unconfigured. The test uses the local mailbox and reads link destinations without opening a mail client or following the Ghost credit.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/empty-plans.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/empty-plans.test.ts --mode changed --reporter=verbose
+    pnpm parity test/empty-plans.test.ts --reporter=verbose
+    pnpm parity test/discussion-prompts.test.ts test/portal-support.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Expect 24 failures in changed mode on each site. The test changes copies of the message, link list and return focus in eight visits. The restored run also checks Back to the account in eight fresh visits and closes from a second article using each publication’s own permalink. Match the captures in `packages/parity/test-results/empty-plans/` by entry path, support setting and width. See [results and remaining differences](../../migration/remediation/G15d-empty-plans.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

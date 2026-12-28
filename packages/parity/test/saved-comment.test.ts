@@ -14,6 +14,7 @@ import {
   signInReader,
   thread,
 } from "../comment-fixture";
+import { checkLanding } from "../comment-links";
 import { fixture } from "../fixture";
 import { admin, withMemberPublication, worker } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
@@ -193,6 +194,8 @@ async function authorActions(page: Page, guest: Page, id: string) {
     await row.locator('a[href="#ghost-comments-' + id + '"]').click();
     await page.waitForURL(postPath + "?source=fixture#ghost-comments-" + id);
     const mark = row.locator("mark").filter({ hasText: opener });
+    // Ghost highlights the comment as smooth scrolling starts. Let it settle before Back.
+    await checkLanding(page, row.getByTestId("comment-content"));
     await mark.waitFor();
     await page.goBack();
     await page.waitForURL(address.href);

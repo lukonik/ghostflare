@@ -6201,7 +6201,7 @@
         "classification": "port",
         "target": "apps/worker/src/members/portal.tsx handles sign-in, profile updates and newsletter choices. The reference browser uses the pinned Portal script. Compare tier changes and billing redirects separately.",
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
-        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209],
+        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210],
         "status": "in-progress",
         "evidence": [
           "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts.",
@@ -6213,7 +6213,8 @@
           "#33 · migration/sessions/phase-7.md · packages/parity/billing-views.ts compares Account at 1280 x 800 and 390 x 844 after activation, scheduled cancellation and termination with the same cookie.",
           "#108 · G15h · migration/remediation/G15h-readers.md · packages/parity/test/subscription-readers.test.ts · Portal views reached via offered Source links and direct #/portal* hashes matched Ghost 6.85.0 across all four policies and return to Public, including local mail delivery and member state checks.",
           "#110 · G15h · migration/remediation/G15h-controls.md · packages/parity/test/subscription-controls-api.test.ts · On both sites a guest saw the signup name field by default and after restoration. Disabling the option removed it while preserving email signup.",
-          "#209 · G15d · migration/remediation/G15d-portal-support.md · packages/parity/test/portal-support.test.ts · Ghost and the corrected Worker used the owner’s new address for both links and help text on fresh visits at both widths. The two sender instructions, member identity and newsletter choices stayed unchanged."
+          "#209 · G15d · migration/remediation/G15d-portal-support.md · packages/parity/test/portal-support.test.ts · Ghost and the corrected Worker used the owner’s new address for both links and help text on fresh visits at both widths. The two sender instructions, member identity and newsletter choices stayed unchanged.",
+          "#210 · G15d · migration/remediation/G15d-empty-plans.md · packages/parity/test/empty-plans.test.ts · At both widths, direct visits and Upgrade now on both sites showed the notice without a support link. Back led to the current account link. Closing returned to Source and preserved the free subscription."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6225,7 +6226,8 @@
           "#33 · Paired review confirmed the corrected price fits on mobile, the expiry date agrees and the ended plan disappears. G16 records missing billing actions, receipts and backdrop differences.",
           "#108 · Independent code review caught an auto-logout deadlock under Nobody, missing offered-link and direct-hash coverage, and stale-tab error handling; all were fixed and cleared. Visual review caught a wrapped invite-only notice; reinspection cleared all six desktop Portal pairs.",
           "#110 · Independent review checked the saved option and reader projection. This check covers the ordinary free signup form. Offer and paid signup views remain separate.",
-          "#209 · Independent review checked the directory and the two destinations. Eight visual pairs showed visible focus. Help navigation, layout, sender overrides and the separate no-plans link remain open. See migration/remediation/G15d-portal-support.md."
+          "#209 · Independent review checked the directory and the two destinations. Eight visual pairs showed visible focus. Help navigation, layout, sender overrides and the separate no-plans link remain open. See migration/remediation/G15d-portal-support.md.",
+          "#210 · Independent review found that the Worker stayed in Portal after closing from an article with a non-ASCII slug. The new comparison passed on each publication’s own permalink after correction. Eight visual pairs show the same actions. Initial phone focus, credit clipping on Ghost and the background still differ. See migration/remediation/G15d-empty-plans.md."
         ],
         "operations": [
           {
@@ -6403,6 +6405,70 @@
             "target": "apps/worker/src/members/account.tsx · Use the sender for contact and allowlist instructions and the support recipient for help.",
             "gaps": ["G15", "G16"],
             "issues": [209]
+          },
+          {
+            "path": "clients/portal/src/app.jsx",
+            "operation": "Open account plans for a free subscriber from the direct link and the paid discussion prompt",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Resolve the plans hash after Source opens the standalone Portal.",
+            "gaps": ["G15", "G16"],
+            "issues": [210]
+          },
+          {
+            "path": "clients/portal/src/components/pages/account-plan-page.jsx",
+            "operation": "Give a free subscriber the Choose a plan heading on the empty plans screen",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Label the plans dialog before the message.",
+            "gaps": ["G15", "G16"],
+            "issues": [210]
+          },
+          {
+            "path": "clients/portal/src/components/pages/account-plan-page.jsx",
+            "operation": "Show the no-plans message without a selector, checkout action or support link",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Render the notice independently of the publication’s support address.",
+            "gaps": ["G15", "G16"],
+            "issues": [210]
+          },
+          {
+            "path": "clients/portal/src/components/common/back-button.tsx",
+            "operation": "Return from empty plans to Account Home with the subscriber’s support link intact",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Show Back on both entry paths and reopen the member’s account.",
+            "gaps": ["G15", "G16"],
+            "issues": [210]
+          },
+          {
+            "path": "clients/portal/src/components/common/close-button.tsx",
+            "operation": "Offer Close popup after Back without changing the subscriber’s account",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Dismiss empty plans with the named control by keyboard or click.",
+            "gaps": ["G15", "G16"],
+            "issues": [210]
+          },
+          {
+            "path": "clients/portal/src/components/common/powered-by.tsx",
+            "operation": "Offer the Ghost credit after the two controls on the empty plans screen",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Link to the same destination in a separate tab with no opener or referrer.",
+            "gaps": ["G15", "G16"],
+            "issues": [210]
+          },
+          {
+            "path": "clients/portal/src/components/popup-modal.jsx",
+            "operation": "Handle keyboard entry and desktop Escape from the focused Close control on empty plans",
+            "classification": "replace",
+            "target": "apps/worker/src/members/portal.tsx · Use a native dialog and enter its controls in the same order. Initial phone focus differs.",
+            "gaps": ["G15", "G16"],
+            "issues": [210]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Dismiss plans to the publication homepage or originating article, including after visiting Account Home",
+            "classification": "replace",
+            "target": "apps/worker/src/members/plans-source.ts · Return from the standalone document using a local homepage or single article path. Keep the dialog closed in Portal without a suitable referrer.",
+            "gaps": ["G15", "G16"],
+            "issues": [210]
           }
         ]
       }

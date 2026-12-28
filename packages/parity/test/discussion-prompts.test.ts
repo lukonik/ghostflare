@@ -99,8 +99,8 @@ async function openPortal(page: Page, choice: Action, scene: string) {
   if (choice === "upgrade") {
     await portal.getByText("Choose a plan", { exact: true }).waitFor();
     await portal.getByText("Sorry, no paid plans are available.", { exact: true }).waitFor();
-    // The standalone Worker account page adds a support link to the no-plans view.
-    expect(await portal.getByRole("link", { name: "Contact support" }).isVisible()).toBe(worker);
+    expect(await portal.getByRole("link", { name: "Contact support" }).count()).toBe(0);
+    expect(await portal.locator('a[href^="mailto:"]').count()).toBe(0);
   } else {
     await portal.getByRole("textbox", { name: /^Email/ }).waitFor();
     expect(await portal.getByRole("textbox", { name: "Name", exact: true }).isVisible()).toBe(

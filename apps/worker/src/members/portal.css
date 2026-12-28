@@ -260,6 +260,37 @@
   & .member-support:hover {
     text-decoration: underline;
   }
+  & .member-credit {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 24px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background: #fff;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #303336;
+    text-decoration: none;
+  }
+  & .member-credit::before {
+    content: "";
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+  }
+  @media (min-width: 961px) {
+    & .member-credit {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+    }
+    & dialog:has(.member-credit) {
+      padding-bottom: 56px;
+    }
+  }
   & .member-list-help {
     display: flex;
     justify-content: space-between;
@@ -332,6 +363,21 @@
     }
     & .member-account-home {
       background: #f7f7f7;
+    }
+    & dialog[open]:has(.member-credit) {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-block: 12px 24px;
+    }
+    & dialog:has(.member-credit) h2 {
+      font-size: 22px;
+    }
+    & dialog:has(.member-credit) :is(.member-back, .member-close) {
+      top: 6px;
+    }
+    & .member-credit {
+      margin-top: auto;
     }
     & .member-account-home .member-list,
     & .member-account-home .member-secondary {

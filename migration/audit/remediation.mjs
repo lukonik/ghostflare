@@ -7757,6 +7757,46 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 210,
+    finding: "G15d",
+    group: "clients/portal",
+    tests: ["empty-plans.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/app.jsx",
+        "Open account plans for a free subscriber from the direct link and the paid discussion prompt",
+      ],
+      [
+        "clients/portal/src/components/pages/account-plan-page.jsx",
+        "Give a free subscriber the Choose a plan heading on the empty plans screen",
+      ],
+      [
+        "clients/portal/src/components/pages/account-plan-page.jsx",
+        "Show the no-plans message without a selector, checkout action or support link",
+      ],
+      [
+        "clients/portal/src/components/common/back-button.tsx",
+        "Return from empty plans to Account Home with the subscriber’s support link intact",
+      ],
+      [
+        "clients/portal/src/components/common/close-button.tsx",
+        "Offer Close popup after Back without changing the subscriber’s account",
+      ],
+      [
+        "clients/portal/src/components/common/powered-by.tsx",
+        "Offer the Ghost credit after the two controls on the empty plans screen",
+      ],
+      [
+        "clients/portal/src/components/popup-modal.jsx",
+        "Handle keyboard entry and desktop Escape from the focused Close control on empty plans",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Dismiss plans to the publication homepage or originating article, including after visiting Account Home",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

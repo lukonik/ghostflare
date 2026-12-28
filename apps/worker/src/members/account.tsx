@@ -102,8 +102,13 @@ export function MemberAccount({
         <p data-testid="no-plans-available-notification-text">
           Sorry, no paid plans are available.
         </p>
-        <a className="member-secondary member-support" href={`mailto:${supportAddress}`}>
-          Contact support
+        <a
+          className="member-credit"
+          href="https://ghost.org"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Powered by Ghost
         </a>
       </>
     );

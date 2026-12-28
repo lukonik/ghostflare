@@ -339,10 +339,10 @@ test("Source homepage controls follow subscription access for guests and members
         // Member session stays intact across all four modes, including Nobody.
         await identity(member, true, existingEmail);
 
-        // Verify inline footer signup form outcomes under restricted and restored policies.
+        // Ghost Portal binds inline form submit handlers only after initialization.
         if (policy === "paid" || policy === "invite") {
           await guest.setViewportSize(viewports[0]);
-          await guest.goto("/", { waitUntil: "domcontentloaded" });
+          await freshOpen(guest, "/", true);
           const attemptEmail = `inline-${policy}@example.test`;
           const form = guest.locator(".gh-footer-signup form");
           await form.locator('input[type="email"]').fill(attemptEmail);
@@ -362,7 +362,7 @@ test("Source homepage controls follow subscription access for guests and members
           await identity(guest, false);
         } else if (step === 4) {
           await guest.setViewportSize(viewports[0]);
-          await guest.goto("/", { waitUntil: "domcontentloaded" });
+          await freshOpen(guest, "/", true);
           const restoredEmail = "inline-restored@example.test";
           const form = guest.locator(".gh-footer-signup form");
           await form.locator('input[type="email"]').fill(restoredEmail);

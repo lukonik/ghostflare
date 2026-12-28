@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { ChevronLeft, Mail, MailCheck, X } from "lucide-react";
+import { plansSource } from "./plans-source";
 import {
   MemberAccount,
   PreferenceButton,
@@ -56,6 +57,7 @@ export function MemberPortal() {
   const pending = useRef(false);
   const autoLogoutAttempted = useRef(false);
   const memberRead = useRef<AbortController>(null);
+  const plansReturn = useRef<string | null>(null);
 
   useEffect(() => {
     let directoryRead: AbortController | undefined;
@@ -107,8 +109,12 @@ export function MemberPortal() {
         }
       }
     }
-    function navigate() {
-      setScreen(portalScreen(location.hash));
+    function navigate(event?: HashChangeEvent) {
+      const next = portalScreen(location.hash);
+      // Only the initial navigation can have a Source referrer for this visit.
+      plansReturn.current =
+        !event && next === "account/plans" ? plansSource(document.referrer, location.origin) : null;
+      setScreen(next);
       setSent("");
       setSignupDetails(null);
       setSignupNewsletters(null);
@@ -139,7 +145,9 @@ export function MemberPortal() {
     if (!modal) return;
     if (screen) {
       if (!modal.open) modal.showModal();
-      modal.querySelector<HTMLElement>("#member-title")?.focus();
+      // Tab from the plans dialog reaches Back before Close and the credit.
+      if (screen === "account/plans" && signedIn && policy && policy !== "none") modal.focus();
+      else modal.querySelector<HTMLElement>("#member-title")?.focus();
     } else if (modal.open) {
       modal.close();
     }
@@ -166,6 +174,10 @@ export function MemberPortal() {
     setNotice("");
   };
   const close = () => {
+    if (signedIn && plansReturn.current) {
+      location.replace(plansReturn.current);
+      return;
+    }
     history.replaceState(history.state, "", location.pathname + location.search);
     setScreen(undefined);
     setSent("");
@@ -368,7 +380,12 @@ export function MemberPortal() {
             <ChevronLeft aria-hidden size={18} strokeWidth={1.4} /> Back
           </button>
         )}
-        <button className="member-close" aria-label="Close" onClick={close} disabled={busy}>
+        <button
+          className="member-close"
+          aria-label={signedIn && screen === "account/plans" ? "Close popup" : "Close"}
+          onClick={close}
+          disabled={busy}
+        >
           <X aria-hidden size={24} strokeWidth={1.25} />
         </button>
         {screen && member && policy === "none" ? (
