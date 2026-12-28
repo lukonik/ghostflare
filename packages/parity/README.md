@@ -2091,3 +2091,27 @@ The checks use the [pinned tests](https://github.com/TryGhost/Ghost/tree/a52d8d3
 Each run creates a random owner password and uses the publication's own staff cookies and homepage Content API key. Keep these values and raw documents out of reports. The two browser contexts use 1280 × 800 viewports. Anonymous HTTP reads carry no cookies. Compare the exact URL built from the supplied origin and fixed slug. Check the generated ID across writes and reads within each run. Require the same publication instant with Admin's `Z` and Content's `+00:00` encodings. No IDs or wall-clock values are shared across publications.
 
 See the [Phase 4 results](../../migration/sessions/phase-4.md) for reference evidence and remaining checks.
+
+## Hide and show a question on Source
+
+Follow the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2939 and 2940 free. The [comparison](test/source-moderation.test.ts) uses a public Source article, **All members**, two free subscribers and the local mailbox. The owner signs in only to Admin.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$case = "Hide and show a question on Source"
+pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Follow the question snippet on the reported answer in Admin. Open **View on post** on the question. After the highlight fades, choose **Hide comment** and then **Show comment** on the question in the same Source tab. Compare the owner, menu, guest and both subscribers before, between and after those actions in `test-results/question-moderation/`. Match the viewer, stage and width across all three clients.
+
+Changed mode substitutes the old count, dims the entire thread and drops both reply IDs from the observation after Show. Expect three failures per width. See the [paired observations and limits](../../migration/remediation/G15d-question-moderation.md).

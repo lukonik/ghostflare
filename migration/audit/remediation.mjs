@@ -6597,6 +6597,62 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 192,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Enable Hide and Show for the selected question and retain its View in admin destination",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Hide the question and restore it in place while keeping the reported answer and response visible",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Follow Show on the question with one staff detail read without a member UUID",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Dim only the hidden question for staff and show a placeholder above both replies for readers",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Count both replies throughout the question’s visibility changes",
+      ],
+    ],
+  },
+  {
+    issue: 192,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Route the two question status writes and the restoration read through the owner’s staff session",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Reject moderation of the question by guests and both subscribers in all three states",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Redact the hidden question in public listings and details while preserving both links and the response snippet",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the post discussion and question detail on both changes to the top-level status",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Change the question status without changing the reported answer, nested response or either subscriber’s permission",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

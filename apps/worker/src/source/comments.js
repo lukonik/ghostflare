@@ -912,7 +912,7 @@ function discussion(section) {
               run(trigger);
             }),
         );
-        // Pinning and top-level moderation still belong in Admin.
+        // Pinning still belongs in Admin.
         if (!run) {
           item.disabled = true;
           item.title = "Manage this comment in Admin";
@@ -983,19 +983,20 @@ function discussion(section) {
   }
 
   // Match by object after the first render so a later public read cannot
-  // inherit the body of an earlier reply with the same ID.
-  const retainedReplies = new WeakSet();
+  // inherit the body of an earlier comment with the same ID.
+  const retainedComments = new WeakSet();
 
-  async function moderateReply(id, status) {
+  async function moderateComment(id, status) {
     const path = commentPath(id);
     const result = await request(path, "PUT", { comments: [{ id, status }] }, adminComments);
     const [saved] = (await result.json()).comments;
-    if (saved.id !== id || saved.status !== status) throw new Error("Unable to update this reply.");
+    if (saved.id !== id || saved.status !== status)
+      throw new Error("Unable to update this comment.");
     if (status === "hidden") return;
     const detail = await request(path, "GET", undefined, adminComments);
     const [current] = (await detail.json()).comments;
     if (current.id !== id || current.status !== status)
-      throw new Error("Unable to reload this reply.");
+      throw new Error("Unable to reload this comment.");
     return current;
   }
 
@@ -1004,7 +1005,7 @@ function discussion(section) {
     const row = node("article", "", "gh-comment");
     row.id = `ghost-comments-${id}`;
     row.dataset.testid = "animated-comment";
-    const retained = visibility === "hidden" && retainedReplies.has(comment);
+    const retained = visibility === "hidden" && retainedComments.has(comment);
     if (visibility !== "published" && !retained) {
       const message =
         visibility === "hidden"
@@ -1023,7 +1024,7 @@ function discussion(section) {
           void moderator.then((bodies) => {
             if (!bodies || !row.isConnected) return;
             comment.html = bodies.get(id) ?? null;
-            retainedReplies.add(comment);
+            retainedComments.add(comment);
             row.replaceWith(renderComment(comment, rootId, descendants));
           });
         }
@@ -1279,15 +1280,15 @@ function discussion(section) {
           error.textContent = "";
           try {
             const status = retained ? "published" : "hidden";
-            const current = await moderateReply(id, status);
+            const current = await moderateComment(id, status);
             if (!row.isConnected) return;
             if (retained) {
               // Refresh display fields only. Staff email and permissions stay out of the thread.
               comment.html = current.html;
               comment.edited_at = current.edited_at;
               comment.count.likes = current.count.likes;
-              retainedReplies.delete(comment);
-            } else retainedReplies.add(comment);
+              retainedComments.delete(comment);
+            } else retainedComments.add(comment);
             comment.status = status;
             row.replaceWith(renderComment(comment, rootId, descendants));
             if (typeof commentTotal === "number") updateCount(commentTotal + (retained ? 1 : -1));
@@ -1299,7 +1300,7 @@ function discussion(section) {
         }
         const actions = retained
           ? [["show", "Show comment", toggleVisibility]]
-          : [["hide", "Hide comment", comment.parent_id && toggleVisibility]];
+          : [["hide", "Hide comment", toggleVisibility]];
         if (!comment.parent_id)
           actions.unshift(comment.pinned ? ["unpin", "Unpin comment"] : ["pin", "Pin comment"]);
         controls.append(commentActions(row, actions, url.href, !retained));
