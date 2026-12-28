@@ -224,6 +224,8 @@ For a [question without replies](../packages/parity/README.md#revisit-hidden-que
 
 If you [open a link to that hidden question](../packages/parity/README.md#reload-a-hidden-question-link-without-replies), the notice says “The linked comment is no longer available.” Even the owner sees no menu for that question. Open the article without the fragment in another tab to restore it. Reload the original link to see the question highlighted.
 
+If you hide a question and then its only answer, readers see an empty discussion. As the owner signed in only to Admin, reopen the plain article to see both dimmed messages. [Show the answer first](../packages/parity/README.md#restore-the-only-answer-before-its-hidden-question) and readers will see it under “This comment has been hidden.” Choose **Show comment** on the question to restore its text and byline too.
+
 As the owner signed in only to Admin, open the menu on a published top-level question and choose [**Pin comment**](../packages/parity/README.md#pin-and-unpin-a-published-question-on-source). In **Best**, the question moves above newer questions with its replies. Readers see **Pinned** beside the timestamp. Choose **Unpin comment** from the same menu or activate the label to return the question to its usual position.
 
 With [two published pins](../packages/parity/README.md#repeat-one-of-two-published-pins-on-source), the question pinned most recently comes first. Repeating the first pin through the Admin API leaves that order intact. Unpin either question to leave the other at the top.

@@ -7305,6 +7305,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 203,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["hidden-only-answer.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Load both staff messages on a plain visit after the public discussion loses its last answer",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Render a placeholder for the hidden question only while the sole answer is public",
+      ],
+      [
+        "clients/comments-ui/src/components/content/cta-box.tsx",
+        "Invite the owner to start a conversation even with two hidden messages still on screen",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/main-form.tsx",
+        "Switch the prompt for both subscribers as the only answer leaves and reenters the public discussion",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Remove Best when hiding the question leaves one answer and restore it only when both messages return",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer Show on the only hidden answer and then on its still hidden question",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Hide the question and its answer in order and restore the reply before its parent",
+      ],
+    ],
+  },
+  {
+    issue: 203,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Resolve the staff role for an empty public thread and moderate both levels on the plain article",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Require staff access to list or restore either message when both are hidden",
+      ],
+      [
+        "ghost/core/server/web/comments/routes.js",
+        "Serve the article count and public page as the only answer disappears and returns below a hidden parent",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Drop a hidden root with its sole hidden answer and restore its public path when the answer alone returns",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Redact each hidden message on direct public reads including by its own author",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Republish the sole answer independently of the hidden question without changing either member’s posting rights",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Distinguish the invalidation paths for changes to a hidden thread and changes to its only answer",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

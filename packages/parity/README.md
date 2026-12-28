@@ -2188,6 +2188,29 @@ As the owner signed in only to Admin, open the link to “Which pier?” and cho
 
 Changed mode adds an inverted notice and a missing highlight to the six changes above. Expect eight failures per case at each width. Under `test-results/hidden-question-links/` compare the same question set, viewer, stage and width for `packaged`, `ghost` and `worker`. The `-notice` and `-highlight` captures precede manual centering of the discussion. See [results and limits](../../migration/remediation/G15d-hidden-question-links.md).
 
+## Restore the only answer before its hidden question
+
+Follow the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2967 and 2968 free. The [comparison](test/hidden-only-answer.test.ts) uses a public Source article under **All members** at each width. One free subscriber asks “Which pier?” and a second replies “The east pier.” Sign-in messages stay in the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/hidden-only-answer.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/hidden-only-answer.test.ts --mode changed --reporter=verbose
+    pnpm parity test/hidden-only-answer.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+As the owner signed in only to Admin, hide the question, then the answer. Reload the article without a fragment. Both dimmed messages should remain available to the owner at zero comments. Choose **Show comment** on the answer. On a fresh visit the guest and subscribers should see the answer below “This comment has been hidden.” Show the question too and check that both messages return in order.
+
+Only changed mode should fail. Expect seven failures per width for the staff rows, guest invitation, hidden answer detail, two Show responses, public count and question placeholder. Match the `packaged`, `ghost` and `worker` captures in `test-results/hidden-only-answer/` by viewer, stage and width. The `menu` captures precede each action, `live` follows it in the same tab and `owner` shows a fresh visit. See [results and limits](../../migration/remediation/G15d-hidden-only-answer.md).
+
 ## Pin and unpin a published question on Source
 
 Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2949 and 2950 free. The [browser comparison](test/pin-question.test.ts) uses two free subscribers, a guest and an owner signed in only to Admin. The article is public with **All members** selected. Sign-in messages stay in the local mailbox.
