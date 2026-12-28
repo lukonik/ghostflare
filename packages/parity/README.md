@@ -761,6 +761,50 @@ Check Account Home on arrival before reopening it. Direct sign-in should return 
 
 For dismissal, follow the Account Home fragment in the same tab without forcing a reload. Compare the seven pairs per width in `test-results/email-dismissal/`, including the refused entry, guest navigation after closing and the reopened sign-in form. Repeat [the adjacent comparisons](../../migration/remediation/G16a-email-dismissal.md#reproduce) for the mail helper, stale controls and membership settings.
 
+## Confirm an email change after editing a name
+
+Use the [email change setup](#verify-a-new-member-email-address) with ports 2987 and 2988 free. The [comparison](test/email-name.test.ts) creates a free subscriber who receives only Sunday digest and a separate owner. Keep local messages, browser data and logs private.
+
+**Check both Portal 2.72.0 clients.** The packaged client shows a saved name above the address. The pin labels that row **Account**. Build a separate copy from the verified checkout as for the [discussion client](#compare-a-saved-comment-and-its-author-menu). Run in PowerShell from the workspace root.
+
+```powershell
+$portal = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
+git -C upstream/ghost archive --format=tar --output="$portal/portal.tar" HEAD package.json pnpm-workspace.yaml pnpm-lock.yaml .pnpmfile.mjs patches tools/configs packages/i18n packages/checkout contracts/metafield-types clients/portal
+if ($LASTEXITCODE) { throw "Check the Ghost export" }
+tar -xf "$portal/portal.tar" -C "$portal"
+Push-Location $portal
+try {
+  pnpm --filter "@tryghost/portal..." install --frozen-lockfile --ignore-scripts
+  if ($LASTEXITCODE) { throw "Check Portal dependencies" }
+  foreach ($module in "metafield-types", "checkout", "portal") {
+    pnpm --config.verifyDepsBeforeRun=false --filter "@tryghost/$module" run build
+    if ($LASTEXITCODE) { throw "Check $module" }
+  }
+} finally {
+  Pop-Location
+}
+
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-name.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-name.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Expect 16 deliberate failures per unchanged visit and 19 per renamed visit. Changed mode alters copies of the request, notices, inboxes, active name and address, redirect, saved fields, newsletter selections and write count. The three extra checks cover the name-only PUT, the notification close button and whether Account Home shows the name.
+
+All four normal visits should pass on each run. Compare the 28 sets of three captures in `test-results/email-name/` by step, edit and width. Only the renamed visits have `typed` and `saved` frames. The desktop reader closes the name notice. The phone reader waits for automatic dismissal. In both cases the original link must confirm the new address and preserve the saved name. See [results, source differences and limits](../../migration/remediation/G16a-email-name.md). Repeat [sign-out and return](#sign-out-after-confirming-a-new-email) for the shared Sunday digest fixture.
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

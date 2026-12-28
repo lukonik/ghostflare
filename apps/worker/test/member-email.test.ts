@@ -50,10 +50,15 @@ afterEach(() => {
 });
 afterAll(() => runtime.dispose());
 
-async function request(path: string | URL, data?: object, headers?: Record<string, string>) {
+async function request(
+  path: string | URL,
+  data?: object,
+  headers?: Record<string, string>,
+  method = data ? "POST" : "GET",
+) {
   const response = await handleMembers(
     new Request(new URL(path, origin), {
-      method: data ? "POST" : "GET",
+      method,
       headers: { Origin: origin, "Content-Type": "application/json", ...headers },
       body: JSON.stringify(data),
     }),
@@ -296,6 +301,75 @@ test("only confirmation changes the same free identity and old sign-in and signu
     expect(new URL(stale.headers.get("Location")!).searchParams.get("success")).toBe("false");
   }
   expect(mail.length).toBe(3);
+});
+
+test("a name save keeps the original email link and does not revive a competing change", async () => {
+  const { reader, cookie, identity } = await signup();
+  const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+  const rename = (name: string) => request("/members/api/member/", { name }, headers, "PUT");
+  expect((await change(identity, "other@example.test")).status).toBe(201);
+  const competing = lastLink();
+  expect((await change(identity)).status).toBe(201);
+  const original = lastLink();
+  for (const name of ["Harbor", "Harbor Reader"]) {
+    const saved = await rename(name);
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ uuid: reader.uuid, name, email: oldEmail });
+  }
+  expect(mail.length).toBe(3);
+  const confirmed = await request(original, undefined, { cookie });
+  expect(confirmed.status).toBe(302);
+  const updated = await token(cookies(confirmed));
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    id: reader.id,
+    name: "Harbor Reader",
+    email: newEmail,
+  });
+  expect((await change(updated, oldEmail)).status).toBe(201);
+  cookies(await request(lastLink()));
+  expect((await rename("Returned")).status).toBe(200);
+  await refuse(competing);
+  await refuse(original);
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    name: "Returned",
+    email: oldEmail,
+  });
+});
+
+test("a name save cannot restore a stale link after a combined preference edit", async () => {
+  // A profile version must advance even when the writes share a millisecond.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const { reader, cookie, identity } = await signup();
+    const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+    expect((await change(identity)).status).toBe(201);
+    const stale = lastLink();
+    const edit = (fields: object) => request("/members/api/member/", fields, headers, "PUT");
+    expect((await edit({ name: "First", newsletters: [] })).status).toBe(200);
+    expect((await edit({ name: "Second" })).status).toBe(200);
+    await refuse(stale);
+    expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+      name: "Second",
+      email: oldEmail,
+      newsletters: [],
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a rejected name save leaves the pending email and member untouched", async () => {
+  const { reader, cookie, identity } = await signup();
+  expect((await change(identity)).status).toBe(201);
+  const confirmation = lastLink();
+  const wrong = { cookie, "X-Ghostflare-Member": "other" };
+  expect((await request("/members/api/member/", { name: "Wrong" }, wrong, "PUT")).status).toBe(409);
+  await DB.prepare("UPDATE member_session SET expires_at = 1").run();
+  const session = await DB.prepare("SELECT id FROM member_session").first<string>("id");
+  if (!session) throw new Error("Missing member session");
+  expect(await editMember(DB, reader.uuid, { name: "Expired" }, session)).toBe(false);
+  cookies(await request(confirmation));
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({ name: null, email: newEmail });
 });
 
 test.each(["signup", "subscribe"] as const)(

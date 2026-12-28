@@ -4,6 +4,7 @@ import { plansSource } from "./plans-source";
 import {
   MemberAccount,
   PreferenceButton,
+  profileNotice,
   type Account,
   type AccountScreen,
   type AccountUpdate,
@@ -75,8 +76,9 @@ export function MemberPortal() {
   const sourceReturn = useRef<string | null>(null);
   const profileFromHelp = useRef(false);
 
+  const accountNotice = notice === inboxNotice || notice === profileNotice;
   useEffect(() => {
-    if (notice !== inboxNotice && notice !== signInNotice) return;
+    if (!accountNotice && notice !== signInNotice) return;
     const timer = window.setTimeout(() => setNotice(""), 3000);
     return () => {
       window.clearTimeout(timer);
@@ -87,7 +89,7 @@ export function MemberPortal() {
         history.replaceState(history.state, "", url.href);
       }
     };
-  }, [notice]);
+  }, [accountNotice, notice]);
 
   useEffect(() => {
     let directoryRead: AbortController | undefined;
@@ -727,7 +729,7 @@ export function MemberPortal() {
           </>
         )}
         {dialogError && <p role="alert">{dialogError}</p>}
-        {notice === inboxNotice || (notice === signInNotice && member) ? (
+        {accountNotice || (notice === signInNotice && member) ? (
           <div className="member-email-notice" data-testid="popup-notification-success">
             <span role="status">
               {notice === signInNotice && (

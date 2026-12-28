@@ -6202,7 +6202,7 @@
         "target": "apps/worker/src/members/portal.tsx handles sign-in, profile updates and newsletter choices. The reference browser uses the pinned Portal script. Compare tier changes and billing redirects separately.",
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
-          10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217
+          10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218
         ],
         "status": "in-progress",
         "evidence": [
@@ -6223,7 +6223,8 @@
           "#214 · G16a · migration/remediation/G16a-email-signout.md · packages/parity/test/email-signout.test.ts · Compare the single-session DELETE, Source guest navigation, sign-in at the confirmed address and newsletter switches at both widths.",
           "#215 · G16a · migration/remediation/G16a-email-code.md · packages/parity/test/email-signout.test.ts · Compare code entry and email link sign-in separately after changing the address. Check the initial Account Home landing and newsletter switches at both widths.",
           "#216 · G16a · migration/remediation/G16a-email-correction.md · packages/parity/test/email-signout.test.ts · Compare the refusal text and placement, retained focus and digits, Tab and Shift+Tab, partial edit, correction and Account Home at both widths.",
-          "#217 · G16a · migration/remediation/G16a-email-dismissal.md · packages/parity/test/email-signout.test.ts · Close a refused code entry, follow the Account Home fragment again and dismiss the blank form. Check guest navigation, both inboxes, identities and newsletter choices at both widths."
+          "#217 · G16a · migration/remediation/G16a-email-dismissal.md · packages/parity/test/email-signout.test.ts · Close a refused code entry, follow the Account Home fragment again and dismiss the blank form. Check guest navigation, both inboxes, identities and newsletter choices at both widths.",
+          "#218 · G16a · migration/remediation/G16a-email-name.md · packages/parity/test/email-name.test.ts · Compare the name save, popup dismissal and original confirmation with no intervening edit. Reopen settings and Manage at both widths."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6243,7 +6244,8 @@
           "#214 · G16a · migration/remediation/G16a-email-signout.md · Independent visual review compared 12 pairs. Guest navigation and account controls agree. Code entry, focus styling, labels and the page behind Portal differ.",
           "#215 · G16a · migration/remediation/G16a-email-code.md · Visual review caught the missing welcome on arrival. Reinspection confirmed the message at both widths by both methods. The separate Portal document and the later notice on direct Source sign-in remain open.",
           "#216 · G16a · migration/remediation/G16a-email-correction.md · Independent review prompted a distinct keyboard focus ring on the invalid field and an explicit check of the linked description. See the paired captures and limits in the report.",
-          "#217 · G16a · migration/remediation/G16a-email-dismissal.md · Independent review checked the local return path and account isolation. Visual review identified a smaller close icon. The Worker uses a separate document and the backdrop and sign-in layout still differ."
+          "#217 · G16a · migration/remediation/G16a-email-dismissal.md · Independent review checked the local return path and account isolation. Visual review identified a smaller close icon. The Worker uses a separate document and the backdrop and sign-in layout still differ.",
+          "#218 · G16a · migration/remediation/G16a-email-name.md · Independent review checked notice dismissal and the saved name. The packaged client and the source build label the named account row differently."
         ],
         "operations": [
           {
@@ -6837,6 +6839,54 @@
             "target": "apps/worker/src/members/portal.tsx · Show the email form without the previous code, address or retry message.",
             "gaps": ["G16"],
             "issues": [217]
+          },
+          {
+            "path": "clients/portal/src/components/pages/account-profile-page.jsx",
+            "operation": "Edit the name alone while the email change awaits confirmation",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Submit the name with the active address still in the email field.",
+            "gaps": ["G16"],
+            "issues": [218]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Separate a second name save from the outstanding request to change email",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Save the name without requesting another verification message.",
+            "gaps": ["G16"],
+            "issues": [218]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Send the changed name alone in the signed-in profile PUT and read the updated account",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Send the profile JSON with the displayed member UUID as a precondition.",
+            "gaps": ["G16"],
+            "issues": [218]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Return to Account Home with the saved name and the account details success message",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Use the returned account and show the success notice after Save.",
+            "gaps": ["G16"],
+            "issues": [218]
+          },
+          {
+            "path": "clients/portal/src/components/common/popup-notification.jsx",
+            "operation": "Allow manual and automatic dismissal of the successful name edit notice",
+            "classification": "replace",
+            "target": "apps/worker/src/members/portal.tsx · Reuse the timed status popup and its Close notification button.",
+            "gaps": ["G16"],
+            "issues": [218]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Reopen Account settings from the current address row before and after confirmation",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Keep Edit on the active address. With a saved name the row label follows the packaged client. The source build says Account.",
+            "gaps": ["G16"],
+            "issues": [218]
           }
         ]
       }
@@ -7346,7 +7396,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207, 208, 212, 213, 214, 215, 216
+          206, 207, 208, 212, 213, 214, 215, 216, 218
         ],
         "operations": [
           {
@@ -13625,6 +13675,38 @@
             "target": "apps/worker/src/members/index.ts and packages/database/src/members.ts · Leave the local challenge available for the correct entry and consume it on successful return.",
             "gaps": ["G16"],
             "issues": [216]
+          },
+          {
+            "path": "ghost/core/server/web/members/account/routes.ts",
+            "operation": "Authenticate the separate profile PUT while member email verification is pending",
+            "classification": "replace",
+            "target": "apps/worker/src/members/preferences.ts · Resolve the live Better Auth member and refuse a changed account before the write.",
+            "gaps": ["G16"],
+            "issues": [218]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/members-account.ts",
+            "operation": "Apply the name edit to the member established by the account request",
+            "classification": "port",
+            "target": "apps/worker/src/members/preferences.ts · Use the current member UUID and session for the profile write.",
+            "gaps": ["G16"],
+            "issues": [218]
+          },
+          {
+            "path": "ghost/core/server/services/members/account-service.ts",
+            "operation": "Save only the changed name and reread the account with its original email and newsletter selection",
+            "classification": "port",
+            "target": "apps/worker/src/members/preferences.ts and packages/database/src/members.ts · Allow the name field and read the current profile after the D1 batch.",
+            "gaps": ["G16"],
+            "issues": [218]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Confirm the original change of address after a separate name save on the same member",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Advance only matching pending versions with the name edit. Confirm against the current member and destination without overwriting the saved name.",
+            "gaps": ["G16"],
+            "issues": [218]
           }
         ],
         "status": "in-progress",
@@ -13780,7 +13862,8 @@
           "#213 · G16a · migration/remediation/G16a-email-occupied.md · packages/parity/test/email-occupied.test.ts · Check the 201 response and its exact body against local delivery. Verify both identities, Admin records and the independent owner before and after the request and on fresh visits.",
           "#214 · G16a · migration/remediation/G16a-email-signout.md · packages/parity/test/email-signout.test.ts · Check the active email, member UUID, Admin ID, optional newsletter, both inboxes and owner access before and after sign-out and on return.",
           "#215 · G16a · migration/remediation/G16a-email-code.md · packages/parity/test/email-signout.test.ts · Compare both inboxes, the verification response, the redirect, member identity and independent staff access. See apps/worker/test/member-email.test.ts for Worker safeguards.",
-          "#216 · G16a · migration/remediation/G16a-email-correction.md · packages/parity/test/email-signout.test.ts · Check the refusal, guest reads, independent owner, current address, member identifiers, newsletters and both inboxes before and after correction."
+          "#216 · G16a · migration/remediation/G16a-email-correction.md · packages/parity/test/email-signout.test.ts · Check the refusal, guest reads, independent owner, current address, member identifiers, newsletters and both inboxes before and after correction.",
+          "#218 · G16a · migration/remediation/G16a-email-name.md · packages/parity/test/email-name.test.ts · Track both inboxes, signed identity, Admin ID, active address, saved name, independent owner and optional newsletter before and after confirmation. See apps/worker/test/member-email.test.ts for stale and competing requests."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -13933,7 +14016,8 @@
           "#213 · G16a · migration/remediation/G16a-email-occupied.md · Independent review prompted explicit notice checks on fresh visits by both members. Case variants, other collations and competing changes remain open.",
           "#214 · G16a · migration/remediation/G16a-email-signout.md · Independent review confirmed the request correction and prompted a second stale account check with the JSON body in packages/parity/test/member-portal.test.ts. Other browsers and all-device sign-out remain separate.",
           "#215 · G16a · migration/remediation/G16a-email-code.md · Independent review checked membership privacy, single use, account switching and address reassignment. Broader code and session comparisons remain open.",
-          "#216 · G16a · migration/remediation/G16a-email-correction.md · Independent review found no permission, cache or persistence changes. The comparison covers one mistake in a local sign-in, with expiry and request limits separate."
+          "#216 · G16a · migration/remediation/G16a-email-correction.md · Independent review found no permission, cache or persistence changes. The comparison covers one mistake in a local sign-in, with expiry and request limits separate.",
+          "#218 · G16a · migration/remediation/G16a-email-name.md · Independent review checked the session guard, prior version, address binding and confirmation conditions. Other intervening writes remain separate."
         ]
       }
     },

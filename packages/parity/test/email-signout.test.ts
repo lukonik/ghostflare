@@ -12,7 +12,7 @@ import {
 } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
 import { submitSignInCode } from "../portal-code";
-import { memberMail, watchEmailSave } from "../portal-email";
+import { digest, subscribeToDigest, memberMail, watchEmailSave } from "../portal-email";
 import { freshOpen, portalRoot, routeAssets } from "../portal-fixture";
 import { singlePostFixture } from "../publication";
 
@@ -20,7 +20,6 @@ const changed = import.meta.env.MODE === "changed";
 const memberPath = "/members/api/member/";
 const sessionPath = "/members/api/session/";
 const address = "confirmed@example.test";
-const digest = "Sunday digest";
 
 const cases = viewports.flatMap((viewport) =>
   ["link", "code", "correction", "dismissal"].map((via) => ({
@@ -35,31 +34,9 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
     async ({ page: staff, password, owner, openViewer, mailUrl, origin }) => {
       await staffLogin(staff, fixture.email, password);
       await singlePostFixture(staff.request, origin);
-      const create = await staff.request.post(admin + "newsletters/", {
-        data: { newsletters: [{ name: digest, subscribe_on_signup: false }] },
-      });
-      const [optional] = (await json(create, 201, "Add Sunday digest")).newsletters;
       const reader = await openViewer();
       await reader.setViewportSize(viewport);
-      await reader.goto("/");
-      await requestLink(reader, "signup", readerEmail);
-      await followLink(reader, mailUrl, "signup", 1, readerEmail);
-      const uuid = await identity(reader, true, readerEmail);
-      assert(uuid);
-      // Retaining signup defaults would conceal a reset on the next sign-in.
-      const selected = await reader.request.put(memberPath, {
-        data: { newsletters: [{ id: optional.id }] },
-      });
-      expect(selected.status()).toBe(200);
-      const newsletters = [{ id: optional.id, name: digest }];
-      async function list(email: string) {
-        const response = await staff.request.get(admin + "members/", {
-          params: { filter: "email:'" + email + "'" },
-        });
-        return (await json(response, 200, "Owner's subscriber list")).members;
-      }
-      const [{ id }] = await list(readerEmail);
-      assert(id);
+      const { uuid, newsletters, id, list } = await subscribeToDigest(staff, reader, mailUrl);
       const delivery = [
         [readerEmail, "signup"],
         [address, "updateEmail"],

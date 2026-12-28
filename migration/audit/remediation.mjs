@@ -8185,6 +8185,62 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 218,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-name.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/account-profile-page.jsx",
+        "Edit the name alone while the email change awaits confirmation",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Separate a second name save from the outstanding request to change email",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Send the changed name alone in the signed-in profile PUT and read the updated account",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Return to Account Home with the saved name and the account details success message",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Allow manual and automatic dismissal of the successful name edit notice",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Reopen Account settings from the current address row before and after confirmation",
+      ],
+    ],
+  },
+  {
+    issue: 218,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/account/routes.ts",
+        "Authenticate the separate profile PUT while member email verification is pending",
+      ],
+      [
+        "ghost/core/server/api/endpoints/members-account.ts",
+        "Apply the name edit to the member established by the account request",
+      ],
+      [
+        "ghost/core/server/services/members/account-service.ts",
+        "Save only the changed name and reread the account with its original email and newsletter selection",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Confirm the original change of address after a separate name save on the same member",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

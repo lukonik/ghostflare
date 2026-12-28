@@ -99,6 +99,8 @@ Apply [0015_member_preferences.sql](migrations/0015_member_preferences.sql) afte
 
 For signed-in writes pass the live member session ID to `editMember`. Only the authenticated signed-link paths may omit it. The [D1 tests](test/members.test.ts) cover migration, concurrent registration, revoked or mismatched sessions, pagination with multiple subscriptions, transition counts and rollback after a failed insert. Use the [browser and HTTP checks](../parity/README.md#compare-member-profiles-and-subscriptions) for the two API projections and sign-out.
 
+When a signed-in reader saves only a name, `editMember` advances the version on matching pending email changes in the same batch as the profile update. Both writes require a live session for that reader. Only pending changes matching the previous UUID, address and version advance. The name saves even if none match. The link keeps its original expiry and use count. An unrelated profile write still invalidates the old version. [Confirmation](../../migration/remediation/G16a-email-name.md) rechecks the current member, address, version, grants, provider status and destination before changing the email.
+
 ## Paid tiers and complimentary access
 
 Apply [0016](migrations/0016_tiers.sql) after 0015 in one D1 batch. This rebuilds the posts visibility constraint and preserves bylines, tags, pending mail and scheduled dates. Existing readers start free. The default paid tier takes its name from the publication when available. Tier edits rotate the public cache revision. Only the versioned post write can replace selected tiers.

@@ -677,14 +677,38 @@ export async function editMember(
               and(eq(session.id, sessionId), eq(session.userId, uuid), gt(session.expiresAt, now)),
             ),
         );
+  const updatedAt = sql`max(updated_at + 1, ${now.getTime()})`;
   const person = db
     .update(user)
     .set({
       name: changes.name === null ? "" : changes.name,
-      updatedAt: now,
+      updatedAt,
     })
     .where(and(eq(user.id, uuid), allowed))
     .returning({ id: user.id });
+  if (sessionId !== undefined && changes.name !== undefined && Object.keys(changes).length === 1) {
+    // A name edit leaves a pending email change valid. Compare against the
+    // pre-edit row so a later rename cannot revive a stale link, even if the
+    // member has changed back to the original address. Do not extend expiry.
+    const pending = db
+      .update(verification)
+      .set({
+        value: sql`json_set(value, '$.version',
+          (select ${updatedAt} from member_user where id = ${uuid}))`,
+      })
+      .where(
+        and(
+          allowed,
+          sql`expires_at >= ${now.getTime()} and uses < 7 and json_valid(value)
+            and json_extract(value, '$.action') = 'updateEmail'
+            and json_extract(value, '$.uuid') = ${uuid}
+            and (json_extract(value, '$.oldEmail'), json_extract(value, '$.version')) =
+              (select email, updated_at from member_user where id = ${uuid})`,
+        ),
+      );
+    const [, changed] = await db.batch([pending, person]);
+    return changed.length > 0;
+  }
   const { expertise, enable_comment_notifications, enable_updates_and_announcements } = changes;
   const writes = [];
   if (

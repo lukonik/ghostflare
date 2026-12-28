@@ -1,6 +1,8 @@
 import { CircleUserRound } from "lucide-react";
 import type { FormEvent } from "react";
 
+export const profileNotice = "Account details updated successfully";
+
 export type AccountScreen =
   | "account"
   | "account/plans"
@@ -89,7 +91,7 @@ export function MemberAccount({
     const name = String(form.get("name")).trim();
     const email = String(form.get("email")).trim();
     const newEmail = canChangeEmail && email !== member.email ? email : undefined;
-    update({ name }, "Account details updated successfully", newEmail);
+    update({ name }, profileNotice, newEmail);
   }
 
   function changeNewsletters(selection: Newsletter[]) {

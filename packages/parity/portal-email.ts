@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
-import { expect } from "vitest";
-import { readerEmail } from "./comment-fixture";
+import { assert, expect } from "vitest";
+import { admin, followLink, identity, requestLink } from "./member-helpers";
+import { json, readerEmail } from "./comment-fixture";
 import { portalRoot } from "./portal-fixture";
 
 const changed = import.meta.env.MODE === "changed";
@@ -8,6 +9,35 @@ const memberPath = "/members/api/member/";
 const sessionPath = "/members/api/session/";
 const emailPath = memberPath + "email/";
 export const pendingEmailNotice = "Check your inbox to verify email update";
+
+export const digest = "Sunday digest";
+
+export async function subscribeToDigest(staff: Page, reader: Page, mailUrl: string) {
+  const create = await staff.request.post(admin + "newsletters/", {
+    data: { newsletters: [{ name: digest, subscribe_on_signup: false }] },
+  });
+  const [optional] = (await json(create, 201, "Add Sunday digest")).newsletters;
+  await reader.goto("/");
+  await requestLink(reader, "signup", readerEmail);
+  await followLink(reader, mailUrl, "signup", 1, readerEmail);
+  const uuid = await identity(reader, true, readerEmail);
+  assert(uuid);
+  // Retaining signup defaults would conceal a reset on confirmation or sign-in.
+  const selected = await reader.request.put(memberPath, {
+    data: { newsletters: [{ id: optional.id }] },
+  });
+  expect(selected.status()).toBe(200);
+  const newsletters = [{ id: optional.id, name: digest }];
+  async function list(email: string) {
+    const response = await staff.request.get(admin + "members/", {
+      params: { filter: "email:'" + email + "'" },
+    });
+    return (await json(response, 200, "Owner's subscriber list")).members;
+  }
+  const [{ id }] = await list(readerEmail);
+  assert(id);
+  return { uuid, newsletters, id, list };
+}
 
 export async function memberMail(mailUrl: string, addresses: string[]) {
   const response = await fetch(mailUrl);

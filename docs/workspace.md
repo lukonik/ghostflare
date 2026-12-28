@@ -85,6 +85,8 @@ Use a [disposable publication and loopback mailbox](../packages/parity/README.md
 
 In Admin, an Owner, Administrator or Super Editor can open **Members**, search by name or email and inspect the reader's active newsletters. These choices are read-only in Admin. An Owner or Administrator can create another newsletter through `POST /ghost/api/admin/newsletters/` with `{"newsletters":[{"name":"Sunday digest","subscribe_on_signup":false}]}`. Existing readers keep their current choices.
 
+As a free subscriber, choose **Account → Edit**, enter an unused email and save. Before following the local verification link, edit just the name and save again. The new name should appear beside the original address. Follow the first link in the new inbox, then reopen **Account**. Check the [saved name and newsletter choices](../packages/parity/README.md#confirm-an-email-change-after-editing-a-name) under the new address.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe
