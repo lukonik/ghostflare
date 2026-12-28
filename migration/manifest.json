@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225
+          219, 220, 221, 222, 225, 226
         ],
         "status": "in-progress",
         "evidence": [
@@ -6230,7 +6230,8 @@
           "#220 · G16a · migration/remediation/G16a-email-comments.md · packages/parity/test/email-comments.test.ts · Compare Comments on and off at both widths with the packaged client, source build and Worker. Reopen Manage after confirming the original link.",
           "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · packages/parity/test/email-unsubscribe.test.ts · Check both widths on packaged Portal, the source build and the Worker. Compare the switches, button, help and notices before and after confirmation.",
           "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · packages/parity/test/email-pending-signout.test.ts · Compare ordinary sign-out before confirmation with remaining signed in at 1280 and 390 pixels. Check guest navigation, notices, account details and the three switches.",
-          "#225 · G16a · migration/remediation/G16a-browser-signout.md · packages/parity/test/member-signout.test.ts · The Account Home control sent all set to false, returned the caller to guest navigation and kept the other browser signed in on both Ghost clients and the Worker."
+          "#225 · G16a · migration/remediation/G16a-browser-signout.md · packages/parity/test/member-signout.test.ts · The Account Home control sent all set to false, returned the caller to guest navigation and kept the other browser signed in on both Ghost clients and the Worker.",
+          "#226 · G16a · migration/remediation/G16a-email-browsers.md · packages/parity/test/email-browsers.test.ts · After confirmation, both Ghost clients and the Worker showed the new address, Sunday digest alone and Comments on in each signed-in browser. The second browser stayed signed out only after all-device sign-out."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6256,7 +6257,8 @@
           "#220 · G16a · migration/remediation/G16a-email-comments.md · Independent visual review confirmed the switches and notices in 28 sets of three captures. Comments alignment, shading and the surrounding page differ.",
           "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · Independent review of 28 sets of three captures confirmed switch and button states, help visibility, notices and addresses. Background, shading and alignment differ.",
           "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · Independent visual review of 26 sets of three captures confirmed the guest actions, notices, addresses and preferences. The standalone backdrop, spacing, icons and row shading differ.",
-          "#225 · G16a · migration/remediation/G16a-browser-signout.md · Independent visual review covered 26 desktop pairs and eight additional pinned captures. The account backdrop, dialog spacing and discussion composer differ."
+          "#225 · G16a · migration/remediation/G16a-browser-signout.md · Independent visual review covered 26 desktop pairs and eight additional pinned captures. The account backdrop, dialog spacing and discussion composer differ.",
+          "#226 · G16a · migration/remediation/G16a-email-browsers.md · Independent review checked one verification request, the original fourth message and both browsers’ saved choices. Backdrop and discussion layout differences remain open."
         ],
         "operations": [
           {
@@ -7098,6 +7100,30 @@
             "target": "apps/worker/src/members/portal.tsx · Send all set to false as JSON and navigate home after the 204 response.",
             "gaps": ["G02", "G16"],
             "issues": [225]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Request one address change and allow ordinary sign-out while the other browser is still signed in",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Request verification separately from the profile save. Leave a pending change intact on ordinary sign-out.",
+            "gaps": ["G02", "G16"],
+            "issues": [226]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Display the confirmed address on reopening Account Home from either signed-in browser",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Read the current member address for the account row.",
+            "gaps": ["G02", "G16"],
+            "issues": [226]
+          },
+          {
+            "path": "clients/portal/src/components/common/newsletter-management.jsx",
+            "operation": "Show the retained newsletter and comment choices in each signed-in browser after confirmation",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Render the saved newsletter selection and comment flag in Manage.",
+            "gaps": ["G02", "G16"],
+            "issues": [226]
           }
         ]
       }
@@ -7607,7 +7633,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225
+          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226
         ],
         "operations": [
           {
@@ -14206,6 +14232,38 @@
             "target": "apps/worker/src/posts/public.ts · Resolve the current Better Auth member for the reader query and serve the preview after sign-out.",
             "gaps": ["G02", "G16"],
             "issues": [225]
+          },
+          {
+            "path": "ghost/core/server/services/members/middleware.js",
+            "operation": "Redirect the confirming browser to the publication after an address change with a second browser present",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Return a 302 with the successful update action after issuing the confirming browser’s member cookies.",
+            "gaps": ["G02", "G16"],
+            "issues": [226]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-ssr.js",
+            "operation": "Keep the pending address change separate from signing out one or both browsers",
+            "classification": "replace",
+            "target": "apps/worker/src/members/index.ts · Delete the chosen Better Auth sessions without canceling pending member verification.",
+            "gaps": ["G02", "G16"],
+            "issues": [226]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Resolve the confirmed address for the original member in the confirming browser and any other active session",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Update the same member in D1 after checking eligibility, version and destination. Read the current address for identity and entitlements in apps/worker/src/members/session.ts.",
+            "gaps": ["G02", "G16"],
+            "issues": [226]
+          },
+          {
+            "path": "ghost/core/frontend/web/site.js",
+            "operation": "Apply the surviving session to the next article request after another browser confirms the new address",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/public.ts · Resolve the reader before serving the warm article and keep the signed-out browser on its preview.",
+            "gaps": ["G02", "G16"],
+            "issues": [226]
           }
         ],
         "status": "in-progress",
@@ -14369,7 +14427,8 @@
           "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · packages/parity/test/email-pending-signout.test.ts · Check the guest reads, original address in Admin, confirmation redirect, restored identity, two inboxes and independent staff access.",
           "#223 · G16a · migration/remediation/G16a-email-entitlements.md · packages/parity/test/email-pending-signout.test.ts · Both Ghost clients and the corrected Worker verified the same free member before, during and after confirmation. Ordinary sign-out and the independent owner each yielded empty 204 responses.",
           "#224 · G16a · migration/remediation/G16a-tier-entitlements.md · packages/parity/test/tier-access.test.ts · Ghost and the Worker agreed on 18 signed and 12 empty reads across six states. The same sessions retained the correct profiles and access after the owner’s edits.",
-          "#225 · G16a · migration/remediation/G16a-browser-signout.md · packages/parity/test/member-signout.test.ts · Both sites agreed on default, single and all-device sign-out, the Portal control and fresh sign-in. Only all-device sign-out ended the other browser’s session. The unrelated subscriber, owner and saved preferences stayed independent."
+          "#225 · G16a · migration/remediation/G16a-browser-signout.md · packages/parity/test/member-signout.test.ts · Both sites agreed on default, single and all-device sign-out, the Portal control and fresh sign-in. Only all-device sign-out ended the other browser’s session. The unrelated subscriber, owner and saved preferences stayed independent.",
+          "#226 · G16a · migration/remediation/G16a-email-browsers.md · packages/parity/test/email-browsers.test.ts · Both sites agreed across 48 browser checks each. The confirming reader returned to full access in all three cases. The other active browser picked up the new address. The unrelated member and owner stayed independent."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -14530,7 +14589,8 @@
           "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · Independent code review confirmed the guest reads, owner isolation and original confirmation checks. One additional Ghost desktop confirmation failed. Its unchanged isolated and whole-file reruns passed. The cause remains open.",
           "#223 · G16a · migration/remediation/G16a-email-entitlements.md · Independent review confirmed the session UUID lookup, private responses and separation of the two scopes. All three clients detected 116 entitlement differences alongside the 78 earlier controls. Nonempty tiers need separate verification.",
           "#224 · G16a · migration/remediation/G16a-tier-entitlements.md · Independent code review confirmed the 121 controls, staff isolation, exact tier changes and retained free email checks. Visual review covered 28 Source and two Admin pairs. Discussion rendering and tier controls differ.",
-          "#225 · G16a · migration/remediation/G16a-browser-signout.md · Independent code review confirmed 320 deliberate differences per site and the additional 84 on the pinned client. Email changes in two browsers remain separate."
+          "#225 · G16a · migration/remediation/G16a-browser-signout.md · Independent code review confirmed 320 deliberate differences per site and the additional 84 on the pinned client. Email changes in two browsers remain separate.",
+          "#226 · G16a · migration/remediation/G16a-email-browsers.md · Independent code review checked the article-first order and 369 deliberate differences on Ghost. Both Portal builds and the Worker passed all three restored visits. Expiry remains separate."
         ]
       }
     },

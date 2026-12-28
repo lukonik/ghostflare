@@ -8581,6 +8581,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 226,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-browsers.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/actions.js",
+        "Request one address change and allow ordinary sign-out while the other browser is still signed in",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Display the confirmed address on reopening Account Home from either signed-in browser",
+      ],
+      [
+        "clients/portal/src/components/common/newsletter-management.jsx",
+        "Show the retained newsletter and comment choices in each signed-in browser after confirmation",
+      ],
+    ],
+  },
+  {
+    issue: 226,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Redirect the confirming browser to the publication after an address change with a second browser present",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Keep the pending address change separate from signing out one or both browsers",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Resolve the confirmed address for the original member in the confirming browser and any other active session",
+      ],
+      [
+        "ghost/core/frontend/web/site.js",
+        "Apply the surviving session to the next article request after another browser confirms the new address",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

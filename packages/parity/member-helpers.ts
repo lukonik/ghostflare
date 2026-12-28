@@ -254,7 +254,7 @@ export interface MailPublication {
   analyticsOrigin?: string;
 }
 
-interface MemberFixture extends MailPublication {
+export interface MemberFixture extends MailPublication {
   password: string;
   owner: { id: string };
 }

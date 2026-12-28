@@ -941,6 +941,33 @@ Two separate Chrome contexts sign in by local mail as the same subscriber. A thi
 
 Changed mode should catch 82 differences each for **default** and **single**, 72 for **all** and 84 for **portal**. Expect all four restored visits to pass, plus the separate pinned Portal visit. Pair the 1280 × 720 captures under `test-results/member-signout/` by choice, step and browser. See the [expected states and review](../../migration/remediation/G16a-browser-signout.md). Repeat the [pending confirmation](#sign-out-before-confirming-a-new-email) and [complimentary tier](#compare-paid-tiers-and-access) controls separately.
 
+## Confirm an email change in two browsers
+
+Use the [local email setup](#verify-a-new-member-email-address) and [source-built Portal](#confirm-an-email-change-after-editing-a-name) in `$portal`. Leave ports 3011 and 3012 free. The [comparison](test/email-browsers.test.ts) signs in the same free subscriber twice using separate local mail links. A different subscriber and the staff-only owner have their own browser contexts. Keep links, credentials, signed responses, logs and screenshots private.
+
+Run in PowerShell from the workspace root. Each visit starts a clean publication.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-browsers.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-browsers.test.ts --reporter=verbose
+    if ($LASTEXITCODE) { throw "Check the restored visits on $site" }
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Changed mode should detect 130 differences for **stay**, 127 for **portal** and 112 for **all**. The restored visits should pass. Confirm the original link in the requesting browser. The second browser should see the new address after **stay** and **portal**. After **all** it should still see the guest preview. Compare the 1280 × 720 captures in `test-results/email-browsers/` by choice, step and browser. See [outcomes and review](../../migration/remediation/G16a-email-browsers.md) and rerun [sign-out across browsers](#compare-member-sign-out-across-browsers) and [single-browser confirmation](#sign-out-before-confirming-a-new-email).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.
