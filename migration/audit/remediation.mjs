@@ -8301,6 +8301,66 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 220,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-comments.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+        "Open Manage to change comment notifications before confirming the new address",
+      ],
+      [
+        "clients/portal/src/components/common/newsletter-management.jsx",
+        "Turn off Comments without changing either newsletter switch",
+      ],
+      [
+        "clients/portal/src/components/pages/account-email-page.jsx",
+        "Request the comment preference message for the pending subscriber",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Apply the saved notification preference and show its notice after a successful response",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Submit just the comment notification flag while email verification is pending",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the comment preference notice before returning to the pending account",
+      ],
+    ],
+  },
+  {
+    issue: 220,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/account/routes.ts",
+        "Identify the reader changing comment notifications before email confirmation",
+      ],
+      [
+        "ghost/core/server/api/endpoints/members-account.ts",
+        "Bind the comment notification change to the current member while the old address is active",
+      ],
+      [
+        "ghost/core/server/services/members/account-service.ts",
+        "Accept the comment preference alone and reread the saved flag with the original email",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Persist the comment flag independently without replacing newsletter selections during verification",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Confirm the new address after a comment preference edit and retain the saved flag",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

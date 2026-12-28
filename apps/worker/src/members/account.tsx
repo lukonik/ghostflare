@@ -2,6 +2,7 @@ import { CircleUserRound } from "lucide-react";
 import type { FormEvent } from "react";
 
 export const newsletterNotice = "Email preferences updated.";
+export const commentNotice = "Comment preferences updated.";
 export const profileNotice = "Account details updated successfully";
 
 export type AccountScreen =
@@ -382,10 +383,7 @@ export function EmailPreferences({
             checked={commentSubscription}
             busy={busy}
             onClick={() =>
-              update(
-                { enable_comment_notifications: !commentSubscription },
-                "Comment preferences updated.",
-              )
+              update({ enable_comment_notifications: !commentSubscription }, commentNotice)
             }
           />
         )}

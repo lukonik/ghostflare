@@ -39,6 +39,7 @@ export async function confirmPendingEmail(
     port: number;
     folder: string;
     name?: string;
+    comments?: boolean;
     change: (context: EditContext) => Promise<Newsletter[]>;
   },
 ) {
@@ -51,6 +52,7 @@ export async function confirmPendingEmail(
       const { uuid, newsletters, id, list } = await subscribeToDigest(staff, reader, mailUrl);
       const editing = edit !== "unchanged";
       const name = editing ? (options.name ?? null) : null;
+      const comments = editing ? (options.comments ?? true) : true;
       let choices = newsletters;
       const delivery = [
         [readerEmail, "signup"],
@@ -67,6 +69,7 @@ export async function confirmPendingEmail(
           status: "free",
           newsletters: choices,
           name: saved ? name : null,
+          enable_comment_notifications: saved ? comments : true,
         };
         expect(await identity(reader, true, email)).toBe(uuid);
         const profile = await json(await reader.request.get(memberPath), 200, "Reader profile");
@@ -216,6 +219,13 @@ export async function confirmPendingEmail(
         expect
           .soft(changed ? String(selected !== "true") : selected, title)
           .toBe(String(choices.some((item) => item.name === title)));
+      }
+      if (options.comments !== undefined) {
+        const toggle = portal.locator("[aria-pressed]").filter({ hasText: "Comments" });
+        const selected = await toggle.getAttribute("aria-pressed");
+        expect
+          .soft(changed ? String(selected !== "true") : selected, "Reopened Comments")
+          .toBe(String(comments));
       }
       await capture("choices");
       const writes = requests.filter((r) => !r.startsWith("GET "));

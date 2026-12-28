@@ -831,6 +831,32 @@ Changed mode should catch 16 deliberate differences on each unchanged visit and 
 
 Pair the 28 sets of three captures in `test-results/email-newsletter/` by step, edit and width. Only the edited visits have `initial` and `saved` frames. The reader closes the newsletter notice manually on desktop and waits for it to disappear on the phone. After confirmation the control retains Sunday digest alone. The edited account has both switches on. See [results and limits](../../migration/remediation/G16a-email-newsletter.md). Repeat the [name comparison](#confirm-an-email-change-after-editing-a-name) for the shared steps.
 
+## Confirm an email change after turning off comment notifications
+
+Use the [email change setup](#verify-a-new-member-email-address) and the separate [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`. Leave loopback ports 2991 and 2992 free. The [comparison](test/email-comments.test.ts) uses fresh publications, synthetic accounts and local inboxes. Keep browser data, messages and logs private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/email-comments.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-comments.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Expect 17 deliberate failures per unchanged visit and 22 per edited visit in changed mode. Both alter the reopened Comments switch alongside the [shared checks](pending-email.ts). Only the edited visits change the initial and saved switches, the submitted field, the returned flag and the availability of Close notification. The four normal visits should pass on each client.
+
+Pair the 28 sets of three captures under `test-results/email-comments/` by step, edit and width. On the edited visits, compare the initial switches with the saved choices and notice. Dismiss the notice on desktop and wait for it to disappear on the phone. After confirmation the subscriber should still receive only Sunday digest. Comments should be off only on edited visits. Repeat the [name](#confirm-an-email-change-after-editing-a-name) and [newsletter](#confirm-an-email-change-after-adding-a-newsletter) visits for the shared profile and Admin reads. See [results and limits](../../migration/remediation/G16a-email-comments.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

@@ -734,11 +734,13 @@ export async function editMember(
   if (
     sessionId !== undefined &&
     Object.keys(changes).length === 1 &&
-    (changes.name !== undefined || changes.newsletters !== undefined)
+    (changes.name !== undefined ||
+      changes.newsletters !== undefined ||
+      enable_comment_notifications !== undefined)
   ) {
-    // A signed-in name or newsletter edit keeps matching email changes valid.
+    // These single-field account edits keep matching email changes valid.
     // Match the pre-edit row so returning to an old address cannot revive a
-    // stale link. Roll back the version too if a newsletter write fails.
+    // stale link. Roll back the version too if a preference write fails.
     const pending = db
       .update(verification)
       .set({

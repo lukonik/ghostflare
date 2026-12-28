@@ -366,6 +366,77 @@ test("adding a newsletter keeps the pending email change and both selections", a
   });
 });
 
+test.each(["off", "on"])(
+  "turning %s comment notifications preserves the pending change and newsletter selection",
+  async (direction) => {
+    const { reader, cookie, identity } = await signup();
+    expect(reader.enable_comment_notifications).toBe(true);
+    const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+    const save = (enabled: boolean) =>
+      request("/members/api/member/", { enable_comment_notifications: enabled }, headers, "PUT");
+    const enabled = direction === "on";
+    if (enabled) {
+      const initial = await save(false);
+      expect(initial.status).toBe(200);
+      expect(await initial.json()).toMatchObject({ enable_comment_notifications: false });
+    }
+    expect((await change(identity)).status).toBe(201);
+    const pending = lastLink();
+    const saved = await save(enabled);
+    expect(saved.status).toBe(200);
+    const expected = {
+      enable_comment_notifications: enabled,
+      uuid: reader.uuid,
+      newsletters: [{ id: reader.newsletters[0].id }],
+    };
+    expect(await saved.json()).toMatchObject({ ...expected, email: oldEmail });
+    const result = await request(pending, undefined, { cookie });
+    expect(result.status).toBe(302);
+    expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+      ...expected,
+      id: reader.id,
+      email: newEmail,
+    });
+    expect(mail.map(({ to }) => to)).toEqual([oldEmail, newEmail]);
+  },
+);
+
+test("a failed comment preference write rolls back the pending email version", async () => {
+  const { reader, identity } = await signup();
+  expect((await change(identity)).status).toBe(201);
+  const pending = lastLink();
+  const session = await DB.prepare("SELECT id FROM member_session").first<string>("id");
+  if (!session) throw new Error("Missing member session");
+  await DB.prepare(`CREATE TRIGGER reject_comment_preference BEFORE UPDATE OF enable_comment_notifications
+    ON member_profile BEGIN SELECT RAISE(ABORT, 'rejected preference'); END`).run();
+  try {
+    await expect(
+      editMember(DB, reader.uuid, { enable_comment_notifications: false }, session),
+    ).rejects.toThrow(/rejected preference/);
+  } finally {
+    await DB.prepare("DROP TRIGGER reject_comment_preference").run();
+  }
+  cookies(await request(pending));
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    email: newEmail,
+    enable_comment_notifications: true,
+    newsletters: reader.newsletters,
+  });
+});
+
+test("a comment preference save cannot restore an email link invalidated by another write", async () => {
+  const { reader, cookie, identity } = await signup();
+  expect((await change(identity)).status).toBe(201);
+  const stale = lastLink();
+  const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+  const fields = { enable_comment_notifications: false };
+  // A signed-link edit has no account session and must not advance a pending change.
+  expect(await editMember(DB, reader.uuid, fields)).toBe(true);
+  expect((await request("/members/api/member/", fields, headers, "PUT")).status).toBe(200);
+  await refuse(stale);
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({ email: oldEmail, ...fields });
+});
+
 test("a failed subscription insert rolls back the pending email version with the selection", async () => {
   const { reader, identity } = await signup();
   await editMember(DB, reader.uuid, { newsletters: [] });

@@ -89,6 +89,8 @@ As a free subscriber, choose **Account → Edit**, enter an unused email and sav
 
 On a separate visit, start with Sunday digest alone and request a new email address. Open **Emails → Manage** and turn on the publication newsletter without turning off the digest. Follow the original link in the new inbox. Reopen **Manage** and [check both switches](../packages/parity/README.md#confirm-an-email-change-after-adding-a-newsletter). Admin should show the same subscriber with both newsletters at the new address.
 
+To [check comment notifications](../packages/parity/README.md#confirm-an-email-change-after-turning-off-comment-notifications), start again with Sunday digest alone and Comments on. Request a new address, then turn off **Comments** in **Emails → Manage**. Follow the original verification link. Reopen **Manage** and check that Comments is still off and Sunday digest is the only selected newsletter.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe
