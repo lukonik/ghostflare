@@ -905,7 +905,9 @@ try {
 }
 ```
 
-Changed mode should detect 17 differences per unchanged visit and 22 per signed-out visit. The five extra checks alter observations of the DELETE body, destination, guest links, Admin address and inboxes. Each normal run should pass all four visits.
+Changed mode should detect 45 differences per unchanged visit and 52 per signed-out visit, 194 per client. The [original sign-out comparison](../../migration/remediation/G16a-email-pending-signout.md) contributes 17 and 22 respectively. The [entitlement checks](../../migration/remediation/G16a-email-entitlements.md) add 28 and 30. Each normal run should pass all four visits.
+
+The same browser reads `GET /members/api/entitlements` before requesting the address, while the notice is visible, after it disappears, after sign-out when applicable and after confirmation. The independent owner repeats each read. Expect an empty 204 for a guest or staff-only browser. For the subscriber, verify the 200 response against that publication’s public keys. The address changes only on confirmation. The UUID stays fixed, the scope is read-only, the lifetime is five minutes, `paid` is false and the active tier list stays empty. Neither response has a Content-Type header. Changed mode alters the six subscriber observations and guest body lengths in memory. Never print or save a signed response.
 
 Compare the 26 sets of captures under `test-results/email-pending-signout/` by step, action and width. Only signed-out visits have a `guest` frame. The reader should see **Sign in** and **Subscribe** while Admin still lists the original address. After following the verification link in the same browser, reopen **Edit** and **Manage**. Both visits should show the new address with Sunday digest and Comments on. See [results and limits](../../migration/remediation/G16a-email-pending-signout.md) and repeat [sign-out after confirmation](#sign-out-after-confirming-a-new-email) for the shared controls.
 

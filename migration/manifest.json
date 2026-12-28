@@ -7589,7 +7589,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222
+          206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223
         ],
         "operations": [
           {
@@ -14052,6 +14052,54 @@
             "target": "packages/database/src/members.ts · Check the UUID, previous address, version and availability of the destination before changing the existing member in D1.",
             "gaps": ["G16"],
             "issues": [222]
+          },
+          {
+            "path": "ghost/core/server/web/members/app.js",
+            "operation": "Route the read-only member entitlement request separately from the identity request",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Handle GET on the entitlement route before theme rendering.",
+            "gaps": ["G16"],
+            "issues": [223]
+          },
+          {
+            "path": "ghost/core/server/services/members/middleware.js",
+            "operation": "Return the raw signed entitlement response or an empty response for a guest",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Send 200 with bytes or an empty 204. Keep both private and omit Content-Type.",
+            "gaps": ["G16"],
+            "issues": [223]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-ssr.js",
+            "operation": "Identify the reader for each entitlement read across ordinary sign-out and email confirmation",
+            "classification": "replace",
+            "target": "apps/worker/src/members/session.ts · Read the Better Auth member session independently of staff sign-in.",
+            "gaps": ["G16"],
+            "issues": [223]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Read the active address, stable UUID and free access state for the entitlement response",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Load the current profile by session UUID. Use the distinct active tiers and membership status.",
+            "gaps": ["G16"],
+            "issues": [223]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/token-service.js",
+            "operation": "Sign the five-minute read-only entitlement response separately from the ten-minute identity",
+            "classification": "replace",
+            "target": "apps/worker/src/members/session.ts · Issue a fresh ID with jose and the publication key. Accept only the identity scope for member changes.",
+            "gaps": ["G16"],
+            "issues": [223]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/controllers/well-known-controller.js",
+            "operation": "Expose the publication’s public keys for independent entitlement verification",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Serve the member key set for the shared comparison to select the response key by ID.",
+            "gaps": ["G16"],
+            "issues": [223]
           }
         ],
         "status": "in-progress",
@@ -14212,7 +14260,8 @@
           "#219 · G16a · migration/remediation/G16a-email-newsletter.md · packages/parity/test/email-newsletter.test.ts · Check both addresses, inboxes, signed reader, owner and Admin identities before and after the original link. See apps/worker/test/member-email.test.ts for stale links, rejected edits and rollback.",
           "#220 · G16a · migration/remediation/G16a-email-comments.md · packages/parity/test/email-comments.test.ts · Compare the reader and Admin records, identities, address and inboxes at four stages. See apps/worker/test/member-email.test.ts for rollback and stale changes.",
           "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · packages/parity/test/email-unsubscribe.test.ts · Check both identities, saved preferences, independent owner and two inboxes. See apps/worker/test/member-email.test.ts for rollback and stale changes.",
-          "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · packages/parity/test/email-pending-signout.test.ts · Check the guest reads, original address in Admin, confirmation redirect, restored identity, two inboxes and independent staff access."
+          "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · packages/parity/test/email-pending-signout.test.ts · Check the guest reads, original address in Admin, confirmation redirect, restored identity, two inboxes and independent staff access.",
+          "#223 · G16a · migration/remediation/G16a-email-entitlements.md · packages/parity/test/email-pending-signout.test.ts · Both Ghost clients and the corrected Worker verified the same free member before, during and after confirmation. Ordinary sign-out and the independent owner each yielded empty 204 responses."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -14370,7 +14419,8 @@
           "#219 · G16a · migration/remediation/G16a-email-newsletter.md · Independent review checked the session, address and version guards and the conditional newsletter writes. Combined edits remain separate.",
           "#220 · G16a · migration/remediation/G16a-email-comments.md · Independent review checked single-field edits, current sessions, stale changes and rollback. Both boolean values passed locally. The browser comparison covers turning Comments off.",
           "#221 · G16a · migration/remediation/G16a-email-unsubscribe.md · Independent code review checked the exact two-field edit, session, version and address guards, rollback and stale links. All 28 focused Worker tests passed.",
-          "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · Independent code review confirmed the guest reads, owner isolation and original confirmation checks. One additional Ghost desktop confirmation failed. Its unchanged isolated and whole-file reruns passed. The cause remains open."
+          "#222 · G16a · migration/remediation/G16a-email-pending-signout.md · Independent code review confirmed the guest reads, owner isolation and original confirmation checks. One additional Ghost desktop confirmation failed. Its unchanged isolated and whole-file reruns passed. The cause remains open.",
+          "#223 · G16a · migration/remediation/G16a-email-entitlements.md · Independent review confirmed the session UUID lookup, private responses and separation of the two scopes. All three clients detected 116 entitlement differences alongside the 78 earlier controls. Nonempty tiers need separate verification."
         ]
       }
     },

@@ -21,6 +21,7 @@ import {
   signingKey,
   user,
   verification,
+  type MemberProfile,
 } from "@ghostflare/database/members";
 import type { StaffEnv } from "../auth";
 
@@ -155,21 +156,47 @@ export async function publicKeys(ctx: Members) {
 }
 
 // ghost/core/server/services/members/members-api/services/token-service.js
-export async function identityToken(ctx: Members, member: { id: string; email: string }) {
+type MemberClaims =
+  | { scope: "members:identity"; member_uuid: string }
+  | {
+      scope: "members:entitlements:read";
+      member_uuid: string;
+      paid: boolean;
+      active_tier_ids: string[];
+      jti: string;
+    };
+
+async function signMemberToken(ctx: Members, email: string, claims: MemberClaims) {
   const { kid, encryptedKey } = await loadKey(ctx);
   const key = await importPKCS8(
     await symmetricDecrypt({ key: ctx.secret, data: encryptedKey }),
     alg,
   );
   const issuer = ctx.origin + "/members/api";
-  return new SignJWT({ scope: "members:identity", kid, member_uuid: member.id })
+  return new SignJWT({ ...claims, kid })
     .setProtectedHeader({ alg, typ: "JWT", kid })
     .setIssuer(issuer)
     .setAudience(issuer)
-    .setSubject(member.email)
+    .setSubject(email)
     .setIssuedAt()
-    .setExpirationTime("10m")
+    .setExpirationTime(claims.scope === "members:identity" ? "10m" : "5m")
     .sign(key);
+}
+
+export function identityToken(ctx: Members, member: { id: string; email: string }) {
+  return signMemberToken(ctx, member.email, { scope: "members:identity", member_uuid: member.id });
+}
+
+export function entitlementToken(ctx: Members, member: MemberProfile) {
+  // The profile's tiers are the distinct current grants. Historical
+  // subscriptions can still appear on the account after access ends.
+  return signMemberToken(ctx, member.email, {
+    scope: "members:entitlements:read",
+    member_uuid: member.uuid,
+    paid: member.status !== "free",
+    active_tier_ids: member.tiers.map((tier) => tier.id),
+    jti: crypto.randomUUID(),
+  });
 }
 
 // The email alone cannot identify a member after an address is reassigned.

@@ -8473,6 +8473,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 223,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/app.js",
+        "Route the read-only member entitlement request separately from the identity request",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Return the raw signed entitlement response or an empty response for a guest",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Identify the reader for each entitlement read across ordinary sign-out and email confirmation",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Read the active address, stable UUID and free access state for the entitlement response",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/token-service.js",
+        "Sign the five-minute read-only entitlement response separately from the ten-minute identity",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/controllers/well-known-controller.js",
+        "Expose the publication’s public keys for independent entitlement verification",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

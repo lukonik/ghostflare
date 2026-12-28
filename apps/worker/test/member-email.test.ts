@@ -13,6 +13,7 @@ import {
   type TestDatabase,
 } from "../../../packages/database/test/d1";
 import { handleMembers } from "../src/members";
+import { members, verifyIdentity } from "../src/members/session";
 
 const runtime = databaseRuntime();
 let DB: TestDatabase;
@@ -259,6 +260,26 @@ test("code attempts are limited across networks per reference and across referen
   expect(
     (await verify({ otcRef: crypto.randomUUID() }, { "CF-Connecting-IP": "2001:db8::a" })).status,
   ).toBe(429);
+});
+
+test("the publication's read-only entitlement response is separate from member identity", async () => {
+  const { reader, cookie, identity } = await signup();
+  const path = "/members/api/entitlements";
+  const response = await request(path, undefined, { cookie });
+  expect(response.status).toBe(200);
+  expect(response.headers.has("Content-Type")).toBe(false);
+  expect(response.headers.get("Cache-Control")).toContain("no-store");
+  const ctx = members(new Request(origin), { ...settings, DB });
+  expect(await verifyIdentity(ctx, identity)).toEqual({ uuid: reader.uuid, email: oldEmail });
+  expect(await verifyIdentity(ctx, await response.text())).toBeUndefined();
+  expect(mail.length).toBe(1);
+  expect(
+    (await request("/members/api/session/", { all: false }, { cookie }, "DELETE")).status,
+  ).toBe(204);
+  const guest = await request(path, undefined, { cookie });
+  expect(guest.status).toBe(204);
+  expect(guest.headers.get("Cache-Control")).toContain("no-store");
+  expect((await guest.text()).length).toBe(0);
 });
 
 test("only confirmation changes the same free identity and old sign-in and signup links never follow a reassigned address", async () => {

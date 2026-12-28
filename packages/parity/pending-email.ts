@@ -44,6 +44,11 @@ export async function confirmPendingEmail(
     folder: string;
     name?: string;
     comments?: boolean;
+    entitlements?: (
+      page: Page,
+      stage: string,
+      member?: { email: string; uuid: string },
+    ) => Promise<void>;
     reopened?: (portal: Locator, editing: boolean) => Promise<void>;
   },
 ) {
@@ -88,6 +93,14 @@ export async function confirmPendingEmail(
               .soft(changed ? (name ? null : newName) : profile.name, stage + " name")
               .toBe(name);
           }
+        }
+        if (options.entitlements) {
+          await options.entitlements(
+            reader,
+            stage,
+            stage === "guest" ? undefined : { email, uuid },
+          );
+          await options.entitlements(staff, "owner " + stage);
         }
         const members = await list(email);
         expect(members).toMatchObject([{ ...expected, id }]);

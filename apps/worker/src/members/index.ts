@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   confirmMemberEmail,
   emailChangeSource,
+  getMemberByUuid,
   pruneMembers,
   registerMember,
   session,
@@ -22,6 +23,7 @@ import { stripeWebhook, type BillingEnv } from "./stripe";
 import { newsletterEvent } from "../analytics/newsletters";
 import {
   empty,
+  entitlementToken,
   identityToken,
   json,
   mac,
@@ -474,6 +476,15 @@ export async function handleMembers(
       const member = (await readMemberSession(ctx))?.user;
       if (!member) return empty();
       return new Response(await identityToken(ctx, member), { headers: privateHeaders });
+    }
+    case "GET /members/api/entitlements": {
+      const current = await readMemberSession(ctx);
+      if (!current) return empty();
+      const member = await getMemberByUuid(env.DB, current.user.id);
+      if (!member) return empty();
+      // Ghost ends the response with the token and no Content-Type.
+      const token = await entitlementToken(ctx, member);
+      return new Response(new TextEncoder().encode(token), { headers: privateHeaders });
     }
     case "POST /members/api/member/email":
     case "POST /members/api/send-magic-link":

@@ -93,14 +93,24 @@ export async function identity(page: Page, signedIn: boolean, email: string = fi
   const member = await account.json();
   const { status, paid } = member;
   expect({ email: member.email, status, paid }).toEqual({ email, status: "free", paid: false });
+  const claims = await signedMemberClaims(page, await session.text());
+  expect(claims.sub).toBe(email);
+  expect(claims.scope).toBe("members:identity");
+  expect(claims.exp - claims.iat).toBe(600);
+  return member.uuid;
+}
+
+// Validate each publication's own response. Keep the serialized token and
+// key material out of diagnostics, even when parsing or verification fails.
+export async function signedMemberClaims(page: Page, token: string) {
   let claims;
   try {
-    const [header, payload, signature] = (await session.text()).split(".");
+    const [header, payload, signature, extra] = token.split(".");
+    if (extra !== undefined) throw new Error();
     const { alg: algorithm, kid } = JSON.parse(Buffer.from(header, "base64url").toString());
-    const { sub, scope, exp, iat, aud, iss } = JSON.parse(
-      Buffer.from(payload, "base64url").toString(),
-    );
+    if (algorithm !== "RS512" || !kid) throw new Error();
     const response = await page.request.get("/members/.well-known/jwks.json");
+    if (response.status() !== 200) throw new Error();
     const keys: (JsonWebKey & { kid: string })[] = (await response.json()).keys;
     const key = keys.find((entry) => entry.kid === kid);
     if (!key) throw new Error("Member signing key missing");
@@ -110,20 +120,17 @@ export async function identity(page: Page, signedIn: boolean, email: string = fi
       createPublicKey({ key, format: "jwk" }),
       Buffer.from(signature, "base64url"),
     );
-    claims = { algorithm, sub, scope, lifetime: exp - iat, valid, aud, iss };
+    if (!valid) throw new Error();
+    claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+    if (claims.kid !== kid) throw new Error();
   } catch {
-    throw new Error("Invalid member identity response");
+    throw new Error("Invalid signed member response");
   }
-  expect(claims).toEqual({
-    algorithm: "RS512",
-    sub: email,
-    scope: "members:identity",
-    lifetime: 600,
-    valid: true,
-    aud: new URL(page.url()).origin + "/members/api",
-    iss: new URL(page.url()).origin + "/members/api",
-  });
-  return member.uuid;
+  const issuer = new URL(page.url()).origin + "/members/api";
+  expect(claims.aud).toBe(issuer);
+  expect(claims.iss).toBe(issuer);
+  expect(Number.isInteger(claims.iat) && Number.isInteger(claims.exp)).toBe(true);
+  return claims;
 }
 
 export async function signOut(page: Page) {
