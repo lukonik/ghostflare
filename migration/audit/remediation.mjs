@@ -7229,6 +7229,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 202,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Keep the empty or one-question public list on a hidden question link despite a successful staff browse",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Request the linked question detail in addition to the count and public page on direct visits",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Place the unavailable notice above the empty or remaining discussion and restore sorting with the second question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/cta-box.tsx",
+        "Invite guests and the linked staff owner to start or join according to the published question count",
+      ],
+      [
+        "clients/comments-ui/src/components/content/forms/main-form.tsx",
+        "Set the subscriber prompt on an empty question link and after the hidden question returns",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Follow the unchanged fragment to the restored question alone after Show in a separate tab",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Offer restoration on the plain article when the owner has no question menu at the hidden link",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Restore the question once from a second tab while retaining the original direct link",
+      ],
+    ],
+  },
+  {
+    issue: 202,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Resolve the staff session on both tabs when a question link has no visible target",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Restrict the full discussion and restoration of the linked question to the staff owner among these viewers",
+      ],
+      [
+        "ghost/core/server/web/comments/routes.js",
+        "Return the public count for each linked visit even when the only question is hidden",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Distinguish the empty or single public page from the complete staff page on the hidden question link",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Keep the linked question ID and status but redact its hidden body for every public detail read",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Change the linked question status without changing its author, the other question or either posting permission",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the question detail and discussion on Hide from the link and Show from the plain tab",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

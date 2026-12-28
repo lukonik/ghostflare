@@ -2916,7 +2916,7 @@
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
           167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 183, 184, 185, 186, 187, 188, 189,
-          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201
+          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202
         ],
         "status": "in-progress",
         "evidence": [
@@ -2985,7 +2985,8 @@
           "#198 · G15d · migration/remediation/G15d-two-pins.md · packages/parity/test/pin-question.test.ts · At both widths, the older question led after its pin and after repeating the newer pin. The owner removed the older pin from the menu and the remaining pin from the byline. Readers saw static labels. Both replies stayed with the older question.",
           "#199 · G15d · migration/remediation/G15d-sort-hidden-pin.md · packages/parity/test/pin-question.test.ts · At both widths the owner kept the dimmed question first with Unpin and Show in Newest, Oldest and Best. The guest and both subscribers saw its placeholder first only in Oldest. Both replies stayed attached through Show and reload.",
           "#200 · G15d · migration/remediation/G15d-return-last-reply.md · packages/parity/test/source-moderation.test.ts · At both widths the owner returned to a dimmed reply under the reported answer and could choose Show comment. Fresh readers saw two messages before Show and three afterward. Both links and the reply placement survived reload.",
-          "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · The hidden reply link showed the notice and two messages even to the owner. The owner chose Show on the plain article. The original link then highlighted the last reply for all four viewers."
+          "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · The hidden reply link showed the notice and two messages even to the owner. The owner chose Show on the plain article. The original link then highlighted the last reply for all four viewers.",
+          "#202 · G15d · migration/remediation/G15d-hidden-question-links.md · packages/parity/test/hidden-questions.test.ts · A hidden question link showed the unavailable notice, the public count and no target menu. Show in a second tab restored the original question and its highlight for all four viewers."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -3053,7 +3054,8 @@
           "#198 · The comparison covers two published questions with equal scores in Best. Other sorts, pin time ties and paginated staff discussions remain open. See migration/remediation/G15d-two-pins.md.",
           "#199 · Independent review covered the three sequential changes from a settled Best page. The phone menu and packaged Copy link differences remain. Hidden replies and paginated staff discussions need separate checks. See migration/remediation/G15d-sort-hidden-pin.md.",
           "#200 · The plain visit covers a complete first page without a fragment. Reloading the hidden response link and paginated staff discussions remain separate. See migration/remediation/G15d-return-last-reply.md.",
-          "#201 · Compared the direct link and plain article at both widths with both local Ghost clients and the Worker. Direct links to hidden questions without replies remain separate. See migration/remediation/G15d-hidden-reply-link.md."
+          "#201 · Compared the direct link and plain article at both widths with both local Ghost clients and the Worker. Direct links to hidden questions without replies remain separate. See migration/remediation/G15d-hidden-reply-link.md.",
+          "#202 · Compared the only question and the older of two at both widths. Questions with hidden replies and paginated discussions remain separate. See migration/remediation/G15d-hidden-question-links.md."
         ],
         "operations": [
           {
@@ -5807,6 +5809,70 @@
             "target": "apps/worker/src/source/comments.js · Publish the hidden reply once, refresh its detail and update the count in the plain discussion.",
             "gaps": ["G15"],
             "issues": [201]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Keep the empty or one-question public list on a hidden question link despite a successful staff browse",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Select staff rows on a plain return and retain public rows when the initial fragment identifies a question.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Request the linked question detail in addition to the count and public page on direct visits",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Read the question by ID on entry and skip the extra lookup without a fragment.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Place the unavailable notice above the empty or remaining discussion and restore sorting with the second question",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Render the missing link notice and show Best only when the public count exceeds one.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/cta-box.tsx",
+            "operation": "Invite guests and the linked staff owner to start or join according to the published question count",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Choose the invitation from the public count even if the plain staff tab contains a hidden row.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/forms/main-form.tsx",
+            "operation": "Set the subscriber prompt on an empty question link and after the hidden question returns",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep both free subscribers’ editors available with the prompt for the visible discussion.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Follow the unchanged fragment to the restored question alone after Show in a separate tab",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Land on the unavailable notice or highlight the published target and clear its temporary mark.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+            "operation": "Offer restoration on the plain article when the owner has no question menu at the hidden link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Expose Show comment on the dimmed question and Hide comment on the restored linked question.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Restore the question once from a second tab while retaining the original direct link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Update the selected question, refresh its staff detail and increment the count in the plain tab.",
+            "gaps": ["G15"],
+            "issues": [202]
           }
         ]
       }
@@ -6480,7 +6546,7 @@
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
-          188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201
+          188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202
         ],
         "operations": [
           {
@@ -12167,6 +12233,62 @@
             "target": "apps/worker/src/comments/index.ts · Include all three paths on each successful moderation write.",
             "gaps": ["G15"],
             "issues": [201]
+          },
+          {
+            "path": "ghost/core/frontend/src/admin-auth/message-handler.js",
+            "operation": "Resolve the staff session on both tabs when a question link has no visible target",
+            "classification": "replace",
+            "target": "apps/worker/src/source/comments.js · Replace frame messages with same-origin staff requests for the role, discussion and moderation.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Restrict the full discussion and restoration of the linked question to the staff owner among these viewers",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Permit the owner’s staff requests and reject staff listing and Show attempts by each reader.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "ghost/core/server/web/comments/routes.js",
+            "operation": "Return the public count for each linked visit even when the only question is hidden",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Read counts for the article ID and include a zero when no published comments remain.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Distinguish the empty or single public page from the complete staff page on the hidden question link",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts · Filter the list by viewer, preserve Best order and count only published questions in these discussions.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Keep the linked question ID and status but redact its hidden body for every public detail read",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts · Return null HTML on the public route until Show, including for the author and owner.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Change the linked question status without changing its author, the other question or either posting permission",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts · Update the selected comment independently of the member accounts and sibling questions.",
+            "gaps": ["G15"],
+            "issues": [202]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-controller.js",
+            "operation": "Invalidate the question detail and discussion on Hide from the link and Show from the plain tab",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Return both invalidation paths on the two successful writes without a replies path.",
+            "gaps": ["G15"],
+            "issues": [202]
           }
         ],
         "status": "in-progress",
@@ -12310,7 +12432,8 @@
           "#198 · G15d · migration/remediation/G15d-two-pins.md · packages/parity/test/pin-question.test.ts · Each of four UI writes and the later repeat returned 200. The older question led after reload. Reader writes to both questions returned 403. Both posting permissions, the report and the links survived.",
           "#199 · G15d · migration/remediation/G15d-sort-hidden-pin.md · packages/parity/test/pin-question.test.ts · Both local Ghost builds and the corrected Worker sent one GET per sort. Only staff received the hidden body and true pin. Readers received null and false. The report and both posting permissions survived.",
           "#200 · G15d · migration/remediation/G15d-return-last-reply.md · packages/parity/test/source-moderation.test.ts · The owner read both replies while the reader list omitted the last one and its direct detail had null HTML. Show sent one PUT and one detail GET. The report and both posting permissions survived. Reader attempts to moderate or browse as staff returned 403.",
-          "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · While hidden, public detail returned null HTML and the staff list included both replies on each visit. Show restored the response with its parent and target intact. The report and both posting permissions survived."
+          "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · While hidden, public detail returned null HTML and the staff list included both replies on each visit. Show restored the response with its parent and target intact. The report and both posting permissions survived.",
+          "#202 · G15d · migration/remediation/G15d-hidden-question-links.md · packages/parity/test/hidden-questions.test.ts · Public lists omitted the hidden question and direct reads returned null HTML. The owner retained the staff row in the plain tab. Hide and Show preserved both subscribers’ posting permissions."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -12451,7 +12574,8 @@
           "#198 · The order after the repeat checks the effect of preserving the timestamp through public and staff reads. Concurrent changes and hosted cache behavior remain separate. See migration/remediation/G15d-two-pins.md.",
           "#199 · The pre-fix Worker made a public request on the owner’s Newest selection and lost the pin and menu. The comparison checks requests, response order, visibility and subsequent reads. Overlapping sorts and simultaneous sessions remain separate. See migration/remediation/G15d-sort-hidden-pin.md.",
           "#200 · Checked local role-specific lists, details, status changes and invalidation headers. Simultaneous sign-in, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-return-last-reply.md.",
-          "#201 · Checked the staff and public reads on owner visits and reader API responses. Request timing, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-hidden-reply-link.md."
+          "#201 · Checked the staff and public reads on owner visits and reader API responses. Request timing, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-hidden-reply-link.md.",
+          "#202 · Checked public requests for all viewers and staff requests in both tabs. Hosted cache invalidation and notifications remain open. See migration/remediation/G15d-hidden-question-links.md."
         ]
       }
     },

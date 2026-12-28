@@ -222,6 +222,8 @@ As the owner signed in only to Admin, you can [return to a hidden question with 
 
 For a [question without replies](../packages/parity/README.md#revisit-hidden-questions-without-replies), reopen the plain article. In a single-page discussion, the owner can choose **Show comment** even when the count is zero. Readers see no row for that question until the owner restores it. Use Admin for discussions spanning multiple pages.
 
+If you [open a link to that hidden question](../packages/parity/README.md#reload-a-hidden-question-link-without-replies), the notice says “The linked comment is no longer available.” Even the owner sees no menu for that question. Open the article without the fragment in another tab to restore it. Reload the original link to see the question highlighted.
+
 As the owner signed in only to Admin, open the menu on a published top-level question and choose [**Pin comment**](../packages/parity/README.md#pin-and-unpin-a-published-question-on-source). In **Best**, the question moves above newer questions with its replies. Readers see **Pinned** beside the timestamp. Choose **Unpin comment** from the same menu or activate the label to return the question to its usual position.
 
 With [two published pins](../packages/parity/README.md#repeat-one-of-two-published-pins-on-source), the question pinned most recently comes first. Repeating the first pin through the Admin API leaves that order intact. Unpin either question to leave the other at the top.

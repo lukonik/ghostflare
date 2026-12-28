@@ -2146,13 +2146,14 @@ Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) 
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
-pnpm parity test/hidden-questions.test.ts --reporter=verbose
+$case = "Revisit a hidden question"
+pnpm parity test/hidden-questions.test.ts -t $case --reporter=verbose
 try {
   $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
   foreach ($site in "0", "1") {
     $env:PARITY_WORKER = $site
-    pnpm parity test/hidden-questions.test.ts --mode changed --reporter=verbose
-    pnpm parity test/hidden-questions.test.ts --reporter=verbose
+    pnpm parity test/hidden-questions.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/hidden-questions.test.ts -t $case --reporter=verbose
   }
 } finally {
   Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
@@ -2162,6 +2163,30 @@ try {
 On Source, hide “Which pier?” on its own and below “Which day?”. Visit the plain article again, choose **Show comment** and reload. Under `test-results/hidden-questions/`, match the case (`only` or `pair`), viewer, stage and width across `packaged`, `ghost` and `worker`. Compare the owner's menu and question with the guest and both subscribers on fresh visits.
 
 Changed mode drops the hidden question from the staff view, substitutes stale counts twice, reverses the guest invitation, exposes text in a copy of the author's detail response and changes the observed Show status. Expect six failed assertions per case at each width. See [results and limits](../../migration/remediation/G15d-hidden-questions.md).
+
+## Reload a hidden question link without replies
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2963–2966 free. The [two cases](test/hidden-questions.test.ts) use the same public Source articles, All members policy and local mailbox as the [plain visits](#revisit-hidden-questions-without-replies).
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$case = "Reload a hidden question link"
+pnpm parity test/hidden-questions.test.ts -t $case --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/hidden-questions.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/hidden-questions.test.ts -t $case --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+As the owner signed in only to Admin, open the link to “Which pier?” and choose **Hide comment**. Reload that link. Expect the unavailable notice and either zero questions or just “Which day?”. Open the article without the fragment in a second tab, choose **Show comment** and reload the first tab. Only “Which pier?” should be highlighted. Check the link as a guest and as both free subscribers before and after Show.
+
+Changed mode adds an inverted notice and a missing highlight to the six changes above. Expect eight failures per case at each width. Under `test-results/hidden-question-links/` compare the same question set, viewer, stage and width for `packaged`, `ghost` and `worker`. The `-notice` and `-highlight` captures precede manual centering of the discussion. See [results and limits](../../migration/remediation/G15d-hidden-question-links.md).
 
 ## Pin and unpin a published question on Source
 

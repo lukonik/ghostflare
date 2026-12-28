@@ -55,20 +55,28 @@ async function seed(staff: Page, author: Page, reader: Page, pair: boolean) {
   };
 }
 
-test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", async (scenario) => {
+test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", (scenario) =>
+  compare(scenario, false),
+);
+test.each(["only", "pair"])("Reload a hidden question link without replies (%s)", (scenario) =>
+  compare(scenario, true),
+);
+
+async function compare(scenario: string, linked: boolean) {
   const pair = scenario === "pair";
   await withReplyReaders(
-    pair ? 2947 : 2945,
+    linked ? (pair ? 2965 : 2963) : pair ? 2947 : 2945,
     async (staff, author, reader, _authorId, openViewer) => {
       const viewport = author.viewportSize()!;
       const { width } = viewport;
       const guest = await openViewer();
       await guest.setViewportSize(viewport);
       await staff.setViewportSize(viewport);
-      if (width === 1280) await loadLocalComments(staff, bundle);
+      if (width === 1280) await loadLocalComments(staff.context(), bundle);
       await loadLocalComments(guest, bundle);
       const { questions, postId, url } = await seed(staff, author, reader, pair);
       const selected = questions[questions.length - 1];
+      const link = url + "#ghost-comments-" + selected.id;
       const path = adminComments + selected.id + "/";
       const discussion = "post/" + postId + "/";
       const browse =
@@ -82,8 +90,14 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
         });
       const payload = (status: string) => ({ comments: [{ id: selected.id, status }] });
       const calls: Request[] = [];
+      const publicReads: Request[] = [];
+      function observePublic(req: Request) {
+        if (!new URL(req.url()).pathname.startsWith(membersComments)) return;
+        publicReads.push(req);
+      }
       function observe(req: Request) {
         const { pathname } = new URL(req.url());
+        if (linked) observePublic(req);
         if (
           pathname.startsWith(admin) ||
           (pathname.startsWith(membersComments) && req.method() !== "GET")
@@ -104,27 +118,96 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
         replies: [],
         member: { name: q.name },
       });
+      async function checkPublicReads(page: Page, hidden: boolean, direct: boolean) {
+        const count = membersComments + "counts/";
+        const list = membersComments + discussion;
+        const detail = membersComments + selected.id + "/";
+        const published = questions.filter((q) => !hidden || q !== selected);
+        const reads = publicReads.splice(0);
+        expect(reads.map((r) => new URL(r.url()).pathname).sort()).toEqual(
+          [count, list, ...(direct ? [detail] : [])].sort(),
+        );
+        for (const req of reads) {
+          expect(req.method()).toBe("GET");
+          expect(req.frame().page() === page).toBe(true);
+          const address = new URL(req.url());
+          const data = await json((await req.response())!, 200, "Public discussion read");
+          if (hidden) expect(JSON.stringify(data)).not.toContain(selected.text);
+          if (address.pathname === count) {
+            expect(address.search).toBe("?ids=" + postId);
+            expect(data[postId]).toBe(published.length);
+          } else if (address.pathname === list) {
+            expect([...address.searchParams].sort()).toEqual(
+              [...new URL(browse, url).searchParams].sort(),
+            );
+            expect(data.comments).toMatchObject(published.map((q) => record(q, false)));
+            expect(data.meta.pagination.total).toBe(published.length);
+          } else {
+            expect(address.search).toBe("");
+            expect(data.comments).toMatchObject([
+              {
+                id: selected.id,
+                parent_id: null,
+                status: hidden ? "hidden" : "published",
+                html: hidden ? null : record(selected, false).html,
+              },
+            ]);
+          }
+        }
+      }
+      async function checkLanding(page: Page, hidden: boolean) {
+        const root = thread(page);
+        const destination = hidden
+          ? root.getByText("The linked comment is no longer available.", { exact: true })
+          : root.getByTestId("comment-content").locator("mark");
+        // Inspect the initial landing before centering the whole discussion for the row comparison.
+        let previous: number | undefined;
+        await expect
+          .poll(
+            async () => {
+              const box = await destination.boundingBox();
+              if (!box) return false;
+              const settled = previous === box.y;
+              previous = box.y;
+              return (
+                settled &&
+                box.x >= 0 &&
+                box.y >= 0 &&
+                box.x + box.width <= width &&
+                box.y + box.height <= viewport.height
+              );
+            },
+            { message: "Linked notice or highlight settles inside the article viewport" },
+          )
+          .toBe(true);
+      }
       async function capture(page: Page, scene: string) {
         if (!changed)
           await page.screenshot({
-            animations: "disabled",
+            animations: scene.endsWith("-highlight") ? "allow" : "disabled",
             path:
-              "test-results/hidden-questions/" +
+              (linked ? "test-results/hidden-question-links/" : "test-results/hidden-questions/") +
               [target, scenario, scene, width].join("-") +
               ".png",
           });
       }
-      async function view(page: Page, stage: string, hidden: boolean) {
-        const owner = page === staff;
+      async function view(page: Page, stage: string, hidden: boolean, direct = false) {
+        const owner = page.context() === staff.context();
         const subscriber = !owner && page !== guest;
         const root = thread(page);
         const rows = root.getByTestId("animated-comment");
         const published = questions.filter((q) => !hidden || q !== selected);
-        const shown = owner ? questions : published;
+        // A direct load keeps the public rows even when the owner also read the staff list.
+        const shown = owner && !direct ? questions : published;
         const count = published.length;
         // The invitation uses the public count even when staff can see a hidden row.
         const prompt = count ? "Join the discussion" : "Start the conversation";
-        expect(page.url()).toBe(url);
+        expect(page.url()).toBe(direct || (linked && page === staff) ? link : url);
+        const notice = root.getByText("The linked comment is no longer available.", {
+          exact: true,
+        });
+        const mark = root.getByTestId("comment-content").locator("mark");
+        if (direct) await (hidden ? notice : mark).waitFor({ timeout: 5000 });
         await expect
           .poll(() => root.getByTestId("count").innerText())
           .toBe(count === 1 ? "1 comment" : count + " comments");
@@ -144,6 +227,30 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
         await expect
           .poll(() => bodyOpacities(page))
           .toEqual(shown.map((q) => (owner && hidden && q === selected ? 0.3 : 1)));
+        if (linked) {
+          const visible = await notice.isVisible();
+          expect
+            .soft(
+              changed && stage === "owner-fragment" ? !visible : visible,
+              "Unavailable notice / " + stage,
+            )
+            .toBe(direct && hidden);
+          const marks = await mark.allInnerTexts();
+          expect
+            .soft(changed && stage === "owner-reload" ? [] : marks, "Highlight / " + stage)
+            .toEqual(direct && !hidden ? [selected.text] : []);
+          if (direct) await checkLanding(page, hidden);
+          if (direct && hidden) {
+            expect(
+              await root.locator('a[href="#ghost-comments-' + selected.id + '"]').count(),
+            ).toBe(0);
+            expect(await root.getByText("Hidden for members", { exact: true }).count()).toBe(0);
+            await capture(page, stage + "-notice");
+          } else if (direct) {
+            await capture(page, stage + "-highlight");
+            if (owner) await mark.waitFor({ state: "hidden", timeout: 5000 });
+          }
+        }
         for (const [i, q] of shown.entries()) {
           const row = rows.nth(i);
           expect(await row.getByText(q.name, { exact: true }).isVisible()).toBe(true);
@@ -201,7 +308,7 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
         for (const field of [
           fixture.email,
           readerEmail,
-          ...(!owner && hidden ? [selected.text] : []),
+          ...((!owner || direct) && hidden ? [selected.text] : []),
         ])
           expect(content).not.toContain(field);
         await page.locator(".gh-comments").evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -214,7 +321,11 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
           ["reader", reader],
         ] as const) {
           await page.bringToFront();
-          const doc = await page.goto(url);
+          const direct = linked && (stage === "revisit" || stage === "restored");
+          // Force an initial link load rather than an in-page fragment change.
+          if (direct) await page.goto("about:blank");
+          if (linked) page.on("request", observePublic);
+          const doc = await page.goto(direct ? link : url);
           expect(doc?.status()).toBe(200);
           const listing = await json(
             await page.request.get(membersComments + discussion),
@@ -277,21 +388,32 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
             );
             expect(refused.errors).toMatchObject([{ type: "NoPermissionError" }]);
           }
-          await view(page, label + "-" + stage, hidden);
+          await view(page, label + "-" + stage, hidden, direct);
+          if (linked) {
+            page.off("request", observePublic);
+            await checkPublicReads(page, hidden, direct);
+          }
         }
       }
-      async function visit(stage: string, hidden: boolean) {
-        await staff.bringToFront();
-        const doc = stage === "reload" ? await staff.reload() : await staff.goto(url);
+      async function visit(page: Page, stage: string, hidden: boolean) {
+        const direct = linked && page === staff;
+        await page.bringToFront();
+        expect(publicReads).toHaveLength(0);
+        const doc =
+          stage === "reload" || stage === "fragment"
+            ? await page.reload()
+            : await page.goto(direct ? link : url);
         expect(doc?.status()).toBe(200);
         if (hidden) expect(await doc!.text()).not.toContain(selected.text);
-        await identity(staff, false);
-        await view(staff, "owner-" + stage, hidden);
+        await identity(page, false);
+        await view(page, "owner-" + stage, hidden, direct);
+        if (linked) await checkPublicReads(page, hidden, direct);
         checkCalls([
           ["GET", admin + "users/me/?include=roles"],
           ["GET", browse],
         ]);
         const [role, list] = calls.splice(0);
+        for (const req of [role, list]) expect(req.frame().page() === page).toBe(true);
         expect((await role.response())?.status()).toBe(200);
         const data = await json((await list.response())!, 200, "Browse staff questions");
         expect(data.comments).toMatchObject(
@@ -309,10 +431,10 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
           prev: null,
         });
       }
-      const menu = thread(staff).getByTestId("comment-context-menu-inner");
-      async function openMenu(stage: string, hidden: boolean) {
-        await staff.bringToFront();
-        await thread(staff)
+      async function openMenu(page: Page, stage: string, hidden: boolean) {
+        await page.bringToFront();
+        const menu = thread(page).getByTestId("comment-context-menu-inner");
+        await thread(page)
           .getByTestId("animated-comment")
           .last()
           .getByTestId("more-button")
@@ -329,16 +451,16 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
         );
         const action = menu.getByRole("button", { name: label });
         expect(await action.isEnabled()).toBe(true);
-        await capture(staff, "menu-" + stage);
-        return action;
+        await capture(page, "menu-" + stage);
+        return { action, menu };
       }
-      async function moderate(hide: boolean) {
-        const action = await openMenu(hide ? "before" : "revisit", !hide);
+      async function moderate(page: Page, hide: boolean) {
+        const { action, menu } = await openMenu(page, hide ? "before" : "revisit", !hide);
         if (width === 390) await action.press("Enter");
         else await action.click();
         await menu.waitFor({ state: "hidden" });
         const stage = hide ? "hidden" : "restored";
-        await view(staff, "owner-" + stage, hide);
+        await view(page, "owner-" + stage, hide);
         checkCalls(
           hide
             ? [["PUT", path]]
@@ -348,6 +470,7 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
               ],
         );
         const [put, read] = calls.splice(0);
+        expect(put.frame().page() === page).toBe(true);
         expect(put.postDataJSON()).toEqual(payload(hide ? "hidden" : "published"));
         const response = (await put.response())!;
         expect(response.headers()["x-cache-invalidate"]).toBe(
@@ -356,6 +479,7 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
         const result = await json(response, 200, "Change question visibility");
         expect(result.comments).toMatchObject([record(selected, hide)]);
         if (!hide) {
+          expect(read.frame().page() === page).toBe(true);
           const detail = await json((await read.response())!, 200, "Read restored question");
           expect
             .soft(changed ? "hidden" : detail.comments[0].status, "Show detail status")
@@ -363,23 +487,38 @@ test.each(["only", "pair"])("Revisit a hidden question without replies (%s)", as
           expect(detail.comments).toMatchObject([record(selected, false)]);
         }
       }
+      let plain = staff;
       staff.on("request", observe);
       try {
-        await visit("before", false);
+        await visit(staff, "before", false);
         await readers("before", false);
-        await moderate(true);
+        await moderate(staff, true);
         await readers("hidden", true);
-        await visit("revisit", true);
+        if (linked) {
+          await visit(staff, "fragment", true);
+          // Keep the original link in its tab for a second reload after Show.
+          [plain] = await Promise.all([
+            staff.context().waitForEvent("page"),
+            staff.evaluate(() => {
+              window.open("about:blank", "_blank", "noopener");
+            }),
+          ]);
+          await plain.setViewportSize(viewport);
+          plain.on("request", observe);
+        }
+        await visit(plain, "revisit", true);
         await readers("revisit", true);
-        await moderate(false);
+        await moderate(plain, false);
         await readers("restored", false);
-        await visit("reload", false);
-        await openMenu("reload", false);
+        await visit(staff, "reload", false);
+        await openMenu(staff, "reload", false);
         checkCalls([]);
+        expect(publicReads).toHaveLength(0);
       } finally {
         staff.off("request", observe);
+        if (plain !== staff) await plain.close();
         await guest.close();
       }
     },
   );
-});
+}
