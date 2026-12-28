@@ -2208,3 +2208,26 @@ try {
 Pin “Which pier?” in **Best**, hide it, reopen the plain article, choose **Show comment** and reload. Under `test-results/hidden-pin/`, compare the same viewer, stage and width across `packaged`, `ghost` and `worker`. Check the owner’s dimmed first question and the readers’ second-place placeholder. Both replies stay visible.
 
 Expect 11 deliberate failures at each width in changed mode. The test reverses three orders, changes three label counts, flips the pin on four staff responses and removes it from one subscriber’s detail. Repeat without changed mode for the [restored results](../../migration/remediation/G15d-hidden-pin.md).
+
+## Change the pin on a hidden Source question
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2953 and 2954 free. The [pin comparison](test/pin-question.test.ts) uses two questions in **Best** under **All members**. The owner signs in only to Admin. Two free subscribers use the local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/pin-question.test.ts -t "Change the pin" --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/pin-question.test.ts -t "Change the pin" --mode changed --reporter=verbose
+    pnpm parity test/pin-question.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Pin and hide “Which pier?”, unpin it, reopen the plain article and pin it again while hidden. Choose **Show comment** and reload. Compare the same viewer and width under `test-results/change-hidden-pin/` across `packaged`, `ghost` and `worker`. In `owner-unpinned-hidden` and `owner-return` the dimmed question follows “Which day?”. In `owner-repinned-hidden` it comes first. The guest and both subscribers still see a placeholder second with both replies.
+
+Expect 17 deliberate failures per width in changed mode. Five reverse the order, five change label counts and seven change a returned pin value. The restored run includes the two earlier pin cases on ports 2949–2952. See the [results and limits](../../migration/remediation/G15d-change-hidden-pin.md).

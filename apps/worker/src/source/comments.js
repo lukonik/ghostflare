@@ -904,19 +904,10 @@ function discussion(section) {
         menu.append(link);
       }
       for (const [icon, text, run] of actions) {
-        const item = button(
-          text,
-          run &&
-            (() => {
-              close();
-              run(trigger);
-            }),
-        );
-        // Use Admin to add a new pin to a hidden question.
-        if (!run) {
-          item.disabled = true;
-          item.title = "Manage this comment in Admin";
-        }
+        const item = button(text, () => {
+          close();
+          run(trigger);
+        });
         item.dataset.testid = icon;
         if (icon === "delete") item.className = "gh-comment-delete";
         if (icon === "report") {
@@ -1354,16 +1345,17 @@ function discussion(section) {
         const actions = retained
           ? [["show", "Show comment", toggleVisibility]]
           : [["hide", "Hide comment", toggleVisibility]];
-        const pin = !comment.parent_id && (!retained || comment.pinned);
-        if (!comment.parent_id) {
-          const action = pin ? togglePin : undefined;
+        const canPin = !comment.parent_id && visibility !== "deleted";
+        if (canPin) {
           actions.unshift(
-            comment.pinned ? ["unpin", "Unpin comment", action] : ["pin", "Pin comment", action],
+            comment.pinned
+              ? ["unpin", "Unpin comment", togglePin]
+              : ["pin", "Pin comment", togglePin],
           );
         }
         const menu = commentActions(row, actions, url.href, !retained);
         const trigger = menu.querySelector("button");
-        const unpin = pin && badge && pinLabel(togglePin);
+        const unpin = canPin && badge && pinLabel(togglePin);
         if (unpin) badge.replaceWith(unpin);
         controls.append(menu);
 

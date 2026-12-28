@@ -25,10 +25,15 @@ const actions = [...buttons, "more-button"];
 
 test("Pin a question in Best and unpin it from the menu and the byline", () => comparePin("unpin"));
 test("Hide a pinned question in Best and show it on a fresh visit", () => comparePin("hide"));
+test("Change the pin on a hidden question in Best and show it again", () =>
+  comparePin("change-hidden"));
 
-function comparePin(flow: "hide" | "unpin") {
-  const folder = flow === "hide" ? "hidden-pin" : "pin-question";
-  const port = flow === "hide" ? 2951 : 2949;
+function comparePin(flow: "hide" | "unpin" | "change-hidden") {
+  const { folder, port } = {
+    unpin: { folder: "pin-question", port: 2949 },
+    hide: { folder: "hidden-pin", port: 2951 },
+    "change-hidden": { folder: "change-hidden-pin", port: 2953 },
+  }[flow];
   return withReplyReaders(port, async (staff, author, reader, authorId, openViewer) => {
     const guest = await openViewer();
     const { id, child, postId, width, before, queue, publicPath } = await reportedAnswer(
@@ -142,7 +147,14 @@ function comparePin(flow: "hide" | "unpin") {
         .poll(() => texts.allInnerTexts(), { message: "Best / " + scene, timeout: 8000 })
         .toEqual(order);
       if (
-        ["owner-pinned", "owner-reloaded-unpinned", "owner-return", "guest-hidden"].includes(scene)
+        [
+          "owner-pinned",
+          "owner-reloaded-unpinned",
+          "owner-return",
+          "guest-hidden",
+          "owner-unpinned-hidden",
+          "owner-repinned-hidden",
+        ].includes(scene)
       )
         expect
           .soft(
@@ -152,14 +164,15 @@ function comparePin(flow: "hide" | "unpin") {
           .toEqual(order);
       const controls = order.map(() => (page === guest ? buttons : actions));
       if (placeholder) controls.splice(1, 0, []);
-      if (pinned && owner)
-        controls[0] = ["pinned-comment-label", ...(hidden ? ["more-button"] : actions)];
+      const index = pinned ? 0 : 1;
+      if (owner && hidden) controls[index] = ["more-button"];
+      if (owner && pinned) controls[index] = ["pinned-comment-label", ...controls[index]];
       await expect
         .poll(() => rowActions(rows), { message: "Controls / " + scene })
         .toEqual(controls);
-      await expect
-        .poll(() => bodyOpacities(page))
-        .toEqual(placeholder ? [1, 1, 1] : [hidden ? 0.3 : 1, 1, 1, 1]);
+      const opacity = order.map((): number => 1);
+      if (owner && hidden) opacity[index] = 0.3;
+      await expect.poll(() => bodyOpacities(page)).toEqual(opacity);
       expect(page.url()).toBe(url);
       expect(await frame.getByTestId("count").innerText()).toBe(
         hidden ? "3 comments" : "4 comments",
@@ -168,7 +181,7 @@ function comparePin(flow: "hide" | "unpin") {
         "Best",
       );
       expect(await frame.getByTestId("main-form").isVisible()).toBe(!owner && page !== guest);
-      const question = rows.nth(pinned ? 0 : 1);
+      const question = rows.nth(index);
       expect(await question.getByTestId("animated-comment").count()).toBe(2);
       expect(await question.getByText("Hidden for members", { exact: true }).isVisible()).toBe(
         hidden && owner,
@@ -204,7 +217,11 @@ function comparePin(flow: "hide" | "unpin") {
         if (owner) expect(await unpin.isEnabled()).toBe(true);
         else expect(await badge.evaluate((el) => el.tagName)).toBe("SPAN");
       }
-      if (scene === "owner-return" || scene === "guest-return")
+      if (
+        ["owner-return", "guest-return", "owner-repinned-hidden", "guest-repinned-hidden"].includes(
+          scene,
+        )
+      )
         expect
           .soft(changed ? Number(!pinned) : await badge.count(), "Hidden pin label / " + scene)
           .toBe(Number(pinned));
@@ -323,7 +340,7 @@ function comparePin(flow: "hide" | "unpin") {
         );
         const saved = await json(response, 200, "Save question pin");
         expect(saved.comments).toMatchObject([
-          { id, pinned, status: "published", html: "<p>Which pier?</p>" },
+          { id, pinned, status: hidden ? "hidden" : "published", html: "<p>Which pier?</p>" },
         ]);
         expect
           .soft(changed ? !pinned : saved.comments[0].pinned, "Saved pin / " + pinned)
@@ -353,10 +370,15 @@ function comparePin(flow: "hide" | "unpin") {
       await view(staff, "owner-" + stage, pinned, hidden);
       await checkRequests(pinned, true, hidden);
     }
-    async function change(stage: string, pinned: boolean, byline = false) {
+    async function change(
+      stage: string,
+      pinned: boolean,
+      via: "menu" | "byline" | "hidden" = "menu",
+    ) {
       await staff.bringToFront();
       let action = label;
-      if (byline) {
+      const hidden = via === "hidden";
+      if (via === "byline") {
         if (width === 390) {
           await staff.mouse.move(0, 0);
           const colors = () =>
@@ -385,11 +407,13 @@ function comparePin(flow: "hide" | "unpin") {
           .click();
         const text = pinned ? "Pin comment" : "Unpin comment";
         expect(await menu.innerText()).toBe(
-          (target === "packaged" ? "" : "Copy link\n") +
+          (hidden || target === "packaged" ? "" : "Copy link\n") +
             "View in admin\n" +
             text +
-            "\nHide comment",
+            (hidden ? "\nShow comment" : "\nHide comment"),
         );
+        if (hidden)
+          expect(await menu.getByRole("button", { name: "Show comment" }).isEnabled()).toBe(true);
         expect(await menu.getByRole("link").getAttribute("href")).toBe(
           new URL("/ghost/#/comments/?id=is:" + id, url).href,
         );
@@ -401,8 +425,8 @@ function comparePin(flow: "hide" | "unpin") {
       if (width === 390) await action.press("Enter");
       else await action.click();
       await menu.waitFor({ state: "hidden" });
-      await view(staff, "owner-" + stage, pinned);
-      await checkRequests(pinned, false);
+      await view(staff, "owner-" + stage, pinned, hidden);
+      await checkRequests(pinned, false, hidden);
       changing = false;
     }
     async function moderate(hide: boolean) {
@@ -453,11 +477,20 @@ function comparePin(flow: "hide" | "unpin") {
       await readers("before", false);
       await change("pinned", true);
       await readers("pinned", true);
-      if (flow === "hide") {
+      if (flow !== "unpin") {
         await moderate(true);
         await readers("hidden", true, true);
-        await visit("return", true, true);
-        await readers("return", true, true);
+        if (flow === "change-hidden") {
+          await change("unpinned-hidden", false, "hidden");
+          await readers("unpinned-hidden", false, true);
+          await visit("return", false, true);
+          await readers("return", false, true);
+          await change("repinned-hidden", true, "hidden");
+          await readers("repinned-hidden", true, true);
+        } else {
+          await visit("return", true, true);
+          await readers("return", true, true);
+        }
         await moderate(false);
         await readers("shown", true);
         await visit("final", true);
@@ -470,7 +503,7 @@ function comparePin(flow: "hide" | "unpin") {
       await readers("unpinned", false);
       await visit("reloaded-unpinned", false);
       await change("repinned", true);
-      await change("byline", false, true);
+      await change("byline", false, "byline");
       await readers("byline", false);
       await visit("final", false);
       expect(requests).toHaveLength(0);

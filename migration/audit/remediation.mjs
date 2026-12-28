@@ -6905,6 +6905,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 197,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Restore the unpinned hidden question from the staff discussion on a plain visit",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Enable Pin comment beside Show comment after unpinning the hidden question",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Move the dimmed question between positions without dimming its answer or response",
+      ],
+      [
+        "clients/comments-ui/src/components/content/pinned-label.tsx",
+        "Remove the owner’s Unpin button on the hidden question and restore it after pinning again",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Refresh Best after each hidden pin change without changing the visible comment count",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Request the same first staff page after removing and adding a hidden pin",
+      ],
+    ],
+  },
+  {
+    issue: 197,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Send the hidden question ID and pin boolean without a status change",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Refuse changes to the hidden question’s pin from the guest and both subscribers",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Clear and reset the pin on a hidden question while preserving its status",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Use the latest hidden pin to order the staff discussion without moving the public placeholder",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Keep a false pin and null body on reader lists and details across hidden pin changes",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Identify the discussion and question detail for invalidation after removing and adding the hidden pin",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
