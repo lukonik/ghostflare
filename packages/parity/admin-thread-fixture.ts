@@ -157,31 +157,32 @@ export async function adminThreads(
   const panel = staff.getByRole("dialog", { name: "Thread", exact: true });
   const close = panel.getByRole("button", { name: "Close", exact: true });
   type Selection = "question" | "answer";
-  async function verifyPanel(name: Selection) {
+  async function verifyPanel(name: Selection, page = staff, link = href) {
+    const dialog = page.getByRole("dialog", { name: "Thread", exact: true });
     const question = name === "question";
     const key = question ? id : child;
     const next = question ? child : response.id;
     const text = question ? "Which pier?" : initialRoutes.text;
-    const selected = panel.getByTestId("comment-thread-row-" + key);
-    const reply = panel.getByTestId("comment-thread-row-" + next);
+    const selected = dialog.getByTestId("comment-thread-row-" + key);
+    const reply = dialog.getByTestId("comment-thread-row-" + next);
 
     await expect
       .poll(() =>
-        panel
+        dialog
           .locator('[data-testid^="comment-thread-row-"]')
           .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-testid"))),
       )
       .toEqual([key, next].map((k) => "comment-thread-row-" + k));
     await expect
-      .poll(() => panel.boundingBox())
+      .poll(() => dialog.boundingBox())
       .toEqual(
         width === 390
           ? { x: 97.5, y: 0, width: 292.5, height: 844 }
           : { x: 860, y: 0, width: 420, height: 800 },
       );
-    expect(staff.url()).toBe(new URL(href(key), listURL).href);
-    expect(await panel.getByRole("heading").allInnerTexts()).toEqual(["Thread", title]);
-    expect(await panel.getByText(fixture.body, { exact: true }).isVisible()).toBe(true);
+    expect(page.url()).toBe(new URL(link(key), listURL).href);
+    expect(await dialog.getByRole("heading").allInnerTexts()).toEqual(["Thread", title]);
+    expect(await dialog.getByText(fixture.body, { exact: true }).isVisible()).toBe(true);
     for (const [message, by, body] of [
       [selected, question ? authorName : readerName, text],
       [reply, question ? readerName : authorName, question ? initialRoutes.text : "Thank you."],
@@ -189,33 +190,37 @@ export async function adminThreads(
       expect(await message.getByText(by, { exact: true }).isVisible()).toBe(true);
       expect(await message.getByText(body, { exact: true }).isVisible()).toBe(true);
     }
-    expect(await panel.getByTestId("replies-metric").allInnerTexts()).toEqual([
+    expect(await dialog.getByTestId("replies-metric").allInnerTexts()).toEqual([
       "1",
       question ? "1" : "0",
     ]);
-    const context = panel.getByTestId("replied-to-link");
+    const context = dialog.getByTestId("replied-to-link");
     expect(await context.count()).toBe(question ? 0 : 1);
     if (!question) {
       expect(await context.innerText()).toBe("Which pier?");
-      expect(await context.getAttribute("href")).toBe(href(id));
+      expect(await context.getAttribute("href")).toBe(link(id));
     }
-    expect(await panel.getByRole("button", { name: "1", exact: true }).count()).toBe(
+    expect(await dialog.getByRole("button", { name: "1", exact: true }).count()).toBe(
       question ? 1 : 0,
     );
     expect(
-      await panel
+      await dialog
         .getByRole("link", { name: "the route", exact: true })
         .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("href"))),
     ).toEqual(["/maps/", "/updates/"]);
-    expect(await panel.innerText()).not.toContain("@example");
+    expect(await dialog.innerText()).not.toContain("@example");
   }
-  async function verifyReads(name: Selection, requests: Request[]) {
-    const thread = name === "question" ? questionThread : answerThread;
+  async function verifyReads(
+    name: Selection,
+    requests: Request[],
+    thread = name === "question" ? questionThread : answerThread,
+  ) {
     const paths = thread.paths;
     let selectedId: string | undefined;
     for (const [i, path] of paths.entries()) {
       const req = requests.find((r) => r.url() === new URL(path, listURL).href);
       expect(req?.method()).toBe("GET");
+      expect(req?.postData()).toBeNull();
       const result = await json((await req!.response())!, 200, "Open the " + name);
       expect(result).toEqual(i === 0 ? thread.selected : thread.replies);
 

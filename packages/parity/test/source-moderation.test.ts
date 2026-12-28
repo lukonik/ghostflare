@@ -35,16 +35,18 @@ test("Hide and restore a reply on Source from the Admin thread", () => moderate(
 test("Hide and restore a reported answer above a visible response", () => moderate("answer"));
 
 test("View in admin from the hidden reported answer before restoring it on Source", () =>
-  moderate("answer", true));
+  moderate("answer", "list"));
 test("View in admin from the hidden response before restoring it on Source", () =>
-  moderate("response", true));
+  moderate("response", "list"));
+test("Open the hidden answer thread in Admin and return to the selected reply", () =>
+  moderate("answer", "thread"));
 
-async function moderate(selection: "answer" | "response", openHidden = false) {
+async function moderate(selection: "answer" | "response", openHidden?: "list" | "thread") {
   const previous: Listing = [];
   const answer = selection === "answer";
   const index = answer ? 1 : 2;
   const folder = answer ? "answer-moderation" : "source-moderation";
-  const port = openHidden ? 2929 : 2925;
+  const port = openHidden === "thread" ? 2931 : openHidden ? 2929 : 2925;
   await withReplyReaders(port, async (staff, author, reader, authorId, openViewer) => {
     const guest = await openViewer();
     const discussion = await adminThreads(staff, author, reader, authorId, guest);
@@ -274,6 +276,7 @@ async function moderate(selection: "answer" | "response", openHidden = false) {
             previous,
             selection,
             "hidden",
+            openHidden === "thread" ? () => freshViews("after-thread", true) : undefined,
           );
           await article.bringToFront();
           await root.getByTestId("more-button").nth(index).locator("button").click();

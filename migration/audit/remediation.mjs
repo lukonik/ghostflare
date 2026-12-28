@@ -6221,6 +6221,114 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 188,
+    finding: "G15d",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/comments/components/comment-metrics.tsx",
+        "Follow the hidden answer’s one-reply link while keeping the response’s zero inactive",
+      ],
+      [
+        "clients/admin/src/comments/components/thread-link.ts",
+        "Preserve the hidden answer ID in links to both its own thread and the question",
+      ],
+      [
+        "clients/admin/src/comments/components/comments-list.tsx",
+        "Replace the dismissed panel’s URL with the encoded hidden selection before Back",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-sidebar.tsx",
+        "Show the selected hidden reply’s article title and excerpt above its discussion",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-thread-list.tsx",
+        "Dim the hidden answer’s portrait and question context independently of its visible response and actions",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-header.tsx",
+        "Dim the hidden answer’s author and timestamp and keep the Hidden badge at full opacity in the panel",
+      ],
+      [
+        "clients/admin/src/comments/components/comment-content.tsx",
+        "Display the two staff links at half opacity and the response text at full strength inside the thread",
+      ],
+    ],
+  },
+  {
+    issue: 188,
+    finding: "G15d",
+    group: "clients/admin-x-framework",
+    tests: [],
+    operations: [
+      [
+        "clients/admin-x-framework/src/api/comments.ts",
+        "Read the hidden answer with the staff includes and its immediate responses in ascending order",
+      ],
+      [
+        "clients/admin-x-framework/src/utils/query-client.ts",
+        "Reuse the selected hidden answer on dismissal and immediate Back without another list request",
+      ],
+    ],
+  },
+  {
+    issue: 188,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Keep the original Source discussion open while staff inspect the hidden thread in another tab",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Restore the reported answer in the same article after returning from its hidden thread",
+      ],
+    ],
+  },
+  {
+    issue: 188,
+    finding: "G15d",
+    group: "clients/shade",
+    tests: [],
+    operations: [
+      [
+        "clients/shade/src/components/ui/sheet.tsx",
+        "Focus Close when the hidden thread opens and return focus to the page on button or Escape dismissal",
+      ],
+      [
+        "clients/shade/src/components/ui/badge.tsx",
+        "Show the Hidden badge beside the dimmed thread author at desktop and phone widths",
+      ],
+    ],
+  },
+  {
+    issue: 188,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Require staff access to the selected list and both hidden thread reads",
+      ],
+      [
+        "ghost/core/server/api/endpoints/comment-replies.js",
+        "Omit reports from the selected hidden answer detail while keeping the list flag active",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Keep the hidden answer snippet on the staff response and redact it from the same response for readers",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Keep the original report and commenting permissions through thread inspection and restoration",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -208,6 +208,8 @@ To [return to one reply in Admin](../packages/parity/README.md#return-to-admin-f
 
 If you just hid a reply, you can still [open it in Admin](../packages/parity/README.md#open-a-hidden-reply-in-admin) from the same article. The message is dimmed. The **Hidden** badge, **Show** button and counts remain easy to see. Close the new tab and choose **Show comment** on the original article to restore the reply.
 
+Choose the reply count to [open the hidden answer’s thread](../packages/parity/README.md#open-the-hidden-answer-thread). The published response remains fully visible. Close the panel to return to the selected answer. Check its report count in the list. The thread detail omits that count and the panel displays zero.
+
 To [hide a reply on Source](../packages/parity/README.md#hide-and-restore-a-reply-on-source), stay signed in only as staff. On the article, open the ellipsis beside the reply and choose **Hide comment**. Readers who reopen the article see a placeholder if the reply has a visible response. The response stays visible. A reply with no responses disappears. Keep the staff tab open. The dimmed reply says **Hidden for members**. Choose **Show comment** from its menu to restore it. If you already reloaded, use Admin to restore it. Use Admin for top-level comments and pinning.
 
 To [suspend the answer’s author](../packages/parity/README.md#moderate-a-reported-answer-in-admin), open the ellipsis on that answer and choose **Disable commenting**. Check the name before confirming. Leave **Hide all previous comments** clear to keep the discussion visible. Canceling resets the checkbox. The crossed-out speech bubble marks the member’s comments until you choose **Enable commenting**. Both actions keep the report.

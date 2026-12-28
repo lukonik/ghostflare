@@ -780,6 +780,29 @@ try {
 
 Changed mode substitutes the published count and the other reply’s ID in the observations. Expect four **Owner count** and four **selected ID** failures per site. Compare the menu, selection, full list and Back captures by width and reply in `test-results/hidden-in-admin/`. See the [shared selection checks](admin-selection.ts) and [results](../../migration/remediation/G15d-hidden-in-admin.md).
 
+## Open the hidden answer thread
+
+Follow the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2931 and 2932 free. The [comparison](test/source-moderation.test.ts) uses a fresh public discussion for each width, two free subscribers, a staff owner and local mail.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/source-moderation.test.ts -t "hidden answer thread" --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t "hidden answer thread" --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t "hidden answer thread" --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+After [opening the hidden answer in Admin](#open-a-hidden-reply-in-admin), follow its reply count. Check the dimmed answer, its question link and the visible response. Close the panel by button at 1280 pixels and by Escape at 390 pixels. Use Back, close the tab and restore the answer in the original article.
+
+Changed mode substitutes the published response’s measured opacity for the hidden answer’s, the other reply’s ID for the selection and the published count for the owner’s reduced count. Expect two failures each for **Hidden thread body**, **selected ID** and **Owner count** per site. Compare the menu, selection, thread, closed panel and Back captures by width in `test-results/hidden-thread/`. See the [results and limits](../../migration/remediation/G15d-hidden-thread.md).
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

@@ -27,12 +27,13 @@ export async function viewInAdmin(
   previous: Listing,
   name: "answer" | "response",
   status: "published" | "hidden",
+  verifyAfterThread?: () => Promise<void>,
 ) {
   const { id, child, response, listURL, title, width, listing } = discussion;
   const address = article.url();
   const context = article.context();
   const hidden = status === "hidden";
-  const folder = hidden ? "hidden-in-admin" : "view-in-admin";
+  const folder = verifyAfterThread ? "hidden-thread" : hidden ? "hidden-in-admin" : "view-in-admin";
   const answer = name === "answer";
   const key: string = answer ? child : response.id;
   // Staff retain all three rows, including the original HTML, counts and reply context.
@@ -115,8 +116,8 @@ export async function viewInAdmin(
     const threadLink = (value: string) => "#/comments/?id=is%3A" + key + "&thread=is%3A" + value;
     const snippet = rows.getByTestId("replied-to-link");
     const replies = rows.getByTestId("replies-metric");
-    async function checkSelected(scene: string) {
-      expect(page.url()).toBe(selected);
+    async function checkSelected(scene: string, url = selected) {
+      expect(page.url()).toBe(url);
       expect(await rows.count(), "Only the selected reply").toBe(1);
       expect(
         await rows.getByText(answer ? readerName : authorName, { exact: true }).isVisible(),
@@ -170,29 +171,65 @@ export async function viewInAdmin(
         { type: "NoPermissionError", message: "Authorization failed" },
       ]);
     }
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const from = new Date(today.getTime() - 3659 * 86400000).toISOString();
-    const until = new Date(today.getTime() + 86400000).toISOString();
-    const allURL = browseURL("created_at:>='" + from + "'+created_at:<'" + until + "'");
-    if (width === 390) await show.press("Enter");
-    else await show.click();
-    await expect.poll(() => rows.count()).toBe(all.length);
-    expect(page.url()).toBe(listURL + "/");
-    expect(await show.count()).toBe(0);
-    expect(reads).toHaveLength(2);
-    await checkList(reads[1], allURL, all);
-    expect(
-      await rows.filter({ hasText: title }).getByTestId("replied-to-link").allInnerTexts(),
-    ).toEqual([initialRoutes.text, "Which pier?"]);
-    const current = rows.filter({ hasText: title });
-    await checkVisibility(current.nth(answer ? 1 : 0));
-    expect(await rows.getByText("Hidden", { exact: true }).count()).toBe(Number(hidden));
-    await capture(page, "all");
-    await page.goBack();
-    await show.waitFor();
-    await checkSelected("back");
-    expect(reads).toHaveLength(2);
+    if (verifyAfterThread) {
+      const panel = page.getByRole("dialog", { name: "Thread", exact: true });
+      const close = panel.getByRole("button", { name: "Close", exact: true });
+      const focus = (item: Locator) =>
+        expect.poll(() => item.evaluate((node) => node === document.activeElement)).toBe(true);
+      const historyLength = () => page.evaluate(() => history.length);
+      const initial = await historyLength();
+      if (width === 390) await replies.press("Enter");
+      else await replies.click();
+      await discussion.verifyPanel("answer", page, threadLink);
+      await focus(close);
+      expect(await historyLength()).toBe(initial + 1);
+      expect(reads).toHaveLength(3);
+      const { answerThread } = discussion;
+      const hiddenThread = {
+        ...answerThread,
+        selected: { comments: [{ ...answerThread.selected.comments[0], status: "hidden" }] },
+      };
+      await discussion.verifyReads("answer", reads.slice(1), hiddenThread);
+      await discussion.verifyAccess(hiddenThread);
+      await capture(page, "thread");
+      await checkHiddenPanel(panel, threadLink(child), width);
+      if (width === 390) await page.keyboard.press("Escape");
+      else await close.click();
+      await panel.waitFor({ state: "hidden" });
+      await focus(page.locator("body"));
+      expect(await historyLength()).toBe(initial + 1);
+      // Closing replaces the thread entry and encodes the original ID parameter.
+      await checkSelected("closed", listURL + "/?id=is%3A" + child);
+      await page.goBack();
+      await focus(page.locator("body"));
+      await checkSelected("back");
+      await verifyAfterThread();
+      expect(reads).toHaveLength(3);
+    } else {
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      const from = new Date(today.getTime() - 3659 * 86400000).toISOString();
+      const until = new Date(today.getTime() + 86400000).toISOString();
+      const allURL = browseURL("created_at:>='" + from + "'+created_at:<'" + until + "'");
+      if (width === 390) await show.press("Enter");
+      else await show.click();
+      await expect.poll(() => rows.count()).toBe(all.length);
+      expect(page.url()).toBe(listURL + "/");
+      expect(await show.count()).toBe(0);
+      expect(reads).toHaveLength(2);
+      await checkList(reads[1], allURL, all);
+      expect(
+        await rows.filter({ hasText: title }).getByTestId("replied-to-link").allInnerTexts(),
+      ).toEqual([initialRoutes.text, "Which pier?"]);
+      const current = rows.filter({ hasText: title });
+      await checkVisibility(current.nth(answer ? 1 : 0));
+      expect(await rows.getByText("Hidden", { exact: true }).count()).toBe(Number(hidden));
+      await capture(page, "all");
+      await page.goBack();
+      await show.waitFor();
+      await checkSelected("back");
+      expect(reads).toHaveLength(2);
+    }
   } finally {
     context.off("request", observeList);
     await page.close();
@@ -227,5 +264,74 @@ export async function viewInAdmin(
       row.getByRole("button", { name: "Comment actions" }),
     ])
       expect(await opacity(item)).toBe(1);
+  }
+}
+
+async function checkHiddenPanel(panel: Locator, href: string, width: number) {
+  const times = panel.getByText("Just now", { exact: true });
+  const response = panel.getByText("Thank you.", { exact: true });
+  const badge = panel.getByText("Hidden", { exact: true });
+  const badgeBox = (await badge.boundingBox())!;
+  expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(width);
+  for (const name of [readerName, authorName])
+    expect(
+      await panel
+        .getByText(name, { exact: true })
+        .evaluate((node) => node.scrollWidth <= node.clientWidth),
+      "Full thread author at " + width,
+    ).toBe(true);
+  const actions = panel.getByRole("button", { name: "Comment actions" });
+  const replies = panel.getByTestId("replies-metric");
+  const toggles = panel
+    .getByTestId("comment-thread-list")
+    .getByRole("button")
+    .filter({ hasText: /^(Show|Hide)$/ });
+  expect(await toggles.allTextContents()).toEqual(["Show", "Hide"]);
+  expect(await actions.count()).toBe(2);
+  expect(await replies.first().getAttribute("href")).toBe(href);
+  expect(await replies.last().getAttribute("href")).toBeNull();
+  // The detail omits the report total, unlike the selected list. Both flags show an inactive zero.
+  expect(await panel.getByText("0", { exact: true }).count()).toBe(7);
+  expect(await panel.getByRole("button", { name: "0", exact: true }).count()).toBe(0);
+  for (const metric of ["likes", "dislikes"])
+    expect(await panel.getByTestId(metric + "-metric").allInnerTexts()).toEqual(["0", "0"]);
+  for (const [label, item] of Object.entries({
+    portrait: panel.getByText("HR", { exact: true }),
+    author: panel.getByText(readerName, { exact: true }),
+    time: times.first(),
+    context: panel.getByTestId("replied-to-link"),
+    body: panel.getByText(initialRoutes.text, { exact: true }),
+  })) {
+    // Substitute the published response's measured opacity for the hidden answer's.
+    const observed = await opacity(changed && label === "body" ? response : item);
+    expect.soft(observed, "Hidden thread " + label + " at " + width).toBe(0.5);
+  }
+  for (const item of [
+    badge,
+    panel.getByText("FP", { exact: true }),
+    panel.getByText(authorName, { exact: true }),
+    times.last(),
+    response,
+    ...(await replies.all()),
+  ]) {
+    expect(await item.isVisible()).toBe(true);
+    expect(await opacity(item)).toBe(1);
+  }
+  for (const button of [...(await toggles.all()), ...(await actions.all())]) {
+    expect(await button.isEnabled()).toBe(true);
+    expect(await opacity(button)).toBe(1);
+  }
+  const top = async (item: Locator) => (await item.boundingBox())!.y;
+  for (const i of [0, 1]) {
+    const toggle = toggles.nth(i);
+    expect(await toggle.locator("span").isVisible()).toBe(width !== 390);
+    const y = await top(toggle);
+    const row = i === 0 ? "Answer" : "Response";
+    expect((await top(replies.nth(i))) - y > 20, row + " counts wrap at " + width).toBe(
+      width === 390 && i === 1,
+    );
+    expect((await top(actions.nth(i))) - y > 20, row + " menu wraps at " + width).toBe(
+      width === 390 || i === 1,
+    );
   }
 }

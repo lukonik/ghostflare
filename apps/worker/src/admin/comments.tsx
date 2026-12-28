@@ -30,7 +30,7 @@ import {
 import { useState } from "react";
 import { adminRequest, getAdmin } from "./api";
 import { adminCommentIncludes, CommentThread, ReplyContext, threadHref } from "./comment-thread";
-import { answerBody, metricHint, Portrait, timestamp } from "./comment-display";
+import { answerBody, HiddenBadge, metricHint, Portrait, timestamp } from "./comment-display";
 import { ReportCount } from "./comment-reports";
 
 export interface CommentMember {
@@ -459,11 +459,7 @@ export function Comments({ staffId, path }: { staffId: string; path: string }) {
                             </span>
                           )}
                         </div>
-                        {hidden && (
-                          <span className="inline-flex h-[18px] shrink-0 items-center rounded-full bg-[#ebecee] px-[7px] text-[11px] font-semibold tracking-normal text-[#0b0c0d]/70">
-                            Hidden
-                          </span>
-                        )}
+                        {hidden && <HiddenBadge />}
                         {pinned && <span className="rounded bg-gray-100 px-2 text-xs">Pinned</span>}
                       </header>
                       <ReplyContext comment={comment} params={params} />

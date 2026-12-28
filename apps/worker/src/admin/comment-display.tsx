@@ -79,6 +79,14 @@ const portraits = [
   "bg-[oklch(0.925_0.045_355)] text-[oklch(0.37_0.099_355)]",
 ];
 
+export function HiddenBadge() {
+  return (
+    <span className="inline-flex h-[18px] shrink-0 items-center rounded-full bg-[#ebecee] px-[7px] text-[11px] font-semibold tracking-normal text-[#0b0c0d]/70">
+      Hidden
+    </span>
+  );
+}
+
 export function Portrait({
   member,
   compact,

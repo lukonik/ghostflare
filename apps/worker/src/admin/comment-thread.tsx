@@ -10,7 +10,7 @@ import {
 import { Dot, LoaderCircle, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { getAdmin } from "./api";
-import { answerBody, Portrait, timestamp } from "./comment-display";
+import { answerBody, HiddenBadge, Portrait, timestamp } from "./comment-display";
 import type { Comment } from "./comments";
 
 type ThreadProps = {
@@ -72,30 +72,45 @@ function ThreadRow({
   children?: ReactNode;
 }) {
   const selected = children !== undefined;
+  const hidden = comment.status === "hidden";
+  const dim = hidden ? "opacity-50" : "";
   return (
     <div className="flex w-full gap-2 md:gap-3">
       <div className="flex shrink-0 flex-col items-center">
-        <Portrait compact member={comment.member} />
+        <span className={dim} aria-hidden>
+          <Portrait compact member={comment.member} />
+        </span>
         {selected && comment.count?.direct_replies ? (
           <div className="mt-3 mb-2 w-px grow bg-linear-to-b from-black/10 from-70% to-transparent md:mt-4" />
         ) : null}
       </div>
-      <div className="min-w-0 grow" data-testid={"comment-thread-row-" + comment.id}>
+      {/* Let the hidden byline use the phone panel's right padding before truncating a long name. */}
+      <div
+        className={hidden ? "grow max-md:max-w-[calc(100%-0.75rem)] md:min-w-0" : "min-w-0 grow"}
+        data-testid={"comment-thread-row-" + comment.id}
+      >
         <div className="flex flex-col">
-          <div className="flex items-center gap-1 max-md:gap-0.5">
-            <span className="truncate font-semibold">{comment.member?.name || "Unknown"}</span>
-            <Dot size={16} className="shrink-0 text-[#88898c]/50" aria-hidden />
-            <time className="shrink-0 text-xs text-[#88898c]" dateTime={comment.created_at}>
-              {timestamp(comment.created_at)}
-            </time>
-            {comment.status === "hidden" && <span>Hidden</span>}
+          <div className="flex items-center gap-2">
+            <div className={`flex min-w-0 items-center gap-1 ${hidden ? dim : "max-md:gap-0.5"}`}>
+              <span className="truncate font-semibold">{comment.member?.name || "Unknown"}</span>
+              <Dot size={16} className="shrink-0 text-[#88898c]/50" aria-hidden />
+              <time
+                className="shrink-0 text-xs whitespace-nowrap text-[#88898c]"
+                dateTime={comment.created_at}
+              >
+                {timestamp(comment.created_at)}
+              </time>
+            </div>
+            {hidden && <HiddenBadge />}
           </div>
           {selected && (
             <div className="text-xs leading-[18px]">
               <ReplyContext comment={comment} params={params} />
             </div>
           )}
-          <div className="mt-2 mb-1 line-clamp-2 wrap-break-word [&_blockquote]:border-l-[3px] [&_blockquote]:pl-3">
+          <div
+            className={`mt-2 mb-1 line-clamp-2 wrap-break-word [&_blockquote]:border-l-[3px] [&_blockquote]:pl-3 ${dim}`}
+          >
             {answerBody(comment.html, true)}
           </div>
           {actions(comment)}
