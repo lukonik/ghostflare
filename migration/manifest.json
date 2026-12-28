@@ -2978,7 +2978,8 @@
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
           167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 183, 184, 185, 186, 187, 188, 189,
-          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207
+          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207,
+          208
         ],
         "status": "in-progress",
         "evidence": [
@@ -3053,7 +3054,8 @@
           "#204 · G15d · migration/remediation/G15d-question-first.md · packages/parity/test/hidden-only-answer.test.ts · After restoring the question the owner could show the answer in the same tab. Readers saw just the question until the answer returned.",
           "#205 · G15d · migration/remediation/G15d-moderation-keyboard.md · packages/parity/test/hidden-only-answer.test.ts · packages/parity/moderation-keyboard.ts compared the Tab sequence, Escape, reopening, label clipping and focus after Enter at both widths.",
           "#206 · G15d · migration/remediation/G15d-bulk-suspension.md · packages/parity/test/bulk-suspension.test.ts · At both widths the guest and both subscribers saw a placeholder above the response and an empty second discussion after the owner confirmed.",
-          "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · The answering subscriber’s editor and row actions returned after expiry. The questioner retained both and the guest retained the public discussion."
+          "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · The answering subscriber’s editor and row actions returned after expiry. The questioner retained both and the guest retained the public discussion.",
+          "#208 · G15d · migration/remediation/G15d-support-address.md · packages/parity/test/support-address.test.ts · On fresh visits the suspended subscriber reached the link by Tab and returned by Shift+Tab. Both widths showed the updated destination without changing the other subscriber’s editor or the public thread."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -3127,7 +3129,8 @@
           "#204 · Checked the two restoration orders, menus, links, count and fresh reader views. Phone menu placement and keyboard navigation remain open. See migration/remediation/G15d-question-first.md.",
           "#205 · Compared the keyboard path on both Ghost builds and the Worker. Trigger name, expanded state and phone clipping need a maintainer decision. Spoken output remains unverified. See migration/remediation/G15d-moderation-keyboard.md.",
           "#206 · Fresh visits exercise both articles. Changes in a tab that stays open remain separate. See migration/remediation/G15d-bulk-suspension.md.",
-          "#207 · The discussion uses the default support address and fresh page loads. A custom address and an already open article remain separate. See migration/remediation/G15d-suspension-expiry.md."
+          "#207 · The discussion uses the default support address and fresh page loads. A custom address and an already open article remain separate. See migration/remediation/G15d-suspension-expiry.md.",
+          "#208 · The paired captures show the focused link. The browser checks its destination without launching a mail client. Portal remains separate. See migration/remediation/G15d-support-address.md."
         ],
         "operations": [
           {
@@ -6137,6 +6140,38 @@
             "target": "apps/worker/src/source/comments.js · During suspension keep only other authors’ menus available to the answering subscriber.",
             "gaps": ["G15"],
             "issues": [207]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Use the calculated support address from the publication settings on a fresh article",
+            "classification": "replace",
+            "target": "apps/worker/src/source/index.ts · Resolve the saved value while rendering Source in place of a second browser settings fetch.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Give the suspended reader’s discussion the support address for this publication",
+            "classification": "port",
+            "target": "apps/worker/src/source/post.liquid · Pass the escaped address to the disabled notice.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Show the support notice only to the suspended subscriber while preserving the other reader’s form",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Select the notice from the effective permission without hiding the thread.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/commenting-disabled-box.tsx",
+            "operation": "Keep Contact support keyboard accessible and address it to the saved recipient",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Give the named link the resolved mailto destination.",
+            "gaps": ["G15"],
+            "issues": [208]
           }
         ]
       }
@@ -6811,7 +6846,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207
+          206, 207, 208
         ],
         "operations": [
           {
@@ -12786,6 +12821,78 @@
             "target": "apps/worker/src/comments/index.ts · Check posting permission on each write and return the reason on refusal.",
             "gaps": ["G15"],
             "issues": [207]
+          },
+          {
+            "path": "ghost/core/server/data/schema/default-settings/default-settings.json",
+            "operation": "Default members_support_address to noreply on the publication",
+            "classification": "replace",
+            "target": "packages/database/migrations/0034_members_support_address.sql · Add the D1 column to existing and new publications and rotate the public revision.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/settings.js",
+            "operation": "Accept the owner’s members_support_address setting as an editable key",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts · Select the submitted support setting for the authorized patch.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/validators/input/settings.js",
+            "operation": "Reject a malformed support address with the setting key and email validation context",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts · Accept noreply or a valid email before the settings write.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/services/settings/settings-bread-service.js",
+            "operation": "Save the custom support address immediately on a self-hosted publication without managed mail",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts · Save without verification metadata or mail in the checked configuration.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/models/settings.js",
+            "operation": "Persist the new support address across independent publication settings reads",
+            "classification": "replace",
+            "target": "packages/database/src/staff.ts · Use the role-checked publication update and both Drizzle projections.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Return the refreshed support fields and invalidate cached reads on an authorized save",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts · Refuse a subscriber’s write and return current settings after the owner’s edit.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/services/settings-helpers/settings-helpers.js",
+            "operation": "Expand noreply at the publication domain and retain a full custom support email",
+            "classification": "port",
+            "target": "apps/worker/src/members/support-address.ts · Use the site hostname without a leading www or port for the default.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/services/settings/settings-service.js",
+            "operation": "Derive support_email_address independently of the default mail sender",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts · Compute the email group value from the saved address.",
+            "gaps": ["G15"],
+            "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/settings.js",
+            "operation": "Expose the saved and calculated support fields through separate Admin groups and keyed public settings",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts and apps/worker/src/auth/settings.ts · Project the two fields in Content and filter the Admin list by group.",
+            "gaps": ["G15"],
+            "issues": [208]
           }
         ],
         "status": "in-progress",
@@ -12935,7 +13042,8 @@
           "#204 · G15d · migration/remediation/G15d-question-first.md · packages/parity/test/hidden-only-answer.test.ts · The Worker returned one hidden reply on the first Show PUT. The corrected edit returns zero and the following staff GET returns one. See packages/database/test/comments.test.ts.",
           "#205 · G15d · migration/remediation/G15d-moderation-keyboard.md · packages/parity/test/hidden-only-answer.test.ts · Dismissal sent no moderation request. Hide sent one PUT and Show added a detail GET. Fresh public details withheld the hidden answer.",
           "#206 · G15d · migration/remediation/G15d-bulk-suspension.md · packages/parity/test/bulk-suspension.test.ts · Both hidden bodies stayed null on public reads after enabling. Staff retained both originals. Two new top-level submissions returned 403 with the stored reason while disabled.",
-          "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · The stored restriction survived expiry and a successful post. A repeated top-level submission changed from 403 to 201. The original discussion and report persisted."
+          "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · The stored restriction survived expiry and a successful post. A repeated top-level submission changed from 403 to 201. The original discussion and report persisted.",
+          "#208 · G15d · migration/remediation/G15d-support-address.md · packages/parity/test/support-address.test.ts · Owner writes returned 200 and fresh Admin and Content reads agreed. The subscriber’s 403 and invalid input’s 422 preserved the default. The suspension, report and discussion persisted."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -13082,7 +13190,8 @@
           "#204 · Checked public reply paths and counts on moderation separately from staff field access, direct reads and posting permissions. Distributed eviction remains open. See migration/remediation/G15d-question-first.md.",
           "#205 · Checked both writes, the refreshed detail, fresh guest and subscriber views and both posting permissions. Distributed eviction remains unverified. See migration/remediation/G15d-moderation-keyboard.md.",
           "#206 · The Admin and reader checks cover a successful suspension and enable. Expiry, partial failures and distributed cache behavior remain open. See migration/remediation/G15d-bulk-suspension.md.",
-          "#207 · The comparison uses wall time on local SQLite and D1, away from the exact expiry instant. Clock skew and concurrent moderation remain separate. See migration/remediation/G15d-suspension-expiry.md."
+          "#207 · The comparison uses wall time on local SQLite and D1, away from the exact expiry instant. Clock skew and concurrent moderation remain separate. See migration/remediation/G15d-suspension-expiry.md.",
+          "#208 · The self-hosted case had no verification step. Managed domains, delivery and changes in an already open tab remain separate. See migration/remediation/G15d-support-address.md."
         ]
       }
     },

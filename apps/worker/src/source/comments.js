@@ -695,8 +695,7 @@ function discussion(section) {
       notice.dataset.testid = "commenting-disabled-box";
       const message = node("p", "You can't post comments in this publication. ");
       const support = node("a", "Contact support");
-      // Ghost's default members_support_address is the local part "noreply".
-      support.href = "mailto:noreply@" + location.hostname.replace(/^www\./, "");
+      support.href = "mailto:" + section.dataset.support;
       message.append(support, " for more information.");
       notice.append(node("h3", "Commenting disabled"), message);
       intro.replaceChildren(notice);

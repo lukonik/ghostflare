@@ -19,6 +19,7 @@ export type NavigationItem = {
 const defaults = {
   title: "Ghost",
   members_signup_access: "all" as const,
+  members_support_address: "noreply",
   portal_name: true,
   editor_default_email_recipients: "visibility" as const,
   default_content_visibility: "public",
@@ -45,6 +46,7 @@ export const publication = sqliteTable("publication", {
   members_signup_access: text({ enum: signupPolicies })
     .notNull()
     .default(defaults.members_signup_access),
+  members_support_address: text().notNull().default(defaults.members_support_address),
   portal_name: integer({ mode: "boolean" }).notNull().default(defaults.portal_name),
   editor_default_email_recipients: text({ enum: emailRecipientModes })
     .notNull()
@@ -110,6 +112,7 @@ const settingsFields = {
   ...audienceFields,
   title: publication.title,
   members_signup_access: publication.members_signup_access,
+  members_support_address: publication.members_support_address,
   portal_name: publication.portal_name,
   editor_default_email_recipients: publication.editor_default_email_recipients,
   comments_enabled: publication.comments_enabled,

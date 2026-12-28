@@ -44,6 +44,7 @@
           data-member="{{ commentsMember }}" data-paid="{{ commentsPaidMember }}"
           {% if composer %}data-name="{{ composer.name }}" data-expertise="{{ composer.expertise }}"{% endif %}
           data-disabled="{{ commentsDisabled }}"
+          {% if commentsDisabled %}data-support="{{ commentsSupport }}"{% endif %}
           data-publication="{{ title }}">
           <header class="gh-comments-heading">
             <h2 id="comments-title"><span>Member discussion</span><span>Discussion</span></h2>

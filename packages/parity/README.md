@@ -609,6 +609,29 @@ Each width uses a 15-second suspension. The comparison finishes the refusal befo
 
 Changed mode should fail seven assertions per width. It drops the expiry and menu action and reverses the answering subscriber’s permission at both stages, then assigns a parent to the new top-level comment. Only copies change. Match the normal captures under `test-results/suspension-expiry/` by viewer, stage and width across `packaged`, `ghost` and `worker`. See the [observations and limits](../../migration/remediation/G15d-suspension-expiry.md).
 
+## Check the support address for suspended commenters
+
+Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0034](../database/migrations/0034_members_support_address.sql). Leave ports 2973 and 2974 free and keep `$client` available.
+
+The [comparison](test/support-address.test.ts) uses a single public article, two free subscribers and a separate owner session. It checks the default and custom addresses in Admin and the Content API, the staff report, reader controls and fresh visits at both widths. The local publication saves the custom address immediately. The test checks the mailbox for verification mail, tabs to **Contact support**, moves away and returns with Shift+Tab. It reads the destination without activating the link.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/support-address.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/support-address.test.ts --mode changed --reporter=verbose
+    pnpm parity test/support-address.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Changed mode should fail 12 assertions on each site. For each address it alters copies of the saved and public fields, then the link and return focus at both widths. The restored runs should pass. Match the `packaged`, `ghost` and `worker` captures under `test-results/support-address/` by viewer, setting and width. See [results and limits](../../migration/remediation/G15d-support-address.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

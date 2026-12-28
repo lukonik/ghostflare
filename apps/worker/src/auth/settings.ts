@@ -8,9 +8,11 @@ import {
   type AdminPublicationSettings,
   type PublicationPatch,
 } from "@ghostflare/database/staff";
+import isEmail from "validator/es/lib/isEmail";
 import { z } from "zod";
 import { analyticsConfig } from "../analytics/provider";
 import { signupSettings } from "../members/signup-access";
+import { supportAddress } from "../members/support-address";
 import type { BillingEnv } from "../members/stripe";
 import { failure, forbidden, readBody, respond } from "./http";
 import type { AdminIdentity } from "./roles";
@@ -96,7 +98,7 @@ function navigation(key: string, value: unknown, origin: string) {
 
 async function browse(
   site: AdminPublicationSettings,
-  env: StaffContext["env"] & BillingEnv,
+  { env, origin }: StaffContext & { env: BillingEnv },
   group?: string | null,
 ) {
   const groups = group?.split(",");
@@ -119,6 +121,7 @@ async function browse(
   }
   if (!groups || groups.includes("members")) {
     settings.push(
+      { key: "members_support_address", value: site.members_support_address },
       { key: "default_content_visibility", value: site.default_content_visibility },
       { key: "default_content_visibility_tiers", value: site.default_content_visibility_tiers },
     );
@@ -153,6 +156,12 @@ async function browse(
       { key: "web_analytics_configured", value: configured },
     );
   }
+  if (!groups || groups.includes("email")) {
+    settings.push({
+      key: "support_email_address",
+      value: supportAddress(site.members_support_address, origin),
+    });
+  }
   const address = z.email().safeParse(env.DEFAULT_EMAIL_ADDRESS);
   if (!group && address.success)
     settings.push({ key: "default_email_address", value: address.data });
@@ -178,14 +187,14 @@ export async function regenerateAccessCode(ctx: StaffContext, actor: AdminIdenti
   do {
     password = words[randomInt(words.length)] + String(randomInt(1000)).padStart(3, "0");
   } while (password === previous);
-  return save(ctx.env, actor.id, { password });
+  return save(ctx, actor.id, { password });
 }
 
 export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   const { request, env } = ctx;
   if (request.method === "GET") {
     const group = new URL(request.url).searchParams.get("group");
-    return browse(await adminPublicationSettings(env.DB), env, group);
+    return browse(await adminPublicationSettings(env.DB), ctx, group);
   }
   if (request.method !== "PUT") return new Response(null, { status: 405 });
   const body = await readBody(request, 1024 * 1024);
@@ -236,6 +245,11 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
       if (typeof value !== "boolean" && value !== "true" && value !== "false")
         return invalid("Please select whether to track web analytics.", key);
       patch.web_analytics = value === true || value === "true";
+    } else if (key === "members_support_address") {
+      if (typeof value !== "string" || (value !== "noreply" && !isEmail(value)))
+        return invalid("Please enter a valid email address.", key);
+      // Self-hosted publications save the address without managed mail verification.
+      patch.members_support_address = value;
     } else if (key === "members_signup_access" && value !== undefined) {
       const policy = signupPolicy.safeParse(value);
       if (policy.success) patch.members_signup_access = policy.data;
@@ -265,24 +279,25 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   }
   if (actor.role !== "Owner" && actor.role !== "Administrator")
     return forbidden("edit", "settings");
-  return save(env, actor.id, patch, modelError);
+  return save(ctx, actor.id, patch, modelError);
 }
 
 async function save(
-  env: StaffContext["env"],
+  ctx: StaffContext,
   actorId: string,
   patch: PublicationPatch,
   modelError?: Response,
 ) {
   // Settings.edit in the pinned release persists valid siblings even when
   // another model fails. Commit those fields and the cache revision together.
+  const { env } = ctx;
   const write = Object.keys(patch).length > 0;
   const site = write
     ? await updatePublicationSettings(env.DB, actorId, patch)
     : await adminPublicationSettings(env.DB);
   if (!site) return forbidden("edit", "settings");
   if (modelError) return modelError;
-  const response = await browse(site, env);
+  const response = await browse(site, ctx);
   if (write) response.headers.set("X-Cache-Invalidate", "/*");
   return response;
 }

@@ -11,9 +11,13 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0033_comment_reports.sql](migrations/0033_comment_reports.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
+Apply migrations through [0034_members_support_address.sql](migrations/0034_members_support_address.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
 
 [`availableSlug`](src/index.ts) looks up the first free candidate across that shared namespace in one statement. It tries the base, then `-2`, `-3` and so on, stopping at the first available number. Pass the record ID as the second argument when suggesting a slug or saving a title with a new slug. Only that record may reuse its own address. An edit with no slug retains the saved address. An explicit slug change alone keeps the old slug occupied during lookup. The unique index still rejects a competing write that takes the same slug before the batch commits. See the [D1 tests](test/pages.test.ts) and [local read costs](../../migration/remediation/G12d-draft-slugs.md#database-cost).
+
+### Member support address
+
+Apply [0034](migrations/0034_members_support_address.sql) in one D1 batch after 0033. New and upgraded publications start with `members_support_address` set to `noreply`. An active Owner or Administrator can save a full address. [Admin and public settings](src/staff.ts) read the same stored value. The Worker derives `support_email_address` for the **Contact support** link. The migration and subsequent saves refresh the public revision. [Publication tests](test/publication.test.ts) cover defaults, permissions, rollback and partial edits. The [report test](test/comment-reports.test.ts) checks that the upgrade and a custom address preserve the discussion and its report.
 
 ### Portal and newsletter preferences
 

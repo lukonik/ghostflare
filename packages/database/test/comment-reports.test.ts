@@ -147,6 +147,15 @@ test("staff see the original report with the current member and no private data 
   expect(await read("writer")).toEqual(result);
   await db.prepare("update staff_user set status = 'inactive' where id = 'writer'").run();
   await expect(read("writer")).rejects.toMatchObject({ code: "forbidden" });
+  await migrate(db, "0034_members_support_address.sql");
+  const support = { members_support_address: "help@example.test" };
+  expect(await updatePublicationSettings(db, "owner", support)).toMatchObject({
+    title: "Harbor",
+    comments_enabled: "all",
+    ...support,
+  });
+  expect(await read()).toEqual(result);
+  expect(await comments.get(question.id)).toEqual(discussion);
   await updatePublicationSettings(db, "owner", { comments_enabled: "off" });
   expect(await read()).toEqual(result);
   await setMemberCommenting(db, "owner", reporter.id, { reason: "Restricted" });

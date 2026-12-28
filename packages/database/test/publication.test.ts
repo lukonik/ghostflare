@@ -19,6 +19,7 @@ const initial = {
   default_content_visibility: "public",
   default_content_visibility_tiers: "[]",
   members_signup_access: "all",
+  members_support_address: "noreply",
   portal_name: true,
   editor_default_email_recipients: "visibility",
   comments_enabled: "all",
@@ -63,6 +64,9 @@ beforeEach(async () => {
   const beforePortal = await publicRevision(db);
   await migrate(db, "0031_portal_and_email_settings.sql");
   expect(await publicRevision(db)).not.toBe(beforePortal);
+  const beforeSupport = await publicRevision(db);
+  await migrate(db, "0034_members_support_address.sql");
+  expect(await publicRevision(db)).not.toBe(beforeSupport);
 });
 
 afterEach(async () => runtime.dispose());
@@ -87,6 +91,25 @@ test("an upgraded publication and a new owner setup use the same defaults", asyn
   const fresh = await privateSiteSettings(db);
   expect(fresh).toEqual({ ...upgraded, public_hash: expect.stringMatching(/^[a-f0-9]{30}$/) });
   expect(fresh.public_hash).not.toBe(upgraded.public_hash);
+});
+
+test("support address changes refresh public settings and survive unrelated edits", async () => {
+  const address = { members_support_address: "Help+comments@example.test" };
+  const before = await publicRevision(db);
+  expect(await updatePublicationSettings(db, "owner", address)).toEqual({
+    ...adminInitial,
+    ...address,
+  });
+  expect(await publicRevision(db)).not.toBe(before);
+  expect(await publicationSettings(db)).toEqual({ ...initial, ...address });
+  const policy = { comments_enabled: "paid" as const };
+  await updatePublicationSettings(db, "admin", policy);
+  expect(await adminPublicationSettings(db)).toEqual({ ...adminInitial, ...address, ...policy });
+  expect(await publicationSettings(db)).toEqual({ ...initial, ...address, ...policy });
+  const custom = await publicRevision(db);
+  await updatePublicationSettings(db, "admin", { members_support_address: "noreply" });
+  expect(await publicRevision(db)).not.toBe(custom);
+  expect(await publicationSettings(db)).toEqual({ ...initial, ...policy });
 });
 
 test("signup edits preserve the Portal option and recipient settings without publishing the filter", async () => {
@@ -271,6 +294,7 @@ test("a failed multi-field save leaves the previous settings and public revision
   await expect(
     updatePublicationSettings(db, "owner", {
       title: "Discard this title",
+      members_support_address: "discard@example.test",
       web_analytics: false,
       secondary_navigation: [{ label: "⛴".repeat(650000), url: "/large/" }],
     }),
@@ -303,6 +327,7 @@ test("a pending edit loses permission after demotion, suspension or account remo
     updatePublicationSettings(db, "admin", {
       title: "Denied",
       members_signup_access: "invite",
+      members_support_address: "denied@example.test",
       portal_name: false,
       editor_default_email_recipients: "disabled",
       editor_default_email_recipients_filter: null,

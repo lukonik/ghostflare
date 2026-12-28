@@ -7649,6 +7649,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 208,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: ["support-address.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Use the calculated support address from the publication settings on a fresh article",
+      ],
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Give the suspended reader’s discussion the support address for this publication",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Show the support notice only to the suspended subscriber while preserving the other reader’s form",
+      ],
+      [
+        "clients/comments-ui/src/components/content/commenting-disabled-box.tsx",
+        "Keep Contact support keyboard accessible and address it to the saved recipient",
+      ],
+    ],
+  },
+  {
+    issue: 208,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/data/schema/default-settings/default-settings.json",
+        "Default members_support_address to noreply on the publication",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/settings.js",
+        "Accept the owner’s members_support_address setting as an editable key",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/validators/input/settings.js",
+        "Reject a malformed support address with the setting key and email validation context",
+      ],
+      [
+        "ghost/core/server/services/settings/settings-bread-service.js",
+        "Save the custom support address immediately on a self-hosted publication without managed mail",
+      ],
+      [
+        "ghost/core/server/models/settings.js",
+        "Persist the new support address across independent publication settings reads",
+      ],
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Return the refreshed support fields and invalidate cached reads on an authorized save",
+      ],
+      [
+        "ghost/core/server/services/settings-helpers/settings-helpers.js",
+        "Expand noreply at the publication domain and retain a full custom support email",
+      ],
+      [
+        "ghost/core/server/services/settings/settings-service.js",
+        "Derive support_email_address independently of the default mail sender",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/settings.js",
+        "Expose the saved and calculated support fields through separate Admin groups and keyed public settings",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

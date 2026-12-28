@@ -87,6 +87,7 @@ function renderBody(
       navigation: [],
       secondary_navigation: [],
       members_signup_access: policy,
+      members_support_address: "noreply",
       portal_name: true,
       editor_default_email_recipients: "visibility",
       default_content_visibility: "public",
@@ -150,7 +151,25 @@ test("Source mid-page CTA and sidebar subscribe button follow members_enabled", 
   );
 });
 
-const beforeComposer = article.replace(
+const beforeSupport = article.replace(
+  '          {% if commentsDisabled %}data-support="{{ commentsSupport }}"{% endif %}\n',
+  "",
+);
+
+test("installedSource upgrades only the complete c226313 package for support links", async () => {
+  const previous = {
+    default: layout,
+    index: listing,
+    post: beforeSupport,
+    page: standalone,
+    signup,
+  };
+  expect(matchesSource(previous)).toBe(false);
+  expect((await installedSource(previous))?.post).toBe(article);
+  expect(await installedSource({ ...previous, post: beforeSupport + " " })).toBeNull();
+});
+
+const beforeComposer = beforeSupport.replace(
   '          {% if composer %}data-name="{{ composer.name }}" data-expertise="{{ composer.expertise }}"{% endif %}\n',
   "",
 );
@@ -186,6 +205,22 @@ test("Source escapes the current reader's details and omits them outside the com
     expect(hidden).not.toContain("Coach");
     expect(hidden).not.toContain("Lee");
   }
+});
+
+test("Source resolves the support address only on the disabled notice", () => {
+  const [post] = makePosts(1);
+  const discussion = { postId: "post", member: "subscriber", paid: false, disabled: true };
+  const options = {
+    view: "post" as const,
+    post,
+    member: true,
+    discussion,
+    origin: "https://www.harbor.example:8080",
+  };
+  expect(renderBody("all", options)).toContain('data-support="noreply@harbor.example"');
+  expect(
+    renderBody("all", { ...options, discussion: { ...discussion, disabled: false } }),
+  ).not.toContain("data-support=");
 });
 
 const previousArticle = beforeComposer.replace(

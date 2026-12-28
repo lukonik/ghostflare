@@ -14,6 +14,7 @@ import { getMemberByUuid } from "@ghostflare/database/members";
 import { readAuthors } from "./authors";
 import { currentMember } from "../members";
 import { signupSettings } from "../members/signup-access";
+import { supportAddress } from "../members/support-address";
 import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../themes";
 import { sourceDefaults, type SourceSettings } from "../themes/settings";
 import type { PostQuery } from "../themes/liquid";
@@ -261,6 +262,7 @@ export async function contentResponse(url: URL, env: StaffEnv) {
       secondary_navigation,
       comments_enabled,
       members_signup_access,
+      members_support_address,
       portal_name,
       editor_default_email_recipients,
     } = await publicationSettings(env.DB);
@@ -272,6 +274,8 @@ export async function contentResponse(url: URL, env: StaffEnv) {
         navigation,
         secondary_navigation,
         comments_enabled,
+        members_support_address,
+        support_email_address: supportAddress(members_support_address, url.origin),
         portal_name,
         editor_default_email_recipients,
         ...signupSettings(members_signup_access),

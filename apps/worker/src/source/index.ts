@@ -12,6 +12,7 @@ import header from "./header.liquid?raw";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
 import { isUploadedImage, resizedUrl } from "../media/path";
 import { signupSettings } from "../members/signup-access";
+import { supportAddress } from "../members/support-address";
 import layout from "./default.liquid?raw";
 import error from "./error.liquid?raw";
 import listing from "./index.liquid?raw";
@@ -123,7 +124,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "e7bb5a2f8c14c22ff2a9f4f6669de362ee26d0d4d04bdf9462c2329b829842c9" || // 46fad3f
     hex === "3cbc6664d74fc41b6ab075a0329640a567aa996db7923f4c7918a1c6b02c3ebc" || // 5e2ea80
     hex === "623c8b1dda1ba48b56fae1d12d09ad6e928455747b0e6a69e7befac4b17158c8" || // 87da172
-    hex === "51343d72a665606525d34b9a6288f9bf3fcff7411641ad8807e1a993b1a03d23" // f5581ac
+    hex === "51343d72a665606525d34b9a6288f9bf3fcff7411641ad8807e1a993b1a03d23" || // f5581ac
+    hex === "cc8d57a39b597f6918123609e19f7a0dea71e5a01b1f96a15e1a493fb4b79870" // c226313
     ? sourceFiles
     : null;
 }
@@ -364,6 +366,7 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     composer,
     commentsPaidMember: options.discussion?.paid ?? false,
     commentsDisabled: options.discussion?.disabled ?? false,
+    commentsSupport: supportAddress(site.members_support_address, origin),
     title,
     key,
     post,
