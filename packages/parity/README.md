@@ -2301,3 +2301,27 @@ try {
 Hide “Thank you.” from its menu on Source. Open the article without the fragment. The staff owner should see a dimmed reply beneath the two-link answer with **Show comment** available. Readers should see just the question and answer. After Show and reload, expect all three messages. Compare the same viewer, width and stage under `test-results/show-response-plain/` across `packaged`, `ghost` and `worker`.
 
 Changed mode introduces seven differences at each width. It changes the count after Hide, the notice and text on return, and the highlight and notice both after Show and after reload. Run without changed mode for the [restored results](../../migration/remediation/G15d-return-last-reply.md).
+
+## Reload a hidden last reply link on Source
+
+Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2961 and 2962 free. The [comparison](test/source-moderation.test.ts) uses fresh public Source articles under All members and a local mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$case = "Reload the hidden last reply link"
+pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+As the owner signed in only to Admin, follow **View on post** to “Thank you.” Hide the reply and reload its link. Expect an unavailable notice and just the question and answer. Open the plain article in a second tab and choose **Show comment** on the dimmed reply. Reload the first tab to see only “Thank you.” highlighted. Check the same link as a guest and as both subscribers.
+
+In changed mode expect nine failures per width. The checks alter the count after Hide, the notice and text on each hidden visit, and the notice and highlight after Show and after the final reload. The ordinary runs save captures under `test-results/show-response-link/`. Compare the same viewer, stage and width for `packaged`, `ghost` and `worker`. See the [paired results and limits](../../migration/remediation/G15d-hidden-reply-link.md).

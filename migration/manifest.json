@@ -2916,7 +2916,7 @@
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
           167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 183, 184, 185, 186, 187, 188, 189,
-          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200
+          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201
         ],
         "status": "in-progress",
         "evidence": [
@@ -2984,7 +2984,8 @@
           "#197 · G15d · migration/remediation/G15d-change-hidden-pin.md · packages/parity/test/pin-question.test.ts · Both Ghost clients and the Worker moved the dimmed question to second place on Unpin. It stayed there on return. Pin moved it first for the owner. Readers saw a placeholder second until Show restored the question and pin.",
           "#198 · G15d · migration/remediation/G15d-two-pins.md · packages/parity/test/pin-question.test.ts · At both widths, the older question led after its pin and after repeating the newer pin. The owner removed the older pin from the menu and the remaining pin from the byline. Readers saw static labels. Both replies stayed with the older question.",
           "#199 · G15d · migration/remediation/G15d-sort-hidden-pin.md · packages/parity/test/pin-question.test.ts · At both widths the owner kept the dimmed question first with Unpin and Show in Newest, Oldest and Best. The guest and both subscribers saw its placeholder first only in Oldest. Both replies stayed attached through Show and reload.",
-          "#200 · G15d · migration/remediation/G15d-return-last-reply.md · packages/parity/test/source-moderation.test.ts · At both widths the owner returned to a dimmed reply under the reported answer and could choose Show comment. Fresh readers saw two messages before Show and three afterward. Both links and the reply placement survived reload."
+          "#200 · G15d · migration/remediation/G15d-return-last-reply.md · packages/parity/test/source-moderation.test.ts · At both widths the owner returned to a dimmed reply under the reported answer and could choose Show comment. Fresh readers saw two messages before Show and three afterward. Both links and the reply placement survived reload.",
+          "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · The hidden reply link showed the notice and two messages even to the owner. The owner chose Show on the plain article. The original link then highlighted the last reply for all four viewers."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -3051,7 +3052,8 @@
           "#197 · The menu and byline checks cover a single hidden question with two visible replies. Phone placement and pin icons differ. Multiple pins and paginated staff discussions remain open. See migration/remediation/G15d-change-hidden-pin.md.",
           "#198 · The comparison covers two published questions with equal scores in Best. Other sorts, pin time ties and paginated staff discussions remain open. See migration/remediation/G15d-two-pins.md.",
           "#199 · Independent review covered the three sequential changes from a settled Best page. The phone menu and packaged Copy link differences remain. Hidden replies and paginated staff discussions need separate checks. See migration/remediation/G15d-sort-hidden-pin.md.",
-          "#200 · The plain visit covers a complete first page without a fragment. Reloading the hidden response link and paginated staff discussions remain separate. See migration/remediation/G15d-return-last-reply.md."
+          "#200 · The plain visit covers a complete first page without a fragment. Reloading the hidden response link and paginated staff discussions remain separate. See migration/remediation/G15d-return-last-reply.md.",
+          "#201 · Compared the direct link and plain article at both widths with both local Ghost clients and the Worker. Direct links to hidden questions without replies remain separate. See migration/remediation/G15d-hidden-reply-link.md."
         ],
         "operations": [
           {
@@ -5749,6 +5751,62 @@
             "target": "apps/worker/src/source/comments.js · Use the public count for the heading independently of the number of rendered rows.",
             "gaps": ["G15"],
             "issues": [200]
+          },
+          {
+            "path": "clients/comments-ui/src/app.tsx",
+            "operation": "Keep the public rows on the hidden response link even after a successful staff browse",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Use the initial comment ID to retain the public list on a direct visit and the staff list on a plain return.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/api.ts",
+            "operation": "Read the last reply separately on each direct reload but skip its detail on the plain visit",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Request the response by ID on entry alongside the public discussion and count.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/content.tsx",
+            "operation": "Announce the unavailable response alongside the two remaining comments",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Show the missing link notice and preserve the public count above the discussion.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Omit the hidden final reply from a direct visit and mark only its body after restoration",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Render both surviving rows with their actions and highlight the restored reply below the answer.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+            "operation": "Follow the same fragment after Show and clear the highlight on the restored response",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep the article fragment, select only a published target and remove its temporary mark.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+            "operation": "Allow Show on the plain article when the hidden reply link has no response menu",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Offer Show comment on the dimmed staff row and Hide comment after the linked reload.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Restore the response in a second tab before reloading the original link",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Publish the hidden reply once, refresh its detail and update the count in the plain discussion.",
+            "gaps": ["G15"],
+            "issues": [201]
           }
         ]
       }
@@ -6422,7 +6480,7 @@
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
-          188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200
+          188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201
         ],
         "operations": [
           {
@@ -12061,6 +12119,54 @@
             "target": "apps/worker/src/comments/index.ts · Include the post, parent and selected response in the invalidation header on both writes.",
             "gaps": ["G15"],
             "issues": [200]
+          },
+          {
+            "path": "ghost/core/frontend/src/admin-auth/message-handler.js",
+            "operation": "Load both staff discussions and restore the response in the plain tab using the owner session",
+            "classification": "replace",
+            "target": "apps/worker/src/source/comments.js · Replace frame messages with same-origin staff requests on both tabs.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Check staff access to the response status and discussion independently of the linked viewer",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Allow the owner to moderate and deny guest and subscriber requests.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Retain the reported answer and posting permissions across direct visits and restoration of the final reply",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts · Update the response status independently of the answer report and member permissions.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "ghost/core/server/models/comment.js",
+            "operation": "Return the missing response to staff on both visits while excluding it from public reply lists until Show",
+            "classification": "port",
+            "target": "packages/database/src/comments.ts · Select reply paths by viewer and count only visible replies.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Preserve the question and answer IDs on each direct lookup while withholding the hidden response body",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts · Return null HTML while hidden and the original text after Show with the same parent and reply target.",
+            "gaps": ["G15"],
+            "issues": [201]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-controller.js",
+            "operation": "Name the same discussion, replies and detail in invalidation headers for Hide and Show from separate tabs",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Include all three paths on each successful moderation write.",
+            "gaps": ["G15"],
+            "issues": [201]
           }
         ],
         "status": "in-progress",
@@ -12203,7 +12309,8 @@
           "#197 · G15d · migration/remediation/G15d-change-hidden-pin.md · packages/parity/test/pin-question.test.ts · Both hidden pin writes returned 200 followed by two staff reads each. The report queue tracked the saved pin. Reader attempts returned 403. Both subscribers retained posting permission.",
           "#198 · G15d · migration/remediation/G15d-two-pins.md · packages/parity/test/pin-question.test.ts · Each of four UI writes and the later repeat returned 200. The older question led after reload. Reader writes to both questions returned 403. Both posting permissions, the report and the links survived.",
           "#199 · G15d · migration/remediation/G15d-sort-hidden-pin.md · packages/parity/test/pin-question.test.ts · Both local Ghost builds and the corrected Worker sent one GET per sort. Only staff received the hidden body and true pin. Readers received null and false. The report and both posting permissions survived.",
-          "#200 · G15d · migration/remediation/G15d-return-last-reply.md · packages/parity/test/source-moderation.test.ts · The owner read both replies while the reader list omitted the last one and its direct detail had null HTML. Show sent one PUT and one detail GET. The report and both posting permissions survived. Reader attempts to moderate or browse as staff returned 403."
+          "#200 · G15d · migration/remediation/G15d-return-last-reply.md · packages/parity/test/source-moderation.test.ts · The owner read both replies while the reader list omitted the last one and its direct detail had null HTML. Show sent one PUT and one detail GET. The report and both posting permissions survived. Reader attempts to moderate or browse as staff returned 403.",
+          "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · While hidden, public detail returned null HTML and the staff list included both replies on each visit. Show restored the response with its parent and target intact. The report and both posting permissions survived."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -12343,7 +12450,8 @@
           "#197 · The pin responses verify ID, body, status and pin. Staff reads and fresh reader views verify both replies. Hosted caches, concurrent writes and failed reads remain open. See migration/remediation/G15d-change-hidden-pin.md.",
           "#198 · The order after the repeat checks the effect of preserving the timestamp through public and staff reads. Concurrent changes and hosted cache behavior remain separate. See migration/remediation/G15d-two-pins.md.",
           "#199 · The pre-fix Worker made a public request on the owner’s Newest selection and lost the pin and menu. The comparison checks requests, response order, visibility and subsequent reads. Overlapping sorts and simultaneous sessions remain separate. See migration/remediation/G15d-sort-hidden-pin.md.",
-          "#200 · Checked local role-specific lists, details, status changes and invalidation headers. Simultaneous sign-in, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-return-last-reply.md."
+          "#200 · Checked local role-specific lists, details, status changes and invalidation headers. Simultaneous sign-in, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-return-last-reply.md.",
+          "#201 · Checked the staff and public reads on owner visits and reader API responses. Request timing, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-hidden-reply-link.md."
         ]
       }
     },

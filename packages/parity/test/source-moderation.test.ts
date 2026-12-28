@@ -12,7 +12,7 @@ import {
   readerName,
   thread,
 } from "../comment-fixture";
-import { bodyOpacities, rowActions } from "../comment-links";
+import { bodyOpacities, checkLanding, rowActions } from "../comment-links";
 import { initialRoutes, reportQueue } from "../discussion-fixture";
 import { fixture } from "../fixture";
 import { admin, identity, worker } from "../member-helpers";
@@ -24,6 +24,7 @@ const target = worker ? "worker" : bundle ? "ghost" : "packaged";
 const messages = ["Which pier?", initialRoutes.text, "Thank you."];
 const buttons = ["like-button", "dislike-button", "reply-button"];
 const actions = [...buttons, "more-button"];
+const unavailableMessage = "The linked comment is no longer available.";
 
 async function checkLinks(page: Page) {
   const links = thread(page).getByTestId("comment-content").getByRole("link");
@@ -64,10 +65,12 @@ test("Return to a hidden question by reloading its link and choose Show comment"
   moderate("question", "show"));
 test("Return to a hidden last reply on the plain article and choose Show comment", () =>
   moderate("response", "show-plain"));
+test("Reload the hidden last reply link before and after Show on the plain article", () =>
+  moderate("response", "show-link"));
 
 async function moderate(
   selection: "question" | "answer" | "response",
-  openHidden?: "list" | "thread" | "restore" | "revisit" | "show" | "show-plain",
+  openHidden?: "list" | "thread" | "restore" | "revisit" | "show" | "show-plain" | "show-link",
 ) {
   const previous: Listing = [];
   const answer = selection === "answer";
@@ -75,15 +78,19 @@ async function moderate(
   const index = question ? 0 : answer ? 1 : 2;
   const revisit = openHidden === "revisit";
   const restore = openHidden === "restore" || revisit;
-  const plainVisit = openHidden === "show-plain";
+  const replyLink = openHidden === "show-link";
+  const plainVisit = openHidden === "show-plain" || replyLink;
   const show = openHidden === "show" || plainVisit;
+  const checkReads = plainVisit && selection === "response";
   const folders = {
+    "show-link": "show-response-link",
     "show-plain": question ? "show-question-plain" : "show-response-plain",
     show: question ? "show-question-link" : "show-answer",
     revisit: "revisit-answer",
     restore: "restore-thread",
   };
   const ports = {
+    "show-link": 2961,
     "show-plain": question ? 2941 : 2959,
     show: question ? 2943 : 2937,
     revisit: 2935,
@@ -228,7 +235,11 @@ async function moderate(
         ])
           expect(raw).not.toContain(value);
         await page.bringToFront();
-        const doc = await page.goto(post.url);
+        const direct = replyLink && (stage === "revisited" || stage === "restored");
+        // A fragment-only navigation would reuse the discussion from before the write.
+        if (direct) await page.goto("about:blank");
+        const address = post.url + (direct ? "#ghost-comments-" + selectedId : "");
+        const doc = await page.goto(address);
         expect(doc?.status()).toBe(200);
         if (hidden) {
           const source = await doc!.text();
@@ -240,6 +251,14 @@ async function moderate(
         const root = thread(page);
         const texts = messages.filter((_, i) => !hidden || i !== index);
         await expect.poll(() => root.getByTestId("comment-content").allInnerTexts()).toEqual(texts);
+        if (direct) {
+          const notice = root.getByText(unavailableMessage, { exact: true });
+          const mark = root.getByTestId("comment-content").locator("mark");
+          await (hidden ? notice : mark).waitFor({ timeout: 5000 });
+          expect(page.url()).toBe(address);
+          expect(await notice.isVisible()).toBe(hidden);
+          expect(await mark.allInnerTexts()).toEqual(hidden ? [] : [messages[index]]);
+        }
         expect(await root.getByTestId("count").innerText()).toBe(texts.length + " comments");
         expect(await root.getByTestId("main-form").count()).toBe(page === guest ? 0 : 1);
         const controls = page === guest ? buttons : actions;
@@ -278,29 +297,39 @@ async function moderate(
       .getByRole("button", { name: "Comment actions" })
       .nth(selection === "response" ? 1 : 0)
       .click();
-    const [article] = await Promise.all([
+    const [linked] = await Promise.all([
       context.waitForEvent("page"),
       staff.getByRole("menuitem", { name: "View on post" }).click(),
     ]);
+    async function openPlainTab() {
+      const [tab] = await Promise.all([
+        context.waitForEvent("page"),
+        staff.evaluate(() => {
+          window.open("about:blank", "_blank", "noopener");
+        }),
+      ]);
+      await tab.setViewportSize(staff.viewportSize()!);
+      return tab;
+    }
+    // Keep the original link open for a real reload after Show in a separate tab.
+    const plain = replyLink ? await openPlainTab() : undefined;
     try {
-      await article.setViewportSize(staff.viewportSize()!);
-      await article.bringToFront();
-      const root = thread(article);
-      const mark = root.getByTestId("comment-content").locator("mark");
-      await mark.waitFor();
-      expect(await mark.innerText()).toBe(messages[index]);
-      await mark.waitFor({ state: "hidden", timeout: 5000 });
-      const rows = root.getByTestId("animated-comment");
-      const selected = rows.nth(index);
-      const menu = root.getByTestId("comment-context-menu-inner");
+      await linked.setViewportSize(staff.viewportSize()!);
+      await linked.bringToFront();
+      const initial = thread(linked);
+      const arrival = initial.getByTestId("comment-content").locator("mark");
+      await arrival.waitFor();
+      expect(await arrival.innerText()).toBe(messages[index]);
+      await arrival.waitFor({ state: "hidden", timeout: 5000 });
       const requests: Request[] = [];
       const initialReads: Request[] = [];
-      await expect.poll(() => rowActions(rows)).toEqual([actions, actions, actions]);
-      article.on("request", (r) => {
+      await expect
+        .poll(() => rowActions(initial.getByTestId("animated-comment")))
+        .toEqual([actions, actions, actions]);
+      function observeOwner(r: Request) {
         const { pathname } = new URL(r.url());
         if (
-          plainVisit &&
-          selection === "response" &&
+          checkReads &&
           r.method() === "GET" &&
           (pathname.startsWith(membersComments) || pathname === admin + "users/me/")
         )
@@ -312,17 +341,22 @@ async function moderate(
             (pathname.startsWith(membersComments) || pathname.startsWith(admin)))
         )
           requests.push(r);
-      });
-      async function verifyInitialReads(hidden: boolean) {
+      }
+      linked.on("request", observeOwner);
+      plain?.on("request", observeOwner);
+      async function verifyInitialReads(page: Page, hidden: boolean) {
         // The owner's public list also omits a hidden last reply. Only the staff read adds it.
         const roles = admin + "users/me/";
         const counts = membersComments + "counts/";
         const list = membersComments + "post/" + post.id + "/";
+        const detail = membersComments + selectedId + "/";
+        const fragment = replyLink && page === linked;
         const reads = initialReads.splice(0);
         expect(reads.map((r) => new URL(r.url()).pathname).sort()).toEqual(
-          [roles, counts, list].sort(),
+          [roles, counts, list, ...(fragment ? [detail] : [])].sort(),
         );
         for (const req of reads) {
+          expect(req.frame().page() === page).toBe(true);
           const url = new URL(req.url());
           const res = (await req.response())!;
           expect(res.status()).toBe(200);
@@ -330,6 +364,19 @@ async function moderate(
           else if (url.pathname === counts) {
             expect(url.search).toBe("?ids=" + post.id);
             expect((await res.json())[post.id]).toBe(hidden ? 2 : 3);
+          } else if (url.pathname === detail) {
+            expect(url.search).toBe("");
+            const body = await res.json();
+            expect(body.comments).toMatchObject([
+              {
+                id: selectedId,
+                parent_id: id,
+                in_reply_to_id: child,
+                status: hidden ? "hidden" : "published",
+                html: hidden ? null : html,
+              },
+            ]);
+            if (hidden) expect(JSON.stringify(body)).not.toContain(messages[index]);
           } else {
             expect([...url.searchParams].sort()).toEqual([...browse.searchParams].sort());
             const replies = hidden ? [{ id: child }] : [{ id: child }, { id: response.id }];
@@ -337,7 +384,6 @@ async function moderate(
           }
         }
       }
-      const notice = root.getByText("The linked comment is no longer available.", { exact: true });
       const stages = show
         ? ["before", "hidden", "restored", "reload"]
         : restore
@@ -345,16 +391,24 @@ async function moderate(
           : ["before", "hidden", "restored"];
       let staleCount: string | undefined;
       for (const stage of stages) {
+        const article = stage === "restored" && plain ? plain : linked;
+        const root = thread(article);
+        const rows = root.getByTestId("animated-comment");
+        const selected = rows.nth(index);
+        const menu = root.getByTestId("comment-context-menu-inner");
+        const mark = root.getByTestId("comment-content").locator("mark");
+        const notice = root.getByText(unavailableMessage, { exact: true });
         // Show in Admin refreshes the discussion for readers, but the existing Source tab keeps its local state.
         const hidden = stage === "hidden" || stage === "return";
         const afterShow = show && (stage === "restored" || stage === "reload");
         const unavailable = show && !plainVisit && stage === "restored";
         if (afterShow) {
           const reload = stage === "reload";
-          const highlight = reload && !plainVisit;
+          const highlight = reload && openHidden !== "show-plain";
           if (reload) {
             // Show must not supply any of the public reads expected from the reload.
             expect(initialReads).toHaveLength(0);
+            await article.bringToFront();
             const doc = await article.reload();
             expect(doc?.status()).toBe(200);
             if (highlight) await mark.waitFor({ timeout: 5000 });
@@ -369,11 +423,16 @@ async function moderate(
             )
             .toEqual(highlight ? [messages[index]] : []);
           if (highlight) {
+            if (replyLink) {
+              await expect.poll(() => bodyOpacities(article)).toEqual([1, 1, 1]);
+              await checkLanding(article, selected.getByTestId("comment-content"));
+              expect(await mark.allInnerTexts()).toEqual([messages[index]]);
+            }
             await capture(article, "owner-highlight");
             await mark.waitFor({ state: "hidden", timeout: 5000 });
           }
           await expect.poll(() => rowActions(rows)).toEqual([actions, actions, actions]);
-          if (reload && plainVisit && selection === "response") await verifyInitialReads(false);
+          if (reload && checkReads) await verifyInitialReads(article, false);
           const visible = await notice.isVisible();
           expect.soft(changed ? !visible : visible, "Restored notice / " + stage).toBe(unavailable);
           expect(
@@ -392,8 +451,9 @@ async function moderate(
         if (stage !== "return" && stage !== "reload") await freshViews(stage, hidden);
         await article.bringToFront();
         await identity(article, false);
+        const withoutFragment = article === plain || (afterShow && openHidden === "show-plain");
         expect(article.url()).toBe(
-          post.url + (plainVisit && afterShow ? "" : "#ghost-comments-" + selectedId),
+          post.url + (withoutFragment ? "" : "#ghost-comments-" + selectedId),
         );
         expect(await root.getByTestId("signup-button").innerText()).toBe("Sign up now");
         expect(await root.getByTestId("main-form").count()).toBe(0);
@@ -474,25 +534,23 @@ async function moderate(
         }
         if (hidden && show) {
           await verifyModeration(requests[0], "hidden");
-          await revisitComment(article, plainVisit ? "plain" : "fragment");
-          if (plainVisit && selection === "response") await verifyInitialReads(true);
+          if (plain) await revisitComment(linked, "fragment");
+          const visit = plain ?? article;
+          await revisitComment(visit, plainVisit ? "plain" : "fragment");
+          if (checkReads) await verifyInitialReads(visit, true);
           await freshViews("revisited", true);
-          await article.bringToFront();
-          expect(await notice.isVisible()).toBe(!plainVisit);
-          expect(await root.getByTestId("comment-content").allInnerTexts()).toEqual(
+          await visit.bringToFront();
+          expect(
+            await thread(visit).getByText(unavailableMessage, { exact: true }).isVisible(),
+          ).toBe(!plainVisit);
+          expect(await thread(visit).getByTestId("comment-content").allInnerTexts()).toEqual(
             messages.filter((_, i) => plainVisit || i !== index),
           );
         } else if (hidden && openHidden && !question) {
           if (restore) await verifyModeration(requests[0], "hidden");
           if (revisit) {
-            const [plain] = await Promise.all([
-              context.waitForEvent("page"),
-              staff.evaluate(() => {
-                window.open("about:blank", "_blank", "noopener");
-              }),
-            ]);
+            const plain = await openPlainTab();
             try {
-              await plain.setViewportSize(staff.viewportSize()!);
               await revisitComment(plain, "plain");
               await plain.route(
                 browse.href,
@@ -529,15 +587,24 @@ async function moderate(
           await root.getByTestId("more-button").nth(index).locator("button").click();
           await action.waitFor();
         }
-        if (width === 390) await action.press("Enter");
-        else await action.click();
-        await menu.waitFor({ state: "hidden" });
+        const current = hidden && plain ? thread(plain) : root;
+        const popup = current.getByTestId("comment-context-menu-inner");
+        const button = popup.getByRole("button", { name: command });
+        if (width === 390) await button.press("Enter");
+        else await button.click();
+        await popup.waitFor({ state: "hidden" });
         await expect
-          .poll(() => selected.getByText("Hidden for members", { exact: true }).isVisible())
+          .poll(() =>
+            current
+              .getByTestId("animated-comment")
+              .nth(index)
+              .getByText("Hidden for members", { exact: true })
+              .isVisible(),
+          )
           .toBe(!hidden);
         if (show && hidden) {
           // Navigation discards response bodies. Inspect both Show responses before reloading.
-          const changes = requests.filter((r) => !r.isNavigationRequest()).slice(2);
+          const changes = requests.filter((r) => !r.isNavigationRequest()).slice(plain ? 3 : 2);
           expect(changes.map((r) => r.method())).toEqual(["PUT", "GET"]);
           await verifyModeration(changes[0], "published");
           await verifyModeration(changes[1], "published", true);
@@ -547,11 +614,20 @@ async function moderate(
       if (show) {
         expect(initialReads).toHaveLength(0);
         const events = requests.filter(
-          (r) => !r.isNavigationRequest() || r.frame() === article.mainFrame(),
+          (r) =>
+            !r.isNavigationRequest() ||
+            r.frame() === linked.mainFrame() ||
+            r.frame() === plain?.mainFrame(),
         );
         const detail = new URL(path, post.url).href;
         expect(events.map((r) => [r.method(), r.url()])).toEqual([
           ["PUT", detail],
+          ...(plain
+            ? [
+                ["GET", post.url],
+                ["GET", browse.href],
+              ]
+            : []),
           ["GET", post.url],
           ["GET", browse.href],
           ["PUT", detail],
@@ -559,14 +635,14 @@ async function moderate(
           ["GET", post.url],
           ["GET", browse.href],
         ]);
-        await verifyStaffPage(events[6], "published");
+        await verifyStaffPage(events.at(-1)!, "published");
       } else if (revisit) {
         expect(requests.filter((r) => r.method() !== "GET")).toHaveLength(1);
       } else if (restore) {
         // Ignore child-frame navigations made by the embedded Ghost client on reload.
         const after = requests
           .slice(1)
-          .filter((r) => !r.isNavigationRequest() || r.frame() === article.mainFrame());
+          .filter((r) => !r.isNavigationRequest() || r.frame() === linked.mainFrame());
         expect(after.map((r) => [r.method(), r.url()])).toEqual([
           ["GET", post.url],
           ["GET", browse.href],
@@ -582,6 +658,10 @@ async function moderate(
         }
         // The secondary staff browse can fail after the role lookup succeeds.
         // Public permalink rows and staff controls should still be available.
+        const article = linked;
+        const root = thread(article);
+        const rows = root.getByTestId("animated-comment");
+        const mark = root.getByTestId("comment-content").locator("mark");
         await article.route(
           browse.href,
           (route) => route.fulfill({ status: 500, json: { errors: [{ message: "Unavailable" }] } }),
@@ -630,16 +710,19 @@ async function moderate(
           const view = thread(page);
           const items = view.getByTestId("animated-comment");
           const hiddenRow = items.nth(index);
+          const absent = fragment && replyLink;
           const bodies = view.getByTestId("comment-content");
-          const notice = view.getByText("The linked comment is no longer available.", {
-            exact: true,
-          });
+          const notice = view.getByText(unavailableMessage, { exact: true });
           await expect
             .poll(() => rowActions(items), {
               timeout: 7000,
               message: "Moderator controls on a hidden " + selection,
             })
-            .toEqual(messages.map((_, i) => (i === index ? ["more-button"] : actions)));
+            .toEqual(
+              absent
+                ? [actions, actions]
+                : messages.map((_, i) => (i === index ? ["more-button"] : actions)),
+            );
           if (fragment) await notice.waitFor({ timeout: 5000 });
           expect(page.url()).toBe(post.url + (fragment ? "#ghost-comments-" + selectedId : ""));
           expect(await view.getByTestId("count").innerText()).toBe("2 comments");
@@ -659,6 +742,31 @@ async function moderate(
               "Hidden " + selection + " text / " + label,
             )
             .toEqual(full ? messages : redacted);
+          if (absent) {
+            await verifyInitialReads(page, true);
+            await expect.poll(() => bodyOpacities(page)).toEqual([1, 1]);
+            await checkLinks(page);
+            expect(await view.getByTestId("more-button").count()).toBe(2);
+            expect(await view.getByText("Hidden for members", { exact: true }).count()).toBe(0);
+            expect(await view.locator('a[href="#ghost-comments-' + selectedId + '"]').count()).toBe(
+              0,
+            );
+            expect(await view.getByText(messages[index], { exact: true }).count()).toBe(0);
+            // Check the untouched landing before centering the thread for the second capture.
+            // On the short phone article the browser reaches the top before it can center the loader.
+            if (width === 390) await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+            else await checkLanding(page);
+            const banner = await notice.boundingBox();
+            expect(banner).not.toBeNull();
+            expect(banner!.x).toBeGreaterThanOrEqual(0);
+            expect(banner!.y).toBeGreaterThanOrEqual(0);
+            expect(banner!.x + banner!.width).toBeLessThanOrEqual(width);
+            expect(banner!.y + banner!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+            await capture(page, "owner-fragment");
+            await discussion.evaluate((el) => el.scrollIntoView({ block: "center" }));
+            await capture(page, "owner-fragment-rows");
+            return await verifyRevisitReads();
+          }
           const rendered = await hiddenRow.innerHTML();
           for (const value of [fixture.email, readerEmail, report.comment_reports[0].id])
             expect(rendered).not.toContain(value);
@@ -698,6 +806,11 @@ async function moderate(
           );
           expect(await popup.getByRole("button", { name: "Show comment" }).isEnabled()).toBe(true);
           await capture(page, "owner-" + label + "-menu");
+          await verifyRevisitReads();
+        } finally {
+          page.off("request", observe);
+        }
+        async function verifyRevisitReads() {
           expect(reads.map((r) => [r.method(), r.url()])).toEqual([
             ["GET", new URL(admin + "users/me/?include=roles", post.url).href],
             ["GET", browse.href],
@@ -705,8 +818,6 @@ async function moderate(
           expect((await reads[0].response())?.status()).toBe(200);
           if (label === "failed") expect((await reads[1].response())?.status()).toBe(500);
           else await verifyStaffPage(reads[1], "hidden");
-        } finally {
-          page.off("request", observe);
         }
       }
 
@@ -832,7 +943,8 @@ async function moderate(
         });
       }
     } finally {
-      await article.close();
+      await plain?.close();
+      await linked.close();
     }
     await verifyAccess(ownerThread);
     expect(panelReads.requests).toHaveLength(2);

@@ -7161,6 +7161,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 201,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Keep the public rows on the hidden response link even after a successful staff browse",
+      ],
+      [
+        "clients/comments-ui/src/utils/api.ts",
+        "Read the last reply separately on each direct reload but skip its detail on the plain visit",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Announce the unavailable response alongside the two remaining comments",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Omit the hidden final reply from a direct visit and mark only its body after restoration",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Follow the same fragment after Show and clear the highlight on the restored response",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Allow Show on the plain article when the hidden reply link has no response menu",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Restore the response in a second tab before reloading the original link",
+      ],
+    ],
+  },
+  {
+    issue: 201,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Load both staff discussions and restore the response in the plain tab using the owner session",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Check staff access to the response status and discussion independently of the linked viewer",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Retain the reported answer and posting permissions across direct visits and restoration of the final reply",
+      ],
+      [
+        "ghost/core/server/models/comment.js",
+        "Return the missing response to staff on both visits while excluding it from public reply lists until Show",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Preserve the question and answer IDs on each direct lookup while withholding the hidden response body",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Name the same discussion, replies and detail in invalidation headers for Hide and Show from separate tabs",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
