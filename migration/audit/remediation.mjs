@@ -8105,6 +8105,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 216,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/utils/api.js",
+        "Treat a rejected code as a verification failure without navigating",
+      ],
+      [
+        "clients/portal/src/utils/errors.ts",
+        "Use the fallback for the punctuated invalid verification code message",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Report the verification failure and submit the corrected entry for the same destination",
+      ],
+      [
+        "clients/portal/src/app.jsx",
+        "Keep the failed action visible through editing and clear it on the next submission",
+      ],
+      [
+        "clients/portal/src/components/pages/magic-link-page.jsx",
+        "Mark the retained entry and show the error between Code and Continue",
+      ],
+    ],
+  },
+  {
+    issue: 216,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/members-api/controllers/router-controller.js",
+        "Refuse an incorrect sign-in code with INVALID_OTC and no redirect",
+      ],
+      [
+        "ghost/core/server/services/members/single-use-token-provider.js",
+        "Leave the original sign-in available after one incorrect entry",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

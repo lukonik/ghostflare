@@ -1,5 +1,6 @@
 import type { Page, Response } from "playwright";
 import { assert, expect } from "vitest";
+import { worker } from "./member-helpers";
 import { portalRoot } from "./portal-fixture";
 
 const changed = import.meta.env.MODE === "changed";
@@ -11,6 +12,7 @@ export async function returnByCode(
   address: string,
   sent: Response,
   destination: "/" | "/#/portal/account/",
+  afterRefusal?: () => Promise<void>,
 ) {
   const origin = new URL(reader.url()).origin;
   const portal = portalRoot(reader);
@@ -62,22 +64,108 @@ export async function returnByCode(
     if (response.status() === 200) verification = (await response.json()).redirectUrl;
     await route.fulfill({ response });
   });
+  async function enter(value: string) {
+    const [response] = await Promise.all([
+      reader.waitForResponse(
+        (r) => r.url() === origin + verifyPath && r.request().method() === "POST",
+      ),
+      field.fill(value).catch(() => {
+        throw new Error("Code entry failed");
+      }),
+    ]);
+    const { otc, otcRef, integrityToken } = response.request().postDataJSON();
+    expect(otc === value && otcRef === ref && !!integrityToken, "Sign-in confirmation").toBe(true);
+    return response;
+  }
+
+  if (afterRefusal) {
+    const before = reader.url();
+    const typo = memberCode === "000000" ? "111111" : "000000";
+    const refused = await enter(typo);
+    const body = await refused.json();
+    const error = body.errors?.[0];
+    expect.soft(changed ? 0 : posts, "One refused submission").toBe(1);
+    expect
+      .soft(
+        !changed &&
+          refused.status() === 400 &&
+          body.errors?.length === 1 &&
+          error?.type === "BadRequestError" &&
+          error.code === "INVALID_OTC" &&
+          error.message === "Invalid verification code." &&
+          !("redirectUrl" in body),
+        "Incorrect code response",
+      )
+      .toBe(true);
+    const message = "Failed to verify code, please try again";
+    const notice = portal.getByText(message, { exact: true });
+    const submit = portal.getByRole("button", { name: "Continue", exact: true });
+    await notice.waitFor();
+    expect.soft(!changed && (await notice.isVisible()), "Code refusal message").toBe(true);
+    expect
+      .soft(
+        !changed &&
+          (await field.inputValue()) === typo &&
+          (await field.isEditable()) &&
+          (await field.evaluate((node) => node.matches(":focus"))) &&
+          (await submit.isEnabled()),
+        "Ready to correct the entry",
+      )
+      .toBe(true);
+    const input = await field.boundingBox();
+    const label = await notice.boundingBox();
+    const button = await submit.boundingBox();
+    assert(input && label && button);
+    expect
+      .soft(
+        !changed && input.y + input.height <= label.y && label.y + label.height <= button.y,
+        "Refusal between code and Continue",
+      )
+      .toBe(true);
+    expect(reader.url() === before, "Stay on the same page").toBe(true);
+    await reader.keyboard.press("Tab");
+    expect(await submit.evaluate((node) => node.matches(":focus")), "Tab to Continue").toBe(true);
+    await reader.keyboard.press("Shift+Tab");
+    expect(await field.evaluate((node) => node.matches(":focus")), "Return to Code").toBe(true);
+    if (worker) {
+      expect(await field.getAttribute("aria-invalid")).toBe("true");
+      const id = await notice.getAttribute("id");
+      assert(id, "Expected a description for the invalid code field");
+      expect(await field.getAttribute("aria-describedby")).toBe(id);
+      expect(await notice.getAttribute("role")).toBe("alert");
+      const focused = await field.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return (
+          style.outlineStyle !== "none" &&
+          style.outlineColor !== "rgba(0, 0, 0, 0)" &&
+          parseFloat(style.outlineWidth) > 0
+        );
+      });
+      expect(focused, "Keep the keyboard focus ring on the invalid field").toBe(true);
+    }
+    // Tabbing back selects the digits. Collapse the selection before the
+    // screenshot so the browser cannot paint selected text over the mask.
+    await field.press("End");
+    await afterRefusal();
+    await field.press("Backspace");
+    expect
+      .soft(
+        !changed &&
+          (await field.inputValue()) === typo.slice(0, 5) &&
+          (await notice.isVisible()) &&
+          posts === 1,
+        "Keep the refusal during a partial edit",
+      )
+      .toBe(true);
+  }
+
   const [verified, exchange] = await Promise.all([
-    reader.waitForResponse(
-      (r) => r.url() === origin + verifyPath && r.request().method() === "POST",
-    ),
+    enter(memberCode),
     reader.waitForResponse(
       (r) => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/members/",
     ),
-    field.fill(memberCode).catch(() => {
-      throw new Error("Code entry failed");
-    }),
   ]);
-  const { otc, otcRef, integrityToken } = verified.request().postDataJSON();
-  expect.soft(changed ? 0 : posts, "Automatic verification").toBe(1);
-  expect(otc === memberCode && otcRef === ref && !!integrityToken, "Sign-in confirmation").toBe(
-    true,
-  );
+  expect.soft(changed ? 0 : posts, "Automatic verification").toBe(afterRefusal ? 2 : 1);
   expect([verified.status(), exchange.status()]).toEqual([200, 302]);
   const url = new URL(exchange.url());
   expect

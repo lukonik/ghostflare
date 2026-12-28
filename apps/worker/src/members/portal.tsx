@@ -439,6 +439,8 @@ export function MemberPortal() {
     ? policy !== "none" && accountScreen !== "account"
     : signup && freeSignupAllowed && choosingNewsletters && !sent;
   const blockedPaidFree = policy === "paid" && resolvedScreen === "signup/free";
+  const codeForm = member === null && signinAllowed && sent?.codeRef ? sent : undefined;
+  const dialogError = (codeForm ? "" : error) || accountError;
   function back() {
     if (signedIn) {
       if (screen === "account/profile" && profileFromHelp.current)
@@ -558,8 +560,8 @@ export function MemberPortal() {
               Memberships unavailable, contact the owner for access.
             </p>
           </>
-        ) : sent?.codeRef ? (
-          <SignInCode email={sent.email} busy={busy} verify={verifyCode} />
+        ) : codeForm ? (
+          <SignInCode email={codeForm.email} busy={busy} error={error} verify={verifyCode} />
         ) : sent ? (
           <>
             <MailCheck aria-hidden size={40} />
@@ -721,7 +723,7 @@ export function MemberPortal() {
             )}
           </>
         )}
-        {(error || accountError) && <p role="alert">{error || accountError}</p>}
+        {dialogError && <p role="alert">{dialogError}</p>}
         {notice === inboxNotice || (notice === signInNotice && member) ? (
           <div className="member-email-notice" data-testid="popup-notification-success">
             <span role="status">
@@ -755,10 +757,12 @@ export function MemberPortal() {
 function SignInCode({
   email,
   busy,
+  error,
   verify,
 }: {
   email: string;
   busy: boolean;
+  error: string;
   verify: (code: string) => Promise<void>;
 }) {
   const [code, setCode] = useState("");
@@ -778,6 +782,8 @@ function SignInCode({
       </p>
       <input
         aria-label="Code"
+        aria-invalid={!!error}
+        aria-describedby={error ? "member-code-error" : undefined}
         name="otc"
         type="text"
         placeholder="––––––"
@@ -793,6 +799,11 @@ function SignInCode({
           if (digits.length === 6) void verify(digits);
         }}
       />
+      {error && (
+        <div id="member-code-error" role="alert">
+          {error}
+        </div>
+      )}
       <button type="submit" className="member-action" disabled={busy}>
         {busy ? "Verifying..." : "Continue"}
       </button>

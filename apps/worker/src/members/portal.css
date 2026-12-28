@@ -184,6 +184,18 @@
       border-color: #aaa;
       outline-offset: 1px;
     }
+    & input[aria-invalid="true"] {
+      border-color: #f02525;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 3px rgb(255 0 0 / 10%);
+    }
+    & [role="alert"] {
+      margin-top: 8px;
+      color: #f02525;
+      font-size: 13px;
+      letter-spacing: 0.35px;
+      line-height: 1.6;
+    }
     & .member-action {
       margin-top: 24px;
       padding: 11px;

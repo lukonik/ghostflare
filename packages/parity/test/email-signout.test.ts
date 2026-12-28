@@ -23,7 +23,7 @@ const address = "confirmed@example.test";
 const digest = "Sunday digest";
 
 const cases = viewports.flatMap((viewport) =>
-  ["link", "code"].map((via) => ({ viewport, via, width: viewport.width })),
+  ["link", "code", "correction"].map((via) => ({ viewport, via, width: viewport.width })),
 );
 
 test.each(cases)("Sign out and return by $via at $width", async ({ viewport, via }) => {
@@ -61,7 +61,7 @@ test.each(cases)("Sign out and return by $via at $width", async ({ viewport, via
         [address, "updateEmail"],
         [address, "signin"],
       ];
-      async function check(email: string, signedIn: boolean, count: number) {
+      async function check(email: string, signedIn: boolean, count: number, afterError = false) {
         const expected = { uuid, email, status: "free", newsletters, name: null };
         if (signedIn) {
           expect(await identity(reader, true, email)).toBe(uuid);
@@ -79,7 +79,10 @@ test.each(cases)("Sign out and return by $via at $width", async ({ viewport, via
         const mail = await memberMail(mailUrl, [readerEmail, address]);
         const awaitingSignIn = count === 3 && !signedIn;
         expect
-          .soft(changed && awaitingSignIn ? mail.slice(0, 2) : mail, "Subscriber mail")
+          .soft(
+            changed && awaitingSignIn ? mail.slice(0, 2) : mail,
+            afterError ? "Mail after refusal" : "Subscriber mail",
+          )
           .toEqual(delivery.slice(0, count));
       }
 
@@ -98,13 +101,17 @@ test.each(cases)("Sign out and return by $via at $width", async ({ viewport, via
         await reader.evaluate(() => document.fonts.ready.then(() => true));
         await reader.screenshot({
           path:
-            (via === "link" ? "test-results/email-signout/" : "test-results/email-code/") +
+            "test-results/email-" +
+            (via === "link" ? "signout" : via) +
+            "/" +
             (worker ? "worker-" : "ghost-") +
             step +
             "-" +
             viewport.width +
             ".png",
           animations: "disabled",
+          // Keep the field outline visible without capturing the entry.
+          style: step === "refused" ? 'input[name="otc"] { color: transparent !important; }' : "",
         });
       }
       await check(readerEmail, true, 1);
@@ -167,13 +174,27 @@ test.each(cases)("Sign out and return by $via at $width", async ({ viewport, via
       await portal.getByText(/check your email/i).waitFor();
       await capture("inbox");
       await check(address, false, 3);
+      async function afterRefusal() {
+        await check(address, false, 3, true);
+        expect
+          .soft(changed || (await home.isVisible()) || (await signOut.isVisible()), "Still a guest")
+          .toBe(false);
+        await capture("refused");
+      }
       const [response] = await Promise.all([
         reader.waitForResponse(
           (r) => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/members/",
         ),
-        via === "code"
-          ? returnByCode(reader, mailUrl, address, sent, "/#/portal/account/")
-          : followLink(reader, mailUrl, "signin", 3, address),
+        via === "link"
+          ? followLink(reader, mailUrl, "signin", 3, address)
+          : returnByCode(
+              reader,
+              mailUrl,
+              address,
+              sent,
+              "/#/portal/account/",
+              via === "correction" ? afterRefusal : undefined,
+            ),
       ]);
       expect(response.status()).toBe(302);
       const result = new URL(response.headers().location, origin);
