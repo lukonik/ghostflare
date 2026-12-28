@@ -7433,6 +7433,62 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 205,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Tab from the answer timestamp to moderation on published and hidden rows",
+      ],
+      [
+        "clients/comments-ui/src/components/content/buttons/more-button.tsx",
+        "Open and reopen the answer menu from its focused trigger",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/comment-context-menu.tsx",
+        "Dismiss from the last moderation action and return by reverse Tab",
+      ],
+      [
+        "clients/comments-ui/src/components/iframe.tsx",
+        "Deliver Escape from a focused answer action to the menu listener",
+      ],
+      [
+        "clients/comments-ui/src/utils/hooks.ts",
+        "Position the answer menu while a keyboard user moves through its controls",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Tab through the owner actions on the answer before and after Hide",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Activate Hide and Show on the only answer with Enter",
+      ],
+    ],
+  },
+  {
+    issue: 205,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Submit the selected keyboard action from the article after reopening the menu",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Process the two keyboard moderation updates and subsequent staff read",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Redact the hidden answer on fresh public reads after keyboard moderation",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

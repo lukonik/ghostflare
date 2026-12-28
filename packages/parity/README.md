@@ -2217,6 +2217,14 @@ Use the [same setup and commands](#restore-the-only-answer-before-its-hidden-que
 
 Changed mode should detect nine differences per width. In addition to the seven checks above, it adds a reply to the observed PUT and drops the reply from the GET. Compare the captures in `test-results/question-first/`, especially `live-question-shown`, `guest-question-shown` and `menu-restored`. See the [request comparison and reproduction steps](../../migration/remediation/G15d-question-first.md).
 
+## Moderate an answer by keyboard
+
+Use the [same setup and commands](#restore-the-only-answer-before-its-hidden-question), adding `-t "by keyboard"` to select this case. The [keyboard comparison](moderation-keyboard.ts) uses Tab from the article, with no click or scripted focus on the controls. On a published answer, follow the timestamp, Like, Dislike, Reply and the ellipsis. On the hidden answer the ellipsis follows the timestamp directly.
+
+Open with Enter. Tab through **Copy link** when offered, **View in admin** and **Hide comment** or **Show comment**. Press Escape, then Shift+Tab and Enter to reopen. Tab to the last action again and press Enter. Check focus after each dismissal, each request, fresh visitor views and both subscribers’ ability to comment.
+
+In changed mode expect ten failures per width. Each action changes the observed clipping and the focus results after Escape and activation. Four more changes affect the public count, guest placeholder, hidden answer detail and restored staff detail. Restore normal mode and match `packaged`, `ghost` and `worker` captures in `test-results/moderation-keyboard/` by width and scene. The [results](../../migration/remediation/G15d-moderation-keyboard.md) separate the browser’s accessible names from spoken output.
+
 ## Pin and unpin a published question on Source
 
 Use the [local Comments UI setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2949 and 2950 free. The [browser comparison](test/pin-question.test.ts) uses two free subscribers, a guest and an owner signed in only to Admin. The article is public with **All members** selected. Sign-in messages stay in the local mailbox.

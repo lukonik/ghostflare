@@ -2916,7 +2916,7 @@
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
           167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 183, 184, 185, 186, 187, 188, 189,
-          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204
+          190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205
         ],
         "status": "in-progress",
         "evidence": [
@@ -2988,7 +2988,8 @@
           "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · The hidden reply link showed the notice and two messages even to the owner. The owner chose Show on the plain article. The original link then highlighted the last reply for all four viewers.",
           "#202 · G15d · migration/remediation/G15d-hidden-question-links.md · packages/parity/test/hidden-questions.test.ts · A hidden question link showed the unavailable notice, the public count and no target menu. Show in a second tab restored the original question and its highlight for all four viewers.",
           "#203 · G15d · migration/remediation/G15d-hidden-only-answer.md · packages/parity/test/hidden-only-answer.test.ts · The owner retained both dimmed messages at count zero. Showing the answer alone restored the question placeholder for readers. Showing the question restored both messages and Best.",
-          "#204 · G15d · migration/remediation/G15d-question-first.md · packages/parity/test/hidden-only-answer.test.ts · After restoring the question the owner could show the answer in the same tab. Readers saw just the question until the answer returned."
+          "#204 · G15d · migration/remediation/G15d-question-first.md · packages/parity/test/hidden-only-answer.test.ts · After restoring the question the owner could show the answer in the same tab. Readers saw just the question until the answer returned.",
+          "#205 · G15d · migration/remediation/G15d-moderation-keyboard.md · packages/parity/test/hidden-only-answer.test.ts · packages/parity/moderation-keyboard.ts compared the Tab sequence, Escape, reopening, label clipping and focus after Enter at both widths."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -3059,7 +3060,8 @@
           "#201 · Compared the direct link and plain article at both widths with both local Ghost clients and the Worker. Direct links to hidden questions without replies remain separate. See migration/remediation/G15d-hidden-reply-link.md.",
           "#202 · Compared the only question and the older of two at both widths. Questions with hidden replies and paginated discussions remain separate. See migration/remediation/G15d-hidden-question-links.md.",
           "#203 · Compared fresh visits for four viewers and both widths with the owner’s actions in place. Restoring the question first and loading direct links remain separate. See migration/remediation/G15d-hidden-only-answer.md.",
-          "#204 · Checked the two restoration orders, menus, links, count and fresh reader views. Phone menu placement and keyboard navigation remain open. See migration/remediation/G15d-question-first.md."
+          "#204 · Checked the two restoration orders, menus, links, count and fresh reader views. Phone menu placement and keyboard navigation remain open. See migration/remediation/G15d-question-first.md.",
+          "#205 · Compared the keyboard path on both Ghost builds and the Worker. Trigger name, expanded state and phone clipping need a maintainer decision. Spoken output remains unverified. See migration/remediation/G15d-moderation-keyboard.md."
         ],
         "operations": [
           {
@@ -5973,6 +5975,62 @@
             "target": "apps/worker/src/source/comments.js · Keep both editors available as the first public root returns without its answer.",
             "gaps": ["G15"],
             "issues": [204]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/comment.tsx",
+            "operation": "Tab from the answer timestamp to moderation on published and hidden rows",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Keep Like, Dislike and Reply before the published menu and omit them while hidden.",
+            "gaps": ["G15"],
+            "issues": [205]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/buttons/more-button.tsx",
+            "operation": "Open and reopen the answer menu from its focused trigger",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Toggle with Enter and keep the trigger focused on opening. The Worker name and expanded state await a decision.",
+            "gaps": ["G15"],
+            "issues": [205]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/comment-context-menu.tsx",
+            "operation": "Dismiss from the last moderation action and return by reverse Tab",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Remove the menu on Escape. Focus falls to the document and Shift+Tab reaches the same trigger.",
+            "gaps": ["G15"],
+            "issues": [205]
+          },
+          {
+            "path": "clients/comments-ui/src/components/iframe.tsx",
+            "operation": "Deliver Escape from a focused answer action to the menu listener",
+            "classification": "replace",
+            "target": "apps/worker/src/source/comments.js · Handle keydown on the publication document without forwarding through a frame.",
+            "gaps": ["G15"],
+            "issues": [205]
+          },
+          {
+            "path": "clients/comments-ui/src/utils/hooks.ts",
+            "operation": "Position the answer menu while a keyboard user moves through its controls",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Check vertical space on opening. The added horizontal adjustment that keeps labels visible awaits a decision.",
+            "gaps": ["G15"],
+            "issues": [205]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+            "operation": "Tab through the owner actions on the answer before and after Hide",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Offer Copy link only while published, followed by View in admin and the applicable Hide or Show button.",
+            "gaps": ["G15"],
+            "issues": [205]
+          },
+          {
+            "path": "clients/comments-ui/src/actions.ts",
+            "operation": "Activate Hide and Show on the only answer with Enter",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js · Dim the answer after Hide, refresh its detail on Show and update the public count each time.",
+            "gaps": ["G15"],
+            "issues": [205]
           }
         ]
       }
@@ -6646,7 +6704,7 @@
           79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
-          188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204
+          188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205
         ],
         "operations": [
           {
@@ -12485,6 +12543,30 @@
             "target": "apps/worker/src/comments/output.ts · Serialize the selected replies and counts for each response and keep the hidden body null on public reads.",
             "gaps": ["G15"],
             "issues": [204]
+          },
+          {
+            "path": "ghost/core/frontend/src/admin-auth/message-handler.js",
+            "operation": "Submit the selected keyboard action from the article after reopening the menu",
+            "classification": "replace",
+            "target": "apps/worker/src/source/comments.js · Use same-origin staff requests for one PUT per activation and one detail GET on Show.",
+            "gaps": ["G15"],
+            "issues": [205]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-controller.js",
+            "operation": "Process the two keyboard moderation updates and subsequent staff read",
+            "classification": "port",
+            "target": "apps/worker/src/comments/index.ts · Return the selected answer with its updated status and invalidate the discussion, replies and detail on each edit.",
+            "gaps": ["G15"],
+            "issues": [205]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Redact the hidden answer on fresh public reads after keyboard moderation",
+            "classification": "port",
+            "target": "apps/worker/src/comments/output.ts · Withhold the hidden body even from the answering subscriber until Show restores it.",
+            "gaps": ["G15"],
+            "issues": [205]
           }
         ],
         "status": "in-progress",
@@ -12631,7 +12713,8 @@
           "#201 · G15d · migration/remediation/G15d-hidden-reply-link.md · packages/parity/test/source-moderation.test.ts · While hidden, public detail returned null HTML and the staff list included both replies on each visit. Show restored the response with its parent and target intact. The report and both posting permissions survived.",
           "#202 · G15d · migration/remediation/G15d-hidden-question-links.md · packages/parity/test/hidden-questions.test.ts · Public lists omitted the hidden question and direct reads returned null HTML. The owner retained the staff row in the plain tab. Hide and Show preserved both subscribers’ posting permissions.",
           "#203 · G15d · migration/remediation/G15d-hidden-only-answer.md · packages/parity/test/hidden-only-answer.test.ts · The public page lost the thread while both messages were hidden. Staff retained one root and its answer. Each Show restored only its own public body and both free accounts kept posting rights.",
-          "#204 · G15d · migration/remediation/G15d-question-first.md · packages/parity/test/hidden-only-answer.test.ts · The Worker returned one hidden reply on the first Show PUT. The corrected edit returns zero and the following staff GET returns one. See packages/database/test/comments.test.ts."
+          "#204 · G15d · migration/remediation/G15d-question-first.md · packages/parity/test/hidden-only-answer.test.ts · The Worker returned one hidden reply on the first Show PUT. The corrected edit returns zero and the following staff GET returns one. See packages/database/test/comments.test.ts.",
+          "#205 · G15d · migration/remediation/G15d-moderation-keyboard.md · packages/parity/test/hidden-only-answer.test.ts · Dismissal sent no moderation request. Hide sent one PUT and Show added a detail GET. Fresh public details withheld the hidden answer."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -12775,7 +12858,8 @@
           "#201 · Checked the staff and public reads on owner visits and reader API responses. Request timing, hosted invalidation and notification delivery remain open. See migration/remediation/G15d-hidden-reply-link.md.",
           "#202 · Checked public requests for all viewers and staff requests in both tabs. Hosted cache invalidation and notifications remain open. See migration/remediation/G15d-hidden-question-links.md.",
           "#203 · Checked the two lists, public details, posting permissions, four staff updates and both Show reads. Hosted cache invalidation and notification delivery remain open. See migration/remediation/G15d-hidden-only-answer.md.",
-          "#204 · Checked public reply paths and counts on moderation separately from staff field access, direct reads and posting permissions. Distributed eviction remains open. See migration/remediation/G15d-question-first.md."
+          "#204 · Checked public reply paths and counts on moderation separately from staff field access, direct reads and posting permissions. Distributed eviction remains open. See migration/remediation/G15d-question-first.md.",
+          "#205 · Checked both writes, the refreshed detail, fresh guest and subscriber views and both posting permissions. Distributed eviction remains unverified. See migration/remediation/G15d-moderation-keyboard.md."
         ]
       }
     },

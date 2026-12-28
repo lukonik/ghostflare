@@ -13,6 +13,7 @@ import {
 import { bodyOpacities, rowActions } from "../comment-links";
 import { fixture } from "../fixture";
 import { admin, identity, worker } from "../member-helpers";
+import { moderateByKeyboard } from "../moderation-keyboard";
 import { withReplyReaders } from "../reply-comparison";
 
 const changed = import.meta.env.MODE === "changed";
@@ -65,7 +66,9 @@ test("Show the only answer before its hidden question on the plain article", () 
 test("Show the hidden question before its only answer on the plain article", () =>
   compare("question"));
 
-function compare(first: "question" | "answer") {
+test("Moderate the only answer by keyboard on the plain article", () => compare("keyboard"));
+
+function compare(first: "question" | "answer" | "keyboard") {
   return withReplyReaders(2967, async (staff, author, reader, _authorId, openViewer) => {
     const viewport = author.viewportSize()!;
     const { width } = viewport;
@@ -89,8 +92,13 @@ function compare(first: "question" | "answer") {
     const payload = (id: string, status: string) => ({ comments: [{ id, status }] });
 
     const questionFirst = first === "question";
-    const folder = questionFirst ? "question-first" : "hidden-only-answer";
-    const firstStage = first + "-shown";
+    const keyboard = first === "keyboard";
+    const folder = keyboard
+      ? "moderation-keyboard"
+      : questionFirst
+        ? "question-first"
+        : "hidden-only-answer";
+    const firstStage = keyboard ? "answer-hidden" : first + "-shown";
 
     function state(...hiddenMessages: (typeof question)[]) {
       const count = messages.length - hiddenMessages.length;
@@ -308,7 +316,7 @@ function compare(first: "question" | "answer") {
           item === question ? tree(false) : record(item, false),
         ]);
         publicOnly(detail);
-        if (scene === "reader-both-hidden" && item === answer)
+        if (scene === (keyboard ? "reader-answer-hidden" : "reader-both-hidden") && item === answer)
           expect
             .soft(changed ? item.text : detail.comments[0].html, "Hidden answer detail")
             .toBeNull();
@@ -344,11 +352,8 @@ function compare(first: "question" | "answer") {
       }
     }
 
-    async function moderate(item: typeof question, stage: string, current: State) {
-      await staff.bringToFront();
-      const { calls, stop } = watch(staff);
+    async function selectAction(item: typeof question, stage: string, show: boolean) {
       const root = thread(staff);
-      const show = !current.hidden(item);
       const label = show ? "Show comment" : "Hide comment";
       await root
         .getByTestId("more-button")
@@ -371,6 +376,14 @@ function compare(first: "question" | "answer") {
       if (width === 390) await action.press("Enter");
       else await action.click();
       await menu.waitFor({ state: "hidden" });
+    }
+
+    async function moderate(item: typeof question, stage: string, current: State) {
+      await staff.bringToFront();
+      const { calls, stop } = watch(staff);
+      const show = !current.hidden(item);
+      if (keyboard) await moderateByKeyboard(staff, item.id, show, calls, capture);
+      else await selectAction(item, stage, show);
       await view(staff, "live-" + stage, current);
       stop();
       const path = new URL(adminComments + item.id + "/", url).href;
@@ -446,6 +459,13 @@ function compare(first: "question" | "answer") {
     }
     try {
       await revisit("published", state());
+      if (keyboard) {
+        await moderate(answer, firstStage, state(answer));
+        await revisit(firstStage, state(answer));
+        await moderate(answer, "restored", state());
+        await revisit("restored", state());
+        return;
+      }
       const [firstShown, lastShown] = questionFirst ? [question, answer] : [answer, question];
       for (const [item, stage, current] of [
         [question, "question-hidden", state(question)],
