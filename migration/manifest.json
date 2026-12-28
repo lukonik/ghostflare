@@ -6201,7 +6201,7 @@
         "classification": "port",
         "target": "apps/worker/src/members/portal.tsx handles sign-in, profile updates and newsletter choices. The reference browser uses the pinned Portal script. Compare tier changes and billing redirects separately.",
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
-        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211],
+        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212],
         "status": "in-progress",
         "evidence": [
           "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts.",
@@ -6215,7 +6215,8 @@
           "#110 · G15h · migration/remediation/G15h-controls.md · packages/parity/test/subscription-controls-api.test.ts · On both sites a guest saw the signup name field by default and after restoration. Disabling the option removed it while preserving email signup.",
           "#209 · G15d · migration/remediation/G15d-portal-support.md · packages/parity/test/portal-support.test.ts · Ghost and the corrected Worker used the owner’s new address for both links and help text on fresh visits at both widths. The two sender instructions, member identity and newsletter choices stayed unchanged.",
           "#210 · G15d · migration/remediation/G15d-empty-plans.md · packages/parity/test/empty-plans.test.ts · At both widths, direct visits and Upgrade now on both sites showed the notice without a support link. Back led to the current account link. Closing returned to Source and preserved the free subscription.",
-          "#211 · G15d · migration/remediation/G15d-portal-help.md · packages/parity/test/portal-help.test.ts · On both sites at both widths with either support setting, profile Back restored help after the shortcut and Home after Edit. Close returned to the homepage or article. Subscriber state stayed unchanged."
+          "#211 · G15d · migration/remediation/G15d-portal-help.md · packages/parity/test/portal-help.test.ts · On both sites at both widths with either support setting, profile Back restored help after the shortcut and Home after Edit. Close returned to the homepage or article. Subscriber state stayed unchanged.",
+          "#212 · G16a · migration/remediation/G16a-email-change.md · packages/parity/test/email-change.test.ts · Compare Back, Save, pending and confirmed addresses and both notices at 1280 and 390 pixels through Account Home and newsletter help."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6229,7 +6230,8 @@
           "#110 · Independent review checked the saved option and reader projection. This check covers the ordinary free signup form. Offer and paid signup views remain separate.",
           "#209 · Independent review checked the directory and the two destinations. Eight visual pairs showed visible focus. Help navigation, layout, sender overrides and the separate no-plans link remain open. See migration/remediation/G15d-portal-support.md.",
           "#210 · Independent review found that the Worker stayed in Portal after closing from an article with a non-ASCII slug. The new comparison passed on each publication’s own permalink after correction. Eight visual pairs show the same actions. Initial phone focus, credit clipping on Ghost and the background still differ. See migration/remediation/G15d-empty-plans.md.",
-          "#211 · Independent review found the missing article return and an unchecked first Tab on help. The extended comparison covers both. Sixteen screenshot pairs show the shortcut and the same profile fields. Email editing and help layout remain open. See migration/remediation/G15d-portal-help.md."
+          "#211 · Independent review found the missing article return and an unchecked first Tab on help. The extended comparison covers both. Sixteen screenshot pairs show the shortcut and the same profile fields. Email editing and help layout remain open. See migration/remediation/G15d-portal-help.md.",
+          "#212 · G16a · migration/remediation/G16a-email-change.md · Independent visual review compared both profile routes and notices. Focus styling, the separate Portal backdrop and the desktop help offset differ."
         ],
         "operations": [
           {
@@ -6551,6 +6553,78 @@
             "target": "apps/worker/src/members/portal.tsx · Return from the standalone document using the same local Source path check as plans.",
             "gaps": ["G15", "G16"],
             "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/components/pages/account-profile-page.jsx",
+            "operation": "Edit only the subscriber address and discard the unsaved value on Back",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Use the current free member address each time the profile opens.",
+            "gaps": ["G16"],
+            "issues": [212]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-receiving-faq.tsx",
+            "operation": "Offer the free subscriber an address update through the existing newsletter help shortcut",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Reopen the same form and keep help as the Back destination.",
+            "gaps": ["G16"],
+            "issues": [212]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Check for a changed email separately from other profile fields and send the blank profile update for an unnamed member",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Wait for the empty update before requesting verification.",
+            "gaps": ["G16"],
+            "issues": [212]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Read the current identity and POST it with the new address to the member email endpoint",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Keep email out of the profile PUT.",
+            "gaps": ["G16"],
+            "issues": [212]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Return to Account Home after a verification request with the original email still active",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Preserve the active profile and show the inbox instruction.",
+            "gaps": ["G16"],
+            "issues": [212]
+          },
+          {
+            "path": "clients/portal/src/components/common/popup-notification.jsx",
+            "operation": "Dismiss the inbox instruction automatically or on Close notification",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Render a temporary status with an accessible close button.",
+            "gaps": ["G16"],
+            "issues": [212]
+          },
+          {
+            "path": "clients/portal/src/utils/notifications.ts",
+            "operation": "Interpret the successful email change on return to the publication",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Handle the updateEmail action on the signed-in Source homepage.",
+            "gaps": ["G16"],
+            "issues": [212]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Show the email update confirmation outside the account dialog and dismiss it automatically",
+            "classification": "replace",
+            "target": "apps/worker/src/source/source.js · Use a native status message on Source instead of a Portal iframe.",
+            "gaps": ["G16"],
+            "issues": [212]
+          },
+          {
+            "path": "clients/portal/src/components/notification.styles.ts",
+            "operation": "Position the pending and confirmed notices inside the desktop and phone viewports",
+            "classification": "port",
+            "target": "apps/worker/src/members/email-notice.css · Share the notice layout across Portal and Source.",
+            "gaps": ["G16"],
+            "issues": [212]
           }
         ]
       }
@@ -7060,7 +7134,7 @@
           101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119,
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
-          206, 207, 208
+          206, 207, 208, 212
         ],
         "operations": [
           {
@@ -13107,6 +13181,118 @@
             "target": "apps/worker/src/posts/public.ts and apps/worker/src/auth/settings.ts · Project the two fields in Content and filter the Admin list by group.",
             "gaps": ["G15"],
             "issues": [208]
+          },
+          {
+            "path": "ghost/core/server/web/members/app.js",
+            "operation": "Route the member email change POST separately from account preference writes",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Apply origin and input checks before dispatch.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/middleware.js",
+            "operation": "Identify the requesting member before charging the email change request limit",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Verify the reader and any Portal precondition before counting requests.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/token-service.js",
+            "operation": "Issue and verify a scoped member identity for the address change",
+            "classification": "replace",
+            "target": "apps/worker/src/members/session.ts · Use jose with the publication key, fixed issuer, audience, scope and a signed member UUID.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+            "operation": "Resolve the requesting member at the current address before starting verification",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Check the signed address and UUID against a free member without grants or Stripe records.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/web/shared/middleware/rate-limiting.ts",
+            "operation": "Apply the member email update limit independently of the signup and sign-in limits",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Charge the verified member before requesting delivery.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/web/shared/middleware/api/spam-prevention.ts",
+            "operation": "Keep the email update budget with the member across requests and changes of address",
+            "classification": "replace",
+            "target": "apps/worker/src/members/index.ts · Use the existing D1 budget keyed by member UUID. See apps/worker/test/member-email.test.ts.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/controllers/member-controller.js",
+            "operation": "Request verification for a fresh address without changing the active member and return Created",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Send only to the proposed address and keep the current session.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Retain updateEmail as the requested link type with the old and proposed addresses",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Keep the challenge distinct from registration and ordinary sign-in.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-config-provider.js",
+            "operation": "Build a publication-local confirmation link with the updateEmail action",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Direct the local recipient to the member exchange route.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/api.js",
+            "operation": "Send the email update subject and confirmation instructions to the new mailbox",
+            "classification": "replace",
+            "target": "apps/worker/src/members/index.ts · Use the isolated loopback transport. No provider or HTML comparison.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Confirm the new address on the same member without recreating the profile or its subscriptions",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Conditionally update the member in D1 and retire unbound challenges for both addresses.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Resolve earlier signup and subscribe requests for the same inbox without reapplying initial newsletters",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Bind unconfirmed links at first open and enroll only a new member. See apps/worker/test/member-email.test.ts.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-ssr.js",
+            "operation": "Establish the updated member session after confirmation independently of the staff session",
+            "classification": "replace",
+            "target": "apps/worker/src/members/session.ts · Issue the existing Better Auth member cookie pair for the same reader.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
+          },
+          {
+            "path": "ghost/core/server/services/members/middleware.js",
+            "operation": "Return the confirmed reader to the homepage with the successful email update action and no token",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Restrict the completion destination to the publication root.",
+            "gaps": ["G02", "G16"],
+            "issues": [212]
           }
         ],
         "status": "in-progress",
@@ -13257,7 +13443,8 @@
           "#205 · G15d · migration/remediation/G15d-moderation-keyboard.md · packages/parity/test/hidden-only-answer.test.ts · Dismissal sent no moderation request. Hide sent one PUT and Show added a detail GET. Fresh public details withheld the hidden answer.",
           "#206 · G15d · migration/remediation/G15d-bulk-suspension.md · packages/parity/test/bulk-suspension.test.ts · Both hidden bodies stayed null on public reads after enabling. Staff retained both originals. Two new top-level submissions returned 403 with the stored reason while disabled.",
           "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · The stored restriction survived expiry and a successful post. A repeated top-level submission changed from 403 to 201. The original discussion and report persisted.",
-          "#208 · G15d · migration/remediation/G15d-support-address.md · packages/parity/test/support-address.test.ts · Owner writes returned 200 and fresh Admin and Content reads agreed. The subscriber’s 403 and invalid input’s 422 preserved the default. The suspension, report and discussion persisted."
+          "#208 · G15d · migration/remediation/G15d-support-address.md · packages/parity/test/support-address.test.ts · Owner writes returned 200 and fresh Admin and Content reads agreed. The subscriber’s 403 and invalid input’s 422 preserved the default. The suspension, report and discussion persisted.",
+          "#212 · G16a · migration/remediation/G16a-email-change.md · packages/parity/test/email-change.test.ts · Match the email request and local confirmation, both inboxes, signed identity, Admin ID, newsletter choices and owner continuity. apps/worker/test/member-email.test.ts covers Worker guards."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -13405,7 +13592,8 @@
           "#205 · Checked both writes, the refreshed detail, fresh guest and subscriber views and both posting permissions. Distributed eviction remains unverified. See migration/remediation/G15d-moderation-keyboard.md.",
           "#206 · The Admin and reader checks cover a successful suspension and enable. Expiry, partial failures and distributed cache behavior remain open. See migration/remediation/G15d-bulk-suspension.md.",
           "#207 · The comparison uses wall time on local SQLite and D1, away from the exact expiry instant. Clock skew and concurrent moderation remain separate. See migration/remediation/G15d-suspension-expiry.md.",
-          "#208 · The self-hosted case had no verification step. Managed domains, delivery and changes in an already open tab remain separate. See migration/remediation/G15d-support-address.md."
+          "#208 · The self-hosted case had no verification step. Managed domains, delivery and changes in an already open tab remain separate. See migration/remediation/G15d-support-address.md.",
+          "#212 · G16a · migration/remediation/G16a-email-change.md · Independent review found a regression with two pending signup links. Binding on first open preserves choices on sequential opens. Simultaneous confirmations and billing remain open."
         ]
       }
     },

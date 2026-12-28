@@ -36,6 +36,7 @@ export type Account = {
     current_period_end: string | null;
   }[];
   uuid: string;
+  status: "free" | "comped" | "paid";
   email: string;
   name: string | null;
   newsletters: Newsletter[];
@@ -55,7 +56,7 @@ type MemberAccountProps = {
   site: PortalSite | null | undefined;
   busy: boolean;
   navigate: (screen: AccountScreen) => void;
-  update: (fields: AccountUpdate, message: string) => void;
+  update: (fields: AccountUpdate, message: string, newEmail?: string) => void;
   logout: () => void;
 };
 
@@ -80,11 +81,15 @@ export function MemberAccount({
   const fallback = `noreply@${location.hostname}`;
   const supportAddress = site?.support_email_address || fallback;
   const sender = site?.default_email_address || fallback;
+  const canChangeEmail = member.status === "free" && member.subscriptions.length === 0;
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const name = String(new FormData(event.currentTarget).get("name")).trim();
-    update({ name }, "Account details updated successfully");
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("name")).trim();
+    const email = String(form.get("email")).trim();
+    const newEmail = canChangeEmail && email !== member.email ? email : undefined;
+    update({ name }, "Account details updated successfully", newEmail);
   }
 
   function changeNewsletters(selection: Newsletter[]) {
@@ -134,7 +139,16 @@ export function MemberAccount({
           </label>
           <label>
             Email
-            <input name="email" type="email" value={member.email} readOnly />
+            <input
+              key={member.email}
+              name="email"
+              type="email"
+              autoComplete="email"
+              defaultValue={member.email}
+              placeholder="jamie@example.com"
+              required
+              readOnly={!canChangeEmail || busy}
+            />
           </label>
           <button className="member-action" type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save"}
@@ -153,8 +167,10 @@ export function MemberAccount({
         <p>If a newsletter you subscribed to hasn't arrived, here are a few things to check.</p>
         <h3>Verify your email address is correct</h3>
         <p>
-          The email address we have for you is <strong>{member.email}</strong>. You can check it in
-          your{" "}
+          The email address we have for you is <strong>{member.email}</strong>
+          {canChangeEmail
+            ? " — if that's not correct, you can update it in your "
+            : ". You can check it in your "}
           <button type="button" onClick={() => navigate("account/profile")} disabled={busy}>
             account settings area
           </button>

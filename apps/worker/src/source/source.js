@@ -22,6 +22,31 @@ function openPortal() {
 openPortal();
 window.addEventListener("hashchange", openPortal);
 
+// The verification link returns to Source, outside the Portal document.
+function showEmailConfirmation() {
+  const params = new URLSearchParams(location.search);
+  if (
+    params.get("action") !== "updateEmail" ||
+    params.get("success") !== "true" ||
+    !document.querySelector(".gh-account")
+  )
+    return;
+  const notice = document.createElement("div");
+  notice.className = "member-email-notice";
+  const message = document.createElement("span");
+  message.setAttribute("role", "status");
+  message.textContent = "Success! Your email is updated.";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.setAttribute("aria-label", "Close notification");
+  close.textContent = "×";
+  close.addEventListener("click", () => notice.remove());
+  notice.append(message, close);
+  document.body.append(notice);
+  setTimeout(() => notice.remove(), 3000);
+}
+showEmailConfirmation();
+
 const menu = document.querySelector(".gh-burger");
 menu.addEventListener("click", () => {
   menu.setAttribute("aria-expanded", String(menu.getAttribute("aria-expanded") !== "true"));

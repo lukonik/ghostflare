@@ -24,6 +24,7 @@ import featureImage from "./feature-image.liquid?raw";
 import postCard from "./post-card.liquid?raw";
 import screen from "./screen.css?raw";
 import script from "./source.js?raw";
+import emailNotice from "../members/email-notice.css?raw";
 import mediaStyles from "./media.css?raw";
 import mediaScript from "./media.js?raw";
 import commentStyles from "./comments.css?raw";
@@ -354,7 +355,7 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     tracker: options.preview ? undefined : options.tracker,
     isPage: options.view === "page",
     font,
-    css: [css, media && mediaStyles, options.discussion && commentStyles]
+    css: [css, member && emailNotice, media && mediaStyles, options.discussion && commentStyles]
       .filter(Boolean)
       .join("\n"),
     script: [script, media && mediaScript, options.discussion && commentScript]

@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import ipaddr from "ipaddr.js";
 import { z } from "zod";
 import {
+  confirmMemberEmail,
+  emailChangeSource,
   pruneMembers,
   registerMember,
   session,
@@ -27,6 +29,7 @@ import {
   privateHeaders,
   publicKeys,
   readMemberSession,
+  verifyIdentity,
   type Members,
 } from "./session";
 
@@ -109,7 +112,7 @@ async function sendLink(ctx: Members, input: object) {
   if (blocked) return failure(429, "TooManyRequestsError", "Too many sign-in attempts.");
   if (data.honeypot) return json({}, 201);
   const requested = data.emailType || "subscribe";
-  if (!["signin", "signup", "subscribe"].includes(requested))
+  if (requested !== "signin" && requested !== "signup" && requested !== "subscribe")
     return new Response("Bad Request.", { status: 400, headers: privateHeaders });
   // Check the requested action before looking up an existing account. Explicit
   // sign-in stays available when the publication stops accepting new signups.
@@ -130,24 +133,120 @@ async function sendLink(ctx: Members, input: object) {
   // whether the email belongs to a member or only to a staff user.
   if (requested === "signin" && !existing) return json({}, 201);
   const action = existing ? "signin" : requested;
+  const referrer = localURL(ctx, data.redirect || ctx.request.headers.get("referer"));
+  return deliverLink(
+    ctx,
+    {
+      action,
+      email,
+      uuid: existing?.user.id,
+      name: data.name || "",
+      newsletters,
+    },
+    title,
+    data.autoRedirect === false ? undefined : referrer,
+  );
+}
+
+const text = (status: number, body: string) =>
+  new Response(body, { status, headers: privateHeaders });
+
+async function requestEmailChange(ctx: Members, input: object) {
+  if (!("identity" in input) || !input.identity) return text(403, "No Permission.");
+  const identity =
+    typeof input.identity === "string" && (await verifyIdentity(ctx, input.identity));
+  if (!identity) return text(401, "Unauthorized.");
+  const { uuid, email: oldEmail } = identity;
+  const expected = ctx.request.headers.get("X-Ghostflare-Member");
+  if (expected !== null && (expected !== uuid || (await readMemberSession(ctx))?.user.id !== uuid))
+    return failure(409, "ConflictError", "The signed-in member has changed.");
+  const current = await emailChangeSource(ctx.env.DB, uuid, oldEmail);
+  if (!current) return text(401, "Unauthorized.");
+
+  // Charge only a verified member. A new IP, recipient or confirmed address
+  // does not renew the member's five requests per hour.
+  const now = Date.now();
+  const hour = 3_600_000;
+  const blocked = await consumeBudget(ctx.env.DB, mac(ctx.secret, "member-email:" + uuid), now, {
+    limit: 5,
+    window: hour,
+    start: hour,
+    cap: hour,
+  });
+  if (blocked) {
+    const response = failure(
+      429,
+      "TooManyRequestsError",
+      "Too many email change requests. Try again in an hour.",
+    );
+    response.headers.set("Retry-After", String(Math.max(1, Math.ceil((blocked - now) / 1000))));
+    return response;
+  }
+  const email = "email" in input && typeof input.email === "string" ? input.email.trim() : "";
+  if (!z.email().max(191).safeParse(email).success) return badRequest("Email is not valid");
+  const adapter = (await ctx.auth.$context).internalAdapter;
+  const existing = await adapter.findUserByEmail(email);
+  if (existing && existing.user.id !== uuid) return text(201, "Created.");
+  await pruneMembers(ctx.env.DB);
+  const { title } = await memberLinkSettings(ctx.env.DB);
+  return deliverLink(
+    ctx,
+    { action: "updateEmail", email, uuid, oldEmail, version: current.updatedAt.getTime() },
+    title,
+  );
+}
+
+const recipient = z.object({ uuid: z.string().min(1), email: z.email() });
+const login = recipient.extend({
+  action: z.enum(["signin", "signup", "subscribe"]),
+  name: z.string(),
+  newsletters: z.array(z.string()).optional(),
+});
+const changeEmail = recipient.extend({
+  action: z.literal("updateEmail"),
+  oldEmail: z.email(),
+  version: z.int(),
+});
+const challenge = z.discriminatedUnion("action", [login, changeEmail]);
+// A new signup has no UUID until the first open. A second pending link
+// for the same address can then bind to that same reader.
+type OutgoingLink =
+  | z.infer<typeof changeEmail>
+  | (Omit<z.infer<typeof login>, "uuid"> & { uuid?: string });
+
+async function deliverLink(ctx: Members, record: OutgoingLink, title: string, referrer?: URL) {
+  const { email, action } = record;
+  const adapter = (await ctx.auth.$context).internalAdapter;
   const token = randomBytes(32).toString("hex");
   const identifier = mac(ctx.secret, "member-link:" + token);
   const url = new URL("/members/", ctx.origin);
   url.searchParams.set("token", token);
   url.searchParams.set("action", action);
-  const referrer = localURL(ctx, data.redirect || ctx.request.headers.get("referer"));
-  if (data.autoRedirect !== false && referrer) url.searchParams.set("r", referrer.href);
+  if (referrer) url.searchParams.set("r", referrer.href);
   await adapter.createVerificationValue({
     identifier,
-    value: JSON.stringify({ email, name: data.name || "", action, newsletters }),
-    expiresAt: new Date(now + 86400000),
+    value: JSON.stringify(record),
+    expiresAt: new Date(Date.now() + 86400000),
   });
-  const subject =
-    action === "signin"
-      ? "🔑 Secure sign in link for " + title
-      : action === "signup"
-        ? "🙌 Complete your sign up to " + title + "!"
-        : "📫 Confirm your subscription to " + title;
+  const subject = {
+    signin: "🔑 Secure sign in link for " + title,
+    signup: "🙌 Complete your sign up to " + title + "!",
+    subscribe: "📫 Confirm your subscription to " + title,
+    updateEmail: "📫 Confirm your email update for " + title + "!",
+  }[action];
+  const message =
+    action === "updateEmail"
+      ? [
+          "Hey there,",
+          "Please confirm your email address with this link:",
+          url.href,
+          "For your security, the link will expire in 24 hours time.",
+          "---",
+          "Sent to " +
+            email +
+            "\nIf you did not make this request, you can simply delete this message. This email address will not be used.",
+        ].join("\n\n")
+      : subject + "\n\n" + url.href + "\n\nThis link expires in 24 hours.";
   try {
     const sink = new URL(ctx.env.STAFF_MAIL_URL || "");
     if (sink.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(sink.hostname))
@@ -156,39 +255,46 @@ async function sendLink(ctx: Members, input: object) {
       method: "POST",
       redirect: "manual",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        to: email,
-        subject,
-        text: subject + "\n\n" + url.href + "\n\nThis link expires in 24 hours.",
-      }),
+      body: JSON.stringify({ to: email, subject, text: message }),
     });
     if (!receipt.ok) throw new Error("Delivery failed");
   } catch {
     await ctx.db.delete(verification).where(eq(verification.identifier, identifier));
+    if (action === "updateEmail") return text(500, "Internal Server Error.");
     return failure(
       500,
       "EmailError",
       "Failed to send email. Please check your site configuration and try again.",
     );
   }
-  return json({}, 201);
+  return action === "updateEmail" ? text(201, "Created.") : json({}, 201);
 }
 
 async function exchange(ctx: Members, url: URL) {
   const query = url.searchParams;
-  const result = localURL(ctx, query.get("r")) ?? new URL("/", ctx.origin);
-  result.searchParams.delete("token");
   const headers = new Headers(privateHeaders);
   const value = await useLink(ctx.env.DB, mac(ctx.secret, "member-link:" + query.get("token")));
+  const record = value ? challenge.safeParse(JSON.parse(value)).data : undefined;
+  const change = record?.action === "updateEmail" || query.getAll("action").includes("updateEmail");
+  const result = (!change && localURL(ctx, query.get("r"))) || new URL("/", ctx.origin);
+  result.searchParams.delete("token");
   let success = false;
-  if (value) {
-    const record = JSON.parse(value);
+  if (
+    change &&
+    (record?.action !== "updateEmail" ||
+      query.getAll("action").length !== 1 ||
+      query.get("action") !== "updateEmail" ||
+      query.getAll("token").length !== 1 ||
+      !(await confirmMemberEmail(ctx.env.DB, record)))
+  )
+    return badRequest("Invalid verification link.");
+  if (record) {
     // The stored challenge determines whether this may create an identity.
     // Neither the action nor the choices come from the redirect's query.
     if (record.action === "signup" || record.action === "subscribe")
-      await registerMember(ctx.env.DB, record);
+      await registerMember(ctx.env.DB, record, record.uuid);
     const issued = await ctx.auth.api.finishSignIn({
-      body: { email: record.email },
+      body: { uuid: record.uuid, email: record.email },
       returnHeaders: true,
     });
     if (issued.response.success) {
@@ -198,6 +304,7 @@ async function exchange(ctx: Members, url: URL) {
       success = true;
     }
   }
+  if (!success && change) return badRequest("Invalid verification link.");
   if (!success) result.searchParams.set("errorCode", "INVALID_TOKEN");
   result.searchParams.set("success", String(success));
   headers.set("Location", result.href);
@@ -234,14 +341,16 @@ export async function handleMembers(
     case "GET /members/api/session": {
       const member = (await readMemberSession(ctx))?.user;
       if (!member) return empty();
-      return new Response(await identityToken(ctx, member.email), { headers: privateHeaders });
+      return new Response(await identityToken(ctx, member), { headers: privateHeaders });
     }
+    case "POST /members/api/member/email":
     case "POST /members/api/send-magic-link":
     case "DELETE /members/api/session": {
       const error = originError(request, ctx.origin);
       if (error) return error;
       const input = await readBody(request);
       if (input instanceof Response) return input;
+      if (action === "POST /members/api/member/email") return requestEmailChange(ctx, input);
       if (request.method === "POST") return sendLink(ctx, input);
       const current = await readMemberSession(ctx);
       if (current) {

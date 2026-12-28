@@ -1,0 +1,47 @@
+.member-email-notice {
+  position: fixed;
+  z-index: 4000000;
+  top: 12px;
+  right: 12px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(380px, calc(100% - 24px));
+  padding: 16px;
+  background: white;
+  color: #15171a;
+  text-align: left;
+  border-radius: 7px;
+  box-shadow:
+    0 0 1px #0005,
+    0 16px 40px #0001,
+    0 3px 8px #0001;
+  font:
+    400 14px/1.5 Inter,
+    "Inter Variable",
+    sans-serif;
+  &::before {
+    content: "✓";
+    flex: 0 0 18px;
+    margin-top: 2px;
+    background: #30cf43;
+    color: white;
+    border-radius: 50%;
+    line-height: 18px;
+    text-align: center;
+  }
+  & button {
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: #8b9096;
+    margin: -6px -6px -6px auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    cursor: pointer;
+    font: 20px/1 sans-serif;
+  }
+}

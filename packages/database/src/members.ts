@@ -88,12 +88,21 @@ export const signingKey = sqliteTable("member_key", {
 // SingleUseTokenProvider permits seven opens, with at most ten minutes
 // between the first and last. A single conditional write holds across isolates.
 export async function useLink(db: D1Database, identifier: string) {
+  // Bind a pending signup or a pre-upgrade challenge on its first open.
+  // A signup can find a reader created by another pending link, but changing
+  // addresses retires any still unbound links for both of those addresses.
   return db
     .prepare(`UPDATE member_verification
-    SET uses = uses + 1, expires_at = MIN(expires_at, ?2 + 600000)
-    WHERE identifier = ?1 AND expires_at >= ?2 AND uses < 7
+    SET uses = uses + 1, expires_at = MIN(expires_at, ?2 + 600000),
+      value = CASE WHEN json_type(value, '$.uuid') IS NULL
+        AND json_extract(value, '$.action') IN ('signup', 'subscribe', 'signin')
+        THEN json_set(value, '$.uuid', coalesce(
+          (SELECT id FROM member_user WHERE email = json_extract(member_verification.value, '$.email')),
+          ?3))
+        ELSE value END
+    WHERE identifier = ?1 AND expires_at >= ?2 AND uses < 7 AND json_valid(value)
     RETURNING value`)
-    .bind(identifier, Date.now())
+    .bind(identifier, Date.now(), crypto.randomUUID())
     .first<string>("value");
 }
 
@@ -534,9 +543,9 @@ export async function addAdminMember(
 export async function registerMember(
   binding: D1Database,
   input: { email: string; name: string; newsletters?: string[] },
+  id: string = crypto.randomUUID(),
 ) {
   const db = drizzle(binding);
-  const id = crypto.randomUUID();
   const now = new Date();
   const selected = initialNewsletters(input.newsletters);
   await db.batch([
@@ -550,10 +559,62 @@ export async function registerMember(
         createdAt: now,
         updatedAt: now,
       })
-      .onConflictDoNothing({ target: user.email }),
+      .onConflictDoNothing(),
     db.insert(links).select(sql`select ${id}, id from newsletters where ${selected}
-      and exists (select 1 from member_user where id = ${id})`),
+      and changes() = 1`),
   ]);
+}
+
+// This flow covers free members only. Even an inactive provider customer
+// needs a separate update path to keep its billing address in sync.
+function canChangeEmail(uuid: string, oldEmail: string) {
+  return and(
+    eq(user.id, uuid),
+    eq(user.email, oldEmail),
+    sql`exists (select 1 from member_profile p where p.uuid = ${uuid}
+      and not exists (select 1 from member_access where member_uuid = p.uuid)
+      and not exists (select 1 from stripe_customers where member_id = p.id))`,
+  );
+}
+
+export async function emailChangeSource(binding: D1Database, uuid: string, oldEmail: string) {
+  return drizzle(binding)
+    .select({ updatedAt: user.updatedAt })
+    .from(user)
+    .where(canChangeEmail(uuid, oldEmail))
+    .get();
+}
+
+// Recheck eligibility, the original member version and destination address
+// in the write itself. A stale link must never select a new owner by email.
+export async function confirmMemberEmail(
+  binding: D1Database,
+  {
+    uuid,
+    oldEmail,
+    email,
+    version,
+  }: { uuid: string; oldEmail: string; email: string; version: number },
+) {
+  const db = drizzle(binding);
+  const update = db
+    .update(user)
+    .set({ email, emailVerified: true, updatedAt: sql`max(updated_at + 1, ${Date.now()})` })
+    .where(
+      and(
+        canChangeEmail(uuid, oldEmail),
+        eq(user.updatedAt, new Date(version)),
+        sql`not exists (select 1 from member_user where email = ${email} and id <> ${uuid})`,
+      ),
+    )
+    .returning({ uuid: user.id });
+  const [saved] = await db.batch([
+    update,
+    db.delete(verification).where(sql`changes() = 1 and expires_at >= ${Date.now()}
+      and json_valid(value) and json_type(value, '$.uuid') is null
+      and json_extract(value, '$.email') collate nocase in (${oldEmail}, ${email})`),
+  ]);
+  return saved.length > 0;
 }
 
 export type MemberChanges = Partial<

@@ -1,0 +1,262 @@
+import { randomBytes } from "node:crypto";
+import {
+  browseMembers,
+  editMember,
+  getMemberByUuid,
+  registerMember,
+} from "@ghostflare/database/members";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import {
+  databaseRuntime,
+  migratePosts,
+  type TestDatabase,
+} from "../../../packages/database/test/d1";
+import { handleMembers } from "../src/members";
+
+const runtime = databaseRuntime();
+let DB: TestDatabase;
+const origin = "http://127.0.0.1:3000";
+const settings = {
+  ADMIN_ORIGIN: origin,
+  STAFF_MAIL_URL: "http://127.0.0.1:3001/",
+  BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
+};
+const oldEmail = "owner@example.test";
+const newEmail = "new@example.test";
+const mail: { to: string; subject: string; text: string }[] = [];
+
+beforeAll(async () => {
+  DB = await runtime.getD1Database("DB");
+  await migratePosts(DB);
+  await DB.prepare("INSERT INTO publication (id, title) VALUES (1, 'Harbor')").run();
+});
+
+beforeEach(async () => {
+  await DB.batch([
+    DB.prepare("DELETE FROM member_verification"),
+    DB.prepare("DELETE FROM member_user"),
+    DB.prepare("DELETE FROM staff_limit"),
+  ]);
+  mail.length = 0;
+  vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
+    if (url.href !== settings.STAFF_MAIL_URL || init.redirect !== "manual")
+      throw new Error("Unexpected mail transport");
+    mail.push(JSON.parse(String(init.body)));
+    return new Response(null, { status: 201 });
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+afterAll(() => runtime.dispose());
+
+async function request(path: string | URL, data?: object, headers?: Record<string, string>) {
+  const response = await handleMembers(
+    new Request(new URL(path, origin), {
+      method: data ? "POST" : "GET",
+      headers: { Origin: origin, "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(data),
+    }),
+    { ...settings, DB },
+  );
+  if (!response) throw new Error("Missing member handler");
+  expect(response.headers.get("Cache-Control")).toContain("private");
+  return response;
+}
+
+function lastLink() {
+  const value = mail
+    .at(-1)
+    ?.text.split("\n")
+    .find((line) => line.startsWith(origin + "/members/?"));
+  if (!value) throw new Error("Missing local member link");
+  return new URL(value);
+}
+
+async function link(emailType: "signup" | "subscribe" | "signin", email = oldEmail) {
+  const integrityToken = await (await request("/members/api/integrity-token/")).text();
+  const before = mail.length;
+  expect(
+    (await request("/members/api/send-magic-link/", { email, emailType, integrityToken })).status,
+  ).toBe(201);
+  expect(mail.length).toBe(before + 1);
+  return lastLink();
+}
+
+function cookies(response: Response) {
+  const parts = response.headers.getSetCookie();
+  expect(parts.length).toBe(2);
+  return parts.map((value) => value.split(";")[0]).join("; ");
+}
+
+async function token(cookie: string) {
+  const response = await request("/members/api/session/", undefined, { cookie });
+  expect(response.status).toBe(200);
+  return response.text();
+}
+
+async function signup() {
+  const original = await link("signup");
+  const cookie = cookies(await request(original));
+  const {
+    members: [reader],
+  } = await browseMembers(DB, { email: oldEmail, limit: 1, offset: 0 });
+  return { original, reader, cookie, identity: await token(cookie) };
+}
+
+function change(identity: string, email = newEmail, headers?: Record<string, string>) {
+  return request("/members/api/member/email/", { identity, email }, headers);
+}
+
+async function refuse(link: URL) {
+  const response = await request(link);
+  expect(response.status).toBe(400);
+  expect(response.headers.has("Location")).toBe(false);
+  expect(response.headers.has("Set-Cookie")).toBe(false);
+}
+
+test("only confirmation changes the same free identity and old sign-in and signup links never follow a reassigned address", async () => {
+  const { original, reader, cookie, identity } = await signup();
+  const signin = await link("signin");
+  await editMember(DB, reader.uuid, { newsletters: [] });
+  cookies(await request(original));
+  const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+  const sent = await change(identity, "  " + newEmail + "  ", headers);
+  expect(sent.status).toBe(201);
+  expect(await sent.text()).toBe("Created.");
+  expect(mail.map(({ to }) => to)).toEqual([oldEmail, oldEmail, newEmail]);
+  expect(mail.at(-1)?.subject).toBe("📫 Confirm your email update for Harbor!");
+  const confirmation = lastLink();
+  expect(confirmation.searchParams.get("action")).toBe("updateEmail");
+  expect(confirmation.searchParams.has("r")).toBe(false);
+  const person = () => getMemberByUuid(DB, reader.uuid);
+  expect(await person()).toMatchObject({ id: reader.id, email: oldEmail, newsletters: [] });
+  confirmation.searchParams.set("r", origin + "/ghost/");
+  const done = await request(confirmation, undefined, { cookie });
+  expect(done.status).toBe(302);
+  expect(done.headers.get("Location") === origin + "/?action=updateEmail&success=true").toBe(true);
+  for (const active of [cookie, cookies(done)]) {
+    const account = await request("/members/api/member/", undefined, { cookie: active });
+    expect(await account.json()).toMatchObject({
+      uuid: reader.uuid,
+      email: newEmail,
+      newsletters: [],
+    });
+  }
+  expect(await person()).toMatchObject({ id: reader.id, email: newEmail, newsletters: [] });
+  expect(await DB.prepare("SELECT email FROM staff_user WHERE id = 'owner'").first("email")).toBe(
+    oldEmail,
+  );
+  await registerMember(DB, { email: oldEmail, name: "Replacement" });
+  await refuse(confirmation);
+  expect((await change(identity)).status).toBe(401);
+  for (const previous of [signin, original]) {
+    const stale = await request(previous);
+    expect(stale.headers.has("Set-Cookie")).toBe(false);
+    expect(new URL(stale.headers.get("Location")!).searchParams.get("success")).toBe("false");
+  }
+  expect(mail.length).toBe(3);
+});
+
+test.each(["signup", "subscribe"] as const)(
+  "two pending %s links confirm one reader without resetting preferences",
+  async (action) => {
+    const first = await link(action);
+    const second = await link(action);
+    cookies(await request(first));
+    const {
+      members: [reader],
+    } = await browseMembers(DB, { limit: 1, offset: 0 });
+    expect(reader.newsletters.length).toBe(1);
+    await editMember(DB, reader.uuid, { newsletters: [] });
+    const cookie = cookies(await request(second));
+    const response = await request("/members/api/member/", undefined, { cookie });
+    const { uuid, newsletters } = await response.json();
+    expect({ uuid, newsletters }).toEqual({ uuid: reader.uuid, newsletters: [] });
+    const pending = await link("signup", newEmail);
+    expect((await change(await token(cookie), "New@Example.Test")).status).toBe(201);
+    expect(mail.at(-1)?.to).toBe("New@Example.Test");
+    const updated = cookies(await request(lastLink()));
+    expect((await getMemberByUuid(DB, reader.uuid))?.email).toBe("New@Example.Test");
+    expect((await request(pending)).headers.has("Set-Cookie")).toBe(false);
+    await registerMember(DB, { email: oldEmail, name: "Replacement" });
+    expect((await request(second)).headers.has("Set-Cookie")).toBe(false);
+    const count = mail.length;
+    expect((await change(await token(updated), oldEmail.toUpperCase())).status).toBe(201);
+    expect(mail.length).toBe(count);
+    cookies(await request(await link("signin", newEmail)));
+  },
+);
+
+test("pre-upgrade links work until a change retires outstanding challenges for both addresses", async () => {
+  const before = await link("signup");
+  const unbind = () =>
+    DB.prepare("UPDATE member_verification SET value = json_remove(value, '$.uuid')").run();
+  await unbind();
+  const cookie = cookies(await request(before));
+  cookies(await request(before));
+  const existing = await link("signin");
+  const pending = await link("signin");
+  const other = await link("signup", newEmail);
+  await unbind();
+  cookies(await request(existing));
+  expect((await change(await token(cookie))).status).toBe(201);
+  cookies(await request(lastLink()));
+  await registerMember(DB, { email: oldEmail, name: "Other" });
+  for (const previous of [existing, pending, other, before]) {
+    const stale = await request(previous);
+    expect(stale.headers.has("Set-Cookie")).toBe(false);
+  }
+});
+
+test("only a verified member spends their email budget and changing address does not reset it", async () => {
+  const { identity, cookie } = await signup();
+  const route = "/members/api/member/email/";
+  expect((await request(route, { email: newEmail }, { cookie })).status).toBe(403);
+  expect((await change("invalid", newEmail, { cookie })).status).toBe(401);
+  expect((await change(identity, newEmail, { Origin: "https://other.example.test" })).status).toBe(
+    400,
+  );
+  expect(
+    (await change(identity, newEmail, { cookie, "X-Ghostflare-Member": "other" })).status,
+  ).toBe(409);
+  expect(mail.length).toBe(1);
+  for (let i = 0; i < 5; i++) {
+    expect(
+      (
+        await change(identity, "change-" + i + "@example.test", {
+          "CF-Connecting-IP": "10.0.0." + i,
+        })
+      ).status,
+    ).toBe(201);
+  }
+  const fresh = await token(cookies(await request(lastLink())));
+  const blocked = await change(fresh);
+  expect(blocked.status).toBe(429);
+  expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect(mail.length).toBe(6);
+});
+
+test("an occupied destination, a competing confirmation or a new billing relationship cannot grant access", async () => {
+  const { identity, reader } = await signup();
+  expect((await change(identity)).status).toBe(201);
+  const occupied = lastLink();
+  await registerMember(DB, { name: "Other", email: newEmail });
+  await refuse(occupied);
+  expect((await change(identity)).status).toBe(201);
+  expect(mail.length).toBe(2);
+  expect((await change(identity, "first@example.test")).status).toBe(201);
+  const first = lastLink();
+  expect((await change(identity, "second@example.test")).status).toBe(201);
+  const second = lastLink();
+  const current = cookies(await request(second));
+  await refuse(first);
+  const updated = await token(current);
+  expect((await change(updated, "next@example.test")).status).toBe(201);
+  await DB.prepare("INSERT INTO stripe_customers (customer_id, member_id) VALUES ('local', ?)")
+    .bind(reader.id)
+    .run();
+  await refuse(lastLink());
+  expect((await change(updated, "other@example.test")).status).toBe(401);
+  expect((await getMemberByUuid(DB, reader.uuid))?.email).toBe("second@example.test");
+});

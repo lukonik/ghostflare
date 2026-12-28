@@ -100,8 +100,7 @@ test("Back from account settings remembers newsletter help or Account Home", asy
         expect
           .soft(changed ? address : memberAddress, "Profile email / " + from + " / " + scene)
           .toBe(readerEmail);
-        // Updating the address is still a separate G16 difference.
-        expect(await email.isEditable()).toBe(!worker);
+        expect(await email.isEditable()).toBe(true);
         expect(await portal.getByRole("button", { name: "Save", exact: true }).isEnabled()).toBe(
           true,
         );

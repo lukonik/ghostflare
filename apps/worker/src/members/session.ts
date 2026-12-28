@@ -4,7 +4,15 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
-import { exportJWK, exportPKCS8, generateKeyPair, importPKCS8, SignJWT } from "jose";
+import {
+  exportJWK,
+  exportPKCS8,
+  generateKeyPair,
+  importJWK,
+  importPKCS8,
+  jwtVerify,
+  SignJWT,
+} from "jose";
 import { z } from "zod";
 import {
   account,
@@ -33,12 +41,15 @@ export function mac(key: string, data: string) {
 const finishSignIn = createAuthEndpoint(
   {
     method: "POST",
-    body: z.object({ email: z.email() }),
+    body: z.object({ uuid: z.string().min(1), email: z.email() }),
   },
   async (ctx) => {
     const adapter = ctx.context.internalAdapter;
-    const member = (await adapter.findUserByEmail(ctx.body.email))?.user;
-    if (!member) return ctx.json({ success: false });
+    // An address can now belong to someone else. A challenge must still
+    // identify the same member, at the address that received this link.
+    const member = await adapter.findUserById(ctx.body.uuid);
+    if (!member || member.email.toLowerCase() !== ctx.body.email.toLowerCase())
+      return ctx.json({ success: false });
     const session = await adapter.createSession(member.id, false);
     await setSessionCookie(ctx, { user: member, session }, false);
     return ctx.json({ success: true });
@@ -144,19 +155,39 @@ export async function publicKeys(ctx: Members) {
 }
 
 // ghost/core/server/services/members/members-api/services/token-service.js
-export async function identityToken(ctx: Members, email: string) {
+export async function identityToken(ctx: Members, member: { id: string; email: string }) {
   const { kid, encryptedKey } = await loadKey(ctx);
   const key = await importPKCS8(
     await symmetricDecrypt({ key: ctx.secret, data: encryptedKey }),
     alg,
   );
   const issuer = ctx.origin + "/members/api";
-  return new SignJWT({ scope: "members:identity", kid })
+  return new SignJWT({ scope: "members:identity", kid, member_uuid: member.id })
     .setProtectedHeader({ alg, typ: "JWT", kid })
     .setIssuer(issuer)
     .setAudience(issuer)
-    .setSubject(email)
+    .setSubject(member.email)
     .setIssuedAt()
     .setExpirationTime("10m")
     .sign(key);
+}
+
+// The email alone cannot identify a member after an address is reassigned.
+// Verify the site's own identity token before using either signed claim.
+export async function verifyIdentity(ctx: Members, token: string) {
+  const key = await ctx.db.select().from(signingKey).get();
+  if (!key) return;
+  const issuer = ctx.origin + "/members/api";
+  const verified = await jwtVerify(token, await importJWK(JSON.parse(key.publicKey), alg), {
+    issuer,
+    audience: issuer,
+    algorithms: [alg],
+    requiredClaims: ["exp", "iat"],
+    maxTokenAge: "10m",
+  }).catch(() => null);
+  if (!verified || verified.protectedHeader.kid !== key.kid) return;
+  const { scope, sub, member_uuid } = verified.payload;
+  if (scope !== "members:identity" || typeof sub !== "string" || typeof member_uuid !== "string")
+    return;
+  return { uuid: member_uuid, email: sub };
 }

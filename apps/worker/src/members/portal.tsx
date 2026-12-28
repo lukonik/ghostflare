@@ -11,10 +11,23 @@ import {
   type PortalSite,
 } from "./account";
 import "./portal.css";
+import "./email-notice.css";
 
 type Screen = "portal" | "signup" | "signup/free" | "signin" | AccountScreen;
 type SignupDetails = { email: string; name: string };
 const memberEndpoint = "/members/api/member/";
+const inboxNotice = "Check your inbox to verify email update";
+
+async function requestEmailChange(uuid: string, email: string) {
+  const session = await fetch("/members/api/session/", { cache: "no-store" });
+  if (session.status !== 200) return session;
+  const identity = await session.text();
+  return fetch(memberEndpoint + "email/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Ghostflare-Member": uuid },
+    body: JSON.stringify({ email, identity }),
+  });
+}
 
 function portalScreen(hash: string): Screen | undefined {
   // The return address belongs to the sign-in request. Never navigate to it here.
@@ -59,6 +72,12 @@ export function MemberPortal() {
   const memberRead = useRef<AbortController>(null);
   const sourceReturn = useRef<string | null>(null);
   const profileFromHelp = useRef(false);
+
+  useEffect(() => {
+    if (notice !== inboxNotice) return;
+    const timer = window.setTimeout(() => setNotice(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     let directoryRead: AbortController | undefined;
@@ -274,17 +293,21 @@ export function MemberPortal() {
     }
   }
 
-  async function updateAccount(fields: AccountUpdate, message: string) {
+  async function updateAccount(fields: AccountUpdate, message: string, newEmail?: string) {
     if (!member || !startAction()) return;
     memberRead.current?.abort();
     const editingProfile = fields.name !== undefined;
     const requestedPage = location.hash;
+    let requestingEmail = false;
     try {
-      if (!editingProfile || fields.name !== (member.name ?? "")) {
+      // Portal sends an empty profile update for a blank, previously null name.
+      // Keep the pending email out of this write and wait for it to finish.
+      const blank = newEmail && member.name === null && fields.name === "";
+      if (!editingProfile || blank || fields.name !== (member.name ?? "")) {
         const response = await fetch(memberEndpoint, {
           method: "PUT",
           headers: { "Content-Type": "application/json", "X-Ghostflare-Member": member.uuid },
-          body: JSON.stringify(fields),
+          body: JSON.stringify(blank ? {} : fields),
         });
         if (response.status === 409) return location.reload();
         if (response.status === 401 || response.status === 204) {
@@ -299,11 +322,18 @@ export function MemberPortal() {
         if (!response.ok) throw new Error("Update failed");
         setMember(await response.json());
       }
+      if (newEmail) {
+        requestingEmail = true;
+        const result = await requestEmailChange(member.uuid, newEmail);
+        if (result.status === 409) return location.reload();
+        if (result.status !== 201) throw new Error("Verification request failed");
+      }
       if (location.hash !== requestedPage) return;
       if (editingProfile) accountPage("account");
-      setNotice(message);
+      setNotice(newEmail ? inboxNotice : message);
     } catch {
       if (location.hash !== requestedPage) return;
+      if (requestingEmail) return setError("Failed to send verification email");
       setError(
         editingProfile
           ? "Failed to update account details"
@@ -626,10 +656,19 @@ export function MemberPortal() {
           </>
         )}
         {(error || accountError) && <p role="alert">{error || accountError}</p>}
-        {notice && (
-          <p role="status" data-testid="popup-notification-success">
-            {notice}
-          </p>
+        {notice === inboxNotice ? (
+          <div className="member-email-notice" data-testid="popup-notification-success">
+            <span role="status">{notice}</span>
+            <button type="button" aria-label="Close notification" onClick={() => setNotice("")}>
+              <X aria-hidden size={16} strokeWidth={1.5} />
+            </button>
+          </div>
+        ) : (
+          notice && (
+            <p role="status" data-testid="popup-notification-success">
+              {notice}
+            </p>
+          )
         )}
       </dialog>
     </div>

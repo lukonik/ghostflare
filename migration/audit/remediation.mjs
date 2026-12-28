@@ -7845,6 +7845,114 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 212,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["email-change.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/account-profile-page.jsx",
+        "Edit only the subscriber address and discard the unsaved value on Back",
+      ],
+      [
+        "clients/portal/src/components/pages/email-receiving-faq.tsx",
+        "Offer the free subscriber an address update through the existing newsletter help shortcut",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Check for a changed email separately from other profile fields and send the blank profile update for an unnamed member",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Read the current identity and POST it with the new address to the member email endpoint",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Return to Account Home after a verification request with the original email still active",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the inbox instruction automatically or on Close notification",
+      ],
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Interpret the successful email change on return to the publication",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Show the email update confirmation outside the account dialog and dismiss it automatically",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Position the pending and confirmed notices inside the desktop and phone viewports",
+      ],
+    ],
+  },
+  {
+    issue: 212,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/app.js",
+        "Route the member email change POST separately from account preference writes",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Identify the requesting member before charging the email change request limit",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/token-service.js",
+        "Issue and verify a scoped member identity for the address change",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Resolve the requesting member at the current address before starting verification",
+      ],
+      [
+        "ghost/core/server/web/shared/middleware/rate-limiting.ts",
+        "Apply the member email update limit independently of the signup and sign-in limits",
+      ],
+      [
+        "ghost/core/server/web/shared/middleware/api/spam-prevention.ts",
+        "Keep the email update budget with the member across requests and changes of address",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/controllers/member-controller.js",
+        "Request verification for a fresh address without changing the active member and return Created",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Retain updateEmail as the requested link type with the old and proposed addresses",
+      ],
+      [
+        "ghost/core/server/services/members/members-config-provider.js",
+        "Build a publication-local confirmation link with the updateEmail action",
+      ],
+      [
+        "ghost/core/server/services/members/api.js",
+        "Send the email update subject and confirmation instructions to the new mailbox",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Confirm the new address on the same member without recreating the profile or its subscriptions",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Resolve earlier signup and subscribe requests for the same inbox without reapplying initial newsletters",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Establish the updated member session after confirmation independently of the staff session",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Return the confirmed reader to the homepage with the successful email update action and no token",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -694,7 +694,26 @@ try {
 }
 ```
 
-Expect 24 deliberate failures for the shortcut and 28 for support on each site. Restore normal mode for the five passing cases. Match images in `packages/parity/test-results/portal-help/` by step, support setting and width. See [Back, dismissal and the email editing limit](../../migration/remediation/G15d-portal-help.md).
+Expect 24 deliberate failures for the shortcut and 28 for support on each site. Restore normal mode for the five passing cases. Match images in `packages/parity/test-results/portal-help/` by step, support setting and width. See [Back and dismissal](../../migration/remediation/G15d-portal-help.md) and the [email change comparison](#verify-a-new-member-email-address).
+
+## Verify a new member email address
+
+Use Chrome, Docker, the [frozen workspace and Worker build](../../docs/workspace.md) and available loopback ports 2981 and 2982. Run [the comparison](test/email-change.test.ts) from the workspace root. It starts a fresh publication for each route and width. Only the local mailbox receives the synthetic messages. Keep links, session data and local logs private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/email-change.test.ts --mode changed --reporter=verbose
+    pnpm parity test/email-change.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER -ErrorAction SilentlyContinue
+}
+```
+
+Each changed run should fail six checks in each of four cases. It swaps the active address after Back, while verification is pending and after confirmation, reverses the request result and clears both notices in copies of the observations. Expect four passes per site in normal mode. Pair the ignored captures in `packages/parity/test-results/email-change/` by step, route and width. The [results and limits](../../migration/remediation/G16a-email-change.md) cover an unnamed free subscriber changing one address. Run the [Worker checks](../../apps/worker/test/member-email.test.ts) separately with `pnpm --filter @ghostflare/worker exec vitest run test/member-email.test.ts`.
 
 ## Moderate a reported answer in Admin
 
