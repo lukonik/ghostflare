@@ -6533,6 +6533,70 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 191,
+    finding: "G15d",
+    group: "clients/comments-ui",
+    tests: [],
+    operations: [
+      [
+        "clients/comments-ui/src/app.tsx",
+        "Resolve the same answer fragment as missing while hidden and available after Show and reload",
+      ],
+      [
+        "clients/comments-ui/src/actions.ts",
+        "Replace the redacted reply with its newly read detail and increment the public count once",
+      ],
+      [
+        "clients/comments-ui/src/utils/admin-api.ts",
+        "Read the published answer by ID without a member UUID immediately after Show comment",
+      ],
+      [
+        "clients/comments-ui/src/components/content/content.tsx",
+        "Keep the initial unavailable notice after Show until the restored link reloads",
+      ],
+      [
+        "clients/comments-ui/src/components/content/hooks/use-comment-navigation.ts",
+        "Highlight the restored answer only on reload and let the mark fade",
+      ],
+      [
+        "clients/comments-ui/src/components/content/comment.tsx",
+        "Restore the two linked phrases and four controls above the published response in place",
+      ],
+      [
+        "clients/comments-ui/src/components/content/context-menus/admin-context-menu.tsx",
+        "Activate Show comment on an answer without a body and offer Hide comment again after publication",
+      ],
+    ],
+  },
+  {
+    issue: 191,
+    finding: "G15d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/src/admin-auth/message-handler.js",
+        "Send the owner’s status update for the hidden answer followed by a single staff detail request",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Refuse moderation by the guest and both subscribers before and after the owner restores the redacted answer",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Return the restored public HTML and reply snippet without exposing staff fields or the report",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-controller.js",
+        "Invalidate the article discussion, parent replies and answer detail when Show follows a hidden permalink reload",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Retain the original report, response relationship and both posting permissions through Show on Source",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

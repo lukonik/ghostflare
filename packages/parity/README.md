@@ -851,6 +851,30 @@ After hiding the answer on Source, open the plain article as staff. Check both l
 
 Changed mode should fail nine comparisons per width. It flips the notice and swaps the visible text for each of the three visits. It also changes the count after hiding, the selected ID and the hidden thread body’s opacity. Vitest can group identical failures across widths. Compare matching names under `test-results/revisit-answer/` and see the [paired results and limits](../../migration/remediation/G15d-revisit-answer.md).
 
+## Show a hidden answer from its reloaded Source link
+
+Use the [local build and client setup](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` and leave ports 2937 and 2938 free. The [comparison](test/source-moderation.test.ts) uses the same reported answer and published response as [the staff visit](#revisit-a-hidden-source-answer). Sign in as the owner only in Admin. Use the loopback mailbox.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+$case = "Show a hidden answer from its reloaded Source link"
+pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/source-moderation.test.ts -t $case --mode changed --reporter=verbose
+    pnpm parity test/source-moderation.test.ts -t $case --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Hide the answer on Source and reload its link. Open the menu on the row with **Hidden for members** and no answer text. Choose **Show comment** there. Check the two links and the notice before reloading again. Compare the mark during reload and the settled discussion. Match captures under `test-results/show-answer/` by viewer, stage and width.
+
+Changed mode flips the count after Hide, the notice and text on the hidden link, then the notice and highlight both after Show and on reload. Expect seven failures per width. Vitest can group identical failures. See the [paired results and limits](../../migration/remediation/G15d-show-answer.md).
+
 ## Compare discussion sorting
 
 Use the [local setup and pinned client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and leave ports 2810 and 2811 free. The [sorting comparison](test/comment-sorting.test.ts) publishes a fresh public article per width under All members. Two named subscribers use the loopback mailbox. The second replies to the first question, likes the middle question and dislikes the newest.

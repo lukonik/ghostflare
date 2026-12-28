@@ -57,31 +57,27 @@ test("Restore a hidden answer from the Admin thread", () => moderate("answer", "
 
 test("Revisit a hidden Source answer as a staff owner", () => moderate("answer", "revisit"));
 
+test("Show a hidden answer from its reloaded Source link", () => moderate("answer", "show"));
+
 async function moderate(
   selection: "answer" | "response",
-  openHidden?: "list" | "thread" | "restore" | "revisit",
+  openHidden?: "list" | "thread" | "restore" | "revisit" | "show",
 ) {
   const previous: Listing = [];
   const answer = selection === "answer";
   const index = answer ? 1 : 2;
   const revisit = openHidden === "revisit";
   const restore = openHidden === "restore" || revisit;
-  const folder = revisit
-    ? "revisit-answer"
-    : restore
-      ? "restore-thread"
+  const show = openHidden === "show";
+  const folders = { show: "show-answer", revisit: "revisit-answer", restore: "restore-thread" };
+  const ports = { show: 2937, revisit: 2935, restore: 2933, thread: 2931, list: 2929 };
+  const folder =
+    openHidden && openHidden !== "thread" && openHidden !== "list"
+      ? folders[openHidden]
       : answer
         ? "answer-moderation"
         : "source-moderation";
-  const port = revisit
-    ? 2935
-    : restore
-      ? 2933
-      : openHidden === "thread"
-        ? 2931
-        : openHidden
-          ? 2929
-          : 2925;
+  const port = openHidden ? ports[openHidden] : 2925;
   await withReplyReaders(port, async (staff, author, reader, authorId, openViewer) => {
     const guest = await openViewer();
     const discussion = await adminThreads(staff, author, reader, authorId, guest);
@@ -120,9 +116,9 @@ async function moderate(
     const queue = await reportQueue(staff);
     const payload = (status: string) => ({ comments: [{ id: reply, status }] });
     const capture = async (page: Page, scene: string) => {
-      if (!changed && (revisit || !openHidden || (restore && scene.startsWith("owner-"))))
+      if (!changed && (show || revisit || !openHidden || (restore && scene.startsWith("owner-"))))
         await page.screenshot({
-          animations: "disabled",
+          animations: scene === "owner-highlight" ? "allow" : "disabled",
           path: "test-results/" + folder + "/" + [target, scene, width].join("-") + ".png",
         });
     };
@@ -269,13 +265,46 @@ async function moderate(
         )
           requests.push(r);
       });
-      const stages = restore
-        ? ["before", "hidden", "return", "reload"]
-        : ["before", "hidden", "restored"];
+      const notice = root.getByText("The linked comment is no longer available.", { exact: true });
+      const stages = show
+        ? ["before", "hidden", "restored", "reload"]
+        : restore
+          ? ["before", "hidden", "return", "reload"]
+          : ["before", "hidden", "restored"];
       let staleCount: string | undefined;
       for (const stage of stages) {
         // Show in Admin refreshes the discussion for readers, but the existing Source tab keeps its local state.
         const hidden = stage === "hidden" || stage === "return";
+        if (show && (stage === "restored" || stage === "reload")) {
+          const reload = stage === "reload";
+          if (reload) {
+            const doc = await article.reload();
+            expect(doc?.status()).toBe(200);
+            await mark.waitFor({ timeout: 5000 });
+          }
+          const marks = await mark.allInnerTexts();
+          expect
+            .soft(changed ? (reload ? [] : [messages[1]]) : marks, "Restored highlight / " + stage)
+            .toEqual(reload ? [messages[1]] : []);
+          if (reload) {
+            await capture(article, "owner-highlight");
+            await mark.waitFor({ state: "hidden", timeout: 5000 });
+          }
+          await expect.poll(() => rowActions(rows)).toEqual([actions, actions, actions]);
+          const visible = await notice.isVisible();
+          expect.soft(changed ? !visible : visible, "Restored notice / " + stage).toBe(!reload);
+          expect(
+            await selected
+              .getByTestId("animated-comment")
+              .getByTestId("comment-content")
+              .allInnerTexts(),
+          ).toEqual(["Thank you."]);
+          expect(await selected.getByText("Harbor Reader", { exact: true }).isVisible()).toBe(true);
+          expect(await mark.count()).toBe(0);
+          await article
+            .locator(".gh-comments")
+            .evaluate((el) => el.scrollIntoView({ block: "center" }));
+        }
         if (stage !== "return" && stage !== "reload") await freshViews(stage, hidden);
         await article.bringToFront();
         await identity(article, false);
@@ -288,7 +317,7 @@ async function moderate(
         if (stage === "return") staleCount = count;
         expect
           .soft(
-            changed && stage === "reload"
+            changed && stage === "reload" && !show
               ? staleCount
               : changed && stage === "hidden"
                 ? "3 comments"
@@ -322,6 +351,11 @@ async function moderate(
         const action = menu.getByRole("button", { name: command });
         expect(await action.isEnabled(), command).toBe(true);
         await capture(article, "menu-" + stage);
+        if (stage === "restored" && show) {
+          expect(await notice.isVisible()).toBe(true);
+          expect(await mark.count()).toBe(0);
+          continue;
+        }
         if (stage === "restored" || stage === "reload") break;
         if (stage === "return") {
           expect(requests.map((r) => r.method())).toEqual(["PUT"]);
@@ -333,7 +367,17 @@ async function moderate(
           await expect.poll(() => rowActions(rows)).toEqual([actions, actions, actions]);
           continue;
         }
-        if (hidden && openHidden) {
+        if (hidden && show) {
+          await verifyModeration(requests[0], "hidden");
+          await revisitAnswer(article, "fragment");
+          await freshViews("revisited", true);
+          await article.bringToFront();
+          expect(await notice.isVisible()).toBe(true);
+          expect(await root.getByTestId("comment-content").allInnerTexts()).toEqual([
+            messages[0],
+            messages[2],
+          ]);
+        } else if (hidden && openHidden) {
           if (restore) await verifyModeration(requests[0], "hidden");
           if (revisit) {
             const [plain] = await Promise.all([
@@ -386,9 +430,31 @@ async function moderate(
         await expect
           .poll(() => selected.getByText("Hidden for members", { exact: true }).isVisible())
           .toBe(!hidden);
-        expect(requests.map((r) => r.method())).toEqual(hidden ? ["PUT", "PUT", "GET"] : ["PUT"]);
+        if (show && hidden) {
+          // Navigation discards response bodies. Inspect both Show responses before reloading.
+          const changes = requests.filter((r) => !r.isNavigationRequest()).slice(2);
+          expect(changes.map((r) => r.method())).toEqual(["PUT", "GET"]);
+          await verifyModeration(changes[0], "published");
+          await verifyModeration(changes[1], "published", true);
+        } else
+          expect(requests.map((r) => r.method())).toEqual(hidden ? ["PUT", "PUT", "GET"] : ["PUT"]);
       }
-      if (revisit) {
+      if (show) {
+        const events = requests.filter(
+          (r) => !r.isNavigationRequest() || r.frame() === article.mainFrame(),
+        );
+        const detail = new URL(path, post.url).href;
+        expect(events.map((r) => [r.method(), r.url()])).toEqual([
+          ["PUT", detail],
+          ["GET", post.url],
+          ["GET", browse.href],
+          ["PUT", detail],
+          ["GET", detail],
+          ["GET", post.url],
+          ["GET", browse.href],
+        ]);
+        await verifyStaffPage(events[6], "published");
+      } else if (revisit) {
         expect(requests.filter((r) => r.method() !== "GET")).toHaveLength(1);
       } else if (restore) {
         // Ignore child-frame navigations made by the embedded Ghost client on reload.
