@@ -3,7 +3,7 @@ import { assert, expect, test } from "vitest";
 import { json, settings, staffLogin } from "../comment-fixture";
 import { fixture } from "../fixture";
 import { admin, followLink, identity, withMemberPublication, worker } from "../member-helpers";
-import { portalRoot, routeAssets } from "../portal-fixture";
+import { freshOpen, portalRoot, routeAssets } from "../portal-fixture";
 import { singlePostFixture } from "../publication";
 
 type Policy = "all" | "paid" | "invite" | "none";
@@ -173,33 +173,6 @@ async function checkHomepage(
 
   if (captureScenes && (role === "guest" || policy === "all" || policy === "none")) {
     await capture(page, `${role}-${policy}-home`);
-  }
-}
-
-async function freshOpen(page: Page, path: string, waitForGhostPortal = false) {
-  await page.goto("about:blank");
-  const response = await page.goto(path, { waitUntil: "load" });
-  expect(response?.status(), "Open " + path).toBe(200);
-  if (waitForGhostPortal && !worker) {
-    // Portal 2.72 ignores data-portal clicks until it has read the member and
-    // all three Content API responses. Allow the resulting render before clicking.
-    await page.waitForFunction(() => {
-      const completed = performance
-        .getEntriesByType("resource")
-        .filter(
-          (r) => r instanceof PerformanceResourceTiming && [200, 204].includes(r.responseStatus),
-        )
-        .map((r) => new URL(r.name).pathname);
-      return [
-        "/members/api/member/",
-        "/ghost/api/content/settings/",
-        "/ghost/api/content/tiers/",
-        "/ghost/api/content/newsletters/",
-      ].every((endpoint) => completed.includes(endpoint));
-    });
-    await page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
-    );
   }
 }
 

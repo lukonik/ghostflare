@@ -674,6 +674,28 @@ try {
 
 Expect 24 failures in changed mode on each site. The test changes copies of the message, link list and return focus in eight visits. The restored run also checks Back to the account in eight fresh visits and closes from a second article using each publication’s own permalink. Match the captures in `packages/parity/test-results/empty-plans/` by entry path, support setting and width. See [results and remaining differences](../../migration/remediation/G15d-empty-plans.md).
 
+## Open account settings from newsletter help
+
+Use the [local setup](#check-the-support-address-in-portal) and [pinned Comments UI build](#compare-a-saved-comment-and-its-author-menu). Leave ports 2979 and 2980 free for [the shortcut comparison](test/portal-help.test.ts). The adjacent checks use 2975–2978 and 2590–2593. Use the disposable publications and local mailbox. The test inspects the support link without following it.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+pnpm parity test/portal-help.test.ts --reporter=verbose
+try {
+  $env:PARITY_COMMENTS_BUNDLE = (Resolve-Path "$client/clients/comments-ui/umd/comments-ui.min.js").Path
+  foreach ($site in "0", "1") {
+    $env:PARITY_WORKER = $site
+    pnpm parity test/portal-help.test.ts --mode changed --reporter=verbose
+    pnpm parity test/portal-support.test.ts --mode changed --reporter=verbose
+    pnpm parity test/portal-help.test.ts test/portal-support.test.ts test/subscription-readers.test.ts test/empty-plans.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_COMMENTS_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+Expect 24 deliberate failures for the shortcut and 28 for support on each site. Restore normal mode for the five passing cases. Match images in `packages/parity/test-results/portal-help/` by step, support setting and width. See [Back, dismissal and the email editing limit](../../migration/remediation/G15d-portal-help.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

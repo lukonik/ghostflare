@@ -153,8 +153,12 @@ export function MemberAccount({
         <p>If a newsletter you subscribed to hasn't arrived, here are a few things to check.</p>
         <h3>Verify your email address is correct</h3>
         <p>
-          Your account email is <strong>{member.email}</strong>. If that address is incorrect,
-          contact support.
+          The email address we have for you is <strong>{member.email}</strong>. You can check it in
+          your{" "}
+          <button type="button" onClick={() => navigate("account/profile")} disabled={busy}>
+            account settings area
+          </button>
+          .
         </p>
         <h3>Check spam &amp; promotions folders</h3>
         <p>

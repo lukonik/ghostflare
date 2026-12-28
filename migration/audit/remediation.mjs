@@ -7797,6 +7797,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 211,
+    finding: "G15d",
+    group: "clients/portal",
+    tests: ["portal-help.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/common/newsletter-management.jsx",
+        "Enter help from Manage without making the preferences page a retained profile destination",
+      ],
+      [
+        "clients/portal/src/components/pages/email-receiving-faq.tsx",
+        "Offer the keyboard-accessible account settings area button in the subscriber address instruction",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Open the same profile by keyboard from Edit and set Account Home as its return destination",
+      ],
+      [
+        "clients/portal/src/components/pages/account-profile-page.jsx",
+        "Present Back before Close, a blank Name, the current subscriber email and Save on both profile visits",
+      ],
+      [
+        "clients/portal/src/components/common/close-button.tsx",
+        "Give the help and profile dismissal button the name Close popup",
+      ],
+      [
+        "clients/portal/src/components/popup-modal.jsx",
+        "Enter help and the profile at Back on the first Tab after switching pages",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Restore the page that opened the profile and retain its identity through Back",
+      ],
+      [
+        "clients/portal/src/components/pages/email-receiving-faq.tsx",
+        "Reopen help with the same subscriber, sender instructions and support destination after profile Back",
+      ],
+      [
+        "clients/portal/src/components/pages/email-receiving-faq.tsx",
+        "Return from a fresh help screen to preferences and from help after a profile visit to Account Home",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Dismiss newsletter help over the homepage or the Source article where the reader opened Account",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

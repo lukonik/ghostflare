@@ -324,8 +324,14 @@
   & .member-help p:last-child {
     margin-bottom: 0;
   }
-  & .member-help a {
+  & .member-help a,
+  & .member-help button {
     color: var(--member-accent, #17191c);
+  }
+  & .member-help button {
+    padding: 0;
+    font-weight: 500;
+    border-radius: 4px;
   }
   & .member-unsubscribe {
     width: 100%;

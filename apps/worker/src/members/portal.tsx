@@ -57,7 +57,8 @@ export function MemberPortal() {
   const pending = useRef(false);
   const autoLogoutAttempted = useRef(false);
   const memberRead = useRef<AbortController>(null);
-  const plansReturn = useRef<string | null>(null);
+  const sourceReturn = useRef<string | null>(null);
+  const profileFromHelp = useRef(false);
 
   useEffect(() => {
     let directoryRead: AbortController | undefined;
@@ -111,9 +112,13 @@ export function MemberPortal() {
     }
     function navigate(event?: HashChangeEvent) {
       const next = portalScreen(location.hash);
-      // Only the initial navigation can have a Source referrer for this visit.
-      plansReturn.current =
-        !event && next === "account/plans" ? plansSource(document.referrer, location.origin) : null;
+      // The Account link and plans prompt both leave Source. Only the
+      // initial navigation can supply a return path for this visit.
+      sourceReturn.current =
+        !event && (next === "account/plans" || next === "account")
+          ? plansSource(document.referrer, location.origin)
+          : null;
+      profileFromHelp.current = false;
       setScreen(next);
       setSent("");
       setSignupDetails(null);
@@ -140,18 +145,23 @@ export function MemberPortal() {
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
   const choosingNewsletters = !!signupNewsletters;
+  const backFirst =
+    signedIn &&
+    (screen === "account/plans" ||
+      screen === "account/profile" ||
+      screen === "account/newsletters/help");
   useEffect(() => {
     const modal = dialog.current;
     if (!modal) return;
     if (screen) {
       if (!modal.open) modal.showModal();
-      // Tab from the plans dialog reaches Back before Close and the credit.
-      if (screen === "account/plans" && signedIn && policy && policy !== "none") modal.focus();
+      // Tab enters these screens at Back, before Close and the page content.
+      if (backFirst && policy && policy !== "none") modal.focus();
       else modal.querySelector<HTMLElement>("#member-title")?.focus();
     } else if (modal.open) {
       modal.close();
     }
-  }, [screen, resolvedScreen, loaded, signedIn, policy, choosingNewsletters, sent]);
+  }, [screen, resolvedScreen, loaded, signedIn, backFirst, policy, choosingNewsletters, sent]);
 
   useEffect(() => {
     if (!screen || !signedIn || policy !== "none") {
@@ -168,14 +178,18 @@ export function MemberPortal() {
     location.hash = "/portal/" + page;
   };
   const accountPage = (page: AccountScreen) => {
+    // Ghost keeps the previous page through Back from the profile. A second
+    // Back on the returned help screen goes home, unlike a fresh help visit.
+    if (page === "account/profile") profileFromHelp.current = screen === "account/newsletters/help";
+    else if (page !== "account/newsletters/help") profileFromHelp.current = false;
     history.replaceState(history.state, "", "#/portal/" + page);
     setScreen(page);
     setError("");
     setNotice("");
   };
   const close = () => {
-    if (signedIn && plansReturn.current) {
-      location.replace(plansReturn.current);
+    if (signedIn && sourceReturn.current) {
+      location.replace(sourceReturn.current);
       return;
     }
     history.replaceState(history.state, "", location.pathname + location.search);
@@ -332,9 +346,13 @@ export function MemberPortal() {
     : signup && freeSignupAllowed && choosingNewsletters && !sent;
   const blockedPaidFree = policy === "paid" && resolvedScreen === "signup/free";
   function back() {
-    if (signedIn)
-      accountPage(screen === "account/newsletters/help" ? "account/newsletters" : "account");
-    else {
+    if (signedIn) {
+      if (screen === "account/profile" && profileFromHelp.current)
+        accountPage("account/newsletters/help");
+      else if (screen === "account/newsletters/help" && !profileFromHelp.current)
+        accountPage("account/newsletters");
+      else accountPage("account");
+    } else {
       setSignupNewsletters(null);
       setError("");
     }
@@ -382,7 +400,7 @@ export function MemberPortal() {
         )}
         <button
           className="member-close"
-          aria-label={signedIn && screen === "account/plans" ? "Close popup" : "Close"}
+          aria-label={backFirst ? "Close popup" : "Close"}
           onClick={close}
           disabled={busy}
         >

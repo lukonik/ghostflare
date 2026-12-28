@@ -6201,7 +6201,7 @@
         "classification": "port",
         "target": "apps/worker/src/members/portal.tsx handles sign-in, profile updates and newsletter choices. The reference browser uses the pinned Portal script. Compare tier changes and billing redirects separately.",
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
-        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210],
+        "issues": [10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211],
         "status": "in-progress",
         "evidence": [
           "#10 → apps/worker/src/members/portal.tsx. Member signup, signin and signout through local browser and captured mail. See packages/parity/test/member.test.ts.",
@@ -6214,7 +6214,8 @@
           "#108 · G15h · migration/remediation/G15h-readers.md · packages/parity/test/subscription-readers.test.ts · Portal views reached via offered Source links and direct #/portal* hashes matched Ghost 6.85.0 across all four policies and return to Public, including local mail delivery and member state checks.",
           "#110 · G15h · migration/remediation/G15h-controls.md · packages/parity/test/subscription-controls-api.test.ts · On both sites a guest saw the signup name field by default and after restoration. Disabling the option removed it while preserving email signup.",
           "#209 · G15d · migration/remediation/G15d-portal-support.md · packages/parity/test/portal-support.test.ts · Ghost and the corrected Worker used the owner’s new address for both links and help text on fresh visits at both widths. The two sender instructions, member identity and newsletter choices stayed unchanged.",
-          "#210 · G15d · migration/remediation/G15d-empty-plans.md · packages/parity/test/empty-plans.test.ts · At both widths, direct visits and Upgrade now on both sites showed the notice without a support link. Back led to the current account link. Closing returned to Source and preserved the free subscription."
+          "#210 · G15d · migration/remediation/G15d-empty-plans.md · packages/parity/test/empty-plans.test.ts · At both widths, direct visits and Upgrade now on both sites showed the notice without a support link. Back led to the current account link. Closing returned to Source and preserved the free subscription.",
+          "#211 · G15d · migration/remediation/G15d-portal-help.md · packages/parity/test/portal-help.test.ts · On both sites at both widths with either support setting, profile Back restored help after the shortcut and Home after Edit. Close returned to the homepage or article. Subscriber state stayed unchanged."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6227,7 +6228,8 @@
           "#108 · Independent code review caught an auto-logout deadlock under Nobody, missing offered-link and direct-hash coverage, and stale-tab error handling; all were fixed and cleared. Visual review caught a wrapped invite-only notice; reinspection cleared all six desktop Portal pairs.",
           "#110 · Independent review checked the saved option and reader projection. This check covers the ordinary free signup form. Offer and paid signup views remain separate.",
           "#209 · Independent review checked the directory and the two destinations. Eight visual pairs showed visible focus. Help navigation, layout, sender overrides and the separate no-plans link remain open. See migration/remediation/G15d-portal-support.md.",
-          "#210 · Independent review found that the Worker stayed in Portal after closing from an article with a non-ASCII slug. The new comparison passed on each publication’s own permalink after correction. Eight visual pairs show the same actions. Initial phone focus, credit clipping on Ghost and the background still differ. See migration/remediation/G15d-empty-plans.md."
+          "#210 · Independent review found that the Worker stayed in Portal after closing from an article with a non-ASCII slug. The new comparison passed on each publication’s own permalink after correction. Eight visual pairs show the same actions. Initial phone focus, credit clipping on Ghost and the background still differ. See migration/remediation/G15d-empty-plans.md.",
+          "#211 · Independent review found the missing article return and an unchecked first Tab on help. The extended comparison covers both. Sixteen screenshot pairs show the shortcut and the same profile fields. Email editing and help layout remain open. See migration/remediation/G15d-portal-help.md."
         ],
         "operations": [
           {
@@ -6469,6 +6471,86 @@
             "target": "apps/worker/src/members/plans-source.ts · Return from the standalone document using a local homepage or single article path. Keep the dialog closed in Portal without a suitable referrer.",
             "gaps": ["G15", "G16"],
             "issues": [210]
+          },
+          {
+            "path": "clients/portal/src/components/common/newsletter-management.jsx",
+            "operation": "Enter help from Manage without making the preferences page a retained profile destination",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Open help from the two-newsletter list without saving.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-receiving-faq.tsx",
+            "operation": "Offer the keyboard-accessible account settings area button in the subscriber address instruction",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Link to the existing profile. Email is read-only pending G16a.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Open the same profile by keyboard from Edit and set Account Home as its return destination",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Use the Account row to visit the profile independently of the help route.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/components/pages/account-profile-page.jsx",
+            "operation": "Present Back before Close, a blank Name, the current subscriber email and Save on both profile visits",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Reuse the subscriber fields and Save control. No edits in this comparison.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/components/common/close-button.tsx",
+            "operation": "Give the help and profile dismissal button the name Close popup",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Expose the name on the dialog close button.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/components/popup-modal.jsx",
+            "operation": "Enter help and the profile at Back on the first Tab after switching pages",
+            "classification": "replace",
+            "target": "apps/worker/src/members/portal.tsx · Focus the native dialog to put Back ahead of Close and the screen content.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Restore the page that opened the profile and retain its identity through Back",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Remember a profile visit from newsletter help until the reader leaves the returned help page.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-receiving-faq.tsx",
+            "operation": "Reopen help with the same subscriber, sender instructions and support destination after profile Back",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Render the saved support address separately from the sender for both settings.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-receiving-faq.tsx",
+            "operation": "Return from a fresh help screen to preferences and from help after a profile visit to Account Home",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Use the previous profile route for the second Back.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Dismiss newsletter help over the homepage or the Source article where the reader opened Account",
+            "classification": "replace",
+            "target": "apps/worker/src/members/portal.tsx · Return from the standalone document using the same local Source path check as plans.",
+            "gaps": ["G15", "G16"],
+            "issues": [211]
           }
         ]
       }
