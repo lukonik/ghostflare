@@ -240,7 +240,7 @@ function bulkMailbox(newsletterAnalytics: boolean) {
   };
 }
 
-// Retain only action links from the disposable publication. SMTP may split
+// Retain action links and sign-in codes from the disposable publication. SMTP may split
 // a quoted-printable URL across lines or encode a text part in base64.
 function actionLinks(body: string) {
   const decoded = body
@@ -252,6 +252,7 @@ function actionLinks(body: string) {
     .replace(/=3D/g, "=")
     .replaceAll("&amp;", "&");
   return {
+    memberCode: decoded.match(/Your verification code for [^\r\n]+: (\d{6})\b/)?.[1],
     memberLink: decoded.match(/https?:\/\/127\.0\.0\.1:\d+\/members\/\?token=[^\s"'<>]+/)?.[0],
     invitationLink: decoded.match(/https?:\/\/127\.0\.0\.1:\d+\/ghost\/signup\/[\w%-]+\//)?.[0],
   };

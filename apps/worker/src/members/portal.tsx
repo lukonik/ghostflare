@@ -15,8 +15,10 @@ import "./email-notice.css";
 
 type Screen = "portal" | "signup" | "signup/free" | "signin" | AccountScreen;
 type SignupDetails = { email: string; name: string };
+type SentMail = { email: string; codeRef?: string; redirect?: string };
 const memberEndpoint = "/members/api/member/";
 const inboxNotice = "Check your inbox to verify email update";
+const signInNotice = "You've successfully signed in.";
 
 async function requestEmailChange(uuid: string, email: string) {
   const session = await fetch("/members/api/session/", { cache: "no-store" });
@@ -63,7 +65,7 @@ export function MemberPortal() {
   const [accountError, setAccountError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [sent, setSent] = useState("");
+  const [sent, setSent] = useState<SentMail>();
   const [signupDetails, setSignupDetails] = useState<SignupDetails | null>(null);
   const [signupNewsletters, setSignupNewsletters] = useState<Newsletter[] | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -74,9 +76,17 @@ export function MemberPortal() {
   const profileFromHelp = useRef(false);
 
   useEffect(() => {
-    if (notice !== inboxNotice) return;
+    if (notice !== inboxNotice && notice !== signInNotice) return;
     const timer = window.setTimeout(() => setNotice(""), 3000);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (notice === signInNotice) {
+        const url = new URL(location.href);
+        url.searchParams.delete("action");
+        url.searchParams.delete("success");
+        history.replaceState(history.state, "", url.href);
+      }
+    };
   }, [notice]);
 
   useEffect(() => {
@@ -139,7 +149,7 @@ export function MemberPortal() {
           : null;
       profileFromHelp.current = false;
       setScreen(next);
-      setSent("");
+      setSent(undefined);
       setSignupDetails(null);
       setSignupNewsletters(null);
       setError("");
@@ -160,6 +170,12 @@ export function MemberPortal() {
   const signedIn = !!member;
   const policy = site?.members_signup_access;
   const signinAllowed = policy !== undefined && policy !== "none";
+  useEffect(() => {
+    if (screen !== "account" || !signedIn || !signinAllowed) return;
+    const params = new URLSearchParams(location.search);
+    if (params.get("action") === "signin" && params.get("success") === "true")
+      setNotice(signInNotice);
+  }, [screen, signedIn, signinAllowed]);
   const freeSignupAllowed = policy === "all";
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
@@ -176,7 +192,11 @@ export function MemberPortal() {
       if (!modal.open) modal.showModal();
       // Tab enters these screens at Back, before Close and the page content.
       if (backFirst && policy && policy !== "none") modal.focus();
-      else modal.querySelector<HTMLElement>("#member-title")?.focus();
+      else
+        (
+          modal.querySelector<HTMLInputElement>(".member-code input") ??
+          modal.querySelector<HTMLElement>("#member-title")
+        )?.focus();
     } else if (modal.open) {
       modal.close();
     }
@@ -213,7 +233,7 @@ export function MemberPortal() {
     }
     history.replaceState(history.state, "", location.pathname + location.search);
     setScreen(undefined);
-    setSent("");
+    setSent(undefined);
     setSignupDetails(null);
     setSignupNewsletters(null);
     setError("");
@@ -254,6 +274,7 @@ export function MemberPortal() {
   async function send({ email, name }: SignupDetails, newsletters?: Newsletter[]) {
     if (!startAction()) return;
     const requestedPage = location.hash;
+    const redirect = screen === "account" ? location.origin + "/#/portal/account/" : undefined;
     try {
       const integrity = await fetch("/members/api/integrity-token/");
       if (!integrity.ok) throw new Error();
@@ -268,7 +289,9 @@ export function MemberPortal() {
             : {}),
           emailType: signup ? "signup" : "signin",
           integrityToken: await integrity.text(),
-          autoRedirect: false,
+          ...(!signup && { includeOTC: true }),
+          autoRedirect: !!redirect,
+          redirect,
         }),
       });
       if (!response.ok) {
@@ -283,11 +306,51 @@ export function MemberPortal() {
         }
         return;
       }
-      if (location.hash === requestedPage) setSent(email);
+      const body = signup ? null : await response.json().catch(() => null);
+      const codeRef = typeof body?.otc_ref === "string" ? body.otc_ref : undefined;
+      if (location.hash === requestedPage) setSent({ email, codeRef, redirect });
     } catch {
       if (location.hash === requestedPage) {
         setError("We couldn't send the link. Please try again.");
       }
+    } finally {
+      finishAction();
+    }
+  }
+
+  async function verifyCode(otc: string) {
+    if (!sent?.codeRef || !signinAllowed || member || !startAction()) return;
+    const requestedPage = location.hash;
+    try {
+      if (!otc) return setError("Enter code above");
+      const integrity = await fetch("/members/api/integrity-token/");
+      if (!integrity.ok) throw new Error();
+      const response = await fetch("/members/api/verify-otc/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          otc,
+          otcRef: sent.codeRef,
+          // A direct sign-in returns to Source, never the standalone form's referrer.
+          redirect: sent.redirect ?? location.origin + "/",
+          integrityToken: await integrity.text(),
+        }),
+      });
+      if (location.hash !== requestedPage) return;
+      if (response.status === 409) return location.reload();
+      const body = await response.json();
+      if (!response.ok || typeof body.redirectUrl !== "string") throw new Error();
+      const url = new URL(body.redirectUrl);
+      if (
+        url.origin !== location.origin ||
+        url.pathname !== "/members/" ||
+        url.username ||
+        url.password
+      )
+        throw new Error();
+      if (location.hash === requestedPage) location.assign(url.href);
+    } catch {
+      if (location.hash === requestedPage) setError("Failed to verify code, please try again");
     } finally {
       finishAction();
     }
@@ -495,6 +558,8 @@ export function MemberPortal() {
               Memberships unavailable, contact the owner for access.
             </p>
           </>
+        ) : sent?.codeRef ? (
+          <SignInCode email={sent.email} busy={busy} verify={verifyCode} />
         ) : sent ? (
           <>
             <MailCheck aria-hidden size={40} />
@@ -502,14 +567,14 @@ export function MemberPortal() {
               Check your email
             </h2>
             <p>
-              Open the link we sent to <strong>{sent}</strong> to finish{" "}
+              Open the link we sent to <strong>{sent.email}</strong> to finish{" "}
               {signup ? "subscribing" : "signing in"}.
             </p>
             <button
               onClick={() => {
                 setSignupDetails(null);
                 setSignupNewsletters(null);
-                setSent("");
+                setSent(undefined);
               }}
             >
               Use another email
@@ -657,15 +722,26 @@ export function MemberPortal() {
           </>
         )}
         {(error || accountError) && <p role="alert">{error || accountError}</p>}
-        {notice === inboxNotice ? (
+        {notice === inboxNotice || (notice === signInNotice && member) ? (
           <div className="member-email-notice" data-testid="popup-notification-success">
-            <span role="status">{notice}</span>
+            <span role="status">
+              {notice === signInNotice && (
+                <>
+                  <strong>
+                    Welcome back{member?.name ? ", " + member.name.split(" ")[0] : ""}!
+                  </strong>
+                  <br />
+                </>
+              )}
+              {notice}
+            </span>
             <button type="button" aria-label="Close notification" onClick={() => setNotice("")}>
               <X aria-hidden size={16} strokeWidth={1.5} />
             </button>
           </div>
         ) : (
-          notice && (
+          notice &&
+          notice !== signInNotice && (
             <p role="status" data-testid="popup-notification-success">
               {notice}
             </p>
@@ -673,5 +749,53 @@ export function MemberPortal() {
         )}
       </dialog>
     </div>
+  );
+}
+
+function SignInCode({
+  email,
+  busy,
+  verify,
+}: {
+  email: string;
+  busy: boolean;
+  verify: (code: string) => Promise<void>;
+}) {
+  const [code, setCode] = useState("");
+  return (
+    <form
+      className="member-code"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void verify(code);
+      }}
+    >
+      <Mail aria-hidden size={24} strokeWidth={1.5} />
+      <h2 id="member-title">Now check your email!</h2>
+      <p>
+        If you have an account, an email has been sent to {email}. Click the link inside or enter
+        your code below.
+      </p>
+      <input
+        aria-label="Code"
+        name="otc"
+        type="text"
+        placeholder="––––––"
+        inputMode="numeric"
+        maxLength={6}
+        pattern="[0-9]*"
+        autoComplete="one-time-code"
+        value={code}
+        readOnly={busy}
+        onChange={(event) => {
+          const digits = event.target.value.replace(/\D/g, "");
+          setCode(digits);
+          if (digits.length === 6) void verify(digits);
+        }}
+      />
+      <button type="submit" className="member-action" disabled={busy}>
+        {busy ? "Verifying..." : "Continue"}
+      </button>
+    </form>
   );
 }

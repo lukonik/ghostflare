@@ -152,6 +152,43 @@
   & .member-profile .member-action {
     margin-top: 40px;
   }
+  & .member-code {
+    & svg {
+      display: block;
+      margin: 12px auto 10px;
+      color: var(--member-accent, #17191c);
+    }
+    & h2 {
+      font-size: 27px;
+      margin: 0 0 12px;
+    }
+    & p {
+      line-height: 1.6;
+      margin: 0 auto 20px;
+    }
+    & input {
+      height: 44px;
+      border-radius: 8px;
+      font:
+        300 20px Consolas,
+        "Liberation Mono",
+        monospace;
+      letter-spacing: 1ch;
+      padding: 0 0 0 1ch;
+      text-align: center;
+    }
+    & input::placeholder {
+      color: #aaa;
+    }
+    & input:focus-visible {
+      border-color: #aaa;
+      outline-offset: 1px;
+    }
+    & .member-action {
+      margin-top: 24px;
+      padding: 11px;
+    }
+  }
   & .member-list {
     border: 1px solid #e5e5e5;
     border-radius: 8px;
@@ -395,6 +432,14 @@
     & .member-auth-title {
       font-size: 28px;
       margin-top: 8px;
+    }
+    & .member-code {
+      & svg {
+        margin-top: 8px;
+      }
+      & h2 {
+        font-size: 25px;
+      }
     }
     & .member-avatar {
       margin-top: 4px;

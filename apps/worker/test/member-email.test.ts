@@ -115,6 +115,146 @@ async function refuse(link: URL) {
   expect(response.headers.has("Set-Cookie")).toBe(false);
 }
 
+async function askForCode(emailType = "signin", includeOTC: boolean | string = true) {
+  const integrityToken = await (await request("/members/api/integrity-token/")).text();
+  const sent = await request("/members/api/send-magic-link/", {
+    email: oldEmail,
+    emailType,
+    includeOTC,
+    integrityToken,
+  });
+  expect(sent.status).toBe(201);
+  const { otc_ref: ref } = await sent.json();
+  return ref as string | undefined;
+}
+
+const verifyRoute = "/members/api/verify-otc/";
+
+async function codeChallenge() {
+  const otcRef = await askForCode();
+  const email = mail.at(-1);
+  const otc = email?.text.match(/Your verification code for Harbor: (\d{6})\b/)?.[1];
+  if (!otc || !otcRef || !email) throw new Error("Missing sign-in code or reference");
+  expect(email.subject === "🔑 Sign in to Harbor with code " + otc).toBe(true);
+  const verify = async (fields?: object, headers?: Record<string, string>) => {
+    const integrityToken = await (await request("/members/api/integrity-token/")).text();
+    return request(verifyRoute, { otcRef, otc, integrityToken, ...fields }, headers);
+  };
+  const redirect = async (destination?: string) => {
+    const response = await verify({ redirect: destination });
+    expect(response.status).toBe(200);
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+    const { redirectUrl } = await response.json();
+    return new URL(redirectUrl);
+  };
+  return {
+    verify,
+    redirect,
+    companion: lastLink(),
+    wrong: String((Number(otc) + 1) % 1_000_000).padStart(6, "0"),
+  };
+}
+
+test("staff-only sign-in conceals membership and only explicit member sign-in offers a code", async () => {
+  const ref = await askForCode();
+  expect(typeof ref === "string" && /^[a-f0-9-]{36}$/.test(ref)).toBe(true);
+  expect(mail.length).toBe(0);
+  expect(await DB.prepare("SELECT count(*) n FROM member_verification").first("n")).toBe(0);
+  expect(await askForCode("signup")).toBeUndefined();
+  cookies(await request(lastLink()));
+  expect(await askForCode("subscribe")).toBeUndefined();
+  expect(await askForCode("signin", false)).toBeUndefined();
+  expect(mail.some(({ text }) => text.includes("Your verification code"))).toBe(false);
+  expect(typeof (await askForCode("signin", "true"))).toBe("string");
+  const { verify } = await codeChallenge();
+  expect((await verify({ otcRef: ref })).status).toBe(400);
+  expect((await verify({ integrityToken: "" })).status).toBe(400);
+  expect((await verify({}, { Origin: "https://other.example.test" })).status).toBe(400);
+});
+
+test("only one code return succeeds and it retires the link without granting a staff session", async () => {
+  await registerMember(DB, { email: oldEmail, name: "" });
+  const { verify, redirect, companion } = await codeChallenge();
+  const url = await redirect(origin + "/#/portal/account/");
+  expect(url.origin === origin && url.pathname === "/members/").toBe(true);
+  const proof = url.searchParams.get("otc_verification");
+  if (!proof) throw new Error("Missing code return proof");
+  const changed = proof.slice(0, -1) + (proof.endsWith("0") ? "1" : "0");
+  for (const replacement of [null, changed, ""]) {
+    const invalid = new URL(url);
+    if (replacement === null) invalid.searchParams.delete("otc_verification");
+    else invalid.searchParams.set("otc_verification", replacement);
+    expect((await request(invalid)).headers.has("Set-Cookie")).toBe(false);
+  }
+  const returns = await Promise.all([request(url), request(url)]);
+  const winners = returns.filter((response) => response.headers.has("Set-Cookie"));
+  expect(winners.length).toBe(1);
+  expect(
+    winners[0].headers.get("Location") === origin + "/?action=signin&success=true#/portal/account/",
+  ).toBe(true);
+  const cookie = cookies(winners[0]);
+  const profile = await request("/members/api/member/", undefined, { cookie });
+  expect((await profile.json()).email === oldEmail).toBe(true);
+  expect(await DB.prepare("SELECT count(*) n FROM staff_session").first("n")).toBe(0);
+  expect((await verify()).status).toBe(400);
+  expect((await request(companion)).headers.has("Set-Cookie")).toBe(false);
+});
+
+test("ordinary link use and time limits stay independent of code expiry", async () => {
+  await registerMember(DB, { email: oldEmail, name: "" });
+  const first = await codeChallenge();
+  for (let i = 0; i < 7; i++) cookies(await request(first.companion));
+  expect((await request(first.companion)).headers.has("Set-Cookie")).toBe(false);
+  cookies(await request(await first.redirect()));
+  const second = await codeChallenge();
+  cookies(await request(second.companion));
+  const redirect = await second.redirect();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 601_000);
+  try {
+    expect((await request(second.companion)).headers.has("Set-Cookie")).toBe(false);
+    expect((await request(redirect)).headers.has("Set-Cookie")).toBe(false);
+    const outside = await second.redirect("https://other.example.test/");
+    expect(outside.searchParams.has("r")).toBe(false);
+    cookies(await request(outside));
+  } finally {
+    clock.mockRestore();
+  }
+  const third = await codeChallenge();
+  const expired = await third.redirect();
+  await DB.prepare("UPDATE member_verification SET expires_at = 0").run();
+  expect((await third.verify()).status).toBe(400);
+  expect((await request(expired)).headers.has("Set-Cookie")).toBe(false);
+});
+
+test("a code cannot replace another active member or follow a reassigned address", async () => {
+  const { identity } = await signup();
+  const { verify, redirect } = await codeChallenge();
+  const url = await redirect();
+  const cookie = cookies(await request(await link("signup", "other@example.test")));
+  expect((await verify({}, { cookie })).status).toBe(409);
+  expect((await request(url, undefined, { cookie })).headers.has("Set-Cookie")).toBe(false);
+  expect((await change(identity)).status).toBe(201);
+  cookies(await request(lastLink()));
+  await registerMember(DB, { email: oldEmail, name: "Replacement" });
+  expect((await request(url)).headers.has("Set-Cookie")).toBe(false);
+});
+
+test("code attempts are limited across networks per reference and across references per network", async () => {
+  await registerMember(DB, { email: oldEmail, name: "" });
+  const { verify, wrong } = await codeChallenge();
+  for (let i = 1; i <= 5; i++)
+    expect((await verify({ otc: wrong }, { "CF-Connecting-IP": "10.0.0." + i })).status).toBe(400);
+  expect((await verify({}, { "CF-Connecting-IP": "10.0.0.6" })).status).toBe(429);
+  for (let i = 1; i <= 9; i++)
+    expect(
+      (await verify({ otcRef: crypto.randomUUID() }, { "CF-Connecting-IP": "2001:db8::" + i }))
+        .status,
+    ).toBe(400);
+  expect(
+    (await verify({ otcRef: crypto.randomUUID() }, { "CF-Connecting-IP": "2001:db8::a" })).status,
+  ).toBe(429);
+});
+
 test("only confirmation changes the same free identity and old sign-in and signup links never follow a reassigned address", async () => {
   const { original, reader, cookie, identity } = await signup();
   const signin = await link("signin");

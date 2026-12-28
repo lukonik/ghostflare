@@ -93,16 +93,39 @@ export async function useLink(db: D1Database, identifier: string) {
   // addresses retires any still unbound links for both of those addresses.
   return db
     .prepare(`UPDATE member_verification
-    SET uses = uses + 1, expires_at = MIN(expires_at, ?2 + 600000),
-      value = CASE WHEN json_type(value, '$.uuid') IS NULL
+    SET uses = uses + 1,
+      expires_at = CASE WHEN json_type(value, '$.otcHash') = 'text'
+        THEN expires_at ELSE MIN(expires_at, ?2 + 600000) END,
+      value = CASE
+        WHEN uses = 0 AND json_type(value, '$.otcHash') = 'text'
+        THEN json_set(value, '$.linkExpiresAt', ?2 + 600000)
+        WHEN json_type(value, '$.uuid') IS NULL
         AND json_extract(value, '$.action') IN ('signup', 'subscribe', 'signin')
         THEN json_set(value, '$.uuid', coalesce(
           (SELECT id FROM member_user WHERE email = json_extract(member_verification.value, '$.email')),
           ?3))
         ELSE value END
     WHERE identifier = ?1 AND expires_at >= ?2 AND uses < 7 AND json_valid(value)
+      AND coalesce(json_extract(value, '$.linkExpiresAt'), ?2) >= ?2
     RETURNING value`)
     .bind(identifier, Date.now(), crypto.randomUUID())
+    .first<string>("value");
+}
+
+// A code has the full lifetime even if a mail scanner opened the link.
+// Redeeming it retires both credentials in a single write across isolates.
+export async function useSignInCode(db: D1Database, identifier: string, active?: string) {
+  return db
+    .prepare(`DELETE FROM member_verification
+    WHERE identifier = ?1 AND expires_at >= ?2 AND json_valid(value)
+      AND json_extract(value, '$.action') = 'signin'
+      AND json_type(value, '$.otcHash') = 'text'
+      AND (?3 IS NULL OR ?3 = json_extract(value, '$.uuid'))
+      AND EXISTS (SELECT 1 FROM member_user
+        WHERE id = json_extract(member_verification.value, '$.uuid')
+          AND email = json_extract(member_verification.value, '$.email'))
+    RETURNING value`)
+    .bind(identifier, Date.now(), active ?? null)
     .first<string>("value");
 }
 

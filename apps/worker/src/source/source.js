@@ -16,7 +16,17 @@ function openPortal() {
       location.hash,
     )
   ) {
-    location.replace("/members/portal/" + location.hash);
+    // Portal runs in a separate document. Carry only the two public success
+    // flags when the sign-in redirect opens Account Home.
+    const params = new URLSearchParams(location.search);
+    const returned =
+      /^#\/portal\/account\/?$/.test(location.hash) &&
+      params.get("action") === "signin" &&
+      params.get("success") === "true" &&
+      document.querySelector(".gh-account");
+    location.replace(
+      "/members/portal/" + (returned ? "?action=signin&success=true" : "") + location.hash,
+    );
   }
 }
 openPortal();

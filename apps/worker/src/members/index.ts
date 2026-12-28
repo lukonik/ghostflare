@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { constantTimeEqual } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import ipaddr from "ipaddr.js";
@@ -10,6 +10,7 @@ import {
   registerMember,
   session,
   useLink,
+  useSignInCode,
   verification,
 } from "@ghostflare/database/members";
 import { consumeBudget, memberLinkSettings, resetLimit } from "@ghostflare/database/staff";
@@ -65,6 +66,13 @@ function memberBudget(ctx: Members, email?: string) {
   return mac(ctx.secret, "members-auth:" + subnet + ":" + (email || ""));
 }
 
+const enumerationLimit = {
+  limit: 9,
+  window: 43200000,
+  start: 600000,
+  cap: 43200000,
+};
+
 const requestSchema = z.object({
   email: z.string().optional(),
   emailType: z.string().optional(),
@@ -72,6 +80,7 @@ const requestSchema = z.object({
   newsletters: z.unknown().optional(),
   integrityToken: z.string().default(""),
   honeypot: z.unknown().optional(),
+  includeOTC: z.unknown().optional(),
   autoRedirect: z.boolean().optional(),
   redirect: z.string().optional(),
 });
@@ -97,12 +106,7 @@ async function sendLink(ctx: Members, input: object) {
   const now = Date.now();
   await pruneMembers(ctx.env.DB);
   const blocked =
-    (await consumeBudget(ctx.env.DB, memberBudget(ctx), now, {
-      limit: 9,
-      window: 43200000,
-      start: 600000,
-      cap: 43200000,
-    })) ??
+    (await consumeBudget(ctx.env.DB, memberBudget(ctx), now, enumerationLimit)) ??
     (await consumeBudget(ctx.env.DB, memberBudget(ctx, email), now, {
       limit: 5,
       window: 2160000000,
@@ -131,7 +135,11 @@ async function sendLink(ctx: Members, input: object) {
   const existing = await adapter.findUserByEmail(email);
   // Sign-in never creates an account, and the response does not disclose
   // whether the email belongs to a member or only to a staff user.
-  if (requested === "signin" && !existing) return json({}, 201);
+  const otcRef =
+    requested === "signin" && (data.includeOTC === true || data.includeOTC === "true")
+      ? crypto.randomUUID()
+      : undefined;
+  if (requested === "signin" && !existing) return json({ otc_ref: otcRef }, 201);
   const action = existing ? "signin" : requested;
   const referrer = localURL(ctx, data.redirect || ctx.request.headers.get("referer"));
   return deliverLink(
@@ -145,6 +153,7 @@ async function sendLink(ctx: Members, input: object) {
     },
     title,
     data.autoRedirect === false ? undefined : referrer,
+    otcRef,
   );
 }
 
@@ -214,28 +223,62 @@ type OutgoingLink =
   | z.infer<typeof changeEmail>
   | (Omit<z.infer<typeof login>, "uuid"> & { uuid?: string });
 
-async function deliverLink(ctx: Members, record: OutgoingLink, title: string, referrer?: URL) {
-  const { email, action } = record;
-  const adapter = (await ctx.auth.$context).internalAdapter;
-  const token = randomBytes(32).toString("hex");
-  const identifier = mac(ctx.secret, "member-link:" + token);
+function memberUrl(ctx: Members, token: string, action: string, referrer?: URL) {
   const url = new URL("/members/", ctx.origin);
   url.searchParams.set("token", token);
   url.searchParams.set("action", action);
   if (referrer) url.searchParams.set("r", referrer.href);
+  return url;
+}
+
+// The public reference locates the same row as the mailed link. Only the
+// server can derive the actual bearer token from that reference.
+const companionToken = (ctx: Members, ref: string) => mac(ctx.secret, "member-otc-link:" + ref);
+const linkId = (ctx: Members, token: string) => mac(ctx.secret, "member-link:" + token);
+const codeHash = (ctx: Members, ref: string, code: string) =>
+  mac(ctx.secret, "member-otc:" + ref + ":" + code);
+
+async function deliverLink(
+  ctx: Members,
+  record: OutgoingLink,
+  title: string,
+  referrer?: URL,
+  otcRef?: string,
+) {
+  const { email, action } = record;
+  const adapter = (await ctx.auth.$context).internalAdapter;
+  const token = otcRef ? companionToken(ctx, otcRef) : randomBytes(32).toString("hex");
+  const identifier = linkId(ctx, token);
+  const url = memberUrl(ctx, token, action, referrer);
+  const code = otcRef ? String(randomInt(1_000_000)).padStart(6, "0") : undefined;
+  const otcHash = otcRef && code ? codeHash(ctx, otcRef, code) : undefined;
   await adapter.createVerificationValue({
     identifier,
-    value: JSON.stringify(record),
+    value: JSON.stringify({ ...record, otcHash }),
     expiresAt: new Date(Date.now() + 86400000),
   });
   const subject = {
-    signin: "🔑 Secure sign in link for " + title,
+    signin: code
+      ? "🔑 Sign in to " + title + " with code " + code
+      : "🔑 Secure sign in link for " + title,
     signup: "🙌 Complete your sign up to " + title + "!",
     subscribe: "📫 Confirm your subscription to " + title,
     updateEmail: "📫 Confirm your email update for " + title + "!",
   }[action];
-  const message =
-    action === "updateEmail"
+  const message = code
+    ? [
+        "Hey there,",
+        "Your verification code for " + title + ": " + code,
+        "Or use this link to securely sign in:",
+        url.href,
+        "For your security, the link will expire in 24 hours time.",
+        "See you soon!",
+        "---",
+        "Sent to " +
+          email +
+          "\nIf you did not make this request, you can safely ignore this email.",
+      ].join("\n\n")
+    : action === "updateEmail"
       ? [
           "Hey there,",
           "Please confirm your email address with this link:",
@@ -267,17 +310,106 @@ async function deliverLink(ctx: Members, record: OutgoingLink, title: string, re
       "Failed to send email. Please check your site configuration and try again.",
     );
   }
-  return action === "updateEmail" ? text(201, "Created.") : json({}, 201);
+  return action === "updateEmail" ? text(201, "Created.") : json({ otc_ref: otcRef }, 201);
+}
+
+const codeRequest = z.object({
+  integrityToken: z.string(),
+  otc: z.string().regex(/^\d{6}$/),
+  otcRef: z.uuid(),
+  redirect: z.string().nullish(),
+  autoRedirect: z.boolean().optional(),
+});
+
+const codeProof = (ctx: Members, ref: string, timestamp: string) =>
+  mac(ctx.secret, "member-otc-return:" + ref + ":" + timestamp);
+
+async function verifyCode(ctx: Members, input: object) {
+  const data = codeRequest.safeParse(input).data;
+  if (!data || !validToken(ctx, data.integrityToken)) return badRequest("Bad request.");
+  const { otcRef, otc } = data;
+  const now = Date.now();
+  const ipKey = mac(ctx.secret, "member-otc-ip:" + memberBudget(ctx));
+  if (await consumeBudget(ctx.env.DB, ipKey, now, enumerationLimit))
+    return failure(
+      429,
+      "TooManyRequestsError",
+      "Too many verification attempts across multiple codes.",
+      {
+        code: "OTC_TOTAL_ATTEMPTS_RATE_LIMITED",
+      },
+    );
+  const hour = 3_600_000;
+  const refKey = mac(ctx.secret, "member-otc-ref:" + otcRef);
+  if (
+    await consumeBudget(ctx.env.DB, refKey, now, { limit: 5, window: hour, start: hour, cap: hour })
+  )
+    return failure(429, "TooManyRequestsError", "Too many attempts for this verification code.", {
+      code: "OTC_CODE_ATTEMPTS_RATE_LIMITED",
+    });
+
+  const identifier = linkId(ctx, companionToken(ctx, otcRef));
+  const row = await ctx.db
+    .select()
+    .from(verification)
+    .where(eq(verification.identifier, identifier))
+    .get();
+  const record = row && JSON.parse(row.value);
+  if (
+    !constantTimeEqual(codeHash(ctx, otcRef, otc), record?.otcHash ?? "0".repeat(64)) ||
+    !row ||
+    row.expiresAt.getTime() < now ||
+    record.action !== "signin"
+  )
+    return failure(400, "BadRequestError", "Invalid verification code.", { code: "INVALID_OTC" });
+  const active = await readMemberSession(ctx);
+  if (active && active.user.id !== record.uuid)
+    return failure(409, "ConflictError", "The signed-in member has changed.");
+
+  // A code return carries only the reference and a short-lived proof. Removing
+  // the proof must never turn the redirect into a reusable email link.
+  const referrer =
+    data.autoRedirect === false
+      ? undefined
+      : localURL(ctx, data.redirect || ctx.request.headers.get("referer"));
+  const url = memberUrl(ctx, otcRef, "signin", referrer);
+  const timestamp = String(Math.floor(now / 1000));
+  url.searchParams.set("otc_verification", timestamp + ":" + codeProof(ctx, otcRef, timestamp));
+  return json({ redirectUrl: url.href });
+}
+
+async function redeemCode(ctx: Members, query: URLSearchParams) {
+  const ref = query.get("token")!;
+  const proof = query.get("otc_verification")!;
+  const [timestamp, digest] = proof.split(":");
+  const age = Math.floor(Date.now() / 1000) - Number(timestamp);
+  if (
+    query.getAll("token").length !== 1 ||
+    query.getAll("otc_verification").length !== 1 ||
+    query.getAll("action").length !== 1 ||
+    query.get("action") !== "signin" ||
+    !z.uuid().safeParse(ref).success ||
+    !/^\d+:[a-f0-9]{64}$/.test(proof) ||
+    age < 0 ||
+    age > 300 ||
+    !constantTimeEqual(codeProof(ctx, ref, timestamp), digest)
+  )
+    return;
+  const active = await readMemberSession(ctx);
+  return useSignInCode(ctx.env.DB, linkId(ctx, companionToken(ctx, ref)), active?.user.id);
 }
 
 async function exchange(ctx: Members, url: URL) {
   const query = url.searchParams;
   const headers = new Headers(privateHeaders);
-  const value = await useLink(ctx.env.DB, mac(ctx.secret, "member-link:" + query.get("token")));
+  const value = query.has("otc_verification")
+    ? await redeemCode(ctx, query)
+    : await useLink(ctx.env.DB, linkId(ctx, query.get("token")!));
   const record = value ? challenge.safeParse(JSON.parse(value)).data : undefined;
   const change = record?.action === "updateEmail" || query.getAll("action").includes("updateEmail");
   const result = (!change && localURL(ctx, query.get("r"))) || new URL("/", ctx.origin);
   result.searchParams.delete("token");
+  result.searchParams.delete("otc_verification");
   let success = false;
   if (
     change &&
@@ -345,12 +477,14 @@ export async function handleMembers(
     }
     case "POST /members/api/member/email":
     case "POST /members/api/send-magic-link":
+    case "POST /members/api/verify-otc":
     case "DELETE /members/api/session": {
       const error = originError(request, ctx.origin);
       if (error) return error;
       const input = await readBody(request);
       if (input instanceof Response) return input;
       if (action === "POST /members/api/member/email") return requestEmailChange(ctx, input);
+      if (action === "POST /members/api/verify-otc") return verifyCode(ctx, input);
       if (request.method === "POST") return sendLink(ctx, input);
       const current = await readMemberSession(ctx);
       if (current) {

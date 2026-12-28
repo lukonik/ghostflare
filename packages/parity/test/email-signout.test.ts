@@ -6,10 +6,12 @@ import {
   followLink,
   identity,
   requestLink,
+  signOut,
   withMemberPublication,
   worker,
 } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
+import { returnByCode } from "../portal-code";
 import { memberMail, watchEmailSave } from "../portal-email";
 import { freshOpen, portalRoot, routeAssets } from "../portal-fixture";
 import { singlePostFixture } from "../publication";
@@ -20,7 +22,11 @@ const sessionPath = "/members/api/session/";
 const address = "confirmed@example.test";
 const digest = "Sunday digest";
 
-test.each(viewports)("Sign out and return with a confirmed email at $width", async (viewport) => {
+const cases = viewports.flatMap((viewport) =>
+  ["link", "code"].map((via) => ({ viewport, via, width: viewport.width })),
+);
+
+test.each(cases)("Sign out and return by $via at $width", async ({ viewport, via }) => {
   await withMemberPublication(
     async ({ page: staff, password, owner, openViewer, mailUrl, origin }) => {
       await staffLogin(staff, fixture.email, password);
@@ -92,7 +98,7 @@ test.each(viewports)("Sign out and return with a confirmed email at $width", asy
         await reader.evaluate(() => document.fonts.ready.then(() => true));
         await reader.screenshot({
           path:
-            "test-results/email-signout/" +
+            (via === "link" ? "test-results/email-signout/" : "test-results/email-code/") +
             (worker ? "worker-" : "ghost-") +
             step +
             "-" +
@@ -161,7 +167,54 @@ test.each(viewports)("Sign out and return with a confirmed email at $width", asy
       await portal.getByText(/check your email/i).waitFor();
       await capture("inbox");
       await check(address, false, 3);
-      await followLink(reader, mailUrl, "signin", 3, address);
+      const [response] = await Promise.all([
+        reader.waitForResponse(
+          (r) => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/members/",
+        ),
+        via === "code"
+          ? returnByCode(reader, mailUrl, address, sent, "/#/portal/account/")
+          : followLink(reader, mailUrl, "signin", 3, address),
+      ]);
+      expect(response.status()).toBe(302);
+      const result = new URL(response.headers().location, origin);
+      expect
+        .soft(
+          !changed &&
+            result.origin === origin &&
+            result.pathname === "/" &&
+            result.searchParams.get("success") === "true" &&
+            result.searchParams.get("action") === "signin" &&
+            result.hash === "#/portal/account/" &&
+            result.searchParams.size === 2,
+          "Return to Account Home",
+        )
+        .toBe(true);
+      await home.waitFor();
+      await portal.getByText(address, { exact: true }).waitFor();
+      // Source opens a dedicated Portal document on the Worker after the
+      // common redirect. Check that hop before manually reopening the account.
+      const landing = new URL(reader.url());
+      expect(
+        landing.origin === origin &&
+          landing.pathname === (worker ? "/members/portal/" : "/") &&
+          landing.hash === "#/portal/account/" &&
+          landing.searchParams.get("success") === "true" &&
+          landing.searchParams.get("action") === "signin" &&
+          landing.searchParams.size === 2,
+        "Account landing screen",
+      ).toBe(true);
+      const notification = worker
+        ? reader
+        : reader.frameLocator('iframe[title="portal-notification"]');
+      const welcome = notification.getByText("Welcome back!", { exact: true });
+      await welcome.waitFor();
+      const description = notification.getByText(/You've successfully signed in\./);
+      expect.soft(!changed && (await description.isVisible()), "Welcome message").toBe(true);
+      await capture("landing");
+      await check(address, true, 3);
+      await welcome.waitFor({ state: "hidden" });
+      await expect.poll(() => new URL(reader.url()).search === "").toBe(true);
+      expect(new URL(reader.url()).hash).toBe("#/portal/account/");
       await account(address);
       await check(address, true, 3);
       await capture("returned");
@@ -177,6 +230,50 @@ test.each(viewports)("Sign out and return with a confirmed email at $width", asy
       }
       await capture("choices");
       expect(requests.filter((r) => r.startsWith("DELETE "))).toEqual(["DELETE " + sessionPath]);
+    },
+    { port: 2985 },
+  );
+});
+
+// A direct sign-in has no Account Home destination. The browser's referrer
+// can be the standalone Portal document, which is not the reader's home page.
+test("A direct sign-in by code returns to Source", async () => {
+  await withMemberPublication(
+    async ({ openViewer, mailUrl, origin }) => {
+      const reader = await openViewer();
+      await reader.goto("/");
+      await requestLink(reader, "signup", readerEmail);
+      await followLink(reader, mailUrl, "signup", 1, readerEmail);
+      const uuid = await identity(reader, true, readerEmail);
+      await signOut(reader);
+      await routeAssets(reader);
+      await freshOpen(reader, "/#/portal/signin");
+      const portal = portalRoot(reader);
+      await portal.getByRole("textbox", { name: /^Email/ }).fill(readerEmail);
+      const [sent] = await Promise.all([
+        reader.waitForResponse(
+          (r) =>
+            r.url() === origin + "/members/api/send-magic-link/" && r.request().method() === "POST",
+        ),
+        portal.getByRole("button", { name: "Continue", exact: true }).click(),
+      ]);
+      expect(sent.status()).toBe(201);
+      await returnByCode(reader, mailUrl, readerEmail, sent, "/");
+      const result = new URL(reader.url());
+      expect(
+        result.origin === origin &&
+          result.pathname === "/" &&
+          !result.hash &&
+          result.searchParams.get("action") === "signin" &&
+          result.searchParams.get("success") === "true" &&
+          result.searchParams.size === 2,
+        "Direct return destination",
+      ).toBe(true);
+      await reader
+        .locator(".gh-navigation-members")
+        .getByRole("link", { name: "Account", exact: true })
+        .waitFor();
+      expect(await identity(reader, true, readerEmail)).toBe(uuid);
     },
     { port: 2985 },
   );

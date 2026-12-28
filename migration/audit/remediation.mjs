@@ -8033,6 +8033,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 215,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/app.jsx",
+        "Remember Account Home as the return destination when a guest opens the account route",
+      ],
+      [
+        "clients/portal/src/components/pages/signin-page.jsx",
+        "Submit the confirmed address with the requested account destination",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Request the code option for sign-in and follow the verified return address",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Pass the sign-in reference and the entered code with a fresh integrity token",
+      ],
+      [
+        "clients/portal/src/components/pages/magic-link-page.jsx",
+        "Offer the emailed link or a focused code field and submit on the sixth digit",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Welcome the signed-in reader on arrival at Account Home",
+      ],
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Clear the sign-in result after the success notice while keeping the account fragment",
+      ],
+    ],
+  },
+  {
+    issue: 215,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/app.js",
+        "Route sign-in code verification through integrity and rate checks",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/controllers/router-controller.js",
+        "Return a sign-in reference without disclosing membership and provide a redirect for the valid code",
+      ],
+      [
+        "ghost/core/server/services/members/api.js",
+        "Include a six-digit sign-in code and a link in the same member email",
+      ],
+      [
+        "ghost/core/server/services/members/single-use-token-provider.js",
+        "Verify the sign-in code independently of normal link use and consume it once",
+      ],
+      [
+        "ghost/core/server/services/members/members-config-provider.js",
+        "Build a sign-in return URL with a short-lived code verification proof",
+      ],
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Open a member session for the reader returning with the verified code",
+      ],
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Redirect to Account Home after sign-in without forwarding verification data",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
