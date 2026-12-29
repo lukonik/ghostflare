@@ -30,6 +30,7 @@ type SentMail = { email: string; codeRef?: string; redirect?: string };
 const memberEndpoint = "/members/api/member/";
 const inboxNotice = "Check your inbox to verify email update";
 const restoredNotice = "You have been successfully resubscribed";
+const restoreError = "Your email has failed to resubscribe, please try again";
 const newsletterError = "Failed to update newsletter settings";
 const signInNotice = "You've successfully signed in.";
 const expiredSignIn = "Could not sign in. Login link expired.";
@@ -88,12 +89,14 @@ export function MemberPortal() {
   const memberRead = useRef<AbortController>(null);
   const sourceReturn = useRef<string | null>(null);
   const accountBack = useRef<AccountScreen>("account");
+  const deliveryClickReturn = useRef(false);
 
+  const emailError = notice === newsletterError || notice === restoreError;
   const accountNotice =
     notice === inboxNotice ||
     notice === profileNotice ||
     notice === restoredNotice ||
-    notice === newsletterError ||
+    emailError ||
     (screen === "account/newsletters" &&
       (notice === newsletterNotice || notice === commentNotice || notice === unsubscribeNotice));
   useEffect(() => {
@@ -143,7 +146,7 @@ export function MemberPortal() {
   const showRefreshedAccount = useEffectEvent((next: Account | null) => {
     // Account Home notices do not identify the reader.
     const changedReader = next?.uuid !== member?.uuid || next?.email !== member?.email;
-    if (changedReader && (notice === restoredNotice || notice === newsletterError)) setNotice("");
+    if (changedReader && (notice === restoredNotice || emailError)) setNotice("");
     if (screen === "email-suppressed" && (!next?.email_suppression.suppressed || changedReader)) {
       setScreen("account");
     }
@@ -219,7 +222,7 @@ export function MemberPortal() {
   const freeSignupAllowed = policy === "all";
   const guestAccount = screen === "account" && member === null && signinAllowed;
   const expired = guestAccount && notice === expiredSignIn;
-  const errorNotice = expired || notice === newsletterError;
+  const errorNotice = expired || emailError;
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
   const choosingNewsletters = !!signupNewsletters;
@@ -232,8 +235,13 @@ export function MemberPortal() {
   useEffect(() => {
     const modal = dialog.current;
     if (!modal) return;
+    const afterClick = deliveryClickReturn.current;
+    deliveryClickReturn.current = false;
     if (screen) {
       if (!modal.open) modal.showModal();
+      // Removing the clicked Re-enable button leaves focus on the document.
+      // Keyboard activation still moves focus to the Account Home heading.
+      else if (afterClick && screen === "account") return;
       // Tab enters these screens at Back, before Close and the page content.
       if (backFirst && policy && policy !== "none") modal.focus();
       else
@@ -454,10 +462,15 @@ export function MemberPortal() {
     }
   }
 
-  async function restoreEmail(showPreferences: boolean) {
+  async function restoreEmail(showPreferences: boolean, pointerClick: boolean) {
     if (!member || !startAction()) return;
     memberRead.current?.abort();
     const requestedPage = location.hash;
+    let removed = false;
+    function returnHome() {
+      deliveryClickReturn.current = pointerClick;
+      setScreen("account");
+    }
     try {
       // Clearing the delivery flag must never send a new set of preferences.
       const response = await fetch(memberEndpoint + "suppression/", {
@@ -466,6 +479,7 @@ export function MemberPortal() {
       });
       if (response.status === 409 || response.status === 401) return location.reload();
       if (response.status !== 204) throw new Error("Delivery unavailable");
+      removed = true;
       // Back to Account Home retains the DELETE notice. Switching to
       // preferences creates a new notice after the profile refresh instead.
       if (!showPreferences && location.hash === requestedPage) setNotice(restoredNotice);
@@ -478,13 +492,23 @@ export function MemberPortal() {
       if (location.hash !== requestedPage) return;
       if (account.email_suppression.suppressed) throw new Error("Delivery still disabled");
       // Portal keeps the Account Home fragment during this internal transition.
-      setScreen(showPreferences ? "account/newsletters" : "account");
-      if (showPreferences) setNotice(restoredNotice);
+      if (showPreferences) {
+        setScreen("account/newsletters");
+        setNotice(restoredNotice);
+      } else {
+        returnHome();
+      }
     } catch {
       if (location.hash !== requestedPage) return;
-      setNotice("");
+      // A refused removal can be retried from Manage. A failed refresh
+      // after a 204 is a separate outcome, since delivery already changed.
+      if (!removed && !showPreferences) {
+        returnHome();
+        return setNotice(restoreError);
+      }
       setScreen("account");
-      setError("Your email has failed to resubscribe, please try again");
+      setNotice("");
+      setError(restoreError);
     } finally {
       finishAction();
     }

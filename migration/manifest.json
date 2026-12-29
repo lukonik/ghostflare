@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234
+          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235
         ],
         "status": "in-progress",
         "evidence": [
@@ -6239,7 +6239,8 @@
           "#231 · G16a · migration/remediation/G16a-newsletter-help.md · packages/parity/test/newsletter-help.test.ts · Both Ghost clients and the corrected Worker opened help by click and keyboard at both widths with ordinary and disabled delivery. Back and reopening kept the same subscriber and choices without writes.",
           "#232 · G16a · migration/remediation/G16a-single-restore.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker retained the success notice on Account Home at both widths. Back kept delivery disabled. Re-enable emails cleared only the delivery flag and preserved the newsletter, comment preference and separate sessions.",
           "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths.",
-          "#234 · G16a · migration/remediation/G16a-single-retry.md · packages/parity/test/email-disabled.test.ts · Compare a local 500 and one real opt-out at 1280 and 390 pixels on both Ghost Portal clients and the Worker. Check the switch, help, warning, focus, both APIs, identities and inboxes before retry and after reopening."
+          "#234 · G16a · migration/remediation/G16a-single-retry.md · packages/parity/test/email-disabled.test.ts · Compare a local 500 and one real opt-out at 1280 and 390 pixels on both Ghost Portal clients and the Worker. Check the switch, help, warning, focus, both APIs, identities and inboxes before retry and after reopening.",
+          "#235 · G16a · migration/remediation/G16a-restore-retry.md · packages/parity/test/email-disabled.test.ts · Refuse the first DELETE at 1280 and 390 pixels, dismiss the error and retry on both Ghost clients and the Worker. Check focus, the saved selection, warning, help, profile refresh, both APIs, identities and inboxes through reopening."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6274,7 +6275,8 @@
           "#231 · G16a · migration/remediation/G16a-newsletter-help.md · Independent code review checked the two buttons and Back destinations. Visual review found a keyboard outline around Worker help. The first build failed the outline check at both widths. Wider help design and newsletter edits remain separate.",
           "#232 · G16a · migration/remediation/G16a-single-restore.md · Independent review required the disabled heading while waiting for the profile. Visual review found the restored switch dimmed under the pointer. The two-reader checks cover the action and notice. Provider removal remains open.",
           "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent review checked the switch and separate notices. Visual review found lost keyboard focus after opt-in. Both widths failed the new focus check on the first correction. Failed saves remain open.",
-          "#234 · G16a · migration/remediation/G16a-single-retry.md · Independent review found a weakened timing check in the switched-reader restoration case. Restored the immediate assertion. The new focus case checks that another reader never inherits the refusal. Exact animation timing and delayed requests remain open."
+          "#234 · G16a · migration/remediation/G16a-single-retry.md · Independent review found a weakened timing check in the switched-reader restoration case. Restored the immediate assertion. The new focus case checks that another reader never inherits the refusal. Exact animation timing and delayed requests remain open.",
+          "#235 · G16a · migration/remediation/G16a-restore-retry.md · Independent review exposed a heading focus mismatch after a click and hover shading on Manage. Both widths passed the stricter checks after correction. Enter retains a focus target on the Worker. A failed profile refresh after a successful DELETE remains open."
         ],
         "operations": [
           {
@@ -7516,6 +7518,62 @@
             "target": "apps/worker/src/members/account.tsx · Continue to show Manage while delivery is disabled independently of the retry result.",
             "gaps": ["G16"],
             "issues": [234]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Retry a refused suppression DELETE without sending replacement preferences",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Send an empty request for the displayed reader on both attempts. Preserve the session and account checks.",
+            "gaps": ["G16"],
+            "issues": [235]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Distinguish a refused restoration from the success notice and profile refresh on retry",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Report the failed removal without refreshing. After the successful retry, confirm delivery and read the profile.",
+            "gaps": ["G16"],
+            "issues": [235]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-suppressed-page.tsx",
+            "operation": "Return from Emails disabled to Account Home after refusal and release the action for retry",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Return without changing the account fragment. Leave focus on the document after a click and release the action before the reader opens Manage again.",
+            "gaps": ["G16"],
+            "issues": [235]
+          },
+          {
+            "path": "clients/portal/src/components/common/popup-notification.jsx",
+            "operation": "Dismiss the delivery error manually or automatically without retrying the removal",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Use the timed error popup with a close button. Discard it on a change of reader.",
+            "gaps": ["G16"],
+            "issues": [235]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+            "operation": "Keep the disabled delivery warning and reopen the explanation for a second attempt",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Open Emails disabled from Manage while the saved profile still shows disabled delivery.",
+            "gaps": ["G16"],
+            "issues": [235]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Retain the sole newsletter and its help shortcut while the retry removes Manage",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Keep the subscribed row and help through both attempts. Hide the warning row after the refreshed profile confirms delivery.",
+            "gaps": ["G16"],
+            "issues": [235]
+          },
+          {
+            "path": "clients/portal/src/components/frame.styles.ts",
+            "operation": "Preserve the delivery warning row colors when the pointer lands on Manage after refusal",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Keep the warning row at full opacity without hover shading.",
+            "gaps": ["G16"],
+            "issues": [235]
           }
         ]
       }

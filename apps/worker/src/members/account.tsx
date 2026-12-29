@@ -64,7 +64,7 @@ type MemberAccountProps = {
   busy: boolean;
   navigate: (screen: AccountScreen) => void;
   update: (fields: AccountUpdate, message: string, newEmail?: string) => void;
-  restoreEmail: (showPreferences: boolean) => void;
+  restoreEmail: (showPreferences: boolean, pointerClick: boolean) => void;
   logout: () => void;
 };
 
@@ -228,7 +228,7 @@ export function MemberAccount({
           type="button"
           className="member-action"
           disabled={busy || !site}
-          onClick={() => restoreEmail(hasPreferences)}
+          onClick={(event) => restoreEmail(hasPreferences, event.detail > 0)}
         >
           Re-enable emails
         </button>

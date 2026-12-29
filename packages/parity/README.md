@@ -1026,7 +1026,7 @@ At each width, expect 14 deliberate differences for **code** and 28 for **expiry
 
 ## Compare Account Home with disabled email
 
-Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3026 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
+Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3028 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
@@ -1083,7 +1083,17 @@ Use the [delivery commands](#compare-account-home-with-disabled-email). Add `-t 
 2. Close the error on desktop. On mobile wait for it to disappear and check that the switch retains keyboard focus. Verify both APIs, the reader and owner sessions and both inboxes before retrying.
 3. Activate the switch again with the same key. Expect one successful opt-out and no success notice. Reopen Account Home. The switch should stay off, help should be absent and delivery should still be disabled.
 
-Pair the five views per width and client in `test-results/email-disabled/` by step and viewport. Expect 42 deliberately altered results per retry visit. The Worker also checks that a focus refresh cannot transfer the error to a different reader. Across the full file each Ghost client should detect 530 changes and pass 17 restored visits. The Worker should detect 535 and pass 20 including all three reader changes. See [results and limits](../../migration/remediation/G16a-single-retry.md).
+Pair the five views per width and client in `test-results/email-disabled/` by step and viewport. Expect 42 deliberately altered results per retry visit. The Worker also checks that a focus refresh cannot transfer the error to a different reader. See [results and limits](../../migration/remediation/G16a-single-retry.md).
+
+### Retry a refused request to re-enable emails
+
+Use the [delivery commands](#compare-account-home-with-disabled-email). Add `-t 'single-recovery-'` for the two new visits. Use one newsletter, comments off, a free subscriber and only the local disabled flag. Leave the provider unconfigured and its suppression list empty.
+
+1. Choose **Emails → Manage → Re-enable emails**. The browser returns a local 500 for the first DELETE. Expect **Your email has failed to resubscribe, please try again** on Account Home. The newsletter stays selected with help, the warning and **Manage** visible.
+2. Close the error at 1280 pixels. At 390 pixels let it disappear. No control should take focus and no profile read or retry should follow dismissal.
+3. Open **Manage** and choose **Re-enable emails** again. Expect one DELETE at the local publication, a 204 and a fresh profile read. Check the success notice, dismiss it and reopen the account. The warning and **Manage** should disappear. Verify the unchanged selection, help, comment preference, identities and inboxes against both APIs.
+
+Match eight views per width and client by step in `test-results/email-disabled/`. Expect 58 altered observations per visit. The Worker also checks the delivery error when the signed-in reader changes. Across the full file each Ghost client should detect 646 changes and pass 19 restored visits. The Worker should detect 653 and pass 23 including all four reader changes. See [results and limits](../../migration/remediation/G16a-restore-retry.md).
 
 ### Open help from the single newsletter
 

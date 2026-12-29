@@ -19,6 +19,8 @@ import { pinnedPortal } from "../subscriber-browsers";
 const changed = import.meta.env.MODE === "changed";
 const client = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
 const failure = "Failed to update newsletter settings";
+const restoreFailure = "Your email has failed to resubscribe, please try again";
+const restoreSuccess = "You have been successfully resubscribed";
 const refusal = { errors: [{ message: "Local refusal" }] };
 const visits = viewports.flatMap((viewport) =>
   [
@@ -30,6 +32,7 @@ const visits = viewports.flatMap((viewport) =>
     "single-rejoin",
     "single-unselected",
     "single-retry",
+    "single-recovery",
   ].map((visit) => ({
     viewport,
     visit,
@@ -37,12 +40,12 @@ const visits = viewports.flatMap((viewport) =>
   })),
 );
 
-async function refuseSelection(reader: Page, origin: string) {
+async function refuseEdit(reader: Page, origin: string, method: "PUT" | "DELETE") {
   // Intercept only the first edit. The retry reaches this publication.
   await reader.route(
-    origin + "/members/api/member/",
+    origin + "/members/api/member/" + (method === "DELETE" ? "suppression/" : ""),
     (route) =>
-      route.request().method() === "PUT"
+      route.request().method() === method
         ? route.fulfill({ status: 500, json: refusal })
         : route.fallback(),
     { times: 1 },
@@ -80,8 +83,9 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
   const single = visit.startsWith("single-");
   const unselected = visit === "single-unselected";
   const retry = visit === "single-retry";
+  const recovery = visit === "single-recovery";
   const change = unselected || visit === "single-rejoin" || retry;
-  const restore = visit === "restore" || visit === "single-enable" || unselected;
+  const restore = visit === "restore" || visit === "single-enable" || unselected || recovery;
   await withMemberPublication(
     async ({ page: staff, password, owner, openViewer, mailUrl, origin, disableMemberEmail }) => {
       await staffLogin(staff, fixture.email, password);
@@ -225,13 +229,22 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
             .soft(changed ? "Emails Manage" : visible, stage + " row")
             .toBe("Emails " + description + " Manage");
         }
-        if (change && stage !== "success" && stage !== "refused") {
+        if ((change || recovery) && stage !== "success" && stage !== "refused") {
           const notices = portal
             .locator(
               '[data-testid^="popup-notification"], [aria-label="Close notification"], [role="alert"]',
             )
             .filter({ visible: true });
           expect.soft(changed ? 1 : await notices.count(), stage + " without notice").toBe(0);
+        }
+        if (recovery && stage !== "initial" && stage !== "reopened") {
+          // Clicking Re-enable removes the focused button. Portal leaves
+          // focus on the document through manual and automatic dismissal.
+          const focus = await portal.evaluate((el) => {
+            const { activeElement } = el.ownerDocument;
+            return [activeElement?.tagName, activeElement?.matches(":focus-visible")];
+          });
+          expect.soft(changed ? [] : focus, stage + " return focus").toEqual(["BODY", false]);
         }
         await capture(stage);
       }
@@ -245,11 +258,12 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       }
 
       async function checkRefusal() {
+        const message = recovery ? restoreFailure : failure;
         const popup = portal.getByTestId("popup-notification-error");
-        const error = popup.getByText(failure, { exact: true });
+        const error = popup.getByText(message, { exact: true });
         await error.waitFor({ timeout: 5000 });
         const close = popup.getByRole("button", { name: "Close notification", exact: true });
-        expect.soft(changed ? "" : await error.innerText(), "Error popup").toBe(failure);
+        expect.soft(changed ? "" : await error.innerText(), "Error popup").toBe(message);
         expect.soft(!changed && (await close.isVisible()), "Dismiss error").toBe(true);
         expect
           .soft(
@@ -257,15 +271,31 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
             "No success",
           )
           .toBe(false);
-        await checkFocus("refused", true);
+        if (!recovery) await checkFocus("refused", true);
         await home("refused", true);
         const manual = viewport.width === 1280;
         if (manual) await close.click({ timeout: 1500 });
         await popup.waitFor({ state: "hidden", timeout: manual ? 1000 : 5000 });
         await home("cleared", true);
-        await checkFocus("cleared", !manual);
+        if (recovery) {
+          // The pointer can land on Manage as the explanation closes.
+          const appearance = () =>
+            manage.evaluate((row) => {
+              const style = getComputedStyle(row);
+              return [style.backgroundColor, style.opacity];
+            });
+          await reader.mouse.move(0, 0);
+          const resting = await appearance();
+          await manage.hover();
+          expect(await manage.evaluate((row) => row.matches(":hover"))).toBe(true);
+          expect.soft(await appearance(), "Manage on hover").toEqual(resting);
+        } else {
+          await checkFocus("cleared", !manual);
+        }
         await verify("refused", true);
-        expect.soft(changed ? [] : sequence, "Refusal without refresh").toEqual([put]);
+        expect
+          .soft(changed ? [] : sequence, "Refusal without refresh")
+          .toEqual([recovery ? remove : put]);
       }
 
       async function changeSelection(stage: "left" | "rejoined" | "refused") {
@@ -286,7 +316,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
           rows = (await response.json()).newsletters;
           expect(rows).toMatchObject(newsletters);
         }
-        if (stage === "refused") await refuseSelection(reader, origin);
+        if (stage === "refused") await refuseEdit(reader, origin, "PUT");
         sequence.length = 0;
         const [saved] = await Promise.all([
           reader.waitForResponse(
@@ -382,11 +412,30 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         await choices();
       }
       await capture("manage");
-      const success = portal.getByText("You have been successfully resubscribed", {
+      const success = portal.getByText(restoreSuccess, {
         exact: true,
       });
       sequence.length = 0;
       if (restore) {
+        const suppression = origin + profilePath + "suppression/";
+        const removal = () =>
+          reader.waitForResponse(
+            (r) => r.url() === suppression && r.request().method() === "DELETE",
+          );
+        if (recovery) {
+          await refuseEdit(reader, origin, "DELETE");
+          const [denied] = await Promise.all([removal(), action.click()]);
+          expect(denied.status()).toBe(500);
+          expect(await denied.json()).toEqual(refusal);
+          expect(denied.request().postData()).toBeNull();
+          expect(denied.request().headers()["content-type"]).toBeUndefined();
+          if (worker) expect(denied.request().headers()["x-ghostflare-member"]).toBe(uuid);
+          await checkRefusal();
+          await manage.getByText("Manage", { exact: true }).click();
+          await portal.getByText("Emails disabled", { exact: true }).waitFor();
+          expect(await action.isEnabled()).toBe(true);
+          await capture("retry");
+        }
         let notifiedBeforeRefresh = false;
         if (single) {
           // Let Portal render the DELETE result before releasing the profile read.
@@ -409,11 +458,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
           );
         }
         const [removed, refreshed] = await Promise.all([
-          reader.waitForResponse(
-            (r) =>
-              r.url() === origin + profilePath + "suppression/" &&
-              r.request().method() === "DELETE",
-          ),
+          removal(),
           reader.waitForResponse(
             (r) => r.url() === origin + profilePath && r.request().method() === "GET",
           ),
@@ -446,7 +491,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         await success.waitFor();
         expect
           .soft(changed ? [] : sequence, "Restore and refresh")
-          .toEqual([remove, "GET " + profilePath]);
+          .toEqual([...(recovery ? [remove] : []), remove, "GET " + profilePath]);
         expect
           .soft(changed ? "" : new URL(reader.url()).hash, "Account fragment")
           .toBe("#/portal/account");
@@ -479,10 +524,12 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       expect(await success.isVisible()).toBe(false);
       await verify("reopened", stillDisabled, !unselected);
       expect
-        .soft(changed ? ["PUT"] : writes, restore ? "Restore once" : "Read-only visit")
-        .toEqual(unselected ? [put, remove] : restore ? [remove] : []);
+        .soft(changed ? ["PUT"] : writes, "Member writes")
+        .toEqual(
+          recovery ? [remove, remove] : unselected ? [put, remove] : restore ? [remove] : [],
+        );
     },
-    { port: retry ? 3025 : change ? 3023 : single ? 3021 : 3015 },
+    { port: recovery ? 3027 : retry ? 3025 : change ? 3023 : single ? 3021 : 3015 },
   );
 });
 
@@ -527,10 +574,11 @@ test("Single newsletter keeps its own switch beside the delivery warning", async
 
 test.runIf(worker).each([
   { subject: "Re-enable emails", notice: "" },
-  { subject: "the delivery notice", notice: "You have been successfully resubscribed" },
+  { subject: "the delivery notice", notice: restoreSuccess },
   { subject: "the newsletter error", notice: failure },
+  { subject: "the delivery error", notice: restoreFailure },
 ])("A focus refresh cannot transfer $subject to another reader", async ({ notice }) => {
-  const restore = !!notice && notice !== failure;
+  const restore = notice === restoreSuccess;
   await withMemberPublication(
     async ({ page: staff, password, openViewer, mailUrl, origin, disableMemberEmail }) => {
       await staffLogin(staff, fixture.email, password);
@@ -559,13 +607,20 @@ test.runIf(worker).each([
       await portal.getByText(readerEmail, { exact: true }).waitFor();
       const action = portal.getByRole("button", { name: "Re-enable emails", exact: true });
       if (notice === failure) {
-        await refuseSelection(first, origin);
+        await refuseEdit(first, origin, "PUT");
         await portal.getByText("Email newsletter", { exact: true }).click();
         await portal.getByText(failure, { exact: true }).waitFor();
       } else {
         await portal.getByText("Manage", { exact: true }).click();
         await action.waitFor();
-        if (restore) {
+        if (notice === restoreFailure) {
+          await refuseEdit(first, origin, "DELETE");
+          await action.press("Enter");
+          await portal.getByText(notice, { exact: true }).waitFor();
+          // Keep a focus target for keyboard users when the button disappears.
+          const title = portal.getByRole("heading", { name: "Your account" });
+          await expect.poll(() => title.evaluate((el) => el.matches(":focus"))).toBe(true);
+        } else if (restore) {
           await action.click();
           await portal.getByText(readerEmail, { exact: true }).waitFor();
           expect(await portal.getByText(notice, { exact: true }).isVisible()).toBe(true);

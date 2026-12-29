@@ -103,6 +103,8 @@ To [change the subscription while delivery is disabled](../packages/parity/READM
 
 If the publication [refuses the change](../packages/parity/README.md#retry-a-refused-newsletter-change), Account Home shows “Failed to update newsletter settings”. Close the notice or wait for it to disappear. The switch still shows the saved choice. Activate it again to retry.
 
+If [**Re-enable emails** fails](../packages/parity/README.md#retry-a-refused-request-to-re-enable-emails), Account Home shows “Your email has failed to resubscribe, please try again”. The newsletter stays selected. Dismiss the error and open **Emails → Manage** again to retry.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe

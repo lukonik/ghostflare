@@ -8993,6 +8993,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 235,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/utils/api.js",
+        "Retry a refused suppression DELETE without sending replacement preferences",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Distinguish a refused restoration from the success notice and profile refresh on retry",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.tsx",
+        "Return from Emails disabled to Account Home after refusal and release the action for retry",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the delivery error manually or automatically without retrying the removal",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-preferences-action.tsx",
+        "Keep the disabled delivery warning and reopen the explanation for a second attempt",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Retain the sole newsletter and its help shortcut while the retry removes Manage",
+      ],
+      [
+        "clients/portal/src/components/frame.styles.ts",
+        "Preserve the delivery warning row colors when the pointer lands on Manage after refusal",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

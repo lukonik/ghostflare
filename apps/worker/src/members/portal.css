@@ -237,7 +237,9 @@
   }
   & .member-row:not(:disabled, .member-newsletter):hover {
     opacity: 1;
-    background: #f8f8f8;
+    &:not(:has(.member-delivery-description)) {
+      background: #f8f8f8;
+    }
   }
   & .member-row:focus-visible {
     position: relative;
