@@ -8698,7 +8698,7 @@
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
-          269, 270
+          269, 270, 272
         ],
         "operations": [
           {
@@ -15713,6 +15713,22 @@
             "target": "apps/worker/src/auth/settings.ts · Project the stored Admin setting, report model errors, retain valid siblings and invalidate successful edits.",
             "gaps": ["G07"],
             "issues": [270]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Compare a featured RSS item’s media namespace and image placement before and after clearing a local feature",
+            "classification": "port",
+            "target": "packages/parity/test/image-caption-rss.test.ts · Filter the XML by link and GUID. Check both original and repeated reads against the pinned featured item.",
+            "gaps": ["G04"],
+            "issues": [272]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Distinguish RSS title substitution on the linked body image from stored alt text and caption links",
+            "classification": "port",
+            "target": "packages/parity/test/image-caption-rss.test.ts · Parse the encoded body inertly, compare the two links and bold caption and check fresh Admin and Content reads.",
+            "gaps": ["G04"],
+            "issues": [272]
           }
         ],
         "status": "in-progress",
@@ -15898,7 +15914,8 @@
           "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · packages/parity/test/admin-newsletter-listing.test.ts · Check 24 ordered reads, individual fields, an ignored include, denial, both caps, no invalidation and no subscription change.",
           "#267 · G01c · migration/remediation/G01c-relations.md · packages/database/test/content-query.test.ts · Trace the owner slug read, listing, count and three relation reads for each order and page.",
           "#269 · G04b · migration/remediation/G04b-animation.md · packages/parity/test/image-animation.test.ts · Both sites preserved both originals, both ordered frames and unknown-size destinations. Four local w600 redirects fail the strict comparison.",
-          "#270 · G07b · migration/remediation/G07b-timezone-save.md · packages/parity/test/publication-timezone.test.ts and packages/parity/test/settings-api.test.ts · Require the original Auckland check on both sites and compare aliases, groups, demotion, validation and partial saves."
+          "#270 · G07b · migration/remediation/G07b-timezone-save.md · packages/parity/test/publication-timezone.test.ts and packages/parity/test/settings-api.test.ts · Require the original Auckland check on both sites and compare aliases, groups, demotion, validation and partial saves.",
+          "#272 · G04e · migration/remediation/G04e-image-rss.md · packages/parity/test/image-caption-rss.test.ts · Strict image-rss mode reports missing media, missing feature and unchanged body alt on both featured reads. The other states pass."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -16081,7 +16098,8 @@
           "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · The original Worker missed the archive and ignored projections. Independent review retained active-only consumers and the separate role and count controls.",
           "#267 · G01c · migration/remediation/G01c-relations.md · The traced fixture uses a stored owner slug and excludes setup and bound data from SQL length. Keep longer orders and hosted limits separate.",
           "#269 · G04b · migration/remediation/G04b-animation.md · The normal Worker test checks local fallbacks. Independent review retained manual redirects and visible strict failures. Redirect headers and bodies differ.",
-          "#270 · G07b · migration/remediation/G07b-timezone-save.md · Independent review checked the additive upgrade, current staff guard, unchanged public projection and mandatory diagnostic. Empty group filtering and the editor remain separate."
+          "#270 · G07b · migration/remediation/G07b-timezone-save.md · Independent review checked the additive upgrade, current staff guard, unchanged public projection and mandatory diagnostic. Empty group filtering and the editor remain separate.",
+          "#272 · G04e · migration/remediation/G04e-image-rss.md · Review checked the anchor, bold text, image position and cold and warm reads. The Worker skip is not evidence of agreement. Keep #272 open for correction."
         ]
       }
     },
@@ -19185,7 +19203,7 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252, 254, 255, 260, 262, 268],
+        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
@@ -19195,7 +19213,8 @@
           "#255 · G18c · migration/remediation/G18c-tag-builder.md · packages/parity/host/test/tag-builder.test.ts · The pinned and local builders agreed on default fields, overrides, array order and callback inputs.",
           "#260 · G18c · migration/remediation/G18c-lexical.md · packages/parity/host/test/lexical.test.ts · Compare empty input, explicit text and full mixed documents, including the two visibility segments.",
           "#262 · G18c · migration/remediation/G18c-analytics.md · packages/parity/host/test/analytics-builder.test.ts · Eleven single rows and ordered pairs matched the pin at four denominators. Typecheck enforces required context and rejects a numeric bulk input.",
-          "#268 · G18c · migration/remediation/G18c-comments.md · packages/parity/host/test/comment-builder.test.ts · Compare full standalone defaults, target and parent identity, shallow overrides, aliases, snippets and isolation after mutation."
+          "#268 · G18c · migration/remediation/G18c-comments.md · packages/parity/host/test/comment-builder.test.ts · Compare full standalone defaults, target and parent identity, shallow overrides, aliases, snippets and isolation after mutation.",
+          "#271 · G18c · migration/remediation/G18c-posts.md · packages/parity/host/test/post-builder.test.ts · Compare the published example and all draft fields before and after JSON, single overrides, generated calls, fresh records and a changed email segment."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
@@ -19205,7 +19224,8 @@
           "#255 · G18c · migration/remediation/G18c-tag-builder.md · Independent review caught five nullable fields. The restored host checks cover explicit nulls and the copied callback name. Random distribution and live requests remain separate.",
           "#260 · G18c · migration/remediation/G18c-lexical.md · Independent review restored first-entry destructuring. Two direct comparisons matched serialized output and errors. Keep malformed input and rendering separate.",
           "#262 · G18c · migration/remediation/G18c-analytics.md · Independent review checked the direct negative type assertion and both altered copies. No live analytics or other builders were assessed.",
-          "#268 · G18c · migration/remediation/G18c-comments.md · Independent review checked the literal member, distinct nested target and integration with analytics. Keep bulk comment generation and application behavior separate."
+          "#268 · G18c · migration/remediation/G18c-comments.md · Independent review checked the literal member, distinct nested target and integration with analytics. Keep bulk comment generation and application behavior separate.",
+          "#271 · G18c · migration/remediation/G18c-posts.md · Independent review checked the literal paragraph, missing optional fields, nullable values and ordered overrides. Revision and write payloads remain separate."
         ],
         "operations": [
           {
@@ -19351,6 +19371,22 @@
             "target": "packages/parity/host/comment-fixture.ts · Visit descendants depth first, derive snippets from immediate targets and keep generated records independent across trees.",
             "gaps": ["G18"],
             "issues": [268]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/post.ts",
+            "operation": "Generate a synthetic API post with a shared timestamp, linked fields and distinct post and comment IDs",
+            "classification": "adapt",
+            "target": "packages/parity/host/post-fixture.ts · Inject controlled clock and generator values, build the paragraph and return the default draft including the undefined URL.",
+            "gaps": ["G18"],
+            "issues": [271]
+          },
+          {
+            "path": "packages/testing/test-data/src/factory.ts",
+            "operation": "Apply post overrides after generating defaults in explicit and indexed batches",
+            "classification": "port",
+            "target": "packages/parity/host/post-fixture.ts · Generate each post independently and apply the caller’s fields without recomputing the other values.",
+            "gaps": ["G18"],
+            "issues": [271]
           }
         ]
       }

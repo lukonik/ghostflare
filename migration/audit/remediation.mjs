@@ -9949,6 +9949,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 271,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/builders/post.ts",
+        "Generate a synthetic API post with a shared timestamp, linked fields and distinct post and comment IDs",
+      ],
+      [
+        "packages/testing/test-data/src/factory.ts",
+        "Apply post overrides after generating defaults in explicit and indexed batches",
+      ],
+    ],
+  },
+  {
+    issue: 272,
+    finding: "G04e",
+    group: "ghost",
+    tests: ["image-caption-rss.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Compare a featured RSS item’s media namespace and image placement before and after clearing a local feature",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Distinguish RSS title substitution on the linked body image from stored alt text and caption links",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

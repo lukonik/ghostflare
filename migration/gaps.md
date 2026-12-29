@@ -181,6 +181,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04e · A local feature image and linked caption in RSS · [#272](https://github.com/lukonik/ghostflare/issues/272) · 29 December 2026.** The [strict RSS comparison](remediation/G04e-image-rss.md) agrees on both APIs and the feed before adding and after clearing the feature. The Worker omits the featured media entry and prepended image and keeps the body alt. The featured state remains open.
+
 **G04b · Local GIF and WebP resizing · [#269](https://github.com/lukonik/ghostflare/issues/269) · 29 December 2026.** The [strict animation diagnostic](remediation/G04b-animation.md) found four redirects in place of resized images and an unchanged WebP in place of a 600-pixel conversion. Local fallback checks cover the destinations. The five differences and hosted behavior remain open.
 
 **G04a · A PNG upload declared as JPEG · [#263](https://github.com/lukonik/ghostflare/issues/263) · 29 December 2026.** The [multipart comparison](remediation/G04a-png-declaration.md) verified that a JPEG declaration alone leaves the PNG original and processed format intact on the tested file. Content and suffix disagreements, other formats and hosted behavior remain open.
@@ -1073,6 +1075,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Synthetic API posts and overrides · [#271](https://github.com/lukonik/ghostflare/issues/271) · 29 December 2026.** The [host comparison](remediation/G18c-posts.md) covers the default API response, the published example, shallow field changes and ordered batches. Revisions, writes and rendered output remain separate.
 
 **G18c · Synthetic comment trees and nested replies · [#268](https://github.com/lukonik/ghostflare/issues/268) · 29 December 2026.** The [host comparison](remediation/G18c-comments.md) covers linked embeds, reply targets, snippets, counts, aliases and independent trees. Other builders, application data and rendering remain separate.
 
