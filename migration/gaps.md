@@ -177,6 +177,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04a · JPEG Orientation 6 · [#253](https://github.com/lukonik/ghostflare/issues/253) · 29 December 2026.** The [JPEG comparison](remediation/G04a-jpeg-orientation.md) checks original bytes, rotation, displayed colors, rounded dimensions and size fallback on upload and a fresh w320 read. The wider input corpus, decoder choice and hosted behavior remain open.
+
 **G04c · Dated file names through suffix 101 · [#247](https://github.com/lukonik/ghostflare/issues/247) · 29 December 2026.** The [file upload comparison](remediation/G04c-file-collisions.md) follows repeated Admin uploads beyond the original Worker limit. Keep multipart limits, image pairs, ranges, thumbnails and hosted storage behavior separate.
 
 **G04e · Formatted body captions · Evidence from [#74](https://github.com/lukonik/ghostflare/issues/74).** The [G03b comparison](remediation/G03b-images.md) verifies a linked caption on direct post and page writes and italic caption editing in a converted post. The feature image picker, remote feature images, bold linked caption editing, older stored cards and feed output still need comparison.
@@ -1047,6 +1049,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Synthetic tag batches · [#255](https://github.com/lukonik/ghostflare/issues/255) · 29 December 2026.** The [tag builder comparison](remediation/G18c-tag-builder.md) checks the 23 defaults, shallow overrides and ordered list and count forms with controlled generator values. Keep other builders, random distribution and live behavior separate.
 
 **G18c · Active theme in Admin fixtures · [#254](https://github.com/lukonik/ghostflare/issues/254) · 29 December 2026.** The [active theme case](remediation/G18c-active-theme.md) extends the selected boot data with the active theme and covers diagnostic identity before serialization. The fixture suite’s theme case is translated. Other builders, metadata, scanner execution and application behavior remain separate.
 

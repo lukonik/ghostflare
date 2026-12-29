@@ -9558,6 +9558,22 @@ const assignments = [
     ],
   },
   {
+    issue: 253,
+    finding: "G04a",
+    group: "packages/image-transform",
+    tests: ["image-exif.test.ts"],
+    operations: [
+      [
+        "packages/image-transform/src/index.ts",
+        "Honor EXIF Orientation 6 while optimizing a portrait JPEG and generating a landscape w320 variant",
+      ],
+      [
+        "packages/image-transform/src/index.ts",
+        "Retain the smaller tagged input on both unformatted JPEG paths when re-encoding saves no bytes",
+      ],
+    ],
+  },
+  {
     issue: 254,
     finding: "G18c",
     group: "packages/testing/test-data",
@@ -9570,6 +9586,26 @@ const assignments = [
       [
         "packages/testing/test-data/src/builders/theme.ts",
         "Give each synthetic active theme fresh defaults while retaining supplied diagnostic arrays",
+      ],
+    ],
+  },
+  {
+    issue: 255,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/builders/tag.ts",
+        "Generate the 23 default Admin tag fields before applying shallow overrides including nullable descriptions",
+      ],
+      [
+        "packages/testing/test-data/src/utils.ts",
+        "Build tag identifiers and normalized slugs from controlled timestamps, department names and suffixes",
+      ],
+      [
+        "packages/testing/test-data/src/factory.ts",
+        "Build tags in list order or call an override once per zero-based index in a counted batch",
       ],
     ],
   },

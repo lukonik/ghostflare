@@ -6,6 +6,8 @@ The [Admin boot handler](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f3961
 
 ## Reproduce
 
+The four-file count below applies at [787696a](https://github.com/lukonik/ghostflare/commit/787696a5eef35c8a570a280b3db06c1d10288594). The later [tag builder comparison](G18c-tag-builder.md) adds five cases in a fifth file.
+
 Verify the [reference](../../docs/reference.md) and [workspace](../../docs/workspace.md). Before running the local comparison, use a separate Node 26.15.0 process with `stripTypeScriptTypes` and `vm.createContext({structuredClone})`. Under `packages/testing/test-data/src` in the pin, load `factory.ts`, `builders/theme.ts`, `fixtures/data/settings.ts`, `fixtures/data/labs.ts` and `fixtures/index.ts` in that order. Remove imports and export keywords from the text in memory. Evaluate each in the same context. Call only `activeThemeResponse` and `settingsResponse`. Apply the seven host cases and check references before serialization.
 
 From the repository root, run each command separately. Each altered run must fail once.

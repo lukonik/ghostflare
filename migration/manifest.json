@@ -18623,13 +18623,15 @@
         "classification": "replace",
         "target": "Cloudflare Images for sharp resizing and conversion. Compare allowed formats, dimensions, content types and rejected inputs.",
         "gaps": ["G04"],
-        "issues": [12, 25],
+        "issues": [12, 25, 253],
         "status": "in-progress",
         "evidence": [
-          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts compared optimization at 288 × 112, a 2000 × 778 fallback, a 2400 × 933 variant and a 64 × 64 WebP crop. Local Ghost and Images agreed on sizes, byte counts and sampled colors."
+          "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts compared optimization at 288 × 112, a 2000 × 778 fallback, a 2400 × 933 variant and a 64 × 64 WebP crop. Local Ghost and Images agreed on sizes, byte counts and sampled colors.",
+          "#253 · G04a · migration/remediation/G04a-jpeg-orientation.md · packages/parity/test/image-exif.test.ts · Both publications retained exact originals and agreed on rotation, dimensions, quadrant order and the smaller-file fallback."
         ],
         "review": [
-          "#25 · Review prompted a real GIF decode and a guard against WebP animation loss. Both regression cases passed. G04 covers animated conversions, untested decoders, JPEG output and hosted verification."
+          "#25 · Review prompted a real GIF decode and a guard against WebP animation loss. Both regression cases passed. G04 covers animated conversions, untested decoders, JPEG output and hosted verification.",
+          "#253 · G04a · migration/remediation/G04a-jpeg-orientation.md · Independent review extended the EXIF check through the first scan marker. Encoders produced different file sizes. Other metadata and the decoder decision remain open."
         ],
         "operations": [
           {
@@ -18639,6 +18641,22 @@
             "target": "apps/worker/src/media/transform.ts uses the Images binding with bounded output and configured sizes. Keep the original when unformatted processing saves no bytes or loses animation.",
             "gaps": ["G04"],
             "issues": [25]
+          },
+          {
+            "path": "packages/image-transform/src/index.ts",
+            "operation": "Honor EXIF Orientation 6 while optimizing a portrait JPEG and generating a landscape w320 variant",
+            "classification": "replace",
+            "target": "apps/worker/src/media/transform.ts · Use the Images binding and compare encoded and displayed frames separately.",
+            "gaps": ["G04"],
+            "issues": [253]
+          },
+          {
+            "path": "packages/image-transform/src/index.ts",
+            "operation": "Retain the smaller tagged input on both unformatted JPEG paths when re-encoding saves no bytes",
+            "classification": "replace",
+            "target": "apps/worker/src/media/transform.ts · Return the original bytes including the orientation tag when output reaches input length.",
+            "gaps": ["G04"],
+            "issues": [253]
           }
         ]
       }
@@ -18844,19 +18862,21 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252, 254],
+        "issues": [7, 249, 252, 254, 255],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
           "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · packages/parity/host/test/boot.test.ts · Verify paired defaults, override precedence, isolated arrays and a failing copied title.",
           "#252 · G18c · migration/remediation/G18c-envelopes.md · packages/parity/host/test/envelopes.test.ts · Translate the three pinned cases and check three additional branches.",
-          "#254 · G18c · migration/remediation/G18c-active-theme.md · packages/parity/host/test/active-theme.test.ts · Exercise the final active theme case of fixtures.test.ts and separate diagnostic mutation controls."
+          "#254 · G18c · migration/remediation/G18c-active-theme.md · packages/parity/host/test/active-theme.test.ts · Exercise the final active theme case of fixtures.test.ts and separate diagnostic mutation controls.",
+          "#255 · G18c · migration/remediation/G18c-tag-builder.md · packages/parity/host/test/tag-builder.test.ts · The pinned and local builders agreed on default fields, overrides, array order and callback inputs."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
           "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · Only selected Admin boot fields are covered. Theme fixtures, entity builders and response envelopes remain open.",
           "#252 · G18c · migration/remediation/G18c-envelopes.md · Only the envelope helper is translated. Filtering, resource selection and live API behavior remain separate.",
-          "#254 · G18c · migration/remediation/G18c-active-theme.md · Diagnostic identity is an in-memory contract. Real theme installation and scanner results remain outside the fixture comparison."
+          "#254 · G18c · migration/remediation/G18c-active-theme.md · Diagnostic identity is an in-memory contract. Real theme installation and scanner results remain outside the fixture comparison.",
+          "#255 · G18c · migration/remediation/G18c-tag-builder.md · Independent review caught five nullable fields. The restored host checks cover explicit nulls and the copied callback name. Random distribution and live requests remain separate."
         ],
         "operations": [
           {
@@ -18906,6 +18926,30 @@
             "target": "packages/parity/host/boot-fixture.ts · Check errors, warnings, templates, selected metadata and nested identities.",
             "gaps": ["G18"],
             "issues": [254]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/tag.ts",
+            "operation": "Generate the 23 default Admin tag fields before applying shallow overrides including nullable descriptions",
+            "classification": "port",
+            "target": "packages/parity/host/tag-fixture.ts · Check own fields and fresh post counts before serialization.",
+            "gaps": ["G18"],
+            "issues": [255]
+          },
+          {
+            "path": "packages/testing/test-data/src/utils.ts",
+            "operation": "Build tag identifiers and normalized slugs from controlled timestamps, department names and suffixes",
+            "classification": "port",
+            "target": "packages/parity/host/tag-fixture.ts · Supply synthetic generator outputs and compare both distinct and repeated values.",
+            "gaps": ["G18"],
+            "issues": [255]
+          },
+          {
+            "path": "packages/testing/test-data/src/factory.ts",
+            "operation": "Build tags in list order or call an override once per zero-based index in a counted batch",
+            "classification": "port",
+            "target": "packages/parity/host/tag-fixture.ts · Preserve supplied nested count identity and duplicate inputs.",
+            "gaps": ["G18"],
+            "issues": [255]
           }
         ]
       }
