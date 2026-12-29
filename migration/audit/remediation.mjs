@@ -8961,6 +8961,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 234,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-newsletter-action.tsx",
+        "Retain the sole selection and help after refusal and accept another keyboard opt-out",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Reject a failed newsletter PUT and submit the same empty selection on retry",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Report a refused single newsletter opt-out without replacing the member or confirming success",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Allow manual and automatic dismissal of the failed newsletter settings notice",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Distinguish the failed opt-out from a successful save with a warning icon",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Keep the delivery warning and Manage through newsletter refusal, dismissal and retry",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

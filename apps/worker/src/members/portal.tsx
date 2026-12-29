@@ -30,6 +30,7 @@ type SentMail = { email: string; codeRef?: string; redirect?: string };
 const memberEndpoint = "/members/api/member/";
 const inboxNotice = "Check your inbox to verify email update";
 const restoredNotice = "You have been successfully resubscribed";
+const newsletterError = "Failed to update newsletter settings";
 const signInNotice = "You've successfully signed in.";
 const expiredSignIn = "Could not sign in. Login link expired.";
 
@@ -92,6 +93,7 @@ export function MemberPortal() {
     notice === inboxNotice ||
     notice === profileNotice ||
     notice === restoredNotice ||
+    notice === newsletterError ||
     (screen === "account/newsletters" &&
       (notice === newsletterNotice || notice === commentNotice || notice === unsubscribeNotice));
   useEffect(() => {
@@ -139,9 +141,9 @@ export function MemberPortal() {
   }, [directoryAttempt]);
 
   const showRefreshedAccount = useEffectEvent((next: Account | null) => {
-    // Neither the warning nor its success notice identifies the reader.
+    // Account Home notices do not identify the reader.
     const changedReader = next?.uuid !== member?.uuid || next?.email !== member?.email;
-    if (notice === restoredNotice && changedReader) setNotice("");
+    if (changedReader && (notice === restoredNotice || notice === newsletterError)) setNotice("");
     if (screen === "email-suppressed" && (!next?.email_suppression.suppressed || changedReader)) {
       setScreen("account");
     }
@@ -217,6 +219,7 @@ export function MemberPortal() {
   const freeSignupAllowed = policy === "all";
   const guestAccount = screen === "account" && member === null && signinAllowed;
   const expired = guestAccount && notice === expiredSignIn;
+  const errorNotice = expired || notice === newsletterError;
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
   const choosingNewsletters = !!signupNewsletters;
@@ -444,11 +447,8 @@ export function MemberPortal() {
     } catch {
       if (location.hash !== requestedPage) return;
       if (requestingEmail) return setError("Failed to send verification email");
-      setError(
-        editingProfile
-          ? "Failed to update account details"
-          : "Failed to update newsletter settings",
-      );
+      if (accountScreen === "account" && fields.newsletters) return setNotice(newsletterError);
+      setError(editingProfile ? "Failed to update account details" : newsletterError);
     } finally {
       finishAction();
     }
@@ -807,11 +807,11 @@ export function MemberPortal() {
         {dialogError && <p role="alert">{dialogError}</p>}
         {accountNotice || (notice === signInNotice && member) || expired ? (
           <div
-            className={expired ? "member-email-notice expired" : "member-email-notice"}
-            data-testid={expired ? "popup-notification-error" : "popup-notification-success"}
+            className={errorNotice ? "member-email-notice error" : "member-email-notice"}
+            data-testid={errorNotice ? "popup-notification-error" : "popup-notification-success"}
           >
             <span
-              role={expired ? "alert" : "status"}
+              role={errorNotice ? "alert" : "status"}
               className={notice === restoredNotice ? "member-restored" : undefined}
             >
               {notice === signInNotice && (

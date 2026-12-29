@@ -31,11 +31,12 @@
     line-height: 18px;
     text-align: center;
   }
-  & .member-restored {
+  & .member-restored,
+  .member-account-home &.error {
     font-family: system-ui, sans-serif;
     letter-spacing: 0.2px;
   }
-  &.expired::before {
+  &.error::before {
     content: "!";
     background: #ff1a1a;
     border-radius: 0;
@@ -63,5 +64,20 @@
     padding: 0;
     cursor: pointer;
     font: 20px/1 sans-serif;
+  }
+}
+
+.member-account-home .member-email-notice.error {
+  min-height: 55px;
+  & button svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.2;
+    color: #aeaeae;
+    opacity: 0.8;
+  }
+  & button:hover,
+  & button:hover svg {
+    opacity: 1;
   }
 }

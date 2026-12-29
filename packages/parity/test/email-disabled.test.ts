@@ -18,6 +18,8 @@ import { pinnedPortal } from "../subscriber-browsers";
 
 const changed = import.meta.env.MODE === "changed";
 const client = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
+const failure = "Failed to update newsletter settings";
+const refusal = { errors: [{ message: "Local refusal" }] };
 const visits = viewports.flatMap((viewport) =>
   [
     "ordinary",
@@ -27,12 +29,25 @@ const visits = viewports.flatMap((viewport) =>
     "single-enable",
     "single-rejoin",
     "single-unselected",
+    "single-retry",
   ].map((visit) => ({
     viewport,
     visit,
     scene: visit + "-" + viewport.width,
   })),
 );
+
+async function refuseSelection(reader: Page, origin: string) {
+  // Intercept only the first edit. The retry reaches this publication.
+  await reader.route(
+    origin + "/members/api/member/",
+    (route) =>
+      route.request().method() === "PUT"
+        ? route.fulfill({ status: 500, json: refusal })
+        : route.fallback(),
+    { times: 1 },
+  );
+}
 
 async function subscribeToOnlyNewsletter(staff: Page, reader: Page, mailUrl: string) {
   await setMode(staff, "off");
@@ -64,7 +79,8 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
   const disabled = visit !== "ordinary";
   const single = visit.startsWith("single-");
   const unselected = visit === "single-unselected";
-  const change = unselected || visit === "single-rejoin";
+  const retry = visit === "single-retry";
+  const change = unselected || visit === "single-rejoin" || retry;
   const restore = visit === "restore" || visit === "single-enable" || unselected;
   await withMemberPublication(
     async ({ page: staff, password, owner, openViewer, mailUrl, origin, disableMemberEmail }) => {
@@ -209,7 +225,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
             .soft(changed ? "Emails Manage" : visible, stage + " row")
             .toBe("Emails " + description + " Manage");
         }
-        if (change && stage !== "success") {
+        if (change && stage !== "success" && stage !== "refused") {
           const notices = portal
             .locator(
               '[data-testid^="popup-notification"], [aria-label="Close notification"], [role="alert"]',
@@ -220,30 +236,63 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         await capture(stage);
       }
 
-      async function changeSelection(selected: boolean) {
-        const stage = selected ? "rejoined" : "left";
+      async function checkFocus(stage: string, focused: boolean) {
+        const focus = await toggle.evaluate((el) => [
+          el.ownerDocument.activeElement === el,
+          el.matches(":focus-visible"),
+        ]);
+        expect.soft(changed ? [] : focus, stage + " keyboard focus").toEqual([focused, focused]);
+      }
+
+      async function checkRefusal() {
+        const popup = portal.getByTestId("popup-notification-error");
+        const error = popup.getByText(failure, { exact: true });
+        await error.waitFor({ timeout: 5000 });
+        const close = popup.getByRole("button", { name: "Close notification", exact: true });
+        expect.soft(changed ? "" : await error.innerText(), "Error popup").toBe(failure);
+        expect.soft(!changed && (await close.isVisible()), "Dismiss error").toBe(true);
+        expect
+          .soft(
+            changed || (await portal.getByTestId("popup-notification-success").isVisible()),
+            "No success",
+          )
+          .toBe(false);
+        await checkFocus("refused", true);
+        await home("refused", true);
+        const manual = viewport.width === 1280;
+        if (manual) await close.click({ timeout: 1500 });
+        await popup.waitFor({ state: "hidden", timeout: manual ? 1000 : 5000 });
+        await home("cleared", true);
+        await checkFocus("cleared", !manual);
+        await verify("refused", true);
+        expect.soft(changed ? [] : sequence, "Refusal without refresh").toEqual([put]);
+      }
+
+      async function changeSelection(stage: "left" | "rejoined" | "refused") {
+        const selected = stage === "rejoined";
         const selection = selected ? newsletters : [];
         // Account Home sends the public directory entry, whereas the separate
         // preferences page sends only IDs. Compare this publication's own row.
         let rows: unknown[] = [];
         if (selected) {
-          const key = (await (await fetch(origin + "/")).text()).match(
+          const contentKey = (await (await fetch(origin + "/")).text()).match(
             /data-key="([a-f0-9]+)"/,
           )?.[1];
-          assert(key, "Expected a publication key");
+          assert(contentKey, "Expected a publication key");
           const response = await fetch(
-            origin + "/ghost/api/content/newsletters/?limit=100&key=" + key,
+            origin + "/ghost/api/content/newsletters/?limit=100&key=" + contentKey,
           );
           expect(response.status).toBe(200);
           rows = (await response.json()).newsletters;
           expect(rows).toMatchObject(newsletters);
         }
+        if (stage === "refused") await refuseSelection(reader, origin);
         sequence.length = 0;
         const [saved] = await Promise.all([
           reader.waitForResponse(
             (r) => r.url() === origin + profilePath && r.request().method() === "PUT",
           ),
-          selected
+          selected || retry
             ? toggle.press(viewport.width === 1280 ? "Enter" : "Space")
             : toggle.getByText("Email newsletter", { exact: true }).click(),
         ]);
@@ -253,6 +302,11 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         expect
           .soft(changed ? {} : request.postDataJSON(), stage + " selection")
           .toEqual({ newsletters: rows });
+        if (stage === "refused") {
+          expect(saved.status()).toBe(500);
+          expect(await saved.json()).toEqual(refusal);
+          return checkRefusal();
+        }
         expect(saved.status()).toBe(200);
         const member = await saved.json();
         expect(member).toMatchObject({
@@ -264,15 +318,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         });
         await expect.poll(() => toggle.getAttribute("aria-pressed")).toBe(String(selected));
         await home(stage, true, selected);
-        if (selected) {
-          const focus = await toggle.evaluate((el) => [
-            el.ownerDocument.activeElement === el,
-            el.matches(":focus-visible"),
-          ]);
-          expect
-            .soft(changed ? [] : focus, "Keyboard focus after opting back in")
-            .toEqual([true, true]);
-        }
+        if (selected || retry) await checkFocus(stage, true);
         await verify(stage, true, selected);
         expect.soft(changed ? [] : sequence, stage + " without refresh").toEqual([put]);
       }
@@ -291,12 +337,17 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       await freshOpen(reader, "/#/portal/account");
       await home("initial", disabled);
       if (change) {
-        await changeSelection(false);
+        if (retry) await changeSelection("refused");
+        await changeSelection("left");
         await freshOpen(reader, "/#/portal/account");
         await home("reopened-off", true, false);
         await verify("reopened-off", true, false);
+        if (retry) {
+          expect.soft(changed ? [] : writes, "Refusal and a single retry").toEqual([put, put]);
+          return;
+        }
         if (!unselected) {
-          await changeSelection(true);
+          await changeSelection("rejoined");
           await freshOpen(reader, "/#/portal/account");
           await home("reopened", true);
           await verify("reopened", true);
@@ -431,7 +482,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         .soft(changed ? ["PUT"] : writes, restore ? "Restore once" : "Read-only visit")
         .toEqual(unselected ? [put, remove] : restore ? [remove] : []);
     },
-    { port: change ? 3023 : single ? 3021 : 3015 },
+    { port: retry ? 3025 : change ? 3023 : single ? 3021 : 3015 },
   );
 });
 
@@ -475,14 +526,16 @@ test("Single newsletter keeps its own switch beside the delivery warning", async
 });
 
 test.runIf(worker).each([
-  { subject: "Re-enable emails", restore: false },
-  { subject: "the delivery notice", restore: true },
-])("A focus refresh cannot transfer $subject to another reader", async ({ restore }) => {
+  { subject: "Re-enable emails", notice: "" },
+  { subject: "the delivery notice", notice: "You have been successfully resubscribed" },
+  { subject: "the newsletter error", notice: failure },
+])("A focus refresh cannot transfer $subject to another reader", async ({ notice }) => {
+  const restore = !!notice && notice !== failure;
   await withMemberPublication(
     async ({ page: staff, password, openViewer, mailUrl, origin, disableMemberEmail }) => {
       await staffLogin(staff, fixture.email, password);
       await singlePostFixture(staff.request, origin);
-      if (restore) await setMode(staff, "off");
+      if (notice) await setMode(staff, "off");
       const otherEmail = "passenger@example.test";
       const first = await openViewer();
       const second = await openViewer();
@@ -504,23 +557,31 @@ test.runIf(worker).each([
       await freshOpen(first, "/#/portal/account");
       const portal = portalRoot(first);
       await portal.getByText(readerEmail, { exact: true }).waitFor();
-      await portal.getByText("Manage", { exact: true }).click();
       const action = portal.getByRole("button", { name: "Re-enable emails", exact: true });
-      await action.waitFor();
-      const success = portal.getByText("You have been successfully resubscribed", { exact: true });
-      if (restore) {
-        await action.click();
-        await portal.getByText(readerEmail, { exact: true }).waitFor();
-        expect(await success.isVisible()).toBe(true);
+      if (notice === failure) {
+        await refuseSelection(first, origin);
+        await portal.getByText("Email newsletter", { exact: true }).click();
+        await portal.getByText(failure, { exact: true }).waitFor();
+      } else {
+        await portal.getByText("Manage", { exact: true }).click();
+        await action.waitFor();
+        if (restore) {
+          await action.click();
+          await portal.getByText(readerEmail, { exact: true }).waitFor();
+          expect(await portal.getByText(notice, { exact: true }).isVisible()).toBe(true);
+        }
       }
       // Another tab has signed in. Its reader still has disabled email.
       await first.context().addCookies(await second.context().cookies(second.url()));
       await first.evaluate(() => window.dispatchEvent(new Event("focus")));
       await portal.getByText(otherEmail, { exact: true }).waitFor();
       expect.soft(changed || (await action.isVisible()), "Previous action dismissed").toBe(false);
-      if (restore) {
+      if (notice) {
         expect
-          .soft(changed || (await success.isVisible()), "Previous notice dismissed")
+          .soft(
+            changed || (await portal.getByText(notice, { exact: true }).isVisible()),
+            "Previous notice dismissed",
+          )
           .toBe(false);
         await portal.getByText("Manage", { exact: true }).waitFor();
       }

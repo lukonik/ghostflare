@@ -101,6 +101,8 @@ If delivery is disabled on that publication, choose **Emails → Manage**. **Bac
 
 To [change the subscription while delivery is disabled](../packages/parity/README.md#change-the-sole-subscription-while-delivery-is-disabled), switch **Email newsletter** off on Account Home. Help disappears and the warning remains. Switching it on again restores help and leaves delivery disabled. If you choose **Re-enable emails** while unsubscribed, the confirmation says “You have been successfully resubscribed” but the newsletter stays off. Check the switch to see your saved choice.
 
+If the publication [refuses the change](../packages/parity/README.md#retry-a-refused-newsletter-change), Account Home shows “Failed to update newsletter settings”. Close the notice or wait for it to disappear. The switch still shows the saved choice. Activate it again to retry.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe

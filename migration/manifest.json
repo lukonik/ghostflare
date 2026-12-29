@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233
+          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234
         ],
         "status": "in-progress",
         "evidence": [
@@ -6238,7 +6238,8 @@
           "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · At both widths on both Ghost clients and the corrected Worker, Back kept the warning. Re-enable emails opened preferences with a notice and kept Sunday digest and Comments on.",
           "#231 · G16a · migration/remediation/G16a-newsletter-help.md · packages/parity/test/newsletter-help.test.ts · Both Ghost clients and the corrected Worker opened help by click and keyboard at both widths with ordinary and disabled delivery. Back and reopening kept the same subscriber and choices without writes.",
           "#232 · G16a · migration/remediation/G16a-single-restore.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker retained the success notice on Account Home at both widths. Back kept delivery disabled. Re-enable emails cleared only the delivery flag and preserved the newsletter, comment preference and separate sessions.",
-          "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths."
+          "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths.",
+          "#234 · G16a · migration/remediation/G16a-single-retry.md · packages/parity/test/email-disabled.test.ts · Compare a local 500 and one real opt-out at 1280 and 390 pixels on both Ghost Portal clients and the Worker. Check the switch, help, warning, focus, both APIs, identities and inboxes before retry and after reopening."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6272,7 +6273,8 @@
           "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review found that a focus refresh could transfer the action to another reader. The new two-reader check failed on the first fix and passed after returning to Account Home on a change of identity. The single-newsletter help link remains open.",
           "#231 · G16a · migration/remediation/G16a-newsletter-help.md · Independent code review checked the two buttons and Back destinations. Visual review found a keyboard outline around Worker help. The first build failed the outline check at both widths. Wider help design and newsletter edits remain separate.",
           "#232 · G16a · migration/remediation/G16a-single-restore.md · Independent review required the disabled heading while waiting for the profile. Visual review found the restored switch dimmed under the pointer. The two-reader checks cover the action and notice. Provider removal remains open.",
-          "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent review checked the switch and separate notices. Visual review found lost keyboard focus after opt-in. Both widths failed the new focus check on the first correction. Failed saves remain open."
+          "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent review checked the switch and separate notices. Visual review found lost keyboard focus after opt-in. Both widths failed the new focus check on the first correction. Failed saves remain open.",
+          "#234 · G16a · migration/remediation/G16a-single-retry.md · Independent review found a weakened timing check in the switched-reader restoration case. Restored the immediate assertion. The new focus case checks that another reader never inherits the refusal. Exact animation timing and delayed requests remain open."
         ],
         "operations": [
           {
@@ -7466,6 +7468,54 @@
             "target": "apps/worker/src/members/portal.css · Outline the full row from the focused switch. apps/worker/src/members/account.tsx keeps the button focusable during a save.",
             "gaps": ["G16"],
             "issues": [233]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/email-newsletter-action.tsx",
+            "operation": "Retain the sole selection and help after refusal and accept another keyboard opt-out",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Render from the saved member and keep focus while the selection is submitted. Hide help only after the successful retry.",
+            "gaps": ["G16"],
+            "issues": [234]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Reject a failed newsletter PUT and submit the same empty selection on retry",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Check the member response before reading a saved account. Retain the reader precondition on both attempts.",
+            "gaps": ["G16"],
+            "issues": [234]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Report a refused single newsletter opt-out without replacing the member or confirming success",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Show the newsletter error on Account Home and release the pending action. The successful retry replaces the member without a notice.",
+            "gaps": ["G16"],
+            "issues": [234]
+          },
+          {
+            "path": "clients/portal/src/components/common/popup-notification.jsx",
+            "operation": "Allow manual and automatic dismissal of the failed newsletter settings notice",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Use the timed account popup with the error message and a separate close button. Clear the notice when the reader changes.",
+            "gaps": ["G16"],
+            "issues": [234]
+          },
+          {
+            "path": "clients/portal/src/components/notification.styles.ts",
+            "operation": "Distinguish the failed opt-out from a successful save with a warning icon",
+            "classification": "port",
+            "target": "apps/worker/src/members/email-notice.css · Use the red warning triangle on the error popup at both widths.",
+            "gaps": ["G16"],
+            "issues": [234]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Keep the delivery warning and Manage through newsletter refusal, dismissal and retry",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Continue to show Manage while delivery is disabled independently of the retry result.",
+            "gaps": ["G16"],
+            "issues": [234]
           }
         ]
       }
