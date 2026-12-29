@@ -91,11 +91,9 @@ export function MemberPortal() {
   const accountNotice =
     notice === inboxNotice ||
     notice === profileNotice ||
+    notice === restoredNotice ||
     (screen === "account/newsletters" &&
-      (notice === newsletterNotice ||
-        notice === commentNotice ||
-        notice === unsubscribeNotice ||
-        notice === restoredNotice));
+      (notice === newsletterNotice || notice === commentNotice || notice === unsubscribeNotice));
   useEffect(() => {
     if (!accountNotice && notice !== signInNotice && notice !== expiredSignIn) return;
     // Keep the retry link available until the reader acts or closes the warning.
@@ -141,14 +139,10 @@ export function MemberPortal() {
   }, [directoryAttempt]);
 
   const showRefreshedAccount = useEffectEvent((next: Account | null) => {
-    // The warning omits the address. Never leave its action open for a
-    // different reader after another tab changes the account.
-    if (
-      screen === "email-suppressed" &&
-      (!next?.email_suppression.suppressed ||
-        next.uuid !== member?.uuid ||
-        next.email !== member.email)
-    ) {
+    // Neither the warning nor its success notice identifies the reader.
+    const changedReader = next?.uuid !== member?.uuid || next?.email !== member?.email;
+    if (notice === restoredNotice && changedReader) setNotice("");
+    if (screen === "email-suppressed" && (!next?.email_suppression.suppressed || changedReader)) {
       setScreen("account");
     }
     setMember(next);
@@ -472,6 +466,9 @@ export function MemberPortal() {
       });
       if (response.status === 409 || response.status === 401) return location.reload();
       if (response.status !== 204) throw new Error("Delivery unavailable");
+      // Back to Account Home retains the DELETE notice. Switching to
+      // preferences creates a new notice after the profile refresh instead.
+      if (!showPreferences && location.hash === requestedPage) setNotice(restoredNotice);
       const refreshed = await fetch(memberEndpoint, { cache: "no-store" });
       if (refreshed.status === 204) return location.reload();
       if (refreshed.status !== 200) throw new Error("Account unavailable");
@@ -485,6 +482,7 @@ export function MemberPortal() {
       if (showPreferences) setNotice(restoredNotice);
     } catch {
       if (location.hash !== requestedPage) return;
+      setNotice("");
       setScreen("account");
       setError("Your email has failed to resubscribe, please try again");
     } finally {

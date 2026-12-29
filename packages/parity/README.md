@@ -1026,7 +1026,7 @@ At each width, expect 14 deliberate differences for **code** and 28 for **expiry
 
 ## Compare Account Home with disabled email
 
-Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 free. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
+Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3022 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
@@ -1054,7 +1054,15 @@ The [comparison](test/email-disabled.test.ts) selects Sunday digest alone. In th
 
 The same commands include two more visits with no mail provider or provider suppression record. To repeat just these visits, add `-t 'restore-'` to each parity command. Choose **Re-enable emails** on the explanation. Expect one bodyless `DELETE /members/api/member/suppression/`, an empty 204 and a fresh account read. **Email preferences** should show a success notice, Sunday digest and Comments on, and the default newsletter off. Dismiss the notice on desktop and wait for it to disappear on mobile. Check the ordinary Emails row after Back and after a fresh visit. Verify both APIs, inboxes, reader identity and separate owner access.
 
-Expect 17 deliberate differences per ordinary or disabled visit, two in the single-newsletter case and 30 per restoration. Each Ghost client should catch 130 differences and pass seven restored visits. The Worker also checks that a change of reader on focus dismisses the previous warning, for 131 differences and eight restored visits. Pair the 30 views per client in `test-results/email-disabled/` by step, fixture and width. The [results and limits](../../migration/remediation/G16a-email-restore.md) cover the local delivery flag. These visits do not send a newsletter.
+For the seven visits above, expect 17 deliberate differences per ordinary or disabled visit, two in the single-newsletter case and 30 per restoration. That gives 130 differences and 30 views per client. The [results and limits](../../migration/remediation/G16a-email-restore.md) cover the local delivery flag. These visits do not send a newsletter.
+
+### Restore delivery with one newsletter
+
+The [same commands](#compare-account-home-with-disabled-email) include four more visits. To isolate them, add `-t 'single-(back|enable)-'` to both parity commands. Start each visit with one newsletter and comments off. Sign up a free subscriber and set only the local disabled flag. Leave the provider unconfigured and its suppression list empty.
+
+At 1280 and 390 pixels open **Emails → Manage**. On one visit choose **Back**. The warning should remain without a profile refresh or write. On another choose **Re-enable emails**. The comparison holds the profile request briefly to check the success notice on **Emails disabled** after the 204. When the profile returns, expect the same notice on Account Home. Dismiss it on desktop and let it disappear on mobile. Check the switch on hover and reopen the account. The warning and **Manage** should be gone. **Subscribed** and **Not receiving emails?** should remain. Verify both APIs, identities, inboxes and the stored comment preference.
+
+Expect 24 altered results per Back visit and 37 per restoration. Pair the 18 new views per client in `test-results/email-disabled/` by action, step and width. The full file has 252 deliberate differences and 11 passing visits per Ghost client. The Worker also checks that changing readers on focus transfers neither the action nor the notice, for 255 differences and 13 passing visits. See [results and limits](../../migration/remediation/G16a-single-restore.md).
 
 ### Open help from the single newsletter
 

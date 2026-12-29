@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import type { Page } from "playwright";
+import { assert, expect, test } from "vitest";
 import { json, readerEmail, setMode, staffLogin } from "../comment-fixture";
 import { fixture } from "../fixture";
 import {
@@ -18,23 +19,51 @@ import { pinnedPortal } from "../subscriber-browsers";
 const changed = import.meta.env.MODE === "changed";
 const client = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
 const visits = viewports.flatMap((viewport) =>
-  ["ordinary", "disabled", "restore"].map((visit) => ({
+  ["ordinary", "disabled", "restore", "single-back", "single-enable"].map((visit) => ({
     viewport,
     visit,
     scene: visit + "-" + viewport.width,
   })),
 );
 
+async function subscribeToOnlyNewsletter(staff: Page, reader: Page, mailUrl: string) {
+  await setMode(staff, "off");
+  await reader.goto("/");
+  await requestLink(reader, "signup", readerEmail);
+  await followLink(reader, mailUrl, "signup", 1, readerEmail);
+  const uuid = await identity(reader, true, readerEmail);
+  assert(uuid);
+  async function list() {
+    const result = await json(await staff.request.get(admin + "members/"), 200, "Directory");
+    return result.members;
+  }
+  const entries = await list();
+  expect(entries).toMatchObject([
+    {
+      uuid,
+      email: readerEmail,
+      subscribed: true,
+      newsletters: [{ name: fixture.site }],
+      email_suppression: { suppressed: false, info: null },
+    },
+  ]);
+  const [{ id, newsletters }] = entries;
+  assert(id && newsletters[0].id);
+  return { uuid, id, list, newsletters: [{ id: newsletters[0].id, name: fixture.site }] };
+}
+
 test.each(visits)("Account Home email delivery / $scene", async ({ viewport, visit, scene }) => {
   const disabled = visit !== "ordinary";
-  const restore = visit === "restore";
+  const single = visit.startsWith("single-");
+  const restore = visit === "restore" || visit === "single-enable";
   await withMemberPublication(
     async ({ page: staff, password, owner, openViewer, mailUrl, origin, disableMemberEmail }) => {
       await staffLogin(staff, fixture.email, password);
       await singlePostFixture(staff.request, origin);
       const reader = await openViewer();
       await reader.setViewportSize(viewport);
-      const { uuid, newsletters, id, list } = await subscribeToDigest(staff, reader, mailUrl);
+      const subscribe = single ? subscribeToOnlyNewsletter : subscribeToDigest;
+      const { uuid, newsletters, id, list } = await subscribe(staff, reader, mailUrl);
       // Ghost also mails the owner during setup. Freeze those messages before
       // changing the flag and require exactly one member link in either fixture.
       const initialMail = await memberMail(mailUrl, [readerEmail, fixture.email]);
@@ -116,15 +145,55 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       }
 
       async function home(stage: string, suppressed: boolean) {
-        const description = suppressed ? warning : "Update your preferences";
         await portal.getByText("Your account", { exact: true }).waitFor();
         await portal.getByText(readerEmail, { exact: true }).waitFor();
-        await manage.getByText("Emails", { exact: true }).waitFor();
-        await manage.getByText("Manage", { exact: true }).waitFor();
-        const visible = (await manage.innerText()).replace(/\s+/g, " ").trim();
-        expect
-          .soft(changed ? "Emails Manage" : visible, stage + " row")
-          .toBe("Emails " + description + " Manage");
+        if (single) {
+          const toggle = portal.locator("[aria-pressed]").filter({ hasText: "Email newsletter" });
+          await toggle.waitFor();
+          expect(await toggle.isEnabled()).toBe(true);
+          expect(await toggle.innerText()).toMatch(/\bSubscribed\b/);
+          expect
+            .soft(changed ? null : await toggle.getAttribute("aria-pressed"), stage + " switch")
+            .toBe("true");
+          const help = portal.getByRole("button", { name: "Not receiving emails?", exact: true });
+          expect.soft(!changed && (await help.isVisible()), stage + " shortcut").toBe(true);
+          expect(await help.isEnabled()).toBe(true);
+          if (stage === "dismissed") {
+            // After Re-enable the pointer can land on the switch as Home replaces Manage.
+            const appearance = () =>
+              toggle.evaluate((el) => {
+                const style = getComputedStyle(el);
+                return [
+                  style.opacity,
+                  style.backgroundColor,
+                  getComputedStyle(el.parentElement!).backgroundColor,
+                ];
+              });
+            await reader.mouse.move(0, 0);
+            const resting = await appearance();
+            await toggle.hover();
+            expect(await toggle.evaluate((el) => el.matches(":hover"))).toBe(true);
+            expect.soft(await appearance(), "Restored switch on hover").toEqual(resting);
+          }
+          expect(new URL(reader.url()).hash).toBe("#/portal/account");
+          expect(await portal.getByText("Email preferences", { exact: true }).isVisible()).toBe(
+            false,
+          );
+        }
+        if (single && !suppressed) {
+          expect.soft(changed || (await manage.isVisible()), stage + " Manage").toBe(false);
+          expect(
+            await portal.getByText(/You're (currently )?not receiving emails/).isVisible(),
+          ).toBe(false);
+        } else {
+          const description = suppressed ? warning : "Update your preferences";
+          await manage.getByText("Emails", { exact: true }).waitFor();
+          await manage.getByText("Manage", { exact: true }).waitFor();
+          const visible = (await manage.innerText()).replace(/\s+/g, " ").trim();
+          expect
+            .soft(changed ? "Emails Manage" : visible, stage + " row")
+            .toBe("Emails " + description + " Manage");
+        }
         await capture(stage);
       }
 
@@ -171,8 +240,29 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       const success = portal.getByText("You have been successfully resubscribed", {
         exact: true,
       });
+      sequence.length = 0;
       if (restore) {
-        sequence.length = 0;
+        let notifiedBeforeRefresh = false;
+        if (single) {
+          // Let Portal render the DELETE result before releasing the profile read.
+          await reader.route(
+            origin + profilePath,
+            async (route) => {
+              try {
+                const visible = await success.waitFor({ timeout: 1500 }).then(
+                  () => true,
+                  () => false,
+                );
+                notifiedBeforeRefresh =
+                  visible &&
+                  (await portal.getByText("Emails disabled", { exact: true }).isVisible());
+              } finally {
+                await route.continue();
+              }
+            },
+            { times: 1 },
+          );
+        }
         const [removed, refreshed] = await Promise.all([
           reader.waitForResponse(
             (r) =>
@@ -201,8 +291,14 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         expect
           .soft(changed ? null : profile.email_suppression, "Refreshed status")
           .toEqual({ suppressed: false, info: null });
+        if (single) {
+          expect.soft(!changed && notifiedBeforeRefresh, "Success before refresh").toBe(true);
+          await home("success", false);
+        } else {
+          await portal.getByText("Email preferences", { exact: true }).waitFor();
+          await choices();
+        }
         await success.waitFor();
-        await portal.getByText("Email preferences", { exact: true }).waitFor();
         expect
           .soft(changed ? [] : sequence, "Restore and refresh")
           .toEqual([remove, "GET " + profilePath]);
@@ -218,28 +314,30 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
           return range.getClientRects().length;
         });
         expect(lines, "Delivery notice fits on one line").toBe(1);
-        await choices();
-        await capture("success");
+        if (!single) await capture("success");
         const close = portal.getByRole("button", { name: "Close notification", exact: true });
         expect.soft(!changed && (await close.isVisible()), "Dismiss notice").toBe(true);
         if (viewport.width === 1280) await close.click();
         await success.waitFor({ state: "hidden", timeout: 5000 });
-        await capture("preferences");
+        if (!single) await capture("preferences");
         await verify("after restoring", false);
       }
-      await back.click();
+      if (!single || !restore) await back.click();
       const stillDisabled = disabled && !restore;
-      await home("back", stillDisabled);
+      await home(single && restore ? "dismissed" : "back", stillDisabled);
+      if (single && !restore)
+        expect.soft(changed ? [remove] : sequence, "Back without refresh").toEqual([]);
       expect(await success.isVisible()).toBe(false);
-      await verify("after Back", stillDisabled);
+      await verify("after return", stillDisabled);
       await freshOpen(reader, "/#/portal/account");
       await home("reopened", stillDisabled);
+      expect(await success.isVisible()).toBe(false);
       await verify("reopened", stillDisabled);
       expect
         .soft(changed ? ["PUT"] : writes, restore ? "Restore once" : "Read-only visit")
         .toEqual(restore ? [remove] : []);
     },
-    { port: 3015 },
+    { port: single ? 3021 : 3015 },
   );
 });
 
@@ -282,45 +380,59 @@ test("Single newsletter keeps its own switch beside the delivery warning", async
   );
 });
 
-test.runIf(worker)(
-  "A focus refresh cannot transfer Re-enable emails to another reader",
-  async () => {
-    await withMemberPublication(
-      async ({ page: staff, password, openViewer, mailUrl, origin, disableMemberEmail }) => {
-        await staffLogin(staff, fixture.email, password);
-        await singlePostFixture(staff.request, origin);
-        const otherEmail = "passenger@example.test";
-        const first = await openViewer();
-        const second = await openViewer();
-        for (const [page, address, count] of [
-          [first, readerEmail, 1],
-          [second, otherEmail, 2],
-        ] as const) {
-          await page.goto("/");
-          await requestLink(page, "signup", address);
-          await followLink(page, mailUrl, "signup", count, address);
-        }
-        async function readers() {
-          const result = await json(await staff.request.get(admin + "members/"), 200, "Directory");
-          expect(result.members).toHaveLength(2);
-          return result.members;
-        }
-        for (const entry of await readers()) await disableMemberEmail(entry.id);
-        await first.bringToFront();
-        await freshOpen(first, "/#/portal/account");
-        const portal = portalRoot(first);
+test.runIf(worker).each([
+  { subject: "Re-enable emails", restore: false },
+  { subject: "the delivery notice", restore: true },
+])("A focus refresh cannot transfer $subject to another reader", async ({ restore }) => {
+  await withMemberPublication(
+    async ({ page: staff, password, openViewer, mailUrl, origin, disableMemberEmail }) => {
+      await staffLogin(staff, fixture.email, password);
+      await singlePostFixture(staff.request, origin);
+      if (restore) await setMode(staff, "off");
+      const otherEmail = "passenger@example.test";
+      const first = await openViewer();
+      const second = await openViewer();
+      for (const [page, address, count] of [
+        [first, readerEmail, 1],
+        [second, otherEmail, 2],
+      ] as const) {
+        await page.goto("/");
+        await requestLink(page, "signup", address);
+        await followLink(page, mailUrl, "signup", count, address);
+      }
+      async function readers() {
+        const result = await json(await staff.request.get(admin + "members/"), 200, "Directory");
+        expect(result.members).toHaveLength(2);
+        return result.members;
+      }
+      for (const entry of await readers()) await disableMemberEmail(entry.id);
+      await first.bringToFront();
+      await freshOpen(first, "/#/portal/account");
+      const portal = portalRoot(first);
+      await portal.getByText(readerEmail, { exact: true }).waitFor();
+      await portal.getByText("Manage", { exact: true }).click();
+      const action = portal.getByRole("button", { name: "Re-enable emails", exact: true });
+      await action.waitFor();
+      const success = portal.getByText("You have been successfully resubscribed", { exact: true });
+      if (restore) {
+        await action.click();
         await portal.getByText(readerEmail, { exact: true }).waitFor();
-        await portal.getByText("Manage", { exact: true }).click();
-        const action = portal.getByRole("button", { name: "Re-enable emails", exact: true });
-        await action.waitFor();
-        // Another tab has signed in. Both readers would see the same warning.
-        await first.context().addCookies(await second.context().cookies(second.url()));
-        await first.evaluate(() => window.dispatchEvent(new Event("focus")));
-        await portal.getByText(otherEmail, { exact: true }).waitFor();
-        expect.soft(changed || (await action.isVisible()), "Previous action dismissed").toBe(false);
-        for (const entry of await readers()) expect(entry.email_suppression.suppressed).toBe(true);
-      },
-      { port: 3015 },
-    );
-  },
-);
+        expect(await success.isVisible()).toBe(true);
+      }
+      // Another tab has signed in. Its reader still has disabled email.
+      await first.context().addCookies(await second.context().cookies(second.url()));
+      await first.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await portal.getByText(otherEmail, { exact: true }).waitFor();
+      expect.soft(changed || (await action.isVisible()), "Previous action dismissed").toBe(false);
+      if (restore) {
+        expect
+          .soft(changed || (await success.isVisible()), "Previous notice dismissed")
+          .toBe(false);
+        await portal.getByText("Manage", { exact: true }).waitFor();
+      }
+      for (const entry of await readers())
+        expect(entry.email_suppression.suppressed).toBe(!restore || entry.email === otherEmail);
+    },
+    { port: 3015 },
+  );
+});

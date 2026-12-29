@@ -8873,6 +8873,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 232,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.tsx",
+        "Return to Account Home after restoring email with one newsletter and comments off",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Show the successful removal before refreshing the profile and preserve the notice on Back to Account Home",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the delivery notice on Account Home by hand or after its timeout",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Remove the warning and Manage after the refreshed profile shows ordinary delivery with comments off",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-newsletter-action.tsx",
+        "Keep the switch selected and help available after re-enabling delivery to a subscriber",
+      ],
+      [
+        "clients/portal/src/components/frame.styles.ts",
+        "Keep the restored newsletter row and switch at their resting colors when the pointer lands on the row",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

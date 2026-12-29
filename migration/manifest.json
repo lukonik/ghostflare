@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231
+          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232
         ],
         "status": "in-progress",
         "evidence": [
@@ -6236,7 +6236,8 @@
           "#228 · G16a · migration/remediation/G16a-code-expiry.md · packages/parity/test/email-signout.test.ts · Both Ghost clients and the Worker showed the expired login warning and retry link at both widths. A new request returned the free subscriber to Source with the same address and choices.",
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · packages/parity/test/email-disabled.test.ts · Both Portal clients and the Worker distinguish the ordinary preferences from the disabled delivery explanation at both widths. Back and reopening preserve the row and member choices.",
           "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · At both widths on both Ghost clients and the corrected Worker, Back kept the warning. Re-enable emails opened preferences with a notice and kept Sunday digest and Comments on.",
-          "#231 · G16a · migration/remediation/G16a-newsletter-help.md · packages/parity/test/newsletter-help.test.ts · Both Ghost clients and the corrected Worker opened help by click and keyboard at both widths with ordinary and disabled delivery. Back and reopening kept the same subscriber and choices without writes."
+          "#231 · G16a · migration/remediation/G16a-newsletter-help.md · packages/parity/test/newsletter-help.test.ts · Both Ghost clients and the corrected Worker opened help by click and keyboard at both widths with ordinary and disabled delivery. Back and reopening kept the same subscriber and choices without writes.",
+          "#232 · G16a · migration/remediation/G16a-single-restore.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker retained the success notice on Account Home at both widths. Back kept delivery disabled. Re-enable emails cleared only the delivery flag and preserved the newsletter, comment preference and separate sessions."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6268,7 +6269,8 @@
           "#228 · G16a · migration/remediation/G16a-code-expiry.md · Independent review checked the account destination and direct retry. Later welcome feedback and URL cleanup on Source remain open.",
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · Independent review found a missing single-newsletter switch. The corrected Worker keeps both controls. Visual review covered 18 matched sets. Re-enabling delivery and the missing help link remain open.",
           "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review found that a focus refresh could transfer the action to another reader. The new two-reader check failed on the first fix and passed after returning to Account Home on a change of identity. The single-newsletter help link remains open.",
-          "#231 · G16a · migration/remediation/G16a-newsletter-help.md · Independent code review checked the two buttons and Back destinations. Visual review found a keyboard outline around Worker help. The first build failed the outline check at both widths. Wider help design and newsletter edits remain separate."
+          "#231 · G16a · migration/remediation/G16a-newsletter-help.md · Independent code review checked the two buttons and Back destinations. Visual review found a keyboard outline around Worker help. The first build failed the outline check at both widths. Wider help design and newsletter edits remain separate.",
+          "#232 · G16a · migration/remediation/G16a-single-restore.md · Independent review required the disabled heading while waiting for the profile. Visual review found the restored switch dimmed under the pointer. The two-reader checks cover the action and notice. Provider removal remains open."
         ],
         "operations": [
           {
@@ -7358,6 +7360,54 @@
             "target": "apps/worker/src/members/portal.css · Limit the outline reset to the focused dialog that contains newsletter help.",
             "gaps": ["G16"],
             "issues": [231]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-suppressed-page.tsx",
+            "operation": "Return to Account Home after restoring email with one newsletter and comments off",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Use the single-newsletter return path after refreshing the same member.",
+            "gaps": ["G16"],
+            "issues": [232]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Show the successful removal before refreshing the profile and preserve the notice on Back to Account Home",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Show the notice on 204 and clear it on a failed refresh or a change of reader.",
+            "gaps": ["G16"],
+            "issues": [232]
+          },
+          {
+            "path": "clients/portal/src/components/common/popup-notification.jsx",
+            "operation": "Dismiss the delivery notice on Account Home by hand or after its timeout",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Use the same dismissible notice on Account Home as on the preferences screen.",
+            "gaps": ["G16"],
+            "issues": [232]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Remove the warning and Manage after the refreshed profile shows ordinary delivery with comments off",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Keep Manage while disabled and remove it when the sole newsletter needs no preferences page.",
+            "gaps": ["G16"],
+            "issues": [232]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/email-newsletter-action.tsx",
+            "operation": "Keep the switch selected and help available after re-enabling delivery to a subscriber",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Keep the controls available without changing the active newsletter.",
+            "gaps": ["G16"],
+            "issues": [232]
+          },
+          {
+            "path": "clients/portal/src/components/frame.styles.ts",
+            "operation": "Keep the restored newsletter row and switch at their resting colors when the pointer lands on the row",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Exclude the single newsletter from row shading and switch dimming on hover.",
+            "gaps": ["G16"],
+            "issues": [232]
           }
         ]
       }

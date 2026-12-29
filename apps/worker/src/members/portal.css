@@ -235,7 +235,7 @@
   & .member-row + .member-row {
     border-top: 1px solid #e5e5e5;
   }
-  & .member-row:not(:disabled):hover {
+  & .member-row:not(:disabled, .member-newsletter):hover {
     opacity: 1;
     background: #f8f8f8;
   }
@@ -341,6 +341,9 @@
     & button {
       padding: 0;
       text-align: left;
+    }
+    & [aria-pressed]:enabled:hover {
+      opacity: 1;
     }
     /* Keep the row clickable while giving help its own focus and hit target. */
     & [aria-pressed]::before {
