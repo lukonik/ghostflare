@@ -339,6 +339,72 @@ async function checkBuiltFilters(
     assert(list);
     return list;
   };
+  if (["nql", "changed-nql-order"].includes(import.meta.env.MODE)) {
+    // The featured post must stay last even when its slug would sort first.
+    const featured = await create("posts", {
+      ...common,
+      title: "Featured ferry",
+      slug: "builder-aboard",
+      featured: true,
+    });
+    expect(featured.slug).toBe("builder-aboard");
+    const list = listFilter([
+      second.slug,
+      outside.slug,
+      draft.slug,
+      pageRecord.slug,
+      featured.slug,
+      near.slug,
+      first.slug,
+    ]);
+    // The first occurrence sets priority and the last sets direction.
+    for (const [order, rows] of [
+      ["featured asc,featured desc,slug asc", [featured, first, second, near]],
+      ["featured desc,featured asc,slug asc", [first, second, near, featured]],
+      ["featured desc,slug asc,featured asc", [first, second, near, featured]],
+      ["featured asc,slug desc,featured desc", [featured, near, second, first]],
+    ] as const) {
+      const result = await successful(
+        posts.browse({ filter: list, order, page: 1, limit: 4, fields: "slug" }),
+        order,
+      );
+      expect([...result], order).toEqual(rows.map(({ slug }) => ({ slug })));
+    }
+    for (const count of [15, 16, 17]) {
+      for (const direction of ["asc", "desc"]) {
+        const rows = direction === "asc" ? [first, second, near] : [near, second, first];
+        rows.push(featured);
+        const terms = [...Array<string>(count - 1).fill("featured asc"), "slug " + direction];
+        const changed = import.meta.env.MODE === "changed-nql-order";
+        const reverse = direction === "asc" ? "desc" : "asc";
+        const order = (changed ? [...terms.slice(0, -1), "slug " + reverse] : terms).join(",");
+        for (const page of [1, 2]) {
+          const label = count + " clauses, slug " + direction + ", page " + page;
+          const result = await successful(
+            posts.browse({ filter: list, order, page, limit: 2, fields: "id,slug,featured" }),
+            label,
+          );
+          expect.soft([...result], label).toEqual(
+            rows.slice((page - 1) * 2, page * 2).map(({ id, slug }) => ({
+              id,
+              slug,
+              featured: id === featured.id,
+            })),
+          );
+          expect(result.meta, label).toEqual({
+            pagination: {
+              page,
+              limit: 2,
+              pages: 2,
+              total: 4,
+              next: page === 1 ? 2 : null,
+              prev: page === 2 ? 1 : null,
+            },
+          });
+        }
+      }
+    }
+  }
   const invalidFilters = [predicate(""), quotedTag];
   for (const size of [99, 100, 101, 243]) {
     const slugs = [
@@ -481,7 +547,9 @@ test("An unchanged Ghost client can query published posts without exposing prote
     if (["nql", "changed-nql-relations"].includes(import.meta.env.MODE)) {
       await checkNestedRelations(client.posts, first, second, members, paid);
     }
-    if (["nql", "changed-nql", "changed-nql-list"].includes(import.meta.env.MODE)) {
+    if (
+      ["nql", "changed-nql", "changed-nql-list", "changed-nql-order"].includes(import.meta.env.MODE)
+    ) {
       await checkBuiltFilters(client.posts, create);
     }
     const read = (options?: Fields) =>

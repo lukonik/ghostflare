@@ -18,6 +18,8 @@ The [Phase 8 audit](audit/README.md) reconciles these historical findings agains
 
 ### G01
 
+**G01c · Repeated order keys in a Content post query · [#276](https://github.com/lukonik/ghostflare/issues/276) · 29 December 2026.** The [ordered page comparison](remediation/G01c-order.md) checks both directions at 15, 16 and 17 terms. Repeated terms no longer consume the distinct-key limit for Content posts. Other joins, longer expressions and hosted measurements remain open.
+
 **G01c · Nested primary tag and author filters · [#267](https://github.com/lukonik/ghostflare/issues/267) · 29 December 2026.** The [nested filter comparison](remediation/G01c-relations.md) checks an author and tag around a primary-tag or featured condition. Each local read used six statements and at most eight bindings. Long order expressions, other joins and hosted limits remain open.
 
 **G01c · List order across 99 to 243 slugs · [#258](https://github.com/lukonik/ghostflare/issues/258) · 29 December 2026.** The [larger slug lists](remediation/G01c-slug-lists.md) compare repeated entries, explicit order, tag filtering, pagination and malformed input. Local binding counts are for one projected page. Other joins, deep grouping, long orders and result limits remain open.
@@ -438,6 +440,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12c · Newsletter totals for an owner · [#275](https://github.com/lukonik/ghostflare/issues/275) · 29 December 2026.** The [seven count combinations](remediation/G12c-newsletter-counts.md) distinguish everyone on a list from members who can receive email. Slug projection drops the counts. Other fields, roles, writes and larger directories remain open.
 
 **G12c · An owner browsing active and archived newsletters · [#266](https://github.com/lukonik/ghostflare/issues/266) · 29 December 2026.** The [Owner comparison](remediation/G12c-admin-newsletters.md) covers ordering, scope, projection, pagination and unchanged member choices. Other roles, counts, long directories and filter combinations remain open.
 
@@ -980,6 +984,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 
 ### G16
 
+**G16a · Closing the signup confirmation · [#274](https://github.com/lukonik/ghostflare/issues/274) · 29 December 2026.** The [confirmation comparison](remediation/G16a-signup-confirmation.md) checks the envelope, three-minute reminder, privacy, keyboard dismissal and return to Source with Name on and off. Desktop placement, referrer suppression, attribution and owner mail remain open.
+
 **G16a · Email-only retry after an expired signup · [#265](https://github.com/lukonik/ghostflare/issues/265) · 29 December 2026.** The [retry with Name disabled](remediation/G16a-signup-no-name.md) checks the only visible field, focus and the empty name through to a free account. The prompt, hidden phone field, attribution and owner mail still differ.
 
 **G16a · Name on the retry form · [#256](https://github.com/lukonik/ghostflare/issues/256) · 29 December 2026.** The [required Name comparison](remediation/G16a-signup-name.md) covers refusal and correction on the expired signup retry. The original Worker sent another link. Keep the disabled setting, whitespace, other fields and intermediate prompt separate.
@@ -1075,6 +1081,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Synthetic members and labels · [#277](https://github.com/lukonik/ghostflare/issues/277) · 29 December 2026.** The [host comparison](remediation/G18c-members.md) checks full labels, generated email, shallow overrides and independent member collections. Other builders, stored members and write-side conversions remain separate.
 
 **G18c · Synthetic API posts and overrides · [#271](https://github.com/lukonik/ghostflare/issues/271) · 29 December 2026.** The [host comparison](remediation/G18c-posts.md) covers the default API response, the published example, shallow field changes and ordered batches. Revisions, writes and rendered output remain separate.
 

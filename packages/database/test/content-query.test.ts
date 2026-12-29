@@ -301,6 +301,114 @@ test("quoted slug lists bind JSON for membership and first-occurrence order on l
   }
 });
 
+test("repeated Content post order terms keep the final slug key on local D1", async () => {
+  const tagged = { ...base, tags: [{ name: "Query Builder" }] };
+  for (const [id, slug, featured] of [
+    ["f", "builder-bay", false],
+    ["g", "builder-cove", false],
+    ["h", "builder-near", false],
+    ["i", "builder-aboard", true],
+    ["j", "builder-unlisted", false],
+  ] as const) {
+    await repo.create({ ...tagged, id, slug, featured }, "owner");
+    expect(await repo.findContentBySlug(slug, false)).toMatchObject({
+      id,
+      slug,
+      featured,
+      tags: tagged.tags,
+    });
+  }
+  await repo.create({ ...base, id: "k", slug: "builder-arch" }, "owner");
+  await repo.create({ ...tagged, id: "l", slug: "builder-draft", publishedAt: null });
+  await createPostRepository(db, "page").create(
+    { ...tagged, id: "m", slug: "builder-page" },
+    "owner",
+  );
+
+  // Match the pinned builder's wire form without loading Ghost in the database tests.
+  const slugs = [
+    "builder-cove",
+    "builder-arch",
+    "builder-draft",
+    "builder-page",
+    "builder-aboard",
+    "builder-near",
+    "builder-bay",
+  ];
+  const filter = "(slug:['" + slugs.join("','") + "'])+(tag:query-builder)";
+  for (const count of [15, 16, 17]) {
+    for (const direction of ["asc", "desc"]) {
+      const order = "featured asc,".repeat(count - 1) + "slug " + direction;
+      const expected = direction === "asc" ? ["f", "g", "h", "i"] : ["h", "g", "f", "i"];
+      for (const page of [1, 2]) {
+        const { projected, queries, bindings } = traceContentQueries();
+        const result = await projected.listContent({ filter, order, page, limit: 2, body: false });
+        expect(result.total).toBe(4);
+        expect(result.posts.map((row) => row.id)).toEqual(expected.slice((page - 1) * 2, page * 2));
+        expect(queries).toHaveLength(5);
+        expect(queries.join(" ")).not.toMatch(/\bhtml\b|builder-|query-builder/);
+        expect(bindings).toHaveLength(queries.length);
+        for (const values of bindings) {
+          expect(values).toEqual(expect.arrayContaining([JSON.stringify(slugs), "query-builder"]));
+        }
+        const peak = Math.max(...bindings.map((values) => values.length));
+        const bytes = queries.map((query) => Buffer.byteLength(query));
+        console.log("Repeated order on local D1", {
+          count,
+          direction,
+          page,
+          statements: queries.length,
+          peak,
+          bytes,
+        });
+        expect(peak).toBeLessThanOrEqual(100);
+        expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
+      }
+    }
+  }
+});
+
+test("Content post order keeps precedence, length and column limits without changing pages or Admin", async () => {
+  const before = await publicRevision(db);
+  const excessive = { code: "FILTER_UNSUPPORTED" };
+  const distinct = [
+    "slug",
+    "id",
+    "uuid",
+    "title",
+    "type",
+    "status",
+    "visibility",
+    "featured",
+    "feature_image",
+    "comment_id",
+    "canonical_url",
+    "custom_excerpt",
+    "created_at",
+    "updated_at",
+    "published_at",
+    "auto_excerpt",
+    "reading_time",
+  ].map((key) => key + " asc");
+  await expect(ids(undefined, distinct.join(","))).rejects.toMatchObject(excessive);
+  const order = "featured asc,".repeat(16) + "slug desc";
+  expect(await ids(undefined, "featured asc,featured desc,slug desc")).toEqual(["a", "c", "b"]);
+  expect(await ids(undefined, "featured desc,featured asc,slug desc")).toEqual(["c", "b", "a"]);
+  expect(await ids(undefined, "featured asc,slug desc,featured desc")).toEqual(["a", "c", "b"]);
+  expect(await ids(undefined, "html asc," + order)).toEqual(["c", "b", "a"]);
+  expect(await ids(undefined, order.padEnd(1024))).toEqual(["c", "b", "a"]);
+  await expect(ids(undefined, order.padEnd(1025))).rejects.toMatchObject(excessive);
+  const pages = createPostRepository(db, "page");
+  await expect(
+    pages.listContentPages({ page: 1, limit: 2, query: { order } }),
+  ).rejects.toMatchObject(excessive);
+  await expect(repo.listAdmin(1, 2, { query: { order } })).rejects.toMatchObject(excessive);
+  await expect(repo.listPublic({ page: 1, limit: 2, query: { order } })).rejects.toMatchObject(
+    excessive,
+  );
+  expect(await publicRevision(db)).toBe(before);
+});
+
 test("nested primary tag and featured alternatives keep both relations on local D1", async () => {
   // Use a stored owner slug as on a new publication. The standard owner is legacy.
   await db.prepare("UPDATE staff_user SET slug = 'test' WHERE id = 'owner'").run();

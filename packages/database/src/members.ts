@@ -222,21 +222,28 @@ export function listNewsletters(binding: D1Database, includeArchived = false, or
     .all();
 }
 
-// The settings directory includes archived lists. Ghost counts enabled
-// subscriptions and related posts, not deliveries, attempts or recipients.
-export function newsletterDirectory(binding: D1Database, order?: string) {
+// A disabled address is still subscribed. Only the active count excludes it.
+const newsletterCounts = {
+  members: sql<number>`(select count(*) from member_newsletters l
+    where l.newsletter_id = newsletters.id)`,
+  active_members: sql<number>`(select count(*) from member_newsletters l
+    join member_profile p on p.uuid = l.member_uuid
+    where l.newsletter_id = newsletters.id and p.email_disabled = 0)`,
+  // The publication transaction replaces each schedule with its edition.
+  posts: sql<number>`(select count(*) from scheduled_newsletters s
+    where s.newsletter_id = newsletters.id) + (select count(*) from post_emails e
+    join posts p on p.id = e.post_id where e.newsletter_id = newsletters.id)`,
+};
+
+export function newsletterDirectory(
+  binding: D1Database,
+  order?: string,
+  counts: readonly (keyof typeof newsletterCounts)[] = ["active_members", "posts"],
+) {
   return drizzle(binding)
     .select({
       ...getTableColumns(newsletters),
-      count: {
-        active_members: sql<number>`(select count(*) from member_newsletters l
-          join member_profile p on p.uuid = l.member_uuid
-          where l.newsletter_id = newsletters.id and p.email_disabled = 0)`,
-        // The publication transaction replaces each schedule with its edition.
-        posts: sql<number>`(select count(*) from scheduled_newsletters s
-          where s.newsletter_id = newsletters.id) + (select count(*) from post_emails e
-          join posts p on p.id = e.post_id where e.newsletter_id = newsletters.id)`,
-      },
+      count: Object.fromEntries(counts.map((key) => [key, newsletterCounts[key]])),
     })
     .from(newsletters)
     .orderBy(...newsletterOrder(order))

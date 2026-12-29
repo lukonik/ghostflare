@@ -44,6 +44,18 @@ test("Authors and Editors can preview without receiving the member directory", a
       const directory = await staff.request.get(admin + "newsletters/?limit=all");
       expect(directory.status()).toBe(200);
       const [newsletter] = (await directory.json()).newsletters;
+      // Preserve the Worker's existing management boundary even with an explicit projection.
+      async function checkUncountedDirectory() {
+        const response = await staff.request.get(admin + "newsletters/", {
+          params: {
+            include: "count.members,count.active_members,count.posts",
+            fields: "slug,count",
+          },
+        });
+        expect(response.status()).toBe(200);
+        expect((await response.json()).newsletters).toEqual([{ slug: newsletter.slug }]);
+      }
+      if (worker) await checkUncountedDirectory();
       const filter = "newsletters.slug:'" + newsletter.slug + "'+email_disabled:0+(status:free)";
       const count = () => staff.request.get(admin + "members/", { params: { filter, limit: 1 } });
       expect((await count()).status()).toBe(403);
@@ -102,6 +114,7 @@ test("Authors and Editors can preview without receiving the member directory", a
       const profile = await staff.request.get(admin + "users/me/?include=roles");
       expect(profile.status()).toBe(200);
       expect((await profile.json()).users[0].roles).toMatchObject([{ name: "Editor" }]);
+      if (worker) await checkUncountedDirectory();
       const denied = await count();
       expect(changed ? 200 : denied.status(), "Editor cannot list newsletter recipients").toBe(403);
       expect((await denied.json()).errors[0].type).toBe("NoPermissionError");

@@ -220,7 +220,7 @@ export async function signupRetry(
   expect(profiles).toEqual(worker ? [204] : [204, 204, 204]);
   await capture("retry");
 
-  async function finish() {
+  async function finish(dismiss?: () => Promise<void>) {
     const [integrity, sent] = await Promise.all([
       reader.waitForResponse((res) => res.url() === origin + "/members/api/integrity-token/"),
       reader.waitForResponse(
@@ -261,11 +261,13 @@ export async function signupRetry(
         )
         .toBe(true);
     }
-    await portal
-      .getByText(worker ? "Check your email" : "Now check your email!", { exact: true })
-      .waitFor();
+    const title = portal.getByRole("heading", { name: /check your email/i });
+    await title.waitFor();
+    // The dismissal visit checks the title alongside the rest of the prompt.
+    if (!dismiss) expect(await title.innerText()).toBe("Now check your email!");
     await capture("sent");
     await check("Before replacement exchange", "replacement");
+    await dismiss?.();
     const fresh = await visit.exchange("fresh");
     const original = new URL(expired.response.url()).searchParams.get("token");
     expect
@@ -274,7 +276,9 @@ export async function signupRetry(
         "Distinct link",
       )
       .toBe(true);
-    const welcome = await inspectWelcome(reader, fresh.result, visit, 4);
+    // Closing the standalone Worker document first loads the guest homepage.
+    const welcomeLanding = worker && dismiss ? 5 : 4;
+    const welcome = await inspectWelcome(reader, fresh.result, visit, welcomeLanding);
     expect
       .soft(changed ? "" : await welcome.message.innerText(), "Recovered signup")
       .toBe("You've successfully subscribed to " + fixture.site);
@@ -297,7 +301,7 @@ export async function signupRetry(
       .soft(
         !changed &&
           reader.url() === origin + "/" &&
-          visit.landings === 5 &&
+          visit.landings === welcomeLanding + 1 &&
           !(await notice.isVisible()) &&
           !(await portal.isVisible()),
         "Quiet member reload",

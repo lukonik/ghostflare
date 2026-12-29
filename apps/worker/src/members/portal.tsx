@@ -231,6 +231,7 @@ export function MemberPortal() {
   const errorNotice = expired || emailError;
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
+  const signupConfirmation = member === null && signup && signinAllowed && !!sent;
   const choosingNewsletters = !!signupNewsletters;
   const focusDialog =
     signedIn &&
@@ -249,6 +250,7 @@ export function MemberPortal() {
       // Removing the clicked Re-enable button leaves focus on the document.
       // Keyboard activation still moves focus to the Account Home heading.
       else if (afterClick && screen === "account") return;
+      else if (signupConfirmation) return;
       // Leave the first action to Tab, including support on the disabled email FAQ.
       if (focusDialog && policy && policy !== "none") modal.focus();
       else
@@ -260,7 +262,17 @@ export function MemberPortal() {
     } else if (modal.open) {
       modal.close();
     }
-  }, [screen, signup, loaded, signedIn, focusDialog, policy, choosingNewsletters, sent]);
+  }, [
+    screen,
+    signup,
+    signupConfirmation,
+    loaded,
+    signedIn,
+    focusDialog,
+    policy,
+    choosingNewsletters,
+    sent,
+  ]);
 
   useEffect(() => {
     if (!screen || !signedIn || policy !== "none") {
@@ -293,6 +305,11 @@ export function MemberPortal() {
     setNotice("");
   };
   const close = () => {
+    // Portal adds a history entry when dismissing the prompt on Source.
+    if (signupConfirmation && plansSource(document.referrer, location.origin) === "/") {
+      location.assign("/");
+      return;
+    }
     // Account Home also opens for guests, who can dismiss sign-in before
     // they have a session. Return only to the validated Source path.
     if (sourceReturn.current && (signedIn || guestAccount)) {
@@ -644,8 +661,18 @@ export function MemberPortal() {
         )}
         {!disabledHelp && (
           <button
-            className={guestAccount ? "member-close member-guest-close" : "member-close"}
-            aria-label={focusDialog || guestAccount || accountHome ? "Close popup" : "Close"}
+            // Remount with the new prompt so Tab starts here after Sign up is removed.
+            key={signupConfirmation ? "signup-close" : "close"}
+            className={
+              guestAccount || signupConfirmation
+                ? "member-close member-guest-close"
+                : "member-close"
+            }
+            aria-label={
+              focusDialog || guestAccount || accountHome || signupConfirmation
+                ? "Close popup"
+                : "Close"
+            }
             onClick={close}
             disabled={busy}
           >
@@ -715,6 +742,18 @@ export function MemberPortal() {
           </>
         ) : codeForm ? (
           <SignInCode email={codeForm.email} busy={busy} error={error} verify={verifyCode} />
+        ) : signupConfirmation ? (
+          <div className="member-signup-confirmation">
+            <Mail aria-hidden size={24} />
+            <h2 id="member-title">Now check your email!</h2>
+            <p>
+              To complete signup, click the confirmation link in your inbox. If it doesn't arrive
+              within 3 minutes, check your spam folder!
+            </p>
+            <button className="member-action" onClick={close}>
+              Close
+            </button>
+          </div>
         ) : sent ? (
           <>
             <MailCheck aria-hidden size={40} />
@@ -722,8 +761,7 @@ export function MemberPortal() {
               Check your email
             </h2>
             <p>
-              Open the link we sent to <strong>{sent.email}</strong> to finish{" "}
-              {signup ? "subscribing" : "signing in"}.
+              Open the link we sent to <strong>{sent.email}</strong> to finish signing in.
             </p>
             <button
               onClick={() => {

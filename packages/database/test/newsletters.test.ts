@@ -83,6 +83,7 @@ test("scheduled mail uses the last saved body and current subscribers once acros
   const planned = (await plan())!;
   expect(await plan()).toBeNull();
   expect((await getScheduledNewsletters(db, [saved.id])).get(saved.id)?.id).toBe(newsletter.id);
+  expect((await newsletterDirectory(db))[0].count).toEqual({ active_members: 1, posts: 1 });
   expect(await getPostEmail(db, saved.id)).toBeNull();
   expect(await dueEmails(db)).toEqual([]);
   await editMember(db, leaving.uuid, { newsletters: [] });
@@ -203,9 +204,15 @@ test("settings counts active subscriptions per list and existing posts independe
   expect((await eligible()).total).toBe(2);
   await publish();
   await db.prepare("update newsletters set status = 'archived' where id = ?").bind(other.id).run();
-  expect(await newsletterDirectory(db)).toMatchObject([
-    { id: newsletter.id, count: { active_members: 1, posts: 1 } },
-    { id: other.id, status: "archived", count: { active_members: 2, posts: 0 } },
+  expect(
+    await newsletterDirectory(db, undefined, ["members", "active_members", "posts"]),
+  ).toMatchObject([
+    { id: newsletter.id, count: { members: 2, active_members: 1, posts: 1 } },
+    { id: other.id, status: "archived", count: { members: 2, active_members: 2, posts: 0 } },
+  ]);
+  expect((await newsletterDirectory(db, undefined, ["posts"])).map((row) => row.count)).toEqual([
+    { posts: 1 },
+    { posts: 0 },
   ]);
   expect(await eligible()).toMatchObject({ total: 1, members: [{ uuid: both.uuid }] });
   expect(await listNewsletters(db)).toMatchObject([{ id: newsletter.id }]);

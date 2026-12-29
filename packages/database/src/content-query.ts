@@ -28,7 +28,7 @@ export class ContentQueryError extends Error {
   }
 }
 
-type Listing = "admin" | "pages" | "posts";
+type Listing = "admin" | "pages" | "posts" | "contentPosts";
 const adminRestricted = ["password", "token", "gift_link_token", "secret"];
 
 // Ghost resolves unqualified order names by suffix and checks every
@@ -59,8 +59,10 @@ const restricted = [
   "post_revisions",
   "mobiledoc_revisions",
 ];
+const hiddenPostFields = new Set([...restricted, "show_title_and_feature_image"]);
 const hidden = {
-  posts: new Set([...restricted, "show_title_and_feature_image"]),
+  posts: hiddenPostFields,
+  contentPosts: hiddenPostFields,
   pages: new Set([...restricted, "email_subject"]),
 };
 const privateAuthor = new Set([
@@ -372,6 +374,7 @@ export function compileContentFilter(filter: string | Expression, source: Filter
 function ordering(listing: Listing, text?: string | null, slugs?: string[]) {
   if (text && text.length > 1024) throw new ContentQueryError("FILTER_UNSUPPORTED");
   const order: SQL[] = [];
+  const positions = listing === "contentPosts" ? new Map<string, number>() : undefined;
   let explicit = false;
   for (const clause of text?.split(",") ?? []) {
     const [key, direction] = clause.trim().toLowerCase().split(/\s+/);
@@ -389,7 +392,11 @@ function ordering(listing: Listing, text?: string | null, slugs?: string[]) {
       continue;
     explicit = true;
     if (column && (direction === "asc" || direction === "desc")) {
-      order.push(direction === "asc" ? asc(column) : desc(column));
+      // Ghost keeps the first position of a repeated Content post key
+      // but uses its last valid direction.
+      const index = positions?.get(key) ?? order.length;
+      positions?.set(key, index);
+      order[index] = direction === "asc" ? asc(column) : desc(column);
     }
   }
   if (order.length > 16) throw new ContentQueryError("FILTER_UNSUPPORTED");
@@ -439,6 +446,6 @@ export async function contentQuery(db: DrizzleD1Database, options: ContentBrowse
   ) {
     throw new RangeError("Invalid page or limit");
   }
-  const { condition, order } = await listingQuery(db, options, "posts");
+  const { condition, order } = await listingQuery(db, options, "contentPosts");
   return { condition, order: order!, limit, offset };
 }

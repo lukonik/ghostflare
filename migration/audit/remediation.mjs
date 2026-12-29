@@ -9981,6 +9981,94 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 274,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-confirmation.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/magic-link-page.jsx",
+        "Show the signup confirmation without disclosing the address or presenting a code input",
+      ],
+      [
+        "clients/portal/src/components/common/close-button.tsx",
+        "Start keyboard navigation on Close popup after the signup form is removed",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Dismiss the signup confirmation to the Source home page with a new history entry",
+      ],
+    ],
+  },
+  {
+    issue: 275,
+    finding: "G12c",
+    group: "ghost",
+    tests: ["admin-newsletter-counts.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/newsletter.js",
+        "Count all and enabled newsletter subscriptions and related posts independently",
+      ],
+      [
+        "ghost/core/server/api/endpoints/newsletters.js",
+        "Request any subset of the three counts on an Owner newsletter browse",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/schemas/api-contracts/admin/newsletters.ts",
+        "Return only the included nested counts and omit them on a slug-only projection",
+      ],
+    ],
+  },
+  {
+    issue: 276,
+    finding: "G01c",
+    group: "packages/nql-string",
+    tests: [],
+    operations: [
+      [
+        "packages/nql-string/src/index.ts",
+        "Join an escaped slug list and a tag before paging by a repeated key and a final slug",
+      ],
+    ],
+  },
+  {
+    issue: 276,
+    finding: "G01c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/posts.js",
+        "Retain a supplied order instead of using slug list position when several featured flags tie",
+      ],
+      [
+        "ghost/core/server/models/base/plugins/crud.js",
+        "Page Content posts by the first position and last direction of a repeated key",
+      ],
+    ],
+  },
+  {
+    issue: 277,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/builders/label.ts",
+        "Generate full member labels with an independent name, slug suffix and optional count override",
+      ],
+      [
+        "packages/testing/test-data/src/builders/member.ts",
+        "Build free member responses with distinct UUIDs and independent collections for each default row",
+      ],
+      [
+        "packages/testing/test-data/src/factory.ts",
+        "Generate labels and members in explicit and indexed batches with fresh defaults before each override",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

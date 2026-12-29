@@ -69,12 +69,14 @@ async function directory(ctx: StaffContext, staff: AdminIdentity) {
     const page = staffPage(request);
     const include = params.get("include")?.split(",") ?? [];
     const canManage = staff.role === "Owner" || staff.role === "Administrator";
-    const counts = include.includes("count.active_members") && include.includes("count.posts");
+    const counts = (["members", "active_members", "posts"] as const).filter((key) =>
+      include.includes("count." + key),
+    );
     const order = params.get("order")?.trim().toLowerCase();
     // Restrict the directory before applying any request options.
     const visible =
-      counts && canManage
-        ? await newsletterDirectory(env.DB, order)
+      counts.length && canManage
+        ? await newsletterDirectory(env.DB, order, counts)
         : await listNewsletters(env.DB, canManage, order);
     const status = /^status:(active|archived)$/.exec(params.get("filter") ?? "")?.[1];
     const rows = status ? visible.filter((row) => row.status === status) : visible;
