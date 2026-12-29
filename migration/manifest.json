@@ -19283,7 +19283,7 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271, 277],
+        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271, 277, 279],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
@@ -19295,7 +19295,8 @@
           "#262 · G18c · migration/remediation/G18c-analytics.md · packages/parity/host/test/analytics-builder.test.ts · Eleven single rows and ordered pairs matched the pin at four denominators. Typecheck enforces required context and rejects a numeric bulk input.",
           "#268 · G18c · migration/remediation/G18c-comments.md · packages/parity/host/test/comment-builder.test.ts · Compare full standalone defaults, target and parent identity, shallow overrides, aliases, snippets and isolation after mutation.",
           "#271 · G18c · migration/remediation/G18c-posts.md · packages/parity/host/test/post-builder.test.ts · Compare the published example and all draft fields before and after JSON, single overrides, generated calls, fresh records and a changed email segment.",
-          "#277 · G18c · migration/remediation/G18c-members.md · packages/parity/host/test/member-builder.test.ts · Check the five label and twenty member defaults, generator arguments, identity of supplied collections and independent mutable arrays across batches."
+          "#277 · G18c · migration/remediation/G18c-members.md · packages/parity/host/test/member-builder.test.ts · Check the five label and twenty member defaults, generator arguments, identity of supplied collections and independent mutable arrays across batches.",
+          "#279 · G18c · migration/remediation/G18c-tiers.md · packages/parity/host/test/tier-builder.test.ts · Check the Silver Tier example, fifteen literal fields, independent prices, nullable fields, generated IDs, indexes and separate mutable benefits."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
@@ -19307,7 +19308,8 @@
           "#262 · G18c · migration/remediation/G18c-analytics.md · Independent review checked the direct negative type assertion and both altered copies. No live analytics or other builders were assessed.",
           "#268 · G18c · migration/remediation/G18c-comments.md · Independent review checked the literal member, distinct nested target and integration with analytics. Keep bulk comment generation and application behavior separate.",
           "#271 · G18c · migration/remediation/G18c-posts.md · Independent review checked the literal paragraph, missing optional fields, nullable values and ordered overrides. Revision and write payloads remain separate.",
-          "#277 · G18c · migration/remediation/G18c-members.md · Independent review prompted mutation of the actual generated rows and a check of the email arguments after a name override. The comment fixture still uses its own supplied member."
+          "#277 · G18c · migration/remediation/G18c-members.md · Independent review prompted mutation of the actual generated rows and a check of the email arguments after a name override. The comment fixture still uses its own supplied member.",
+          "#279 · G18c · migration/remediation/G18c-tiers.md · Independent review added zero-call checks for empty batches. Changing the copied yearly price to the monthly override must fail while the original remains unchanged."
         ],
         "operations": [
           {
@@ -19493,6 +19495,22 @@
             "target": "packages/parity/host/member-fixture.ts · Apply partial fields shallowly and skip generation for zero rows.",
             "gaps": ["G18"],
             "issues": [277]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/tier.ts",
+            "operation": "Build the fifteen tier response fields with independent monthly and yearly prices and a fresh benefits list",
+            "classification": "adapt",
+            "target": "packages/parity/host/tier-fixture.ts · Supply a fixed clock, adjective, hex digits and suffix. Keep generated defaults for fields without caller overrides.",
+            "gaps": ["G18"],
+            "issues": [279]
+          },
+          {
+            "path": "packages/testing/test-data/src/factory.ts",
+            "operation": "Apply tier overrides to each fresh standalone, explicit or indexed response",
+            "classification": "port",
+            "target": "packages/parity/host/tier-fixture.ts · Preserve the caller’s benefits list, generate defaults even for replaced names and IDs and skip every generator for empty batches.",
+            "gaps": ["G18"],
+            "issues": [279]
           }
         ]
       }

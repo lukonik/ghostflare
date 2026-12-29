@@ -1082,6 +1082,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 
 ### G18
 
+**G18c · Tier defaults and benefit lists · [#279](https://github.com/lukonik/ghostflare/issues/279) · 29 December 2026.** The [host fixture](remediation/G18c-tiers.md) compares all fifteen fields, independent price overrides, generated values and separate benefits across batches. Persisted tiers and entitlement rules remain separate.
+
 **G18c · Synthetic members and labels · [#277](https://github.com/lukonik/ghostflare/issues/277) · 29 December 2026.** The [host comparison](remediation/G18c-members.md) checks full labels, generated email, shallow overrides and independent member collections. Other builders, stored members and write-side conversions remain separate.
 
 **G18c · Synthetic API posts and overrides · [#271](https://github.com/lukonik/ghostflare/issues/271) · 29 December 2026.** The [host comparison](remediation/G18c-posts.md) covers the default API response, the published example, shallow field changes and ordered batches. Revisions, writes and rendered output remain separate.

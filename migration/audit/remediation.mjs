@@ -10069,6 +10069,22 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 279,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/builders/tier.ts",
+        "Build the fifteen tier response fields with independent monthly and yearly prices and a fresh benefits list",
+      ],
+      [
+        "packages/testing/test-data/src/factory.ts",
+        "Apply tier overrides to each fresh standalone, explicit or indexed response",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
