@@ -31,6 +31,44 @@ export function portalRoot(page: Page): Locator {
     : page.frameLocator('iframe[title="portal-popup"]').locator("body");
 }
 
+export async function helpSupportFits(support: Locator) {
+  // The desktop popup moves by 30px during entrance. Wait only for Portal's
+  // own entrance, without scrolling the link or polling for a favorable box.
+  expect(await support.count(), "One help support link").toBe(1);
+  const visible = await support.evaluate(async (link) => {
+    const popup = link.closest(".gh-portal-popup-container");
+    for (const animation of popup?.getAnimations() ?? []) {
+      if (
+        animation instanceof CSSAnimation &&
+        ["popup", "popup-mobile"].includes(animation.animationName)
+      ) {
+        if (
+          !Number.isFinite(animation.effect?.getComputedTiming().endTime) ||
+          animation.playState === "paused"
+        ) {
+          throw new Error("Expected a finite, running help entrance");
+        }
+        await animation.finished;
+      }
+    }
+    return link.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  });
+  if (!visible) throw new Error("Hidden help support link");
+  // Playwright includes the frame offset. A missing box cannot establish
+  // that the link starts below the fold.
+  const viewport = support.page().viewportSize();
+  const box = await support.boundingBox();
+  if (!viewport || !box || box.width <= 0 || box.height <= 0) {
+    throw new Error("Expected a measurable help support link and viewport");
+  }
+  return (
+    box.x >= 0 &&
+    box.x + box.width <= viewport.width &&
+    box.y >= 0 &&
+    box.y + box.height <= viewport.height
+  );
+}
+
 export async function freshOpen(page: Page, path: string, waitForGhostPortal = false) {
   await page.goto("about:blank");
   const response = await page.goto(path, { waitUntil: "load" });

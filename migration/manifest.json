@@ -6204,7 +6204,7 @@
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
           219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
-          239, 240, 242
+          239, 240, 242, 243
         ],
         "status": "in-progress",
         "evidence": [
@@ -6247,7 +6247,8 @@
           "#238 · G16a · migration/remediation/G16a-direct-help.md · packages/parity/test/newsletter-help.test.ts · Compare direct newsletter help with the Account Home shortcut at 1280 and 390 pixels on both Ghost clients and the Worker, with ordinary and disabled delivery. Check focus, dismissal, reopening, sender, recipient, both APIs, signed identity, separate owner, inboxes and absence of writes.",
           "#239 · G16a · migration/remediation/G16a-disabled-help.md · packages/parity/test/newsletter-help.test.ts · Open the disabled email explanation on both Ghost clients and the Worker for ordinary and disabled subscribers at both widths. Check the two causes, contact link, keyboard navigation, dismissal, Account Home, both APIs, signed reader, owner, inboxes and absence of writes.",
           "#240 · G16a · migration/remediation/G16a-source-welcome.md · packages/parity/test/source-welcome.test.ts · Check the direct welcome, Close, timed dismissal, URL replacement and reload at both widths on both Ghost clients and the Worker. Confirm one code submission, signed identity, preferences, Admin directory, owner isolation and local inboxes.",
-          "#242 · G16a · migration/remediation/G16a-source-expiry.md · packages/parity/test/source-expiry.test.ts · Enter an unused code at 25 hours. Check the guest warning, Close and reload, retry and return to Source, Account Home, both APIs, preferences and local inboxes at both widths on both Ghost clients and the Worker."
+          "#242 · G16a · migration/remediation/G16a-source-expiry.md · packages/parity/test/source-expiry.test.ts · Enter an unused code at 25 hours. Check the guest warning, Close and reload, retry and return to Source, Account Home, both APIs, preferences and local inboxes at both widths on both Ghost clients and the Worker.",
+          "#243 · G16a · migration/remediation/G16a-support-visibility.md · packages/parity/test/newsletter-help.test.ts · Measure support before input after the popup entrance. Both Ghost clients reproduced transient clipping. On both builds and the Worker a permanent one-pixel overhang failed. The comparison repair adds no Portal operation."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6289,7 +6290,8 @@
           "#238 · G16a · migration/remediation/G16a-direct-help.md · Independent code review confirmed how direct and internal navigation differ. Visual review found a narrow desktop dialog and compressed phone instructions. Check the reading width, title wrapping and support visibility before and after keyboard focus. Initial phone focus and wider Portal differences remain open.",
           "#239 · G16a · migration/remediation/G16a-disabled-help.md · Independent review identified the phone dismissal limit and a missing gap between support and the credit. Compare focus on each link separately and retain the initial phone focus and Escape differences for a maintainer decision.",
           "#240 · G16a · migration/remediation/G16a-source-welcome.md · Independent review caught per-keyframe easing, title weight, Close styling and an untested history entry. Preserve the distinct profile request sequences and leave personalization, concurrent changes and the separate mailbox defect open.",
-          "#242 · G16a · migration/remediation/G16a-source-expiry.md · Independent review added profile reads and navigation counts through retry and recovery. All 16 visual sets matched the warning or the expected destination. The known backdrop, form, menu and preference layout differences remain open."
+          "#242 · G16a · migration/remediation/G16a-source-expiry.md · Independent review added profile reads and navigation counts through retry and recovery. All 16 visual sets matched the warning or the expected destination. The known backdrop, form, menu and preference layout differences remain open.",
+          "#243 · Independent review identified invisible links with valid geometry. packages/parity/test/fixtures/help-support.test.ts covers opacity, visibility, missing boxes and all four edges. The two historical failures lack geometry."
         ],
         "operations": [
           {

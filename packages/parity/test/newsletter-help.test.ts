@@ -12,7 +12,7 @@ import {
 } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
 import { memberMail } from "../portal-email";
-import { freshOpen, portalRoot, routeAssets } from "../portal-fixture";
+import { freshOpen, helpSupportFits, portalRoot, routeAssets } from "../portal-fixture";
 import { singlePostFixture } from "../publication";
 import { pinnedPortal } from "../subscriber-browsers";
 
@@ -290,25 +290,13 @@ async function checkVisit(
 
       expect.soft(changed ? 0 : heading.width, "Help reading width").toBe(phone ? 334 : 504);
       expect.soft(changed ? 0 : heading.lines, "Help title lines").toBe(phone ? 2 : 1);
-      async function supportFits() {
-        const box = await support.boundingBox();
-        return (
-          !!box &&
-          box.x >= 0 &&
-          box.x + box.width <= viewport.width &&
-          box.y >= 0 &&
-          box.y + box.height <= viewport.height
-        );
-      }
-      const supportVisible = !phone && !explanation;
+      expect(reader.viewportSize()).toEqual(viewport);
+      const supportFits = () => helpSupportFits(support);
+      const initialFit = await supportFits();
       expect
-        .soft(changed ? !supportVisible : await supportFits(), "Initial support visibility")
-        .toBe(supportVisible);
+        .soft(changed ? !initialFit : initialFit, "Initial support visibility")
+        .toBe(!phone && !explanation);
       if (explanation) {
-        // The heading moves during Portal's entrance animation.
-        await expect
-          .poll(async () => (await title.boundingBox())?.y)
-          .toBeCloseTo(phone ? 39 : 86, 0);
         const y = (await title.boundingBox())?.y;
         expect.soft(changed ? 0 : y, "No header space").toBeCloseTo(phone ? 39 : 86, 0);
         const box = await support.boundingBox();

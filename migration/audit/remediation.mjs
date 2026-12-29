@@ -9297,6 +9297,14 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 243,
+    finding: "G16a",
+    group: "clients/portal",
+    // The fixture checks the existing help comparison, without adding a Portal operation.
+    tests: [],
+    operations: [],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

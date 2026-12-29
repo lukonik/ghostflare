@@ -1195,6 +1195,10 @@ Use the [single newsletter setup](#open-help-from-the-single-newsletter) above. 
 
 At 1280 pixels the heading spans a 504-pixel column on one line, with support in view. At 390 pixels the heading spans a 334-pixel column on two lines. Support starts below the fold and must come fully into view when focused.
 
+Sample initial focus before waiting for the popup entrance. On Ghost, the [visibility check](portal-fixture.ts) waits for the popup’s own animation to finish. It then measures the support link once, before Tab or a screenshot. Both modes require one visible, measurable link. Compare all four edges with the top-level viewport. Changed mode inverts the measured fit. See the [measurements and controlled replay](../../migration/remediation/G16a-support-visibility.md#measurements).
+
+Run `pnpm parity test/fixtures/help-support.test.ts --reporter=verbose` in installed Chrome for the [isolated checks](test/fixtures/help-support.test.ts). A translated link must settle exactly on the bottom edge without scrolling. A permanent one-pixel overhang on any edge must fail the fit check. A missing, hidden, transparent or zero-width link cannot count as below the fold.
+
 Expect 67 deliberate differences per visit and four restored passes per client. Match 36 captures per client in `test-results/newsletter-help/` by step, delivery state and width. See [direct help results and limits](../../migration/remediation/G16a-direct-help.md).
 
 ### Open disabled email help directly
