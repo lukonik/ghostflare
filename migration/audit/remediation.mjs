@@ -10434,6 +10434,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 293,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/fixtures/data/site.ts",
+        "Return a fresh site response after the first caller changes the title and adds two fields",
+      ],
+      [
+        "packages/testing/test-data/src/fixtures/data/current-user.ts",
+        "Preserve the fixed active Owner and independent nested role across role edits, replacement and appearance changes",
+      ],
+      [
+        "packages/testing/test-data/src/fixtures/data/settings.ts",
+        "Carry the seventeen ordered groups with the existing five selected settings rows",
+      ],
+      [
+        "packages/testing/test-data/src/fixtures/index.ts",
+        "Isolate the current user, site and nested settings filters between siblings and subsequent boot calls",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

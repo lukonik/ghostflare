@@ -19623,7 +19623,7 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271, 277, 279, 280, 284, 288],
+        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271, 277, 279, 280, 284, 288, 293],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
@@ -19639,7 +19639,8 @@
           "#279 · G18c · migration/remediation/G18c-tiers.md · packages/parity/host/test/tier-builder.test.ts · Check the Silver Tier example, fifteen literal fields, independent prices, nullable fields, generated IDs, indexes and separate mutable benefits.",
           "#280 · G18c · migration/remediation/G18c-automation.md · packages/parity/host/test/automation-builder.test.ts · Check the pinned example, exact fields, generator calls, independence after mutation and a changed total on a copy.",
           "#284 · G18c · migration/remediation/G18c-staff-publication.md · packages/parity/host/test/theme-builder.test.ts · Compare the browse envelope alongside staff-builder.test.ts and publication-builder.test.ts with complete literals, ordered overrides and three altered copies.",
-          "#288 · G18c · migration/remediation/G18c-analytics-pipes.md · packages/parity/host/test/analytics-pipes.test.ts · Compare thirteen more builders and two reused builders, eleven dispatch keys and four other rows against the pin. Test changes to gift visits and currency separately."
+          "#288 · G18c · migration/remediation/G18c-analytics-pipes.md · packages/parity/host/test/analytics-pipes.test.ts · Compare thirteen more builders and two reused builders, eleven dispatch keys and four other rows against the pin. Test changes to gift visits and currency separately.",
+          "#293 · G18c · migration/remediation/G18c-boot-responses.md · packages/parity/host/test/boot-responses.test.ts · Five additional host cases compare site, Owner and group metadata against the pinned helpers with reserved identity substitutions."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
@@ -19655,7 +19656,8 @@
           "#279 · G18c · migration/remediation/G18c-tiers.md · Independent review added zero-call checks for empty batches. Changing the copied yearly price to the monthly override must fail while the original remains unchanged.",
           "#280 · G18c · migration/remediation/G18c-automation.md · Independent review checked supplied references, empty and indexed lists and both counts. No runtime changes.",
           "#284 · G18c · migration/remediation/G18c-staff-publication.md · Independent review checked the nine defaults and isolation. Direct comparisons included the boot and Lexical helpers. No runtime changes.",
-          "#288 · G18c · migration/remediation/G18c-analytics-pipes.md · Independent review checked the typed mapping, input and output isolation, defaults and copied controls. No provider or application result."
+          "#288 · G18c · migration/remediation/G18c-analytics-pipes.md · Independent review checked the typed mapping, input and output isolation, defaults and copied controls. No provider or application result.",
+          "#293 · G18c · migration/remediation/G18c-boot-responses.md · Independent review compared the exact values, nested isolation and override combinations. This scope excludes real staff, browser flows and remaining settings."
         ],
         "operations": [
           {
@@ -19977,6 +19979,38 @@
             "target": "packages/parity/host/test/analytics-pipes.test.ts · Check the default title, pathname, visits, source and three growth counts and the explicit optional fields.",
             "gaps": ["G18"],
             "issues": [288]
+          },
+          {
+            "path": "packages/testing/test-data/src/fixtures/data/site.ts",
+            "operation": "Return a fresh site response after the first caller changes the title and adds two fields",
+            "classification": "adapt",
+            "target": "packages/parity/host/boot-fixture.ts · Match eight site fields using a reserved publication address.",
+            "gaps": ["G18"],
+            "issues": [293]
+          },
+          {
+            "path": "packages/testing/test-data/src/fixtures/data/current-user.ts",
+            "operation": "Preserve the fixed active Owner and independent nested role across role edits, replacement and appearance changes",
+            "classification": "adapt",
+            "target": "packages/parity/host/boot-fixture.ts · Keep all 28 user and five role fields with synthetic identities, independently of generated staff.",
+            "gaps": ["G18"],
+            "issues": [293]
+          },
+          {
+            "path": "packages/testing/test-data/src/fixtures/data/settings.ts",
+            "operation": "Carry the seventeen ordered groups with the existing five selected settings rows",
+            "classification": "adapt",
+            "target": "packages/parity/host/boot-fixture.ts · Preserve the exact group string across settings and labs overrides.",
+            "gaps": ["G18"],
+            "issues": [293]
+          },
+          {
+            "path": "packages/testing/test-data/src/fixtures/index.ts",
+            "operation": "Isolate the current user, site and nested settings filters between siblings and subsequent boot calls",
+            "classification": "adapt",
+            "target": "packages/parity/host/test/boot-responses.test.ts · Detect an edited role and reordered groups separately and preserve all previous projections.",
+            "gaps": ["G18"],
+            "issues": [293]
           }
         ]
       }

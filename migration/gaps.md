@@ -1106,6 +1106,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 
 ### G18
 
+**G18c · Admin site, current user and grouped settings · [#293](https://github.com/lukonik/ghostflare/issues/293) · 29 December 2026.** The [boot response checks](remediation/G18c-boot-responses.md) preserve the fixed Owner, site fields and order of seventeen settings groups. Keep remaining settings, configuration fields, composition and acceptance suites open.
+
 **G18c · Analytics row dispatch and statistics · [#288](https://github.com/lukonik/ghostflare/issues/288) · 29 December 2026.** The [host comparison](remediation/G18c-analytics-pipes.md) covers the eleven typed pipe builders and four other statistic rows, including gift strings, currency and omitted keys. Keep HTTP, analytics runtime and remaining upstream suites separate.
 
 **G18c · Theme, staff and publication fixtures · [#284](https://github.com/lukonik/ghostflare/issues/284) · 29 December 2026.** The [nine builders](remediation/G18c-staff-publication.md) matched the pinned defaults, shallow overrides, generation order and independent nested values. Keep analytics, HTTP and staff actions separate.
