@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297
+          297, 301
         ],
         "operations": [
           {
@@ -2416,6 +2416,22 @@
             "target": "packages/parity/host/test/boot-composition.test.ts · Verify precedence, caller isolation, absent overrides, status and identity without a browser or server.",
             "gaps": ["G18"],
             "issues": [297]
+          },
+          {
+            "path": "clients/admin/test-utils/acceptance/boot-composition.ts",
+            "operation": "Overlay explicit configuration fields while preserving unaffected references, lazy callbacks and error identity",
+            "classification": "port",
+            "target": "packages/parity/host/boot-composition.ts · Apply fields only to a recognized config envelope. Supply the projected default for a missing response.",
+            "gaps": ["G18"],
+            "issues": [301]
+          },
+          {
+            "path": "clients/admin/test-utils/acceptance/render-admin-app.tsx",
+            "operation": "Apply a zero or positive autosave override after startup labs and preserve an omitted autosave value",
+            "classification": "adapt",
+            "target": "packages/parity/host/test/boot-composition.test.ts · Check both layers, the settings reference and caller snapshots in memory.",
+            "gaps": ["G18"],
+            "issues": [301]
           }
         ],
         "status": "in-progress",
@@ -2497,7 +2513,8 @@
           "#289 · G07b · migration/remediation/G07b-review-delay.md · packages/parity/test/scheduling-delayed.test.ts · Simulate 105 and 121 seconds in review. Preserve the server clock, independent date calculation, guest privacy and mailbox checks.",
           "#294 · G07b · migration/remediation/G07b-confirmation-lead.md · packages/parity/test/scheduling-delayed.test.ts · Ghost accepts all four measured leads above 4,000 ms. The Worker accepts only 5,000 ms. Both decline 4,000 ms. No server time change or delivery.",
           "#298 · G12c · migration/remediation/G12c-member-subscriptions.md · packages/parity/test/admin-member-subscriptions.test.ts · Use the six filter strings produced by the pinned Admin semantics with both email orders and an uppercase search.",
-          "#297 · G18c · migration/remediation/G18c-boot-composition.md · packages/parity/host/test/boot-composition.test.ts · The six pinned examples passed in memory and on the host projection. Opposite precedence and an equal-valued cloned error failed separately."
+          "#297 · G18c · migration/remediation/G18c-boot-composition.md · packages/parity/host/test/boot-composition.test.ts · The six pinned examples passed in memory and on the host projection. Opposite precedence and an equal-valued cloned error failed separately.",
+          "#301 · G18c · migration/remediation/G18c-config-overrides.md · packages/parity/host/test/boot-composition.test.ts · Compare a changed field and a cloned nested value independently. Keep the six original labs examples and the projection unchanged."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2579,7 +2596,8 @@
           "#289 · G07b · migration/remediation/G07b-review-delay.md · Independent review checked the preflight write guard, both clock readings, private views and the limits of browser-only time. No delivery claim.",
           "#294 · G07b · migration/remediation/G07b-confirmation-lead.md · Independent code and visual review checked the sampled leads, guard, reversions and seven desktop review pairs. Three strict differences remain.",
           "#298 · G12c · migration/remediation/G12c-member-subscriptions.md · Independent review checked grouping, permitted syntax and the boundary between directory and recipient filtering. No interface claim.",
-          "#297 · G18c · migration/remediation/G18c-boot-composition.md · Independent review checked lazy resolution, repeated calls, body identity and both test runner limits. Extra configuration fields, HTTP and rendering remain separate."
+          "#297 · G18c · migration/remediation/G18c-boot-composition.md · Independent review checked lazy resolution, repeated calls, body identity and both test runner limits. Extra configuration fields, HTTP and rendering remain separate.",
+          "#301 · G18c · migration/remediation/G18c-config-overrides.md · Independent review checked shallow precedence, repeated requests, status preservation and rejection identity. No new upstream examples counted or browser timing claimed."
         ]
       }
     },

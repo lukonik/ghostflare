@@ -4,7 +4,8 @@ import { configResponse, settingsResponse } from "./boot-fixture";
 type Flags = Record<string, boolean>;
 type Body = Record<string, unknown>;
 type Entry = {
-  response?: Body | ((request: Request) => unknown);
+  // BootRequestConfig accepts arbitrary JSON or a callback, including another composed response.
+  response?: unknown;
   responseStatus?: number;
 };
 type Overrides = { browseConfig?: Entry; browseSettings?: Entry };
@@ -65,5 +66,17 @@ export function composeLabsBootOverrides(labs: Flags, boot: Overrides = {}) {
       (body) => mergeSettings(body, labs),
       () => settingsResponse({ labs }),
     ),
+  };
+}
+
+export function composeConfigBootOverrides(fields: Body, boot: Overrides = {}) {
+  function overlay(body: unknown) {
+    if (!isRecord(body) || !isRecord(body.config)) return body;
+    return { ...body, config: { ...body.config, ...fields } };
+  }
+
+  return {
+    ...boot,
+    browseConfig: composeEntry(boot.browseConfig ?? {}, overlay, () => overlay(configResponse())),
   };
 }

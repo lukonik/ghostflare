@@ -1114,6 +1114,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 
 ### G18
 
+**G18c · Extra Admin startup fields after labs · [#301](https://github.com/lukonik/ghostflare/issues/301) · 29 December 2026.** The [config comparison](remediation/G18c-config-overrides.md) checks zero, positive and omitted autosave fields after labs, lazy callbacks, shallow replacement and identity on the projected fixture. HTTP dispatch, rendering and actual editor timing remain separate.
+
 **G18c · Admin labs overrides at startup · [#297](https://github.com/lukonik/ghostflare/issues/297) · 29 December 2026.** The [startup comparison](remediation/G18c-boot-composition.md) covers the six pinned examples for labs, including callback results and missing rows. Keep separate configuration overrides, unprojected fields and request dispatch open.
 
 **G18c · Admin site, current user and grouped settings · [#293](https://github.com/lukonik/ghostflare/issues/293) · 29 December 2026.** The [boot response checks](remediation/G18c-boot-responses.md) preserve the fixed Owner, site fields and order of seventeen settings groups. Keep remaining settings, configuration fields, composition and acceptance suites open.

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { composeLabsBootOverrides } from "../boot-composition";
+import { composeConfigBootOverrides, composeLabsBootOverrides } from "../boot-composition";
 import { configResponse, settingsResponse } from "../boot-fixture";
 
 const labs = { automations: true };
@@ -142,4 +142,118 @@ it("updates every labs row and uses only explicit flags for malformed values", a
     ],
   });
   expect(JSON.stringify(body)).toBe(snapshot);
+});
+
+// render-admin-app.tsx applies extra config fields after labs, before boot installation.
+const autosave = { editorAutosaveDebounceMs: 1000 };
+
+it("overlays zero on canned config only when the response is missing", async () => {
+  const fields = { editorAutosaveDebounceMs: 0 };
+  const expected = { config: { ...configResponse().config, ...fields } };
+  for (const boot of [undefined, {}, JSON.parse('{"browseConfig":null}'), { browseConfig: {} }]) {
+    expect(await bodyOf(composeConfigBootOverrides(fields, boot).browseConfig)).toStrictEqual(
+      expected,
+    );
+  }
+  const { browseConfig } = composeConfigBootOverrides(fields, {
+    browseConfig: { response: undefined, responseStatus: 202 },
+  });
+  expect(browseConfig.responseStatus).toBe(202);
+  expect(await bodyOf(browseConfig)).toStrictEqual(expected);
+});
+
+it("overlays fields shallowly while preserving the labs and settings results", async () => {
+  const hostSettings = { marker: true };
+  const marker = { extra: true };
+  const config = { editorAutosaveDebounceMs: 3000, hostSettings, labs: { automations: false } };
+  const boot = { browseConfig: { response: { config, marker }, responseStatus: 201 }, marker };
+  const snapshot = structuredClone(boot);
+  const prior = composeLabsBootOverrides(labs, boot);
+  const original = (await bodyOf(prior.browseConfig)) as typeof boot.browseConfig.response;
+  const before = structuredClone(prior);
+  const result = composeConfigBootOverrides(autosave, prior);
+  expect(result).not.toBe(prior);
+  expect(result.browseConfig).not.toBe(prior.browseConfig);
+  expect(result.browseConfig.responseStatus).toBe(201);
+  expect(result.browseSettings).toBe(prior.browseSettings);
+  expect(Reflect.get(result, "marker")).toBe(marker);
+  const body = (await bodyOf(result.browseConfig)) as typeof original;
+  expect(body).not.toBe(original);
+  expect(body.config).not.toBe(original.config);
+  expect(body.marker).toBe(marker);
+  expect(body.config.labs).toBe(original.config.labs);
+  expect(body.config.labs).toStrictEqual(labs);
+  const observed = { ...body.config };
+  if (import.meta.env.MODE === "changed-config-autosave") observed.editorAutosaveDebounceMs = 60000;
+  if (import.meta.env.MODE === "cloned-config-marker")
+    observed.hostSettings = { ...observed.hostSettings };
+  expect(observed.editorAutosaveDebounceMs).toBe(1000);
+  expect(observed.hostSettings).toBe(hostSettings);
+  expect(body).toStrictEqual({ ...original, config: { ...original.config, ...autosave } });
+
+  const fields = { hostSettings: { replacement: true } };
+  const replaced = composeConfigBootOverrides(fields, prior);
+  const next = (await bodyOf(replaced.browseConfig)) as { config: typeof fields & typeof autosave };
+  expect(next.config.hostSettings).toBe(fields.hostSettings);
+  expect(next.config.editorAutosaveDebounceMs).toBe(3000);
+  expect(prior).toStrictEqual(before);
+  expect(boot).toStrictEqual(snapshot);
+});
+
+it("wraps the labs callback lazily for each request and isolates resolved configs", async () => {
+  const body = {
+    config: {
+      editorAutosaveDebounceMs: 3000,
+      hostSettings: { marker: true },
+      labs: { automations: false },
+    },
+  };
+  const snapshot = structuredClone(body);
+  const response = vi.fn(async (_request: Request) => body);
+  const prior = composeLabsBootOverrides(labs, { browseConfig: { response, responseStatus: 201 } });
+  const { browseConfig } = composeConfigBootOverrides(autosave, prior);
+  expect(response).not.toHaveBeenCalled();
+  expect(browseConfig.responseStatus).toBe(201);
+  const first = new Request("https://ghost.test/first");
+  const second = new Request("https://ghost.test/second");
+  const result = (await bodyOf(browseConfig, first)) as typeof body;
+  expect(result.config.editorAutosaveDebounceMs).toBe(1000);
+  expect(result.config.hostSettings).toBe(body.config.hostSettings);
+  result.config.editorAutosaveDebounceMs = 50;
+  result.config.labs.automations = false;
+  const next = (await bodyOf(browseConfig, second)) as typeof body;
+  expect(response).toHaveBeenCalledTimes(2);
+  expect(response.mock.calls[0][0]).toBe(first);
+  expect(response.mock.calls[1][0]).toBe(second);
+  expect(next).not.toBe(result);
+  expect(next.config).not.toBe(result.config);
+  expect(next.config.hostSettings).toBe(body.config.hostSettings);
+  expect(next).toStrictEqual({ config: { ...snapshot.config, labs, ...autosave } });
+  expect(body).toStrictEqual(snapshot);
+});
+
+it("propagates the same rejection through both callback wrappers", async () => {
+  const error = new Error("config unavailable");
+  const prior = composeLabsBootOverrides(labs, {
+    browseConfig: { response: () => Promise.reject(error) },
+  });
+  await expect(bodyOf(composeConfigBootOverrides(autosave, prior).browseConfig)).rejects.toBe(
+    error,
+  );
+});
+
+it("passes through unrecognized responses by identity before and after resolution", async () => {
+  const errors = { errors: [{ message: "nope" }] };
+  const malformed = [null, 1, "text", [], { config: null }, { config: [] }, { config: 1 }];
+  for (const body of [errors, ...malformed]) {
+    const snapshot = structuredClone(body);
+    for (const response of [body, async () => body]) {
+      const { browseConfig } = composeConfigBootOverrides(autosave, {
+        browseConfig: { response, responseStatus: 422 },
+      });
+      expect(browseConfig.responseStatus).toBe(422);
+      expect(await bodyOf(browseConfig)).toBe(body);
+      expect(body).toStrictEqual(snapshot);
+    }
+  }
 });

@@ -10590,6 +10590,22 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 301,
+    finding: "G18c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/test-utils/acceptance/boot-composition.ts",
+        "Overlay explicit configuration fields while preserving unaffected references, lazy callbacks and error identity",
+      ],
+      [
+        "clients/admin/test-utils/acceptance/render-admin-app.tsx",
+        "Apply a zero or positive autosave override after startup labs and preserve an omitted autosave value",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
