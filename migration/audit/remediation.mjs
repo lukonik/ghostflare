@@ -10270,6 +10270,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 286,
+    finding: "G04e",
+    group: "ghost",
+    tests: ["remote-feature-image.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/posts.js",
+        "Create a private draft with the path of an uploaded image but a different loopback port",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/url.js",
+        "Edit a separate local draft with two second-origin feature addresses while counting requests to that origin",
+      ],
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Preserve the requested alternative text with each feature replacement and clear both values together",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

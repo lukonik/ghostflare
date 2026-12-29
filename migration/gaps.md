@@ -185,6 +185,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04e · Second-origin draft features · [#286](https://github.com/lukonik/ghostflare/issues/286) · 29 December 2026.** The [Admin comparison](remediation/G04e-second-origin.md) records three refusals. Ghost accepts creation and two edits. The Worker requires a same-origin upload. Keep the policy decision and dependent transitions open.
+
 **G04e · Feature metadata and title text in RSS · [#278](https://github.com/lukonik/ghostflare/issues/278) · 29 December 2026.** The [public RSS correction](remediation/G04e-feature-rss.md) resolves the two featured reads in #272. Both guests receive restricted feeds without body text. An eligible member receives the body only on Ghost. Keep the separate access decision open.
 
 **G04e · A local feature image and linked caption in RSS · [#272](https://github.com/lukonik/ghostflare/issues/272) · 29 December 2026.** The [strict RSS comparison](remediation/G04e-image-rss.md) agrees on both APIs and the feed before adding and after clearing the feature. The Worker omits the featured media entry and prepended image and keeps the body alt. The featured state failed in that run. See the [subsequent correction](remediation/G04e-feature-rss.md).

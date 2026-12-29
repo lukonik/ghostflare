@@ -8818,7 +8818,7 @@
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
-          269, 270, 272, 275, 276, 278, 282, 283
+          269, 270, 272, 275, 276, 278, 282, 283, 286
         ],
         "operations": [
           {
@@ -15945,6 +15945,30 @@
             "target": "packages/parity/test/admin-member-listing.test.ts · Compare both address orders, pagination and independent profile reads before and after revocation.",
             "gaps": ["G12"],
             "issues": [283]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/posts.js",
+            "operation": "Create a private draft with the path of an uploaded image but a different loopback port",
+            "classification": "adapt",
+            "target": "packages/parity/test/remote-feature-image.test.ts · Compare the status, count and stored feature with an actual same-origin upload. The Worker rejects the second origin.",
+            "gaps": ["G04"],
+            "issues": [286]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/utils/url.js",
+            "operation": "Edit a separate local draft with two second-origin feature addresses while counting requests to that origin",
+            "classification": "adapt",
+            "target": "packages/parity/test/remote-feature-image.test.ts · Verify a positive probe in the correct network namespace and no more requests through the last read. Preserve both strict PUT failures.",
+            "gaps": ["G04"],
+            "issues": [286]
+          },
+          {
+            "path": "ghost/core/server/data/schema/schema.ts",
+            "operation": "Preserve the requested alternative text with each feature replacement and clear both values together",
+            "classification": "adapt",
+            "target": "packages/parity/test/remote-feature-image.test.ts · Verify both bodies, title, revision, image and alt on fresh reads. Only local clearing was available on the Worker.",
+            "gaps": ["G04"],
+            "issues": [286]
           }
         ],
         "status": "in-progress",
@@ -16136,7 +16160,8 @@
           "#276 · G01c · migration/remediation/G01c-order.md · packages/database/test/content-query.test.ts · Trace five local statements on each of twelve projected pages, recording bindings and SQL bytes. Exercise conflicting directions, bounds and the other listing callers.",
           "#278 · G04e · migration/remediation/G04e-feature-rss.md · packages/parity/test/image-caption-rss.test.ts · The mandatory public comparison now passes draft, published, featured and cleared states including exact title and caption semantics and Worker cache transitions.",
           "#282 · G01c · migration/remediation/G01c-metadata.md · packages/database/test/content-query.test.ts · Trace page, count and related reads for sixteen cases on repeated independent fixtures without selecting bodies.",
-          "#283 · G12c · migration/remediation/G12c-member-listing.md · packages/parity/test/admin-member-listing.test.ts · Exercise forty Owner listing requests including an empty paid result, case-insensitive search and two-row pages. Check guest denial and no read invalidations."
+          "#283 · G12c · migration/remediation/G12c-member-listing.md · packages/parity/test/admin-member-listing.test.ts · Exercise forty Owner listing requests including an empty paid result, case-insensitive search and two-row pages. Check guest denial and no read invalidations.",
+          "#286 · G04e · migration/remediation/G04e-second-origin.md · packages/parity/test/remote-feature-image.test.ts · Ghost accepts all three requests. The Worker returns three validation errors with unchanged count and prior draft. The strict mode also reports three dependent transitions."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -16325,7 +16350,8 @@
           "#276 · G01c · migration/remediation/G01c-order.md · The original Worker rejected seventeen terms. Independent review added two opposing-direction checks against the pin. Larger expressions and hosted costs remain separate.",
           "#278 · G04e · migration/remediation/G04e-feature-rss.md · Review tightened restricted item identity and checked both projections around cookie bypass. Keep the signed-in body difference open without changing access.",
           "#282 · G01c · migration/remediation/G01c-metadata.md · Review checked the missing relation control, exact page results, bound values and local cost limits. Other aliases and hosted costs remain open.",
-          "#283 · G12c · migration/remediation/G12c-member-listing.md · Review added within-page ordering and caught a response type error in the anonymous assertion. Permissions, grant writes and newsletter selection remain unchanged."
+          "#283 · G12c · migration/remediation/G12c-member-listing.md · Review added within-page ordering and caught a response type error in the anonymous assertion. Permissions, grant writes and newsletter selection remain unchanged.",
+          "#286 · G04e · migration/remediation/G04e-second-origin.md · Independent review checked the separate draft, exact errors, network counters and preserved bodies. Keep the same-origin rule pending a maintainer decision."
         ]
       }
     },
