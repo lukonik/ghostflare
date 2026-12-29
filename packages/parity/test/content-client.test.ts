@@ -182,22 +182,86 @@ function leadingPaywall(text: string) {
   return JSON.stringify(document);
 }
 
-async function checkBuiltFilters(
-  posts: Endpoint,
-  create: (resource: "posts" | "pages", fields: object) => Promise<AdminRecord>,
-) {
+function nqlBuilder(): {
+  escapeNqlString(value: string): string;
+  allOf(...filters: (string | undefined)[]): string | undefined;
+} {
   // Only the dedicated NQL modes load the verified source checkout. Run the
   // original builder in Node, outside both applications and the Worker bundle.
   const root =
     process.env.PARITY_GHOST_ROOT ??
     fileURLToPath(new URL("../../../upstream/ghost/", import.meta.url));
-  const {
-    escapeNqlString,
-    allOf,
-  }: {
-    escapeNqlString(value: string): string;
-    allOf(...filters: (string | undefined)[]): string | undefined;
-  } = createRequire(import.meta.url)(join(root, "packages/nql-string/src/index.ts"));
+  return createRequire(import.meta.url)(join(root, "packages/nql-string/src/index.ts"));
+}
+
+async function checkNestedRelations(
+  posts: Endpoint,
+  opening: AdminRecord,
+  markers: AdminRecord,
+  members: AdminRecord,
+  paid: AdminRecord,
+) {
+  const { allOf } = nqlBuilder();
+  const browse = (filter: string, order: string, page: number, limit = 1) =>
+    successful(
+      posts.browse({ filter, order, page, limit, fields: "id,slug,featured" }),
+      "Nested relation filter",
+    );
+  // Weather is secondary on the featured post and on both unfeatured decoys.
+  // Verify that all four match the tags and author before narrowing the query.
+  const fleet = allOf(group, "tag:weather", "author:test");
+  assert(fleet);
+  const matches = [
+    { id: markers.id, slug: "query-markers", featured: false },
+    { id: opening.id, slug: "query-opening", featured: true },
+  ];
+  expect([...(await browse(fleet, "slug asc", 1, 4))]).toEqual([
+    matches[0],
+    { id: members.id, slug: "query-members", featured: false },
+    matches[1],
+    { id: paid.id, slug: "query-paid", featured: false },
+  ]);
+
+  for (const [tagSlug, author] of [
+    [tag, "test"],
+    [tag, "missing-author"],
+    ["missing-tag", "test"],
+  ]) {
+    const nested = allOf("primary_tag:weather,featured:true", "author:" + author);
+    const built = allOf("tag:" + tagSlug, nested);
+    assert(built);
+    const hit = tagSlug === tag && author === "test";
+    // Removing the grouping lets markers bypass the author and opening bypass the tag.
+    const filter =
+      import.meta.env.MODE === "changed-nql-relations" ? built.replace(/[()]/g, "") : built;
+    for (const order of ["slug asc", "slug desc"]) {
+      const rows = order === "slug asc" ? matches : [...matches].reverse();
+      for (const page of hit ? [1, 2] : [1]) {
+        const result = await browse(filter, order, page);
+        const label = built + ", " + order + ", page " + page;
+        expect.soft({ rows: [...result], meta: result.meta }, label).toEqual({
+          rows: hit ? [rows[page - 1]] : [],
+          meta: {
+            pagination: {
+              page,
+              limit: 1,
+              pages: hit ? 2 : 1,
+              total: hit ? 2 : 0,
+              next: hit && page === 1 ? 2 : null,
+              prev: page === 2 ? 1 : null,
+            },
+          },
+        });
+      }
+    }
+  }
+}
+
+async function checkBuiltFilters(
+  posts: Endpoint,
+  create: (resource: "posts" | "pages", fields: object) => Promise<AdminRecord>,
+) {
+  const { escapeNqlString, allOf } = nqlBuilder();
 
   const title = "Deck \\ 'Starboard' and \\\"Port\\\",tag:other+notes";
   const other = "Captain's log \\";
@@ -414,6 +478,9 @@ test("An unchanged Ghost client can query published posts without exposing prote
       lexical: content("The office is open daily.").lexical,
     });
     const client: { posts: Endpoint } = new GhostContentAPI({ url: origin, key, version: "v6.0" });
+    if (["nql", "changed-nql-relations"].includes(import.meta.env.MODE)) {
+      await checkNestedRelations(client.posts, first, second, members, paid);
+    }
     if (["nql", "changed-nql", "changed-nql-list"].includes(import.meta.env.MODE)) {
       await checkBuiltFilters(client.posts, create);
     }

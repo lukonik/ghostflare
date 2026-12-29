@@ -681,7 +681,7 @@
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
-          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248
+          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266
         ],
         "operations": [
           {
@@ -2261,6 +2261,14 @@
             "target": "apps/worker/src/admin/editor/use-draft.ts · Observe Unschedule versus Unpublish and compare an explicit Update with a stale scheduled save.",
             "gaps": ["G07"],
             "issues": [248]
+          },
+          {
+            "path": "clients/admin/src/members/detail/member-newsletters-field.tsx",
+            "operation": "List only active newsletters for a member even when the owner can browse archives",
+            "classification": "port",
+            "target": "apps/worker/src/admin/newsletter-pages.ts · Request active lists in pages of 50 for member detail and follow later pages to preserve existing subscriptions.",
+            "gaps": ["G12"],
+            "issues": [266]
           }
         ],
         "status": "in-progress",
@@ -2335,7 +2343,8 @@
           "#190 · G15d · migration/remediation/G15d-revisit-answer.md · packages/parity/test/source-moderation.test.ts · From the hidden answer link, View in admin selected the reported reply. Show in its thread restored it, and dismissal and Back retained the report.",
           "#206 · G15d · migration/remediation/G15d-bulk-suspension.md · packages/parity/test/bulk-suspension.test.ts · The checkbox stayed selected through keyboard confirmation. Both messages stayed hidden after the member indicators cleared.",
           "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · On both reloads the indicator and menu followed effective permission. The answer kept its one report and direct reply.",
-          "#248 · G07b · migration/remediation/G07b-mobile.md · packages/parity/test/scheduling-mobile.test.ts · At 390 pixels compare the Owner, Admin revision, anonymous readers, keyed reads and local mail before and after one delayed delivery."
+          "#248 · G07b · migration/remediation/G07b-mobile.md · packages/parity/test/scheduling-mobile.test.ts · At 390 pixels compare the Owner, Admin revision, anonymous readers, keyed reads and local mail before and after one delayed delivery.",
+          "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · packages/parity/test/admin-newsletter-listing.test.ts · Open the saved subscriber and verify exactly the two active switches and their distinct values on both targets."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2410,7 +2419,8 @@
           "#190 · Other filters, moderation actions and larger lists remain separate. See migration/remediation/G15d-revisit-answer.md.",
           "#206 · The owner confirmed in the list. Other filters, failed submissions and concurrent edits remain separate. See migration/remediation/G15d-bulk-suspension.md.",
           "#207 · Only the current article’s rows and the menu on its reported answer were checked. An open list remains separate. See migration/remediation/G15d-suspension-expiry.md.",
-          "#248 · G07b · migration/remediation/G07b-mobile.md · Open for review. Ghost shows Published while the post is private, retains Unschedule and refuses the stale edit. The Worker confirms publication then accepts an explicit edit. No exception approved."
+          "#248 · G07b · migration/remediation/G07b-mobile.md · Open for review. Ghost shows Published while the post is private, retains Unschedule and refuses the stale edit. The Worker confirms publication then accepts an explicit edit. No exception approved.",
+          "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · Independent review caught an archived choice. The member-portal.test.ts guard caught the loss of newsletter 101. All four callers follow pages. The pinned member field stops after 50."
         ]
       }
     },
@@ -6222,7 +6232,7 @@
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
           219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
-          239, 240, 242, 243, 244, 245, 246, 256
+          239, 240, 242, 243, 244, 245, 246, 256, 265
         ],
         "status": "in-progress",
         "evidence": [
@@ -6270,7 +6280,8 @@
           "#244 · G16a · migration/remediation/G16a-named-welcome.md · packages/parity/test/source-welcome.test.ts · Compare a saved multi-word name with an unnamed subscriber at both widths. Check literal text, Close, timeout, history, reload, guest navigation and the warm anonymous response.",
           "#245 · G16a · migration/remediation/G16a-source-signup.md · packages/parity/test/source-signup.test.ts · Compare both title formats at both widths, immediate and unattended dismissal, history, reload and isolation on repeated guest reads.",
           "#246 · G16a · migration/remediation/G16a-source-signup-expiry.md · packages/parity/test/source-signup-expiry.test.ts · Check separate dismissal and signup recovery at 1280 and 390 pixels on each client.",
-          "#256 · G16a · migration/remediation/G16a-signup-name.md · packages/parity/test/source-signup-name.test.ts · Compare both widths, refusal, correction, requests, both inboxes, fresh free profile, independent owner and reload on both clients and the Worker."
+          "#256 · G16a · migration/remediation/G16a-signup-name.md · packages/parity/test/source-signup-name.test.ts · Compare both widths, refusal, correction, requests, both inboxes, fresh free profile, independent owner and reload on both clients and the Worker.",
+          "#265 · G16a · migration/remediation/G16a-signup-no-name.md · packages/parity/test/source-signup-no-name.test.ts · Check both widths, both Ghost clients, request integrity, absence of a Name error, null saved name, preferences, inboxes, owner and reload."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6317,7 +6328,8 @@
           "#244 · G16a · migration/remediation/G16a-named-welcome.md · Independent review verified Liquid escaping, textContent and the previous template digest. Visual review matched the title on both widths. Keep Account hover and the separate Account Home label decision open.",
           "#245 · G16a · migration/remediation/G16a-source-signup.md · Review retained sign-in and expiry checks and added browser profile reads. Keep other title markup and guest execution of copied result flags separate.",
           "#246 · G16a · migration/remediation/G16a-source-signup-expiry.md · The separate Portal document and the email prompt remain distinct. Compare profile reads and both inboxes independently of the visible confirmation.",
-          "#256 · G16a · migration/remediation/G16a-signup-name.md · The original Worker requested a replacement too soon. Visible validation and focus need separate checks from the saved name. Alternate name settings and the intermediate prompt remain open."
+          "#256 · G16a · migration/remediation/G16a-signup-name.md · The original Worker requested a replacement too soon. Visible validation and focus need separate checks from the saved name. Alternate name settings and the intermediate prompt remain open.",
+          "#265 · G16a · migration/remediation/G16a-signup-no-name.md · The Worker focused the heading and omitted the empty name. The hidden phone field, history, owner mail and intermediate prompt remain distinct."
         ],
         "operations": [
           {
@@ -8151,6 +8163,30 @@
             "target": "apps/worker/src/members/portal.tsx · Continue the signup flow only on resubmission and clear the error on navigation.",
             "gaps": ["G16"],
             "issues": [256]
+          },
+          {
+            "path": "clients/portal/src/components/pages/signup-page.jsx",
+            "operation": "Focus Email on a retry when the owner has disabled Name",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Focus the first signup field. Preserve sign-in and code entry separately.",
+            "gaps": ["G16"],
+            "issues": [265]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Request a replacement signup link with an empty name and Portal as the source",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Include name and requestSrc even when only Email was visible.",
+            "gaps": ["G16"],
+            "issues": [265]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Request automatic return from the email-only signup form to the publication root",
+            "classification": "adapt",
+            "target": "apps/worker/src/members/portal.tsx · Send autoRedirect and suppress the standalone signup form referrer to retain the homepage return.",
+            "gaps": ["G16"],
+            "issues": [265]
           }
         ]
       }
@@ -8661,7 +8697,7 @@
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
-          228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264
+          228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267
         ],
         "operations": [
           {
@@ -15604,6 +15640,38 @@
             "target": "packages/parity/test/publication-timezone.test.ts · Translate the Auckland settings example into a strict comparison of the initial, saved and reopened publication with separate invalidation checks.",
             "gaps": ["G07"],
             "issues": [264]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/newsletters.js",
+            "operation": "Project Owner newsletter rows after applying active or archived status and pagination",
+            "classification": "port",
+            "target": "apps/worker/src/auth/audience.ts · Include archives in the Owner directory, filter before paging and return the requested fields without an unconfigured delivery flag.",
+            "gaps": ["G12"],
+            "issues": [266]
+          },
+          {
+            "path": "ghost/core/server/models/newsletter.js",
+            "operation": "Order the active and archived newsletter directory by name in either direction",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Apply binary name ordering to directory reads while retaining the existing sort for unsorted requests.",
+            "gaps": ["G12"],
+            "issues": [266]
+          },
+          {
+            "path": "ghost/core/shared/max-limit-cap.ts",
+            "operation": "Cap an Admin newsletter browse at one hundred for all or an oversized numeric limit",
+            "classification": "adapt",
+            "target": "apps/worker/src/auth/audience.ts · Use the shared staff page limit including for all, and clear the previous page beyond the end.",
+            "gaps": ["G12"],
+            "issues": [266]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Constrain both arms of a grouped primary tag and featured filter by author slug and tag membership",
+            "classification": "replace",
+            "target": "packages/database/src/content-query.ts · Evaluate the grouped conditions and distinguish the first public tag position from ordinary tag membership in the projected page and count.",
+            "gaps": ["G01"],
+            "issues": [267]
           }
         ],
         "status": "in-progress",
@@ -15785,7 +15853,9 @@
           "#259 · G07a · migration/remediation/G07a-catch-up.md · packages/parity/test/scheduled-webhooks.test.ts · Check private and public reads, revisions, identity and unordered receiver counts before and after each late invocation and replay.",
           "#261 · G04c · migration/remediation/G04c-ranges.md · packages/parity/test/media-api.test.ts · Compare 16 conditional and combined range responses between two full reads of the same synthetic upload.",
           "#263 · G04a · migration/remediation/G04a-png-declaration.md · packages/parity/test/image-variants.test.ts · Both publications returned 201 and served 1,987 original and 1,622 optimized bytes as image/png with the expected dimensions and landmarks.",
-          "#264 · G07b · migration/remediation/G07b-timezone.md · packages/parity/test/publication-timezone.test.ts · On the original Worker the explicit diagnostic fails for three missing rows and an absent invalidation header. Ghost preserves the new zone."
+          "#264 · G07b · migration/remediation/G07b-timezone.md · packages/parity/test/publication-timezone.test.ts · On the original Worker the explicit diagnostic fails for three missing rows and an absent invalidation header. Ghost preserves the new zone.",
+          "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · packages/parity/test/admin-newsletter-listing.test.ts · Check 24 ordered reads, individual fields, an ignored include, denial, both caps, no invalidation and no subscription change.",
+          "#267 · G01c · migration/remediation/G01c-relations.md · packages/database/test/content-query.test.ts · Trace the owner slug read, listing, count and three relation reads for each order and page."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -15964,7 +16034,9 @@
           "#259 · G07a · migration/remediation/G07a-catch-up.md · Use a controlled editorial clock and a separate wall clock at the receiver. Longer delays, larger backlogs and callback policy need separate evidence.",
           "#261 · G04c · migration/remediation/G04c-ranges.md · The validators belong to the individual publication. Keep other conditional headers, date boundaries and object sizes separate.",
           "#263 · G04a · migration/remediation/G04a-png-declaration.md · Independent review retained the strict smaller-output assertion. Both sites caught the altered original. Other type combinations and hosted transforms are open.",
-          "#264 · G07b · migration/remediation/G07b-timezone.md · Independent review confirmed that a 200 response and a skipped diagnostic do not establish persistence. Keep non-UTC scheduling open."
+          "#264 · G07b · migration/remediation/G07b-timezone.md · Independent review confirmed that a 200 response and a skipped diagnostic do not establish persistence. Keep non-UTC scheduling open.",
+          "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · The original Worker missed the archive and ignored projections. Independent review retained active-only consumers and the separate role and count controls.",
+          "#267 · G01c · migration/remediation/G01c-relations.md · The traced fixture uses a stored owner slug and excludes setup and bound data from SQL length. Keep longer orders and hosted limits separate."
         ]
       }
     },
@@ -18965,16 +19037,18 @@
         "classification": "reuse",
         "target": "NQL quoting and filter grouping. Compare matches for quotes, backslashes and mixed conjunctions and alternatives.",
         "gaps": ["G01"],
-        "issues": [39, 41, 251, 258],
+        "issues": [39, 41, 251, 258, 267],
         "status": "in-progress",
         "evidence": [
           "#39 · packages/database/test/content-query.test.ts accepts escaped quotes. packages/parity/test/content-client.test.ts compares grouped conjunctions and alternatives. The post endpoint consumes filter text with nql-lang. This does not migrate the separate client-side string builder.",
           "#251 · G01c · migration/remediation/G01c-builder.md · packages/parity/test/content-client.test.ts · Compare saved identifiers, projections, both slug orders, pagination and errors with the unchanged Content client.",
-          "#258 · G01c · migration/remediation/G01c-slug-lists.md · packages/parity/test/content-client.test.ts · Check both pages and full error responses at 99, 100, 101 and 243 entries."
+          "#258 · G01c · migration/remediation/G01c-slug-lists.md · packages/parity/test/content-client.test.ts · Check both pages and full error responses at 99, 100, 101 and 243 entries.",
+          "#267 · G01c · migration/remediation/G01c-relations.md · packages/parity/test/content-client.test.ts · Compare the saved IDs, slug and featured flag, both page orders and empty results on each missing relation."
         ],
         "review": [
           "#251 · G01c · migration/remediation/G01c-builder.md · The explicit comparison loads the fixed builder for testing. Ordinary reads and the Worker retain their own dependencies.",
-          "#258 · G01c · migration/remediation/G01c-slug-lists.md · Only the explicit test modes need the checkout. Malformed last entries are distinct from missing but valid slugs."
+          "#258 · G01c · migration/remediation/G01c-slug-lists.md · Only the explicit test modes need the checkout. Malformed last entries are distinct from missing but valid slugs.",
+          "#267 · G01c · migration/remediation/G01c-relations.md · The altered copy lets different posts bypass the missing author and missing tag. Keep ordinary client discovery independent of the pin."
         ],
         "operations": [
           {
@@ -19000,6 +19074,14 @@
             "target": "packages/parity/test/content-client.test.ts · Use the pinned escapeNqlString and allOf in the explicit builder modes.",
             "gaps": ["G01"],
             "issues": [258]
+          },
+          {
+            "path": "packages/nql-string/src/index.ts",
+            "operation": "Combine an author constraint with a primary tag or featured alternative inside another tag filter",
+            "classification": "reuse",
+            "target": "packages/parity/test/content-client.test.ts · Call the pinned allOf twice in the dedicated NQL modes and preserve both groups when passing the result to the Content client.",
+            "gaps": ["G01"],
+            "issues": [267]
           }
         ]
       }

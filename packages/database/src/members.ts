@@ -205,18 +205,26 @@ export type MemberProfile = Omit<
     granted_at: string | null;
   };
 
-export function listNewsletters(binding: D1Database, includeArchived = false) {
+function newsletterOrder(order?: string) {
+  // The unique name constraint is case-insensitive. Ghost orders names in binary order.
+  const name = sql`newsletters.name collate binary`;
+  if (order === "name asc") return [name];
+  if (order === "name desc") return [desc(name)];
+  return [newsletters.sort_order, newsletters.id];
+}
+
+export function listNewsletters(binding: D1Database, includeArchived = false, order?: string) {
   return drizzle(binding)
     .select()
     .from(newsletters)
     .where(includeArchived ? undefined : eq(newsletters.status, "active"))
-    .orderBy(newsletters.sort_order, newsletters.id)
+    .orderBy(...newsletterOrder(order))
     .all();
 }
 
 // The settings directory includes archived lists. Ghost counts enabled
 // subscriptions and related posts, not deliveries, attempts or recipients.
-export function newsletterDirectory(binding: D1Database) {
+export function newsletterDirectory(binding: D1Database, order?: string) {
   return drizzle(binding)
     .select({
       ...getTableColumns(newsletters),
@@ -231,7 +239,7 @@ export function newsletterDirectory(binding: D1Database) {
       },
     })
     .from(newsletters)
-    .orderBy(newsletters.sort_order, newsletters.id)
+    .orderBy(...newsletterOrder(order))
     .all();
 }
 

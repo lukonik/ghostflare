@@ -3,6 +3,7 @@ import { Button } from "@ui-sdk/react/button";
 import { ChevronRight, Search, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
 import { adminRequest, getAdmin } from "./api";
+import { readNewsletters } from "./newsletter-pages";
 import type { TierReference } from "./tiers/api";
 import { MemberSubscriptions, type Subscription } from "./tiers/complimentary";
 
@@ -59,15 +60,15 @@ function MemberDetails({ id }: { id: string }) {
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const [
         {
           members: [member],
         },
         { newsletters },
       ] = await Promise.all([
-        getAdmin<{ members: Member[] }>(endpoint),
-        getAdmin<{ newsletters: Newsletter[] }>("newsletters/?limit=all"),
+        getAdmin<{ members: Member[] }>(endpoint, signal),
+        readNewsletters<Newsletter>("member", signal),
       ]);
       return { member, newsletters };
     },

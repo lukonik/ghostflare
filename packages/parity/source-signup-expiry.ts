@@ -24,14 +24,21 @@ export const sequence = ["GET /members/api/integrity-token/", "POST " + sendPath
 export async function signupVisit(
   { page: staff, owner, password, openViewer, mailUrl, origin }: MemberFixture,
   viewport: { width: number; height: number },
+  { portalName = true } = {},
 ) {
   await staffLogin(staff, fixture.email, password);
   await singlePostFixture(staff.request, origin);
+  if (!portalName) {
+    const saved = await staff.request.put(settings, {
+      data: { settings: [{ key: "portal_name", value: false }] },
+    });
+    await json(saved, 200, "Disable Name as Owner");
+  }
   const site = await json(await staff.request.get(settings), 200, "Open signup");
   const access = site.settings.find(({ key }: { key: string }) => key === "members_signup_access");
   expect(access?.value).toBe("all");
   const nameField = site.settings.find(({ key }: { key: string }) => key === "portal_name");
-  expect(nameField?.value).toBe(true);
+  expect(nameField?.value).toBe(portalName);
   const { newsletters } = await json(
     await staff.request.get(admin + "newsletters/"),
     200,
@@ -97,7 +104,7 @@ export async function signupVisit(
     const expectedMember = {
       uuid,
       email: readerEmail,
-      name: readerName,
+      name: portalName ? readerName : null,
       status: "free",
       subscriptions: [],
       newsletters: [{ id, name }],
@@ -110,9 +117,12 @@ export async function signupVisit(
       .soft(changed ? [] : saved.members, step + " single subscriber")
       .toMatchObject([{ ...expectedMember, subscribed: true }]);
     const profile = await json(await reader.request.get(memberPath), 200, "Reader profile");
-    expect
-      .soft(changed ? {} : profile, step + " free profile")
-      .toMatchObject({ ...expectedMember, firstname: "Harbor", paid: false, subscribed: false });
+    expect.soft(changed ? {} : profile, step + " free profile").toMatchObject({
+      ...expectedMember,
+      firstname: portalName ? "Harbor" : null,
+      paid: false,
+      subscribed: false,
+    });
     const memberId = saved.members[0].id;
     assert(memberId);
     return { uuid, memberId };
@@ -165,6 +175,7 @@ export async function signupVisit(
   return {
     reader,
     profiles,
+    portalName,
     requests,
     check,
     exchange,
@@ -182,7 +193,7 @@ export async function signupRetry(
   expired: Awaited<ReturnType<SignupVisit["exchange"]>>,
   capture: (step: string) => Promise<void>,
 ) {
-  const { reader, check, profiles, requests } = visit;
+  const { reader, check, profiles, requests, portalName } = visit;
   const { origin } = expired.result;
   const { notice } = sourceNotice(reader);
   const portal = portalRoot(reader);
@@ -194,8 +205,9 @@ export async function signupRetry(
     .soft(
       !changed &&
         reader.url() === origin + (worker ? "/members/portal/" : "/") + "#/portal/signup" &&
-        (await name.isEditable()) &&
-        (await name.inputValue()) === "" &&
+        (portalName
+          ? (await name.isEditable()) && (await name.inputValue()) === ""
+          : (await name.count()) === 0) &&
         (await email.isEditable()) &&
         (await email.inputValue()) === "" &&
         !(await notice.isVisible()) &&
@@ -220,7 +232,35 @@ export async function signupRetry(
     const input = sent.request().postDataJSON();
     expect
       .soft(changed ? [] : [input.name, input.email, input.emailType], "Replacement signup")
-      .toEqual([readerName, readerEmail, "signup"]);
+      .toEqual([portalName ? readerName : "", readerEmail, "signup"]);
+    if (!portalName) {
+      const fields = ["autoRedirect", "email", "emailType", "integrityToken", "name", "requestSrc"];
+      if (!worker) fields.push("urlHistory");
+      const keys = Object.keys(input).sort();
+      expect
+        .soft(changed ? keys.filter((key) => key !== "name") : keys, "Request fields")
+        .toEqual(fields);
+      expect
+        .soft(changed ? [] : [input.requestSrc, input.autoRedirect], "Signup source and return")
+        .toEqual(["portal", true]);
+      expect
+        .soft(
+          !changed && !!input.integrityToken && input.integrityToken === (await integrity.text()),
+          "Replacement integrity",
+        )
+        .toBe(true);
+      // Source records visit history in Ghost. The Worker does not collect this attribution.
+      const history = await reader.evaluate(() => sessionStorage.getItem("ghost-history"));
+      expect
+        .soft(
+          !changed &&
+            (worker
+              ? history === null && !("urlHistory" in input)
+              : input.urlHistory?.length === 1 && JSON.stringify(input.urlHistory) === history),
+          "Source history",
+        )
+        .toBe(true);
+    }
     await portal
       .getByText(worker ? "Check your email" : "Now check your email!", { exact: true })
       .waitFor();

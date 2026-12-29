@@ -13,6 +13,7 @@ import { Check, ChevronDown, Menu, Mail, MailPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { getAdmin } from "./api";
+import { readNewsletters } from "./newsletter-pages";
 import { AddNewsletter } from "./add-newsletter";
 
 type Status = "active" | "archived";
@@ -83,10 +84,7 @@ function NewsletterList({ staffId, status }: { staffId: string; status: Status }
   const query = useQuery({
     queryKey: ["admin", "newsletter-directory", staffId],
     queryFn: async ({ signal }) => {
-      const response = await getAdmin<unknown>(
-        "newsletters/?include=count.active_members%2Ccount.posts&limit=all",
-        signal,
-      );
+      const response = await readNewsletters<unknown>("directory", signal);
       // A staff role change can leave the ordinary list readable without counts.
       const result = directory.safeParse(response);
       if (!result.success) throw new Error("Could not read the newsletter directory.");

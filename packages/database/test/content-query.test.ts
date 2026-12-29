@@ -301,6 +301,69 @@ test("quoted slug lists bind JSON for membership and first-occurrence order on l
   }
 });
 
+test("nested primary tag and featured alternatives keep both relations on local D1", async () => {
+  // Use a stored owner slug as on a new publication. The standard owner is legacy.
+  await db.prepare("UPDATE staff_user SET slug = 'test' WHERE id = 'owner'").run();
+  const fleet = { name: "Query Fleet" };
+  const weather = { name: "Weather" };
+  for (const [id, slug, featured, tags, visibility] of [
+    ["f", "query-markers", false, [weather, fleet], "public"],
+    ["g", "query-opening", true, [fleet, weather], "public"],
+    ["h", "query-members", false, [fleet, weather], "members"],
+    ["i", "query-paid", false, [fleet, weather], "paid"],
+  ] as const) {
+    await repo.create({ ...base, id, slug, featured, tags: [...tags], visibility }, "owner");
+    expect(await repo.findContentBySlug(slug, false)).toMatchObject({
+      id,
+      featured,
+      visibility,
+      authors: [{ slug: "test" }],
+      primaryTag: tags[0],
+      tags,
+    });
+  }
+
+  // Exact wire filters from the two calls to allOf in content-client.test.ts.
+  // Keep these measurements independent of a Ghost checkout.
+  for (const [tag, author, expected] of [
+    ["query-fleet", "test", ["f", "g"]],
+    ["query-fleet", "missing-author", []],
+    ["missing-tag", "test", []],
+  ] as const) {
+    const filter =
+      "(tag:" + tag + ")+((primary_tag:weather,featured:true)+(author:" + author + "))";
+    for (const order of ["slug asc", "slug desc"]) {
+      const ids = order === "slug asc" ? expected : [...expected].reverse();
+      for (const page of ids.length ? [1, 2] : [1]) {
+        const { projected, queries, bindings } = traceContentQueries();
+        const result = await projected.listContent({ filter, order, page, limit: 1, body: false });
+        expect(result.total).toBe(ids.length);
+        expect(result.posts.map((post) => post.id)).toEqual(ids.slice(page - 1, page));
+        // Author slug lookup precedes the page, count, tags, authors and tiers.
+        expect(queries).toHaveLength(6);
+        expect(queries.join(" ")).not.toMatch(/\bhtml\b|query-fleet|missing-|weather|'test'/);
+        expect(bindings).toHaveLength(queries.length);
+        expect(bindings[0]).toEqual([]);
+        for (const values of bindings.slice(1)) {
+          expect(values).toEqual(expect.arrayContaining([tag, "weather", author]));
+        }
+        const peak = Math.max(...bindings.map((values) => values.length));
+        const bytes = queries.map((query) => Buffer.byteLength(query));
+        console.log("Nested relation browse on local D1", {
+          filter,
+          order,
+          page,
+          statements: queries.length,
+          peak,
+          bytes,
+        });
+        expect(peak).toBeLessThanOrEqual(100);
+        expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
+      }
+    }
+  }
+});
+
 test("narrow projections skip HTML in the D1 selection and omit computed reading time", async () => {
   const { projected, queries } = traceContentQueries();
   const { posts } = await projected.listContent({ page: 1, limit: 100, body: false });

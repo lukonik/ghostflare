@@ -18,6 +18,8 @@ The [Phase 8 audit](audit/README.md) reconciles these historical findings agains
 
 ### G01
 
+**G01c · Nested primary tag and author filters · [#267](https://github.com/lukonik/ghostflare/issues/267) · 29 December 2026.** The [nested filter comparison](remediation/G01c-relations.md) checks an author and tag around a primary-tag or featured condition. Each local read used six statements and at most eight bindings. Long order expressions, other joins and hosted limits remain open.
+
 **G01c · List order across 99 to 243 slugs · [#258](https://github.com/lukonik/ghostflare/issues/258) · 29 December 2026.** The [larger slug lists](remediation/G01c-slug-lists.md) compare repeated entries, explicit order, tag filtering, pagination and malformed input. Local binding counts are for one projected page. Other joins, deep grouping, long orders and result limits remain open.
 
 **G01c · Quoted titles and grouped tag filters · [#251](https://github.com/lukonik/ghostflare/issues/251) · 29 December 2026.** The [Content client comparison](remediation/G01c-builder.md) exercises the pinned NQL string builder on saved titles, alternatives and a tag. The local D1 measurement covers a narrow read. Keep larger lists, more joins, deeper grouping, longer orders and body limits open.
@@ -430,6 +432,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12c · An owner browsing active and archived newsletters · [#266](https://github.com/lukonik/ghostflare/issues/266) · 29 December 2026.** The [Owner comparison](remediation/G12c-admin-newsletters.md) covers ordering, scope, projection, pagination and unchanged member choices. Other roles, counts, long directories and filter combinations remain open.
 
 **G12c · Admin user list order and fields · [#257](https://github.com/lukonik/ghostflare/issues/257) · 29 December 2026.** The [Admin user list](remediation/G12c-admin-users.md) covers the Owner browsing two saved staff profiles with role and count controls, explicit name order and narrowed fields. Individual reads, other actors, wider filters and other schemas remain open.
 
@@ -969,6 +973,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 **Newsletter reports · #38 · open differences.** The [three desktop pairs](../packages/parity/README.md#compare-newsletter-performance) cover the post and the publication’s open and click tabs. The Worker shows the same counts, rates and leading links. Ghost also shows a Total subscribers tab with growth, post Growth and sharing controls. The Worker links to the editor and omits link editing. Navigation, type, spacing and local timestamps differ. Font CSS was stubbed for Ghost. Mobile, keyboard-only operation, hover and focus states, assistive technology, multiple newsletters and varied rates remain visually unchecked.
 
 ### G16
+
+**G16a · Email-only retry after an expired signup · [#265](https://github.com/lukonik/ghostflare/issues/265) · 29 December 2026.** The [retry with Name disabled](remediation/G16a-signup-no-name.md) checks the only visible field, focus and the empty name through to a free account. The prompt, hidden phone field, attribution and owner mail still differ.
 
 **G16a · Name on the retry form · [#256](https://github.com/lukonik/ghostflare/issues/256) · 29 December 2026.** The [required Name comparison](remediation/G16a-signup-name.md) covers refusal and correction on the expired signup retry. The original Worker sent another link. Keep the disabled setting, whitespace, other fields and intermediate prompt separate.
 

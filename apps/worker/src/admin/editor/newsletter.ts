@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getAdmin } from "../api";
+import { readNewsletters } from "../newsletter-pages";
 import { publicationQuery, type SettingsResponse } from "../publication-query";
 import { useTiers } from "../tiers/api";
 import type { Post } from "./content";
@@ -90,11 +91,7 @@ export function useNewsletterOptions(post: Post | undefined, enabled: boolean, s
   });
   const directory = useQuery({
     queryKey: ["admin", "editor-newsletters"],
-    queryFn: () =>
-      getAdmin<{
-        newsletters: Newsletter[];
-        meta?: { newsletter_delivery_enabled?: boolean };
-      }>("newsletters/?limit=all"),
+    queryFn: ({ signal }) => readNewsletters<Newsletter>("active", signal),
     enabled,
   });
   const tierDirectory = useTiers({ enabled });
@@ -128,7 +125,7 @@ export function useNewsletterOptions(post: Post | undefined, enabled: boolean, s
     directory,
     settings,
     tierDirectory,
-    deliveryEnabled: directory.data?.meta?.newsletter_delivery_enabled === true,
+    deliveryEnabled: directory.data?.deliveryEnabled === true,
     choose,
     forget: (id: string) => storePick(id, undefined),
   };

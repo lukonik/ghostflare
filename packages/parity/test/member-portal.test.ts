@@ -284,9 +284,30 @@ test.runIf(worker)("Admin shows subscriptions past the first 100 newsletters", a
       expect((await create("Bulletin " + i)).status()).toBe(201);
     }
     expect((await create("Bulletin 100")).status()).toBe(422);
-    const directory = await page.request.get(admin + "newsletters/?limit=all");
-    const { newsletters } = await directory.json();
+    const directory = admin + "newsletters/?limit=all";
+    const first = await (await page.request.get(directory)).json();
+    expect(first.newsletters).toHaveLength(100);
+    expect(first.meta.pagination).toEqual({
+      page: 1,
+      pages: 2,
+      total: 101,
+      limit: 100,
+      prev: null,
+      next: 2,
+    });
+    const second = await (await page.request.get(directory + "&page=2")).json();
+    expect(second.newsletters).toMatchObject([{ name: "Bulletin 100" }]);
+    expect(second.meta.pagination).toEqual({
+      page: 2,
+      pages: 2,
+      total: 101,
+      limit: 100,
+      prev: 1,
+      next: null,
+    });
+    const newsletters = [...first.newsletters, ...second.newsletters];
     expect(newsletters).toHaveLength(101);
+    expect(new Set(newsletters.map((row: { id: string }) => row.id)).size).toBe(101);
     await page.goto("/");
     await requestLink(page, "signup");
     await followLink(page, mailUrl, "signup", 1);

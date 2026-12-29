@@ -254,13 +254,13 @@ export function MemberPortal() {
       else
         (
           modal.querySelector<HTMLInputElement>(
-            ".member-code input, .member-auth input[name=name]",
+            signup ? ".member-auth input" : ".member-code input",
           ) ?? modal.querySelector<HTMLElement>("#member-title")
         )?.focus();
     } else if (modal.open) {
       modal.close();
     }
-  }, [screen, resolvedScreen, loaded, signedIn, focusDialog, policy, choosingNewsletters, sent]);
+  }, [screen, signup, loaded, signedIn, focusDialog, policy, choosingNewsletters, sent]);
 
   useEffect(() => {
     if (!screen || !signedIn || policy !== "none") {
@@ -356,17 +356,19 @@ export function MemberPortal() {
       if (!integrity.ok) throw new Error();
       const response = await fetch("/members/api/send-magic-link/", {
         method: "POST",
+        // Keep the standalone form out of the signup link. Without a referrer it returns to Source.
+        referrerPolicy: signup ? "no-referrer" : undefined,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
-          ...(name ? { name } : {}),
+          ...(signup && { name, requestSrc: "portal" }),
           ...(newsletters
             ? { newsletters: newsletters.map(({ id, name }) => ({ id, name })) }
             : {}),
           emailType: signup ? "signup" : "signin",
           integrityToken: await integrity.text(),
           ...(!signup && { includeOTC: true }),
-          autoRedirect: !!redirect,
+          autoRedirect: signup || !!redirect,
           redirect,
         }),
       });

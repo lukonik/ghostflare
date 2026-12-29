@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getAdmin } from "../api";
+import { readNewsletters } from "../newsletter-pages";
 import type { Post } from "../editor/content";
 
 export const postAnalyticsUrl = (postId: string) =>
@@ -45,10 +46,7 @@ export function useReportNewsletters(staffId: string, enabled: boolean) {
     enabled,
     retry: false,
     queryFn: async ({ signal }) => {
-      const { newsletters } = await getAdmin<{ newsletters: Newsletter[] }>(
-        "newsletters/?limit=all",
-        signal,
-      );
+      const { newsletters } = await readNewsletters<Newsletter>("active", signal);
       return newsletters
         .filter(({ status }) => status === "active")
         .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));

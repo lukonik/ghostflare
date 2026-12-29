@@ -2,7 +2,7 @@
 
 Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
 
-The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [tag batches](../../migration/remediation/G18c-tag-builder.md), [analytics rows and rate units](../../migration/remediation/G18c-analytics.md), [Lexical paragraphs and cards](../../migration/remediation/G18c-lexical.md), [active themes](../../migration/remediation/G18c-active-theme.md), [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md) and [larger slug lists](../../migration/remediation/G01c-slug-lists.md) use explicit modes to exercise the pinned string builder. For boundary cases on disposable publications, see [PNG multipart types](../../migration/remediation/G04a-png-declaration.md), [Admin file collisions](../../migration/remediation/G04c-file-collisions.md), [public file ranges](../../migration/remediation/G04c-ranges.md), [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md) and [Admin user projections](../../migration/remediation/G12c-admin-users.md).
+The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [tag batches](../../migration/remediation/G18c-tag-builder.md), [analytics rows and rate units](../../migration/remediation/G18c-analytics.md), [Lexical paragraphs and cards](../../migration/remediation/G18c-lexical.md), [active themes](../../migration/remediation/G18c-active-theme.md), [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md), [larger slug lists](../../migration/remediation/G01c-slug-lists.md) and [nested tag and author checks](../../migration/remediation/G01c-relations.md) use explicit modes to exercise the pinned string builder. For boundary cases on disposable publications, see [PNG multipart types](../../migration/remediation/G04a-png-declaration.md), [Admin file collisions](../../migration/remediation/G04c-file-collisions.md), [public file ranges](../../migration/remediation/G04c-ranges.md), [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md), [Admin user projections](../../migration/remediation/G12c-admin-users.md) and [newsletter listings](../../migration/remediation/G12c-admin-newsletters.md).
 
 Run the [timezone diagnostic](../../migration/remediation/G07b-timezone.md) explicitly when checking non-UTC scheduling. The Worker skips it by default on the diagnostic revision.
 
@@ -779,7 +779,7 @@ For dismissal, follow the Account Home fragment in the same tab without forcing 
 
 ## Validate Name before sending another link
 
-Compare [refusal and correction](../../migration/remediation/G16a-signup-name.md) after following an expired first signup link on Source. Keep the ordinary immediate retry below as a separate control.
+Compare [refusal and correction](../../migration/remediation/G16a-signup-name.md) and [retry with Name disabled](../../migration/remediation/G16a-signup-no-name.md) after following an expired first signup link on Source. Keep the ordinary immediate retry below as a separate control.
 
 ## Recover from an expired first signup
 

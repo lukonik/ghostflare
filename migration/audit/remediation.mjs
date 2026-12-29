@@ -9805,6 +9805,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 265,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-no-name.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Focus Email on a retry when the owner has disabled Name",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Request a replacement signup link with an empty name and Portal as the source",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Request automatic return from the email-only signup form to the publication root",
+      ],
+    ],
+  },
+  {
+    issue: 266,
+    finding: "G12c",
+    group: "ghost",
+    tests: ["admin-newsletter-listing.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/newsletters.js",
+        "Project Owner newsletter rows after applying active or archived status and pagination",
+      ],
+      [
+        "ghost/core/server/models/newsletter.js",
+        "Order the active and archived newsletter directory by name in either direction",
+      ],
+      [
+        "ghost/core/shared/max-limit-cap.ts",
+        "Cap an Admin newsletter browse at one hundred for all or an oversized numeric limit",
+      ],
+    ],
+  },
+  {
+    issue: 266,
+    finding: "G12c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/members/detail/member-newsletters-field.tsx",
+        "List only active newsletters for a member even when the owner can browse archives",
+      ],
+    ],
+  },
+  {
+    issue: 267,
+    finding: "G01c",
+    group: "packages/nql-string",
+    tests: [],
+    operations: [
+      [
+        "packages/nql-string/src/index.ts",
+        "Combine an author constraint with a primary tag or featured alternative inside another tag filter",
+      ],
+    ],
+  },
+  {
+    issue: 267,
+    finding: "G01c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Constrain both arms of a grouped primary tag and featured filter by author slug and tag membership",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

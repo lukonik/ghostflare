@@ -68,30 +68,38 @@ async function directory(ctx: StaffContext, staff: AdminIdentity) {
   if (request.method === "GET") {
     const page = staffPage(request);
     const include = params.get("include")?.split(",") ?? [];
+    const canManage = staff.role === "Owner" || staff.role === "Administrator";
     const counts = include.includes("count.active_members") && include.includes("count.posts");
-    const all =
-      counts && (staff.role === "Owner" || staff.role === "Administrator")
-        ? await newsletterDirectory(env.DB)
-        : await listNewsletters(env.DB);
-    if (params.get("limit") === "all") {
-      return respond(200, {
-        newsletters: all,
-        meta: {
-          newsletter_delivery_enabled: deliveryEnabled(env),
-          pagination: {
-            page: 1,
-            limit: "all",
-            pages: 1,
-            total: all.length,
-            next: null,
-            prev: null,
-          },
-        },
-      });
-    }
+    const order = params.get("order")?.trim().toLowerCase();
+    // Restrict the directory before applying any request options.
+    const visible =
+      counts && canManage
+        ? await newsletterDirectory(env.DB, order)
+        : await listNewsletters(env.DB, canManage, order);
+    const status = /^status:(active|archived)$/.exec(params.get("filter") ?? "")?.[1];
+    const rows = status ? visible.filter((row) => row.status === status) : visible;
+    const { pagination } = page.meta(rows.length);
+    if (pagination.page > pagination.pages) pagination.prev = null;
+
+    const fields = new Set(
+      params
+        .get("fields")
+        ?.toLowerCase()
+        .split(",")
+        .map((key) => key.trim()),
+    );
+    const selected = rows.slice(page.offset, page.offset + page.limit);
     return respond(200, {
-      newsletters: all.slice(page.offset, page.offset + page.limit),
-      meta: { ...page.meta(all.length), newsletter_delivery_enabled: deliveryEnabled(env) },
+      newsletters: fields.size
+        ? selected.map((row) =>
+            Object.fromEntries(Object.entries(row).filter(([key]) => fields.has(key))),
+          )
+        : selected,
+      meta: {
+        pagination,
+        // Only a configured local sender advertises this capability to the editor.
+        ...(deliveryEnabled(env) && { newsletter_delivery_enabled: true }),
+      },
     });
   }
   if (request.method !== "POST") return;
