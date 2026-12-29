@@ -107,6 +107,8 @@ If [**Re-enable emails** fails](../packages/parity/README.md#retry-a-refused-req
 
 If you see “You have been successfully resubscribed” but **Emails disabled** stays open, the [profile refresh may have failed](../packages/parity/README.md#reopen-after-a-failed-profile-refresh). Delivery is already enabled. **Back** can still show the old warning. Reload the account page to see the saved status without submitting again.
 
+If the [connection drops during that refresh](../packages/parity/README.md#lose-the-connection-after-restoring-delivery), Portal returns to Account Home automatically. You may see the confirmation and the old warning together. Reload the account page once the connection returns to check the saved delivery status.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe

@@ -1026,7 +1026,7 @@ At each width, expect 14 deliberate differences for **code** and 28 for **expiry
 
 ## Compare Account Home with disabled email
 
-Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3030 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
+Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3032 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
@@ -1105,7 +1105,17 @@ Use the [delivery commands](#compare-account-home-with-disabled-email) with `-t 
 
 In the extra desktop visit, click **Back** while the confirmation is visible. Account Home should retain the confirmation and the earlier warning. Dismiss the notice, verify the saved status through both APIs and repeat step 3.
 
-Pair the five captures per ordinary visit and six for Back in `test-results/email-disabled/`. Expect 48 deliberate differences at each width and 49 for Back. Across the full file each Ghost client should detect 791 changes and pass 22 visits. The Worker should detect 798 and pass 26 including all four reader changes. See [results and limits](../../migration/remediation/G16a-restore-refresh.md).
+Pair the five captures per ordinary visit and six for Back in `test-results/email-disabled/`. Expect 48 deliberate differences at each width and 49 for Back. See [results and limits](../../migration/remediation/G16a-restore-refresh.md).
+
+### Lose the connection after restoring delivery
+
+Use the [delivery commands](#compare-account-home-with-disabled-email) with `-t 'single-network-'` for these two visits. Use one newsletter with comments off and a free subscriber. Set only the local disabled flag. Leave the provider unconfigured and its suppression list empty.
+
+1. Open **Emails → Manage** and choose **Re-enable emails**. Let the local DELETE return 204. When the confirmation appears, the browser resets the connection for the next profile GET before it receives any response.
+2. Expect an automatic return to Account Home with the confirmation, the previous warning, **Manage**, the selected newsletter and help. Focus should remain on the document. Click **Close notification** at 1280 pixels or wait for dismissal at 390. Verify that the warning remains while the member and Admin APIs already show delivery enabled.
+3. Reopen the account in a fresh document. Check that the warning and **Manage** disappear without another write. Verify the reader, owner, newsletter, comment preference and both inboxes again.
+
+Pair five views per width and client in `test-results/email-disabled/`. Expect 51 deliberate differences per visit. Across the full file each Ghost client should detect 893 changes and pass 24 visits. The Worker should detect 900 and pass 28 including all four reader changes. See [results and limits](../../migration/remediation/G16a-restore-network.md).
 
 ### Open help from the single newsletter
 

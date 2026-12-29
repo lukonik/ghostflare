@@ -9073,6 +9073,46 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 237,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/utils/api.js",
+        "Distinguish a rejected member request from an HTTP response after restoring delivery",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Report refreshMemberData failure when the profile request rejects after the suppression write",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.tsx",
+        "Go Back automatically after a rejected profile request on the single newsletter restoration path",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Preserve the original resubscription confirmation on automatic Back after a connection reset",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-main.tsx",
+        "Render the Account Home close control on automatic return after a rejected refresh",
+      ],
+      [
+        "clients/portal/src/components/common/close-button.tsx",
+        "Name the Account Home close control separately from the notification control",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the confirmation on Account Home after the profile connection is lost",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Use the previous delivery flag after a connection reset until Account Home reopens",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

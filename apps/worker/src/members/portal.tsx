@@ -484,7 +484,14 @@ export function MemberPortal() {
       // Back to Account Home retains the DELETE notice. Switching to
       // preferences creates a new notice after the profile refresh instead.
       if (!showPreferences && location.hash === requestedPage) setNotice(restoredNotice);
-      const refreshed = await fetch(memberEndpoint, { cache: "no-store" });
+      const refreshed = await fetch(memberEndpoint, { cache: "no-store" }).catch(() => null);
+      if (!refreshed) {
+        // A rejected profile request sends Portal back with the original
+        // confirmation and the previous profile. The DELETE already succeeded.
+        if (showPreferences) throw new Error("Account unavailable");
+        if (location.hash === requestedPage) returnFromDelivery(pointerClick);
+        return;
+      }
       if (refreshed.status === 204) return location.reload();
       // The DELETE already succeeded. On a server error Portal has no
       // refreshed profile, so it keeps the explanation and confirmation.
@@ -547,6 +554,7 @@ export function MemberPortal() {
     resolvedScreen === "account/newsletters/help"
       ? resolvedScreen
       : "account";
+  const accountHome = signedIn && policy !== "none" && accountScreen === "account";
   const showBack = signedIn
     ? policy !== "none" && accountScreen !== "account"
     : signup && freeSignupAllowed && choosingNewsletters && !sent;
@@ -585,11 +593,7 @@ export function MemberPortal() {
       <dialog
         ref={dialog}
         aria-labelledby="member-title"
-        className={
-          member && policy !== "none" && accountScreen === "account"
-            ? "member-account-home"
-            : undefined
-        }
+        className={accountHome ? "member-account-home" : undefined}
         style={
           site?.accent_color
             ? ({ "--member-accent": site.accent_color } as CSSProperties)
@@ -612,7 +616,7 @@ export function MemberPortal() {
         )}
         <button
           className={guestAccount ? "member-close member-guest-close" : "member-close"}
-          aria-label={backFirst || guestAccount ? "Close popup" : "Close"}
+          aria-label={backFirst || guestAccount || accountHome ? "Close popup" : "Close"}
           onClick={close}
           disabled={busy}
         >

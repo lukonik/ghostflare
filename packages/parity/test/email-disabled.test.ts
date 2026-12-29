@@ -34,6 +34,7 @@ const visits = viewports.flatMap((viewport) =>
     "single-retry",
     "single-recovery",
     "single-refresh",
+    "single-network",
     // On the phone the confirmation covers Back until it disappears.
     ...(viewport.width === 1280 ? ["single-refresh-back"] : []),
   ].map((visit) => ({
@@ -88,7 +89,8 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
   const retry = visit === "single-retry";
   const recovery = visit === "single-recovery";
   const returnEarly = visit === "single-refresh-back";
-  const failedRefresh = visit === "single-refresh" || returnEarly;
+  const networkFailure = visit === "single-network";
+  const failedRefresh = visit === "single-refresh" || returnEarly || networkFailure;
   const change = unselected || visit === "single-rejoin" || retry;
   const restore =
     visit === "restore" || visit === "single-enable" || unselected || recovery || failedRefresh;
@@ -125,6 +127,8 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       const portal = portalRoot(reader);
       const toggle = portal.locator("[aria-pressed]").filter({ hasText: "Email newsletter" });
       const manage = portal.getByRole("button").filter({ hasText: "Manage" });
+      const back = portal.getByRole("button", { name: "Back", exact: true });
+      const action = portal.getByRole("button", { name: "Re-enable emails", exact: true });
       const warning =
         viewport.width === 390
           ? "You're not receiving emails"
@@ -234,6 +238,19 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
           expect
             .soft(changed ? "Emails Manage" : visible, stage + " row")
             .toBe("Emails " + description + " Manage");
+        }
+        if (networkFailure && (stage === "success" || stage === "cleared")) {
+          const close = portal.getByRole("button", { name: "Close popup", exact: true });
+          expect.soft(!changed && (await close.isEnabled()), stage + " Close").toBe(true);
+          expect.soft(!changed && (await manage.isEnabled()), stage + " Manage enabled").toBe(true);
+          expect.soft(changed || (await back.isVisible()), stage + " no Back").toBe(false);
+          expect.soft(changed || (await action.isVisible()), stage + " no Re-enable").toBe(false);
+          expect
+            .soft(
+              changed || (await portal.getByText(restoreFailure).isVisible()),
+              stage + " no refusal",
+            )
+            .toBe(false);
         }
         if ((change || recovery || failedRefresh) && stage !== "success" && stage !== "refused") {
           const notices = portal
@@ -396,7 +413,6 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         }
       }
       await manage.getByText("Manage", { exact: true }).click();
-      const back = portal.getByRole("button", { name: "Back", exact: true });
       await back.waitFor();
       const heading = portal.getByText(/^(Emails disabled|Email preferences)$/);
       await heading.waitFor();
@@ -404,7 +420,6 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       expect
         .soft(changed ? "" : title, "Manage destination")
         .toBe(disabled ? "Emails disabled" : "Email preferences");
-      const action = portal.getByRole("button", { name: "Re-enable emails", exact: true });
       if (disabled) {
         const explanation =
           "You're not receiving emails because you either marked a recent message as spam, or because messages could not be delivered to your provided email address.";
@@ -490,7 +505,9 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
                   visible &&
                   (await portal.getByText("Emails disabled", { exact: true }).isVisible());
               } finally {
-                if (failedRefresh && route.request().method() === "GET") {
+                if (networkFailure && route.request().method() === "GET") {
+                  await route.abort("connectionreset");
+                } else if (failedRefresh && route.request().method() === "GET") {
                   await route.fulfill({ status: 500, json: refusal });
                 } else {
                   await route.continue();
@@ -500,13 +517,12 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
             { times: 1 },
           );
         }
-        const [removed, refreshed] = await Promise.all([
+        const [removed, refresh] = await Promise.all([
           removal(),
-          reader.waitForResponse(
-            (r) => r.url() === origin + profilePath && r.request().method() === "GET",
-          ),
+          reader.waitForRequest((r) => r.url() === origin + profilePath && r.method() === "GET"),
           action.click(),
         ]);
+        const refreshed = await refresh.response();
         const request = removed.request();
         expect.soft(changed ? "{}" : request.postData(), "No replacement preferences").toBeNull();
         expect(request.headers()["content-type"]).toBeUndefined();
@@ -514,29 +530,40 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         expect.soft(changed ? 200 : removed.status(), "Removal status").toBe(204);
         expect(removed.headers()["content-type"]).toBeUndefined();
         if (failedRefresh) {
-          expect.soft(changed ? 200 : refreshed.status(), "Profile refusal").toBe(500);
-          expect(await refreshed.json()).toEqual(refusal);
+          if (networkFailure) {
+            expect
+              .soft(changed ? 500 : (refreshed?.status() ?? null), "No HTTP response")
+              .toBeNull();
+            expect
+              .soft(changed ? "" : refresh.failure()?.errorText, "Lost connection")
+              .toBe("net::ERR_CONNECTION_RESET");
+          } else {
+            assert(refreshed);
+            expect.soft(changed ? 200 : refreshed.status(), "Profile refusal").toBe(500);
+            expect(await refreshed.json()).toEqual(refusal);
+          }
           expect.soft(!changed && notifiedBeforeRefresh, "Success before refresh").toBe(true);
-          await checkStaleExplanation("refresh");
+          if (!networkFailure) await checkStaleExplanation("refresh");
           const popup = portal.getByTestId("popup-notification-success");
           const close = popup.getByRole("button", { name: "Close notification", exact: true });
           expect
-            .soft(changed ? "" : await success.innerText(), "Saved delivery")
+            .soft(changed ? "" : await success.innerText({ timeout: 1500 }), "Saved delivery")
             .toBe(restoreSuccess);
           expect.soft(!changed && (await close.isVisible()), "Dismiss confirmation").toBe(true);
-          if (returnEarly) {
-            // Back uses the existing profile. Even after the write, the
-            // warning stays until a fresh profile read supplies the new flag.
-            await back.click({ timeout: 1500 });
+          if (returnEarly) await back.click({ timeout: 1500 });
+          if (returnEarly || networkFailure) {
+            // Back is automatic on a rejected fetch. Either way the screen
+            // still uses the previous profile until the next successful read.
             await home("success", true);
             await checkDocumentFocus("Back before dismissal");
             expect
               .soft(!changed && (await success.isVisible()), "Confirmation after Back")
               .toBe(true);
           }
-          if (viewport.width === 1280) await close.click({ timeout: 1500 });
-          await popup.waitFor({ state: "hidden", timeout: 5000 });
-          if (returnEarly) {
+          const manual = viewport.width === 1280;
+          if (manual) await close.click({ timeout: 1500 });
+          await popup.waitFor({ state: "hidden", timeout: manual ? 1000 : 5000 });
+          if (returnEarly || networkFailure) {
             await home("cleared", true);
             await checkDocumentFocus("Dismissed after Back");
           } else {
@@ -556,6 +583,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
           expect.soft(changed ? [] : writes, "One delivery change").toEqual([remove]);
           return;
         }
+        assert(refreshed);
         expect(refreshed.status()).toBe(200);
         const profile = await refreshed.json();
         expect(profile).toMatchObject({
@@ -616,17 +644,19 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         );
     },
     {
-      port: failedRefresh
-        ? 3029
-        : recovery
-          ? 3027
-          : retry
-            ? 3025
-            : change
-              ? 3023
-              : single
-                ? 3021
-                : 3015,
+      port: networkFailure
+        ? 3031
+        : failedRefresh
+          ? 3029
+          : recovery
+            ? 3027
+            : retry
+              ? 3025
+              : change
+                ? 3023
+                : single
+                  ? 3021
+                  : 3015,
     },
   );
 });
