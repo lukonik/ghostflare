@@ -9113,6 +9113,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 238,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/app.jsx",
+        "Mark a subscriber's newsletter help visit as direct when the page opens from the help fragment",
+      ],
+      [
+        "clients/portal/src/components/pages/email-receiving-faq.tsx",
+        "Omit Back on direct newsletter help while keeping Close popup and the profile action",
+      ],
+      [
+        "clients/portal/src/components/pages/email-receiving-faq.tsx",
+        "Give the signed-in subscriber the contact, provider and support instructions on direct and internal help visits",
+      ],
+      [
+        "clients/portal/src/components/popup-modal.jsx",
+        "Start a direct newsletter help visit without selecting a control and reach Close first inside the popup",
+      ],
+      [
+        "clients/portal/src/components/common/close-button.tsx",
+        "Dismiss direct newsletter help with the keyboard after traversing the account and support controls",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Remove the direct newsletter help fragment on dismissal without changing the subscriber",
+      ],
+      [
+        "clients/portal/src/components/global.styles.ts",
+        "Lay out the newsletter help heading, instructions and support link at desktop and phone widths",
+      ],
+      [
+        "clients/portal/src/components/frame.styles.ts",
+        "Size the large newsletter help popup and its Close focus outline",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.css",
+        "Position Back and Close for the newsletter help page at both widths",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

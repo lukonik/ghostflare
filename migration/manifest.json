@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237
+          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238
         ],
         "status": "in-progress",
         "evidence": [
@@ -6242,7 +6242,8 @@
           "#234 · G16a · migration/remediation/G16a-single-retry.md · packages/parity/test/email-disabled.test.ts · Compare a local 500 and one real opt-out at 1280 and 390 pixels on both Ghost Portal clients and the Worker. Check the switch, help, warning, focus, both APIs, identities and inboxes before retry and after reopening.",
           "#235 · G16a · migration/remediation/G16a-restore-retry.md · packages/parity/test/email-disabled.test.ts · Refuse the first DELETE at 1280 and 390 pixels, dismiss the error and retry on both Ghost clients and the Worker. Check focus, the saved selection, warning, help, profile refresh, both APIs, identities and inboxes through reopening.",
           "#236 · G16a · migration/remediation/G16a-restore-refresh.md · packages/parity/test/email-disabled.test.ts · At 1280 and 390 pixels on both Ghost clients and the Worker, follow a real 204 with one intercepted 500. Check the confirmation, explanation, controls, focus and fresh visit against both APIs, signed identity, owner and inboxes.",
-          "#237 · G16a · migration/remediation/G16a-restore-network.md · packages/parity/test/email-disabled.test.ts · At 1280 and 390 pixels on both Ghost clients and the Worker, reset only the profile connection after a real 204. Check automatic Back, confirmation, focus, stale warning, dismissal and reopening against both APIs, signed reader, independent owner and inboxes."
+          "#237 · G16a · migration/remediation/G16a-restore-network.md · packages/parity/test/email-disabled.test.ts · At 1280 and 390 pixels on both Ghost clients and the Worker, reset only the profile connection after a real 204. Check automatic Back, confirmation, focus, stale warning, dismissal and reopening against both APIs, signed reader, independent owner and inboxes.",
+          "#238 · G16a · migration/remediation/G16a-direct-help.md · packages/parity/test/newsletter-help.test.ts · Compare direct newsletter help with the Account Home shortcut at 1280 and 390 pixels on both Ghost clients and the Worker, with ordinary and disabled delivery. Check focus, dismissal, reopening, sender, recipient, both APIs, signed identity, separate owner, inboxes and absence of writes."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6280,7 +6281,8 @@
           "#234 · G16a · migration/remediation/G16a-single-retry.md · Independent review found a weakened timing check in the switched-reader restoration case. Restored the immediate assertion. The new focus case checks that another reader never inherits the refusal. Exact animation timing and delayed requests remain open.",
           "#235 · G16a · migration/remediation/G16a-restore-retry.md · Independent review exposed a heading focus mismatch after a click and hover shading on Manage. Both widths passed the stricter checks after correction. Enter retains a focus target on the Worker. A failed profile refresh after a successful DELETE remains open.",
           "#236 · G16a · migration/remediation/G16a-restore-refresh.md · Review identified a lost confirmation on Back. The desktop comparison also caught heading focus. The corrected Worker retained the notice and document focus. At 390 pixels all three notices cover Back and Close popup until dismissal. Keep the client-specific custom field request and network rejection separate.",
-          "#237 · G16a · migration/remediation/G16a-restore-network.md · Independent review confirmed the Close popup label mismatch and identified a dismissal check that allowed automatic expiry after a click. Check manual dismissal within one second and keep the existing mobile wait. Malformed responses and overlapping requests remain separate."
+          "#237 · G16a · migration/remediation/G16a-restore-network.md · Independent review confirmed the Close popup label mismatch and identified a dismissal check that allowed automatic expiry after a click. Check manual dismissal within one second and keep the existing mobile wait. Malformed responses and overlapping requests remain separate.",
+          "#238 · G16a · migration/remediation/G16a-direct-help.md · Independent code review confirmed how direct and internal navigation differ. Visual review found a narrow desktop dialog and compressed phone instructions. Check the reading width, title wrapping and support visibility before and after keyboard focus. Initial phone focus and wider Portal differences remain open."
         ],
         "operations": [
           {
@@ -7714,6 +7716,78 @@
             "target": "apps/worker/src/members/account.tsx · Keep the selected newsletter and help. Show the warning and Manage only until the fresh profile confirms restoration.",
             "gaps": ["G16"],
             "issues": [237]
+          },
+          {
+            "path": "clients/portal/src/app.jsx",
+            "operation": "Mark a subscriber's newsletter help visit as direct when the page opens from the help fragment",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Record direct entry on URL navigation and clear it on internal shortcuts.",
+            "gaps": ["G16"],
+            "issues": [238]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-receiving-faq.tsx",
+            "operation": "Omit Back on direct newsletter help while keeping Close popup and the profile action",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Use the entry path to distinguish direct help from help opened inside Portal.",
+            "gaps": ["G16"],
+            "issues": [238]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-receiving-faq.tsx",
+            "operation": "Give the signed-in subscriber the contact, provider and support instructions on direct and internal help visits",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Show the active address, configured sender in both instructions and the support address as the link text and destination.",
+            "gaps": ["G16"],
+            "issues": [238]
+          },
+          {
+            "path": "clients/portal/src/components/popup-modal.jsx",
+            "operation": "Start a direct newsletter help visit without selecting a control and reach Close first inside the popup",
+            "classification": "replace",
+            "target": "apps/worker/src/members/portal.tsx · Focus the native dialog. Ghost initially leaves phone focus on Source. Keep the difference open.",
+            "gaps": ["G16"],
+            "issues": [238]
+          },
+          {
+            "path": "clients/portal/src/components/common/close-button.tsx",
+            "operation": "Dismiss direct newsletter help with the keyboard after traversing the account and support controls",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Keep Close popup first in tab order and dismiss on Enter without activating the mail link.",
+            "gaps": ["G16"],
+            "issues": [238]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Remove the direct newsletter help fragment on dismissal without changing the subscriber",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Clear the fragment, close the dialog and preserve the signed session and preferences.",
+            "gaps": ["G16"],
+            "issues": [238]
+          },
+          {
+            "path": "clients/portal/src/components/global.styles.ts",
+            "operation": "Lay out the newsletter help heading, instructions and support link at desktop and phone widths",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Preserve the system font, balanced heading, paragraph spacing, underlined settings action and support link treatment.",
+            "gaps": ["G16"],
+            "issues": [238]
+          },
+          {
+            "path": "clients/portal/src/components/frame.styles.ts",
+            "operation": "Size the large newsletter help popup and its Close focus outline",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Keep the reading column at 504 pixels on desktop and 334 on the phone, with scrolling for focused controls.",
+            "gaps": ["G16"],
+            "issues": [238]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-suppressed-page.css",
+            "operation": "Position Back and Close for the newsletter help page at both widths",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Align the help controls to the reading column and keep their focus rings visible.",
+            "gaps": ["G16"],
+            "issues": [238]
           }
         ]
       }

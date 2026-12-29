@@ -97,6 +97,8 @@ The [disabled email comparison](../packages/parity/README.md#restore-email-deliv
 
 With one newsletter and comments off, subscribers can open [**Not receiving emails?**](../packages/parity/README.md#open-help-from-the-single-newsletter) below **Subscribed** on Account Home. The shortcut opens help even when delivery is working. **Back** returns to Account Home. Opening help leaves the newsletter switch and delivery status unchanged.
 
+To link a signed-in subscriber [directly to newsletter help](../packages/parity/README.md#open-newsletter-help-directly), append `#/portal/account/newsletters/help` to the publication homepage. The page shows the subscriber's address, the sender to add to contacts and the support link. **Close popup** is the first control. There is no previous account screen, so the page omits **Back**.
+
 If delivery is disabled on that publication, choose **Emails → Manage**. **Back** keeps the warning. [**Re-enable emails**](../packages/parity/README.md#restore-delivery-with-one-newsletter) returns to Account Home with a confirmation. The warning and **Manage** disappear. The newsletter stays selected and the help shortcut remains available.
 
 To [change the subscription while delivery is disabled](../packages/parity/README.md#change-the-sole-subscription-while-delivery-is-disabled), switch **Email newsletter** off on Account Home. Help disappears and the warning remains. Switching it on again restores help and leaves delivery disabled. If you choose **Re-enable emails** while unsubscribed, the confirmation says “You have been successfully resubscribed” but the newsletter stays off. Check the switch to see your saved choice.

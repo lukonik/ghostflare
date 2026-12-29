@@ -73,6 +73,7 @@ function portalScreen(hash: string): Screen | undefined {
 
 export function MemberPortal() {
   const [screen, setScreen] = useState<Screen>();
+  const [directHelp, setDirectHelp] = useState(false);
   const [member, setMember] = useState<Account | null>();
   const [site, setSite] = useState<PortalSite | null>();
   const [directoryAttempt, setDirectoryAttempt] = useState(0);
@@ -184,7 +185,8 @@ export function MemberPortal() {
         !event && (next === "account/plans" || next === "account")
           ? plansSource(document.referrer, location.origin)
           : null;
-      accountBack.current = next === "account/newsletters/help" ? "account/newsletters" : "account";
+      setDirectHelp(next === "account/newsletters/help");
+      accountBack.current = "account";
       setScreen(next);
       setSent(undefined);
       setSignupDetails(null);
@@ -226,7 +228,7 @@ export function MemberPortal() {
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
   const choosingNewsletters = !!signupNewsletters;
-  const backFirst =
+  const focusDialog =
     signedIn &&
     (screen === "account/plans" ||
       screen === "account/profile" ||
@@ -242,8 +244,8 @@ export function MemberPortal() {
       // Removing the clicked Re-enable button leaves focus on the document.
       // Keyboard activation still moves focus to the Account Home heading.
       else if (afterClick && screen === "account") return;
-      // Tab enters these screens at Back, before Close and the page content.
-      if (backFirst && policy && policy !== "none") modal.focus();
+      // Tab reaches Back first, or Close when help was opened directly.
+      if (focusDialog && policy && policy !== "none") modal.focus();
       else
         (
           modal.querySelector<HTMLInputElement>(".member-code input") ??
@@ -252,7 +254,7 @@ export function MemberPortal() {
     } else if (modal.open) {
       modal.close();
     }
-  }, [screen, resolvedScreen, loaded, signedIn, backFirst, policy, choosingNewsletters, sent]);
+  }, [screen, resolvedScreen, loaded, signedIn, focusDialog, policy, choosingNewsletters, sent]);
 
   useEffect(() => {
     if (!screen || !signedIn || policy !== "none") {
@@ -269,9 +271,11 @@ export function MemberPortal() {
     location.hash = "/portal/" + page;
   };
   const accountPage = (page: AccountScreen) => {
-    // A profile opened from help returns there. Back from that returned
-    // help page goes home, as it does for the single newsletter shortcut.
+    // A profile opened from help returns there. Internal help offers Back,
+    // while a direct link has no previous account page.
     const help = "account/newsletters/help";
+    // An internal shortcut has a return destination even if an earlier visit used a link.
+    if (page === help && screen !== "account/profile") setDirectHelp(false);
     if (page === "account/profile" && screen === help) accountBack.current = help;
     else if (page === help && screen === "account/newsletters") accountBack.current = screen;
     else accountBack.current = "account";
@@ -556,7 +560,9 @@ export function MemberPortal() {
       : "account";
   const accountHome = signedIn && policy !== "none" && accountScreen === "account";
   const showBack = signedIn
-    ? policy !== "none" && accountScreen !== "account"
+    ? policy !== "none" &&
+      accountScreen !== "account" &&
+      !(accountScreen === "account/newsletters/help" && directHelp)
     : signup && freeSignupAllowed && choosingNewsletters && !sent;
   const blockedPaidFree = policy === "paid" && resolvedScreen === "signup/free";
   const codeForm = member === null && signinAllowed && sent?.codeRef ? sent : undefined;
@@ -616,7 +622,7 @@ export function MemberPortal() {
         )}
         <button
           className={guestAccount ? "member-close member-guest-close" : "member-close"}
-          aria-label={backFirst || guestAccount || accountHome ? "Close popup" : "Close"}
+          aria-label={focusDialog || guestAccount || accountHome ? "Close popup" : "Close"}
           onClick={close}
           disabled={busy}
         >

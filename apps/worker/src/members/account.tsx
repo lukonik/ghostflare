@@ -179,7 +179,10 @@ export function MemberAccount({
         <h2 id="member-title" tabIndex={-1}>
           Help! I'm not receiving emails
         </h2>
-        <p>If a newsletter you subscribed to hasn't arrived, here are a few things to check.</p>
+        <p>
+          If you're not receiving the email newsletter you've subscribed to, here are a few things
+          to check.
+        </p>
         <h3>Verify your email address is correct</h3>
         <p>
           The email address we have for you is <strong>{member.email}</strong>
@@ -193,21 +196,24 @@ export function MemberAccount({
         </p>
         <h3>Check spam &amp; promotions folders</h3>
         <p>
-          If you find a newsletter in Spam or Promotions, mark it as safe or move it to your inbox.
+          Make sure emails aren't accidentally ending up in the Spam or Promotions folders of your
+          inbox. If they are, click on "Mark as not spam" and/or "Move to inbox".
         </p>
         <h3>Create a new contact</h3>
         <p>
-          Add <strong>{sender}</strong> to your email contacts.
+          In your email client add <strong>{sender}</strong> to your contacts list. This signals to
+          your mail provider that emails sent from this address should be trusted.
         </p>
         <h3>Check with your mail provider</h3>
         <p>
-          If you use a corporate or government email account, ask your IT department to allow
-          messages from <strong>{sender}</strong>.
+          If you have a corporate or government email account, reach out to your IT department and
+          ask them to allow emails to be received from <strong>{sender}</strong>
         </p>
         <h3>Get in touch for help</h3>
         <p>
-          If you're still missing emails, contact{" "}
-          <a href={`mailto:${supportAddress}`}>{supportAddress}</a>.
+          If you've completed all these checks and you're still not receiving emails, you can reach
+          out to get support by contacting <a href={`mailto:${supportAddress}`}>{supportAddress}</a>
+          .
         </p>
       </div>
     );

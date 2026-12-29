@@ -1123,7 +1123,19 @@ Use the same [three clients](#compare-account-home-with-disabled-email) with por
 
 At each width, find **Not receiving emails?** under **Subscribed**. Only disabled delivery adds the warning and **Manage**. Click the shortcut, check the address in help and choose **Back**. Tab from the newsletter switch to the shortcut and repeat with Enter on desktop or Space on the phone. Back should return to Account Home both times. Reopen the account and check that nothing changed in either API or inbox.
 
-Expect 31 deliberate differences per visit and four restored passes on each client. Pair the 24 captures per client under `test-results/newsletter-help/` by step, delivery state and width. See the [results and limits](../../migration/remediation/G16a-newsletter-help.md).
+The [original shortcut comparison](../../migration/remediation/G16a-newsletter-help.md) now follows a direct visit on each publication.
+
+### Open newsletter help directly
+
+Use the [single newsletter setup](#open-help-from-the-single-newsletter) above. Run both modes of [the help comparison](test/newsletter-help.test.ts) on packaged Ghost, source-built Portal and the local Worker in turn. Leave the delivery provider unset. Keep the local inboxes, signed responses, logs and captures private.
+
+1. In a fresh document, open `/#/portal/account/newsletters/help`. Check the fragment and the subscriber address. Compare the contact and mail provider instructions with the configured sender. Verify the support text and link destination without activating the link.
+2. Expect **Close popup** without **Back**. At 390 pixels Ghost leaves initial focus on Source. Tab to the first control inside help. On desktop and on the Worker, Tab once from the popup itself. Follow **Close popup → account settings area → support address**. Reverse with Shift+Tab and press Enter on **Close popup**.
+3. Check that the fragment clears. Load Account Home in a fresh document. Follow the shortcut by pointer and keyboard. Check the same text, the account fragment and **Back**. Verify no writes, unchanged delivery and preferences, both APIs, the signed member, the separate owner and both inboxes.
+
+At 1280 pixels the heading spans a 504-pixel column on one line, with support in view. At 390 pixels the heading spans a 334-pixel column on two lines. Support starts below the fold and must come fully into view when focused.
+
+Expect 67 deliberate differences per visit and four restored passes per client. Match 36 captures per client in `test-results/newsletter-help/` by step, delivery state and width. See [direct help results and limits](../../migration/remediation/G16a-direct-help.md).
 
 ## Moderate a reported answer in Admin
 

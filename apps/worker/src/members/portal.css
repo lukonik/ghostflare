@@ -66,7 +66,8 @@
   & .member-close {
     right: 30px;
   }
-  & button.member-guest-close {
+  & button.member-guest-close,
+  & dialog:has(> .member-help) .member-close {
     top: 24px;
     right: 24px;
     padding: 3px;
@@ -474,36 +475,85 @@
     padding-block: 11px;
     white-space: nowrap;
   }
-  /* Focus starts on the help dialog so the first Tab reaches Back.
-     Keep the focus ring on the controls inside it. */
-  & dialog:focus:has(> .member-help) {
-    outline: none;
+  /* Newsletter help uses Portal's larger reading width and system type.
+     Keep focus on the dialog until Tab reaches Back or Close. */
+  & dialog:has(> .member-help) {
+    font:
+      400 15px/1.5 system-ui,
+      sans-serif;
+    color: #3d3d3d;
+    text-rendering: optimizeLegibility;
+    &:focus {
+      outline: none;
+    }
+    & .member-close,
+    & .member-back {
+      border-radius: 4px;
+    }
+    @media (min-width: 481px) {
+      width: min(720px, calc(100% - 24px));
+      max-height: calc(100% - 30px);
+      margin-top: 30px;
+      padding: 94px 6vmin 6vmin;
+      & .member-close {
+        right: calc(6vmin - 20px);
+      }
+      & .member-back {
+        left: calc(6vmin - 14px);
+      }
+    }
+    @media (min-width: 481px) and (max-width: 1440px) {
+      max-width: 600px;
+    }
+    @media (max-width: 480px) {
+      padding: calc(44px + 10vmin) 28px 10vmin;
+      & .member-back {
+        left: 16px;
+      }
+    }
   }
   & .member-help {
-    margin-top: 52px;
     text-align: left;
   }
   & .member-help h2 {
-    margin: 0 0 16px;
+    margin: 0 0 0.25em;
+    font-size: 27px;
+    line-height: 1.15;
+    letter-spacing: -0.019em;
+    text-wrap: balance;
   }
   & .member-help h3 {
-    font-size: 15px;
-    margin: 0 0 4px;
+    margin: 1.85em 0 0.4em;
+    font-size: 17.5px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
   & .member-help p {
-    margin: 0 0 16px;
+    margin: 0 0 1.2em;
+    color: #474747;
   }
   & .member-help p:last-child {
-    margin-bottom: 0;
+    margin-bottom: 0.2em;
+  }
+  & .member-help strong {
+    font-weight: 600;
+    color: #333;
   }
   & .member-help a,
   & .member-help button {
     color: var(--member-accent, #17191c);
+    font-weight: 500;
+    border-radius: 4px;
+  }
+  & .member-help a {
+    text-decoration: none;
+    /* Leave room for the focus ring and fractional line heights when the address wraps. */
+    scroll-margin-block: 5px;
   }
   & .member-help button {
     padding: 0;
-    font-weight: 500;
-    border-radius: 4px;
+    font-size: 14.5px;
+    text-decoration: underline;
   }
   & .member-unsubscribe {
     width: 100%;
