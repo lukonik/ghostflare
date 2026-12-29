@@ -50,7 +50,9 @@ function showMemberNotice() {
   const direct =
     (action === "signin" || action === "signup") && location.pathname === "/" && !location.hash;
   const member = document.querySelector("#gh-navigation .gh-account");
-  const retry = direct && action === "signin" && expired && !member && signupAccess !== "none";
+  const signup = action === "signup";
+  const retry =
+    direct && expired && !member && (signup ? signupAccess === "all" : signupAccess !== "none");
   const welcome = direct && success === "true" && member;
   const emailChange = action === "updateEmail" && (success === "true" || expired) && member;
   if (!retry && !welcome && !emailChange) return;
@@ -63,10 +65,14 @@ function showMemberNotice() {
   if (retry) {
     notice.classList.add("error");
     const link = document.createElement("a");
-    link.href = "/#/portal/signin";
+    link.href = signup ? "/#/portal/signup" : "/#/portal/signin";
     link.textContent = "Click here to retry";
-    message.append("Could not sign in. Login link expired.", document.createElement("br"), link);
-  } else if (welcome && action === "signup") {
+    message.append(
+      signup ? "Signup error: Invalid link" : "Could not sign in. Login link expired.",
+      document.createElement("br"),
+      link,
+    );
+  } else if (welcome && signup) {
     const publication = document.querySelector("#gh-navigation .gh-navigation-logo").textContent;
     message.append("You've successfully subscribed to ", signupTitle(publication));
   } else if (welcome) {

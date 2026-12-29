@@ -2,6 +2,7 @@ import { createTagRepository, sharingFields, TagInputError, type Tag } from "@gh
 import { z } from "zod";
 import type { StaffEnv, AdminIdentity } from "../auth";
 import { failure, forbidden, readBody, respond, staffPage } from "../auth/http";
+import { fieldNames, listingPagination, listingPageAndOrder, queryOption } from "./listing";
 import { resolveSharingUrls, sharingAttributes } from "./sharing";
 
 const name = z.string().trim().min(1).max(191).regex(/^[^,]/);
@@ -75,6 +76,33 @@ const notFound = () =>
 const badQuery = () => failure(400, "BadRequestError", "Invalid tag query.");
 const order = z.enum(["name asc", "name desc", "count.posts asc", "count.posts desc"]).optional();
 
+function tagPage(url: URL, admin: boolean) {
+  if (!admin) return { ...staffPage(url), order: url.searchParams.get("order") };
+  const options = listingPageAndOrder(url.searchParams, "tags");
+  if (options instanceof Response) return options;
+  const { page, limit } = options;
+  return {
+    ...options,
+    offset: (page - 1) * limit,
+    meta: (total: number) => ({ pagination: listingPagination(page, limit, total) }),
+  };
+}
+
+function adminTagFields(params: URLSearchParams) {
+  const value = queryOption(params, "fields");
+  // A named property alone is an object. Combined with a scalar it
+  // produces an array containing an object in Ghost's query parser.
+  if (value === null || (Array.isArray(value) && value.some(Array.isArray))) {
+    return failure(400, "IncorrectUsageError", "Incorrect usage error, cannot list tags.", {
+      context:
+        value === null && !params.has("fields")
+          ? "Params must be a string or array"
+          : "Params must contain only strings",
+    });
+  }
+  return fieldNames(value);
+}
+
 // Called behind the corresponding Admin session or Content key check.
 export async function readTags(url: URL, env: StaffEnv, admin: boolean) {
   const { origin, pathname, searchParams } = url;
@@ -87,7 +115,9 @@ export async function readTags(url: URL, env: StaffEnv, admin: boolean) {
   const repo = createTagRepository(env.DB);
   const include = searchParams.get("include");
   if (include && include !== "count.posts") return badQuery();
-  const fields = searchParams.get("fields")?.split(",");
+  const fields =
+    admin && !bySlug && !id ? adminTagFields(searchParams) : searchParams.get("fields")?.split(",");
+  if (fields instanceof Response) return fields;
   const filter = searchParams.get("filter");
   const visibility = filter?.match(/^visibility:(public|internal)$/)?.[1] as
     | Tag["visibility"]
@@ -114,8 +144,9 @@ export async function readTags(url: URL, env: StaffEnv, admin: boolean) {
       : await repo.findById(id, options);
     return tag ? respond(200, { tags: [format(tag)] }) : notFound();
   }
-  const sort = order.safeParse(searchParams.get("order")?.toLowerCase());
-  const page = staffPage(url);
+  const page = tagPage(url, admin);
+  if (page instanceof Response) return page;
+  const sort = order.safeParse(page.order?.toLowerCase());
   if (!sort.success || !Number.isSafeInteger(page.offset)) return badQuery();
   const { rows, total } = await repo.list({
     ...options,

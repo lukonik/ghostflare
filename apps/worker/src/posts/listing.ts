@@ -62,7 +62,7 @@ export function selectedFields(params: URLSearchParams) {
   return fieldNames(queryOption(params, "fields"));
 }
 
-function fieldNames(fields: ReturnType<typeof queryOption>) {
+export function fieldNames(fields: ReturnType<typeof queryOption>) {
   if (!fields) return;
   const values = Array.isArray(fields) ? fields : fields.split(",");
   return values.map((field) => String(field).trim().toLowerCase());
@@ -128,11 +128,7 @@ export function pageProjection(params: URLSearchParams, action: "read page" | "l
   return { fields, include };
 }
 
-export function listingOptions(
-  params: URLSearchParams,
-  resource: "posts" | "pages",
-  api: "admin" | "content",
-) {
+export function listingPageAndOrder(params: URLSearchParams, resource: "posts" | "pages" | "tags") {
   const option = (name: string) => queryOption(params, name);
   const rawLimit = option("limit");
   const limit = contentLimit(rawLimit === undefined ? null : String(rawLimit));
@@ -145,7 +141,18 @@ export function listingOptions(
     return invalidOption(resource, "order");
   if (!/^\d+$/.test(page) || !Number.isSafeInteger(Number(page) * (Number(limit) || 15)))
     return invalidOption(resource, "page");
+  return { page: Number(page) || 1, limit: Number(limit) || 15, order };
+}
 
+export function listingOptions(
+  params: URLSearchParams,
+  resource: "posts" | "pages",
+  api: "admin" | "content",
+) {
+  const options = listingPageAndOrder(params, resource);
+  if (options instanceof Response) return options;
+  const { page, limit, order } = options;
+  const option = (name: string) => queryOption(params, name);
   const csv = (name: string) => {
     const value = option(name);
     if (!value) return;
@@ -181,8 +188,8 @@ export function listingOptions(
   const include =
     projection?.include ?? csv("include") ?? (api === "admin" && !fields ? adminIncludes : []);
   return {
-    page: Number(page) || 1,
-    limit: Number(limit) || 15,
+    page,
+    limit,
     query: { filter: Array.isArray(filter) ? filter.map(String) : filter, order },
     fields,
     formats,

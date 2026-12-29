@@ -27,7 +27,10 @@ async function save(
   contentType: string,
 ) {
   // Conditional writes reserve each name without racing another upload.
-  for (let i = 0; i < 100; i++) {
+  // Cover three-digit file suffixes while bounding R2 work per request.
+  // Media and thumbnails retain their existing retry budget.
+  const attempts = directory.startsWith("files/") ? 1000 : 100;
+  for (let i = 0; i < attempts; i++) {
     const filename = name + (i ? "-" + i : "") + "." + ext;
     if (filename.length > 255)
       return failure(400, "BadRequestError", "The request could not be understood.", {

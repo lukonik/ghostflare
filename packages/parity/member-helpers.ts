@@ -37,7 +37,8 @@ export async function requestLink(
   expect(sent, "Request a magic link").toEqual([200, 201, true]);
 }
 
-export async function followLink(
+// Expiry checks need the same mailbox and first navigation, without assuming a session.
+export async function openMemberLink(
   page: Page,
   mailUrl: string,
   action: string,
@@ -67,8 +68,18 @@ export async function followLink(
   } catch {
     throw new Error("Member link navigation failed");
   }
+  expect(new URL(page.url()).searchParams.has("token")).toBe(false);
+}
+
+export async function followLink(
+  page: Page,
+  mailUrl: string,
+  action: string,
+  expectedCount: number,
+  email: string = fixture.email,
+) {
+  await openMemberLink(page, mailUrl, action, expectedCount, email);
   const result = new URL(page.url());
-  expect(result.searchParams.has("token")).toBe(false);
   expect(result.searchParams.get("success")).toBe("true");
   expect(result.searchParams.get("action")).toBe(action);
   const cookies = await page.context().cookies(page.url());

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { request, type APIResponse } from "playwright";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
@@ -180,6 +182,94 @@ function leadingPaywall(text: string) {
   return JSON.stringify(document);
 }
 
+async function checkBuiltFilters(
+  posts: Endpoint,
+  create: (resource: "posts" | "pages", fields: object) => Promise<AdminRecord>,
+) {
+  // Only the dedicated NQL modes load the verified source checkout. Run the
+  // original builder in Node, outside both applications and the Worker bundle.
+  const root =
+    process.env.PARITY_GHOST_ROOT ??
+    fileURLToPath(new URL("../../../upstream/ghost/", import.meta.url));
+  const {
+    escapeNqlString,
+    allOf,
+  }: {
+    escapeNqlString(value: string): string;
+    allOf(...filters: (string | undefined)[]): string | undefined;
+  } = createRequire(import.meta.url)(join(root, "packages/nql-string/src/index.ts"));
+
+  const title = "Deck \\ 'Starboard' and \\\"Port\\\",tag:other+notes";
+  const other = "Captain's log \\";
+  const common = {
+    title,
+    status: "published",
+    tags: ["Query Builder"],
+    lexical: content("Test the exact title.").lexical,
+  };
+  const first = await create("posts", { ...common, slug: "builder-bay" });
+  const second = await create("posts", { ...common, title: other, slug: "builder-cove" });
+  const outside = await create("posts", { ...common, slug: "builder-arch", tags: ["Other"] });
+  await create("posts", { ...common, title: title + "x", slug: "builder-near" });
+  await create("posts", { ...common, status: "draft", slug: "builder-draft" });
+  await create("pages", { ...common, slug: "builder-page" });
+  expect([first.title, second.title, outside.title]).toEqual([title, other, title]);
+
+  const predicate = (value: string) => "title:" + escapeNqlString(value);
+  const browse = (filter: string, order = "slug asc", page = 1, limit = 2) =>
+    successful(
+      posts.browse({ filter, order, page, limit, fields: "id,title,slug" }),
+      "Built title filter",
+    );
+  const project = ({ id, title, slug }: AdminRecord) => ({ id, title, slug });
+  const exact = await browse(predicate(title));
+  expect([...exact]).toEqual([outside, first].map(project));
+  expect(exact.meta.pagination?.total).toBe(2);
+  expect([...(await browse(predicate(other)))]).toEqual([project(second)]);
+
+  const alternatives = predicate(title) + "," + predicate(other);
+  const related = "tag:query-builder";
+  // Without parentheses the first alternative also admits the off-tag post.
+  const filter =
+    import.meta.env.MODE === "changed-nql"
+      ? alternatives + "+" + related
+      : allOf(alternatives, undefined, related);
+  assert(filter);
+  for (const order of ["slug asc", "slug desc"]) {
+    const rows = order === "slug asc" ? [first, second] : [second, first];
+    for (const page of [1, 2]) {
+      const results = await browse(filter, order, page, 1);
+      expect(results.meta, "Both title alternatives must match the tag").toEqual({
+        pagination: {
+          page,
+          limit: 1,
+          pages: 2,
+          total: 2,
+          next: page === 1 ? 2 : null,
+          prev: page === 2 ? 1 : null,
+        },
+      });
+      expect([...results]).toEqual([project(rows[page - 1])]);
+    }
+  }
+  // A trailing backslash matches alone and before the bare tag slug. A
+  // following quoted value changes where the lexer ends the title literal.
+  const quotedTag = allOf(alternatives, undefined, "tag:" + escapeNqlString("query-builder"));
+  assert(quotedTag);
+  for (const invalid of [predicate(""), quotedTag]) {
+    await rejected(
+      posts.browse({ filter: invalid }),
+      400,
+      errorBody(
+        "BadRequestError",
+        "Request not understood error, cannot list posts.",
+        "Error parsing filter",
+        "FILTER_SYNTAX",
+      ),
+    );
+  }
+}
+
 test("An unchanged Ghost client can query published posts without exposing protected bodies", async () => {
   const target = worker
     ? await (await import("../worker-target")).workerPublication({}, true)
@@ -261,6 +351,9 @@ test("An unchanged Ghost client can query published posts without exposing prote
       lexical: content("The office is open daily.").lexical,
     });
     const client: { posts: Endpoint } = new GhostContentAPI({ url: origin, key, version: "v6.0" });
+    if (import.meta.env.MODE === "nql" || import.meta.env.MODE === "changed-nql") {
+      await checkBuiltFilters(client.posts, create);
+    }
     const read = (options?: Fields) =>
       successful(client.posts.read({ slug: first.slug }, options), "Post read");
     const browse = (options?: Fields) =>

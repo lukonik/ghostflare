@@ -420,6 +420,15 @@ async function redeemCode(ctx: Members, query: URLSearchParams) {
   return useSignInCode(ctx.env.DB, identifier, active?.user.id);
 }
 
+// A pending signup has no UUID until the first successful open. Only the
+// stored, unused challenge can distinguish expiry from an invalid token.
+const pendingSignup = login.extend({ action: z.literal("signup"), uuid: z.never().optional() });
+
+async function expiredSignup(ctx: Members, identifier: string) {
+  const value = await expiredUnusedLink(ctx.env.DB, identifier);
+  return !!value && pendingSignup.safeParse(JSON.parse(value)).success;
+}
+
 async function expiredEmailChange(ctx: Members, identifier: string) {
   const value = await expiredUnusedLink(ctx.env.DB, identifier);
   const pending = value && changeEmail.safeParse(JSON.parse(value)).data;
@@ -474,6 +483,17 @@ async function exchange(ctx: Members, url: URL) {
   if (!success && change) return badRequest("Invalid verification link.");
   if (value === expiredCode) {
     result.searchParams.set("action", "signin");
+    result.searchParams.set("errorCode", "TOKEN_EXPIRED");
+  } else if (
+    !value &&
+    identifier &&
+    result.href === ctx.origin + "/" &&
+    query.getAll("token").length === 1 &&
+    query.getAll("action").length === 1 &&
+    query.get("action") === "signup" &&
+    (await expiredSignup(ctx, identifier))
+  ) {
+    result.searchParams.set("action", "signup");
     result.searchParams.set("errorCode", "TOKEN_EXPIRED");
   } else if (!success) result.searchParams.set("errorCode", "INVALID_TOKEN");
   result.searchParams.set("success", String(success));

@@ -18,6 +18,8 @@ The [Phase 8 audit](audit/README.md) reconciles these historical findings agains
 
 ### G01
 
+**G01c · Quoted titles and grouped tag filters · [#251](https://github.com/lukonik/ghostflare/issues/251) · 29 December 2026.** The [Content client comparison](remediation/G01c-builder.md) exercises the pinned NQL string builder on saved titles, alternatives and a tag. The local D1 measurement covers a narrow read. Keep larger lists, more joins, deeper grouping, longer orders and body limits open.
+
 **G01b · Subject-only edits · Open.** In a [direct API check for #123](remediation/G15e-refusals.md#subject-only-edits), a change to `email_subject` alone left Ghost’s draft timestamp unchanged. Even after a title change advanced the timestamp, Ghost accepted a subject alone with the old revision. The Worker rejected the stale write. The editor comparison used a competing title and subject change and verified a real conflict on both systems. Keep the direct metadata case with the [pending lost-update decision](remediation/G01b.md#review-and-limits).
 
 **G01b · Repeating an unchanged draft with its current revision · [#73](https://github.com/lukonik/ghostflare/issues/73) · 24 December 2026.** The [#72 review](remediation/G03b-code-cards.md#unchanged-current-revisions) found four post saves where Ghost kept the timestamp and the Worker advanced it. The [post and page comparison](remediation/G01b-unchanged-drafts.md) reproduced eight such changes on `a4c6a81` and an unnecessary conflict for a second writer. On both sites the tested staff and integration repeats now preserve the revision and allow the original copy to rename the draft. The staff responses invalidate all four previews. The original root-relative input still counts as a change. A due post recovery snapshot can be saved without an edit webhook or a timestamp change. A failed insert leaves the draft intact. Explicit history requests and other [G09e](#g09) cases remain separate.
@@ -174,6 +176,8 @@ The [original recovery comparison](https://github.com/lukonik/ghostflare/blob/6a
 The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph and an image. For older documents that Koenig normalizes on load, compare saved Lexical after changing only the title or access. Check that pending edits to a published body remain private until Update.
 
 ### G04
+
+**G04c · Dated file names through suffix 101 · [#247](https://github.com/lukonik/ghostflare/issues/247) · 29 December 2026.** The [file upload comparison](remediation/G04c-file-collisions.md) follows repeated Admin uploads beyond the original Worker limit. Keep multipart limits, image pairs, ranges, thumbnails and hosted storage behavior separate.
 
 **G04e · Formatted body captions · Evidence from [#74](https://github.com/lukonik/ghostflare/issues/74).** The [G03b comparison](remediation/G03b-images.md) verifies a linked caption on direct post and page writes and italic caption editing in a converted post. The feature image picker, remote feature images, bold linked caption editing, older stored cards and feed output still need comparison.
 
@@ -412,6 +416,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12c · Admin tag listings · [#250](https://github.com/lukonik/ghostflare/issues/250) · 29 December 2026.** The [tag listing comparison](remediation/G12c-admin-tags.md) extends the #57 listing controls to authenticated tag browsing, including projections, malformed options, count reads and access. Other Admin schemas and query combinations remain open.
 
 **G12d · Repeated draft titles · [#102](https://github.com/lukonik/ghostflare/issues/102) · 25 December 2026.** The [paired comparisons and review](remediation/G12d-draft-slugs.md) resolve the 33rd draft refusal below for posts and pages. Both APIs return 201 with suffix 33 and preserve each earlier body. Explicit slug changes, lower gaps, stale requests and publication of a long suffixed slug agreed. The [D1 lookup](remediation/G12d-draft-slugs.md#database-cost) uses one indexed statement. The write still enforces uniqueness. Simultaneous creates and hosted costs are unverified.
 
@@ -948,6 +954,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 
 ### G16
 
+**G16a · Expired first signup on Source · [#246](https://github.com/lukonik/ghostflare/issues/246) · 29 December 2026.** The [expired link comparison](remediation/G16a-source-signup-expiry.md) starts before the reader has a member record. Both Ghost clients redirected to a persistent signup warning. The original Worker returned an invalid-token flag without a warning. Keep cleanup before first use, other destinations, existing accounts and signup form differences separate.
+
 **G16a · Email change from Account settings · [#212](https://github.com/lukonik/ghostflare/issues/212) · 28 December 2026.** An unnamed free subscriber can now [verify a new address](remediation/G16a-email-change.md) through Account Home or newsletter help at both widths. Back discards the edit. Only the new inbox receives the verification link. The active address changes on confirmation, preserving both member identifiers, newsletter choices and independent staff access. Requires #10, #31 and #211. The [original read-only field](remediation/G15d-portal-help.md#changing-the-email-address) remains documented.
 
 **G16a · An address already in use · [#213](https://github.com/lukonik/ghostflare/issues/213) · 28 December 2026.** With two independent free subscribers, [the paired comparison](remediation/G16a-email-occupied.md) checks the same response and inbox notice for both destinations. Only the unused address receives verification mail. Both members keep their original identities and newsletter choices. Requires #10, #31 and #212.
@@ -1038,7 +1046,9 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 
 ### G18
 
-**G18c · Admin boot fixtures and host test limits · [#249](https://github.com/lukonik/ghostflare/issues/249) · 29 December 2026.** The [host comparison](remediation/G18c-admin-fixtures.md) covers selected settings and config overrides, independent data, test discovery and CPU and memory limits. Publication tests remain serial. Theme fixtures, other builders and response envelopes still need individual comparisons.
+**G18c · Admin browse fixtures · [#252](https://github.com/lukonik/ghostflare/issues/252) · 29 December 2026.** The [browse response comparison](remediation/G18c-envelopes.md) translates the three pinned envelope cases and checks three additional branches. It extends the two-file #249 host project. Other builders, active themes and live request handling remain separate.
+
+**G18c · Admin boot fixtures and host test limits · [#249](https://github.com/lukonik/ghostflare/issues/249) · 29 December 2026.** The [host comparison](remediation/G18c-admin-fixtures.md) covers selected settings and config overrides, independent data, test discovery and CPU and memory limits. Publication tests remain serial. See #252 for response envelopes. Theme fixtures and other builders still need individual comparisons.
 
 **Tooling, reuse and retirement · #44 · missing evidence · unassigned.** The pinned root patches, templates, repository checks, `tools/gx`, build scripts and synthetic fixture builders have obligations outside the application tests. [Phase 0](sessions/phase-0.md) and [#43](sessions/phase-7.md#batch-26--self-hosted-installation) demonstrate a working independent workspace. They leave pointer behavior, CSS inlining, helper overrides, widget packaging and retirement review unresolved. See [the group rationales](audit/groups.md) and [G18a–d](audit/follow-ups.md#g18--tooling-and-fixture-evidence) under [ADR 0008](../docs/adr/0008-separate-upstream-from-the-workspace.md) and [ADR 0014](../docs/adr/0014-track-and-verify-the-port.md).
 

@@ -2,7 +2,7 @@
 
 [Phase 8.5 · #249](https://github.com/lukonik/ghostflare/issues/249) · 29 December 2026 · [G18c](../gaps.md#g18) · Stories 25 and 26 · Requires #7 and #17.
 
-The [host project](../../packages/parity/host/vitest.config.ts) discovers exactly two files. It exercises synthetic Admin settings, config and test concurrency on the host. The [publication project](../../packages/parity/vitest.config.ts) keeps file parallelism disabled and its existing discovery pattern.
+At [1e4fb25](https://github.com/lukonik/ghostflare/commit/1e4fb25335eb21e8f1b18cefb614878c824bb54a), the [host project](../../packages/parity/host/vitest.config.ts) discovered exactly two files. The [browse fixtures](G18c-envelopes.md) add a third and six more cases. Use the original revision for the 18-test count below. It exercises synthetic Admin settings, config and test concurrency on the host. The [publication project](../../packages/parity/vitest.config.ts) keeps file parallelism disabled and its existing discovery pattern.
 
 ## Reproduce
 
@@ -41,4 +41,4 @@ The pinned [fixture tests](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39
 
 Independent review caught an isolation check that cleared only a clone. A builder returning a shared default array passed it. Clearing the actual response now detects that defect. The copied title failed at the intended field with the other 17 tests passing. All 18 passed after restoration. Integration review also found that local code consulted host memory before honoring an explicit count. It now defers host probes and falls back to total memory when the constraint probe is unavailable. With that probe removed in a separate process, the pin and local code both returned one worker with the override and eight without it. The integrated discovery check found only `boot.test.ts` and `workers.test.ts` for all four rows. Vite warned about a future native config loader and the extensionless helper import. The current workspace loader passed.
 
-This partially translates `fixtures.test.ts`. The active-theme case, remaining boot fields and metadata, `builders.test.ts` and `envelopes.test.ts` remain open. These measurements do not establish browser capacity or runtime application parity. Keep the [publishing comparison](../sessions/phase-4.md) and [pilot](../sessions/phase-6.md) separate.
+This partially translates `fixtures.test.ts`. The active-theme case, remaining boot fields and metadata, `builders.test.ts` and `envelopes.test.ts` were open at this revision. These measurements do not establish browser capacity or runtime application parity. Keep the [publishing comparison](../sessions/phase-4.md) and [pilot](../sessions/phase-6.md) separate.

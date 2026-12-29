@@ -2,6 +2,8 @@
 
 Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
 
+The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md) use an explicit mode to exercise the pinned string builder. For boundary cases on disposable publications, see [Admin file collisions](../../migration/remediation/G04c-file-collisions.md) and [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md).
+
 ## Prove the comparison
 
 Use the [workspace prerequisites](../../docs/workspace.md), Git, Chrome, Linux containers and Docker Compose with `!override` support (tested with 5.8.1). Leave port 2370 free and `PARITY_TARGET` unset. Run each command separately. The fourth command should fail.
@@ -768,6 +770,10 @@ The dismissal visit expects 29 deliberate failures at each width. After the refu
 Check Account Home on arrival before reopening it. Direct sign-in should return to Source. Pair the seven account states per width in `test-results/email-signout/` for the link and `test-results/email-code/` for the code. The inbox capture precedes code entry. In `test-results/email-correction/` also pair the refusal after Tab and Shift+Tab. The screenshot hides the digits while the test checks the retained value in memory.
 
 For dismissal, follow the Account Home fragment in the same tab without forcing a reload. Compare the seven pairs per width in `test-results/email-dismissal/`, including the refused entry, guest navigation after closing and the reopened sign-in form. Repeat [the adjacent comparisons](../../migration/remediation/G16a-email-dismissal.md#reproduce) for the mail helper, stale controls and membership settings.
+
+## Recover from an expired first signup
+
+Follow the [expired signup comparison](../../migration/remediation/G16a-source-signup-expiry.md#reproduce) on both Ghost clients and the Worker. The [four visits](test/source-signup-expiry.test.ts) cover Close and retry at both widths. Start with a new reader and a fresh publication. Only the local clock advances. Check the signed-out identity before requesting a replacement and keep both captured inboxes private.
 
 ## Check the first signup return on Source
 

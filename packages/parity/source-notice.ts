@@ -21,6 +21,7 @@ export async function inspectWelcome(
   reader: Page,
   result: URL,
   visit: { readonly landings: number },
+  expectedLandings = 2,
 ) {
   const { notice, close } = sourceNotice(reader);
   const portal = portalRoot(reader);
@@ -64,7 +65,7 @@ export async function inspectWelcome(
     "Account",
   ]);
 
-  expect(visit.landings).toBe(2);
+  expect(visit.landings).toBe(expectedLandings);
   async function dismiss(via: string) {
     // A broken Close must not pass by waiting for the automatic timeout.
     if (via === "close") await close.click({ timeout: 1000 });
@@ -76,7 +77,9 @@ export async function inspectWelcome(
       .toBe(true);
     await expect.poll(() => reader.url() === origin + "/", { timeout: 1000 }).toBe(true);
     expect.soft(changed ? "?action=stale" : new URL(reader.url()).search, "Flags removed").toBe("");
-    expect.soft(changed ? 3 : visit.landings, "Clean up in place").toBe(2);
+    expect
+      .soft(changed ? expectedLandings + 1 : visit.landings, "Clean up in place")
+      .toBe(expectedLandings);
     const cleanedLength = await reader.evaluate(() => history.length);
     expect
       .soft(changed ? cleanedLength + 1 : cleanedLength, "Replace history entry")

@@ -187,21 +187,71 @@ test("a large gated post returns reading minutes without the protected suffix", 
   expect(JSON.stringify(result)).not.toContain("Private");
 });
 
-test("narrow projections skip HTML in the D1 selection and omit computed reading time", async () => {
+function traceContentQueries() {
   const queries: string[] = [];
+  const bindings: unknown[][] = [];
   const projected = createPostRepository(
     new Proxy(db, {
       get(target, key) {
         if (key === "prepare")
           return (query: string) => {
             queries.push(query);
-            return target.prepare(query);
+            return new Proxy(target.prepare(query), {
+              get(statement, method) {
+                if (method === "bind")
+                  return (...values: unknown[]) => {
+                    bindings.push(values);
+                    return statement.bind(...values);
+                  };
+                const value = Reflect.get(statement, method);
+                return typeof value === "function" ? value.bind(statement) : value;
+              },
+            });
           };
         const value = Reflect.get(target, key);
         return typeof value === "function" ? value.bind(target) : value;
       },
     }),
   );
+  return { projected, queries, bindings };
+}
+
+test("grouped title alternatives and a tag keep escaped text in D1 bindings", async () => {
+  const title = "Deck \\ 'Starboard' and \\\"Port\\\",tag:other+notes";
+  const other = "Captain's log \\";
+  const tagged = { ...base, title, tags: [{ name: "Query Builder" }] };
+  await repo.create({ ...tagged, id: "f", slug: "builder-bay" }, "owner");
+  await repo.create({ ...tagged, title: other, id: "g", slug: "builder-cove" }, "owner");
+  await repo.create({ ...tagged, tags: [], id: "h", slug: "builder-arch" }, "owner");
+
+  // The wire filter from the pinned builder in content-client.test.ts.
+  // Repository tests also run without the separate Ghost checkout.
+  const filter = String.raw`(title:'Deck \ \'Starboard\' and \\"Port\\",tag:other+notes',title:'Captain\'s log \')+(tag:query-builder)`;
+  const { projected, queries, bindings } = traceContentQueries();
+  const result = await projected.listContent({
+    filter,
+    order: "slug asc",
+    page: 1,
+    limit: 1,
+    body: false,
+  });
+  expect(result).toMatchObject({ total: 2, posts: [{ id: "f", title, html: "" }] });
+  expect(queries.join(" ")).not.toMatch(/\bhtml\b|Deck|Captain/);
+  const bytes = queries.map((sql) => Buffer.byteLength(sql));
+  const peak = Math.max(...bindings.map((values) => values.length));
+  // The page, total, tags, authors and tiers share the same filter in one batch.
+  expect(queries).toHaveLength(5);
+  expect(bindings).toHaveLength(queries.length);
+  for (const values of bindings) {
+    expect(values).toEqual(expect.arrayContaining([title, other, "query-builder"]));
+  }
+  console.log("Grouped title browse on local D1", { statements: queries.length, peak, bytes });
+  expect(peak).toBeLessThanOrEqual(100);
+  expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
+});
+
+test("narrow projections skip HTML in the D1 selection and omit computed reading time", async () => {
+  const { projected, queries } = traceContentQueries();
   const { posts } = await projected.listContent({ page: 1, limit: 100, body: false });
   expect(posts).toMatchObject([
     { slug: "channel", access: false, html: "", readingTime: undefined },

@@ -9370,6 +9370,58 @@ const assignments = [
     ],
   },
   {
+    issue: 246,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-expiry.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Read an expired first signup result on the Source homepage as a guest",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Show the signup failure and keep the guest retry link visible after the success timeout",
+      ],
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Dismiss a signup error in place while preserving the error code across reload",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Start a replacement free signup from the expired notice with a name and address",
+      ],
+    ],
+  },
+  {
+    issue: 246,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Reject an unused first signup link after 25 hours without creating a member or session",
+      ],
+    ],
+  },
+  {
+    issue: 247,
+    finding: "G04c",
+    group: "packages/adapters/storage-base",
+    tests: ["file-collisions.test.ts"],
+    operations: [
+      [
+        "packages/adapters/storage-base/src/base.ts",
+        "Select the first free suffix for a dated Admin file after 100 occupied names",
+      ],
+      [
+        "packages/adapters/storage-base/src/base.ts",
+        "Normalize multi-dot, numbered and leading-dot stems on duplicate file uploads",
+      ],
+    ],
+  },
+  {
     issue: 249,
     finding: "G18c",
     group: "packages/testing/test-data",
@@ -9410,6 +9462,82 @@ const assignments = [
       [
         "tools/configs/vitest/index.mjs",
         "Discover the selected boot and concurrency tests independently of running publications",
+      ],
+    ],
+  },
+  {
+    issue: 250,
+    finding: "G12c",
+    group: "ghost",
+    tests: ["admin-tag-listing.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/tags.js",
+        "Browse the owner tag list in either name direction across the hundred-record boundary",
+      ],
+      [
+        "ghost/core/shared/max-limit-cap.ts",
+        "Cap Admin tag limits of 101, all and nonnumeric text before validating the options",
+      ],
+    ],
+  },
+  {
+    issue: 250,
+    finding: "G12c",
+    group: "packages/api-framework",
+    tests: [],
+    operations: [
+      [
+        "packages/api-framework/src/validators/input/all.ts",
+        "Validate malformed page, limit and order on Admin tag browse",
+      ],
+      [
+        "packages/api-framework/src/utils/options.ts",
+        "Normalize mixed and repeated field lists for an Admin tag projection",
+      ],
+    ],
+  },
+  {
+    issue: 251,
+    finding: "G01c",
+    group: "packages/nql-string",
+    tests: [],
+    operations: [
+      [
+        "packages/nql-string/src/index.ts",
+        "Quote saved post titles containing both delimiters, punctuation and backslashes for Content reads",
+      ],
+      [
+        "packages/nql-string/src/index.ts",
+        "Group title alternatives before adding a tag and skipping an absent condition",
+      ],
+    ],
+  },
+  {
+    issue: 251,
+    finding: "G01c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/posts-public.js",
+        "Evaluate builder-generated title and tag filters on published posts with projected pagination",
+      ],
+    ],
+  },
+  {
+    issue: 252,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/envelopes.ts",
+        "Wrap previously selected rows under the requested Admin resource key and apply page slicing",
+      ],
+      [
+        "packages/testing/test-data/src/envelopes.ts",
+        "Retain requested page and adjacent links on synthetic browse responses including limit all",
       ],
     ],
   },

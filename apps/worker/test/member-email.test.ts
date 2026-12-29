@@ -192,6 +192,13 @@ async function invalidCodeReturn(url: URL, cookie?: string) {
   expect(destination.searchParams.get("success") === "false").toBe(true);
 }
 
+test("a missing signup challenge cannot produce the expired link notice", async () => {
+  await invalidCodeReturn(new URL("/members/?action=signup&token=missing", origin));
+  expect(await DB.prepare("SELECT count(*) n FROM member_session").first("n")).toBe(0);
+  expect(await DB.prepare("SELECT count(*) n FROM member_user").first("n")).toBe(0);
+  expect(mail).toHaveLength(0);
+});
+
 async function checkInvalidProof(url: URL) {
   const proof = url.searchParams.get("otc_verification");
   if (!proof) throw new Error("Missing code return proof");
