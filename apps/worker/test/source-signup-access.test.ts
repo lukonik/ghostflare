@@ -151,6 +151,33 @@ test("Source mid-page CTA and sidebar subscribe button follow members_enabled", 
   );
 });
 
+test("Source escapes the welcome name only on the member homepage", () => {
+  const member = { member: true, welcomeName: 'Niala<b>&"' };
+  expect(renderBody("all", member)).toContain('data-welcome-name="Niala&lt;b&gt;&amp;&#34;"');
+  for (const changes of [{ member: false }, { page: 2 }, { preview: true }, { welcomeName: "" }]) {
+    expect(renderBody("all", { ...member, ...changes })).not.toContain("data-welcome-name");
+  }
+  expect(renderBody("none", member)).not.toContain("Niala");
+});
+
+const beforeWelcome = layout.replace(
+  '{% if welcomeName %} data-welcome-name="{{ welcomeName }}"{% endif %}',
+  "",
+);
+
+test("installedSource upgrades only the complete 73a92cc layout set for named welcomes", async () => {
+  const previous = {
+    default: beforeWelcome,
+    index: listing,
+    post: article,
+    page: standalone,
+    signup,
+  };
+  expect(matchesSource(previous)).toBe(false);
+  expect((await installedSource(previous))?.default).toBe(layout);
+  expect(await installedSource({ ...previous, default: beforeWelcome + " " })).toBeNull();
+});
+
 const beforeSupport = article.replace(
   '          {% if commentsDisabled %}data-support="{{ commentsSupport }}"{% endif %}\n',
   "",
@@ -158,7 +185,7 @@ const beforeSupport = article.replace(
 
 test("installedSource upgrades only the complete c226313 package for support links", async () => {
   const previous = {
-    default: layout,
+    default: beforeWelcome,
     index: listing,
     post: beforeSupport,
     page: standalone,
@@ -176,7 +203,7 @@ const beforeComposer = beforeSupport.replace(
 
 test("installedSource upgrades the f5581ac discussion template only with its matching files", async () => {
   const previous = {
-    default: layout,
+    default: beforeWelcome,
     index: listing,
     post: beforeComposer,
     page: standalone,
@@ -230,7 +257,7 @@ const previousArticle = beforeComposer.replace(
 
 test("installedSource upgrades the 87da172 Source templates as a set", async () => {
   const previous = {
-    default: layout,
+    default: beforeWelcome,
     index: listing,
     post: previousArticle,
     page: standalone,
@@ -243,7 +270,7 @@ test("installedSource upgrades the 87da172 Source templates as a set", async () 
 });
 
 test("installedSource upgrades the previous 5e2ea80 Source template set and rejects modified uploads", async () => {
-  const previousDefault = layout
+  const previousDefault = beforeWelcome
     .replace(' data-signup-access="{{ membersSignupAccess }}"', "")
     .replace(
       `        {% if membersEnabled %}

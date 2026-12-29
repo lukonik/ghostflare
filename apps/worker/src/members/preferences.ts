@@ -135,10 +135,15 @@ function preferences(member: MemberProfile) {
   };
 }
 
+// Ghost's formattedMemberResponse splits on an ordinary space.
+export function memberFirstName(name: string | null) {
+  return name && name.split(" ")[0];
+}
+
 function account(env: StaffEnv, member: MemberProfile) {
   return {
     ...preferences(member),
-    firstname: member.name && member.name.split(" ")[0],
+    firstname: memberFirstName(member.name),
     expertise: member.expertise,
     avatar_image: member.avatar_image,
     unsubscribe_url: unsubscribeUrl(env, member.uuid),

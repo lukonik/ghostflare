@@ -67,7 +67,8 @@ function showMemberNotice() {
     message.append("Could not sign in. Login link expired.", document.createElement("br"), link);
   } else if (welcome) {
     const title = document.createElement("strong");
-    title.textContent = "Welcome back!";
+    const firstName = member.dataset.welcomeName;
+    title.textContent = firstName ? "Welcome back, " + firstName + "!" : "Welcome back!";
     message.append(title, document.createElement("br"), "You've successfully signed in.");
   } else {
     if (expired) notice.classList.add("expired");

@@ -50,7 +50,7 @@
         {% if membersEnabled %}
           <div class="gh-navigation-members">
             {% if member %}
-              <a class="gh-button gh-account" href="/members/portal/#/portal/account">Account</a>
+              <a class="gh-button gh-account" href="/members/portal/#/portal/account"{% if welcomeName %} data-welcome-name="{{ welcomeName }}"{% endif %}>Account</a>
             {% elsif membersInviteOnly %}
               <a class="gh-button" href="/members/portal/#/portal/signin">Sign in</a>
             {% else %}

@@ -771,7 +771,7 @@ For dismissal, follow the Account Home fragment in the same tab without forcing 
 
 ## Check the welcome after direct sign-in
 
-Use the [local email setup](#verify-a-new-member-email-address) with ports 3035 and 3036 free. Build the [second Portal client](#confirm-an-email-change-after-editing-a-name) in a separate directory and keep `$portal` set to that directory. The [comparison](test/source-welcome.test.ts) creates a separate owner, an unnamed free subscriber who selected Sunday digest alone and two local inboxes. Keep links, codes, messages, browser captures and logs private.
+Use the [local email setup](#verify-a-new-member-email-address) with ports 3035 and 3036 free. Build the [second Portal client](#confirm-an-email-change-after-editing-a-name) in a separate directory and keep `$portal` set to that directory. The [comparison](test/source-welcome.test.ts) creates a separate owner, a free subscriber who selected Sunday digest alone and two local inboxes. Half the visits save a multi-word name before sign-out. Keep links, codes, messages, browser captures and logs private.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
@@ -791,9 +791,11 @@ try {
 }
 ```
 
-At 1280 and 390 pixels, sign out and start again from `/#/portal/signin` in a fresh document. Enter the six-digit code once. Check **Welcome back!** on Source. Close it on one visit and let it expire on another. The sign-in flags should disappear in place. Reload and check that Account remains available without a second notice or another message. On phones open Menu to see Account.
+At 1280 and 390 pixels, sign out and start again from `/#/portal/signin` in a fresh document. Enter the six-digit code once. Expect **Welcome back!** without a name. With a saved name, expect `Welcome back, Niala<b>&"!` as literal text with no child element inside the title. Close it on one visit and let it expire on another. The sign-in flags should disappear in place. Reload and check that Account remains available without a second notice or another message. On phones open Menu to see Account.
 
-Expect 25 altered observations per visit in changed mode. These cover code entry, the return destination, the notice and Close target, dismissal, URL and history cleanup, profile reads, newsletter choice, inboxes, requests and reload. Expect four passes in normal mode. Match the 12 sets of three captures in `test-results/source-welcome/` by step, dismissal and width. See [results and limits](../../migration/remediation/G16a-source-welcome.md) and repeat the [Account Home and expiry checks](#sign-out-after-confirming-a-new-email).
+For each named visit, use a separate guest context to read the same return URL and the homepage twice, then load the homepage in the browser. Check raw HTML, the guest document, navigation and both identity endpoints. On the Worker, require a cache bypass for the member and a hit on the repeated guest homepage.
+
+Expect 27 altered observations per unnamed visit and 33 per named visit in changed mode. These cover code entry, the return destination, greeting and Close target, dismissal, URL and history cleanup, profile reads, newsletter choice, inboxes, requests, reload and guest isolation. Expect eight passes in normal mode. Match the 24 sets of three captures in `test-results/source-welcome/` by step, name, dismissal and width. See the [unnamed control](../../migration/remediation/G16a-source-welcome.md) and [named comparison](../../migration/remediation/G16a-named-welcome.md). Repeat the [Account Home and expiry checks](#sign-out-after-confirming-a-new-email).
 
 ## Recover from an expired direct sign-in
 

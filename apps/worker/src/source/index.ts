@@ -69,6 +69,7 @@ export interface SourceOptions {
   pages?: number;
   archivePath?: string;
   member?: boolean;
+  welcomeName?: string | null;
   tracker?: {
     host: string;
     site: string;
@@ -126,7 +127,8 @@ export async function installedSource(files: SourceFiles) {
     hex === "3cbc6664d74fc41b6ab075a0329640a567aa996db7923f4c7918a1c6b02c3ebc" || // 5e2ea80
     hex === "623c8b1dda1ba48b56fae1d12d09ad6e928455747b0e6a69e7befac4b17158c8" || // 87da172
     hex === "51343d72a665606525d34b9a6288f9bf3fcff7411641ad8807e1a993b1a03d23" || // f5581ac
-    hex === "cc8d57a39b597f6918123609e19f7a0dea71e5a01b1f96a15e1a493fb4b79870" // c226313
+    hex === "cc8d57a39b597f6918123609e19f7a0dea71e5a01b1f96a15e1a493fb4b79870" || // c226313
+    hex === "2ab8339c2621562b85320fbd2911bcd0af76cd8d3f46d1c61b5da5fbca7c5cb4" // 73a92cc
     ? sourceFiles
     : null;
 }
@@ -385,6 +387,7 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
         }
       : null,
     member,
+    welcomeName: home && !options.preview ? options.welcomeName || null : null,
     description,
     navigation: menu(site.navigation, origin, path),
     secondaryNavigation: menu(site.secondary_navigation, origin, path),

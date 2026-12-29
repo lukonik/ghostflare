@@ -9305,6 +9305,34 @@ const assignments = [
     tests: [],
     operations: [],
   },
+  {
+    issue: 244,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/utils/api.js",
+        "Read the first name for the returning subscriber on Source",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Greet a returning subscriber by first name as literal text after direct sign-in",
+      ],
+    ],
+  },
+  {
+    issue: 244,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/utils.js",
+        "Derive the same first name for the signed-in profile and direct welcome",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

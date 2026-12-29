@@ -13,6 +13,7 @@ import { publicationSettings } from "@ghostflare/database/staff";
 import { getMemberByUuid } from "@ghostflare/database/members";
 import { readAuthors } from "./authors";
 import { currentMember } from "../members";
+import { memberFirstName } from "../members/preferences";
 import { signupSettings } from "../members/signup-access";
 import { supportAddress } from "../members/support-address";
 import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../themes";
@@ -416,7 +417,7 @@ async function renderPage(
   preview?: PublicPost,
   analytics?: ReturnType<typeof analyticsConfig>,
 ) {
-  const { origin, pathname, search } = new URL(request.url);
+  const { origin, pathname, search, searchParams } = new URL(request.url);
   const archive = /^\/(tag|author)\/([^/]+)(?:\/page\/(\d+)|\/(rss))?\/?$/i.exec(pathname);
   const pageParam = archive?.[3] ?? /^\/page\/(\d+)\/$/.exec(pathname)?.[1];
   if (Number(pageParam) === 1) {
@@ -577,6 +578,13 @@ async function renderPage(
           }
         : undefined,
       member,
+      welcomeName:
+        account &&
+        pathname === "/" &&
+        searchParams.get("action") === "signin" &&
+        searchParams.get("success") === "true"
+          ? memberFirstName(account.name)
+          : undefined,
       preview: !!preview,
       theme: active?.name,
     },

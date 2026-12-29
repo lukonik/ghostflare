@@ -14,12 +14,17 @@ const sendPath = "/members/api/send-magic-link/";
 export async function directSignIn(
   { page: staff, password, owner, openViewer, mailUrl, origin }: MemberFixture,
   viewport: { width: number; height: number },
+  savedName?: { name: string; firstname: string },
 ) {
   await staffLogin(staff, fixture.email, password);
   await singlePostFixture(staff.request, origin);
   const reader = await openViewer();
   await reader.setViewportSize(viewport);
   const { uuid, newsletters, id, list } = await subscribeToDigest(staff, reader, mailUrl);
+  if (savedName) {
+    const saved = await reader.request.put(memberPath, { data: { name: savedName.name } });
+    expect(saved.status(), "Save the name before signing out").toBe(200);
+  }
   const mail = () => memberMail(mailUrl, [readerEmail, fixture.email]);
   const initialMail = await mail();
   expect(initialMail.filter(([to, action]) => to !== fixture.email || action !== null)).toEqual([
@@ -29,7 +34,7 @@ export async function directSignIn(
   const expected = {
     uuid,
     email: readerEmail,
-    name: null,
+    name: savedName?.name ?? null,
     status: "free",
     subscriptions: [],
     newsletters,
@@ -40,7 +45,12 @@ export async function directSignIn(
     if (signedIn) {
       expect(await identity(reader, true, readerEmail)).toBe(uuid);
       const profile = await json(await reader.request.get(memberPath), 200, "Reader profile");
-      expect(profile).toMatchObject({ ...expected, paid: false, subscribed: false });
+      expect(profile).toMatchObject({
+        ...expected,
+        firstname: savedName?.firstname ?? null,
+        paid: false,
+        subscribed: false,
+      });
       expect
         .soft(changed ? [] : profile.newsletters, step + " selection")
         .toMatchObject(newsletters);
