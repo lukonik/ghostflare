@@ -181,6 +181,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04b · Local GIF and WebP resizing · [#269](https://github.com/lukonik/ghostflare/issues/269) · 29 December 2026.** The [strict animation diagnostic](remediation/G04b-animation.md) found four redirects in place of resized images and an unchanged WebP in place of a 600-pixel conversion. Local fallback checks cover the destinations. The five differences and hosted behavior remain open.
+
 **G04a · A PNG upload declared as JPEG · [#263](https://github.com/lukonik/ghostflare/issues/263) · 29 December 2026.** The [multipart comparison](remediation/G04a-png-declaration.md) verified that a JPEG declaration alone leaves the PNG original and processed format intact on the tested file. Content and suffix disagreements, other formats and hosted behavior remain open.
 
 **G04c · Conditional and combined file ranges · [#261](https://github.com/lukonik/ghostflare/issues/261) · 29 December 2026.** The [public file comparison](remediation/G04c-ranges.md) checks contiguous and overlapping ranges and If-Range across GET and HEAD, including a stale validator on an unsatisfiable offset. Keep other validators, larger files and hosted reads separate.
@@ -340,6 +342,8 @@ The [cache comparison](../packages/parity/test/cache.test.ts) uses two local Wor
 The [moderation check](../packages/parity/test/comments-api.test.ts) repeats reads with and without member identity. A hidden leaf disappears, a hidden parent remains redacted above its visible replies and a nested reply loses its snippet. The pinned Docker service returned 200 with null HTML on a direct read after deletion despite the deleted-row guard in `getReadableCommentByID`. The Worker follows that observation and omits the deleted leaf from lists. Unpublished posts are withheld. Reader responses bypass shared caching. Comments switched off still retain counts. See `ghost/test/e2e-api/members-comments/post-access.test.js` and [batch 19](sessions/phase-7.md#batch-19--post-discussion-and-moderation). No exception was approved.
 
 ### G07
+
+**G07b · Admin timezone storage and validation · [#270](https://github.com/lukonik/ghostflare/issues/270) · 29 December 2026.** The [settings correction](remediation/G07b-timezone-save.md) resolves the missing rows and invalidation in #264. An explicitly empty group, editor selection, non-UTC scheduling and #248 remain open.
 
 **G07b · Saving the publication timezone · [#264](https://github.com/lukonik/ghostflare/issues/264) · 29 December 2026.** The [Owner comparison](remediation/G07b-timezone.md) found no timezone on initial read, save or fresh login on the original Worker. The save returned 200 without invalidation. Non-UTC scheduling requires persistence first. Keep #248 separate.
 
@@ -1069,6 +1073,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Synthetic comment trees and nested replies · [#268](https://github.com/lukonik/ghostflare/issues/268) · 29 December 2026.** The [host comparison](remediation/G18c-comments.md) covers linked embeds, reply targets, snippets, counts, aliases and independent trees. Other builders, application data and rendering remain separate.
 
 **G18c · Analytics fixture rows and rate units · [#262](https://github.com/lukonik/ghostflare/issues/262) · 29 December 2026.** The [host comparison](remediation/G18c-analytics.md) covers eleven builders, required inputs, fractional newsletter rates, percentage post rates and explicit overrides. Other fixture groups and live analytics remain separate.
 

@@ -8697,7 +8697,8 @@
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
-          228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267
+          228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
+          269, 270
         ],
         "operations": [
           {
@@ -15672,6 +15673,46 @@
             "target": "packages/database/src/content-query.ts · Evaluate the grouped conditions and distinguish the first public tag position from ordinary tag membership in the projected page and count.",
             "gaps": ["G01"],
             "issues": [267]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/images.js",
+            "operation": "Compare uploaded animated GIF and WebP frames and both original objects after size requests",
+            "classification": "port",
+            "target": "packages/parity/test/image-animation.test.ts · Verify the returned reference, dated same-origin path, unmodified bytes, MIME type, dimensions and ordered frame centers.",
+            "gaps": ["G04"],
+            "issues": [269]
+          },
+          {
+            "path": "ghost/core/frontend/web/middleware/handle-image-sizes.js",
+            "operation": "Compare animated size routes without following redirects automatically",
+            "classification": "port",
+            "target": "packages/parity/test/image-animation.test.ts · Check the w731 location and query, request the destination independently and require w600 status in strict mode.",
+            "gaps": ["G04"],
+            "issues": [269]
+          },
+          {
+            "path": "ghost/core/server/data/schema/default-settings/default-settings.json",
+            "operation": "Default the stored publication timezone on new and upgraded sites",
+            "classification": "replace",
+            "target": "packages/database/migrations/0035_publication_timezone.sql · Add a non-null default of Etc/UTC without replacing existing records.",
+            "gaps": ["G07"],
+            "issues": [270]
+          },
+          {
+            "path": "ghost/core/server/models/settings.js",
+            "operation": "Validate a timezone while preserving accepted spelling and valid sibling writes",
+            "classification": "adapt",
+            "target": "apps/worker/src/auth/timezone.ts · Compare normalized names and aliases from the existing local catalog, excluding Factory.",
+            "gaps": ["G07"],
+            "issues": [270]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Read and save the publication timezone in Admin site settings with staff and cache checks",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts · Project the stored Admin setting, report model errors, retain valid siblings and invalidate successful edits.",
+            "gaps": ["G07"],
+            "issues": [270]
           }
         ],
         "status": "in-progress",
@@ -15855,7 +15896,9 @@
           "#263 · G04a · migration/remediation/G04a-png-declaration.md · packages/parity/test/image-variants.test.ts · Both publications returned 201 and served 1,987 original and 1,622 optimized bytes as image/png with the expected dimensions and landmarks.",
           "#264 · G07b · migration/remediation/G07b-timezone.md · packages/parity/test/publication-timezone.test.ts · On the original Worker the explicit diagnostic fails for three missing rows and an absent invalidation header. Ghost preserves the new zone.",
           "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · packages/parity/test/admin-newsletter-listing.test.ts · Check 24 ordered reads, individual fields, an ignored include, denial, both caps, no invalidation and no subscription change.",
-          "#267 · G01c · migration/remediation/G01c-relations.md · packages/database/test/content-query.test.ts · Trace the owner slug read, listing, count and three relation reads for each order and page."
+          "#267 · G01c · migration/remediation/G01c-relations.md · packages/database/test/content-query.test.ts · Trace the owner slug read, listing, count and three relation reads for each order and page.",
+          "#269 · G04b · migration/remediation/G04b-animation.md · packages/parity/test/image-animation.test.ts · Both sites preserved both originals, both ordered frames and unknown-size destinations. Four local w600 redirects fail the strict comparison.",
+          "#270 · G07b · migration/remediation/G07b-timezone-save.md · packages/parity/test/publication-timezone.test.ts and packages/parity/test/settings-api.test.ts · Require the original Auckland check on both sites and compare aliases, groups, demotion, validation and partial saves."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -16036,7 +16079,9 @@
           "#263 · G04a · migration/remediation/G04a-png-declaration.md · Independent review retained the strict smaller-output assertion. Both sites caught the altered original. Other type combinations and hosted transforms are open.",
           "#264 · G07b · migration/remediation/G07b-timezone.md · Independent review confirmed that a 200 response and a skipped diagnostic do not establish persistence. Keep non-UTC scheduling open.",
           "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · The original Worker missed the archive and ignored projections. Independent review retained active-only consumers and the separate role and count controls.",
-          "#267 · G01c · migration/remediation/G01c-relations.md · The traced fixture uses a stored owner slug and excludes setup and bound data from SQL length. Keep longer orders and hosted limits separate."
+          "#267 · G01c · migration/remediation/G01c-relations.md · The traced fixture uses a stored owner slug and excludes setup and bound data from SQL length. Keep longer orders and hosted limits separate.",
+          "#269 · G04b · migration/remediation/G04b-animation.md · The normal Worker test checks local fallbacks. Independent review retained manual redirects and visible strict failures. Redirect headers and bodies differ.",
+          "#270 · G07b · migration/remediation/G07b-timezone-save.md · Independent review checked the additive upgrade, current staff guard, unchanged public projection and mandatory diagnostic. Empty group filtering and the editor remain separate."
         ]
       }
     },
@@ -18871,15 +18916,17 @@
         "classification": "replace",
         "target": "Cloudflare Images for sharp resizing and conversion. Compare allowed formats, dimensions, content types and rejected inputs.",
         "gaps": ["G04"],
-        "issues": [12, 25, 253],
+        "issues": [12, 25, 253, 269],
         "status": "in-progress",
         "evidence": [
           "#25 · migration/sessions/phase-7.md · packages/parity/test/image-variants.test.ts compared optimization at 288 × 112, a 2000 × 778 fallback, a 2400 × 933 variant and a 64 × 64 WebP crop. Local Ghost and Images agreed on sizes, byte counts and sampled colors.",
-          "#253 · G04a · migration/remediation/G04a-jpeg-orientation.md · packages/parity/test/image-exif.test.ts · Both publications retained exact originals and agreed on rotation, dimensions, quadrant order and the smaller-file fallback."
+          "#253 · G04a · migration/remediation/G04a-jpeg-orientation.md · packages/parity/test/image-exif.test.ts · Both publications retained exact originals and agreed on rotation, dimensions, quadrant order and the smaller-file fallback.",
+          "#269 · G04b · migration/remediation/G04b-animation.md · packages/parity/test/image-animation.test.ts · The implicit WebP remained at 800 pixels on both. Only Ghost resized it to 600 pixels for explicit WebP output."
         ],
         "review": [
           "#25 · Review prompted a real GIF decode and a guard against WebP animation loss. Both regression cases passed. G04 covers animated conversions, untested decoders, JPEG output and hosted verification.",
-          "#253 · G04a · migration/remediation/G04a-jpeg-orientation.md · Independent review extended the EXIF check through the first scan marker. Encoders produced different file sizes. Other metadata and the decoder decision remain open."
+          "#253 · G04a · migration/remediation/G04a-jpeg-orientation.md · Independent review extended the EXIF check through the first scan marker. Encoders produced different file sizes. Other metadata and the decoder decision remain open.",
+          "#269 · G04b · migration/remediation/G04b-animation.md · Do not accept a static replacement for animation. Runtime handling and an isolated hosted comparison remain open."
         ],
         "operations": [
           {
@@ -18905,6 +18952,14 @@
             "target": "apps/worker/src/media/transform.ts · Return the original bytes including the orientation tag when output reaches input length.",
             "gaps": ["G04"],
             "issues": [253]
+          },
+          {
+            "path": "packages/image-transform/src/index.ts",
+            "operation": "Distinguish explicit animated conversions from implicit smaller-file fallback in the resize comparison",
+            "classification": "adapt",
+            "target": "packages/parity/test/image-animation.test.ts · Decode both frames separately and check dimensions on implicit and explicit outputs, including the oversized local WebP.",
+            "gaps": ["G04"],
+            "issues": [269]
           }
         ]
       }
@@ -19130,7 +19185,7 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252, 254, 255, 260, 262],
+        "issues": [7, 249, 252, 254, 255, 260, 262, 268],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
@@ -19139,7 +19194,8 @@
           "#254 · G18c · migration/remediation/G18c-active-theme.md · packages/parity/host/test/active-theme.test.ts · Exercise the final active theme case of fixtures.test.ts and separate diagnostic mutation controls.",
           "#255 · G18c · migration/remediation/G18c-tag-builder.md · packages/parity/host/test/tag-builder.test.ts · The pinned and local builders agreed on default fields, overrides, array order and callback inputs.",
           "#260 · G18c · migration/remediation/G18c-lexical.md · packages/parity/host/test/lexical.test.ts · Compare empty input, explicit text and full mixed documents, including the two visibility segments.",
-          "#262 · G18c · migration/remediation/G18c-analytics.md · packages/parity/host/test/analytics-builder.test.ts · Eleven single rows and ordered pairs matched the pin at four denominators. Typecheck enforces required context and rejects a numeric bulk input."
+          "#262 · G18c · migration/remediation/G18c-analytics.md · packages/parity/host/test/analytics-builder.test.ts · Eleven single rows and ordered pairs matched the pin at four denominators. Typecheck enforces required context and rejects a numeric bulk input.",
+          "#268 · G18c · migration/remediation/G18c-comments.md · packages/parity/host/test/comment-builder.test.ts · Compare full standalone defaults, target and parent identity, shallow overrides, aliases, snippets and isolation after mutation."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
@@ -19148,7 +19204,8 @@
           "#254 · G18c · migration/remediation/G18c-active-theme.md · Diagnostic identity is an in-memory contract. Real theme installation and scanner results remain outside the fixture comparison.",
           "#255 · G18c · migration/remediation/G18c-tag-builder.md · Independent review caught five nullable fields. The restored host checks cover explicit nulls and the copied callback name. Random distribution and live requests remain separate.",
           "#260 · G18c · migration/remediation/G18c-lexical.md · Independent review restored first-entry destructuring. Two direct comparisons matched serialized output and errors. Keep malformed input and rendering separate.",
-          "#262 · G18c · migration/remediation/G18c-analytics.md · Independent review checked the direct negative type assertion and both altered copies. No live analytics or other builders were assessed."
+          "#262 · G18c · migration/remediation/G18c-analytics.md · Independent review checked the direct negative type assertion and both altered copies. No live analytics or other builders were assessed.",
+          "#268 · G18c · migration/remediation/G18c-comments.md · Independent review checked the literal member, distinct nested target and integration with analytics. Keep bulk comment generation and application behavior separate."
         ],
         "operations": [
           {
@@ -19270,6 +19327,30 @@
             "target": "packages/parity/host/analytics-fixture.ts · Keep zero distinct from missing counts and respect explicit rates and totals.",
             "gaps": ["G18"],
             "issues": [262]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/comment.ts",
+            "operation": "Create synthetic comment defaults with a linked member and a post embed",
+            "classification": "adapt",
+            "target": "packages/parity/host/comment-fixture.ts · Inject controlled generation and clock values, derive post slugs and apply overrides shallowly.",
+            "gaps": ["G18"],
+            "issues": [268]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/comment-thread.ts",
+            "operation": "Expand reply specifications and number generated replies in declaration order",
+            "classification": "port",
+            "target": "packages/parity/host/comment-fixture.ts · Accept nested replies, plain text and numeric specifications, returning aliases to the root and full ordered list.",
+            "gaps": ["G18"],
+            "issues": [268]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/comment-thread.ts",
+            "operation": "Share the root post and distinguish direct targets, parent IDs and total descendant counts",
+            "classification": "port",
+            "target": "packages/parity/host/comment-fixture.ts · Visit descendants depth first, derive snippets from immediate targets and keep generated records independent across trees.",
+            "gaps": ["G18"],
+            "issues": [268]
           }
         ]
       }

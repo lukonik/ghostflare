@@ -106,6 +106,7 @@ export async function migrateAfterAuthors(db: TestDatabase) {
   await migrateThroughSchedules(db);
   await migrate(db, "0033_comment_reports.sql");
   await migrate(db, "0034_members_support_address.sql");
+  await migrate(db, "0035_publication_timezone.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

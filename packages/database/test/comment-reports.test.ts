@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { createPostRepository, listTiers, setMemberTiers } from "../src";
 import { createCommentRepository } from "../src/comments";
 import { addAdminMember, setMemberCommenting } from "../src/members";
-import { updatePublicationSettings } from "../src/staff";
+import { adminPublicationSettings, updatePublicationSettings } from "../src/staff";
 import { content } from "./content";
 import {
   databaseRuntime,
@@ -148,6 +148,14 @@ test("staff see the original report with the current member and no private data 
   await db.prepare("update staff_user set status = 'inactive' where id = 'writer'").run();
   await expect(read("writer")).rejects.toMatchObject({ code: "forbidden" });
   await migrate(db, "0034_members_support_address.sql");
+  const address = "crew@example.test";
+  await db.prepare("UPDATE publication SET members_support_address = ?").bind(address).run();
+  await migrate(db, "0035_publication_timezone.sql");
+  expect(await adminPublicationSettings(db)).toMatchObject({
+    title: "Harbor",
+    timezone: "Etc/UTC",
+    members_support_address: address,
+  });
   const support = { members_support_address: "help@example.test" };
   expect(await updatePublicationSettings(db, "owner", support)).toMatchObject({
     title: "Harbor",

@@ -32,7 +32,11 @@ const initial = {
   ],
   secondary_navigation: [{ label: "Sign up", url: "#/portal/" }],
 };
-const adminInitial = { ...initial, editor_default_email_recipients_filter: "all" };
+const adminInitial = {
+  ...initial,
+  timezone: "Etc/UTC",
+  editor_default_email_recipients_filter: "all",
+};
 
 beforeEach(async () => {
   runtime = databaseRuntime();
@@ -67,6 +71,9 @@ beforeEach(async () => {
   const beforeSupport = await publicRevision(db);
   await migrate(db, "0034_members_support_address.sql");
   expect(await publicRevision(db)).not.toBe(beforeSupport);
+  const beforeZone = await publicRevision(db);
+  await migrate(db, "0035_publication_timezone.sql");
+  expect(await publicRevision(db)).toBe(beforeZone);
 });
 
 afterEach(async () => runtime.dispose());
@@ -91,6 +98,27 @@ test("an upgraded publication and a new owner setup use the same defaults", asyn
   const fresh = await privateSiteSettings(db);
   expect(fresh).toEqual({ ...upgraded, public_hash: expect.stringMatching(/^[a-f0-9]{30}$/) });
   expect(fresh.public_hash).not.toBe(upgraded.public_hash);
+});
+
+test("timezone edits preserve the public projection and independent updates", async () => {
+  const before = await publicRevision(db);
+  const timezone = "US/Eastern";
+  const saved = await updatePublicationSettings(db, "admin", { timezone });
+  expect(saved).toEqual({ ...adminInitial, timezone });
+  expect(await publicRevision(db)).not.toBe(before);
+  expect(await publicationSettings(db)).toEqual(initial);
+
+  const title = "Coastal notes";
+  await Promise.all([
+    updatePublicationSettings(db, "owner", { timezone: "america/new_york" }),
+    updatePublicationSettings(db, "admin", { title }),
+  ]);
+  expect(await adminPublicationSettings(db)).toEqual({
+    ...adminInitial,
+    title,
+    timezone: "america/new_york",
+  });
+  expect(await publicationSettings(db)).toEqual({ ...initial, title });
 });
 
 test("support address changes refresh public settings and survive unrelated edits", async () => {
@@ -127,7 +155,7 @@ test("signup edits preserve the Portal option and recipient settings without pub
   for (const policy of ["none", "all"] as const) {
     const access = { members_signup_access: policy };
     const saved = await updatePublicationSettings(db, "owner", access);
-    expect(saved).toEqual({ ...initial, ...portal, ...selection, ...access });
+    expect(saved).toEqual({ ...adminInitial, ...portal, ...selection, ...access });
     expect(await adminPublicationSettings(db)).toEqual(saved);
     expect(await publicationSettings(db)).toEqual({
       ...initial,
@@ -141,13 +169,13 @@ test("signup edits preserve the Portal option and recipient settings without pub
     editor_default_email_recipients_filter: null,
   };
   expect(await updatePublicationSettings(db, "owner", off)).toEqual({
-    ...initial,
+    ...adminInitial,
     ...portal,
     ...off,
   });
   await updatePublicationSettings(db, "owner", { editor_default_email_recipients: "visibility" });
   expect(await adminPublicationSettings(db)).toEqual({
-    ...initial,
+    ...adminInitial,
     ...portal,
     editor_default_email_recipients_filter: null,
   });
@@ -167,7 +195,7 @@ test("D1 rejects invalid modes, invalid Portal flags and oversized filters atomi
       editor_default_email_recipients_filter: filter.editor_default_email_recipients_filter + "x",
     }),
   ).rejects.toThrow();
-  expect(await adminPublicationSettings(db)).toEqual({ ...initial, ...filter });
+  expect(await adminPublicationSettings(db)).toEqual({ ...adminInitial, ...filter });
   expect(await publicRevision(db)).toBe(before);
 });
 
@@ -294,6 +322,7 @@ test("a failed multi-field save leaves the previous settings and public revision
   await expect(
     updatePublicationSettings(db, "owner", {
       title: "Discard this title",
+      timezone: "Pacific/Auckland",
       members_support_address: "discard@example.test",
       web_analytics: false,
       secondary_navigation: [{ label: "⛴".repeat(650000), url: "/large/" }],
@@ -303,6 +332,7 @@ test("a failed multi-field save leaves the previous settings and public revision
   });
   expect(await publicRevision(db)).toBe(before);
   expect(await publicationSettings(db)).toEqual({ ...initial, navigation });
+  expect(await adminPublicationSettings(db)).toEqual({ ...adminInitial, navigation });
   const cleared = {
     title: "",
     description: "",
@@ -326,6 +356,7 @@ test("a pending edit loses permission after demotion, suspension or account remo
   const pending = () =>
     updatePublicationSettings(db, "admin", {
       title: "Denied",
+      timezone: "Pacific/Auckland",
       members_signup_access: "invite",
       members_support_address: "denied@example.test",
       portal_name: false,

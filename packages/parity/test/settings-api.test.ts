@@ -10,11 +10,13 @@ import {
   requestLink,
   withMemberPublication,
   worker,
+  type MemberFixture,
 } from "../member-helpers";
 
 const settings = admin + "settings/";
 const initial = {
   title: fixture.site,
+  timezone: "Etc/UTC",
   description: "Thoughts, stories and ideas.",
   navigation: [
     { label: "Home", url: "/" },
@@ -34,6 +36,8 @@ async function read(response: APIResponse, group?: string) {
   const { settings: rows, meta } = await response.json();
   expect(meta).toEqual(group ? { filters: { group } } : {});
   const selected = rows.filter((row: { key: string }) => Object.hasOwn(initial, row.key));
+  const zones = selected.filter((row: { key: string }) => row.key === "timezone");
+  expect(zones).toHaveLength(group === "general" ? 0 : 1);
   return Object.fromEntries(
     selected.map(({ key, value }: { key: string; value: string | null }) => {
       if (!key.endsWith("navigation")) return [key, value];
@@ -46,7 +50,10 @@ async function read(response: APIResponse, group?: string) {
 async function invalid(response: APIResponse, context: string, property: string | null = null) {
   expect(response.status()).toBe(422);
   expect(response.headers()["x-cache-invalidate"]).toBeUndefined();
-  expect((await response.json()).errors[0]).toMatchObject({
+  const { errors } = await response.json();
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatchObject({
+    code: null,
     type: "ValidationError",
     message: "Validation error, cannot edit setting.",
     context,
@@ -55,7 +62,7 @@ async function invalid(response: APIResponse, context: string, property: string 
 }
 
 test("Settings check current staff privileges, validate each menu and refresh warm public reads", async () => {
-  await withMemberPublication(async ({ origin, page, openViewer, mailUrl, password }) => {
+  async function compare({ origin, page, openViewer, mailUrl, password }: MemberFixture) {
     const owner = page.request;
     const staff = await openViewer();
     const other = staff.request;
@@ -66,15 +73,28 @@ test("Settings check current staff privileges, validate each menu and refresh wa
     ).toBe(201);
     expect(await read(await owner.get(settings + "?group=site"), "site")).toEqual(initial);
     expect(await read(await owner.get(settings + "?group=general"), "general")).toEqual({});
-    const refused = { title: "Rejected", navigation: [], secondary_navigation: [] };
+    const groups = "private,site";
+    expect(await read(await owner.get(settings + "?group=" + groups), groups)).toEqual(initial);
+    const refused = {
+      title: "Rejected",
+      navigation: [],
+      secondary_navigation: [],
+      timezone: "UTC",
+    };
     expect((await reader.request.get(settings)).status()).toBe(403);
-    expect((await write(reader.request, refused)).status()).toBe(403);
+    const guestDenial = await write(reader.request, refused);
+    expect(guestDenial.status()).toBe(403);
+    expect(guestDenial.headers()["x-cache-invalidate"]).toBeUndefined();
     const member = await openViewer();
     await member.goto("/");
     await requestLink(member, "signup");
     await followLink(member, mailUrl, "signup", 1);
     await identity(member, true);
-    expect((await write(member.request, refused)).status()).toBe(403);
+    const memberDenial = await write(member.request, refused);
+    expect(memberDenial.status()).toBe(403);
+    expect(memberDenial.headers()["x-cache-invalidate"]).toBeUndefined();
+
+    expect(await read(await owner.get(settings))).toEqual(initial);
 
     // The same staff cookie must lose write access after a role change.
     const { roles }: { roles: { name: string; id: string }[] } = await (
@@ -125,6 +145,7 @@ test("Settings check current staff privileges, validate each menu and refresh wa
 
     const changed = {
       title: "Harbor Dispatch",
+      timezone: "US/Eastern",
       description: "Boats & bridges",
       navigation: [
         { label: "This week's <ferry>", url: path },
@@ -137,6 +158,7 @@ test("Settings check current staff privileges, validate each menu and refresh wa
       ],
     };
     async function publicReads(expected: typeof changed) {
+      const { title, description, navigation, secondary_navigation } = expected;
       for (const surface of ["/", path, apiPath]) {
         for (const warm of [false, true]) {
           const response = await reader.request.get(surface);
@@ -144,7 +166,10 @@ test("Settings check current staff privileges, validate each menu and refresh wa
           if (worker && warm) expect(response.headers()["x-ghostflare-cache"]).toBe("HIT");
           if (surface === apiPath) {
             expect((await response.json()).settings).toMatchObject({
-              ...expected,
+              title,
+              description,
+              navigation,
+              secondary_navigation,
               url: origin + "/",
             });
           } else {
@@ -191,17 +216,21 @@ test("Settings check current staff privileges, validate each menu and refresh wa
       });
       expect(assign.status(), "Assign " + name).toBe(200);
       expect(await read(await other.get(settings))).toEqual(changed);
-      const denial = await write(other, refused);
-      expect(
-        import.meta.env.MODE === "changed" ? 200 : denial.status(),
-        name + " cannot edit settings",
-      ).toBe(403);
-      expect((await denial.json()).errors[0]).toMatchObject({
-        type: "NoPermissionError",
-        message: "Permission error, cannot edit setting.",
-        context: "You do not have permission to edit settings",
-      });
-      expect(denial.headers()["x-cache-invalidate"]).toBeUndefined();
+      for (const patch of [refused, { timezone: "Pacific/NoSuch" }]) {
+        const denial = await write(other, patch);
+        expect(
+          import.meta.env.MODE === "changed" ? 200 : denial.status(),
+          name + " cannot edit settings",
+        ).toBe(403);
+        const { errors } = await denial.json();
+        expect(errors).toHaveLength(1);
+        expect(errors[0]).toMatchObject({
+          type: "NoPermissionError",
+          message: "Permission error, cannot edit setting.",
+          context: "You do not have permission to edit settings",
+        });
+        expect(denial.headers()["x-cache-invalidate"]).toBeUndefined();
+      }
       expect(await read(await owner.get(settings))).toEqual(changed);
     }
     if (worker) {
@@ -233,16 +262,50 @@ test("Settings check current staff privileges, validate each menu and refresh wa
     );
     expect(await read(await owner.get(settings))).toEqual(changed);
     await publicReads(changed);
+    const badZone = "ValidationError: Validation (isTimezone) failed for timezone";
+    const empty = "\nValidationError: Validation (isEmpty) failed for timezone";
+    for (const timezone of [
+      "Pacific/NoSuch",
+      "Factory",
+      " UTC ",
+      "+05:00",
+      "",
+      null,
+      42,
+      false,
+      {},
+      [],
+    ]) {
+      await invalid(
+        await write(owner, { timezone }),
+        badZone + (timezone === "" || timezone === null ? empty : ""),
+      );
+      expect(await read(await owner.get(settings))).toEqual(changed);
+    }
+    for (const timezone of ["america/new_york", "America_New_York", "UTC", undefined]) {
+      const saved = await write(owner, { timezone });
+      expect(saved.headers()["x-cache-invalidate"]).toBe("/*");
+      const expected = { ...changed, timezone: timezone ?? "UTC" };
+      expect(await read(saved)).toEqual(expected);
+      expect(await read(await owner.get(settings + "?group=site"), "site")).toEqual(expected);
+    }
+    const partial = { ...changed, title: "Coastal notes", timezone: "UTC" };
+    await invalid(
+      await write(owner, { title: partial.title, timezone: "Pacific/NoSuch" }),
+      badZone,
+    );
+    await expect.poll(async () => read(await owner.get(settings))).toEqual(partial);
     const title = "Another title";
     await invalid(
       await write(owner, { title, description: "D".repeat(201) }),
       "ValidationError: Value in [settings.description] exceeds maximum length of 200 characters.",
     );
-    await expect.poll(async () => read(await owner.get(settings))).toEqual({ ...changed, title });
-    await publicReads({ ...changed, title });
+    await expect.poll(async () => read(await owner.get(settings))).toEqual({ ...partial, title });
+    await publicReads({ ...partial, title });
     const cleared = { description: "", navigation: [], secondary_navigation: [] };
     expect(await read(await write(owner, cleared))).toEqual({
       ...cleared,
+      timezone: "UTC",
       title,
       description: null,
     });
@@ -252,5 +315,6 @@ test("Settings check current staff privileges, validate each menu and refresh wa
         .locator(".gh-navigation-menu a, .gh-footer-menu a, meta[name=description]")
         .count(),
     ).toBe(0);
-  });
+  }
+  await withMemberPublication(compare, { port: 28566 });
 });

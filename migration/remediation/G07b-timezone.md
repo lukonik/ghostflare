@@ -4,6 +4,8 @@
 
 The [pinned setting](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/data/schema/default-settings/default-settings.json#L169-L175) defaults to Etc/UTC. The [edit endpoint](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/api/endpoints/settings.js#L185-L205) returns refreshed settings. The [Auckland example](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/test/e2e-api/admin/settings.test.js#L219-L237) exercises the value used here. The [editor](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/editor/use-editor-settings.ts#L18-L22) needs the saved publication zone before a daylight saving comparison can be meaningful.
 
+[The correction in #270](G07b-timezone-save.md) makes the comparison mandatory on both sites. The results and commands below describe [the original diagnostic revision](https://github.com/lukonik/ghostflare/commit/6f9181f1d5826ff88e5f637b09512d40edde080e).
+
 ## Original comparison
 
 Start a fresh open publication on each target. As Owner, read unfiltered Admin settings, save only timezone with Pacific/Auckland and open a clean browser context. Complete its 403 device challenge using the local mailbox and read settings again after verification returns 200. Project only timezone and the synthetic title.

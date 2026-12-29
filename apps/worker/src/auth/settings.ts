@@ -17,6 +17,7 @@ import type { BillingEnv } from "../members/stripe";
 import { failure, forbidden, readBody, respond } from "./http";
 import type { AdminIdentity } from "./roles";
 import type { StaffContext } from "./staff";
+import { isTimezone } from "./timezone";
 
 const input = z.object({
   settings: z.array(z.object({ key: z.string(), value: z.unknown().optional() })).min(1),
@@ -107,6 +108,7 @@ async function browse(
       ? [
           { key: "title", value: site.title || null },
           { key: "description", value: site.description || null },
+          { key: "timezone", value: site.timezone },
           { key: "navigation", value: JSON.stringify(site.navigation) },
           { key: "secondary_navigation", value: JSON.stringify(site.secondary_navigation) },
         ]
@@ -209,6 +211,7 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   // whole request. Length checks run later in Ghost's per-setting model saves.
   const patch: PublicationPatch = {};
   let modelError: Response | undefined;
+  let invalidateWithoutWrite = false;
   for (const { key, value } of parsed.data.settings) {
     if ((key === "is_private" || key === "portal_name") && value !== undefined) {
       if (value === true || value === "1" || value === "true") patch[key] = true;
@@ -241,6 +244,19 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
       const mode = recipientMode.safeParse(value);
       if (mode.success) patch[key] = mode.data;
       else modelError ??= invalidChoice(key, value);
+    } else if (key === "timezone") {
+      // A missing value keeps the setting, but changesSite still invalidates.
+      if (value === undefined) invalidateWithoutWrite = true;
+      else if (isTimezone(value)) patch.timezone = value;
+      else {
+        const empty =
+          value === "" || value === null
+            ? "\nValidationError: Validation (isEmpty) failed for timezone"
+            : "";
+        modelError ??= invalid(
+          "ValidationError: Validation (isTimezone) failed for timezone" + empty,
+        );
+      }
     } else if (key === "web_analytics") {
       if (typeof value !== "boolean" && value !== "true" && value !== "false")
         return invalid("Please select whether to track web analytics.", key);
@@ -279,7 +295,7 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
   }
   if (actor.role !== "Owner" && actor.role !== "Administrator")
     return forbidden("edit", "settings");
-  return save(ctx, actor.id, patch, modelError);
+  return save(ctx, actor.id, patch, modelError, invalidateWithoutWrite);
 }
 
 async function save(
@@ -287,6 +303,7 @@ async function save(
   actorId: string,
   patch: PublicationPatch,
   modelError?: Response,
+  invalidateWithoutWrite = false,
 ) {
   // Settings.edit in the pinned release persists valid siblings even when
   // another model fails. Commit those fields and the cache revision together.
@@ -298,6 +315,6 @@ async function save(
   if (!site) return forbidden("edit", "settings");
   if (modelError) return modelError;
   const response = await browse(site, ctx);
-  if (write) response.headers.set("X-Cache-Invalidate", "/*");
+  if (write || invalidateWithoutWrite) response.headers.set("X-Cache-Invalidate", "/*");
   return response;
 }

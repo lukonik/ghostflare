@@ -2,9 +2,9 @@
 
 Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
 
-The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [tag batches](../../migration/remediation/G18c-tag-builder.md), [analytics rows and rate units](../../migration/remediation/G18c-analytics.md), [Lexical paragraphs and cards](../../migration/remediation/G18c-lexical.md), [active themes](../../migration/remediation/G18c-active-theme.md), [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md), [larger slug lists](../../migration/remediation/G01c-slug-lists.md) and [nested tag and author checks](../../migration/remediation/G01c-relations.md) use explicit modes to exercise the pinned string builder. For boundary cases on disposable publications, see [PNG multipart types](../../migration/remediation/G04a-png-declaration.md), [Admin file collisions](../../migration/remediation/G04c-file-collisions.md), [public file ranges](../../migration/remediation/G04c-ranges.md), [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md), [Admin user projections](../../migration/remediation/G12c-admin-users.md) and [newsletter listings](../../migration/remediation/G12c-admin-newsletters.md).
+The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [tag batches](../../migration/remediation/G18c-tag-builder.md), [comment trees](../../migration/remediation/G18c-comments.md), [analytics rows and rate units](../../migration/remediation/G18c-analytics.md), [Lexical paragraphs and cards](../../migration/remediation/G18c-lexical.md), [active themes](../../migration/remediation/G18c-active-theme.md), [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md), [larger slug lists](../../migration/remediation/G01c-slug-lists.md) and [nested tag and author checks](../../migration/remediation/G01c-relations.md) use explicit modes to exercise the pinned string builder. For boundary cases on disposable publications, see [PNG multipart types](../../migration/remediation/G04a-png-declaration.md), [animated image diagnostics](../../migration/remediation/G04b-animation.md), [Admin file collisions](../../migration/remediation/G04c-file-collisions.md), [public file ranges](../../migration/remediation/G04c-ranges.md), [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md), [Admin user projections](../../migration/remediation/G12c-admin-users.md) and [newsletter listings](../../migration/remediation/G12c-admin-newsletters.md).
 
-Run the [timezone diagnostic](../../migration/remediation/G07b-timezone.md) explicitly when checking non-UTC scheduling. The Worker skips it by default on the diagnostic revision.
+Apply [migration 0035](../database/migrations/0035_publication_timezone.sql) after 0034 before starting the Worker. The [Admin timezone comparison](../../migration/remediation/G07b-timezone-save.md#reproduce) runs on both sites by default. The [original diagnostic](../../migration/remediation/G07b-timezone.md) records the earlier Worker failure.
 
 ## Prove the comparison
 
@@ -627,7 +627,7 @@ Changed mode should fail seven assertions per width. It drops the expiry and men
 
 ## Check the support address for suspended commenters
 
-Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0034](../database/migrations/0034_members_support_address.sql). Leave ports 2973 and 2974 free and keep `$client` available.
+Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0035](../database/migrations/0035_publication_timezone.sql). Leave ports 2973 and 2974 free and keep `$client` available.
 
 The [comparison](test/support-address.test.ts) uses a single public article, two free subscribers and a separate owner session. It checks the default and custom addresses in Admin and the Content API, the staff report, reader controls and fresh visits at both widths. The local publication saves the custom address immediately. The test checks the mailbox for verification mail, tabs to **Contact support**, moves away and returns with Shift+Tab. It reads the destination without activating the link.
 
@@ -650,7 +650,7 @@ Changed mode should fail 12 assertions on each site. For each address it alters 
 
 ## Check the support address in Portal
 
-Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0034](../database/migrations/0034_members_support_address.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
+Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0035](../database/migrations/0035_publication_timezone.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
 
 ```powershell
 pnpm build

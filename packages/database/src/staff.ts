@@ -37,6 +37,7 @@ const defaults = {
 export const signupPolicies = ["all", "paid", "invite", "none"] as const;
 export const emailRecipientModes = ["disabled", "visibility", "filter"] as const;
 const defaultRecipientFilter = "all";
+const defaultTimezone = "Etc/UTC";
 
 export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
@@ -61,6 +62,7 @@ export const publication = sqliteTable("publication", {
     .notNull()
     .default(defaults.comments_enabled),
   title: text("title").notNull(),
+  timezone: text().notNull().default(defaultTimezone),
   description: text("description").notNull().default(defaults.description),
   navigation: text("navigation", { mode: "json" })
     .$type<NavigationItem[]>()
@@ -125,6 +127,7 @@ const settingsFields = {
 // identify internal member segments. Only Admin receives it.
 const adminFields = {
   ...settingsFields,
+  timezone: publication.timezone,
   editor_default_email_recipients_filter: publication.editor_default_email_recipients_filter,
 };
 export type PublicationSettings = Pick<
@@ -149,6 +152,7 @@ export async function adminPublicationSettings(db: D1Database): Promise<AdminPub
   return (
     row ?? {
       ...structuredClone(defaults),
+      timezone: defaultTimezone,
       editor_default_email_recipients_filter: defaultRecipientFilter,
     }
   );

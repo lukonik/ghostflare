@@ -9881,6 +9881,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 268,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/builders/comment.ts",
+        "Create synthetic comment defaults with a linked member and a post embed",
+      ],
+      [
+        "packages/testing/test-data/src/builders/comment-thread.ts",
+        "Expand reply specifications and number generated replies in declaration order",
+      ],
+      [
+        "packages/testing/test-data/src/builders/comment-thread.ts",
+        "Share the root post and distinguish direct targets, parent IDs and total descendant counts",
+      ],
+    ],
+  },
+  {
+    issue: 269,
+    finding: "G04b",
+    group: "ghost",
+    tests: ["image-animation.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/images.js",
+        "Compare uploaded animated GIF and WebP frames and both original objects after size requests",
+      ],
+      [
+        "ghost/core/frontend/web/middleware/handle-image-sizes.js",
+        "Compare animated size routes without following redirects automatically",
+      ],
+    ],
+  },
+  {
+    issue: 269,
+    finding: "G04b",
+    group: "packages/image-transform",
+    tests: [],
+    operations: [
+      [
+        "packages/image-transform/src/index.ts",
+        "Distinguish explicit animated conversions from implicit smaller-file fallback in the resize comparison",
+      ],
+    ],
+  },
+  {
+    issue: 270,
+    finding: "G07b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/data/schema/default-settings/default-settings.json",
+        "Default the stored publication timezone on new and upgraded sites",
+      ],
+      [
+        "ghost/core/server/models/settings.js",
+        "Validate a timezone while preserving accepted spelling and valid sibling writes",
+      ],
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Read and save the publication timezone in Admin site settings with staff and cache checks",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
