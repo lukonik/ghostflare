@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308
+          297, 301, 303, 300, 305, 306, 308, 313
         ],
         "operations": [
           {
@@ -2528,6 +2528,30 @@
             "target": "packages/parity/host/edit-user-preferences.ts · Clone the request and reuse the synthetic owner. Preserve shallow replacement, extra fields and rejection types.",
             "gaps": ["G18"],
             "issues": [308]
+          },
+          {
+            "path": "clients/admin/src/layout/app-sidebar/nav-main.tsx",
+            "operation": "Follow the primary Owner View site link from Posts and dismiss the phone drawer",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-site-history.test.ts · Check the original route, all tab URLs, link focus and drawer before and after the real click. The Worker adds a tab.",
+            "gaps": ["G15"],
+            "issues": [313]
+          },
+          {
+            "path": "clients/admin/src/view-site/view-site.tsx",
+            "operation": "Render the public headline in the Admin Site preview with its toolbar suppressed",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-site-history.test.ts · Check the preview URL and content on Ghost and the separate public tab on the Worker.",
+            "gaps": ["G15"],
+            "issues": [313]
+          },
+          {
+            "path": "clients/admin/src/layout/sidebar.acceptance.test.tsx",
+            "operation": "Follow the active Admin destination through Back and Forward from controlled earlier history",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-site-history.test.ts · Compare the original tab, remaining pages, drawer and focus at desktop and phone widths.",
+            "gaps": ["G15"],
+            "issues": [313]
           }
         ],
         "status": "in-progress",
@@ -2615,7 +2639,8 @@
           "#300 · G07b · migration/remediation/G07b-web-confirmation.md · packages/parity/test/scheduling-delayed.test.ts · Both editors now agree at all five measured leads. Retain the earlier success, refusal, write guards and recovery. Check both Auckland offsets, advancing time and exact picker behavior in the Worker units.",
           "#305 · G18c · migration/remediation/G18c-shared-views.md · packages/parity/host/test/shared-views.test.ts · Compare static and deferred settings, two lists, repeated and malformed declarations, replacement and reset with a fixed clock.",
           "#306 · G04e · migration/remediation/G04e-draft-feature-editor.md · packages/parity/test/editor-feature-image.test.ts · Compare four independent Owner drafts, guest denial, writes, Admin readback and desktop captures. The strict Worker comparison exposes eight differences.",
-          "#308 · G18c · migration/remediation/G18c-user-preferences.md · packages/parity/host/test/edit-user-preferences.test.ts · Compare eleven predicates, eight JSON bodies and invalid JSON, concurrent calls, role isolation, exhaustion and request bytes."
+          "#308 · G18c · migration/remediation/G18c-user-preferences.md · packages/parity/host/test/edit-user-preferences.test.ts · Compare eleven predicates, eight JSON bodies and invalid JSON, concurrent calls, role isolation, exhaustion and request bytes.",
+          "#313 · G15a · migration/remediation/G15a-site-history.md · packages/parity/test/admin-site-history.test.ts · Compare a real Owner click and two original-tab history actions after Tags and Posts. The Worker exposes a different history and no embedded preview."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2703,7 +2728,8 @@
           "#300 · G07b · migration/remediation/G07b-web-confirmation.md · Independent code and visual review checked the three guards, single scheduled write, refusal before writing, recovery and seven paired desktop visits. No claim about pending writes or other entry points.",
           "#305 · G18c · migration/remediation/G18c-shared-views.md · Independent review compared fresh pin and host stores, identity, omission and slug reuse. No new upstream example count, writes or browser claim.",
           "#306 · G04e · migration/remediation/G04e-draft-feature-editor.md · Independent review checked the upload and save paths, empty controls and settled states. Visual review confirmed the absent action, image and alt controls. Captions, removal and other roles remain open.",
-          "#308 · G18c · migration/remediation/G18c-user-preferences.md · Independent in-memory review checked 384 predicate combinations and nine valid payloads. The host checks add no upstream example count or HTTP claim."
+          "#308 · G18c · migration/remediation/G18c-user-preferences.md · Independent in-memory review checked 384 predicate combinations and nine valid payloads. The host checks add no upstream example count or HTTP claim.",
+          "#313 · G15a · migration/remediation/G15a-site-history.md · Independent review checked private paired scenes and the separate Worker tab. Keep long-page scrolling, later navigation and other roles separate."
         ]
       }
     },
@@ -6515,7 +6541,7 @@
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
           219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
-          239, 240, 242, 243, 244, 245, 246, 256, 265, 274, 281, 287, 296, 302
+          239, 240, 242, 243, 244, 245, 246, 256, 265, 274, 281, 287, 296, 302, 309
         ],
         "status": "in-progress",
         "evidence": [
@@ -6569,7 +6595,8 @@
           "#281 · G16a · migration/remediation/G16a-signup-spaces.md · packages/parity/test/source-signup-spaces.test.ts · Compare three spaces and a padded two-word name at desktop and phone widths on packaged and source-built Portal and the Worker.",
           "#287 · G16a · migration/remediation/G16a-signup-email.md · packages/parity/test/source-signup-email.test.ts · Check empty, typed, malformed, corrected and sent states at two widths with both Ghost clients and the Worker. Confirm both inboxes, identity, preferences and owner isolation.",
           "#296 · G16a · migration/remediation/G16a-signup-empty.md · packages/parity/test/source-signup-empty.test.ts · On a fresh expired retry, both Ghost clients and the Worker report two missing inputs and then just Name. Verify no requests before correction, one replacement, both inboxes and identity after reload.",
-          "#302 · G16a · migration/remediation/G16a-signup-keyboard.md · packages/parity/test/source-signup-keyboard.test.ts · Test both Ghost clients before the original Worker at 1280 and 390 pixels. Keep the click comparison and separate code entry."
+          "#302 · G16a · migration/remediation/G16a-signup-keyboard.md · packages/parity/test/source-signup-keyboard.test.ts · Test both Ghost clients before the original Worker at 1280 and 390 pixels. Keep the click comparison and separate code entry.",
+          "#309 · G16a · migration/remediation/G16a-signup-failure.md · packages/parity/test/source-signup-failure.test.ts · Compare both Ghost clients and the original Worker after one failed replacement and a single manual retry. Strict Worker checks expose three differences per width."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6622,7 +6649,8 @@
           "#281 · G16a · migration/remediation/G16a-signup-spaces.md · Independent review checked raw and trimmed values, focus, owner isolation, default preferences and unchanged required and disabled Name expectations.",
           "#287 · G16a · migration/remediation/G16a-signup-email.md · Independent code and visual review covered the signup-only error handling, request boundary and private pairs. Other validation cases and layout remain open.",
           "#296 · G16a · migration/remediation/G16a-signup-empty.md · Independent review covered native validation, edits, the network boundary and private paired captures. Keyboard submission and wider layout remain separate.",
-          "#302 · G16a · migration/remediation/G16a-signup-keyboard.md · Independent review checked real Enter events, the shared assertions and private captures. Failure recovery on the replacement request and Tab order remain separate."
+          "#302 · G16a · migration/remediation/G16a-signup-keyboard.md · Independent review checked real Enter events, the shared assertions and private captures. Failure recovery on the replacement request and Tab order remain separate.",
+          "#309 · G16a · migration/remediation/G16a-signup-failure.md · Independent review checked the one-use route, request sequence and portal-wide dismissal lookup. Paired views confirmed the error differences and recovery. Other failures and attribution remain open."
         ],
         "operations": [
           {
@@ -8608,6 +8636,30 @@
             "target": "packages/parity/test/source-signup-keyboard.test.ts · Verify the confirmation, local messages, session boundaries, identity and preference reads.",
             "gaps": ["G16"],
             "issues": [302]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Report one failed replacement signup after expiry without sending another link or starting a reader session",
+            "classification": "adapt",
+            "target": "packages/parity/source-signup-expiry.ts · Intercept one POST with a 500 and check both attempts, identity boundaries, inboxes and preferences through reload.",
+            "gaps": ["G16"],
+            "issues": [309]
+          },
+          {
+            "path": "clients/portal/src/components/common/popup-notification.jsx",
+            "operation": "Dismiss the failed replacement signup notification while preserving form data and body focus",
+            "classification": "adapt",
+            "target": "packages/parity/test/source-signup-failure.test.ts · Ghost clears the notification. The Worker inline alert has no dismissal control.",
+            "gaps": ["G16"],
+            "issues": [309]
+          },
+          {
+            "path": "clients/portal/src/components/pages/signup-page.jsx",
+            "operation": "Offer Retry on failure and restore Sign up after dismissal before the next manual submission",
+            "classification": "adapt",
+            "target": "packages/parity/test/source-signup-failure.test.ts · Compare the button, exact message and recovery at both widths. The Worker keeps Sign up throughout.",
+            "gaps": ["G16"],
+            "issues": [309]
           }
         ]
       }
@@ -9119,7 +9171,8 @@
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
-          269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295
+          269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
+          310, 314
         ],
         "operations": [
           {
@@ -16454,6 +16507,62 @@
             "target": "apps/worker/src/source/metadata.ts · Keep Open Graph and Twitter URLs separate from the schema cover and render both sets of dimensions.",
             "gaps": ["G04"],
             "issues": [295]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/posts.js",
+            "operation": "Import a bold Google Docs phrase into a new post and an existing post draft with the current revision",
+            "classification": "adapt",
+            "target": "packages/parity/test/google-docs-source.test.ts · Compare Owner and anonymous requests, membership of the collection and saved post after reopening.",
+            "gaps": ["G03"],
+            "issues": [312]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/pages.js",
+            "operation": "Import a bold Google Docs phrase into a new page and an existing page draft with the current revision",
+            "classification": "adapt",
+            "target": "packages/parity/test/google-docs-source.test.ts · Check page creation, update, guest denial and unchanged plain page after refusal.",
+            "gaps": ["G03"],
+            "issues": [312]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/redirects.js",
+            "operation": "Accept a multipart YAML redirect rule and return its serialized attachment without the upload comment",
+            "classification": "adapt",
+            "target": "packages/parity/test/redirect-yaml.test.ts · Check both Owner requests, guest denial and four downloads. The Worker returns 404 for the Owner.",
+            "gaps": ["G12"],
+            "issues": [310]
+          },
+          {
+            "path": "ghost/core/server/services/custom-redirects/redirects-service.ts",
+            "operation": "Keep the active temporary redirect after a malformed upload and reload it on reopening",
+            "classification": "adapt",
+            "target": "packages/parity/test/redirect-yaml.test.ts · Check the saved rule after guest denial, malformed input and restart. Worker persistence is unreachable.",
+            "gaps": ["G12"],
+            "issues": [310]
+          },
+          {
+            "path": "ghost/core/server/web/shared/dynamic-redirect-manager.js",
+            "operation": "Apply a temporary same-site regex capture without redirecting an unrelated path",
+            "classification": "adapt",
+            "target": "packages/parity/test/redirect-yaml.test.ts · Compare the raw 302 and substituted path with the Worker trailing slash redirect and independent nonmatch.",
+            "gaps": ["G12"],
+            "issues": [310]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/exports.js",
+            "operation": "Distinguish an empty export selection from a denied routes request and an authorized download",
+            "classification": "adapt",
+            "target": "packages/parity/test/site-export-routes.test.ts · Compare Owner, Editor and guest status, media type and attachment headers. Authenticated Worker requests return 404.",
+            "gaps": ["G11"],
+            "issues": [314]
+          },
+          {
+            "path": "ghost/core/server/data/exporter/site-exporter.ts",
+            "operation": "Include the two active YAML files once when routes is selected once or twice after abandoning a client read",
+            "classification": "adapt",
+            "target": "packages/parity/test/site-export-routes.test.ts · Check both names, sizes, CRCs, uncompressed bytes and draft stability. No Worker ZIP is available.",
+            "gaps": ["G11"],
+            "issues": [314]
           }
         ],
         "status": "in-progress",
@@ -16654,7 +16763,10 @@
           "#299 · G01c · migration/remediation/G01c-coauthors.md · packages/database/test/content-query.test.ts · Compare sixteen projected pages including empty intersections, opposite bylines, exclusions and draft, page and tag decoys.",
           "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · packages/database/test/newsletters.test.ts · Check named selections on local D1 and compare with the member directory responses.",
           "#304 · G01c · migration/remediation/G01c-primary-pairs.md · packages/database/test/content-query.test.ts · Check each page twice with measured statement counts, peak bound parameters and SQL bytes. Include draft and page controls and both missing outer tags.",
-          "#295 · G04e · migration/remediation/G04e-local-png-size.md · packages/parity/test/local-feature-metadata.test.ts · Require the original ten strict HTML comparisons plus page-first reuse of identical bytes at a new URL, two boundary widths and a processed replacement. Verify fresh and warm reads."
+          "#295 · G04e · migration/remediation/G04e-local-png-size.md · packages/parity/test/local-feature-metadata.test.ts · Require the original ten strict HTML comparisons plus page-first reuse of identical bytes at a new URL, two boundary widths and a processed replacement. Verify fresh and warm reads.",
+          "#312 · G03a · migration/remediation/G03a-google-docs-source.md · packages/parity/test/google-docs-source.test.ts · Ghost accepts both methods on posts and pages. The Worker returns four validation errors and keeps the prior records.",
+          "#310 · G12e · migration/remediation/G12e-redirect-yaml.md · packages/parity/test/redirect-yaml.test.ts · Exercise authenticated and anonymous requests before and after the failed replacement. Strict Worker mode exposes ten differences.",
+          "#314 · G11a · migration/remediation/G11a-site-export-routes.md · packages/parity/test/site-export-routes.test.ts · Compare default routing files before and after both downloads. Strict Worker mode exposes nine differences."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -16852,7 +16964,10 @@
           "#299 · G01c · migration/remediation/G01c-coauthors.md · Independent review checked the membership distinction, exact pages and local costs. No hosted limit or broader query claim.",
           "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · Independent review checked the bound association test, total and row agreement, both lists, neither list and disabled readers. Archived slug semantics remain separate.",
           "#304 · G01c · migration/remediation/G01c-primary-pairs.md · Independent review checked the ordered fixture, query projection and repeated local measurements. No hosted performance claim.",
-          "#295 · G04e · migration/remediation/G04e-local-png-size.md · Independent review checked local reads, scope, first-use variation, privacy and paired views. Other formats, replacements at the same key, multiple regions and simultaneous fills remain separate."
+          "#295 · G04e · migration/remediation/G04e-local-png-size.md · Independent review checked local reads, scope, first-use variation, privacy and paired views. Other formats, replacements at the same key, multiple regions and simultaneous fills remain separate.",
+          "#312 · G03a · migration/remediation/G03a-google-docs-source.md · Independent review checked the four strict differences, public denial, collection IDs and complete draft preservation. Other markup and editor paste remain separate.",
+          "#310 · G12e · migration/remediation/G12e-redirect-yaml.md · Independent review required a measured missing-handler control and distinct altered results on both targets. No successful Worker parsing or rollback claim.",
+          "#314 · G11a · migration/remediation/G11a-site-export-routes.md · Independent review checked the ZIP reader with altered sizes, checksums, count and an extra entry. This case cannot establish mid-stream recovery or complete site export support."
         ]
       }
     },
@@ -18319,15 +18434,17 @@
         "target": "HTML input conversion to editable Lexical state on the Worker.",
         "decisionNeeded": "Does replacing jsdom with a DOM adapter preserve nested HTML and card imports, or must the conversion logic be ported?",
         "gaps": ["G03"],
-        "issues": [11, 20, 24, 41],
+        "issues": [11, 20, 24, 41, 312],
         "status": "in-progress",
         "evidence": [
           "#20 · packages/parity/test/pages-source.test.ts compared HTML input, Lexical text, editor reopening and title visibility across both publications.",
-          "#41 · packages/parity/test/admin-client-input.test.ts round-trips imported paragraphs with the unmodified Admin client. Both publications keep the latest paragraph in the editor document and on the public page. See migration/sessions/phase-7.md."
+          "#41 · packages/parity/test/admin-client-input.test.ts round-trips imported paragraphs with the unmodified Admin client. Both publications keep the latest paragraph in the editor document and on the public page. See migration/sessions/phase-7.md.",
+          "#312 · G03a · migration/remediation/G03a-google-docs-source.md · packages/parity/test/google-docs-source.test.ts · Exercise the real Admin endpoints with an unmodified HTML payload. Check the Lexical tree, HTML and reopened editor."
         ],
         "review": [
           "#20 · Fixed silent loss of HTML source. A rejected mixed document leaves the saved draft and version untouched on the Worker. Nested markup, entities, Mobiledoc and imported cards remain open.",
-          "#41 · Independent review checked empty-root refusal and explicit clearing. The Worker test checks refusal of unsupported markup without changing the saved revision. See G03."
+          "#41 · Independent review checked empty-root refusal and explicit clearing. The Worker test checks refusal of unsupported markup without changing the saved revision. See G03.",
+          "#312 · G03a · migration/remediation/G03a-google-docs-source.md · Independent review matched the pinned wrapper and private desktop captures. No adapter choice, clipboard result or Worker rich readback follows."
         ],
         "operations": [
           {
@@ -18345,6 +18462,22 @@
             "target": "apps/worker/src/posts/lexical.ts builds a Lexical root with editable text for the supported paragraph subset on add and edit. The general converter remains undecided.",
             "gaps": ["G03"],
             "issues": [41]
+          },
+          {
+            "path": "koenig/kg-html-to-lexical/test/sources/google-docs.test.ts",
+            "operation": "Compare the normal Google Docs wrapper and bold span with an escaped ampersand",
+            "classification": "adapt",
+            "target": "packages/parity/test/google-docs-source.test.ts · Use the pinned fixture with a synthetic phrase and compare one extended-text leaf, format and strong HTML.",
+            "gaps": ["G03"],
+            "issues": [312]
+          },
+          {
+            "path": "koenig/kg-html-to-lexical/src/html-to-lexical.ts",
+            "operation": "Decode one ampersand while preserving bold in the imported paragraph on draft create and edit",
+            "classification": "adapt",
+            "target": "packages/parity/test/google-docs-source.test.ts · Check editable text on Ghost. The Worker refuses the rich input before conversion.",
+            "gaps": ["G03"],
+            "issues": [312]
           }
         ]
       }

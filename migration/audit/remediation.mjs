@@ -10786,6 +10786,114 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 309,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-failure.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/actions.js",
+        "Report one failed replacement signup after expiry without sending another link or starting a reader session",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the failed replacement signup notification while preserving form data and body focus",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Offer Retry on failure and restore Sign up after dismissal before the next manual submission",
+      ],
+    ],
+  },
+  {
+    issue: 312,
+    finding: "G03a",
+    group: "koenig/kg-html-to-lexical",
+    tests: ["google-docs-source.test.ts"],
+    operations: [
+      [
+        "koenig/kg-html-to-lexical/test/sources/google-docs.test.ts",
+        "Compare the normal Google Docs wrapper and bold span with an escaped ampersand",
+      ],
+      [
+        "koenig/kg-html-to-lexical/src/html-to-lexical.ts",
+        "Decode one ampersand while preserving bold in the imported paragraph on draft create and edit",
+      ],
+    ],
+  },
+  {
+    issue: 312,
+    finding: "G03a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/posts.js",
+        "Import a bold Google Docs phrase into a new post and an existing post draft with the current revision",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/pages.js",
+        "Import a bold Google Docs phrase into a new page and an existing page draft with the current revision",
+      ],
+    ],
+  },
+  {
+    issue: 313,
+    finding: "G15a",
+    group: "clients/admin",
+    tests: ["admin-site-history.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/layout/app-sidebar/nav-main.tsx",
+        "Follow the primary Owner View site link from Posts and dismiss the phone drawer",
+      ],
+      [
+        "clients/admin/src/view-site/view-site.tsx",
+        "Render the public headline in the Admin Site preview with its toolbar suppressed",
+      ],
+      [
+        "clients/admin/src/layout/sidebar.acceptance.test.tsx",
+        "Follow the active Admin destination through Back and Forward from controlled earlier history",
+      ],
+    ],
+  },
+  {
+    issue: 310,
+    finding: "G12e",
+    group: "ghost",
+    tests: ["redirect-yaml.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/redirects.js",
+        "Accept a multipart YAML redirect rule and return its serialized attachment without the upload comment",
+      ],
+      [
+        "ghost/core/server/services/custom-redirects/redirects-service.ts",
+        "Keep the active temporary redirect after a malformed upload and reload it on reopening",
+      ],
+      [
+        "ghost/core/server/web/shared/dynamic-redirect-manager.js",
+        "Apply a temporary same-site regex capture without redirecting an unrelated path",
+      ],
+    ],
+  },
+  {
+    issue: 314,
+    finding: "G11a",
+    group: "ghost",
+    tests: ["site-export-routes.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/exports.js",
+        "Distinguish an empty export selection from a denied routes request and an authorized download",
+      ],
+      [
+        "ghost/core/server/data/exporter/site-exporter.ts",
+        "Include the two active YAML files once when routes is selected once or twice after abandoning a client read",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

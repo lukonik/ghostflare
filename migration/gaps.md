@@ -83,6 +83,8 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03a · Google Docs bold text in HTML draft imports · [#312](https://github.com/lukonik/ghostflare/issues/312) · 29 December 2026.** The [post and page comparison](remediation/G03a-google-docs-source.md) found that Ghost converts the bold span and decodes the ampersand once. The Worker refuses all four imports with a validation error, creates no partial record and preserves the original draft. Rich imports, clipboard handling and nested links remain open.
+
 **G03e · Missing email object on a button · [#104](https://github.com/lukonik/ghostflare/issues/104) · 25 December 2026 · Open decision.** When the Owner removed only the email setting, Ghost retained the web field in Lexical but published all eight [post and page links](remediation/G03e-missing-button-email.md#published-edits). The Worker retained the previous revision for the six restricted, hidden or unrecognized settings and accepted both already-public controls. In the [paid newsletter comparison](remediation/G03e-missing-button-email.md#newsletters), the free subscriber received the link on Ghost alone. The comparison is complete. Changing the refusal or approving it as an exception needs a [maintainer decision](remediation/G03e-missing-button-email.md#access-decision).
 
 **G03e · Buttons with an unrecognized web segment · [#101](https://github.com/lukonik/ghostflare/issues/101) · 25 December 2026.** The [four draft edits](remediation/G03e-unknown-web-buttons.md#reproduction) returned 200 on Ghost and 422 on the Worker. The Admin API now retains the saved string and both guest choices. The renderer omits the button from web output and selects it independently for newsletters. Six published edits, nine email previews and two local submissions matched. A missing email object still has separate [legacy defaults](remediation/G03e-unknown-web-buttons.md#review-and-limits).
@@ -465,9 +467,13 @@ The Worker counts existing members after submission confirmation. A click before
 
 ### G11
 
+**G11a · Routes-only site export · [#314](https://github.com/lukonik/ghostflare/issues/314) · 29 December 2026.** The [archive comparison](remediation/G11a-site-export-routes.md) found that Ghost returns both active YAML files exactly once for a single or repeated routes parameter. The Worker denies the guest but returns 404 for authenticated requests. Archive contents and settings preservation remain unverified on the Worker.
+
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12e · Redirect YAML and capture rollback · [#310](https://github.com/lukonik/ghostflare/issues/310) · 29 December 2026.** The [redirect comparison](remediation/G12e-redirect-yaml.md) found that Ghost returns canonical YAML and retains the rule after a parse error and restart. The Worker has no authenticated upload or download handler. It redirects the example to its trailing slash URL. Custom rules, rollback and configured persistence remain open.
 
 **G12c · Membership in an individual newsletter · [#303](https://github.com/lukonik/ghostflare/issues/303) · 29 December 2026.** The [Admin comparison](remediation/G12c-newsletter-slugs.md) checks the two directory filters for each of two newsletter slugs. A disabled reader with a saved selection matches the negative group. Archived lists, other operators and delivery selection remain separate.
 
@@ -600,6 +606,8 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
 ### G15
+
+**G15a · Owner View site and browser history · [#313](https://github.com/lukonik/ghostflare/issues/313) · 29 December 2026.** The [Owner comparison](remediation/G15a-site-history.md) followed the primary View site link. Ghost navigated to an Admin preview. The Worker opened another tab and kept Posts underneath. Back, Forward, focus and the phone drawer differed. The navigation correction, dashboard, onboarding and other roles remain open.
 
 **G15d · First comment on a published article · [#131](https://github.com/lukonik/ghostflare/issues/131) · Open in part.** The [paired comparison](remediation/G15d-first-comment.md) covers a named subscriber at 1280 and 390 pixels. The avatar, keyboard focus, empty and filled states, responsive action, pending editor, saved HTML and reload agree. Ctrl+Enter adds a break even when the editor starts empty. Both sites refuse a button submission of three spaces with 422. Ghost stays busy with the text locked. The Worker shows the error and permits correction. The [recovery decision](remediation/G15d-first-comment.md#whitespace-refusal) is open. The Worker shows expertise as text and lacks the profile popup. Compare the saved row and menu separately. Requires #31, #32, #36 and #130.
 
@@ -1019,6 +1027,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 **Newsletter reports · #38 · open differences.** The [three desktop pairs](../packages/parity/README.md#compare-newsletter-performance) cover the post and the publication’s open and click tabs. The Worker shows the same counts, rates and leading links. Ghost also shows a Total subscribers tab with growth, post Growth and sharing controls. The Worker links to the editor and omits link editing. Navigation, type, spacing and local timestamps differ. Font CSS was stubbed for Ghost. Mobile, keyboard-only operation, hover and focus states, assistive technology, multiple newsletters and varied rates remain visually unchecked.
 
 ### G16
+
+**G16a · Failed replacement signup after expiry · [#309](https://github.com/lukonik/ghostflare/issues/309) · 29 December 2026.** The [failed signup comparison](remediation/G16a-signup-failure.md) found that Ghost offers Retry and a dismissible notification. The Worker keeps Sign up and shows a different inline alert without a dismiss action. Both retain the inputs and recover on one manual attempt. The error presentation remains open.
 
 **G16a · Keyboard signup after an expired link · [#302](https://github.com/lukonik/ghostflare/issues/302) · 29 December 2026.** The [Enter comparison](remediation/G16a-signup-keyboard.md) checks which warnings survive editing, which field keeps focus and when the replacement request occurs. A failed replacement request, Tab order and visual differences remain separate.
 

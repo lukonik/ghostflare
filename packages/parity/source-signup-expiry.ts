@@ -231,7 +231,7 @@ export async function signupRetry(
   expect(profiles).toEqual(worker ? [204] : [204, 204, 204]);
   await capture("retry");
 
-  async function finish(dismiss?: () => Promise<void>, send = () => submit.click()) {
+  async function attempt(send: () => Promise<void>, status: 201 | 500) {
     const [integrity, sent] = await Promise.all([
       reader.waitForResponse((res) => res.url() === origin + "/members/api/integrity-token/"),
       reader.waitForResponse(
@@ -239,7 +239,7 @@ export async function signupRetry(
       ),
       send(),
     ]);
-    expect([integrity.status(), sent.status()]).toEqual([200, 201]);
+    expect([integrity.status(), sent.status()]).toEqual([200, status]);
     const input = sent.request().postDataJSON();
     expect
       .soft(changed ? [] : [input.name, input.email, input.emailType], "Replacement signup")
@@ -272,6 +272,25 @@ export async function signupRetry(
         )
         .toBe(true);
     }
+  }
+
+  const failed: string[] = [];
+  async function fail() {
+    await reader.route(
+      origin + sendPath,
+      async (route) => {
+        expect(route.request().method()).toBe("POST");
+        await route.fulfill({ status: 500, json: {} });
+      },
+      { times: 1 },
+    );
+    await attempt(() => submit.click(), 500);
+    failed.push(...sequence.slice(0, 2));
+    expect(requests).toEqual([...sequence, ...failed]);
+  }
+
+  async function finish(dismiss?: () => Promise<void>, send = () => submit.click()) {
+    await attempt(send, 201);
     const title = portal.getByRole("heading", { name: /check your email/i });
     await title.waitFor();
     // The dismissal visit checks the title alongside the rest of the prompt.
@@ -322,10 +341,10 @@ export async function signupRetry(
       .soft(changed ? [] : profiles, "Reads through recovery")
       .toEqual(worker ? [204] : [204, 204, 204, 200, 200, 200]);
     expect
-      .soft(changed ? [] : requests, "One request and exchange per link")
-      .toEqual([...sequence, ...sequence]);
+      .soft(changed ? [] : requests, "Signup attempts and exchanges")
+      .toEqual([...sequence, ...failed, ...sequence]);
   }
-  return { name, email, submit, finish };
+  return { name, email, submit, finish, fail };
 }
 
 const client = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
