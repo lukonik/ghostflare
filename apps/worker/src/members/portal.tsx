@@ -68,6 +68,8 @@ function portalScreen(hash: string): Screen | undefined {
       return "account/newsletters";
     case "#/portal/account/newsletters/help":
       return "account/newsletters/help";
+    case "#/portal/account/newsletters/disabled":
+      return "account/newsletters/disabled";
   }
 }
 
@@ -233,6 +235,7 @@ export function MemberPortal() {
     (screen === "account/plans" ||
       screen === "account/profile" ||
       screen === "email-suppressed" ||
+      screen === "account/newsletters/disabled" ||
       screen === "account/newsletters/help");
   useEffect(() => {
     const modal = dialog.current;
@@ -244,7 +247,7 @@ export function MemberPortal() {
       // Removing the clicked Re-enable button leaves focus on the document.
       // Keyboard activation still moves focus to the Account Home heading.
       else if (afterClick && screen === "account") return;
-      // Tab reaches Back first, or Close when help was opened directly.
+      // Leave the first action to Tab, including support on the disabled email FAQ.
       if (focusDialog && policy && policy !== "none") modal.focus();
       else
         (
@@ -555,12 +558,17 @@ export function MemberPortal() {
     resolvedScreen === "account/profile" ||
     (resolvedScreen === "email-suppressed" && member?.email_suppression.suppressed) ||
     resolvedScreen === "account/newsletters" ||
+    resolvedScreen === "account/newsletters/disabled" ||
     resolvedScreen === "account/newsletters/help"
       ? resolvedScreen
       : "account";
   const accountHome = signedIn && policy !== "none" && accountScreen === "account";
+  // The direct explanation has no header. Manage is a separate screen with a delivery action.
+  const disabledHelp =
+    signedIn && signinAllowed && accountScreen === "account/newsletters/disabled";
   const showBack = signedIn
     ? policy !== "none" &&
+      !disabledHelp &&
       accountScreen !== "account" &&
       !(accountScreen === "account/newsletters/help" && directHelp)
     : signup && freeSignupAllowed && choosingNewsletters && !sent;
@@ -599,6 +607,7 @@ export function MemberPortal() {
       <dialog
         ref={dialog}
         aria-labelledby="member-title"
+        closedby={disabledHelp ? "any" : undefined}
         className={accountHome ? "member-account-home" : undefined}
         style={
           site?.accent_color
@@ -620,14 +629,16 @@ export function MemberPortal() {
             <ChevronLeft aria-hidden size={18} strokeWidth={1.4} /> Back
           </button>
         )}
-        <button
-          className={guestAccount ? "member-close member-guest-close" : "member-close"}
-          aria-label={focusDialog || guestAccount || accountHome ? "Close popup" : "Close"}
-          onClick={close}
-          disabled={busy}
-        >
-          <X aria-hidden size={24} strokeWidth={1.25} />
-        </button>
+        {!disabledHelp && (
+          <button
+            className={guestAccount ? "member-close member-guest-close" : "member-close"}
+            aria-label={focusDialog || guestAccount || accountHome ? "Close popup" : "Close"}
+            onClick={close}
+            disabled={busy}
+          >
+            <X aria-hidden size={24} strokeWidth={1.25} />
+          </button>
+        )}
         {screen && member && policy === "none" ? (
           <>
             <h2 id="member-title" tabIndex={-1}>

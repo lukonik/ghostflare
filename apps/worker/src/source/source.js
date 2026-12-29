@@ -12,6 +12,8 @@ function openPortal() {
     location.replace("/members/portal/#/portal/" + action);
   } else if (
     /^#\/portal\/signin\?redirect=[^&]+$/.test(location.hash) ||
+    (/^#\/portal\/account\/newsletters\/disabled\/?$/.test(location.hash) &&
+      document.querySelector(".gh-account")) ||
     /^#\/portal\/(signin|signup(?:\/free)?|account(?:\/(?:plans|profile|newsletters(?:\/help)?))?)\/?$/.test(
       location.hash,
     )

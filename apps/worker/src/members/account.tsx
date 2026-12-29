@@ -12,6 +12,7 @@ export type AccountScreen =
   | "account/profile"
   | "email-suppressed"
   | "account/newsletters"
+  | "account/newsletters/disabled"
   | "account/newsletters/help";
 
 export type Newsletter = {
@@ -77,6 +78,63 @@ function DeliveryWarning() {
   );
 }
 
+function PortalCredit() {
+  return (
+    <a className="member-credit" href="https://ghost.org" target="_blank" rel="noopener noreferrer">
+      Powered by Ghost
+    </a>
+  );
+}
+
+function DisabledEmailHelp({ supportAddress }: { supportAddress: string }) {
+  return (
+    <>
+      <div className="member-help member-disabled-help">
+        <h2 id="member-title" tabIndex={-1}>
+          Why has my email been disabled?
+        </h2>
+        <p>
+          Newsletters can be disabled on your account for two reasons: A previous email was marked
+          as spam, or attempting to send an email resulted in a permanent failure (bounce).
+        </p>
+        <h3>Spam complaints</h3>
+        <p>
+          If a newsletter is flagged as spam, emails are automatically disabled for that address to
+          make sure you no longer receive any unwanted messages.
+        </p>
+        <p>
+          If the spam complaint was accidental, or you would like to begin receiving emails again,
+          you can resubscribe to emails by clicking the button on the previous screen.
+        </p>
+        <p>
+          Once resubscribed, if you still don't see emails in your inbox, check your spam folder.
+          Some inbox providers keep a record of previous spam complaints and will continue to flag
+          emails. If this happens, mark the latest newsletter as 'Not spam' to move it back to your
+          primary inbox.
+        </p>
+        <h3>Permanent failure (bounce)</h3>
+        <p>
+          When an inbox fails to accept an email it is commonly called a bounce. In many cases, this
+          can be temporary. However, in some cases, a bounced email can be returned as a permanent
+          failure when an email address is invalid or non-existent.
+        </p>
+        <p>
+          In the event a permanent failure is received when attempting to send a newsletter, emails
+          will be disabled on the account.
+        </p>
+        <p>
+          If you would like to start receiving emails again, the best next steps are to check your
+          email address on file for any issues and then click resubscribe on the previous screen.
+        </p>
+        <p>
+          <a href={`mailto:${supportAddress}`}>Need more help? Contact support</a>
+        </p>
+      </div>
+      <PortalCredit />
+    </>
+  );
+}
+
 export function MemberAccount({
   member,
   screen,
@@ -122,14 +180,7 @@ export function MemberAccount({
         <p data-testid="no-plans-available-notification-text">
           Sorry, no paid plans are available.
         </p>
-        <a
-          className="member-credit"
-          href="https://ghost.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Powered by Ghost
-        </a>
+        <PortalCredit />
       </>
     );
   }
@@ -171,6 +222,10 @@ export function MemberAccount({
         </form>
       </>
     );
+  }
+
+  if (screen === "account/newsletters/disabled") {
+    return <DisabledEmailHelp supportAddress={supportAddress} />;
   }
 
   if (screen === "account/newsletters/help") {

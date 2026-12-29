@@ -9157,6 +9157,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 239,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/app.jsx",
+        "Recognize the disabled email help fragment from Source for a signed-in reader",
+      ],
+      [
+        "clients/portal/src/pages.js",
+        "Resolve disabled email help independently of the delivery management screen",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppression-faq.tsx",
+        "Explain spam complaints and permanent bounces to a subscriber without offering a delivery mutation",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppression-faq.tsx",
+        "Omit the navigation header on direct access to disabled email help",
+      ],
+      [
+        "clients/portal/src/utils/helpers.js",
+        "Use the publication support address for the disabled email help link",
+      ],
+      [
+        "clients/portal/src/components/common/powered-by.tsx",
+        "Offer the Ghost credit after the disabled email help contact action",
+      ],
+      [
+        "clients/portal/src/components/popup-modal.jsx",
+        "Handle initial focus and dismissal of the direct disabled email explanation",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Clear the disabled email help fragment on dismissal without changing the reader",
+      ],
+      [
+        "clients/portal/src/components/global.styles.ts",
+        "Size the disabled email explanation and full-width support link on phone and desktop",
+      ],
+      [
+        "clients/portal/src/components/frame.styles.ts",
+        "Separate the credit from support as keyboard focus passes through disabled email help",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

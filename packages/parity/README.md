@@ -1119,7 +1119,7 @@ Pair five views per width and client in `test-results/email-disabled/`. Expect 5
 
 ### Open help from the single newsletter
 
-Use the same [three clients](#compare-account-home-with-disabled-email) with ports 3019–3020 free. Substitute `test/newsletter-help.test.ts` for `test/email-disabled.test.ts` in both commands. Each visit uses a separate publication with comments off, one newsletter and a free subscriber. Two visits keep ordinary delivery. The others set the local disabled flag after signup.
+Use the same [three clients](#compare-account-home-with-disabled-email) with ports 3019–3020 free. Substitute `test/newsletter-help.test.ts -t 'Single newsletter help'` for `test/email-disabled.test.ts` in both commands. Each visit uses a separate publication with comments off, one newsletter and a free subscriber. Two visits keep ordinary delivery. The others set the local disabled flag after signup.
 
 At each width, find **Not receiving emails?** under **Subscribed**. Only disabled delivery adds the warning and **Manage**. Click the shortcut, check the address in help and choose **Back**. Tab from the newsletter switch to the shortcut and repeat with Enter on desktop or Space on the phone. Back should return to Account Home both times. Reopen the account and check that nothing changed in either API or inbox.
 
@@ -1136,6 +1136,17 @@ Use the [single newsletter setup](#open-help-from-the-single-newsletter) above. 
 At 1280 pixels the heading spans a 504-pixel column on one line, with support in view. At 390 pixels the heading spans a 334-pixel column on two lines. Support starts below the fold and must come fully into view when focused.
 
 Expect 67 deliberate differences per visit and four restored passes per client. Match 36 captures per client in `test-results/newsletter-help/` by step, delivery state and width. See [direct help results and limits](../../migration/remediation/G16a-direct-help.md).
+
+### Open disabled email help directly
+
+Use the [three-client commands](#compare-account-home-with-disabled-email), replacing `test/email-disabled.test.ts` with `test/newsletter-help.test.ts -t 'Disabled email help'` in both runs. Leave ports 3033–3034 free. Run packaged Ghost, source-built Portal and the built Worker in turn. Give each visit its own publication with a free subscriber, one newsletter, comments off, local mail and no configured delivery provider or provider record. Set the local disabled flag only for the disabled visits.
+
+1. Open `/#/portal/account/newsletters/disabled` in a fresh document. Check the fragment, the explanation of spam complaints and permanent bounces and the destination of **Need more help? Contact support**. Leave the link unopened.
+2. There is no **Back**, **Close popup** or restoration button. Tab to the first action inside help. On the phone, Ghost starts outside the popup. Tab from support to **Powered by Ghost**, then Shift+Tab back. The phone credit starts below the fold when support has focus. Check that the two outlines have room when focus moves.
+3. Press Escape. On desktop, expect the fragment to clear. Open the link again and click the backdrop for a second dismissal. At 390 pixels, Ghost stays on help with support focused. The Worker dismisses its native dialog. Keep [that difference](../../migration/remediation/G16a-disabled-help.md#phone-dismissal) open.
+4. Open Account Home in a fresh document. Expect **Subscribed** and **Not receiving emails?** in both states. Only disabled delivery shows the warning and **Manage**. Check both APIs, the signed reader, the independent owner, both inboxes and absence of writes.
+
+Expect 40 altered observations per desktop visit and 39 per phone visit, then four restored passes per client. Pair the private `*-why-*` captures in `test-results/newsletter-help/` by step, state and width. The two Ghost clients also capture the phone state after Escape. To run [both help comparisons](test/newsletter-help.test.ts), omit the name filter and leave both port pairs free. See [results and limits](../../migration/remediation/G16a-disabled-help.md).
 
 ## Moderate a reported answer in Admin
 

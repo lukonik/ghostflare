@@ -18,6 +18,7 @@ import { pinnedPortal } from "../subscriber-browsers";
 
 const changed = import.meta.env.MODE === "changed";
 const client = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
+const disabledHelp = "#/portal/account/newsletters/disabled";
 const directHelp = "#/portal/account/newsletters/help";
 
 function focused(control: Locator) {
@@ -34,7 +35,15 @@ const visits = viewports.flatMap((viewport) =>
   })),
 );
 
-test.each(visits)("Single newsletter help / $scene", async ({ viewport, disabled, scene }) => {
+test.each(visits)("Single newsletter help / $scene", (visit) => checkVisit(visit, directHelp));
+test.each(visits)("Disabled email help / $scene", (visit) => checkVisit(visit, disabledHelp));
+
+async function checkVisit(
+  { viewport, disabled, scene }: (typeof visits)[number],
+  fragment: typeof directHelp | typeof disabledHelp,
+) {
+  const explanation = fragment === disabledHelp;
+  const phone = viewport.width === 390;
   await withMemberPublication(
     async ({ page: staff, password, owner, openViewer, mailUrl, origin, disableMemberEmail }) => {
       await staffLogin(staff, fixture.email, password);
@@ -85,7 +94,10 @@ test.each(visits)("Single newsletter help / $scene", async ({ viewport, disabled
       const close = portal.getByRole("button", { name: "Close popup", exact: true });
       const settings = portal.getByRole("button", { name: "account settings area", exact: true });
       const support = portal.locator('a[href^="mailto:"]');
-      const title = portal.getByText("Help! I'm not receiving emails", { exact: true });
+      const headingText = explanation
+        ? "Why has my email been disabled?"
+        : "Help! I'm not receiving emails";
+      const title = portal.getByText(headingText, { exact: true });
       const warning =
         viewport.width === 390
           ? "You're not receiving emails"
@@ -95,7 +107,14 @@ test.each(visits)("Single newsletter help / $scene", async ({ viewport, disabled
         if (changed) return;
         await portal.evaluate((el) => el.ownerDocument.fonts.ready.then(() => true));
         await reader.screenshot({
-          path: "test-results/newsletter-help/" + client + "-" + step + "-" + scene + ".png",
+          path:
+            "test-results/newsletter-help/" +
+            client +
+            (explanation ? "-why-" : "-") +
+            step +
+            "-" +
+            scene +
+            ".png",
           animations: "disabled",
         });
       }
@@ -198,15 +217,62 @@ test.each(visits)("Single newsletter help / $scene", async ({ viewport, disabled
         expect(await close.isEnabled()).toBe(true);
       }
 
+      async function checkExplanation() {
+        const copy = [
+          headingText,
+          "Newsletters can be disabled on your account for two reasons: A previous email was marked as spam, or attempting to send an email resulted in a permanent failure (bounce).",
+          "Spam complaints",
+          "If a newsletter is flagged as spam, emails are automatically disabled for that address to make sure you no longer receive any unwanted messages.",
+          "If the spam complaint was accidental, or you would like to begin receiving emails again, you can resubscribe to emails by clicking the button on the previous screen.",
+          "Once resubscribed, if you still don't see emails in your inbox, check your spam folder. Some inbox providers keep a record of previous spam complaints and will continue to flag emails. If this happens, mark the latest newsletter as 'Not spam' to move it back to your primary inbox.",
+          "Permanent failure (bounce)",
+          "When an inbox fails to accept an email it is commonly called a bounce. In many cases, this can be temporary. However, in some cases, a bounced email can be returned as a permanent failure when an email address is invalid or non-existent.",
+          "In the event a permanent failure is received when attempting to send a newsletter, emails will be disabled on the account.",
+          "If you would like to start receiving emails again, the best next steps are to check your email address on file for any issues and then click resubscribe on the previous screen.",
+          "Need more help? Contact support",
+        ];
+        await title.waitFor({ timeout: 10000 });
+        const blocks = await title.locator("..").locator(":scope > *").allInnerTexts();
+        expect(blocks).toHaveLength(copy.length);
+        for (const [i, text] of blocks.entries()) {
+          expect
+            .soft(changed ? "" : text.replace(/\s+/g, " ").trim(), "Explanation block " + i)
+            .toBe(copy[i]);
+        }
+        expect
+          .soft(changed ? "" : new URL(reader.url()).hash, "Explanation fragment")
+          .toBe(disabledHelp);
+        expect
+          .soft(
+            changed ? 1 : await portal.getByRole("button").count(),
+            "No Close, Back or restoration",
+          )
+          .toBe(0);
+        expect(await portal.locator("input,select,textarea").count()).toBe(0);
+        const links = await portal
+          .locator("a[href]")
+          .evaluateAll((items) =>
+            items.map((el) => [el.textContent?.trim(), el.getAttribute("href")]),
+          );
+        const recipient = "noreply@" + new URL(origin).hostname;
+        expect.soft(changed ? [] : links, "Support and credit").toEqual([
+          ["Need more help? Contact support", "mailto:" + recipient],
+          ["Powered by Ghost", "https://ghost.org"],
+        ]);
+      }
+
       await verify("before");
-      await freshOpen(reader, "/" + directHelp);
-      await checkHelp("direct", directHelp);
+      await freshOpen(reader, "/" + fragment);
+      if (explanation) await checkExplanation();
+      else await checkHelp("direct", directHelp);
       expect.soft(changed ? 1 : await back.count(), "Direct help has no Back").toBe(0);
       const initialFocus = await portal.evaluate((el) => {
         const active = document.activeElement;
         if (!document.hasFocus() || !el.contains(active)) return "outside";
-        if (active?.matches("a,button,input,select,textarea")) return "control";
-        return "container";
+        return active?.contains(el.querySelector('a[href^="mailto:"]')) &&
+          !active.matches("a,button,input,select,textarea")
+          ? "container"
+          : "control";
       });
       // Ghost leaves initial phone focus on Source. The native dialog takes focus at both widths.
       const outside = !worker && viewport.width === 390;
@@ -221,7 +287,7 @@ test.each(visits)("Single newsletter help / $scene", async ({ viewport, disabled
           lines: Math.round(el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight)),
         };
       });
-      const phone = viewport.width === 390;
+
       expect.soft(changed ? 0 : heading.width, "Help reading width").toBe(phone ? 334 : 504);
       expect.soft(changed ? 0 : heading.lines, "Help title lines").toBe(phone ? 2 : 1);
       async function supportFits() {
@@ -234,7 +300,21 @@ test.each(visits)("Single newsletter help / $scene", async ({ viewport, disabled
           box.y + box.height <= viewport.height
         );
       }
-      expect.soft(changed ? phone : await supportFits(), "Initial support visibility").toBe(!phone);
+      const supportVisible = !phone && !explanation;
+      expect
+        .soft(changed ? !supportVisible : await supportFits(), "Initial support visibility")
+        .toBe(supportVisible);
+      if (explanation) {
+        // The heading moves during Portal's entrance animation.
+        await expect
+          .poll(async () => (await title.boundingBox())?.y)
+          .toBeCloseTo(phone ? 39 : 86, 0);
+        const y = (await title.boundingBox())?.y;
+        expect.soft(changed ? 0 : y, "No header space").toBeCloseTo(phone ? 39 : 86, 0);
+        const box = await support.boundingBox();
+        expect.soft(changed ? 0 : box?.width, "Support width").toBe(heading.width);
+        expect.soft(changed ? 0 : box?.height, "Support height").toBe(44);
+      }
       await capture("direct");
       for (let i = 0; i < (outside ? 24 : 1); i++) {
         await reader.keyboard.press("Tab");
@@ -247,6 +327,63 @@ test.each(visits)("Single newsletter help / $scene", async ({ viewport, disabled
           )
         )
           break;
+      }
+      if (explanation) {
+        const credit = portal.getByRole("link", { name: "Powered by Ghost" });
+        expect(await focused(support), "First action is support").toBe(true);
+        await expect.poll(supportFits, { message: "Focused support fits" }).toBe(true);
+        if (phone) {
+          const bounds = await credit.boundingBox();
+          expect
+            .soft(changed ? 0 : bounds?.y, "Credit starts below the fold")
+            .toBeGreaterThanOrEqual(viewport.height);
+        }
+        await capture("support");
+        await reader.keyboard.press("Tab");
+        expect(await focused(credit), "Next action is the credit").toBe(true);
+        if (phone) {
+          const box = await credit.boundingBox();
+          const link = await support.boundingBox();
+          assert(box && link);
+          expect
+            .soft(changed ? 0 : box.y - link.y - link.height, "Space above credit")
+            .toBeCloseTo(94, 0);
+          expect
+            .soft(changed ? 0 : viewport.height - box.y - box.height, "Space below credit")
+            .toBeCloseTo(24, 0);
+        }
+        await capture("credit");
+        await reader.keyboard.press("Shift+Tab");
+        expect(await focused(support), "Return to support").toBe(true);
+        await reader.keyboard.press("Escape");
+        // Ghost only installs the Escape listener on desktop. Keep native
+        // cancellation available in the Worker dialog at both widths.
+        if (outside) {
+          await verify("after Escape");
+          await capture("escape");
+          expect(await focused(support)).toBe(true);
+        } else {
+          await portal.waitFor({ state: "hidden" });
+          await verify("after Escape");
+        }
+        expect
+          .soft(changed ? "changed" : new URL(reader.url()).hash, "Escape fragment")
+          .toBe(outside ? disabledHelp : "");
+        if (!phone) {
+          await freshOpen(reader, "/" + fragment);
+          await title.waitFor();
+          await reader.mouse.click(4, 4);
+          await portal.waitFor({ state: "hidden" });
+          expect
+            .soft(changed ? disabledHelp : new URL(reader.url()).hash, "Backdrop fragment")
+            .toBe("");
+          await verify("after backdrop");
+        }
+        await freshOpen(reader, "/#/portal/account");
+        await home("reopened");
+        await verify("reopened");
+        expect.soft(changed ? ["DELETE"] : writes, "Read-only explanation").toEqual([]);
+        return;
       }
       expect(await focused(close), "First direct help action").toBe(true);
       await capture("direct-close");
@@ -307,6 +444,6 @@ test.each(visits)("Single newsletter help / $scene", async ({ viewport, disabled
       await verify("reopened");
       expect.soft(changed ? ["PUT"] : writes, "Read-only help").toEqual([]);
     },
-    { port: 3019 },
+    { port: explanation ? 3033 : 3019 },
   );
-});
+}
