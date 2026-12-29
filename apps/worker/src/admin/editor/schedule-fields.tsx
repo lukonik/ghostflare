@@ -6,6 +6,7 @@ const field =
 
 export function ScheduleFields({
   label,
+  zoneLabel,
   value,
   prefix,
   onChange,
@@ -16,6 +17,7 @@ export function ScheduleFields({
   compact = false,
 }: {
   label: string;
+  zoneLabel: string;
   value: ScheduleFieldsValue;
   prefix: "publish-schedule" | "settings-publish";
   onChange?: (value: ScheduleFieldsValue) => void;
@@ -33,7 +35,7 @@ export function ScheduleFields({
     <fieldset disabled={!onChange} className="min-w-0 space-y-2">
       <legend className={compact ? "sr-only" : "text-sm font-semibold"}>{label}</legend>
       <p id={helpId} className={compact ? "sr-only" : "text-xs text-gray-600"}>
-        UTC (publication timezone)
+        {compact ? zoneLabel : <span>{zoneLabel}</span>} (publication timezone)
       </p>
       <div className="grid grid-cols-2 gap-2">
         <label className="min-w-0 text-xs text-gray-700">
@@ -52,28 +54,33 @@ export function ScheduleFields({
         </label>
         <label className="relative min-w-0 text-xs text-gray-700">
           <span className={compact ? "sr-only" : undefined}>Publish time</span>
-          {compact && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-2 text-[12px] text-gray-500"
-            >
-              UTC
-            </span>
-          )}
-          <input
-            type={compact ? "text" : "time"}
-            inputMode={compact ? "numeric" : undefined}
-            ref={timeRef}
-            className={compact ? `${field} h-8 py-0 pl-11 text-[13px]` : field}
-            aria-describedby={description}
-            aria-invalid={error ? true : undefined}
-            data-testid={`${prefix}-time`}
-            value={value.time}
-            onChange={(event) => onChange?.({ ...value, time: event.currentTarget.value })}
-            onBlur={(event) =>
-              onCommit?.({ ...value, time: normalizeScheduleTime(event.currentTarget.value) })
+          <span
+            className={
+              compact
+                ? "flex items-center gap-2 rounded-md border border-black/15 bg-white px-2"
+                : "block"
             }
-          />
+          >
+            {compact && (
+              <span aria-hidden="true" className="shrink-0 text-xs text-gray-500">
+                {zoneLabel}
+              </span>
+            )}
+            <input
+              type={compact ? "text" : "time"}
+              inputMode={compact ? "numeric" : undefined}
+              ref={timeRef}
+              className={compact ? "h-7.5 w-full min-w-0 text-[13px]" : field}
+              aria-describedby={description}
+              aria-invalid={error ? true : undefined}
+              data-testid={`${prefix}-time`}
+              value={value.time}
+              onChange={(event) => onChange?.({ ...value, time: event.currentTarget.value })}
+              onBlur={(event) =>
+                onCommit?.({ ...value, time: normalizeScheduleTime(event.currentTarget.value) })
+              }
+            />
+          </span>
         </label>
       </div>
       {error && (

@@ -31,7 +31,7 @@ import { staffAccess, type StaffUser } from "../staff-access";
 import { readTag, tagsKey } from "../tags/api";
 import { editorUrl, editorialResources, type EditorialType, type Post } from "./content";
 import { PublishedDialog, publicationKey, type Publication } from "./publish";
-import { formatSchedule } from "./schedule";
+import { useScheduleClock, type ScheduleClock } from "./schedule";
 
 interface ListEntry extends Post {
   featured?: boolean;
@@ -78,12 +78,14 @@ function PostByline({ post }: { post: ListEntry }) {
 }
 
 function PostRow({
+  clock,
   post,
   type,
   contributor,
   analytics,
   visitors,
 }: {
+  clock?: ScheduleClock;
   post: ListEntry;
   type: EditorialType;
   contributor: boolean;
@@ -141,9 +143,9 @@ function PostRow({
           <PostByline post={post} />
           <span className={`truncate text-xs ${tones[post.status]}`}>
             {statusLabels[post.status]}
-            {post.status === "scheduled" && post.published_at && (
+            {post.status === "scheduled" && post.published_at && clock && (
               <time dateTime={post.published_at} className="ml-2 text-[#626971]">
-                {formatSchedule(post.published_at)}
+                {clock.list(post.published_at)}
               </time>
             )}
           </span>
@@ -260,6 +262,7 @@ export function Posts({
   );
   const [page, setPage] = useState(1);
   const access = staffAccess(staff);
+  const clock = useScheduleClock(staff.id);
   const { data: selectedTag } = useQuery({
     queryKey: [...tagsKey, "detail", tag],
     queryFn: () => readTag(tag!),
@@ -397,6 +400,7 @@ export function Posts({
           {entries?.map((post) => (
             <PostRow
               key={post.id}
+              clock={clock}
               post={post}
               type={type}
               contributor={access.contributor}
@@ -429,6 +433,7 @@ export function Posts({
         </nav>
       )}
       <PublishedDialog
+        clock={clock}
         type={type}
         siteTitle={siteTitle}
         post={publication}

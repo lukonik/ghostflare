@@ -351,6 +351,8 @@ The [moderation check](../packages/parity/test/comments-api.test.ts) repeats rea
 
 ### G07
 
+**G07b · Web posts scheduled in the publication timezone · [#285](https://github.com/lukonik/ghostflare/issues/285) · 29 December 2026.** The [corrected editor](remediation/G07b-publication-clock.md) used the saved zone for both unique Auckland minutes. Both offsets and all six UTC instants matched. This closes the two mismatches in #273. Keep short-range labels, skipped and repeated hours, delayed confirmation and mobile scheduling open.
+
 **G07b · Scheduling across an Auckland clock change · [#273](https://github.com/lukonik/ghostflare/issues/273) · 29 December 2026.** The [editor comparison](remediation/G07b-auckland.md) found the Worker saves two posts thirteen and twelve hours late. The publication setting persists but the editor treats local input as UTC. Keep both failures open.
 
 **G07b · Admin timezone storage and validation · [#270](https://github.com/lukonik/ghostflare/issues/270) · 29 December 2026.** The [settings correction](remediation/G07b-timezone-save.md) resolves the missing rows and invalidation in #264. An explicitly empty group, editor selection, non-UTC scheduling and #248 remain open.
@@ -1091,6 +1093,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Theme, staff and publication fixtures · [#284](https://github.com/lukonik/ghostflare/issues/284) · 29 December 2026.** The [nine builders](remediation/G18c-staff-publication.md) matched the pinned defaults, shallow overrides, generation order and independent nested values. Keep analytics, HTTP and staff actions separate.
 
 **G18c · Synthetic automation list rows · [#280](https://github.com/lukonik/ghostflare/issues/280) · 29 December 2026.** The [controlled rows](remediation/G18c-automation.md) match the pinned six fields, defaults, shallow overrides and independent statistics. Automation execution, persistence and delivery remain separate.
 

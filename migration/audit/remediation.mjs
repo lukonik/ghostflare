@@ -9267,10 +9267,7 @@ const assignments = [
         "clients/portal/src/utils/notifications.ts",
         "Identify an expired direct sign-in on the Source homepage",
       ],
-      [
-        "clients/portal/src/utils/api.js",
-        "Determine guest status for the direct sign-in warning",
-      ],
+      ["clients/portal/src/utils/api.js", "Determine guest status for the direct sign-in warning"],
       [
         "clients/portal/src/components/notification.jsx",
         "Keep the expired direct sign-in warning visible until the reader acts",
@@ -10198,6 +10195,78 @@ const assignments = [
       [
         "ghost/core/server/api/endpoints/utils/serializers/output/members.js",
         "Preserve member identity, grants and newsletter choices across filtered directory reads and a grant revocation",
+      ],
+    ],
+  },
+  {
+    issue: 284,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/factory.ts",
+        "Generate fresh rows and apply shallow overrides in order across the nine host fixtures",
+      ],
+      [
+        "packages/testing/test-data/src/utils.ts",
+        "Derive staff and publication fixture identifiers and slugs from controlled inputs",
+      ],
+      [
+        "packages/testing/test-data/src/builders/theme.ts",
+        "Browse inactive Casper followed by active Edition with independent packages and diagnostics",
+      ],
+      [
+        "packages/testing/test-data/src/builders/staff-user.ts",
+        "Build Author roles, staff profiles and invitations with fresh role IDs and millisecond expiry",
+      ],
+      [
+        "packages/testing/test-data/src/builders/changelog.ts",
+        "Construct six changelog fields with a string flag and generated URL",
+      ],
+      [
+        "packages/testing/test-data/src/builders/offer.ts",
+        "Spend the signup suffix before replacing offer defaults for monthly retention",
+      ],
+      [
+        "packages/testing/test-data/src/builders/newsletter.ts",
+        "Generate newsletter appearance, subscription and sending defaults with independent zero counts",
+      ],
+      [
+        "packages/testing/test-data/src/builders/post.ts",
+        "Create a standalone draft revision with three fresh identifiers and a separate author",
+      ],
+    ],
+  },
+  {
+    issue: 285,
+    finding: "G07b",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/use-editor-settings.ts",
+        "Resolve a settled staff timezone before offering web post scheduling",
+      ],
+      [
+        "clients/admin/src/editor/date-time-picker.tsx",
+        "Convert a unique publication minute to UTC using the offset at the chosen instant",
+      ],
+      [
+        "clients/admin/src/editor/publish/use-publish-inputs.ts",
+        "Keep the selected publication clock with the entered fields until reset",
+      ],
+      [
+        "clients/admin/src/editor/publish/components/confirm-step.tsx",
+        "Show the publication date and local time on the schedule review and confirmation action",
+      ],
+      [
+        "clients/admin/src/posts/list/post-time.ts",
+        "Display the scheduled local date and offset for a distant web publication",
+      ],
+      [
+        "clients/admin/src/editor/settings/publish-date-section.tsx",
+        "Reopen the persisted instant with disabled local fields and its publication abbreviation",
       ],
     ],
   },

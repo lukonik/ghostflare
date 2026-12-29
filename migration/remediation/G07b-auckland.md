@@ -2,6 +2,8 @@
 
 [Phase 8.5 · #273](https://github.com/lukonik/ghostflare/issues/273) · 29 December 2026 · [G07b](../gaps.md#g07) · Stories 2, 11, 23 and 26 · Requires #19, #23, #30, #264 and #270.
 
+The [follow-up correction](G07b-publication-clock.md) resolved both instants and made this comparison mandatory on the Worker. The results and commands below describe the [original diagnostic revision](https://github.com/lukonik/ghostflare/commit/7987f9c2e6cc0583b34b9fc2de16aafd7c9ee5c7).
+
 An Owner scheduled two web posts for 00:35 in Pacific/Auckland from a UTC browser. The Worker showed the requested wall time but scheduled the posts **thirteen and twelve hours late**. The [site setting](G07b-timezone-save.md) survived a new login. The [editor](../../apps/worker/src/admin/editor/schedule.ts) formats and interprets the fields as UTC.
 
 ## Reproduce

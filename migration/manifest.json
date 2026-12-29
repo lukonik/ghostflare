@@ -681,7 +681,7 @@
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
-          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273
+          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285
         ],
         "operations": [
           {
@@ -2285,6 +2285,54 @@
             "target": "packages/parity/test/scheduling-auckland.test.ts · Check the scheduled list entry, title, body, fresh read, publication zone, note, guest denial and mailbox.",
             "gaps": ["G07"],
             "issues": [273]
+          },
+          {
+            "path": "clients/admin/src/editor/use-editor-settings.ts",
+            "operation": "Resolve a settled staff timezone before offering web post scheduling",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/schedule.ts · Read the existing staff query. Withhold the clock during pending, paused or failed reads.",
+            "gaps": ["G07"],
+            "issues": [285]
+          },
+          {
+            "path": "clients/admin/src/editor/date-time-picker.tsx",
+            "operation": "Convert a unique publication minute to UTC using the offset at the chosen instant",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/schedule.ts · Check calendar round trips, show the abbreviation and keep minimum lead in absolute time.",
+            "gaps": ["G07"],
+            "issues": [285]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/use-publish-inputs.ts",
+            "operation": "Keep the selected publication clock with the entered fields until reset",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/publish.tsx · Preserve the ten-minute suggestion, earliest valid minute and UTC submission.",
+            "gaps": ["G07"],
+            "issues": [285]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/components/confirm-step.tsx",
+            "operation": "Show the publication date and local time on the schedule review and confirmation action",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/publish.tsx · Format the chosen instant in the selected zone and preserve the web-only guard.",
+            "gaps": ["G07"],
+            "issues": [285]
+          },
+          {
+            "path": "clients/admin/src/posts/list/post-time.ts",
+            "operation": "Display the scheduled local date and offset for a distant web publication",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/posts.tsx · Show the absolute date and offset. Keep near-term relative labels separate.",
+            "gaps": ["G07"],
+            "issues": [285]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/publish-date-section.tsx",
+            "operation": "Reopen the persisted instant with disabled local fields and its publication abbreviation",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/post-settings.tsx · Format read-only scheduling fields with the settled clock.",
+            "gaps": ["G07"],
+            "issues": [285]
           }
         ],
         "status": "in-progress",
@@ -2361,7 +2409,8 @@
           "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · On both reloads the indicator and menu followed effective permission. The answer kept its one report and direct reply.",
           "#248 · G07b · migration/remediation/G07b-mobile.md · packages/parity/test/scheduling-mobile.test.ts · At 390 pixels compare the Owner, Admin revision, anonymous readers, keyed reads and local mail before and after one delayed delivery.",
           "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · packages/parity/test/admin-newsletter-listing.test.ts · Open the saved subscriber and verify exactly the two active switches and their distinct values on both targets.",
-          "#273 · G07b · migration/remediation/G07b-auckland.md · packages/parity/test/scheduling-auckland.test.ts · Both Ghost dates agree with the unique UTC minute. The explicit Worker diagnostic fails the two zone labels and three timestamps on each side."
+          "#273 · G07b · migration/remediation/G07b-auckland.md · packages/parity/test/scheduling-auckland.test.ts · Both Ghost dates agree with the unique UTC minute. The explicit Worker diagnostic fails the two zone labels and three timestamps on each side.",
+          "#285 · G07b · migration/remediation/G07b-publication-clock.md · packages/parity/test/scheduling-auckland.test.ts · Check the picker, review, action, list and disabled settings on both sides of the clock change with independent UTC enumeration and changed readbacks."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2438,7 +2487,8 @@
           "#207 · Only the current article’s rows and the menu on its reported answer were checked. An open list remains separate. See migration/remediation/G15d-suspension-expiry.md.",
           "#248 · G07b · migration/remediation/G07b-mobile.md · Open for review. Ghost shows Published while the post is private, retains Unschedule and refuses the stale edit. The Worker confirms publication then accepts an explicit edit. No exception approved.",
           "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · Independent review caught an archived choice. The member-portal.test.ts guard caught the loss of newsletter 101. All four callers follow pages. The pinned member field stops after 50.",
-          "#273 · G07b · migration/remediation/G07b-auckland.md · Independent review confirmed the web-only guard, slug and side-by-side views. Preserve the failed minutes and missing zone labels for correction."
+          "#273 · G07b · migration/remediation/G07b-auckland.md · Independent review confirmed the web-only guard, slug and side-by-side views. Preserve the failed minutes and missing zone labels for correction.",
+          "#285 · G07b · migration/remediation/G07b-publication-clock.md · Code review caught a paused cached read and confirmed the corrected guard. Visual review compared ten desktop pairs. Preserve near-term copy and mobile decisions."
         ]
       }
     },
@@ -19399,7 +19449,7 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271, 277, 279, 280],
+        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271, 277, 279, 280, 284],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
@@ -19413,7 +19463,8 @@
           "#271 · G18c · migration/remediation/G18c-posts.md · packages/parity/host/test/post-builder.test.ts · Compare the published example and all draft fields before and after JSON, single overrides, generated calls, fresh records and a changed email segment.",
           "#277 · G18c · migration/remediation/G18c-members.md · packages/parity/host/test/member-builder.test.ts · Check the five label and twenty member defaults, generator arguments, identity of supplied collections and independent mutable arrays across batches.",
           "#279 · G18c · migration/remediation/G18c-tiers.md · packages/parity/host/test/tier-builder.test.ts · Check the Silver Tier example, fifteen literal fields, independent prices, nullable fields, generated IDs, indexes and separate mutable benefits.",
-          "#280 · G18c · migration/remediation/G18c-automation.md · packages/parity/host/test/automation-builder.test.ts · Check the pinned example, exact fields, generator calls, independence after mutation and a changed total on a copy."
+          "#280 · G18c · migration/remediation/G18c-automation.md · packages/parity/host/test/automation-builder.test.ts · Check the pinned example, exact fields, generator calls, independence after mutation and a changed total on a copy.",
+          "#284 · G18c · migration/remediation/G18c-staff-publication.md · packages/parity/host/test/theme-builder.test.ts · Compare the browse envelope alongside staff-builder.test.ts and publication-builder.test.ts with complete literals, ordered overrides and three altered copies."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
@@ -19427,7 +19478,8 @@
           "#271 · G18c · migration/remediation/G18c-posts.md · Independent review checked the literal paragraph, missing optional fields, nullable values and ordered overrides. Revision and write payloads remain separate.",
           "#277 · G18c · migration/remediation/G18c-members.md · Independent review prompted mutation of the actual generated rows and a check of the email arguments after a name override. The comment fixture still uses its own supplied member.",
           "#279 · G18c · migration/remediation/G18c-tiers.md · Independent review added zero-call checks for empty batches. Changing the copied yearly price to the monthly override must fail while the original remains unchanged.",
-          "#280 · G18c · migration/remediation/G18c-automation.md · Independent review checked supplied references, empty and indexed lists and both counts. No runtime changes."
+          "#280 · G18c · migration/remediation/G18c-automation.md · Independent review checked supplied references, empty and indexed lists and both counts. No runtime changes.",
+          "#284 · G18c · migration/remediation/G18c-staff-publication.md · Independent review checked the nine defaults and isolation. Direct comparisons included the boot and Lexical helpers. No runtime changes."
         ],
         "operations": [
           {
@@ -19645,6 +19697,70 @@
             "target": "packages/parity/host/automation-fixture.ts · Build explicit and indexed lists with a new default row per call and retain a supplied statistics object.",
             "gaps": ["G18"],
             "issues": [280]
+          },
+          {
+            "path": "packages/testing/test-data/src/factory.ts",
+            "operation": "Generate fresh rows and apply shallow overrides in order across the nine host fixtures",
+            "classification": "adapt",
+            "target": "packages/parity/host/fixture-builder.ts · Retain supplied references and distinguish count, indexed and explicit lists.",
+            "gaps": ["G18"],
+            "issues": [284]
+          },
+          {
+            "path": "packages/testing/test-data/src/utils.ts",
+            "operation": "Derive staff and publication fixture identifiers and slugs from controlled inputs",
+            "classification": "adapt",
+            "target": "packages/parity/host/fixture-builder.ts · Combine UTC seconds and sixteen digits and preserve the pinned punctuation and whitespace rules.",
+            "gaps": ["G18"],
+            "issues": [284]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/theme.ts",
+            "operation": "Browse inactive Casper followed by active Edition with independent packages and diagnostics",
+            "classification": "adapt",
+            "target": "packages/parity/host/theme-fixture.ts · Reuse boot package defaults without changing the single active theme.",
+            "gaps": ["G18"],
+            "issues": [284]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/staff-user.ts",
+            "operation": "Build Author roles, staff profiles and invitations with fresh role IDs and millisecond expiry",
+            "classification": "adapt",
+            "target": "packages/parity/host/staff-fixture.ts · Supply a clock, email and name and retain the generated profile link on shallow overrides.",
+            "gaps": ["G18"],
+            "issues": [284]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/changelog.ts",
+            "operation": "Construct six changelog fields with a string flag and generated URL",
+            "classification": "adapt",
+            "target": "packages/parity/host/staff-fixture.ts · Control product words, suffix and excerpt. Omit image and HTML by default.",
+            "gaps": ["G18"],
+            "issues": [284]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/offer.ts",
+            "operation": "Spend the signup suffix before replacing offer defaults for monthly retention",
+            "classification": "adapt",
+            "target": "packages/parity/host/publication-fixture.ts · Preserve redemption types, discounts and the original tier reference.",
+            "gaps": ["G18"],
+            "issues": [284]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/newsletter.ts",
+            "operation": "Generate newsletter appearance, subscription and sending defaults with independent zero counts",
+            "classification": "adapt",
+            "target": "packages/parity/host/publication-fixture.ts · Supply the clock, adjective, UUID and suffix and compare every key.",
+            "gaps": ["G18"],
+            "issues": [284]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/post.ts",
+            "operation": "Create a standalone draft revision with three fresh identifiers and a separate author",
+            "classification": "adapt",
+            "target": "packages/parity/host/publication-fixture.ts · Keep two input paragraphs in one Lexical text node and omit optional timestamp fields.",
+            "gaps": ["G18"],
+            "issues": [284]
           }
         ]
       }

@@ -57,6 +57,7 @@ function dates() {
       minute: new Date(instant).toISOString().slice(0, 16),
       review: `${number} ${month.slice(0, 3)} ${date.slice(0, 4)} at ${time}`,
       completion: `on ${month} ${ordinal}`,
+      list: `at ${time} (UTC+${hours}) on ${date.slice(8)} ${month.slice(0, 3)} ${date.slice(0, 4)}`,
     };
   });
   expect(new Set(cases.map((item) => item.label)).size).toBe(2);
@@ -158,14 +159,23 @@ async function schedule(page: Page, guest: Page, slot: ReturnType<typeof dates>[
   expect.soft(await dialog.innerText()).toContain(title);
   expect.soft(await dialog.getByText("All set!", { exact: true }).isVisible()).toBe(true);
   expect.soft(await dialog.innerText()).toContain(body);
+  // The posts-list celebration has no visible date. The Worker also describes it to screen readers.
+  if (worker)
+    await dialog
+      .getByText(`Your post will be published on ${review} ${label}.`, { exact: true })
+      .waitFor();
   await capture(page, label, "success");
   await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
   await dialog.waitFor({ state: "hidden" });
-  await page
+  const row = page
     .getByTestId("post-list-item-link")
     .filter({ hasText: title })
-    .filter({ hasText: "Scheduled" })
-    .click();
+    .filter({ hasText: "Scheduled" });
+  // Ghost mounts the desktop scheduling details only on hover.
+  await row.hover();
+  await expect.poll(() => row.innerText()).toContain(slot.list);
+  await capture(page, label, "list");
+  await row.click();
   await page.getByTestId("editor-status").filter({ hasText: "Scheduled" }).waitFor();
   await page.getByTestId("editor-body").getByText(body, { exact: true }).waitFor();
   expect(await page.getByTestId("editor-title-input").inputValue()).toBe(title);
@@ -243,46 +253,38 @@ async function schedule(page: Page, guest: Page, slot: ReturnType<typeof dates>[
   expect.soft(html.includes(title) || html.includes(body)).toBe(false);
 }
 
-// #273: run the strict Worker comparison explicitly with --mode auckland.
-test.skipIf(worker && import.meta.env.MODE !== "auckland")(
-  "Schedule web posts across the next Auckland offset change in a UTC browser",
-  async () => {
-    const cases = dates();
-    await withMemberPublication(
-      async ({ page, password, openViewer, mailUrl }) => {
-        const login = admin + "session/";
-        const data = { username: fixture.email, password };
-        expect((await page.request.post(login, { data })).status()).toBe(201);
-        const settings = admin + "settings/";
-        const save = await page.request.put(settings, {
-          data: { settings: [{ key: "timezone", value: zone }] },
-        });
-        expect(save.status()).toBe(200);
-        const editor = await openViewer({ timezoneId: "UTC" });
-        expect((await editor.request.post(login, { data })).status()).toBe(403);
-        const mailbox = async (): Promise<{ to: string; subject: string }[]> =>
-          (await fetch(mailUrl)).json();
-        const mail = await mailbox();
-        const token = mail
-          .find(
-            (row) => row.to === fixture.email && row.subject.includes("sign in verification code"),
-          )
-          ?.subject.match(/^(\d{6}) /)?.[1];
-        assert(token, "Missing local device verification");
-        expect((await editor.request.put(login + "verify/", { data: { token } })).status()).toBe(
-          200,
-        );
-        const fresh = await editor.request.get(settings);
-        expect(fresh.status()).toBe(200);
-        const rows: { key: string; value: unknown }[] = (await fresh.json()).settings;
-        expect(rows.filter((row) => row.key === "timezone").map((row) => row.value)).toEqual([
-          zone,
-        ]);
-        const guest = await openViewer();
-        for (const slot of cases) await schedule(editor, guest, slot);
-        expect((await mailbox()).length).toBe(mail.length);
-      },
-      { port: 28574 },
-    );
-  },
-);
+test("Schedule web posts across the next Auckland offset change in a UTC browser", async () => {
+  const cases = dates();
+  await withMemberPublication(
+    async ({ page, password, openViewer, mailUrl }) => {
+      const login = admin + "session/";
+      const data = { username: fixture.email, password };
+      expect((await page.request.post(login, { data })).status()).toBe(201);
+      const settings = admin + "settings/";
+      const save = await page.request.put(settings, {
+        data: { settings: [{ key: "timezone", value: zone }] },
+      });
+      expect(save.status()).toBe(200);
+      const editor = await openViewer({ timezoneId: "UTC" });
+      expect((await editor.request.post(login, { data })).status()).toBe(403);
+      const mailbox = async (): Promise<{ to: string; subject: string }[]> =>
+        (await fetch(mailUrl)).json();
+      const mail = await mailbox();
+      const token = mail
+        .find(
+          (row) => row.to === fixture.email && row.subject.includes("sign in verification code"),
+        )
+        ?.subject.match(/^(\d{6}) /)?.[1];
+      assert(token, "Missing local device verification");
+      expect((await editor.request.put(login + "verify/", { data: { token } })).status()).toBe(200);
+      const fresh = await editor.request.get(settings);
+      expect(fresh.status()).toBe(200);
+      const rows: { key: string; value: unknown }[] = (await fresh.json()).settings;
+      expect(rows.filter((row) => row.key === "timezone").map((row) => row.value)).toEqual([zone]);
+      const guest = await openViewer();
+      for (const slot of cases) await schedule(editor, guest, slot);
+      expect((await mailbox()).length).toBe(mail.length);
+    },
+    { port: 28574 },
+  );
+});

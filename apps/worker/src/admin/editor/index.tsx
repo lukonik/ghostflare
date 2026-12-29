@@ -32,6 +32,7 @@ import { publicationKey, PublishDialog, UnpublishDialog, type Publication } from
 import { authorsRequired, subjectTooLong, tiersRequired, usePostEditor } from "./use-draft";
 import { useNewsletterOptions, type NewsletterSend } from "./newsletter";
 import { NewsletterDelivery, newsletterDeliveryKey } from "./newsletter-delivery";
+import { useScheduleClock } from "./schedule";
 import { PostPreview } from "./post-preview";
 
 export { Posts } from "./posts";
@@ -237,6 +238,7 @@ function PostEditor({
   const published = editor.post?.status === "published";
   const scheduled = editor.post?.status === "scheduled";
   const manualUpdate = usesManualUpdates(editor.post);
+  const clock = useScheduleClock(staff.id);
   const scheduledAt = scheduled ? editor.post?.published_at : undefined;
   const canEdit = canEditPost(staff, editor.post);
   const canPublish = canEdit && access.canPublish;
@@ -782,6 +784,7 @@ function PostEditor({
             authors={editor.authors}
             onAuthors={canCreditOthers ? editor.editAuthors : undefined}
             scheduledAt={scheduledAt}
+            clock={clock}
             disabled={editor.uploading || editor.saving}
             canManageAccess={access.canManagePostAccess && canEdit}
             showTitle={editor.showTitle}
@@ -789,6 +792,7 @@ function PostEditor({
           />
         )}
       <PublishDialog
+        clock={clock}
         type={type}
         open={canPublish && publishOpen && preview === null}
         onClose={() => setPublishOpen(false)}
@@ -810,6 +814,7 @@ function PostEditor({
         tierIds={editor.tiers.map(({ id }) => id)}
       />
       <UnpublishDialog
+        clock={clock}
         type={type}
         open={canPublish && unpublishOpen}
         onClose={() => setUnpublishOpen(false)}

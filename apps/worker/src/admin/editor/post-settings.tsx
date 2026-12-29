@@ -12,7 +12,7 @@ import {
   type PostAuthor,
   type PostVisibility,
 } from "./content";
-import { utcScheduleFields } from "./schedule";
+import type { ScheduleClock } from "./schedule";
 import { ScheduleFields } from "./schedule-fields";
 import { TagPicker } from "./tag-picker";
 import { TierPicker } from "./tier-picker";
@@ -32,6 +32,7 @@ export function PostSettings({
   authors,
   onAuthors,
   scheduledAt,
+  clock,
   showTitle,
   onShowTitle,
 }: {
@@ -49,9 +50,11 @@ export function PostSettings({
   authors: readonly PostAuthor[];
   onAuthors?: (authors: readonly PostAuthor[]) => void;
   scheduledAt?: string | null;
+  clock?: ScheduleClock;
   showTitle: boolean;
   onShowTitle: (showTitle: boolean) => void;
 }) {
+  const schedule = scheduledAt && clock?.fields(scheduledAt);
   const { singular } = editorialResources[type];
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -84,11 +87,16 @@ export function PostSettings({
       </header>
       {scheduledAt && (
         <div className="space-y-2">
-          <ScheduleFields
-            label="Scheduled date"
-            value={utcScheduleFields(scheduledAt)}
-            prefix="settings-publish"
-          />
+          {schedule ? (
+            <ScheduleFields
+              label="Scheduled date"
+              value={schedule}
+              zoneLabel={schedule.label}
+              prefix="settings-publish"
+            />
+          ) : (
+            <p role="status">Publication timezone unavailable.</p>
+          )}
           <p data-testid="settings-publish-date-note" className="text-xs text-gray-600">
             Use the publish menu to re-schedule
           </p>

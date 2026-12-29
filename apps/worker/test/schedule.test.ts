@@ -1,0 +1,79 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { canScheduleAt, scheduleClock } from "../src/admin/editor/schedule";
+
+const clock = (value: string) => scheduleClock({ settings: [{ key: "timezone", value }] });
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+test("UTC is explicit or the default for a loaded publication with no timezone", () => {
+  for (const utc of [clock("Etc/UTC"), clock("UTC"), scheduleClock({ settings: [] })]) {
+    const instant = "2027-01-01T00:05:00.000Z";
+    const fields = { date: "2027-01-01", time: "00:05" };
+    expect(utc.fields(instant)).toEqual({ ...fields, label: "UTC" });
+    expect(utc.timestamp(fields)).toBe(instant);
+    expect(utc.list(instant)).toBe("at 00:05 (UTC) on 01 Jan 2027");
+  }
+  expect(() => clock("Pacific/Unknown")).toThrow();
+});
+
+test.each([
+  ["2027-04-03", "2027-04-02T11:35:00.000Z", "NZDT", "3rd", "+13"],
+  // At 00:35 on transition day, the offset at 00:35 UTC differs from the chosen instant.
+  ["2027-04-04", "2027-04-03T11:35:00.000Z", "NZDT", "4th", "+13"],
+  ["2027-04-05", "2027-04-04T12:35:00.000Z", "NZST", "5th", "+12"],
+])("Auckland midnight rollover on %s", (date, instant, label, ordinal, offset) => {
+  const zone = clock("Pacific/Auckland");
+  const fields = { date, time: "00:35" };
+  expect(zone.timestamp(fields)).toBe(instant);
+  expect(zone.fields(instant)).toEqual({ ...fields, label });
+  expect(zone.day(instant)).toBe(`April ${ordinal}`);
+  expect(zone.format(instant)).toBe(`${Number(date.slice(8))} Apr 2027 at 00:35`);
+  expect(zone.list(instant)).toBe(`at 00:35 (UTC${offset}) on ${date.slice(8)} Apr 2027`);
+});
+
+test.each(["US/Eastern", "america/new_york", "America_New_York"])(
+  "Resolve saved timezone spelling %s without losing the city underscore",
+  (name) => {
+    const zone = clock(name);
+    const instant = "2028-01-01T04:40:00.000Z";
+    const fields = { date: "2027-12-31", time: "23:40" };
+    expect(zone.timestamp(fields)).toBe(instant);
+    expect(zone.fields(instant)).toMatchObject(fields);
+    expect(zone.day(instant)).toBe("December 31st");
+  },
+);
+
+test("A fractional offset crosses the year boundary", () => {
+  const zone = clock("Asia/Kathmandu");
+  const fields = { date: "2027-01-01", time: "00:35" };
+  const instant = "2026-12-31T18:50:00.000Z";
+  expect(zone.timestamp(fields)).toBe(instant);
+  expect(zone.fields(instant)).toMatchObject(fields);
+  expect(zone.list(instant)).toBe("at 00:35 (UTC+5:45) on 01 Jan 2027");
+});
+
+test("Reject impossible calendar days and times before applying the offset", () => {
+  const zone = clock("Pacific/Auckland");
+  for (const date of ["2027-02-29", "2027-04-31", "2027-13-01", "2027-1-1", ""]) {
+    expect(zone.timestamp({ date, time: "00:35" })).toBeNull();
+  }
+  for (const time of ["24:00", "23:60", "0:35", ""]) {
+    expect(zone.timestamp({ date: "2027-04-04", time })).toBeNull();
+  }
+  expect(zone.timestamp({ date: "2028-02-29", time: "00:35" })).toBe("2028-02-28T11:35:00.000Z");
+});
+
+test("Lead time is absolute, the suggestion is ten minutes ahead and the minimum rounds up", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2027-04-02T10:59:55.000Z"));
+  const zone = clock("Pacific/Auckland");
+  expect(canScheduleAt("2027-04-02T10:59:59.999Z")).toBe(false);
+  expect(canScheduleAt("2027-04-02T11:00:00.000Z")).toBe(true);
+  expect(zone.defaultFields()).toMatchObject({ date: "2027-04-03", time: "00:09" });
+  expect(zone.earliestFields()).toMatchObject({ date: "2027-04-03", time: "00:00" });
+  vi.advanceTimersByTime(1);
+  expect(canScheduleAt("2027-04-02T11:00:00.000Z")).toBe(false);
+  expect(zone.earliestFields()).toMatchObject({ date: "2027-04-03", time: "00:01" });
+});

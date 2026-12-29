@@ -35,13 +35,8 @@ import {
 } from "./newsletter-audience";
 import {
   canScheduleAt,
-  defaultSchedule,
-  earliestSchedule,
-  formatSchedule,
-  formatScheduleDay,
-  formatScheduleRelative,
   schedulePassed,
-  scheduleTimestamp,
+  type ScheduleClock,
   type ScheduleFieldsValue,
 } from "./schedule";
 import { ScheduleFields } from "./schedule-fields";
@@ -71,6 +66,7 @@ const outlinePill =
 const accent = "text-[#008d51]";
 
 export function UnpublishDialog({
+  clock,
   type,
   open,
   onClose,
@@ -78,6 +74,7 @@ export function UnpublishDialog({
   finalFocus,
   post,
 }: {
+  clock?: ScheduleClock;
   type: EditorialType;
   open: boolean;
   onClose: () => void;
@@ -145,10 +142,10 @@ export function UnpublishDialog({
                 className="my-6 text-[15px]"
               >
                 Your {type} will be published on your site
-                {post.published_at && (
+                {post.published_at && clock && (
                   <>
                     {" "}
-                    on <time dateTime={post.published_at}>{formatSchedule(post.published_at)}</time>
+                    on <time dateTime={post.published_at}>{clock.format(post.published_at)}</time>
                   </>
                 )}
                 .
@@ -235,6 +232,7 @@ function previousAudience(post: Post, onlyDefault: boolean) {
 }
 
 export function PublishDialog({
+  clock,
   type,
   open,
   onClose,
@@ -250,6 +248,7 @@ export function PublishDialog({
   visibility,
   tierIds,
 }: {
+  clock?: ScheduleClock;
   type: EditorialType;
   open: boolean;
   onClose: () => void;
@@ -275,8 +274,11 @@ export function PublishDialog({
   const [mode, setMode] = useState<"web" | "email">();
   const [choices, setChoices] = useState<Audience>();
   const [sendReview, setSendReview] = useState<NewsletterSend & { label: string }>();
-  const [scheduled, setScheduled] = useState(false);
-  const [fields, setFields] = useState(defaultSchedule);
+  // Resolve the suggestion only after the staff settings read. Keep the selected
+  // clock with the fields so a refresh can't reinterpret an entered wall time.
+  const [schedule, setSchedule] = useState<ScheduleClock>();
+  const scheduled = Boolean(schedule);
+  const [fields, setFields] = useState<ScheduleFieldsValue>({ date: "", time: "" });
   const acceptedFields = useRef(fields);
   const [timingError, setTimingError] = useState("");
   const timingId = useId();
@@ -286,7 +288,7 @@ export function PublishDialog({
   const pending = useRef(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
-  const publishedAt = scheduled ? scheduleTimestamp(fields) : null;
+  const publishedAt = schedule?.timestamp(fields) ?? null;
   const email = post?.email;
   const settings = newsletter?.settings.data;
   const audience =
@@ -355,8 +357,8 @@ export function PublishDialog({
     setMode(undefined);
     setChoices(undefined);
     setSendReview(undefined);
-    setScheduled(false);
-    acceptedFields.current = defaultSchedule();
+    setSchedule(undefined);
+    acceptedFields.current = { date: "", time: "" };
     setFields(acceptedFields.current);
     setTimingError("");
     onClose();
@@ -441,28 +443,30 @@ export function PublishDialog({
   }
 
   function chooseSchedule() {
-    const fallback = defaultSchedule();
-    const chosen = scheduleTimestamp(fields);
-    const suggested = scheduleTimestamp(fallback);
+    if (!clock) return;
+    const fallback = clock.defaultFields();
+    const chosen = clock.timestamp(fields);
+    const suggested = clock.timestamp(fallback);
     if (!chosen || (suggested && chosen < suggested)) {
       acceptedFields.current = fallback;
       setFields(fallback);
     }
-    setScheduled(true);
+    setSchedule(clock);
   }
 
   function commitSchedule(value: ScheduleFieldsValue) {
+    if (!schedule) return;
     const next = {
       date: value.date || acceptedFields.current.date,
       time: value.time || acceptedFields.current.time,
     };
-    const iso = scheduleTimestamp(next);
+    const iso = schedule.timestamp(next);
     if (!iso) {
       setFields(next);
       setTimingError('Use a valid date and a time in 24-hour format, such as "15:00".');
       return;
     }
-    acceptedFields.current = canScheduleAt(iso) ? next : earliestSchedule();
+    acceptedFields.current = canScheduleAt(iso) ? next : schedule.earliestFields();
     setFields(acceptedFields.current);
     setTimingError("");
   }
@@ -560,11 +564,11 @@ export function PublishDialog({
                 Final review
               </h3>
               <p className="mb-6 text-[15px]">
-                {publishedAt ? (
+                {publishedAt && schedule ? (
                   <>
                     On{" "}
                     <time className="font-bold" dateTime={publishedAt}>
-                      {formatSchedule(publishedAt)}
+                      {schedule.format(publishedAt)}
                     </time>{" "}
                     your {type} will be published on your site.
                   </>
@@ -628,7 +632,7 @@ export function PublishDialog({
                         : "Publishing…"
                     : sendReview
                       ? "Publish & send, right now"
-                      : `Publish ${type}, ${publishedAt ? `on ${formatScheduleDay(publishedAt)}` : "right now"}`}
+                      : `Publish ${type}, ${publishedAt && schedule ? `on ${schedule.day(publishedAt)}` : "right now"}`}
                 </Button>
               </div>
             </div>
@@ -778,8 +782,8 @@ export function PublishDialog({
                     onClick={() => setSection(timingOpen ? undefined : "timing")}
                   >
                     <Clock size={16} className="shrink-0" aria-hidden />
-                    {publishedAt
-                      ? formatScheduleRelative(publishedAt)
+                    {publishedAt && schedule
+                      ? schedule.relative(publishedAt)
                       : scheduled
                         ? "Schedule for later"
                         : "Right now"}
@@ -804,7 +808,7 @@ export function PublishDialog({
                             className="size-4 accent-[#101010]"
                             checked={!scheduled}
                             onChange={() => {
-                              setScheduled(false);
+                              setSchedule(undefined);
                               setTimingError("");
                             }}
                           />
@@ -820,7 +824,7 @@ export function PublishDialog({
                             name={timingId}
                             className="size-4 accent-[#101010]"
                             checked={scheduled}
-                            disabled={sendEmail}
+                            disabled={sendEmail || !clock}
                             onChange={chooseSchedule}
                           />
                           Schedule for later
@@ -831,9 +835,15 @@ export function PublishDialog({
                           Choose Publish only to schedule a post.
                         </p>
                       )}
-                      {scheduled && (
+                      {!clock && !sendEmail && !schedule && (
+                        <p role="status" className="text-[13px] text-gray-600">
+                          Publication timezone unavailable.
+                        </p>
+                      )}
+                      {schedule && (
                         <ScheduleFields
                           label="Schedule publication"
+                          zoneLabel={publishedAt ? schedule.fields(publishedAt).label : ""}
                           compact
                           value={fields}
                           prefix="publish-schedule"
@@ -880,12 +890,14 @@ export function PublishDialog({
 }
 
 export function PublishedDialog({
+  clock,
   type,
   post,
   onClose,
   finalFocus,
   siteTitle,
 }: {
+  clock?: ScheduleClock;
   type: EditorialType;
   post?: Publication;
   onClose: () => void;
@@ -941,8 +953,8 @@ export function PublishedDialog({
             </DialogTitle>
             <DialogDescription className="sr-only">
               Your {type}{" "}
-              {post.published_at
-                ? `will be published on ${formatSchedule(post.published_at)} UTC.`
+              {post.published_at && clock
+                ? `will be published on ${clock.format(post.published_at)} ${clock.fields(post.published_at).label}.`
                 : "is scheduled."}
             </DialogDescription>
             <a
