@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305
+          297, 301, 303, 300, 305, 306, 308
         ],
         "operations": [
           {
@@ -2488,6 +2488,46 @@
             "target": "packages/parity/host/test/shared-views.test.ts · Check two independent instances and repeat the declaration after clearing stored rows, IDs and settings.",
             "gaps": ["G18"],
             "issues": [305]
+          },
+          {
+            "path": "clients/admin/src/editor/feature-image.tsx",
+            "operation": "Offer the local feature file input on an empty draft and the alt control for a saved feature",
+            "classification": "adapt",
+            "target": "packages/parity/test/editor-feature-image.test.ts · Check settled post and page editors. The Worker lacks both controls.",
+            "gaps": ["G04"],
+            "issues": [306]
+          },
+          {
+            "path": "clients/admin/src/editor/use-image-field-upload.ts",
+            "operation": "Upload the local PNG from the feature control and persist its same-origin URL on the current draft",
+            "classification": "adapt",
+            "target": "packages/parity/test/editor-feature-image.test.ts · Check the response, revision, protected draft and decoded feature after reload. Selection remains unreachable on the Worker.",
+            "gaps": ["G04"],
+            "issues": [306]
+          },
+          {
+            "path": "clients/admin/src/editor/session/feature-image-binding.ts",
+            "operation": "Save quoted feature alt text and restore it in the image and field on reopening the draft",
+            "classification": "adapt",
+            "target": "packages/parity/test/editor-feature-image.test.ts · Compare a real edit on Ghost and independent seeded drafts on both sites. The Worker preserves the API fields but omits the editor image.",
+            "gaps": ["G04"],
+            "issues": [306]
+          },
+          {
+            "path": "clients/admin/test-utils/acceptance/boot.ts",
+            "operation": "Select the user preferences entry with a case-sensitive PUT and an anchored roles query prefix",
+            "classification": "port",
+            "target": "packages/parity/host/edit-user-preferences.ts · Keep suffix matches and require the slash, word ID and query order.",
+            "gaps": ["G18"],
+            "issues": [308]
+          },
+          {
+            "path": "clients/admin/test-utils/acceptance/boot.ts",
+            "operation": "Return the first submitted user over a fresh current user without consuming the original request",
+            "classification": "adapt",
+            "target": "packages/parity/host/edit-user-preferences.ts · Clone the request and reuse the synthetic owner. Preserve shallow replacement, extra fields and rejection types.",
+            "gaps": ["G18"],
+            "issues": [308]
           }
         ],
         "status": "in-progress",
@@ -2573,7 +2613,9 @@
           "#301 · G18c · migration/remediation/G18c-config-overrides.md · packages/parity/host/test/boot-composition.test.ts · Compare a changed field and a cloned nested value independently. Keep the six original labs examples and the projection unchanged.",
           "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · packages/parity/test/admin-member-subscriptions.test.ts · Exercise both serialized conditions on each active newsletter and retain the six global filters.",
           "#300 · G07b · migration/remediation/G07b-web-confirmation.md · packages/parity/test/scheduling-delayed.test.ts · Both editors now agree at all five measured leads. Retain the earlier success, refusal, write guards and recovery. Check both Auckland offsets, advancing time and exact picker behavior in the Worker units.",
-          "#305 · G18c · migration/remediation/G18c-shared-views.md · packages/parity/host/test/shared-views.test.ts · Compare static and deferred settings, two lists, repeated and malformed declarations, replacement and reset with a fixed clock."
+          "#305 · G18c · migration/remediation/G18c-shared-views.md · packages/parity/host/test/shared-views.test.ts · Compare static and deferred settings, two lists, repeated and malformed declarations, replacement and reset with a fixed clock.",
+          "#306 · G04e · migration/remediation/G04e-draft-feature-editor.md · packages/parity/test/editor-feature-image.test.ts · Compare four independent Owner drafts, guest denial, writes, Admin readback and desktop captures. The strict Worker comparison exposes eight differences.",
+          "#308 · G18c · migration/remediation/G18c-user-preferences.md · packages/parity/host/test/edit-user-preferences.test.ts · Compare eleven predicates, eight JSON bodies and invalid JSON, concurrent calls, role isolation, exhaustion and request bytes."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2659,7 +2701,9 @@
           "#301 · G18c · migration/remediation/G18c-config-overrides.md · Independent review checked shallow precedence, repeated requests, status preservation and rejection identity. No new upstream examples counted or browser timing claimed.",
           "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · Independent review checked the exact forms, negative grouping and separation from delivery rules.",
           "#300 · G07b · migration/remediation/G07b-web-confirmation.md · Independent code and visual review checked the three guards, single scheduled write, refusal before writing, recovery and seven paired desktop visits. No claim about pending writes or other entry points.",
-          "#305 · G18c · migration/remediation/G18c-shared-views.md · Independent review compared fresh pin and host stores, identity, omission and slug reuse. No new upstream example count, writes or browser claim."
+          "#305 · G18c · migration/remediation/G18c-shared-views.md · Independent review compared fresh pin and host stores, identity, omission and slug reuse. No new upstream example count, writes or browser claim.",
+          "#306 · G04e · migration/remediation/G04e-draft-feature-editor.md · Independent review checked the upload and save paths, empty controls and settled states. Visual review confirmed the absent action, image and alt controls. Captions, removal and other roles remain open.",
+          "#308 · G18c · migration/remediation/G18c-user-preferences.md · Independent in-memory review checked 384 predicate combinations and nine valid payloads. The host checks add no upstream example count or HTTP claim."
         ]
       }
     },

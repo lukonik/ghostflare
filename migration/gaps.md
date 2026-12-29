@@ -191,6 +191,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04e · Draft feature selection and alternative text · [#306](https://github.com/lukonik/ghostflare/issues/306) · 29 December 2026.** The [post and page comparison](remediation/G04e-draft-feature-editor.md) found no Worker editor action or file input. Admin retained a separately saved feature and alternative text, but the Worker editor displayed neither. Selection, alt editing and their reloads still need implementation. Keep #286 separate.
+
 **G04e · Local PNG dimensions and first-use sharing images · [#295](https://github.com/lukonik/ghostflare/issues/295) · 29 December 2026.** The [PNG comparison](remediation/G04e-local-png-size.md) now requires the measured social URLs and dimensions on public Source post and page details. The earlier ten differences are corrected for these reads. Keep other formats, explicit overrides, bypasses and distributed caches separate.
 
 **G04e · Local features in sharing metadata · [#292](https://github.com/lukonik/ghostflare/issues/292) · 29 December 2026.** The [structured image comparison](remediation/G04e-local-feature-metadata.md) retains ten strict differences. Both sites update the stored upload and its alt text. The Worker omits dimensions and keeps the original image URL in sharing metadata. Keep the separate origin and feed decisions open.
@@ -1123,6 +1125,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Admin startup responses for user preferences · [#308](https://github.com/lukonik/ghostflare/issues/308) · 29 December 2026.** The [in-memory comparison](remediation/G18c-user-preferences.md) matched the method, path prefix, first-user overlay and request cloning on the pin and host. Routing, caching and actual preference writes remain separate.
 
 **G18c · Saved member views in Admin startup fixtures · [#305](https://github.com/lukonik/ghostflare/issues/305) · 29 December 2026.** The [saved views comparison](remediation/G18c-shared-views.md) verifies which declared views become segments, how settings and lists preserve references and what changes after redeclaration and reset. Writes, HTTP routing and mounted screens remain separate.
 

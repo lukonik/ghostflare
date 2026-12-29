@@ -10750,6 +10750,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 306,
+    finding: "G04e",
+    group: "clients/admin",
+    tests: ["editor-feature-image.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/feature-image.tsx",
+        "Offer the local feature file input on an empty draft and the alt control for a saved feature",
+      ],
+      [
+        "clients/admin/src/editor/use-image-field-upload.ts",
+        "Upload the local PNG from the feature control and persist its same-origin URL on the current draft",
+      ],
+      [
+        "clients/admin/src/editor/session/feature-image-binding.ts",
+        "Save quoted feature alt text and restore it in the image and field on reopening the draft",
+      ],
+    ],
+  },
+  {
+    issue: 308,
+    finding: "G18c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/test-utils/acceptance/boot.ts",
+        "Select the user preferences entry with a case-sensitive PUT and an anchored roles query prefix",
+      ],
+      [
+        "clients/admin/test-utils/acceptance/boot.ts",
+        "Return the first submitted user over a fresh current user without consuming the original request",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
