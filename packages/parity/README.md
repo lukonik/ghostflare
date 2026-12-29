@@ -1026,7 +1026,7 @@ At each width, expect 14 deliberate differences for **code** and 28 for **expiry
 
 ## Compare Account Home with disabled email
 
-Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3022 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
+Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3024 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
@@ -1062,7 +1062,18 @@ The [same commands](#compare-account-home-with-disabled-email) include four more
 
 At 1280 and 390 pixels open **Emails → Manage**. On one visit choose **Back**. The warning should remain without a profile refresh or write. On another choose **Re-enable emails**. The comparison holds the profile request briefly to check the success notice on **Emails disabled** after the 204. When the profile returns, expect the same notice on Account Home. Dismiss it on desktop and let it disappear on mobile. Check the switch on hover and reopen the account. The warning and **Manage** should be gone. **Subscribed** and **Not receiving emails?** should remain. Verify both APIs, identities, inboxes and the stored comment preference.
 
-Expect 24 altered results per Back visit and 37 per restoration. Pair the 18 new views per client in `test-results/email-disabled/` by action, step and width. The full file has 252 deliberate differences and 11 passing visits per Ghost client. The Worker also checks that changing readers on focus transfers neither the action nor the notice, for 255 differences and 13 passing visits. See [results and limits](../../migration/remediation/G16a-single-restore.md).
+Expect 24 altered results per Back visit and 37 per restoration. Pair the 18 views per client in `test-results/email-disabled/` by action, step and width. The Worker also checks that changing readers on focus transfers neither the action nor the notice. See [results and limits](../../migration/remediation/G16a-single-restore.md).
+
+### Change the sole subscription while delivery is disabled
+
+Use the [delivery commands](#compare-account-home-with-disabled-email). To run just these four visits, add `-t 'single-(rejoin|unselected)-'` to both commands. Each visit starts with a fresh subscriber, one newsletter and comments off. Set only the local disabled flag after signup. Leave the provider unconfigured and the provider suppression list empty.
+
+At both widths click **Email newsletter** and reopen Account Home. The switch should be off, help absent and the warning still present. Continue on separate publications.
+
+- In `single-rejoin`, press Enter at 1280 pixels or Space at 390. The switch should retain visible keyboard focus. Help should reappear with no save notice. Compare the PUT with that publication’s keyed Content newsletter record. Delivery should stay disabled.
+- In `single-unselected`, open **Manage** and choose **Re-enable emails**. Verify the confirmation during refresh and on Account Home. The switch should stay off after the warning disappears. Check both APIs and reopen the account.
+
+Expect 41 altered results per keyboard visit and 56 per restoration. Across the full file each Ghost client should detect 446 changes and pass 15 restored visits. The Worker should detect 449 and pass 17 including both focus checks for changed readers. Compare the 24 views per client in `test-results/email-disabled/` by step, action and width. See [results and limits](../../migration/remediation/G16a-single-consent.md).
 
 ### Open help from the single newsletter
 

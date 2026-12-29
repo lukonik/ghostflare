@@ -111,10 +111,6 @@ export function MemberAccount({
     update({ name }, profileNotice, newEmail);
   }
 
-  function changeNewsletters(selection: Newsletter[]) {
-    update({ newsletters: selection.map(({ id }) => ({ id })) }, newsletterNotice);
-  }
-
   if (screen === "account/plans") {
     // Portal's NoPlansAvailableMessage. A complimentary tier grants
     // access but is not itself a purchasable Stripe plan.
@@ -355,8 +351,11 @@ export function MemberAccount({
               type="button"
               aria-pressed={subscribed}
               data-testid="default-newsletter-toggle"
-              disabled={busy}
-              onClick={() => changeNewsletters(subscribed ? [] : newsletters)}
+              aria-disabled={busy}
+              onClick={() => {
+                // Native disabled drops keyboard focus while the selection saves.
+                if (!busy) update({ newsletters: subscribed ? [] : newsletters }, "");
+              }}
             >
               <span className="member-row-label">Email newsletter</span>
               <span className="member-row-description">

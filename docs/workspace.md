@@ -99,6 +99,8 @@ With one newsletter and comments off, subscribers can open [**Not receiving emai
 
 If delivery is disabled on that publication, choose **Emails → Manage**. **Back** keeps the warning. [**Re-enable emails**](../packages/parity/README.md#restore-delivery-with-one-newsletter) returns to Account Home with a confirmation. The warning and **Manage** disappear. The newsletter stays selected and the help shortcut remains available.
 
+To [change the subscription while delivery is disabled](../packages/parity/README.md#change-the-sole-subscription-while-delivery-is-disabled), switch **Email newsletter** off on Account Home. Help disappears and the warning remains. Switching it on again restores help and leaves delivery disabled. If you choose **Re-enable emails** while unsubscribed, the confirmation says “You have been successfully resubscribed” but the newsletter stays off. Check the switch to see your saved choice.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe

@@ -15,7 +15,7 @@ import {
   type Tier,
 } from "./tiers";
 import { subscriptions, type PaidSubscription } from "./subscriptions";
-export { browseContentNewsletters } from "./newsletter-directory";
+export { browseContentNewsletters, listPortalNewsletters } from "./newsletter-directory";
 export {
   applySubscriptionEvent,
   stripeMemberId,

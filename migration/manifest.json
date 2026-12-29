@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232
+          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233
         ],
         "status": "in-progress",
         "evidence": [
@@ -6237,7 +6237,8 @@
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · packages/parity/test/email-disabled.test.ts · Both Portal clients and the Worker distinguish the ordinary preferences from the disabled delivery explanation at both widths. Back and reopening preserve the row and member choices.",
           "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · At both widths on both Ghost clients and the corrected Worker, Back kept the warning. Re-enable emails opened preferences with a notice and kept Sunday digest and Comments on.",
           "#231 · G16a · migration/remediation/G16a-newsletter-help.md · packages/parity/test/newsletter-help.test.ts · Both Ghost clients and the corrected Worker opened help by click and keyboard at both widths with ordinary and disabled delivery. Back and reopening kept the same subscriber and choices without writes.",
-          "#232 · G16a · migration/remediation/G16a-single-restore.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker retained the success notice on Account Home at both widths. Back kept delivery disabled. Re-enable emails cleared only the delivery flag and preserved the newsletter, comment preference and separate sessions."
+          "#232 · G16a · migration/remediation/G16a-single-restore.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker retained the success notice on Account Home at both widths. Back kept delivery disabled. Re-enable emails cleared only the delivery flag and preserved the newsletter, comment preference and separate sessions.",
+          "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6270,7 +6271,8 @@
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · Independent review found a missing single-newsletter switch. The corrected Worker keeps both controls. Visual review covered 18 matched sets. Re-enabling delivery and the missing help link remain open.",
           "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review found that a focus refresh could transfer the action to another reader. The new two-reader check failed on the first fix and passed after returning to Account Home on a change of identity. The single-newsletter help link remains open.",
           "#231 · G16a · migration/remediation/G16a-newsletter-help.md · Independent code review checked the two buttons and Back destinations. Visual review found a keyboard outline around Worker help. The first build failed the outline check at both widths. Wider help design and newsletter edits remain separate.",
-          "#232 · G16a · migration/remediation/G16a-single-restore.md · Independent review required the disabled heading while waiting for the profile. Visual review found the restored switch dimmed under the pointer. The two-reader checks cover the action and notice. Provider removal remains open."
+          "#232 · G16a · migration/remediation/G16a-single-restore.md · Independent review required the disabled heading while waiting for the profile. Visual review found the restored switch dimmed under the pointer. The two-reader checks cover the action and notice. Provider removal remains open.",
+          "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent review checked the switch and separate notices. Visual review found lost keyboard focus after opt-in. Both widths failed the new focus check on the first correction. Failed saves remain open."
         ],
         "operations": [
           {
@@ -7408,6 +7410,62 @@
             "target": "apps/worker/src/members/portal.css · Exclude the single newsletter from row shading and switch dimming on hover.",
             "gaps": ["G16"],
             "issues": [232]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/email-newsletter-action.tsx",
+            "operation": "Toggle the sole newsletter by click or keyboard and offer help only while selected",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Submit the new selection from the button and use the saved newsletters for the label, pressed state and help shortcut.",
+            "gaps": ["G16"],
+            "issues": [233]
+          },
+          {
+            "path": "clients/portal/src/utils/helpers.js",
+            "operation": "Choose the active site newsletter when opting back in without enabling delivery",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Use the single directory row even when the member has no newsletters.",
+            "gaps": ["G16"],
+            "issues": [233]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Submit the complete public newsletter row or an empty array as the sole member edit",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Send the selection unchanged with the existing member precondition and read the PUT response.",
+            "gaps": ["G16"],
+            "issues": [233]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Show the saved selection without a success popup for an Account Home newsletter edit",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Leave the success message empty on the single switch and retain it in Manage.",
+            "gaps": ["G16"],
+            "issues": [233]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Keep Manage available to an unsubscribed reader with disabled email",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Derive the warning and Manage from delivery status independently of the switch.",
+            "gaps": ["G16"],
+            "issues": [233]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-suppressed-page.tsx",
+            "operation": "Return to an unselected newsletter after restoring delivery for an unsubscribed reader",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Refresh after removal, preserve the empty selection and keep the delivery notice on Account Home.",
+            "gaps": ["G16"],
+            "issues": [233]
+          },
+          {
+            "path": "clients/portal/src/components/frame.styles.ts",
+            "operation": "Keep a visible focus ring around the entire newsletter row after keyboard opt-in",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Outline the full row from the focused switch. apps/worker/src/members/account.tsx keeps the button focusable during a save.",
+            "gaps": ["G16"],
+            "issues": [233]
           }
         ]
       }
@@ -7918,7 +7976,7 @@
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
-          228, 229, 230
+          228, 229, 230, 233
         ],
         "operations": [
           {
@@ -14677,6 +14735,30 @@
             "target": "packages/database/src/members.ts · Clear only the local flag in D1 for the active session, member UUID and current address.",
             "gaps": ["G16"],
             "issues": [230]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/newsletters.js",
+            "operation": "Provide the public newsletter fields for the signed-in single switch",
+            "classification": "port",
+            "target": "packages/database/src/newsletter-directory.ts · Reuse the Content projection for active newsletters. apps/worker/src/members/preferences.ts keeps the smaller guest and preferences responses.",
+            "gaps": ["G16"],
+            "issues": [233]
+          },
+          {
+            "path": "ghost/core/server/services/members/account-service.ts",
+            "operation": "Read back the member after a newsletter-only edit while delivery is disabled",
+            "classification": "port",
+            "target": "apps/worker/src/members/preferences.ts · Validate the newsletter list and return the saved member with unchanged delivery and comment settings.",
+            "gaps": ["G16"],
+            "issues": [233]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+            "operation": "Replace the active newsletter selection by ID independently of the local delivery flag",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Apply the existing guarded D1 edit to the empty list or the one active ID without writing the delivery flag.",
+            "gaps": ["G16"],
+            "issues": [233]
           }
         ],
         "status": "in-progress",
@@ -14845,7 +14927,8 @@
           "#227 · G16a · migration/remediation/G16a-email-expiry.md · packages/parity/test/email-expiry.test.ts · Ghost and the Worker returned 302 with TOKEN_EXPIRED on the late first visit and success on the new request. The same member kept the full article and the owner stayed separate.",
           "#228 · G16a · migration/remediation/G16a-code-expiry.md · packages/parity/test/email-signout.test.ts · The original Worker returned 400. Ghost and the corrected Worker returned 200 followed by a 302 with TOKEN_EXPIRED. The Worker response prevents caching. The reader stayed signed out until a new request succeeded.",
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · packages/parity/test/email-disabled.test.ts · The original Worker reported normal delivery in both APIs. Both Ghost clients and the corrected Worker saw the disabled flag alongside active newsletter consent, with no change to the member or owner.",
-          "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · One DELETE returned 204 and a fresh GET returned 200. Member and Admin reads retained the same reader and choices with the delivery flag cleared. The owner kept separate access."
+          "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · One DELETE returned 204 and a fresh GET returned 200. Member and Admin reads retained the same reader and choices with the delivery flag cleared. The owner kept separate access.",
+          "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -15011,7 +15094,8 @@
           "#227 · G16a · migration/remediation/G16a-email-expiry.md · Independent review verified the initial 400, 111 deliberate differences and both restored visits per client. Prior cleanup can still cause a generic refusal.",
           "#228 · G16a · migration/remediation/G16a-code-expiry.md · Independent review verified the separate expiry result, unchanged conditions on redemption and 84 deliberate differences on each client. Pruned records remain separate.",
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · Independent review checked the individual and paged reads, omitted raw flag, unchanged writes and separate staff access. Provider suppression details remain separate.",
-          "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review checked the account guard and D1 write. apps/worker/test/member-email.test.ts and packages/database/test/members.test.ts cover sign-out, reassigned addresses, session checks and unchanged consent. Provider removal remains open."
+          "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review checked the account guard and D1 write. apps/worker/test/member-email.test.ts and packages/database/test/members.test.ts cover sign-out, reassigned addresses, session checks and unchanged consent. Provider removal remains open.",
+          "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent code review checked the public fields, ID validation and reader precondition. The Worker test checks the compact guest response on either side of a signed-in read. Provider removal remains open."
         ]
       }
     },

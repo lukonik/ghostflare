@@ -5,6 +5,7 @@ import {
   editMember,
   getMemberByUuid,
   listNewsletters,
+  listPortalNewsletters,
   type MemberChanges,
   type MemberProfile,
   type Newsletter,
@@ -27,15 +28,26 @@ const invalidList = () =>
 const signupChoices = z.array(z.object({ name: z.string().min(1) }));
 const updateChoices = z.array(z.object({ id: z.string().min(1) }));
 
-function newsletterFields({ id, uuid, name, description, sort_order }: Newsletter) {
+function newsletterFields({
+  id,
+  uuid,
+  name,
+  description,
+  sort_order,
+}: Pick<Newsletter, "id" | "uuid" | "name" | "description" | "sort_order">) {
   return { id, uuid, name, description, sort_order };
 }
 
-export async function portalNewsletters({ env, origin }: Members) {
+export async function portalNewsletters(ctx: Members) {
+  const { env, origin } = ctx;
   const [site, newsletters] = await Promise.all([
     publicationSettings(env.DB),
-    listNewsletters(env.DB),
+    listPortalNewsletters(env.DB),
   ]);
+  // Only the signed-in Account Home switch sends the complete Content row.
+  // Keep the compact projection for guests and the preferences screen.
+  const singleSwitch =
+    newsletters.length === 1 && site.comments_enabled === "off" && (await readMemberSession(ctx));
   return json({
     title: site.title,
     support_email_address: supportAddress(site.members_support_address, origin),
@@ -44,10 +56,12 @@ export async function portalNewsletters({ env, origin }: Members) {
     portal_name: site.portal_name,
     ...signupSettings(site.members_signup_access),
     accent_color: "#ff1a75",
-    newsletters: newsletters.map((item) => ({
-      ...newsletterFields(item),
-      subscribe_on_signup: item.subscribe_on_signup,
-    })),
+    newsletters: singleSwitch
+      ? newsletters
+      : newsletters.map((item) => ({
+          ...newsletterFields(item),
+          subscribe_on_signup: item.subscribe_on_signup,
+        })),
   });
 }
 

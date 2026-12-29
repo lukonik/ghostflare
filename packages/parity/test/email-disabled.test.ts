@@ -19,7 +19,15 @@ import { pinnedPortal } from "../subscriber-browsers";
 const changed = import.meta.env.MODE === "changed";
 const client = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
 const visits = viewports.flatMap((viewport) =>
-  ["ordinary", "disabled", "restore", "single-back", "single-enable"].map((visit) => ({
+  [
+    "ordinary",
+    "disabled",
+    "restore",
+    "single-back",
+    "single-enable",
+    "single-rejoin",
+    "single-unselected",
+  ].map((visit) => ({
     viewport,
     visit,
     scene: visit + "-" + viewport.width,
@@ -55,7 +63,9 @@ async function subscribeToOnlyNewsletter(staff: Page, reader: Page, mailUrl: str
 test.each(visits)("Account Home email delivery / $scene", async ({ viewport, visit, scene }) => {
   const disabled = visit !== "ordinary";
   const single = visit.startsWith("single-");
-  const restore = visit === "restore" || visit === "single-enable";
+  const unselected = visit === "single-unselected";
+  const change = unselected || visit === "single-rejoin";
+  const restore = visit === "restore" || visit === "single-enable" || unselected;
   await withMemberPublication(
     async ({ page: staff, password, owner, openViewer, mailUrl, origin, disableMemberEmail }) => {
       await staffLogin(staff, fixture.email, password);
@@ -73,6 +83,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       if (disabled) await disableMemberEmail(id);
 
       const profilePath = "/members/api/member/";
+      const put = "PUT " + profilePath;
       const remove = "DELETE " + profilePath + "suppression/";
       const writes: string[] = [];
       const sequence: string[] = [];
@@ -86,6 +97,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       await routeAssets(reader, pinnedPortal);
       await reader.bringToFront();
       const portal = portalRoot(reader);
+      const toggle = portal.locator("[aria-pressed]").filter({ hasText: "Email newsletter" });
       const manage = portal.getByRole("button").filter({ hasText: "Manage" });
       const warning =
         viewport.width === 390
@@ -100,7 +112,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         });
       }
 
-      async function verify(stage: string, suppressed: boolean) {
+      async function verify(stage: string, suppressed: boolean, selected = true) {
         expect(await identity(reader, true, readerEmail)).toBe(uuid);
         const profile = await json(
           await reader.request.get("/members/api/member/"),
@@ -111,7 +123,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         expect(directory).toHaveLength(1);
         const [entry] = directory;
         expect(entry.id).toBe(id);
-        expect(entry.subscribed).toBe(true);
+        expect(entry.subscribed).toBe(selected);
         expect(profile.subscribed).toBe(false);
         for (const [source, member] of [
           ["Profile", profile],
@@ -123,7 +135,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
             status: "free",
             name: null,
             enable_comment_notifications: true,
-            newsletters,
+            newsletters: selected ? newsletters : [],
             subscriptions: [],
           });
           expect(member).not.toHaveProperty("email_disabled");
@@ -144,20 +156,23 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         expect.soft(changed ? [] : inboxes, stage + " mail").toEqual(initialMail);
       }
 
-      async function home(stage: string, suppressed: boolean) {
+      async function home(stage: string, suppressed: boolean, selected = true) {
         await portal.getByText("Your account", { exact: true }).waitFor();
         await portal.getByText(readerEmail, { exact: true }).waitFor();
         if (single) {
-          const toggle = portal.locator("[aria-pressed]").filter({ hasText: "Email newsletter" });
           await toggle.waitFor();
           expect(await toggle.isEnabled()).toBe(true);
-          expect(await toggle.innerText()).toMatch(/\bSubscribed\b/);
+          expect(await toggle.innerText()).toMatch(
+            selected ? /\bSubscribed\b/ : /\bUnsubscribed\b/,
+          );
           expect
             .soft(changed ? null : await toggle.getAttribute("aria-pressed"), stage + " switch")
-            .toBe("true");
+            .toBe(String(selected));
           const help = portal.getByRole("button", { name: "Not receiving emails?", exact: true });
-          expect.soft(!changed && (await help.isVisible()), stage + " shortcut").toBe(true);
-          expect(await help.isEnabled()).toBe(true);
+          expect
+            .soft(changed ? !selected : await help.isVisible(), stage + " shortcut")
+            .toBe(selected);
+          if (selected) expect(await help.isEnabled()).toBe(true);
           if (stage === "dismissed") {
             // After Re-enable the pointer can land on the switch as Home replaces Manage.
             const appearance = () =>
@@ -194,7 +209,72 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
             .soft(changed ? "Emails Manage" : visible, stage + " row")
             .toBe("Emails " + description + " Manage");
         }
+        if (change && stage !== "success") {
+          const notices = portal
+            .locator(
+              '[data-testid^="popup-notification"], [aria-label="Close notification"], [role="alert"]',
+            )
+            .filter({ visible: true });
+          expect.soft(changed ? 1 : await notices.count(), stage + " without notice").toBe(0);
+        }
         await capture(stage);
+      }
+
+      async function changeSelection(selected: boolean) {
+        const stage = selected ? "rejoined" : "left";
+        const selection = selected ? newsletters : [];
+        // Account Home sends the public directory entry, whereas the separate
+        // preferences page sends only IDs. Compare this publication's own row.
+        let rows: unknown[] = [];
+        if (selected) {
+          const key = (await (await fetch(origin + "/")).text()).match(
+            /data-key="([a-f0-9]+)"/,
+          )?.[1];
+          assert(key, "Expected a publication key");
+          const response = await fetch(
+            origin + "/ghost/api/content/newsletters/?limit=100&key=" + key,
+          );
+          expect(response.status).toBe(200);
+          rows = (await response.json()).newsletters;
+          expect(rows).toMatchObject(newsletters);
+        }
+        sequence.length = 0;
+        const [saved] = await Promise.all([
+          reader.waitForResponse(
+            (r) => r.url() === origin + profilePath && r.request().method() === "PUT",
+          ),
+          selected
+            ? toggle.press(viewport.width === 1280 ? "Enter" : "Space")
+            : toggle.getByText("Email newsletter", { exact: true }).click(),
+        ]);
+        const request = saved.request();
+        expect(request.headers()["content-type"]).toBe("application/json");
+        if (worker) expect(request.headers()["x-ghostflare-member"]).toBe(uuid);
+        expect
+          .soft(changed ? {} : request.postDataJSON(), stage + " selection")
+          .toEqual({ newsletters: rows });
+        expect(saved.status()).toBe(200);
+        const member = await saved.json();
+        expect(member).toMatchObject({
+          uuid,
+          email: readerEmail,
+          newsletters: selection,
+          enable_comment_notifications: true,
+          email_suppression: { suppressed: true, info: null },
+        });
+        await expect.poll(() => toggle.getAttribute("aria-pressed")).toBe(String(selected));
+        await home(stage, true, selected);
+        if (selected) {
+          const focus = await toggle.evaluate((el) => [
+            el.ownerDocument.activeElement === el,
+            el.matches(":focus-visible"),
+          ]);
+          expect
+            .soft(changed ? [] : focus, "Keyboard focus after opting back in")
+            .toEqual([true, true]);
+        }
+        await verify(stage, true, selected);
+        expect.soft(changed ? [] : sequence, stage + " without refresh").toEqual([put]);
       }
 
       async function choices() {
@@ -210,6 +290,20 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       await verify("before", disabled);
       await freshOpen(reader, "/#/portal/account");
       await home("initial", disabled);
+      if (change) {
+        await changeSelection(false);
+        await freshOpen(reader, "/#/portal/account");
+        await home("reopened-off", true, false);
+        await verify("reopened-off", true, false);
+        if (!unselected) {
+          await changeSelection(true);
+          await freshOpen(reader, "/#/portal/account");
+          await home("reopened", true);
+          await verify("reopened", true);
+          expect.soft(changed ? [] : writes, "Only two selections").toEqual([put, put]);
+          return;
+        }
+      }
       await manage.getByText("Manage", { exact: true }).click();
       const back = portal.getByRole("button", { name: "Back", exact: true });
       await back.waitFor();
@@ -285,7 +379,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         expect(profile).toMatchObject({
           uuid,
           email: readerEmail,
-          newsletters,
+          newsletters: unselected ? [] : newsletters,
           enable_comment_notifications: true,
         });
         expect
@@ -293,7 +387,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
           .toEqual({ suppressed: false, info: null });
         if (single) {
           expect.soft(!changed && notifiedBeforeRefresh, "Success before refresh").toBe(true);
-          await home("success", false);
+          await home("success", false, !unselected);
         } else {
           await portal.getByText("Email preferences", { exact: true }).waitFor();
           await choices();
@@ -320,24 +414,24 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         if (viewport.width === 1280) await close.click();
         await success.waitFor({ state: "hidden", timeout: 5000 });
         if (!single) await capture("preferences");
-        await verify("after restoring", false);
+        await verify("after restoring", false, !unselected);
       }
       if (!single || !restore) await back.click();
       const stillDisabled = disabled && !restore;
-      await home(single && restore ? "dismissed" : "back", stillDisabled);
+      await home(single && restore ? "dismissed" : "back", stillDisabled, !unselected);
       if (single && !restore)
         expect.soft(changed ? [remove] : sequence, "Back without refresh").toEqual([]);
       expect(await success.isVisible()).toBe(false);
-      await verify("after return", stillDisabled);
+      await verify("after return", stillDisabled, !unselected);
       await freshOpen(reader, "/#/portal/account");
-      await home("reopened", stillDisabled);
+      await home("reopened", stillDisabled, !unselected);
       expect(await success.isVisible()).toBe(false);
-      await verify("reopened", stillDisabled);
+      await verify("reopened", stillDisabled, !unselected);
       expect
         .soft(changed ? ["PUT"] : writes, restore ? "Restore once" : "Read-only visit")
-        .toEqual(restore ? [remove] : []);
+        .toEqual(unselected ? [put, remove] : restore ? [remove] : []);
     },
-    { port: single ? 3021 : 3015 },
+    { port: change ? 3023 : single ? 3021 : 3015 },
   );
 });
 

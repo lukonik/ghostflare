@@ -351,6 +351,14 @@
       position: absolute;
       inset: 0;
     }
+    & [aria-pressed]:focus-visible {
+      outline: none;
+    }
+    & [aria-pressed]:focus-visible::before {
+      border-radius: 0 0 8px 8px;
+      outline: 2px solid var(--member-accent, #17191c);
+      outline-offset: -2px;
+    }
     & .member-toggle {
       position: absolute;
       width: 44px;

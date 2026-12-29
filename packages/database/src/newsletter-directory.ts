@@ -34,6 +34,17 @@ const fields = {
   updated_at: sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', newsletters.updated_at)`,
 };
 
+// Portal needs the same public fields as Content, but keeps its full active
+// directory and existing order even when there are more than 100 newsletters.
+export function listPortalNewsletters(binding: D1Database) {
+  return drizzle(binding)
+    .select(fields)
+    .from(newsletters)
+    .where(eq(newsletters.status, "active"))
+    .orderBy(newsletters.sort_order, newsletters.id)
+    .all();
+}
+
 function fieldName(key: string) {
   return key.toLowerCase().replace(/^newsletters\./, "");
 }

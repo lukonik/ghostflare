@@ -8905,6 +8905,62 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 233,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-newsletter-action.tsx",
+        "Toggle the sole newsletter by click or keyboard and offer help only while selected",
+      ],
+      [
+        "clients/portal/src/utils/helpers.js",
+        "Choose the active site newsletter when opting back in without enabling delivery",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Submit the complete public newsletter row or an empty array as the sole member edit",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Show the saved selection without a success popup for an Account Home newsletter edit",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Keep Manage available to an unsubscribed reader with disabled email",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.tsx",
+        "Return to an unselected newsletter after restoring delivery for an unsubscribed reader",
+      ],
+      [
+        "clients/portal/src/components/frame.styles.ts",
+        "Keep a visible focus ring around the entire newsletter row after keyboard opt-in",
+      ],
+    ],
+  },
+  {
+    issue: 233,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/newsletters.js",
+        "Provide the public newsletter fields for the signed-in single switch",
+      ],
+      [
+        "ghost/core/server/services/members/account-service.ts",
+        "Read back the member after a newsletter-only edit while delivery is disabled",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Replace the active newsletter selection by ID independently of the local delivery flag",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -38,6 +38,7 @@ beforeEach(async () => {
   await DB.batch([
     DB.prepare("DELETE FROM member_verification"),
     DB.prepare("DELETE FROM member_user"),
+    DB.prepare("DELETE FROM newsletters WHERE slug = 'digest'"),
     DB.prepare("DELETE FROM staff_session"),
     DB.prepare("DELETE FROM staff_limit"),
   ]);
@@ -647,6 +648,49 @@ test("adding a newsletter keeps the pending email change and both selections", a
     email: newEmail,
     newsletters,
   });
+});
+
+test("only the signed-in single switch needs the public newsletter record", async () => {
+  const { cookie, reader } = await signup();
+  const [primary] = reader.newsletters;
+  const directory = async (session?: string) => {
+    const response = await request(
+      "/members/portal/newsletters/",
+      undefined,
+      session ? { cookie: session } : undefined,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    return (await response.json()).newsletters;
+  };
+  const compact = [
+    {
+      id: primary.id,
+      uuid: primary.uuid,
+      name: primary.name,
+      description: null,
+      sort_order: 0,
+      subscribe_on_signup: true,
+    },
+  ];
+  expect(await directory(cookie)).toEqual(compact);
+  await DB.prepare("UPDATE publication SET comments_enabled = 'off'").run();
+  try {
+    expect(await directory()).toEqual(compact);
+    expect(await directory(cookie)).toEqual([
+      {
+        ...compact[0],
+        slug: primary.slug,
+        visibility: primary.visibility,
+        sender_email: null,
+        created_at: expect.any(String),
+        updated_at: expect.any(String),
+      },
+    ]);
+    expect(await directory()).toEqual(compact);
+  } finally {
+    await DB.prepare("UPDATE publication SET comments_enabled = 'all'").run();
+  }
 });
 
 test.each(["off", "on"])(
