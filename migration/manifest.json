@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308, 313
+          297, 301, 303, 300, 305, 306, 308, 313, 307
         ],
         "operations": [
           {
@@ -2552,6 +2552,22 @@
             "target": "packages/parity/test/admin-site-history.test.ts · Compare the original tab, remaining pages, drawer and focus at desktop and phone widths.",
             "gaps": ["G15"],
             "issues": [313]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/components/publish-at-options.tsx",
+            "operation": "Hold the preceding Auckland day at 02:35 in a UTC browser before editing only the date",
+            "classification": "adapt",
+            "target": "packages/parity/test/scheduling-auckland-picker.test.ts · Read the saved zone as a fresh Owner and guard the saved web draft against changes through dismissal.",
+            "gaps": ["G07"],
+            "issues": [307]
+          },
+          {
+            "path": "clients/admin/src/editor/date-time-picker.tsx",
+            "operation": "Observe the skipped and repeated 02:35 on date blur and recover on that day at 04:35",
+            "classification": "adapt",
+            "target": "packages/parity/test/scheduling-auckland-picker.test.ts · Measure the minute, abbreviation, invalid fields and exact alert before Continue.",
+            "gaps": ["G07"],
+            "issues": [307]
           }
         ],
         "status": "in-progress",
@@ -2640,7 +2656,8 @@
           "#305 · G18c · migration/remediation/G18c-shared-views.md · packages/parity/host/test/shared-views.test.ts · Compare static and deferred settings, two lists, repeated and malformed declarations, replacement and reset with a fixed clock.",
           "#306 · G04e · migration/remediation/G04e-draft-feature-editor.md · packages/parity/test/editor-feature-image.test.ts · Compare four independent Owner drafts, guest denial, writes, Admin readback and desktop captures. The strict Worker comparison exposes eight differences.",
           "#308 · G18c · migration/remediation/G18c-user-preferences.md · packages/parity/host/test/edit-user-preferences.test.ts · Compare eleven predicates, eight JSON bodies and invalid JSON, concurrent calls, role isolation, exhaustion and request bytes.",
-          "#313 · G15a · migration/remediation/G15a-site-history.md · packages/parity/test/admin-site-history.test.ts · Compare a real Owner click and two original-tab history actions after Tags and Posts. The Worker exposes a different history and no embedded preview."
+          "#313 · G15a · migration/remediation/G15a-site-history.md · packages/parity/test/admin-site-history.test.ts · Compare a real Owner click and two original-tab history actions after Tags and Posts. The Worker exposes a different history and no embedded preview.",
+          "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · packages/parity/test/scheduling-auckland-picker.test.ts · Ghost advanced the gap and displayed the earlier fold abbreviation. The Worker refused the gap and showed the later abbreviation. Both recovered without changing the draft."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2729,7 +2746,8 @@
           "#305 · G18c · migration/remediation/G18c-shared-views.md · Independent review compared fresh pin and host stores, identity, omission and slug reuse. No new upstream example count, writes or browser claim.",
           "#306 · G04e · migration/remediation/G04e-draft-feature-editor.md · Independent review checked the upload and save paths, empty controls and settled states. Visual review confirmed the absent action, image and alt controls. Captions, removal and other roles remain open.",
           "#308 · G18c · migration/remediation/G18c-user-preferences.md · Independent in-memory review checked 384 predicate combinations and nine valid payloads. The host checks add no upstream example count or HTTP claim.",
-          "#313 · G15a · migration/remediation/G15a-site-history.md · Independent review checked private paired scenes and the separate Worker tab. Keep long-page scrolling, later navigation and other roles separate."
+          "#313 · G15a · migration/remediation/G15a-site-history.md · Independent review checked private paired scenes and the separate Worker tab. Keep long-page scrolling, later navigation and other roles separate.",
+          "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · Independent review checked the seven-day threshold, mutation guard and six private pairs. No persisted instant was inferred."
         ]
       }
     },
@@ -9172,7 +9190,7 @@
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
-          310, 314
+          310, 314, 311, 315, 317, 318
         ],
         "operations": [
           {
@@ -16563,6 +16581,70 @@
             "target": "packages/parity/test/site-export-routes.test.ts · Check both names, sizes, CRCs, uncompressed bytes and draft stability. No Worker ZIP is available.",
             "gaps": ["G11"],
             "issues": [314]
+          },
+          {
+            "path": "ghost/core/server/auth/setup.ts",
+            "operation": "Validate and trim the first description before creating the Owner and sending the welcome",
+            "classification": "adapt",
+            "target": "packages/parity/test/setup-description.test.ts · Test oversized input, the last valid length with a trailing space and a fresh valid request on another publication.",
+            "gaps": ["G13"],
+            "issues": [311]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/setup.test.ts",
+            "operation": "Preserve first setup availability after invalid input and verify settings and mailbox after restart",
+            "classification": "adapt",
+            "target": "packages/parity/test/setup-description.test.ts · Check the validation property, repeated setup denial, saved description and local messages.",
+            "gaps": ["G13"],
+            "issues": [311]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/stats.js",
+            "operation": "Check access to top commenters filtered by report count for six staff roles and a guest",
+            "classification": "adapt",
+            "target": "packages/parity/test/top-commenters.test.ts · Repeat each UTC range and compare HTTP status, media type and error type.",
+            "gaps": ["G10"],
+            "issues": [315]
+          },
+          {
+            "path": "ghost/core/server/services/stats/comments-analytics.ts",
+            "operation": "Select only a reported commenter with a null name and avatar and exclude a second visible commenter",
+            "classification": "adapt",
+            "target": "packages/parity/test/top-commenters.test.ts · Check ordered identities, totals, empty ranges and unchanged comments and reports.",
+            "gaps": ["G10"],
+            "issues": [315]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/themes.js",
+            "operation": "Browse the default theme manifests and request bundled Casper as guest and Owner before uploading any theme",
+            "classification": "adapt",
+            "target": "packages/parity/test/bundled-theme-activation.test.ts · Check both lists, the active theme and the activation response.",
+            "gaps": ["G05"],
+            "issues": [317]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/themes.test.js",
+            "operation": "Verify public theme identity and a same-origin asset across guest denial and the Owner activation attempt",
+            "classification": "adapt",
+            "target": "packages/parity/test/bundled-theme-activation.test.ts · Repeat the public read and active theme check without following asset redirects.",
+            "gaps": ["G05"],
+            "issues": [317]
+          },
+          {
+            "path": "ghost/core/server/services/posts-public/index.ts",
+            "operation": "Withdraw a public post while a cold Content list fill is waiting to enter the configured store",
+            "classification": "adapt",
+            "target": "packages/parity/test/cache-withdrawal.test.ts · Verify a real MemoryCache reset, one release and two subsequent hits beside a default Ghost control.",
+            "gaps": ["G06"],
+            "issues": [318]
+          },
+          {
+            "path": "ghost/test/e2e-server/public-response-caches.isolated.test.ts",
+            "operation": "Distinguish disabled cache reads from a cold boot with the posts public cache enabled during withdrawal",
+            "classification": "adapt",
+            "target": "packages/parity/test/cache-withdrawal.test.ts · Compare effective adapter, anonymous lists and slug reads, and the Worker revision on the second reader.",
+            "gaps": ["G06"],
+            "issues": [318]
           }
         ],
         "status": "in-progress",
@@ -16766,7 +16848,11 @@
           "#295 · G04e · migration/remediation/G04e-local-png-size.md · packages/parity/test/local-feature-metadata.test.ts · Require the original ten strict HTML comparisons plus page-first reuse of identical bytes at a new URL, two boundary widths and a processed replacement. Verify fresh and warm reads.",
           "#312 · G03a · migration/remediation/G03a-google-docs-source.md · packages/parity/test/google-docs-source.test.ts · Ghost accepts both methods on posts and pages. The Worker returns four validation errors and keeps the prior records.",
           "#310 · G12e · migration/remediation/G12e-redirect-yaml.md · packages/parity/test/redirect-yaml.test.ts · Exercise authenticated and anonymous requests before and after the failed replacement. Strict Worker mode exposes ten differences.",
-          "#314 · G11a · migration/remediation/G11a-site-export-routes.md · packages/parity/test/site-export-routes.test.ts · Compare default routing files before and after both downloads. Strict Worker mode exposes nine differences."
+          "#314 · G11a · migration/remediation/G11a-site-export-routes.md · packages/parity/test/site-export-routes.test.ts · Compare default routing files before and after both downloads. Strict Worker mode exposes nine differences.",
+          "#311 · G13a · migration/remediation/G13a-setup-description.md · packages/parity/test/setup-description.test.ts · Ghost refused oversized input with 422. The Worker returned 201 and denied the retry. It kept the default description without a captured welcome on both publications.",
+          "#315 · G10b · migration/remediation/G10b-top-commenters.md · packages/parity/test/top-commenters.test.ts · Ghost returned one qualifying commenter or an empty range to three roles, denying the rest. Worker staff requests each returned 404. Both denied the guest.",
+          "#317 · G05a · migration/remediation/G05a-bundled-theme-activation.md · packages/parity/test/bundled-theme-activation.test.ts · Ghost activated Casper 5.12.5. The Worker retained Source 1.7.7 with a missing-directory validation error. Both denied the guest.",
+          "#318 · G06a · migration/remediation/G06a-cache-withdrawal.md · packages/parity/test/cache-withdrawal.test.ts · Only configured Ghost served the withdrawn marker twice. The Worker advanced its revision and returned a clean miss then a clean hit. Both slugs returned 404 on all three publications."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -16967,7 +17053,11 @@
           "#295 · G04e · migration/remediation/G04e-local-png-size.md · Independent review checked local reads, scope, first-use variation, privacy and paired views. Other formats, replacements at the same key, multiple regions and simultaneous fills remain separate.",
           "#312 · G03a · migration/remediation/G03a-google-docs-source.md · Independent review checked the four strict differences, public denial, collection IDs and complete draft preservation. Other markup and editor paste remain separate.",
           "#310 · G12e · migration/remediation/G12e-redirect-yaml.md · Independent review required a measured missing-handler control and distinct altered results on both targets. No successful Worker parsing or rollback claim.",
-          "#314 · G11a · migration/remediation/G11a-site-export-routes.md · Independent review checked the ZIP reader with altered sizes, checksums, count and an extra entry. This case cannot establish mid-stream recovery or complete site export support."
+          "#314 · G11a · migration/remediation/G11a-site-export-routes.md · Independent review checked the ZIP reader with altered sizes, checksums, count and an extra entry. This case cannot establish mid-stream recovery or complete site export support.",
+          "#311 · G13a · migration/remediation/G13a-setup-description.md · Independent review confirmed the bounded mailbox wait after every 201 and distinct altered observations. Later delivery remains unchecked.",
+          "#315 · G10b · migration/remediation/G10b-top-commenters.md · Independent review checked the separate sessions, twelve strict staff differences and preserved report state. The missing endpoint leaves staff access unresolved.",
+          "#317 · G05a · migration/remediation/G05a-bundled-theme-activation.md · Independent review distinguished the two gitlinks, fixture versions and packaged versions. No Worker Casper page or complete asset comparison was possible.",
+          "#318 · G06a · migration/remediation/G06a-cache-withdrawal.md · Independent review checked real adapter calls, the hold and reset order, duplicate protection and bounded cleanup. No change to cache policy."
         ]
       }
     },
@@ -20775,13 +20865,33 @@
         "classification": "retire",
         "rationale": "The contributor CLI has no publication interface. Verify startup and synthetic fixtures in the parity harness and compare email previews for the golden post.",
         "gaps": ["G08", "G18"],
-        "issues": [7, 34],
+        "issues": [7, 34, 316],
         "status": "in-progress",
         "evidence": [
-          "#7 · migration/sessions/phase-4.md · The isolated Compose startup and synthetic owner and post worked without the contributor CLI. The staff API returned a null email after web-only publication. Golden email preview comparison remains open."
+          "#7 · migration/sessions/phase-4.md · The isolated Compose startup and synthetic owner and post worked without the contributor CLI. The staff API returned a null email after web-only publication. Golden email preview comparison remains open.",
+          "#316 · G18a · migration/remediation/G18a-newsletter-golden-preview.md · packages/parity/test/newsletter-golden-preview.test.ts · Ghost preserved the exact golden tree and rendered both segments. The Worker rejected both creates at lexical validation. Only the plain control reached cleanup on the Worker."
         ],
         "review": [
-          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open."
+          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
+          "#316 · G18a · migration/remediation/G18a-newsletter-golden-preview.md · Independent review checked the sealed transport and both cleanup paths. The copied 500 does not exercise a renderer crash. CLI retirement remains open."
+        ],
+        "operations": [
+          {
+            "path": "tools/gx/generate-golden-email.ts",
+            "operation": "Exercise the golden draft and both preview segments through a disposable Owner session",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-golden-preview.test.ts · Verify local transport before reading the pinned fixture and compare public and paid visibility.",
+            "gaps": ["G18"],
+            "issues": [316]
+          },
+          {
+            "path": "tools/gx/test/golden-email.test.ts",
+            "operation": "Delete the temporary draft after a refused preview and after a simulated preview error",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-golden-preview.test.ts · Check real refusal and a copied 500 on a supported draft, guest denial, deletion and the original IDs.",
+            "gaps": ["G18"],
+            "issues": [316]
+          }
         ]
       }
     },

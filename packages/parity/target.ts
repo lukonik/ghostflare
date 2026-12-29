@@ -39,23 +39,48 @@ export function ghostFixtureSql(compose: (...args: string[]) => void) {
   };
 }
 
-export function disposableGhost(port: number) {
+export function disposableGhost(port: number, cacheProbe?: "default" | "memory") {
   const project = "ghostflare-parity-" + randomUUID();
   const origin = "http://127.0.0.1:" + port;
+  const configured =
+    cacheProbe === "memory"
+      ? `      hostSettings__postsPublicCache__enabled: "true"
+      adapters__cache__postsPublic__active: MemoryCache
+`
+      : "";
+  const probe = cacheProbe
+    ? `    command: ["node", "--require=/parity/ghost-cache.cjs", "current/index.js"]
+    volumes:
+      - type: bind
+        source: ${JSON.stringify(fileURLToPath(new URL("./ghost-cache.cjs", import.meta.url)))}
+        target: /parity/ghost-cache.cjs
+        read_only: true
+`
+    : "";
   function compose(...args: string[]) {
-    execFileSync("docker", ["compose", "-p", project, "-f", "compose.yaml", "-f", "-", ...args], {
-      cwd: fileURLToPath(new URL("../../reference/", import.meta.url)),
-      input: `services:
+    return execFileSync(
+      "docker",
+      ["compose", "-p", project, "-f", "compose.yaml", "-f", "-", ...args],
+      {
+        cwd: fileURLToPath(new URL("../../reference/", import.meta.url)),
+        input: `services:
   ghost:
     ports: !override ["127.0.0.1:${port}:2368"]
     environment:
       url: ${origin}
-`,
-      stdio: ["pipe", "inherit", "inherit"],
-    });
+${configured}${probe}`,
+        stdio: ["pipe", cacheProbe && args[0] === "exec" ? "pipe" : "inherit", "inherit"],
+        timeout: cacheProbe ? (args[0] === "exec" ? 6000 : 40000) : undefined,
+      },
+    );
   }
   return {
     origin,
+    cacheControl(command: string) {
+      if (!cacheProbe) throw new Error("Expected the disposable cache fixture");
+      const result = compose("exec", "-T", "ghost", "node", "/parity/ghost-cache.cjs", command);
+      return JSON.parse(result.toString());
+    },
     start() {
       console.log("Temporary Compose project", project);
       compose("up", "-d", "--wait");

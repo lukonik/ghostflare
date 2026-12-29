@@ -239,6 +239,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05a · Bundled Casper activation before uploads · [#317](https://github.com/lukonik/ghostflare/issues/317) · 29 December 2026.** The [bundled theme comparison](remediation/G05a-bundled-theme-activation.md) found Source 1.7.7 on both publications. Ghost also offered and activated Casper 5.12.5. The Worker listed only Source and refused Casper with 422. Casper, asset equivalence and gated rendering remain open.
+
 **G05f · Read more spacing · [#130](https://github.com/lukonik/ghostflare/issues/130) · 27 December 2026.** The [54 views per site](remediation/G05f-read-more.md) resolve the surrounding gaps in the [#129 finding](remediation/G06b-preview-readers.md#review-and-limits) at 1280 and 390 pixels. Ghost left 48 pixels for discussion on full previews with commenting enabled even when its script was blocked. The Worker omitted this space. Above live discussion it used 80 pixels on desktop. Both gaps now measure 48 pixels. Both sites leave 120 pixels before Read more. Restricted prompts and posts with commenting off have only the 120-pixel gap. Related excerpts and locks follow the reader. Other Source layouts remain open.
 
 **G05f · Below the article after a draft rename · Compared in #130.** In [four public post pairs](remediation/G12d-title-edits.md#review-and-limits), Ghost showed related reading and the Worker showed the discussion prompt. With matched posts, image and commenting policy, [blocking the external script](remediation/G05f-read-more.md#discussion-and-assets) reproduced that difference. Both sites still showed all four related cards. Providing the local app restored the Ghost discussion. The broken starter thumbnail in the original captures was absent from the matched fixture.
@@ -288,6 +290,8 @@ The original tests covered anonymous and free-member sessions, short paragraphs 
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**G06a · A delayed Content list fill during withdrawal · [#318](https://github.com/lukonik/ghostflare/issues/318) · 29 December 2026.** The [delayed cache fill](remediation/G06a-cache-withdrawal.md) returned the withdrawn marker twice on explicitly configured Ghost after a real cache reset. Default Ghost omitted it. The Worker stored the late fill under the old revision and omitted the marker on both reads. Keep the revision guard pending policy review.
 
 **G06b · Reader controls on a shared preview · [#129](https://github.com/lukonik/ghostflare/issues/129) · 27 December 2026.** In the [90 views per site](remediation/G06b-preview-readers.md), only paid and Harbor Pass previews showed the protected draft paragraph. When the paragraph was hidden, guests saw Subscribe now and Sign in. Both signed-in readers saw Upgrade your account. Granting and revoking Harbor Pass for one reader changed only that reader’s paid related card. The selected-tier card stayed locked for everyone. Both anonymous slugs stayed private. The full preview’s [Read more placement](#g05) remains open.
 
@@ -366,6 +370,8 @@ The [cache comparison](../packages/parity/test/cache.test.ts) uses two local Wor
 The [moderation check](../packages/parity/test/comments-api.test.ts) repeats reads with and without member identity. A hidden leaf disappears, a hidden parent remains redacted above its visible replies and a nested reply loses its snippet. The pinned Docker service returned 200 with null HTML on a direct read after deletion despite the deleted-row guard in `getReadableCommentByID`. The Worker follows that observation and omits the deleted leaf from lists. Unpublished posts are withheld. Reader responses bypass shared caching. Comments switched off still retain counts. See `ghost/test/e2e-api/members-comments/post-access.test.js` and [batch 19](sessions/phase-7.md#batch-19--post-discussion-and-moderation). No exception was approved.
 
 ### G07
+
+**G07b · Holding 02:35 across Auckland clock changes · [#307](https://github.com/lukonik/ghostflare/issues/307) · 29 December 2026.** The [desktop picker](remediation/G07b-scheduling-auckland-picker.md) moved the skipped minute to 03:35 NZDT on Ghost. The Worker rejected 02:35. For the repeated minute Ghost showed NZDT and the Worker showed NZST. Both recovered without writes. The interpretation of a changed date remains open.
 
 **G07b · Whole seconds at web confirmation · [#300](https://github.com/lukonik/ghostflare/issues/300) · 29 December 2026.** The [web schedule correction](remediation/G07b-web-confirmation.md) resolves the three early refusals after a post reaches review. Keep picker timing, pages, newsletter schedules, mobile, pending saves and clock changes separate.
 
@@ -452,6 +458,8 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 - **Coverage.** The [D1 constraint](../packages/database/migrations/0024_webhooks.sql) also rejects duplicate destinations on edit. The baseline checks duplicates on creation. Use the direct webhook routes to add or edit a destination. Integration edits support an unchanged list or an empty list. Nested replacements, the Admin settings screen, other resource types, scheduled changes on Ghost, rich post and relation variants, every author and tier field, and forced draft revisions remain open. Upgrades cannot recreate previous Lexical versions. Pruning or deletion can shorten a delayed payload. Large histories and hosted limits need measurements. Delivery is best effort with no durable replay. A scheduled event skips a post that already changed again. No exception was approved.
 
 ### G10
+
+**G10b · Reported comments in staff rankings · [#315](https://github.com/lukonik/ghostflare/issues/315) · 29 December 2026.** The [role comparison](remediation/G10b-top-commenters.md) returned one reported commenter on Ghost for Owner, Administrator and Super Editor. The Worker returned an empty 404 for all six staff roles. Guest denial matched. Ranking and permissions remain open.
 
 **G10a · Report identifiers · [#64](remediation/G06c-reports.md).** The [staff comparison](../packages/parity/test/report-uuid.test.ts) verified Admin UUID filters, visitor counts and history for a post and page on Ghost 6.85.0 and the Worker. See [G06c](#g06) for the separate decision about direct provider identifiers. The earlier #37 limits on collection, outages and time zones still apply.
 
@@ -576,6 +584,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Routing** · #27, #29, #30, #39. Check cold and repeated requests. Compare missing API and media responses, Admin deep links, custom permalinks and feeds. Detect a theme fallback swallowing errors or request state crossing viewers.
 
 ### G13
+
+**G13a · First setup description and retry · [#311](https://github.com/lukonik/ghostflare/issues/311) · 29 December 2026.** The [setup comparison](remediation/G13a-setup-description.md) found that Ghost rejects 201 letters and stores 200 after trimming. The Worker configures the site on the oversized attempt, keeps the default description and sends no observed welcome. Validation, persistence and welcome behavior remain open.
 
 **Local installation · #43.** The [two-publication rehearsal](../packages/parity/README.md#compare-independent-installations) compares fresh setup, publication, restart and separate content stores on Ghost with SQLite and the built Worker with local Wrangler bindings. Ghost's `ghost/core/server/auth/setup.ts` rewrites starter content, including **Coming soon**. The Worker starts without those fixtures. The comparison follows the owners' new posts. Sample pages, welcome mail, optional setup fields and the production MySQL image boot check remain outside that evidence. Local state directories demonstrate isolation on this host. They do not verify hosted resource assignment, cloud limits, deployment or upgrades of existing installations. No exception was approved.
 
@@ -1135,6 +1145,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18a · The contributor golden email preview · [#316](https://github.com/lukonik/ghostflare/issues/316) · 29 December 2026.** The [golden draft comparison](remediation/G18a-newsletter-golden-preview.md) preserved all 30 top-level nodes on Ghost and checked both preview formats and audience markers. The Worker rejected the fixture with 422 before preview. Keep G08b and the tooling retirement decision open.
 
 **G18c · Admin startup responses for user preferences · [#308](https://github.com/lukonik/ghostflare/issues/308) · 29 December 2026.** The [in-memory comparison](remediation/G18c-user-preferences.md) matched the method, path prefix, first-user overlay and request cloning on the pin and host. Routing, caching and actual preference writes remain separate.
 

@@ -10894,6 +10894,102 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 307,
+    finding: "G07b",
+    group: "clients/admin",
+    tests: ["scheduling-auckland-picker.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/publish/components/publish-at-options.tsx",
+        "Hold the preceding Auckland day at 02:35 in a UTC browser before editing only the date",
+      ],
+      [
+        "clients/admin/src/editor/date-time-picker.tsx",
+        "Observe the skipped and repeated 02:35 on date blur and recover on that day at 04:35",
+      ],
+    ],
+  },
+  {
+    issue: 311,
+    finding: "G13a",
+    group: "ghost",
+    tests: ["setup-description.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/auth/setup.ts",
+        "Validate and trim the first description before creating the Owner and sending the welcome",
+      ],
+      [
+        "ghost/test/e2e-api/admin/setup.test.ts",
+        "Preserve first setup availability after invalid input and verify settings and mailbox after restart",
+      ],
+    ],
+  },
+  {
+    issue: 315,
+    finding: "G10b",
+    group: "ghost",
+    tests: ["top-commenters.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/stats.js",
+        "Check access to top commenters filtered by report count for six staff roles and a guest",
+      ],
+      [
+        "ghost/core/server/services/stats/comments-analytics.ts",
+        "Select only a reported commenter with a null name and avatar and exclude a second visible commenter",
+      ],
+    ],
+  },
+  {
+    issue: 316,
+    finding: "G18a",
+    group: "tools/gx",
+    tests: ["newsletter-golden-preview.test.ts"],
+    operations: [
+      [
+        "tools/gx/generate-golden-email.ts",
+        "Exercise the golden draft and both preview segments through a disposable Owner session",
+      ],
+      [
+        "tools/gx/test/golden-email.test.ts",
+        "Delete the temporary draft after a refused preview and after a simulated preview error",
+      ],
+    ],
+  },
+  {
+    issue: 317,
+    finding: "G05a",
+    group: "ghost",
+    tests: ["bundled-theme-activation.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/themes.js",
+        "Browse the default theme manifests and request bundled Casper as guest and Owner before uploading any theme",
+      ],
+      [
+        "ghost/test/e2e-api/admin/themes.test.js",
+        "Verify public theme identity and a same-origin asset across guest denial and the Owner activation attempt",
+      ],
+    ],
+  },
+  {
+    issue: 318,
+    finding: "G06a",
+    group: "ghost",
+    tests: ["cache-withdrawal.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/posts-public/index.ts",
+        "Withdraw a public post while a cold Content list fill is waiting to enter the configured store",
+      ],
+      [
+        "ghost/test/e2e-server/public-response-caches.isolated.test.ts",
+        "Distinguish disabled cache reads from a cold boot with the posts public cache enabled during withdrawal",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

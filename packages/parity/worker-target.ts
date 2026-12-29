@@ -24,7 +24,7 @@ export async function localPort() {
 // Run Vite's entire output, including lazy routes, on disposable local bindings.
 export async function workerPublication(
   settings: Record<string, string> = {},
-  secondReader = false,
+  secondReader: boolean | "cache-probe" = false,
   controlClock = false,
   https = false,
   restartable = false,
@@ -57,6 +57,18 @@ export async function workerPublication(
     BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
     ADMIN_ORIGIN: origin,
   };
+  const probe =
+    secondReader === "cache-probe"
+      ? {
+          "cache-reader.js": {
+            type: "esm" as const,
+            contents: readFileSync(new URL("./cache-reader.mjs", import.meta.url), "utf8").replace(
+              "./index.js",
+              "./" + entry,
+            ),
+          },
+        }
+      : undefined;
   const queue = (
     config.queues?.producers as { binding: string; queue: string }[] | undefined
   )?.find(({ binding }) => binding === "NEWSLETTER_QUEUE");
@@ -77,8 +89,13 @@ export async function workerPublication(
         compatibilityDate: config.compatibility_date,
         compatibilityFlags: config.compatibility_flags,
         manifest: {
-          mainModule: memberClock ? "member-clock.js" : entry,
-          modules,
+          mainModule:
+            name === "reader" && probe
+              ? "cache-reader.js"
+              : memberClock
+                ? "member-clock.js"
+                : entry,
+          modules: name === "reader" && probe ? { ...modules, ...probe } : modules,
         },
         assets: { directory: join(server, config.assets.directory), hasUserWorker: true },
         triggers:
