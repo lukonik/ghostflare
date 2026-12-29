@@ -18694,16 +18694,36 @@
         }
       },
       "work": {
-        "classification": "reuse",
-        "target": "Synthetic entity builders for paired browser and API fixtures. Check explicit overrides and response shapes.",
+        "classification": "port",
+        "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7],
-        "status": "planned",
+        "issues": [7, 249],
+        "status": "in-progress",
         "evidence": [
-          "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested."
+          "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
+          "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · packages/parity/host/test/boot.test.ts · Verify paired defaults, override precedence, isolated arrays and a failing copied title."
         ],
         "review": [
-          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open."
+          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
+          "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · Only selected Admin boot fields are covered. Theme fixtures, entity builders and response envelopes remain open."
+        ],
+        "operations": [
+          {
+            "path": "packages/testing/test-data/src/fixtures/index.ts",
+            "operation": "Merge selected Admin settings overrides and isolate blocked domains across builds",
+            "classification": "port",
+            "target": "packages/parity/host/boot-fixture.ts · Copy the merged synthetic settings before returning entries.",
+            "gaps": ["G18"],
+            "issues": [249]
+          },
+          {
+            "path": "packages/testing/test-data/src/fixtures/index.ts",
+            "operation": "Expose the same overridden labs in serialized settings and the Admin config object",
+            "classification": "port",
+            "target": "packages/parity/host/boot-fixture.ts · Give labs precedence over the settings map and isolate the config object.",
+            "gaps": ["G18"],
+            "issues": [249]
+          }
         ]
       }
     },
@@ -18798,16 +18818,36 @@
         }
       },
       "work": {
-        "classification": "reuse",
-        "target": "Host-side test concurrency helper for browser suites. Check explicit overrides and constrained memory.",
+        "classification": "adapt",
+        "target": "packages/parity/host/test-workers.ts · Keep host worker calculations with injectable CPU and memory measurements for reproducible tests.",
         "gaps": ["G18"],
-        "issues": [7],
-        "status": "planned",
+        "issues": [7, 249],
+        "status": "in-progress",
         "evidence": [
-          "#7 · migration/sessions/phase-4.md · The single publishing journey did not use the upstream concurrency helper. Worker-count overrides and constrained memory remain untested."
+          "#7 · migration/sessions/phase-4.md · The single publishing journey did not use the upstream concurrency helper. Worker-count overrides and constrained memory remain untested.",
+          "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · packages/parity/host/test/workers.test.ts · Compare host and constrained memory, CPU share, explicit overrides, bounds and invalid inputs."
         ],
         "review": [
-          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open."
+          "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
+          "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · The limits configure only the isolated host project. The publication harness still serializes its files."
+        ],
+        "operations": [
+          {
+            "path": "tools/configs/test-workers/index.ts",
+            "operation": "Limit host test workers by shared CPU and constrained memory budgets",
+            "classification": "adapt",
+            "target": "packages/parity/host/test-workers.ts · Accept injected machine measurements and retain the Admin worker bounds.",
+            "gaps": ["G18"],
+            "issues": [249]
+          },
+          {
+            "path": "tools/configs/test-workers/index.ts",
+            "operation": "Resolve a positive explicit worker count before the machine share",
+            "classification": "adapt",
+            "target": "packages/parity/host/test-workers.ts · Floor the override and check invalid shares when calculating a count.",
+            "gaps": ["G18"],
+            "issues": [249]
+          }
         ]
       }
     },
@@ -18880,13 +18920,25 @@
         "classification": "adapt",
         "target": "Vitest projects for shared HTTP checks and unit tests. Verify discovery and a deliberate comparison failure.",
         "gaps": ["G18"],
-        "issues": [7],
+        "issues": [7, 249],
         "status": "in-progress",
         "evidence": [
-          "#7 · migration/sessions/phase-4.md · packages/parity/vitest.config.ts discovered the shared HTTP and browser test. Changing a copied Content API URL to /404/ failed the exact fields comparison. The restored run passed. Other test projects remain open."
+          "#7 · migration/sessions/phase-4.md · packages/parity/vitest.config.ts discovered the shared HTTP and browser test. Changing a copied Content API URL to /404/ failed the exact fields comparison. The restored run passed. Other test projects remain open.",
+          "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · packages/parity/host/vitest.config.ts · Check discovery and effective limits separately from publication scenarios."
         ],
         "review": [
-          "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified."
+          "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
+          "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · No assertion of simultaneous browser capacity or complete upstream test coverage."
+        ],
+        "operations": [
+          {
+            "path": "tools/configs/vitest/index.mjs",
+            "operation": "Discover the selected boot and concurrency tests independently of running publications",
+            "classification": "adapt",
+            "target": "packages/parity/host/vitest.config.ts · Isolate host discovery and apply the Admin concurrency options.",
+            "gaps": ["G18"],
+            "issues": [249]
+          }
         ]
       }
     },

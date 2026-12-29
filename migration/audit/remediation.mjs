@@ -9369,6 +9369,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 249,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/fixtures/index.ts",
+        "Merge selected Admin settings overrides and isolate blocked domains across builds",
+      ],
+      [
+        "packages/testing/test-data/src/fixtures/index.ts",
+        "Expose the same overridden labs in serialized settings and the Admin config object",
+      ],
+    ],
+  },
+  {
+    issue: 249,
+    finding: "G18c",
+    group: "tools/configs/test-workers",
+    tests: [],
+    operations: [
+      [
+        "tools/configs/test-workers/index.ts",
+        "Limit host test workers by shared CPU and constrained memory budgets",
+      ],
+      [
+        "tools/configs/test-workers/index.ts",
+        "Resolve a positive explicit worker count before the machine share",
+      ],
+    ],
+  },
+  {
+    issue: 249,
+    finding: "G18c",
+    group: "tools/configs/vitest",
+    tests: [],
+    operations: [
+      [
+        "tools/configs/vitest/index.mjs",
+        "Discover the selected boot and concurrency tests independently of running publications",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

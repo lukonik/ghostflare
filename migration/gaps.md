@@ -1038,6 +1038,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 
 ### G18
 
+**G18c · Admin boot fixtures and host test limits · [#249](https://github.com/lukonik/ghostflare/issues/249) · 29 December 2026.** The [host comparison](remediation/G18c-admin-fixtures.md) covers selected settings and config overrides, independent data, test discovery and CPU and memory limits. Publication tests remain serial. Theme fixtures, other builders and response envelopes still need individual comparisons.
+
 **Tooling, reuse and retirement · #44 · missing evidence · unassigned.** The pinned root patches, templates, repository checks, `tools/gx`, build scripts and synthetic fixture builders have obligations outside the application tests. [Phase 0](sessions/phase-0.md) and [#43](sessions/phase-7.md#batch-26--self-hosted-installation) demonstrate a working independent workspace. They leave pointer behavior, CSS inlining, helper overrides, widget packaging and retirement review unresolved. See [the group rationales](audit/groups.md) and [G18a–d](audit/follow-ups.md#g18--tooling-and-fixture-evidence) under [ADR 0008](../docs/adr/0008-separate-upstream-from-the-workspace.md) and [ADR 0014](../docs/adr/0014-track-and-verify-the-port.md).
 
 ## Approved differences
