@@ -86,7 +86,7 @@ export function MemberPortal() {
   const autoLogoutAttempted = useRef(false);
   const memberRead = useRef<AbortController>(null);
   const sourceReturn = useRef<string | null>(null);
-  const profileFromHelp = useRef(false);
+  const accountBack = useRef<AccountScreen>("account");
 
   const accountNotice =
     notice === inboxNotice ||
@@ -185,7 +185,7 @@ export function MemberPortal() {
         !event && (next === "account/plans" || next === "account")
           ? plansSource(document.referrer, location.origin)
           : null;
-      profileFromHelp.current = false;
+      accountBack.current = next === "account/newsletters/help" ? "account/newsletters" : "account";
       setScreen(next);
       setSent(undefined);
       setSignupDetails(null);
@@ -264,13 +264,15 @@ export function MemberPortal() {
     location.hash = "/portal/" + page;
   };
   const accountPage = (page: AccountScreen) => {
-    // Ghost keeps the previous page through Back from the profile. A second
-    // Back on the returned help screen goes home, unlike a fresh help visit.
-    if (page === "account/profile") profileFromHelp.current = screen === "account/newsletters/help";
-    else if (page !== "account/newsletters/help") profileFromHelp.current = false;
-    // The delivery notice is a step inside Account Home. The public
-    // newsletters/disabled fragment belongs to the separate help page.
-    if (page !== "email-suppressed") history.replaceState(history.state, "", "#/portal/" + page);
+    // A profile opened from help returns there. Back from that returned
+    // help page goes home, as it does for the single newsletter shortcut.
+    const help = "account/newsletters/help";
+    if (page === "account/profile" && screen === help) accountBack.current = help;
+    else if (page === help && screen === "account/newsletters") accountBack.current = screen;
+    else accountBack.current = "account";
+    // Both the delivery warning and the shortcut keep the Account Home fragment.
+    if (page !== "email-suppressed" && !(page === help && screen === "account"))
+      history.replaceState(history.state, "", "#/portal/" + page);
     setScreen(page);
     setError("");
     setNotice("");
@@ -527,11 +529,7 @@ export function MemberPortal() {
   const dialogError = (codeForm ? "" : error) || accountError;
   function back() {
     if (signedIn) {
-      if (screen === "account/profile" && profileFromHelp.current)
-        accountPage("account/newsletters/help");
-      else if (screen === "account/newsletters/help" && !profileFromHelp.current)
-        accountPage("account/newsletters");
-      else accountPage("account");
+      accountPage(accountBack.current);
     } else {
       setSignupNewsletters(null);
       setError("");

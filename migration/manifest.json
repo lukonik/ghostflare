@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226, 227, 228, 229, 230
+          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231
         ],
         "status": "in-progress",
         "evidence": [
@@ -6235,7 +6235,8 @@
           "#227 · G16a · migration/remediation/G16a-email-expiry.md · packages/parity/test/email-expiry.test.ts · Both Portal clients and the Worker displayed the invalid link warning and original address on expiry. A second request succeeded. Manage retained the same three choices.",
           "#228 · G16a · migration/remediation/G16a-code-expiry.md · packages/parity/test/email-signout.test.ts · Both Ghost clients and the Worker showed the expired login warning and retry link at both widths. A new request returned the free subscriber to Source with the same address and choices.",
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · packages/parity/test/email-disabled.test.ts · Both Portal clients and the Worker distinguish the ordinary preferences from the disabled delivery explanation at both widths. Back and reopening preserve the row and member choices.",
-          "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · At both widths on both Ghost clients and the corrected Worker, Back kept the warning. Re-enable emails opened preferences with a notice and kept Sunday digest and Comments on."
+          "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · At both widths on both Ghost clients and the corrected Worker, Back kept the warning. Re-enable emails opened preferences with a notice and kept Sunday digest and Comments on.",
+          "#231 · G16a · migration/remediation/G16a-newsletter-help.md · packages/parity/test/newsletter-help.test.ts · Both Ghost clients and the corrected Worker opened help by click and keyboard at both widths with ordinary and disabled delivery. Back and reopening kept the same subscriber and choices without writes."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6266,7 +6267,8 @@
           "#227 · G16a · migration/remediation/G16a-email-expiry.md · Independent review checked 21 matched desktop views per client. The warning, updated address and choices agreed. Dialog backdrop, spacing and discussion differences remain open.",
           "#228 · G16a · migration/remediation/G16a-code-expiry.md · Independent review checked the account destination and direct retry. Later welcome feedback and URL cleanup on Source remain open.",
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · Independent review found a missing single-newsletter switch. The corrected Worker keeps both controls. Visual review covered 18 matched sets. Re-enabling delivery and the missing help link remain open.",
-          "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review found that a focus refresh could transfer the action to another reader. The new two-reader check failed on the first fix and passed after returning to Account Home on a change of identity. The single-newsletter help link remains open."
+          "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review found that a focus refresh could transfer the action to another reader. The new two-reader check failed on the first fix and passed after returning to Account Home on a change of identity. The single-newsletter help link remains open.",
+          "#231 · G16a · migration/remediation/G16a-newsletter-help.md · Independent code review checked the two buttons and Back destinations. Visual review found a keyboard outline around Worker help. The first build failed the outline check at both widths. Wider help design and newsletter edits remain separate."
         ],
         "operations": [
           {
@@ -7300,6 +7302,62 @@
             "target": "apps/worker/src/members/email-notice.css · Use the system font and notification letter spacing for the delivery notice.",
             "gaps": ["G16"],
             "issues": [230]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Show the single newsletter switch alongside Manage only when delivery is disabled on the comments-off publication",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Keep the newsletter row independent of the delivery warning.",
+            "gaps": ["G16"],
+            "issues": [231]
+          },
+          {
+            "path": "clients/portal/src/utils/helpers.js",
+            "operation": "Distinguish the presence of suppression data from the disabled delivery flag when offering help",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Check for the suppression object separately from its suppressed value.",
+            "gaps": ["G16"],
+            "issues": [231]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/email-newsletter-action.tsx",
+            "operation": "Open help from the subscribed row without toggling the newsletter by pointer or keyboard",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Give the shortcut and switch separate native buttons.",
+            "gaps": ["G16"],
+            "issues": [231]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-suppressed-page.css",
+            "operation": "Place the newsletter help shortcut on a separate line below Subscribed",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Use the publication accent for the help action below the subscription status.",
+            "gaps": ["G16"],
+            "issues": [231]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Remember Account Home on the internal switch to newsletter help",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Keep the account fragment and record the origin of the help visit.",
+            "gaps": ["G16"],
+            "issues": [231]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-receiving-faq.tsx",
+            "operation": "Show the current address and return from the single newsletter shortcut to Account Home",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Return directly to Account Home while preserving Back from preference help.",
+            "gaps": ["G16"],
+            "issues": [231]
+          },
+          {
+            "path": "clients/portal/src/components/frame.styles.ts",
+            "operation": "Keep the keyboard focus ring off the help container and let Tab reach Back",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.css · Limit the outline reset to the focused dialog that contains newsletter help.",
+            "gaps": ["G16"],
+            "issues": [231]
           }
         ]
       }

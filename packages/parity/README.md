@@ -1056,6 +1056,14 @@ The same commands include two more visits with no mail provider or provider supp
 
 Expect 17 deliberate differences per ordinary or disabled visit, two in the single-newsletter case and 30 per restoration. Each Ghost client should catch 130 differences and pass seven restored visits. The Worker also checks that a change of reader on focus dismisses the previous warning, for 131 differences and eight restored visits. Pair the 30 views per client in `test-results/email-disabled/` by step, fixture and width. The [results and limits](../../migration/remediation/G16a-email-restore.md) cover the local delivery flag. These visits do not send a newsletter.
 
+### Open help from the single newsletter
+
+Use the same [three clients](#compare-account-home-with-disabled-email) with ports 3019–3020 free. Substitute `test/newsletter-help.test.ts` for `test/email-disabled.test.ts` in both commands. Each visit uses a separate publication with comments off, one newsletter and a free subscriber. Two visits keep ordinary delivery. The others set the local disabled flag after signup.
+
+At each width, find **Not receiving emails?** under **Subscribed**. Only disabled delivery adds the warning and **Manage**. Click the shortcut, check the address in help and choose **Back**. Tab from the newsletter switch to the shortcut and repeat with Enter on desktop or Space on the phone. Back should return to Account Home both times. Reopen the account and check that nothing changed in either API or inbox.
+
+Expect 31 deliberate differences per visit and four restored passes on each client. Pair the 24 captures per client under `test-results/newsletter-help/` by step, delivery state and width. See the [results and limits](../../migration/remediation/G16a-newsletter-help.md).
+
 ## Moderate a reported answer in Admin
 
 Use the [local setup and client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Keep `$client` available and ports 2913 and 2914 free. The [comparison](test/reported-answer.test.ts) uses two free subscribers under All members, an owner and a local mailbox.

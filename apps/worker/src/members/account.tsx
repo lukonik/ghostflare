@@ -350,14 +350,33 @@ export function MemberAccount({
           </button>
         )}
         {newsletters.length === 1 && !commentsEnabled && (
-          <PreferenceButton
-            label="Email newsletter"
-            description={subscribed ? "Subscribed" : "Unsubscribed"}
-            testId="default-newsletter-toggle"
-            checked={subscribed}
-            busy={busy}
-            onClick={() => changeNewsletters(subscribed ? [] : newsletters)}
-          />
+          <div className="member-row member-newsletter">
+            <button
+              type="button"
+              aria-pressed={subscribed}
+              data-testid="default-newsletter-toggle"
+              disabled={busy}
+              onClick={() => changeNewsletters(subscribed ? [] : newsletters)}
+            >
+              <span className="member-row-label">Email newsletter</span>
+              <span className="member-row-description">
+                {subscribed ? "Subscribed" : "Unsubscribed"}
+              </span>
+              <span className="member-toggle" aria-hidden />
+            </button>
+            {/* Portal offers help whenever the subscriber has suppression data,
+                even when delivery is working. Only the warning uses suppressed. */}
+            {subscribed && member.email_suppression && (
+              <button
+                type="button"
+                className="member-newsletter-help"
+                disabled={busy}
+                onClick={() => navigate("account/newsletters/help")}
+              >
+                Not receiving emails?
+              </button>
+            )}
+          </div>
         )}
       </div>
       {!site && <DirectoryStatus site={site} />}

@@ -95,6 +95,8 @@ Repeat with a fresh subscriber and choose **Unsubscribe from all emails** while 
 
 The [disabled email comparison](../packages/parity/README.md#restore-email-delivery) uses a local subscriber with delivery turned off and Sunday digest still selected. Under **Emails → Manage**, choose **Re-enable emails** to clear the local delivery flag. The subscriber keeps their newsletter and comment preferences. With `BULK_MAIL_URL` configured, the Worker returns 503 and leaves the flag in place. Provider suppression removal remains open.
 
+With one newsletter and comments off, subscribers can open [**Not receiving emails?**](../packages/parity/README.md#open-help-from-the-single-newsletter) below **Subscribed** on Account Home. The shortcut opens help even when delivery is working. **Back** returns to Account Home. Opening help leaves the newsletter switch and delivery status unchanged.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe

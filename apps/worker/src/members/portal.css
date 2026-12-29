@@ -332,6 +332,37 @@
   & .member-preference {
     align-items: flex-start;
   }
+  & .member-newsletter {
+    position: relative;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding-right: 84px;
+    & button {
+      padding: 0;
+      text-align: left;
+    }
+    /* Keep the row clickable while giving help its own focus and hit target. */
+    & [aria-pressed]::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    & .member-toggle {
+      position: absolute;
+      width: 44px;
+      right: 20px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    & .member-newsletter-help {
+      position: relative;
+      color: var(--member-accent, #17191c);
+      font:
+        500 14.5px/1.35 system-ui,
+        sans-serif;
+    }
+  }
   & .member-toggle {
     display: flex;
     align-items: center;
@@ -422,6 +453,11 @@
     color: var(--member-accent, #17191c);
     padding-block: 11px;
     white-space: nowrap;
+  }
+  /* Focus starts on the help dialog so the first Tab reaches Back.
+     Keep the focus ring on the controls inside it. */
+  & dialog:focus:has(> .member-help) {
+    outline: none;
   }
   & .member-help {
     margin-top: 52px;

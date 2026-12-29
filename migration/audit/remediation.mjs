@@ -8837,6 +8837,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 231,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["newsletter-help.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Show the single newsletter switch alongside Manage only when delivery is disabled on the comments-off publication",
+      ],
+      [
+        "clients/portal/src/utils/helpers.js",
+        "Distinguish the presence of suppression data from the disabled delivery flag when offering help",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/email-newsletter-action.tsx",
+        "Open help from the subscribed row without toggling the newsletter by pointer or keyboard",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.css",
+        "Place the newsletter help shortcut on a separate line below Subscribed",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Remember Account Home on the internal switch to newsletter help",
+      ],
+      [
+        "clients/portal/src/components/pages/email-receiving-faq.tsx",
+        "Show the current address and return from the single newsletter shortcut to Account Home",
+      ],
+      [
+        "clients/portal/src/components/frame.styles.ts",
+        "Keep the keyboard focus ring off the help container and let Tab reach Back",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
