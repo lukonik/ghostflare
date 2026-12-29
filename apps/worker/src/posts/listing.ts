@@ -128,7 +128,30 @@ export function pageProjection(params: URLSearchParams, action: "read page" | "l
   return { fields, include };
 }
 
-export function listingPageAndOrder(params: URLSearchParams, resource: "posts" | "pages" | "tags") {
+export function adminListFields(params: URLSearchParams, resource: "tags" | "users") {
+  const value = queryOption(params, "fields");
+  // A named property alone is an object. Combined with a scalar it
+  // produces an array containing an object in Ghost's query parser.
+  if (value === null || (Array.isArray(value) && value.some(Array.isArray))) {
+    return failure(
+      400,
+      "IncorrectUsageError",
+      "Incorrect usage error, cannot list " + resource + ".",
+      {
+        context:
+          value === null && !params.has("fields")
+            ? "Params must be a string or array"
+            : "Params must contain only strings",
+      },
+    );
+  }
+  return fieldNames(value);
+}
+
+export function listingPageAndOrder(
+  params: URLSearchParams,
+  resource: "posts" | "pages" | "tags" | "users",
+) {
   const option = (name: string) => queryOption(params, name);
   const rawLimit = option("limit");
   const limit = contentLimit(rawLimit === undefined ? null : String(rawLimit));

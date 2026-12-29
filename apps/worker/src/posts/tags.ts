@@ -2,7 +2,7 @@ import { createTagRepository, sharingFields, TagInputError, type Tag } from "@gh
 import { z } from "zod";
 import type { StaffEnv, AdminIdentity } from "../auth";
 import { failure, forbidden, readBody, respond, staffPage } from "../auth/http";
-import { fieldNames, listingPagination, listingPageAndOrder, queryOption } from "./listing";
+import { adminListFields, listingPagination, listingPageAndOrder } from "./listing";
 import { resolveSharingUrls, sharingAttributes } from "./sharing";
 
 const name = z.string().trim().min(1).max(191).regex(/^[^,]/);
@@ -88,21 +88,6 @@ function tagPage(url: URL, admin: boolean) {
   };
 }
 
-function adminTagFields(params: URLSearchParams) {
-  const value = queryOption(params, "fields");
-  // A named property alone is an object. Combined with a scalar it
-  // produces an array containing an object in Ghost's query parser.
-  if (value === null || (Array.isArray(value) && value.some(Array.isArray))) {
-    return failure(400, "IncorrectUsageError", "Incorrect usage error, cannot list tags.", {
-      context:
-        value === null && !params.has("fields")
-          ? "Params must be a string or array"
-          : "Params must contain only strings",
-    });
-  }
-  return fieldNames(value);
-}
-
 // Called behind the corresponding Admin session or Content key check.
 export async function readTags(url: URL, env: StaffEnv, admin: boolean) {
   const { origin, pathname, searchParams } = url;
@@ -116,7 +101,9 @@ export async function readTags(url: URL, env: StaffEnv, admin: boolean) {
   const include = searchParams.get("include");
   if (include && include !== "count.posts") return badQuery();
   const fields =
-    admin && !bySlug && !id ? adminTagFields(searchParams) : searchParams.get("fields")?.split(",");
+    admin && !bySlug && !id
+      ? adminListFields(searchParams, "tags")
+      : searchParams.get("fields")?.split(",");
   if (fields instanceof Response) return fields;
   const filter = searchParams.get("filter");
   const visibility = filter?.match(/^visibility:(public|internal)$/)?.[1] as

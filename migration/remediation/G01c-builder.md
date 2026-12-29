@@ -8,7 +8,7 @@ The [pinned builder](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc7
 
 ## Reproduce
 
-Verify the [pin](../../docs/reference.md) and [workspace](../../docs/workspace.md). Use Node 26.15.0, a local build, disposable publications and no target override. Leave PARITY_GHOST_ROOT unset to use the verified checkout. Only the two explicit NQL modes of the [Content client comparison](../../packages/parity/test/content-client.test.ts) load the builder. It runs in the test process. Neither application imports it.
+Verify the [pin](../../docs/reference.md) and [workspace](../../docs/workspace.md). Use Node 26.15.0, a local build, disposable publications and no target override. Leave PARITY_GHOST_ROOT unset to use the verified checkout. Only the explicit NQL modes of the [Content client comparison](../../packages/parity/test/content-client.test.ts) load the builder. It runs in the test process. Neither application imports it.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_GHOST_ROOT -ErrorAction SilentlyContinue
@@ -24,6 +24,8 @@ try {
 }
 pnpm --filter @ghostflare/database test test/content-query.test.ts --maxWorkers=1
 ```
+
+The [larger slug lists](G01c-slug-lists.md) add a third mode for a copied list in reverse order.
 
 ## Results
 

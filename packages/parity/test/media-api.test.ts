@@ -57,6 +57,62 @@ async function checkObject(url: string, expected: Buffer, type: string) {
   }
 }
 
+async function checkFileRanges(url: string) {
+  const identity = { "Accept-Encoding": "identity" };
+  const full = await fetch(url, { headers: identity, redirect: "manual" });
+  expect(full.status).toBe(200);
+  expect(full.headers.get("content-range")).toBeNull();
+  expect(full.headers.get("content-length")).toBe("17");
+  expect(full.headers.get("content-type")).toBe("text/plain");
+  expect(full.headers.get("accept-ranges")).toBe("bytes");
+  expect(Buffer.from(await full.arrayBuffer())).toEqual(chart.buffer);
+  const etag = full.headers.get("etag");
+  const modified = full.headers.get("last-modified");
+  assert(etag && modified);
+  expect(etag).toMatch(/^(?:W\/)?"[^"]+"$/);
+  expect(new Date(modified).toUTCString()).toBe(modified);
+  const older = new Date(Date.parse(modified) - 86_400_000).toUTCString();
+  const unsatisfiable = "Range not satisfiable for provided Range header.";
+  for (const method of ["GET", "HEAD"]) {
+    for (const [spec, validator, status, contentRange, body] of [
+      ["0-2,3-5", null, 206, "bytes 0-5/17", "Low ti"],
+      ["5-7,0-2,2-4", null, 206, "bytes 0-7/17", "Low tide"],
+      ["1-4", modified, 206, "bytes 1-4/17", "ow t"],
+      ["1-4", older, 200, null, "Low tide at noon\n"],
+      ["1-4", etag, 206, "bytes 1-4/17", "ow t"],
+      ["1-4", '"different"', 200, null, "Low tide at noon\n"],
+      ["17-", modified, 416, "bytes */17", unsatisfiable],
+      ["17-", older, 200, null, "Low tide at noon\n"],
+    ] as const) {
+      const headers = new Headers({ ...identity, Range: "bytes=" + spec });
+      if (validator) headers.set("If-Range", validator);
+      const result = await fetch(url, { method, headers, redirect: "manual" });
+      expect(result.status).toBe(status);
+      expect(result.headers.get("content-range")).toBe(contentRange);
+      expect(result.headers.get("content-length")).toBe(String(body.length));
+      expect(result.headers.get("accept-ranges")).toBe("bytes");
+      expect(result.headers.get("etag")).toBe(etag);
+      expect(result.headers.get("last-modified")).toBe(modified);
+      expect(result.headers.get("content-type")).toBe(
+        status === 416 ? "text/plain; charset=utf-8" : "text/plain",
+      );
+      const bytes = Buffer.from(await result.arrayBuffer());
+      if (import.meta.env.MODE === "changed-slice" && method === "GET" && spec === "5-7,0-2,2-4")
+        bytes[0] ^= 1;
+      expect(bytes).toEqual(Buffer.from(method === "HEAD" ? "" : body));
+    }
+  }
+  const restored = await fetch(url, { headers: identity, redirect: "manual" });
+  expect(restored.status).toBe(200);
+  expect(restored.headers.get("content-range")).toBeNull();
+  expect(restored.headers.get("content-type")).toBe("text/plain");
+  expect(restored.headers.get("content-length")).toBe("17");
+  expect(restored.headers.get("accept-ranges")).toBe("bytes");
+  expect(restored.headers.get("etag")).toBe(etag);
+  expect(restored.headers.get("last-modified")).toBe(modified);
+  expect(Buffer.from(await restored.arrayBuffer())).toEqual(chart.buffer);
+}
+
 async function checkRanges(url: string, bytes: Buffer) {
   const size = bytes.length;
   const range = (value: string) => fetch(url, { headers: { Range: "bytes=" + value } });
@@ -159,6 +215,7 @@ test("Reject bad uploads, keep downloads and thumbnails distinct and seek throug
       expect(next).toBe(fileUrl.replace(".txt", "-1.txt"));
       await checkObject(next, retry, "text/plain");
       await checkObject(fileUrl, chart.buffer, "text/plain");
+      await checkFileRanges(fileUrl);
       const html = Buffer.from("<b>Waterfront</b>");
       const inert = await upload({ name: "Harbor.html", mimeType: "text/html", buffer: html });
       await checkObject(inert, html, "text/plain");

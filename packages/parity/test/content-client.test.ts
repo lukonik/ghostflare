@@ -210,10 +210,21 @@ async function checkBuiltFilters(
   const first = await create("posts", { ...common, slug: "builder-bay" });
   const second = await create("posts", { ...common, title: other, slug: "builder-cove" });
   const outside = await create("posts", { ...common, slug: "builder-arch", tags: ["Other"] });
-  await create("posts", { ...common, title: title + "x", slug: "builder-near" });
-  await create("posts", { ...common, status: "draft", slug: "builder-draft" });
-  await create("pages", { ...common, slug: "builder-page" });
+  const near = await create("posts", { ...common, title: title + "x", slug: "builder-near" });
+  // A matching tag alone must not admit a published post missing from the list.
+  await create("posts", { ...common, title: "Unlisted ferry", slug: "builder-unlisted" });
+  const draft = await create("posts", { ...common, status: "draft", slug: "builder-draft" });
+  const pageRecord = await create("pages", { ...common, slug: "builder-page" });
   expect([first.title, second.title, outside.title]).toEqual([title, other, title]);
+  // The independent D1 cost check uses these exact slugs in the wire filter.
+  expect([first, second, outside, near, draft, pageRecord].map((row) => row.slug)).toEqual([
+    "builder-bay",
+    "builder-cove",
+    "builder-arch",
+    "builder-near",
+    "builder-draft",
+    "builder-page",
+  ]);
 
   const predicate = (value: string) => "title:" + escapeNqlString(value);
   const browse = (filter: string, order = "slug asc", page = 1, limit = 2) =>
@@ -256,7 +267,59 @@ async function checkBuiltFilters(
   // following quoted value changes where the lexer ends the title literal.
   const quotedTag = allOf(alternatives, undefined, "tag:" + escapeNqlString("query-builder"));
   assert(quotedTag);
-  for (const invalid of [predicate(""), quotedTag]) {
+  // Ghost uses the first occurrence of each matching slug unless the caller
+  // supplies an order. Repeat the first match after the second and put the
+  // last match at the very end, beyond the D1 parameter budget for long lists.
+  const listFilter = (slugs: string[]) => {
+    const list = allOf("slug:[" + slugs.map(escapeNqlString).join(",") + "]", related);
+    assert(list);
+    return list;
+  };
+  const invalidFilters = [predicate(""), quotedTag];
+  for (const size of [99, 100, 101, 243]) {
+    const slugs = [
+      second.slug,
+      outside.slug,
+      draft.slug,
+      pageRecord.slug,
+      ...Array.from({ length: size - 7 }, (_, i) => "missing-" + i),
+      near.slug,
+      second.slug,
+      first.slug,
+    ];
+    expect(slugs).toHaveLength(size);
+    const changed = import.meta.env.MODE === "changed-nql-list" && size === 101;
+    const list = listFilter(changed ? [...slugs].reverse() : slugs);
+    for (const order of [undefined, "slug asc"]) {
+      const rows = order ? [first, second, near] : [second, near, first];
+      for (const page of [1, 2]) {
+        const label = size + " slugs, " + (order ?? "first occurrence") + ", page " + page;
+        const results = await successful(
+          posts.browse({
+            filter: list,
+            ...(order ? { order } : {}),
+            page,
+            limit: 2,
+            fields: "id,title,slug",
+          }),
+          label,
+        );
+        expect([...results], label).toEqual(rows.slice((page - 1) * 2, page * 2).map(project));
+        expect(results.meta, label).toEqual({
+          pagination: {
+            page,
+            limit: 2,
+            pages: 2,
+            total: 3,
+            next: page === 1 ? 2 : null,
+            prev: page === 2 ? 1 : null,
+          },
+        });
+      }
+    }
+    invalidFilters.push(listFilter([...slugs.slice(0, -1), ""]));
+  }
+  for (const invalid of invalidFilters) {
     await rejected(
       posts.browse({ filter: invalid }),
       400,
@@ -351,7 +414,7 @@ test("An unchanged Ghost client can query published posts without exposing prote
       lexical: content("The office is open daily.").lexical,
     });
     const client: { posts: Endpoint } = new GhostContentAPI({ url: origin, key, version: "v6.0" });
-    if (import.meta.env.MODE === "nql" || import.meta.env.MODE === "changed-nql") {
+    if (["nql", "changed-nql", "changed-nql-list"].includes(import.meta.env.MODE)) {
       await checkBuiltFilters(client.posts, create);
     }
     const read = (options?: Fields) =>

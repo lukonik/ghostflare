@@ -18,6 +18,8 @@ The [Phase 8 audit](audit/README.md) reconciles these historical findings agains
 
 ### G01
 
+**G01c · List order across 99 to 243 slugs · [#258](https://github.com/lukonik/ghostflare/issues/258) · 29 December 2026.** The [larger slug lists](remediation/G01c-slug-lists.md) compare repeated entries, explicit order, tag filtering, pagination and malformed input. Local binding counts are for one projected page. Other joins, deep grouping, long orders and result limits remain open.
+
 **G01c · Quoted titles and grouped tag filters · [#251](https://github.com/lukonik/ghostflare/issues/251) · 29 December 2026.** The [Content client comparison](remediation/G01c-builder.md) exercises the pinned NQL string builder on saved titles, alternatives and a tag. The local D1 measurement covers a narrow read. Keep larger lists, more joins, deeper grouping, longer orders and body limits open.
 
 **G01b · Subject-only edits · Open.** In a [direct API check for #123](remediation/G15e-refusals.md#subject-only-edits), a change to `email_subject` alone left Ghost’s draft timestamp unchanged. Even after a title change advanced the timestamp, Ghost accepted a subject alone with the old revision. The Worker rejected the stale write. The editor comparison used a competing title and subject change and verified a real conflict on both systems. Keep the direct metadata case with the [pending lost-update decision](remediation/G01b.md#review-and-limits).
@@ -177,6 +179,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04c · Conditional and combined file ranges · [#261](https://github.com/lukonik/ghostflare/issues/261) · 29 December 2026.** The [public file comparison](remediation/G04c-ranges.md) checks contiguous and overlapping ranges and If-Range across GET and HEAD, including a stale validator on an unsatisfiable offset. Keep other validators, larger files and hosted reads separate.
+
 **G04a · JPEG Orientation 6 · [#253](https://github.com/lukonik/ghostflare/issues/253) · 29 December 2026.** The [JPEG comparison](remediation/G04a-jpeg-orientation.md) checks original bytes, rotation, displayed colors, rounded dimensions and size fallback on upload and a fresh w320 read. The wider input corpus, decoder choice and hosted behavior remain open.
 
 **G04c · Dated file names through suffix 101 · [#247](https://github.com/lukonik/ghostflare/issues/247) · 29 December 2026.** The [file upload comparison](remediation/G04c-file-collisions.md) follows repeated Admin uploads beyond the original Worker limit. Keep multipart limits, image pairs, ranges, thumbnails and hosted storage behavior separate.
@@ -333,6 +337,8 @@ The [moderation check](../packages/parity/test/comments-api.test.ts) repeats rea
 
 ### G07
 
+**G07a · Late publication and webhook replay · [#259](https://github.com/lukonik/ghostflare/issues/259) · 29 December 2026.** The [late publication comparison](remediation/G07a-catch-up.md) checks twelve due posts and one moved post through two late deliveries and their replays with a loopback receiver. Keep larger backlogs, other clock behavior and callback policy separate.
+
 **G07b · Mobile editing during a delayed publication · [#248](https://github.com/lukonik/ghostflare/issues/248) · 29 December 2026.** The [mobile comparison](remediation/G07b-mobile.md) covers a UTC post delivered 105 seconds late. The Worker now checks the unchanged scheduled revision again after 90 seconds. Ghost and Worker still disagree about the visible status, available action and outcome of Update. Keep #248 open for a maintainer decision. Other zones, daylight saving, sharing and longer interruptions remain separate.
 
 **Scheduling** · #23. The [controlled comparisons](../packages/parity/README.md#compare-scheduled-publication) and [D1 tests](../packages/database/test/scheduling.test.ts) cover web-only posts and pages. Seven minutes early, the original callbacks and the Worker tick published nothing. At the deadline two concurrent deliveries published one post and one page. A canceled draft, a deleted post and the original time of a moved post all stayed private. After a missed delivery, a tick nine minutes late published the moved post with its chosen date. Replays left the revisions unchanged. Both mailboxes recorded zero additional messages.
@@ -420,6 +426,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12c · Admin user list order and fields · [#257](https://github.com/lukonik/ghostflare/issues/257) · 29 December 2026.** The [Admin user list](remediation/G12c-admin-users.md) covers the Owner browsing two saved staff profiles with role and count controls, explicit name order and narrowed fields. Individual reads, other actors, wider filters and other schemas remain open.
 
 **G12c · Admin tag listings · [#250](https://github.com/lukonik/ghostflare/issues/250) · 29 December 2026.** The [tag listing comparison](remediation/G12c-admin-tags.md) extends the #57 listing controls to authenticated tag browsing, including projections, malformed options, count reads and access. Other Admin schemas and query combinations remain open.
 
@@ -958,6 +966,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 
 ### G16
 
+**G16a · Name on the retry form · [#256](https://github.com/lukonik/ghostflare/issues/256) · 29 December 2026.** The [required Name comparison](remediation/G16a-signup-name.md) covers refusal and correction on the expired signup retry. The original Worker sent another link. Keep the disabled setting, whitespace, other fields and intermediate prompt separate.
+
 **G16a · Expired first signup on Source · [#246](https://github.com/lukonik/ghostflare/issues/246) · 29 December 2026.** The [expired link comparison](remediation/G16a-source-signup-expiry.md) starts before the reader has a member record. Both Ghost clients redirected to a persistent signup warning. The original Worker returned an invalid-token flag without a warning. Keep cleanup before first use, other destinations, existing accounts and signup form differences separate.
 
 **G16a · Email change from Account settings · [#212](https://github.com/lukonik/ghostflare/issues/212) · 28 December 2026.** An unnamed free subscriber can now [verify a new address](remediation/G16a-email-change.md) through Account Home or newsletter help at both widths. Back discards the edit. Only the new inbox receives the verification link. The active address changes on confirmation, preserving both member identifiers, newsletter choices and independent staff access. Requires #10, #31 and #211. The [original read-only field](remediation/G15d-portal-help.md#changing-the-email-address) remains documented.
@@ -1049,6 +1059,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Lexical paragraph and card fixtures · [#260](https://github.com/lukonik/ghostflare/issues/260) · 29 December 2026.** The [Lexical builder comparison](remediation/G18c-lexical.md) checks supplied text, a controlled three-paragraph fallback, marker order, card overrides and unknown names. Keep post generation, additional builders, conversion and rendering separate.
 
 **G18c · Synthetic tag batches · [#255](https://github.com/lukonik/ghostflare/issues/255) · 29 December 2026.** The [tag builder comparison](remediation/G18c-tag-builder.md) checks the 23 defaults, shallow overrides and ordered list and count forms with controlled generator values. Keep other builders, random distribution and live behavior separate.
 

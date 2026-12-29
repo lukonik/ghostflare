@@ -3,16 +3,25 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { ghostFixtureSql } from "./target";
 
-export function webhookGhostPublication(allowInternal: boolean) {
+export function webhookGhostPublication(allowInternal: boolean, controlClock = false, port = 2393) {
   const project = "ghostflare-webhook-parity-" + randomUUID();
-  const origin = "http://127.0.0.1:2393";
-  const receiver = "http://127.0.0.1:2394";
+  const origin = "http://127.0.0.1:" + port;
+  const receiver = "http://127.0.0.1:" + (port + 1);
   const destination = "http://127.0.0.1:8080";
   const script = fileURLToPath(new URL("./webhook-receiver.ts", import.meta.url));
+  const clock = controlClock
+    ? `    command: ["node", "--require=/parity/ghost-clock.cjs", "current/index.js"]
+    volumes:
+      - type: bind
+        source: ${JSON.stringify(fileURLToPath(new URL("./ghost-clock.cjs", import.meta.url)))}
+        target: /parity/ghost-clock.cjs
+        read_only: true
+`
+    : "";
   const override = `services:
   ghost:
-    ports: !override ["127.0.0.1:2393:2368", "127.0.0.1:2394:8080"]
-    environment:
+    ports: !override ["127.0.0.1:${port}:2368", "127.0.0.1:${port + 1}:8080"]
+${clock}    environment:
       url: ${origin}
       security__allowWebhookInternalIPs: "${allowInternal}"
   receiver:
@@ -35,17 +44,35 @@ export function webhookGhostPublication(allowInternal: boolean) {
 `;
 
   function compose(...args: string[]) {
-    execFileSync("docker", ["compose", "-p", project, "-f", "compose.yaml", "-f", "-", ...args], {
-      cwd: fileURLToPath(new URL("../../reference/", import.meta.url)),
-      input: override,
-      stdio: ["pipe", "inherit", "inherit"],
-    });
+    return execFileSync(
+      "docker",
+      ["compose", "-p", project, "-f", "compose.yaml", "-f", "-", ...args],
+      {
+        cwd: fileURLToPath(new URL("../../reference/", import.meta.url)),
+        input: override,
+        stdio: ["pipe", args[0] === "exec" ? "pipe" : "inherit", "inherit"],
+      },
+    );
   }
 
   return {
     origin,
     receiver,
     destination,
+    tick(time: number, slot: number, copies: number): number[] {
+      if (!controlClock) throw new Error("Expected a controlled webhook clock");
+      const result = compose(
+        "exec",
+        "-T",
+        "ghost",
+        "node",
+        "/parity/ghost-clock.cjs",
+        String(time),
+        String(slot),
+        String(copies),
+      );
+      return JSON.parse(result.toString());
+    },
     fixtureSql: ghostFixtureSql(compose),
     start() {
       console.log("Temporary Compose project", project);

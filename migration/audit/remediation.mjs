@@ -9609,6 +9609,154 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 256,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-name.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Give the first visible Name field focus on the signup retry after an expired link",
+      ],
+      [
+        "clients/portal/src/utils/form.ts",
+        "Refuse an empty required signup name before sending another link",
+      ],
+      [
+        "clients/portal/src/components/common/input-field.jsx",
+        "Show the required name error and mark the field invalid until the next signup submission",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Retry with the entered name and original address after a local refusal without duplicating the request",
+      ],
+    ],
+  },
+  {
+    issue: 257,
+    finding: "G12c",
+    group: "ghost",
+    tests: ["admin-user-listing.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/users.js",
+        "Apply ascending and descending name order before paging the staff list requested by an owner",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/api-filter-utils.ts",
+        "Reject withheld staff order fields including qualified names and a suffix in a later clause",
+      ],
+      [
+        "ghost/core/server/models/base/plugins/crud.js",
+        "Narrow serialized staff attributes while keeping requested roles separate from computed post counts",
+      ],
+    ],
+  },
+  {
+    issue: 257,
+    finding: "G12c",
+    group: "packages/api-framework",
+    tests: [],
+    operations: [
+      [
+        "packages/api-framework/src/validators/input/all.ts",
+        "Reject invalid limit, page and order options on the owner’s Admin user browse",
+      ],
+      [
+        "packages/api-framework/src/utils/options.ts",
+        "Normalize Admin staff field lists and reject object and nested values before projecting profiles",
+      ],
+    ],
+  },
+  {
+    issue: 258,
+    finding: "G01c",
+    group: "packages/nql-string",
+    tests: [],
+    operations: [
+      [
+        "packages/nql-string/src/index.ts",
+        "Build quoted slug lists through 243 entries with a tag restriction for Content browse",
+      ],
+    ],
+  },
+  {
+    issue: 258,
+    finding: "G01c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/posts.js",
+        "Use automatic post order for a positive slug list only when no explicit order was supplied",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/utils/slug-filter-order.ts",
+        "Return each matching post once at its first position in a list containing duplicate slugs",
+      ],
+    ],
+  },
+  {
+    issue: 259,
+    finding: "G07a",
+    group: "ghost",
+    tests: ["scheduled-webhooks.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/posts/post-scheduling.js",
+        "Publish twelve due web posts nine minutes late and skip the edited post until its later deadline",
+      ],
+      [
+        "ghost/core/server/services/posts/post-scheduling.js",
+        "Ignore a replay of both deadlines without creating another post revision",
+      ],
+      [
+        "ghost/core/server/services/webhooks/listen.js",
+        "Send one publication event for each newly published revision after catch-up and none for stale callbacks",
+      ],
+    ],
+  },
+  {
+    issue: 260,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/builders/lexical.ts",
+        "Serialize the supplied paragraph or request three paragraphs once for an empty card list",
+      ],
+      [
+        "packages/testing/test-data/src/builders/lexical.ts",
+        "Surround each header or transistor with marker paragraphs and apply card overrides shallowly",
+      ],
+      [
+        "packages/testing/test-data/src/builders/lexical.ts",
+        "Reject unregistered card names from both string and object specifications",
+      ],
+    ],
+  },
+  {
+    issue: 261,
+    finding: "G04c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/adapters/storage/LocalStorageBase.ts",
+        "Combine adjacent and out-of-order overlapping byte ranges into one response on a public file",
+      ],
+      [
+        "ghost/core/server/adapters/storage/LocalStorageBase.ts",
+        "Use the file’s own date and ETag to choose between a full response and the requested bytes for GET and HEAD",
+      ],
+      [
+        "ghost/core/frontend/web/middleware/error-handler.js",
+        "Return the unsatisfiable range message and complete file size for an offset equal to the file length",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

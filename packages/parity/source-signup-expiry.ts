@@ -10,13 +10,16 @@ import {
   worker,
 } from "./member-helpers";
 import { guestLinks, memberMail } from "./portal-email";
-import { freshOpen, routeAssets } from "./portal-fixture";
+import { freshOpen, portalRoot, routeAssets } from "./portal-fixture";
 import { singlePostFixture } from "./publication";
+import { inspectWelcome, sourceNotice } from "./source-notice";
 import { pinnedPortal } from "./subscriber-browsers";
 
 const changed = import.meta.env.MODE === "changed";
 const memberPath = "/members/api/member/";
-export const sendPath = "/members/api/send-magic-link/";
+const sendPath = "/members/api/send-magic-link/";
+
+export const sequence = ["GET /members/api/integrity-token/", "POST " + sendPath, "GET /members/"];
 
 export async function signupVisit(
   { page: staff, owner, password, openViewer, mailUrl, origin }: MemberFixture,
@@ -27,6 +30,8 @@ export async function signupVisit(
   const site = await json(await staff.request.get(settings), 200, "Open signup");
   const access = site.settings.find(({ key }: { key: string }) => key === "members_signup_access");
   expect(access?.value).toBe("all");
+  const nameField = site.settings.find(({ key }: { key: string }) => key === "portal_name");
+  expect(nameField?.value).toBe(true);
   const { newsletters } = await json(
     await staff.request.get(admin + "newsletters/"),
     200,
@@ -167,4 +172,103 @@ export async function signupVisit(
       return landings;
     },
   };
+}
+
+type SignupVisit = Awaited<ReturnType<typeof signupVisit>>;
+
+// Exercise the same replacement link and fresh reads with or without a rejected submission.
+export async function signupRetry(
+  visit: SignupVisit,
+  expired: Awaited<ReturnType<SignupVisit["exchange"]>>,
+  capture: (step: string) => Promise<void>,
+) {
+  const { reader, check, profiles, requests } = visit;
+  const { origin } = expired.result;
+  const { notice } = sourceNotice(reader);
+  const portal = portalRoot(reader);
+  const name = portal.getByRole("textbox", { name: "Name", exact: true });
+  const email = portal.getByRole("textbox", { name: /^Email/ });
+  const submit = portal.getByRole("button", { name: "Sign up", exact: true });
+  await submit.waitFor();
+  expect
+    .soft(
+      !changed &&
+        reader.url() === origin + (worker ? "/members/portal/" : "/") + "#/portal/signup" &&
+        (await name.isEditable()) &&
+        (await name.inputValue()) === "" &&
+        (await email.isEditable()) &&
+        (await email.inputValue()) === "" &&
+        !(await notice.isVisible()) &&
+        !(await portal.locator('input[name="otc"]').count()),
+      "Blank signup form",
+    )
+    .toBe(true);
+  await check("Retry", "first");
+  expect(visit.landings).toBe(3);
+  expect(profiles).toEqual(worker ? [204] : [204, 204, 204]);
+  await capture("retry");
+
+  async function finish() {
+    const [integrity, sent] = await Promise.all([
+      reader.waitForResponse((res) => res.url() === origin + "/members/api/integrity-token/"),
+      reader.waitForResponse(
+        (res) => res.url() === origin + sendPath && res.request().method() === "POST",
+      ),
+      submit.click(),
+    ]);
+    expect([integrity.status(), sent.status()]).toEqual([200, 201]);
+    const input = sent.request().postDataJSON();
+    expect
+      .soft(changed ? [] : [input.name, input.email, input.emailType], "Replacement signup")
+      .toEqual([readerName, readerEmail, "signup"]);
+    await portal
+      .getByText(worker ? "Check your email" : "Now check your email!", { exact: true })
+      .waitFor();
+    await capture("sent");
+    await check("Before replacement exchange", "replacement");
+    const fresh = await visit.exchange("fresh");
+    const original = new URL(expired.response.url()).searchParams.get("token");
+    expect
+      .soft(
+        !changed && new URL(fresh.response.url()).searchParams.get("token") !== original,
+        "Distinct link",
+      )
+      .toBe(true);
+    const welcome = await inspectWelcome(reader, fresh.result, visit, 4);
+    expect
+      .soft(changed ? "" : await welcome.message.innerText(), "Recovered signup")
+      .toBe("You've successfully subscribed to " + fixture.site);
+    expect(await welcome.message.locator("strong").innerText()).toBe(fixture.site);
+    await capture("welcome");
+    expect(profiles).toEqual(worker ? [204] : [204, 204, 204, 200]);
+    await welcome.dismiss("close");
+    const member = await check("Recovered", "complete");
+    assert(member);
+    if (!worker) await expect.poll(() => profiles.length).toBe(5);
+    expect(profiles).toEqual(worker ? [204] : [204, 204, 204, 200, 200]);
+    await welcome.account();
+    await capture("recovered");
+    expect((await reader.reload())?.status()).toBe(200);
+    expect(await check("Recovered reload", "complete")).toEqual(member);
+    await welcome.account();
+    await capture("reload");
+    if (!worker) await expect.poll(() => profiles.length).toBe(6);
+    expect
+      .soft(
+        !changed &&
+          reader.url() === origin + "/" &&
+          visit.landings === 5 &&
+          !(await notice.isVisible()) &&
+          !(await portal.isVisible()),
+        "Quiet member reload",
+      )
+      .toBe(true);
+    expect
+      .soft(changed ? [] : profiles, "Reads through recovery")
+      .toEqual(worker ? [204] : [204, 204, 204, 200, 200, 200]);
+    expect
+      .soft(changed ? [] : requests, "One request and exchange per link")
+      .toEqual([...sequence, ...sequence]);
+  }
+  return { name, email, submit, finish };
 }

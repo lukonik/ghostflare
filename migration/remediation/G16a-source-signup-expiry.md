@@ -62,6 +62,8 @@ Keep exact boundary time, earlier cleanup, copied result flags, repeated opens, 
 
 ## Name on the retry form
 
-A desktop probe on packaged Ghost entered only the email address. No replacement request appeared within ten seconds. The [signup page](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/portal/src/components/pages/signup-page.jsx#L584-L594) validates Name, while the [Worker form](../../apps/worker/src/members/portal.tsx) treats it as optional. This is a source finding and a single diagnostic. The verified retry supplies a name on every client.
+[Required Name on a signup retry](G16a-signup-name.md) records the subsequent comparison and correction in #256. The original diagnostic follows.
+
+A desktop probe on packaged Ghost entered only the email address. No replacement request appeared within ten seconds. The [signup page](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/portal/src/components/pages/signup-page.jsx#L584-L594) validates Name, while the [Worker form](../../apps/worker/src/members/portal.tsx) treated it as optional. This is a source finding and a single diagnostic. The verified retry supplies a name on every client.
 
 For a separate G16a comparison after #10, #31, #210, #211, #240, #241, #245 and #246, enable the name field on a fresh open-signup publication. At both widths on both Ghost builds first, start from the expired link’s retry form. Submit a valid email with an empty name. Compare validation, focus, network requests, member state and both inboxes before supplying a name and completing signup. Verify the independent owner and preserve the original expiry and ordinary signup comparisons. Keep whitespace, other field settings, alternate prompts and the intermediate email screen separate.

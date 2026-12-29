@@ -153,6 +153,16 @@
   & input::placeholder {
     color: #777;
   }
+  & .member-auth input[aria-invalid="true"] {
+    border-color: #f02525;
+  }
+  & #member-name-error {
+    float: right;
+    color: #f02525;
+    font-weight: 400;
+    letter-spacing: 0.35px;
+    line-height: 1.6;
+  }
   & dialog .member-action {
     width: 100%;
     border-radius: 6px;

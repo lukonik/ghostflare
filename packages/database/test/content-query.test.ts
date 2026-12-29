@@ -250,6 +250,57 @@ test("grouped title alternatives and a tag keep escaped text in D1 bindings", as
   expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
 });
 
+test("quoted slug lists bind JSON for membership and first-occurrence order on local D1", async () => {
+  for (const slug of ["builder-bay", "builder-cove", "builder-near", "builder-unlisted"]) {
+    await repo.create({ ...base, id: slug, slug, tags: [{ name: "Query Builder" }] }, "owner");
+  }
+  // Use the same wire filters as the pinned builder in content-client.test.ts.
+  // This package also runs without the separate Ghost checkout.
+  for (const size of [99, 100, 101, 243]) {
+    const slugs = [
+      "builder-cove",
+      "builder-arch",
+      "builder-draft",
+      "builder-page",
+      ...Array.from({ length: size - 7 }, (_, i) => "missing-" + i),
+      "builder-near",
+      "builder-cove",
+      "builder-bay",
+    ];
+    expect(slugs).toHaveLength(size);
+    const filter = "(slug:['" + slugs.join("','") + "'])+(tag:query-builder)";
+    const json = JSON.stringify(slugs);
+    for (const order of [undefined, "slug asc"]) {
+      const { projected, queries, bindings } = traceContentQueries();
+      const result = await projected.listContent({ filter, order, page: 1, limit: 2, body: false });
+      expect(result.total).toBe(3);
+      expect(result.posts.map((row) => row.slug)).toEqual(
+        order ? ["builder-bay", "builder-cove"] : ["builder-cove", "builder-near"],
+      );
+      expect(queries).toHaveLength(5);
+      expect(queries.join(" ")).not.toMatch(/\bhtml\b|builder-|missing-|query-builder/);
+      // Every statement filters with one list. Only the page and its three
+      // relation reads need a second binding when ordering by the list.
+      expect(bindings).toHaveLength(queries.length);
+      for (const values of bindings) expect(values).toContain("query-builder");
+      const copies = bindings.map((values) => values.filter((value) => value === json).length);
+      expect(copies).toEqual(order ? [1, 1, 1, 1, 1] : [2, 1, 2, 2, 2]);
+      const peak = Math.max(...bindings.map((values) => values.length));
+      const bytes = queries.map((query) => Buffer.byteLength(query));
+      console.log("Quoted slug browse on local D1", {
+        size,
+        order: order ?? "first occurrence",
+        statements: queries.length,
+        peak,
+        listBytes: Buffer.byteLength(json),
+        bytes,
+      });
+      expect(peak).toBeLessThanOrEqual(100);
+      expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
+    }
+  }
+});
+
 test("narrow projections skip HTML in the D1 selection and omit computed reading time", async () => {
   const { projected, queries } = traceContentQueries();
   const { posts } = await projected.listContent({ page: 1, limit: 100, body: false });

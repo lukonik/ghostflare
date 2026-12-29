@@ -31,6 +31,16 @@ export class ContentQueryError extends Error {
 type Listing = "admin" | "pages" | "posts";
 const adminRestricted = ["password", "token", "gift_link_token", "secret"];
 
+// Ghost resolves unqualified order names by suffix and checks every
+// segment of a qualified name. No client-supplied identifier reaches SQL.
+export function isRestrictedAdminOrderField(field: string) {
+  const name = field.toLowerCase();
+  if (!name) return false;
+  return name.includes(".")
+    ? name.split(".").some((part) => adminRestricted.includes(part))
+    : adminRestricted.some((column) => column.endsWith(name));
+}
+
 // Match api-filter-utils without giving arbitrary NQL keys access to SQL
 // identifiers. A restricted condition disappears even inside a negated group.
 // Unknown fields are errors, never silently substituted with a real column.
@@ -367,10 +377,7 @@ function ordering(listing: Listing, text?: string | null, slugs?: string[]) {
     const [key, direction] = clause.trim().toLowerCase().split(/\s+/);
     if (!key) continue;
     if (listing === "admin") {
-      const forbidden = key.includes(".")
-        ? key.split(".").some((part) => adminRestricted.includes(part))
-        : adminRestricted.some((field) => field.endsWith(key));
-      if (forbidden)
+      if (isRestrictedAdminOrderField(key))
         throw new ContentQueryError(
           "ORDER_RESTRICTED",
           "Restricted fields cannot be used in order.",

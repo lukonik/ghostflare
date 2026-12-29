@@ -1,8 +1,10 @@
+import { isRestrictedAdminOrderField } from "@ghostflare/database";
 import { authorPostCount, listRoles, user } from "@ghostflare/database/staff";
 import { and, asc, count, desc, eq, exists, getTableColumns, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
-import { failure, forbidden, readBody, respond, staffPage } from "./http";
+import { adminListFields, listingPageAndOrder, listingPagination } from "../posts/listing";
+import { failure, forbidden, readBody, respond } from "./http";
 import { invitations } from "./invites";
 import { profile, staffSlug } from "./owner";
 import { canAssign, type Roles, type AdminIdentity, type StaffIdentity } from "./roles";
@@ -261,27 +263,49 @@ async function users(
     return response;
   }
   if (request.method !== "GET") return;
-  const { limit, offset, meta } = staffPage(request);
+  const options = listingPageAndOrder(params, "users");
+  if (options instanceof Response) return options;
+  const fields = adminListFields(params, "users");
+  if (fields instanceof Response) return fields;
+  const { page, limit, order } = options;
+  if (
+    order?.split(",").some((clause) => isRestrictedAdminOrderField(clause.trim().split(/\s+/)[0]))
+  ) {
+    return failure(400, "BadRequestError", "Request not understood error, cannot list users.", {
+      context: "Restricted fields cannot be used in order.",
+    });
+  }
   const filter = params.get("filter");
   const byRole = filter?.match(/^roles\.name:['"]?([^'"]+)['"]?$/);
   const where = byRole ? eq(user.role, byRole[1]) : undefined;
-  const byCount = /^count\.posts desc(?:,\s*name asc)?$/i.test(params.get("order") ?? "");
+  const byCount = /^count\.posts desc(?:,\s*name asc)?$/i.test(order ?? "");
+  const byName = order?.trim().match(/^(?:users\.)?name\s+(asc|desc)$/i);
+  const sort = byName
+    ? [byName[1].toLowerCase() === "desc" ? desc(user.name) : asc(user.name)]
+    : [byCount ? desc(authorPostCount()) : desc(user.lastSeen), asc(user.name)];
   const [rows, [summary]] = await db.batch([
     db
       .select({ ...getTableColumns(user), ...(counts ? { postCount: authorPostCount() } : {}) })
       .from(user)
       .where(where)
-      .orderBy(
-        byCount ? desc(authorPostCount()) : desc(user.lastSeen),
-        asc(user.name),
-        desc(user.createdAt),
-        asc(user.id),
-      )
+      .orderBy(...sort, desc(user.createdAt), asc(user.id))
       .limit(limit)
-      .offset(offset),
+      .offset((page - 1) * limit),
     db.select({ total: count() }).from(user).where(where),
   ]);
-  return respond(200, { users: rows.map(record), meta: meta(summary.total) });
+  const users = rows.map((row) => {
+    // Ghost narrows scalar attributes (including counts) before serializing
+    // the requested roles relation. Project only the authorized profile.
+    const profile = record(row);
+    if (!fields) return profile;
+    return Object.fromEntries(
+      Object.entries(profile).filter(([key]) => key === "roles" || fields.includes(key)),
+    );
+  });
+  return respond(200, {
+    users,
+    meta: { pagination: listingPagination(page, limit, summary.total) },
+  });
 }
 
 export async function directory(ctx: StaffContext, actor: AdminIdentity, path: string) {

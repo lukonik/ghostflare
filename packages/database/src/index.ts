@@ -17,7 +17,11 @@ import { readingTime } from "./reading-time";
 import { filterWebCards, type CardAudience } from "./web-cards";
 export { filterWebCards, gatedWebCard } from "./web-cards";
 export { readingTime } from "./reading-time";
-export { ContentQueryError, parseContentFilter } from "./content-query";
+export {
+  ContentQueryError,
+  isRestrictedAdminOrderField,
+  parseContentFilter,
+} from "./content-query";
 export { browseContentRecommendations, RecommendationOrderError } from "./recommendations";
 export { readContentOffer } from "./offers";
 import { sharingColumns, sharingFields, type SharingFields } from "./sharing";

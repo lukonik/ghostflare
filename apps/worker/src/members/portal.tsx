@@ -84,6 +84,7 @@ export function MemberPortal() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [sent, setSent] = useState<SentMail>();
+  const [missingName, setMissingName] = useState(false);
   const [signupDetails, setSignupDetails] = useState<SignupDetails | null>(null);
   const [signupNewsletters, setSignupNewsletters] = useState<Newsletter[] | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -191,6 +192,7 @@ export function MemberPortal() {
       accountBack.current = "account";
       setScreen(next);
       setSent(undefined);
+      setMissingName(false);
       setSignupDetails(null);
       setSignupNewsletters(null);
       setError("");
@@ -251,8 +253,9 @@ export function MemberPortal() {
       if (focusDialog && policy && policy !== "none") modal.focus();
       else
         (
-          modal.querySelector<HTMLInputElement>(".member-code input") ??
-          modal.querySelector<HTMLElement>("#member-title")
+          modal.querySelector<HTMLInputElement>(
+            ".member-code input, .member-auth input[name=name]",
+          ) ?? modal.querySelector<HTMLElement>("#member-title")
         )?.focus();
     } else if (modal.open) {
       modal.close();
@@ -299,6 +302,7 @@ export function MemberPortal() {
     history.replaceState(history.state, "", location.pathname + location.search);
     setScreen(undefined);
     setSent(undefined);
+    setMissingName(false);
     setSignupDetails(null);
     setSignupNewsletters(null);
     setError("");
@@ -324,7 +328,14 @@ export function MemberPortal() {
     if (!site || !signinAllowed || (signup && !freeSignupAllowed)) return;
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email")).trim();
-    const name = String(form.get("name") ?? "").trim();
+    // Portal validates the raw field on submit and keeps the error while the reader edits.
+    const enteredName = String(form.get("name") ?? "");
+    if (signup && site.portal_name && !enteredName) {
+      setMissingName(true);
+      return;
+    }
+    setMissingName(false);
+    const name = enteredName.trim();
     if (signup && site.newsletters.length > 1) {
       setSignupDetails({ email, name });
       setSignupNewsletters(
@@ -804,8 +815,16 @@ export function MemberPortal() {
               {signup && site.portal_name && (
                 <label>
                   Name
+                  {missingName && (
+                    <span id="member-name-error" role="alert">
+                      Enter your name
+                    </span>
+                  )}
                   <input
                     type="text"
+                    aria-label="Name"
+                    aria-invalid={missingName || undefined}
+                    aria-describedby={missingName ? "member-name-error" : undefined}
                     autoComplete="name"
                     name="name"
                     placeholder="Jamie Larson"

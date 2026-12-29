@@ -2,7 +2,7 @@
 
 Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
 
-The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [tag batches](../../migration/remediation/G18c-tag-builder.md), [active themes](../../migration/remediation/G18c-active-theme.md), [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md) use an explicit mode to exercise the pinned string builder. For boundary cases on disposable publications, see [Admin file collisions](../../migration/remediation/G04c-file-collisions.md) and [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md).
+The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [tag batches](../../migration/remediation/G18c-tag-builder.md), [Lexical paragraphs and cards](../../migration/remediation/G18c-lexical.md), [active themes](../../migration/remediation/G18c-active-theme.md), [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md) and [larger slug lists](../../migration/remediation/G01c-slug-lists.md) use explicit modes to exercise the pinned string builder. For boundary cases on disposable publications, see [Admin file collisions](../../migration/remediation/G04c-file-collisions.md), [public file ranges](../../migration/remediation/G04c-ranges.md), [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md) and [Admin user projections](../../migration/remediation/G12c-admin-users.md).
 
 ## Prove the comparison
 
@@ -299,6 +299,8 @@ try {
 - External scripts stay blocked. Both browsers follow the Source Share hash. Worker checks also inspect the resulting links without following them and search public posts outside the first page, tags and authors. See [G05](../../migration/gaps.md#g05) for the scope of these comparisons.
 
 ## Compare scheduled publication
+
+For two late slots and their replays with a loopback receiver, see [scheduled publication webhooks](../../migration/remediation/G07a-catch-up.md).
 
 For a separate UTC touch visit, follow [the delayed publication comparison](../../migration/remediation/G07b-mobile.md#reproduce). It records the elapsed label, actual delivery, pending edit and explicit save independently. The observed status and action differences remain open.
 
@@ -772,6 +774,10 @@ The dismissal visit expects 29 deliberate failures at each width. After the refu
 Check Account Home on arrival before reopening it. Direct sign-in should return to Source. Pair the seven account states per width in `test-results/email-signout/` for the link and `test-results/email-code/` for the code. The inbox capture precedes code entry. In `test-results/email-correction/` also pair the refusal after Tab and Shift+Tab. The screenshot hides the digits while the test checks the retained value in memory.
 
 For dismissal, follow the Account Home fragment in the same tab without forcing a reload. Compare the seven pairs per width in `test-results/email-dismissal/`, including the refused entry, guest navigation after closing and the reopened sign-in form. Repeat [the adjacent comparisons](../../migration/remediation/G16a-email-dismissal.md#reproduce) for the mail helper, stale controls and membership settings.
+
+## Validate Name before sending another link
+
+Compare [refusal and correction](../../migration/remediation/G16a-signup-name.md) after following an expired first signup link on Source. Keep the ordinary immediate retry below as a separate control.
 
 ## Recover from an expired first signup
 
