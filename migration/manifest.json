@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303
+          297, 301, 303, 300, 305
         ],
         "operations": [
           {
@@ -2440,6 +2440,54 @@
             "target": "apps/worker/src/auth/audience.ts · Distinguish a quoted positive slug with delivery enabled from its negative form with disabled delivery. Keep duplicate and unsupported forms out of the directory predicate.",
             "gaps": ["G12"],
             "issues": [303]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/publish-options.ts",
+            "operation": "Compute the current minimum in whole seconds for an already selected web post schedule",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/schedule.ts · Drop only the milliseconds from the live minimum. Preserve the selected instant and existing exact picker checks.",
+            "gaps": ["G07"],
+            "issues": [300]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/use-publish-flow.ts",
+            "operation": "Apply the selected web schedule boundary again when entering confirmation",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/publish.tsx · Distinguish web posts from pages and newsletter sends. Keep new timing choices and Continue unchanged.",
+            "gaps": ["G07"],
+            "issues": [300]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/use-publish-flow.ts",
+            "operation": "Check the web schedule against the current time again before sending a saved revision",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/use-draft.ts · Check on transition entry and after flushing. Preserve the latest revision, upload, author and duplicate guards.",
+            "gaps": ["G07"],
+            "issues": [300]
+          },
+          {
+            "path": "clients/admin/test-utils/acceptance/shared-views.ts",
+            "operation": "Split static declarations into saved member segments and remaining settings while preserving existing matches and slug allocation",
+            "classification": "port",
+            "target": "packages/parity/host/shared-views.ts · Keep independent stores, mint hexadecimal IDs and slugs in order and reset projections and allocation together.",
+            "gaps": ["G18"],
+            "issues": [305]
+          },
+          {
+            "path": "clients/admin/test-utils/acceptance/boot.ts",
+            "operation": "Declare a static shared_views setting before responding and leave deferred bodies undeclared",
+            "classification": "adapt",
+            "target": "packages/parity/host/test/shared-views.test.ts · Compare two resolutions after labs and distinguish the first declaration row from the rows projected on reads.",
+            "gaps": ["G18"],
+            "issues": [305]
+          },
+          {
+            "path": "clients/admin/test-utils/acceptance/setup.ts",
+            "operation": "Reset startup views between synthetic Admin tests",
+            "classification": "adapt",
+            "target": "packages/parity/host/test/shared-views.test.ts · Check two independent instances and repeat the declaration after clearing stored rows, IDs and settings.",
+            "gaps": ["G18"],
+            "issues": [305]
           }
         ],
         "status": "in-progress",
@@ -2523,7 +2571,9 @@
           "#298 · G12c · migration/remediation/G12c-member-subscriptions.md · packages/parity/test/admin-member-subscriptions.test.ts · Use the six filter strings produced by the pinned Admin semantics with both email orders and an uppercase search.",
           "#297 · G18c · migration/remediation/G18c-boot-composition.md · packages/parity/host/test/boot-composition.test.ts · The six pinned examples passed in memory and on the host projection. Opposite precedence and an equal-valued cloned error failed separately.",
           "#301 · G18c · migration/remediation/G18c-config-overrides.md · packages/parity/host/test/boot-composition.test.ts · Compare a changed field and a cloned nested value independently. Keep the six original labs examples and the projection unchanged.",
-          "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · packages/parity/test/admin-member-subscriptions.test.ts · Exercise both serialized conditions on each active newsletter and retain the six global filters."
+          "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · packages/parity/test/admin-member-subscriptions.test.ts · Exercise both serialized conditions on each active newsletter and retain the six global filters.",
+          "#300 · G07b · migration/remediation/G07b-web-confirmation.md · packages/parity/test/scheduling-delayed.test.ts · Both editors now agree at all five measured leads. Retain the earlier success, refusal, write guards and recovery. Check both Auckland offsets, advancing time and exact picker behavior in the Worker units.",
+          "#305 · G18c · migration/remediation/G18c-shared-views.md · packages/parity/host/test/shared-views.test.ts · Compare static and deferred settings, two lists, repeated and malformed declarations, replacement and reset with a fixed clock."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2607,7 +2657,9 @@
           "#298 · G12c · migration/remediation/G12c-member-subscriptions.md · Independent review checked grouping, permitted syntax and the boundary between directory and recipient filtering. No interface claim.",
           "#297 · G18c · migration/remediation/G18c-boot-composition.md · Independent review checked lazy resolution, repeated calls, body identity and both test runner limits. Extra configuration fields, HTTP and rendering remain separate.",
           "#301 · G18c · migration/remediation/G18c-config-overrides.md · Independent review checked shallow precedence, repeated requests, status preservation and rejection identity. No new upstream examples counted or browser timing claimed.",
-          "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · Independent review checked the exact forms, negative grouping and separation from delivery rules."
+          "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · Independent review checked the exact forms, negative grouping and separation from delivery rules.",
+          "#300 · G07b · migration/remediation/G07b-web-confirmation.md · Independent code and visual review checked the three guards, single scheduled write, refusal before writing, recovery and seven paired desktop visits. No claim about pending writes or other entry points.",
+          "#305 · G18c · migration/remediation/G18c-shared-views.md · Independent review compared fresh pin and host stores, identity, omission and slug reuse. No new upstream example count, writes or browser claim."
         ]
       }
     },
@@ -9023,7 +9075,7 @@
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
-          269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304
+          269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295
         ],
         "operations": [
           {
@@ -16318,6 +16370,46 @@
             "target": "packages/database/test/content-query.test.ts · Trace both one-row pages in both directions on independent local data. Check bound values and exclude full body columns.",
             "gaps": ["G01"],
             "issues": [304]
+          },
+          {
+            "path": "ghost/core/server/lib/image/image-size.js",
+            "operation": "Read local PNG dimensions from the served base image for an authorized public Source detail",
+            "classification": "replace",
+            "target": "apps/worker/src/media/feature-size.ts · Request a bounded prefix from local storage. Keep missing and unrecognized data out of the shared fill.",
+            "gaps": ["G04"],
+            "issues": [295]
+          },
+          {
+            "path": "ghost/core/server/lib/image/cached-image-size-from-url.js",
+            "operation": "Distinguish first and subsequent uses of a wide local feature in separate post and page reads",
+            "classification": "replace",
+            "target": "apps/worker/src/posts/cache.ts · Store the later HTML only after a successful shared render. Separate the size observation by origin, URL and object version.",
+            "gaps": ["G04"],
+            "issues": [295]
+          },
+          {
+            "path": "ghost/core/frontend/meta/image-dimensions.js",
+            "operation": "Select a width of 1200 only above the threshold and round the proportional height from the served image",
+            "classification": "port",
+            "target": "apps/worker/src/media/feature-size.ts · Compare 1200 and 1201 pixels and measure the processed base for a 2700 pixel upload.",
+            "gaps": ["G04"],
+            "issues": [295]
+          },
+          {
+            "path": "ghost/core/frontend/meta/get-meta.js",
+            "operation": "Apply dimensions on built-in public detail reads with structured data and no social image overrides",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/public.ts · Respect private and custom pages, cookie and authorization bypasses, visibility, active theme, revisions and fresh reads.",
+            "gaps": ["G04"],
+            "issues": [295]
+          },
+          {
+            "path": "ghost/core/frontend/meta/structured-data.js",
+            "operation": "Preserve the first social URLs while providing the resized schema cover on a wide PNG",
+            "classification": "port",
+            "target": "apps/worker/src/source/metadata.ts · Keep Open Graph and Twitter URLs separate from the schema cover and render both sets of dimensions.",
+            "gaps": ["G04"],
+            "issues": [295]
           }
         ],
         "status": "in-progress",
@@ -16517,7 +16609,8 @@
           "#298 · G12c · migration/remediation/G12c-member-subscriptions.md · packages/parity/test/admin-member-subscriptions.test.ts · Exercise five synthetic members, two active newsletters, forty-eight Owner pages and six guest refusals.",
           "#299 · G01c · migration/remediation/G01c-coauthors.md · packages/database/test/content-query.test.ts · Compare sixteen projected pages including empty intersections, opposite bylines, exclusions and draft, page and tag decoys.",
           "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · packages/database/test/newsletters.test.ts · Check named selections on local D1 and compare with the member directory responses.",
-          "#304 · G01c · migration/remediation/G01c-primary-pairs.md · packages/database/test/content-query.test.ts · Check each page twice with measured statement counts, peak bound parameters and SQL bytes. Include draft and page controls and both missing outer tags."
+          "#304 · G01c · migration/remediation/G01c-primary-pairs.md · packages/database/test/content-query.test.ts · Check each page twice with measured statement counts, peak bound parameters and SQL bytes. Include draft and page controls and both missing outer tags.",
+          "#295 · G04e · migration/remediation/G04e-local-png-size.md · packages/parity/test/local-feature-metadata.test.ts · Require the original ten strict HTML comparisons plus page-first reuse of identical bytes at a new URL, two boundary widths and a processed replacement. Verify fresh and warm reads."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -16714,7 +16807,8 @@
           "#298 · G12c · migration/remediation/G12c-member-subscriptions.md · Independent review checked both negative filters, disabled delivery with and without associations, ordering, search, archived records and counts. No billing or provider behavior claimed.",
           "#299 · G01c · migration/remediation/G01c-coauthors.md · Independent review checked the membership distinction, exact pages and local costs. No hosted limit or broader query claim.",
           "#303 · G12c · migration/remediation/G12c-newsletter-slugs.md · Independent review checked the bound association test, total and row agreement, both lists, neither list and disabled readers. Archived slug semantics remain separate.",
-          "#304 · G01c · migration/remediation/G01c-primary-pairs.md · Independent review checked the ordered fixture, query projection and repeated local measurements. No hosted performance claim."
+          "#304 · G01c · migration/remediation/G01c-primary-pairs.md · Independent review checked the ordered fixture, query projection and repeated local measurements. No hosted performance claim.",
+          "#295 · G04e · migration/remediation/G04e-local-png-size.md · Independent review checked local reads, scope, first-use variation, privacy and paired views. Other formats, replacements at the same key, multiple regions and simultaneous fills remain separate."
         ]
       }
     },

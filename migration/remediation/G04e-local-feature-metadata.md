@@ -22,6 +22,8 @@ The Worker returned the current original URL in all three fields and omitted wid
 
 ## Reproduce
 
+The Worker results below describe [322d332](https://github.com/lukonik/ghostflare/commit/322d332f311bf6afb7121af1bcf3a8ac8b2fd413). The [#295 correction](G04e-local-png-size.md) now requires the same first and repeated results on both sites. Use the earlier revision to reproduce the original differences.
+
 Use the [local reference](../../docs/reference.md) and [workspace](../../docs/workspace.md) with isolated storage and mail, Playwright and free fixture ports starting at 28482. Build the Worker before its comparisons. Keep the PNG captures private.
 
 ~~~powershell

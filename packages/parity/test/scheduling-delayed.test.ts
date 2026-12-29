@@ -251,10 +251,7 @@ async function visit(page: Page, guest: Page, { label, lead, expired }: (typeof 
     expect.soft(copied, "Confirmation lead").toBe(lead);
     await dialog.or(error).waitFor();
     const refused = await error.isVisible();
-    // Ordinary Worker visits track its observed refusals. --mode strict requires Ghost's outcome.
-    const strict = import.meta.env.MODE === "strict";
-    const expected = worker && !strict ? lead < 5000 : expired;
-    expect.soft(refused, "Refusal at " + lead + " ms").toBe(expected);
+    expect.soft(refused, "Refusal at " + lead + " ms").toBe(expired);
     if (refused) {
       expect(await detail.innerText()).toContain(review);
       expect(await confirm.innerText()).toMatch(/^Publish post, on /);

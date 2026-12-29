@@ -11,6 +11,7 @@ import metadata from "./metadata.liquid?raw";
 import header from "./header.liquid?raw";
 import type { NavigationItem, PublicationSettings } from "@ghostflare/database/staff";
 import { isUploadedImage, resizedUrl } from "../media/path";
+import type { FeatureSize } from "../media/feature-size";
 import { signupSettings } from "../members/signup-access";
 import { supportAddress } from "../members/support-address";
 import layout from "./default.liquid?raw";
@@ -54,6 +55,7 @@ export interface SourcePost extends Partial<SharingFields> {
 
 export interface SourceOptions {
   useStructuredData?: boolean;
+  featureSize?: FeatureSize;
   custom: SourceSettings;
   featured: SourcePost[];
   view: "post" | "page" | "index";

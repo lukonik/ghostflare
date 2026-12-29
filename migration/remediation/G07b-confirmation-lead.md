@@ -2,7 +2,7 @@
 
 [Phase 8.5 · #294](https://github.com/lukonik/ghostflare/issues/294) · 29 December 2026 · [G07b](../gaps.md#g07) · Stories 2, 11, 23 and 26 · Requires #19, #23, #30, #264, #270, #273, #285 and #289.
 
-**Three strict differences remain.** The [editor comparison](../../packages/parity/test/scheduling-delayed.test.ts) changes the picker to 11:35 in Pacific/Auckland on a new web draft for each case. An Owner saves the publication zone and verifies it after signing in on a UTC desktop. The visit independently finds one UTC minute for that local time, more than five days ahead of the server. Only the browser clock moves. Review starts with 120 seconds left. The test checks the millisecond timestamp and ISO time before and during the confirmation click.
+**The results below describe [36883da](https://github.com/lukonik/ghostflare/commit/36883da534072906864ef1437476485901c6e0a9).** Use that revision to reproduce the three original differences. The [#300 correction](G07b-web-confirmation.md) now checks the same schedule outcomes on both sites. The [editor comparison](../../packages/parity/test/scheduling-delayed.test.ts) changes the picker to 11:35 in Pacific/Auckland on a new web draft for each case. An Owner saves the publication zone and verifies it after signing in on a UTC desktop. The visit independently finds one UTC minute for that local time, more than five days ahead of the server. Only the browser clock moves. Review starts with 120 seconds left. The test checks the millisecond timestamp and ISO time before and during the confirmation click.
 
 ## Results
 

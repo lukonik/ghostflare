@@ -13,6 +13,12 @@ export function canScheduleAt(iso: string) {
   return Date.parse(iso) >= Date.now() + minimumLead;
 }
 
+// Ghost drops milliseconds from the live minimum when confirming a chosen time.
+export function canConfirmWebPostSchedule(iso: string) {
+  const minimum = Date.now() + minimumLead;
+  return Date.parse(iso) >= minimum - (minimum % 1000);
+}
+
 export function normalizeScheduleTime(time: string) {
   const parts = /^(\d{1,2}):?(\d{2})$/.exec(time.trim());
   if (!parts || Number(parts[1]) > 23 || Number(parts[2]) > 59) return time;

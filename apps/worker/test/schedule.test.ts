@@ -1,5 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { canScheduleAt, scheduleClock } from "../src/admin/editor/schedule";
+import {
+  canConfirmWebPostSchedule,
+  canScheduleAt,
+  scheduleClock,
+} from "../src/admin/editor/schedule";
 
 const clock = (value: string) => scheduleClock({ settings: [{ key: "timezone", value }] });
 
@@ -76,4 +80,27 @@ test("Lead time is absolute, the suggestion is ten minutes ahead and the minimum
   vi.advanceTimersByTime(1);
   expect(canScheduleAt("2027-04-02T11:00:00.000Z")).toBe(false);
   expect(zone.earliestFields()).toMatchObject({ date: "2027-04-03", time: "00:01" });
+});
+
+test.each([
+  ["2027-04-03", "2027-04-02T11:00:00.000Z"],
+  ["2027-04-05", "2027-04-04T12:00:00.000Z"],
+])("Recheck the whole-second minimum for a web post at Auckland midnight on %s", (date, iso) => {
+  vi.useFakeTimers();
+  const zone = clock("Pacific/Auckland");
+  expect(zone.timestamp({ date, time: "00:00" })).toBe(iso);
+  for (const elapsed of [499, 500]) {
+    vi.setSystemTime(Date.parse(iso) - 4500);
+    expect(canConfirmWebPostSchedule(iso)).toBe(true);
+    vi.advanceTimersByTime(elapsed);
+    expect(canConfirmWebPostSchedule(iso)).toBe(elapsed === 499);
+  }
+});
+
+test("Confirm against the whole-second minimum even for a fractional or invalid target", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2027-04-02T10:59:55.500Z"));
+  expect(canConfirmWebPostSchedule("2027-04-02T10:59:59.999Z")).toBe(false);
+  expect(canConfirmWebPostSchedule("2027-04-02T11:00:00.000Z")).toBe(true);
+  expect(canConfirmWebPostSchedule("invalid")).toBe(false);
 });

@@ -12,10 +12,16 @@ function deliver(response: Response, state: "BYPASS" | "HIT" | "MISS") {
   return new Response(response.body, { status: response.status, headers });
 }
 
+// Only a cacheable request gets a fill. A renderer may supply the body
+// for subsequent reads, or explicitly decline the fill after a failed lookup.
+export interface PublicFill {
+  body?: string | null;
+}
+
 export async function cachedPublic(
   request: Request,
   env: StaffEnv,
-  render: () => Promise<Response>,
+  render: (fill?: PublicFill) => Promise<Response>,
   variant: string | null = "default",
 ) {
   const url = new URL(request.url);
@@ -47,10 +53,11 @@ export async function cachedPublic(
   const cache = await caches.open("ghostflare-public-v7").catch(() => null);
   const hit = await cache?.match(key).catch(() => undefined);
   if (hit) return deliver(hit, "HIT");
-  const response = await render();
-  if (!cache || response.status !== 200 || response.headers.has("set-cookie"))
+  const fill: PublicFill = {};
+  const response = await render(fill);
+  if (!cache || response.status !== 200 || response.headers.has("set-cookie") || fill.body === null)
     return deliver(response, "BYPASS");
-  const entry = response.clone();
+  const entry = fill.body === undefined ? response.clone() : new Response(fill.body, response);
   entry.headers.set("Cache-Control", "public, max-age=300");
   entry.headers.delete("Vary");
   // A transient cache error must not prevent an uncached read.

@@ -3,7 +3,7 @@ import { contentText } from "../posts/plaintext";
 import { sharingUrl } from "../posts/sharing";
 import type { SourceOptions } from "./index";
 
-// Ghost's default publication cover. Only this fixed image has known dimensions.
+// Ghost's default publication cover has fixed dimensions.
 export const defaultCover = "https://static.ghost.org/v5.0.0/images/publication-cover.jpg";
 
 // Source's author.hbs and Ghost's schema.js use different orders.
@@ -124,7 +124,10 @@ export function sourceMetadata(options: SourceOptions, localUrl: string) {
     : post
       ? post.featureImage
       : !tag && defaultCover;
-  const socialImage = image(cover || (author ? undefined : defaultCover));
+  const sized = options.featureSize;
+  const socialImage = sized
+    ? { "@type": "ImageObject", ...sized.cover, url: sized.socialUrl }
+    : image(cover || (author ? undefined : defaultCover));
   const ogImage = image(sharingUrl(overrides?.og_image, origin)) ?? socialImage;
   const twitterImage = sharingUrl(overrides?.twitter_image, origin) ?? socialImage?.url;
   const publisher = {
@@ -138,7 +141,7 @@ export function sourceMetadata(options: SourceOptions, localUrl: string) {
     // Ghost's schema points at the hosted article even with an external canonical.
     url: localUrl,
     mainEntityOfPage: localUrl,
-    image: image(cover || undefined),
+    image: sized ? { "@type": "ImageObject", ...sized.cover } : image(cover || undefined),
     ...(post
       ? {
           "@type": "Article",

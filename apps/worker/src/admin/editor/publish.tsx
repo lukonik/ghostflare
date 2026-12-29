@@ -34,6 +34,7 @@ import {
   type Audience,
 } from "./newsletter-audience";
 import {
+  canConfirmWebPostSchedule,
   canScheduleAt,
   schedulePassed,
   type ScheduleClock,
@@ -473,7 +474,8 @@ export function PublishDialog({
 
   async function confirm() {
     if (pending.current) return;
-    if (scheduled && (!publishedAt || !canScheduleAt(publishedAt))) {
+    const canConfirm = type === "post" && !sendReview ? canConfirmWebPostSchedule : canScheduleAt;
+    if (scheduled && (!publishedAt || !canConfirm(publishedAt))) {
       setError(schedulePassed);
       return;
     }

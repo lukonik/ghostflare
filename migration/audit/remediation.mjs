@@ -10682,6 +10682,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 295,
+    finding: "G04e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/lib/image/image-size.js",
+        "Read local PNG dimensions from the served base image for an authorized public Source detail",
+      ],
+      [
+        "ghost/core/server/lib/image/cached-image-size-from-url.js",
+        "Distinguish first and subsequent uses of a wide local feature in separate post and page reads",
+      ],
+      [
+        "ghost/core/frontend/meta/image-dimensions.js",
+        "Select a width of 1200 only above the threshold and round the proportional height from the served image",
+      ],
+      [
+        "ghost/core/frontend/meta/get-meta.js",
+        "Apply dimensions on built-in public detail reads with structured data and no social image overrides",
+      ],
+      [
+        "ghost/core/frontend/meta/structured-data.js",
+        "Preserve the first social URLs while providing the resized schema cover on a wide PNG",
+      ],
+    ],
+  },
+  {
+    issue: 300,
+    finding: "G07b",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/publish/publish-options.ts",
+        "Compute the current minimum in whole seconds for an already selected web post schedule",
+      ],
+      [
+        "clients/admin/src/editor/publish/use-publish-flow.ts",
+        "Apply the selected web schedule boundary again when entering confirmation",
+      ],
+      [
+        "clients/admin/src/editor/publish/use-publish-flow.ts",
+        "Check the web schedule against the current time again before sending a saved revision",
+      ],
+    ],
+  },
+  {
+    issue: 305,
+    finding: "G18c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/test-utils/acceptance/shared-views.ts",
+        "Split static declarations into saved member segments and remaining settings while preserving existing matches and slug allocation",
+      ],
+      [
+        "clients/admin/test-utils/acceptance/boot.ts",
+        "Declare a static shared_views setting before responding and leave deferred bodies undeclared",
+      ],
+      [
+        "clients/admin/test-utils/acceptance/setup.ts",
+        "Reset startup views between synthetic Admin tests",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

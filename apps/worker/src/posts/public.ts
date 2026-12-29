@@ -19,7 +19,9 @@ import { supportAddress } from "../members/support-address";
 import { activeTheme, renderTheme, sourceSettings, type ThemeEnv } from "../themes";
 import { sourceDefaults, type SourceSettings } from "../themes/settings";
 import type { PostQuery } from "../themes/liquid";
-import { cachedPublic } from "./cache";
+import { cachedPublic, type PublicFill } from "./cache";
+import type { MediaEnv } from "../media";
+import { featureSize } from "../media/feature-size";
 import {
   entryFields,
   entryRelations,
@@ -28,7 +30,14 @@ import {
   readContentRecommendations,
 } from "./content";
 import { contentText } from "./plaintext";
-import { renderMissingPage, renderSource, paragraphText, sourceHeaderCount } from "../source";
+import {
+  renderMissingPage,
+  renderSource,
+  paragraphText,
+  sourceHeaderCount,
+  type SourceOptions,
+  type SourceFiles,
+} from "../source";
 import type { AdminIdentity, StaffEnv } from "../auth";
 import { analyticsConfig } from "../analytics/provider";
 import { analyticsUuid } from "../analytics/identity";
@@ -335,7 +344,11 @@ function missingPage({ headers = new Headers(), invalidPage = false } = {}) {
   return new Response(renderMissingPage(invalidPage), { status: 404, headers });
 }
 
-export async function publicPage(request: Request, env: ThemeEnv, privateSite: boolean) {
+export async function publicPage(
+  request: Request,
+  env: ThemeEnv & Pick<MediaEnv, "MEDIA">,
+  privateSite: boolean,
+) {
   const { pathname, search } = new URL(request.url);
   // Ghost's pretty-urls runs before the collection, taxonomy and entry routers.
   // A Location assembled from the request path must stay site-relative.
@@ -380,15 +393,23 @@ export async function publicPage(request: Request, env: ThemeEnv, privateSite: b
           analytics
             ? analytics.stats.id + "/" + encodeURIComponent(analytics.tracker)
             : "no-tracking",
-          env.USE_STRUCTURED_DATA === "true" ? "social" : "private",
+          env.USE_STRUCTURED_DATA === "true" ? "social-v2" : "private",
           active?.name ?? "source",
           active?.version ?? settings?.version,
         ].join("/");
   return cachedPublic(
     request,
     env,
-    () =>
-      renderPage(request, env, active, settings?.values ?? sourceDefaults, undefined, analytics),
+    (fill) =>
+      renderPage(
+        request,
+        env,
+        active,
+        settings?.values ?? sourceDefaults,
+        undefined,
+        analytics,
+        fill && !active ? { fill, media: env.MEDIA } : undefined,
+      ),
     variant,
   );
 }
@@ -409,6 +430,38 @@ export async function previewSource(request: Request, env: ThemeEnv, staff: Admi
   return page;
 }
 
+interface SourceFill {
+  fill: PublicFill;
+  media: MediaEnv["MEDIA"];
+}
+
+async function sourcePage(options: SourceOptions, files?: SourceFiles, shared?: SourceFill) {
+  const { post, origin } = options;
+  if (
+    shared &&
+    options.useStructuredData &&
+    post?.access &&
+    post.visibility === "public" &&
+    post.featureImage &&
+    !post.og_image &&
+    !post.twitter_image
+  ) {
+    const size = await featureSize(shared.media, origin, post.featureImage);
+    if (size === null) shared.fill.body = null;
+    if (size) {
+      // Render both views from the same authorized snapshot. A cache hit
+      // must not replay the first reader's original social URLs.
+      if (size.socialUrl !== size.cover.url)
+        shared.fill.body = renderSource({
+          ...options,
+          featureSize: { cover: size.cover, socialUrl: size.cover.url },
+        });
+      return renderSource({ ...options, featureSize: size });
+    }
+  }
+  return renderSource(options, files);
+}
+
 async function renderPage(
   request: Request,
   env: ThemeEnv,
@@ -416,6 +469,7 @@ async function renderPage(
   custom: SourceSettings,
   preview?: PublicPost,
   analytics?: ReturnType<typeof analyticsConfig>,
+  shared?: SourceFill,
 ) {
   const { origin, pathname, search, searchParams } = new URL(request.url);
   const archive = /^\/(tag|author)\/([^/]+)(?:\/page\/(\d+)|\/(rss))?\/?$/i.exec(pathname);
@@ -525,7 +579,7 @@ async function renderPage(
   const tracking = site.web_analytics && !preview && analytics;
   const profile =
     (comments || tracking) && account ? await getMemberByUuid(env.DB, account.id) : null;
-  const html = renderSource(
+  const html = await sourcePage(
     {
       view,
       site,
@@ -589,6 +643,7 @@ async function renderPage(
       theme: active?.name,
     },
     active?.source,
+    shared,
   );
   return new Response(request.method === "HEAD" ? null : html, {
     headers: {

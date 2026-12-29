@@ -191,6 +191,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04e · Local PNG dimensions and first-use sharing images · [#295](https://github.com/lukonik/ghostflare/issues/295) · 29 December 2026.** The [PNG comparison](remediation/G04e-local-png-size.md) now requires the measured social URLs and dimensions on public Source post and page details. The earlier ten differences are corrected for these reads. Keep other formats, explicit overrides, bypasses and distributed caches separate.
+
 **G04e · Local features in sharing metadata · [#292](https://github.com/lukonik/ghostflare/issues/292) · 29 December 2026.** The [structured image comparison](remediation/G04e-local-feature-metadata.md) retains ten strict differences. Both sites update the stored upload and its alt text. The Worker omits dimensions and keeps the original image URL in sharing metadata. Keep the separate origin and feed decisions open.
 
 **G04e · Second-origin draft features · [#286](https://github.com/lukonik/ghostflare/issues/286) · 29 December 2026.** The [Admin comparison](remediation/G04e-second-origin.md) records three refusals. Ghost accepts creation and two edits. The Worker requires a same-origin upload. Keep the policy decision and dependent transitions open.
@@ -360,6 +362,8 @@ The [cache comparison](../packages/parity/test/cache.test.ts) uses two local Wor
 The [moderation check](../packages/parity/test/comments-api.test.ts) repeats reads with and without member identity. A hidden leaf disappears, a hidden parent remains redacted above its visible replies and a nested reply loses its snippet. The pinned Docker service returned 200 with null HTML on a direct read after deletion despite the deleted-row guard in `getReadableCommentByID`. The Worker follows that observation and omits the deleted leaf from lists. Unpublished posts are withheld. Reader responses bypass shared caching. Comments switched off still retain counts. See `ghost/test/e2e-api/members-comments/post-access.test.js` and [batch 19](sessions/phase-7.md#batch-19--post-discussion-and-moderation). No exception was approved.
 
 ### G07
+
+**G07b · Whole seconds at web confirmation · [#300](https://github.com/lukonik/ghostflare/issues/300) · 29 December 2026.** The [web schedule correction](remediation/G07b-web-confirmation.md) resolves the three early refusals after a post reaches review. Keep picker timing, pages, newsletter schedules, mobile, pending saves and clock changes separate.
 
 **G07b · Exact time left at web confirmation · [#294](https://github.com/lukonik/ghostflare/issues/294) · 29 December 2026.** The [desktop comparison](remediation/G07b-confirmation-lead.md) finds three strict differences inside the last second of the five-second lead. The Worker refuses schedules that Ghost accepts. Keep the fractional-second contract, delayed mobile publication and daylight saving checks open.
 
@@ -1119,6 +1123,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Saved member views in Admin startup fixtures · [#305](https://github.com/lukonik/ghostflare/issues/305) · 29 December 2026.** The [saved views comparison](remediation/G18c-shared-views.md) verifies which declared views become segments, how settings and lists preserve references and what changes after redeclaration and reset. Writes, HTTP routing and mounted screens remain separate.
 
 **G18c · Extra Admin startup fields after labs · [#301](https://github.com/lukonik/ghostflare/issues/301) · 29 December 2026.** The [config comparison](remediation/G18c-config-overrides.md) checks zero, positive and omitted autosave fields after labs, lazy callbacks, shallow replacement and identity on the projected fixture. HTTP dispatch, rendering and actual editor timing remain separate.
 

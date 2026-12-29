@@ -17,7 +17,7 @@ import {
   type PostVisibility,
 } from "./content";
 import type { NewsletterSend } from "./newsletter";
-import { canScheduleAt, schedulePassed } from "./schedule";
+import { canConfirmWebPostSchedule, canScheduleAt, schedulePassed } from "./schedule";
 import { mediaMetadataTimeout, type PendingUpload, type UploadLabel } from "./upload";
 
 const autosaveDelay = 3000;
@@ -542,8 +542,11 @@ export function usePostEditor(
     { publishedAt, send }: { publishedAt?: string; send?: NewsletterSend } = {},
   ) {
     if (uploads.current.size) return Promise.reject(new Error("Wait for the upload to finish."));
-    if (publishedAt && !canScheduleAt(publishedAt))
-      return Promise.reject(new Error(schedulePassed));
+    const canConfirm =
+      status === "scheduled" && type === "post" && !send
+        ? canConfirmWebPostSchedule
+        : canScheduleAt;
+    if (publishedAt && !canConfirm(publishedAt)) return Promise.reject(new Error(schedulePassed));
     if (!transition.current) {
       const previousSave = status === "draft" ? Promise.resolve(pending.current) : flush();
       transition.current = previousSave
@@ -553,7 +556,7 @@ export function usePostEditor(
           const post = savedPost.current;
           if (!post) throw new Error("Add a title or body before publishing.");
           if (post.status === status) throw new Error(`This ${type}'s status has already changed.`);
-          if (publishedAt && !canScheduleAt(publishedAt)) throw new Error(schedulePassed);
+          if (publishedAt && !canConfirm(publishedAt)) throw new Error(schedulePassed);
           const canvas = liveCanvas.current;
           // Koenig can normalize an imported document when opening it. An
           // untouched field must survive withdrawal byte-for-byte.
