@@ -9757,6 +9757,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 262,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/factory.ts",
+        "Require the context for each analytics row and build ordered lists from explicit inputs",
+      ],
+      [
+        "packages/testing/test-data/src/builders/analytics.ts",
+        "Construct KPI, location, growth, attribution, subscription and newsletter subscriber rows",
+      ],
+      [
+        "packages/testing/test-data/src/builders/analytics.ts",
+        "Derive newsletter fractions, optional click fields, post percentages and free plus paid totals",
+      ],
+    ],
+  },
+  {
+    issue: 263,
+    finding: "G04a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/api/middleware/upload.js",
+        "Accept PNG bytes and a matching PNG filename with an allowed JPEG multipart declaration",
+      ],
+      [
+        "ghost/core/server/api/endpoints/images.js",
+        "Serve the original and optimized PNG pair after a mismatched multipart declaration",
+      ],
+    ],
+  },
+  {
+    issue: 264,
+    finding: "G07b",
+    group: "ghost",
+    tests: ["publication-timezone.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Compare an Owner timezone edit and the next authenticated settings read before scheduling",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

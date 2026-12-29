@@ -78,10 +78,13 @@ async function uploadPair(
   origin: string,
   source: { name: string; width: number; height: number },
   stem: string,
+  declaredType = png,
 ) {
   const file = await createResponsiveImage(page, { ...source, mimeType: png });
+  const signature = "89504e470d0a1a0a";
+  expect(file.buffer.toString("hex", 0, 8)).toBe(signature);
   const response = await page.request.post(admin + "images/upload/", {
-    multipart: { file, ref: file.name },
+    multipart: { file: { ...file, mimeType: declaredType }, ref: file.name },
   });
   expect(response.status()).toBe(201);
   const [image] = (await response.json()).images as { url: string; ref: string }[];
@@ -97,6 +100,7 @@ async function uploadPair(
   const decodedOriginal = await decodeImage(page, original.bytes, png);
   expect([decodedOriginal.width, decodedOriginal.height]).toEqual([source.width, source.height]);
   const optimized = await readImage(src.href, png);
+  expect(optimized.bytes.toString("hex", 0, 8)).toBe(signature);
   expect(optimized.bytes.length, `${stem} processed PNG is smaller`).toBeLessThan(
     file.buffer.length,
   );
@@ -140,6 +144,19 @@ test("Keep exact PNG originals and serve repeatable sized and formatted variants
       "Ferry-sample",
     );
     expect(small.dimensions).toEqual([288, 112]);
+
+    // Keep the PNG filename and bytes, changing only the multipart declaration.
+    const harbor = await uploadPair(
+      page,
+      origin,
+      { name: "Harbor.png", width: 288, height: 112 },
+      "Harbor",
+      "image/jpeg",
+    );
+    expect(harbor.original.bytes.equals(small.original.bytes)).toBe(true);
+    expect(harbor.dimensions).toEqual(small.dimensions);
+    expect(harbor.pixels).toEqual(small.pixels);
+
     // The reserved suffix is stripped and normal duplicate naming applies.
     const large = await uploadPair(
       page,
@@ -184,6 +201,8 @@ test("Keep exact PNG originals and serve repeatable sized and formatted variants
       await response.arrayBuffer();
     }
     console.log("Image variant bytes", {
+      harborOriginal: harbor.original.bytes.length,
+      harborOptimized: harbor.optimized.bytes.length,
       smallOriginal: small.original.bytes.length,
       smallOptimized: small.optimized.bytes.length,
       largeOriginal: large.original.bytes.length,

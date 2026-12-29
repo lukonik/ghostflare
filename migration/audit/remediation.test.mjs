@@ -518,6 +518,9 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G07a", 259, "ghost", ["scheduled-webhooks.test.ts"], 3],
   ["G18c", 260, "packages/testing/test-data", [], 3],
   ["G04c", 261, "ghost", [], 3],
+  ["G18c", 262, "packages/testing/test-data", [], 3],
+  ["G04a", 263, "ghost", [], 2],
+  ["G07b", 264, "ghost", ["publication-timezone.test.ts"], 1],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

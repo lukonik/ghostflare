@@ -8661,7 +8661,7 @@
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
-          228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261
+          228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264
         ],
         "operations": [
           {
@@ -15580,6 +15580,30 @@
             "target": "apps/worker/src/media/downloads.ts · Report 416 with the text length and omit the body on HEAD.",
             "gaps": ["G04"],
             "issues": [261]
+          },
+          {
+            "path": "ghost/core/server/web/api/middleware/upload.js",
+            "operation": "Accept PNG bytes and a matching PNG filename with an allowed JPEG multipart declaration",
+            "classification": "port",
+            "target": "apps/worker/src/media/index.ts · Validate the declared image type separately from the filename and detected format.",
+            "gaps": ["G04"],
+            "issues": [263]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/images.js",
+            "operation": "Serve the original and optimized PNG pair after a mismatched multipart declaration",
+            "classification": "replace",
+            "target": "apps/worker/src/media/index.ts · Store original bytes separately and derive the processed content type from the validated format.",
+            "gaps": ["G04"],
+            "issues": [263]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Compare an Owner timezone edit and the next authenticated settings read before scheduling",
+            "classification": "port",
+            "target": "packages/parity/test/publication-timezone.test.ts · Translate the Auckland settings example into a strict comparison of the initial, saved and reopened publication with separate invalidation checks.",
+            "gaps": ["G07"],
+            "issues": [264]
           }
         ],
         "status": "in-progress",
@@ -15759,7 +15783,9 @@
           "#257 · G12c · migration/remediation/G12c-admin-users.md · packages/parity/test/admin-user-listing.test.ts · Compare the Owner’s two projected pages, anonymous refusal and full role and count snapshots on Ghost and the Worker.",
           "#258 · G01c · migration/remediation/G01c-slug-lists.md · packages/database/test/content-query.test.ts · Check bound JSON size, statement count, peak bindings and SQL bytes separately from HTTP results.",
           "#259 · G07a · migration/remediation/G07a-catch-up.md · packages/parity/test/scheduled-webhooks.test.ts · Check private and public reads, revisions, identity and unordered receiver counts before and after each late invocation and replay.",
-          "#261 · G04c · migration/remediation/G04c-ranges.md · packages/parity/test/media-api.test.ts · Compare 16 conditional and combined range responses between two full reads of the same synthetic upload."
+          "#261 · G04c · migration/remediation/G04c-ranges.md · packages/parity/test/media-api.test.ts · Compare 16 conditional and combined range responses between two full reads of the same synthetic upload.",
+          "#263 · G04a · migration/remediation/G04a-png-declaration.md · packages/parity/test/image-variants.test.ts · Both publications returned 201 and served 1,987 original and 1,622 optimized bytes as image/png with the expected dimensions and landmarks.",
+          "#264 · G07b · migration/remediation/G07b-timezone.md · packages/parity/test/publication-timezone.test.ts · On the original Worker the explicit diagnostic fails for three missing rows and an absent invalidation header. Ghost preserves the new zone."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -15936,7 +15962,9 @@
           "#257 · G12c · migration/remediation/G12c-admin-users.md · The disposable fixture removes starter content before comparing the single draft. Other permissions and order combinations remain separate.",
           "#258 · G01c · migration/remediation/G01c-slug-lists.md · The local D1 trace covers a narrow projection. Keep full bodies, overlength filters and hosted costs open.",
           "#259 · G07a · migration/remediation/G07a-catch-up.md · Use a controlled editorial clock and a separate wall clock at the receiver. Longer delays, larger backlogs and callback policy need separate evidence.",
-          "#261 · G04c · migration/remediation/G04c-ranges.md · The validators belong to the individual publication. Keep other conditional headers, date boundaries and object sizes separate."
+          "#261 · G04c · migration/remediation/G04c-ranges.md · The validators belong to the individual publication. Keep other conditional headers, date boundaries and object sizes separate.",
+          "#263 · G04a · migration/remediation/G04a-png-declaration.md · Independent review retained the strict smaller-output assertion. Both sites caught the altered original. Other type combinations and hosted transforms are open.",
+          "#264 · G07b · migration/remediation/G07b-timezone.md · Independent review confirmed that a 200 response and a skipped diagnostic do not establish persistence. Keep non-UTC scheduling open."
         ]
       }
     },
@@ -19020,7 +19048,7 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252, 254, 255, 260],
+        "issues": [7, 249, 252, 254, 255, 260, 262],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
@@ -19028,7 +19056,8 @@
           "#252 · G18c · migration/remediation/G18c-envelopes.md · packages/parity/host/test/envelopes.test.ts · Translate the three pinned cases and check three additional branches.",
           "#254 · G18c · migration/remediation/G18c-active-theme.md · packages/parity/host/test/active-theme.test.ts · Exercise the final active theme case of fixtures.test.ts and separate diagnostic mutation controls.",
           "#255 · G18c · migration/remediation/G18c-tag-builder.md · packages/parity/host/test/tag-builder.test.ts · The pinned and local builders agreed on default fields, overrides, array order and callback inputs.",
-          "#260 · G18c · migration/remediation/G18c-lexical.md · packages/parity/host/test/lexical.test.ts · Compare empty input, explicit text and full mixed documents, including the two visibility segments."
+          "#260 · G18c · migration/remediation/G18c-lexical.md · packages/parity/host/test/lexical.test.ts · Compare empty input, explicit text and full mixed documents, including the two visibility segments.",
+          "#262 · G18c · migration/remediation/G18c-analytics.md · packages/parity/host/test/analytics-builder.test.ts · Eleven single rows and ordered pairs matched the pin at four denominators. Typecheck enforces required context and rejects a numeric bulk input."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
@@ -19036,7 +19065,8 @@
           "#252 · G18c · migration/remediation/G18c-envelopes.md · Only the envelope helper is translated. Filtering, resource selection and live API behavior remain separate.",
           "#254 · G18c · migration/remediation/G18c-active-theme.md · Diagnostic identity is an in-memory contract. Real theme installation and scanner results remain outside the fixture comparison.",
           "#255 · G18c · migration/remediation/G18c-tag-builder.md · Independent review caught five nullable fields. The restored host checks cover explicit nulls and the copied callback name. Random distribution and live requests remain separate.",
-          "#260 · G18c · migration/remediation/G18c-lexical.md · Independent review restored first-entry destructuring. Two direct comparisons matched serialized output and errors. Keep malformed input and rendering separate."
+          "#260 · G18c · migration/remediation/G18c-lexical.md · Independent review restored first-entry destructuring. Two direct comparisons matched serialized output and errors. Keep malformed input and rendering separate.",
+          "#262 · G18c · migration/remediation/G18c-analytics.md · Independent review checked the direct negative type assertion and both altered copies. No live analytics or other builders were assessed."
         ],
         "operations": [
           {
@@ -19134,6 +19164,30 @@
             "target": "packages/parity/host/lexical.ts · Compare exact messages before generating text.",
             "gaps": ["G18"],
             "issues": [260]
+          },
+          {
+            "path": "packages/testing/test-data/src/factory.ts",
+            "operation": "Require the context for each analytics row and build ordered lists from explicit inputs",
+            "classification": "adapt",
+            "target": "packages/parity/host/analytics-fixture.ts · Use typed required keys and apply supplied fields over fresh defaults without deep copying.",
+            "gaps": ["G18"],
+            "issues": [262]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/analytics.ts",
+            "operation": "Construct KPI, location, growth, attribution, subscription and newsletter subscriber rows",
+            "classification": "port",
+            "target": "packages/parity/host/analytics-fixture.ts · Preserve required context, default measures and the identity of supplied value arrays.",
+            "gaps": ["G18"],
+            "issues": [262]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/analytics.ts",
+            "operation": "Derive newsletter fractions, optional click fields, post percentages and free plus paid totals",
+            "classification": "port",
+            "target": "packages/parity/host/analytics-fixture.ts · Keep zero distinct from missing counts and respect explicit rates and totals.",
+            "gaps": ["G18"],
+            "issues": [262]
           }
         ]
       }
