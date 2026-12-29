@@ -40,16 +40,17 @@ function openPortal() {
 openPortal();
 window.addEventListener("hashchange", openPortal);
 
-// A direct sign-in and an email change return to Source. Account Home
+// Direct signup, sign-in and email changes return to Source. Account Home
 // handles its own sign-in result in the separate Portal document.
 function showMemberNotice() {
   const params = new URLSearchParams(location.search);
   const action = params.get("action");
   const success = params.get("success");
   const expired = success === "false" && params.get("errorCode") === "TOKEN_EXPIRED";
-  const direct = action === "signin" && location.pathname === "/" && !location.hash;
+  const direct =
+    (action === "signin" || action === "signup") && location.pathname === "/" && !location.hash;
   const member = document.querySelector("#gh-navigation .gh-account");
-  const retry = direct && expired && !member && signupAccess !== "none";
+  const retry = direct && action === "signin" && expired && !member && signupAccess !== "none";
   const welcome = direct && success === "true" && member;
   const emailChange = action === "updateEmail" && (success === "true" || expired) && member;
   if (!retry && !welcome && !emailChange) return;
@@ -65,6 +66,9 @@ function showMemberNotice() {
     link.href = "/#/portal/signin";
     link.textContent = "Click here to retry";
     message.append("Could not sign in. Login link expired.", document.createElement("br"), link);
+  } else if (welcome && action === "signup") {
+    const publication = document.querySelector("#gh-navigation .gh-navigation-logo").textContent;
+    message.append("You've successfully subscribed to ", signupTitle(publication));
   } else if (welcome) {
     const title = document.createElement("strong");
     const firstName = member.dataset.welcomeName;
@@ -86,7 +90,7 @@ function showMemberNotice() {
     clearTimeout(timer);
     notice.remove();
     if (direct) {
-      // Portal clears the sign-in flags but leaves errorCode on a failed return.
+      // Portal clears the result flags but leaves errorCode on a failed return.
       const url = new URL(location.href);
       url.searchParams.delete("action");
       url.searchParams.delete("success");
@@ -97,15 +101,29 @@ function showMemberNotice() {
   notice.append(message, close);
   document.body.append(notice);
   const motion = direct && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (motion) slideSignInNotice(notice, true);
+  if (motion) slideMemberNotice(notice, true);
   if (retry) return;
   timer = setTimeout(() => {
     if (!motion) return dismiss();
-    slideSignInNotice(notice, false).finished.then(dismiss, dismiss);
+    slideMemberNotice(notice, false).finished.then(dismiss, dismiss);
   }, 3000);
 }
 
-function slideSignInNotice(notice, entering) {
+function signupTitle(publication) {
+  // Portal falls back to the literal translation, including its emphasis
+  // markers, if a tag is unmatched. Never parse the publication as HTML.
+  const tags = [];
+  for (const [, closing, name] of publication.matchAll(/<(\/?)(\w+)>/g)) {
+    if (!closing) tags.push(name);
+    else if (tags.pop() !== name) return "<strong>" + publication + "</strong>";
+  }
+  if (tags.length) return "<strong>" + publication + "</strong>";
+  const title = document.createElement("strong");
+  title.textContent = publication;
+  return title;
+}
+
+function slideMemberNotice(notice, entering) {
   const phone = matchMedia("(max-width: 480px)").matches;
   const outside = phone ? "translateY(-150px)" : "translateX(380px)";
   const bounce = phone ? "translateY(6px)" : entering ? "translateX(-6px)" : "translateX(-10px)";

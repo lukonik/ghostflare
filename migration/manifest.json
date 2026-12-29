@@ -6204,7 +6204,7 @@
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
           219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
-          239, 240, 242, 243, 244
+          239, 240, 242, 243, 244, 245
         ],
         "status": "in-progress",
         "evidence": [
@@ -6249,7 +6249,8 @@
           "#240 · G16a · migration/remediation/G16a-source-welcome.md · packages/parity/test/source-welcome.test.ts · Check the direct welcome, Close, timed dismissal, URL replacement and reload at both widths on both Ghost clients and the Worker. Confirm one code submission, signed identity, preferences, Admin directory, owner isolation and local inboxes.",
           "#242 · G16a · migration/remediation/G16a-source-expiry.md · packages/parity/test/source-expiry.test.ts · Enter an unused code at 25 hours. Check the guest warning, Close and reload, retry and return to Source, Account Home, both APIs, preferences and local inboxes at both widths on both Ghost clients and the Worker.",
           "#243 · G16a · migration/remediation/G16a-support-visibility.md · packages/parity/test/newsletter-help.test.ts · Measure support before input after the popup entrance. Both Ghost clients reproduced transient clipping. On both builds and the Worker a permanent one-pixel overhang failed. The comparison repair adds no Portal operation.",
-          "#244 · G16a · migration/remediation/G16a-named-welcome.md · packages/parity/test/source-welcome.test.ts · Compare a saved multi-word name with an unnamed subscriber at both widths. Check literal text, Close, timeout, history, reload, guest navigation and the warm anonymous response."
+          "#244 · G16a · migration/remediation/G16a-named-welcome.md · packages/parity/test/source-welcome.test.ts · Compare a saved multi-word name with an unnamed subscriber at both widths. Check literal text, Close, timeout, history, reload, guest navigation and the warm anonymous response.",
+          "#245 · G16a · migration/remediation/G16a-source-signup.md · packages/parity/test/source-signup.test.ts · Compare both title formats at both widths, immediate and unattended dismissal, history, reload and isolation on repeated guest reads."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6293,7 +6294,8 @@
           "#240 · G16a · migration/remediation/G16a-source-welcome.md · Independent review caught per-keyframe easing, title weight, Close styling and an untested history entry. Preserve the distinct profile request sequences and leave personalization, concurrent changes and the separate mailbox defect open.",
           "#242 · G16a · migration/remediation/G16a-source-expiry.md · Independent review added profile reads and navigation counts through retry and recovery. All 16 visual sets matched the warning or the expected destination. The known backdrop, form, menu and preference layout differences remain open.",
           "#243 · Independent review identified invisible links with valid geometry. packages/parity/test/fixtures/help-support.test.ts covers opacity, visibility, missing boxes and all four edges. The two historical failures lack geometry.",
-          "#244 · G16a · migration/remediation/G16a-named-welcome.md · Independent review verified Liquid escaping, textContent and the previous template digest. Visual review matched the title on both widths. Keep Account hover and the separate Account Home label decision open."
+          "#244 · G16a · migration/remediation/G16a-named-welcome.md · Independent review verified Liquid escaping, textContent and the previous template digest. Visual review matched the title on both widths. Keep Account hover and the separate Account Home label decision open.",
+          "#245 · G16a · migration/remediation/G16a-source-signup.md · Review retained sign-in and expiry checks and added browser profile reads. Keep other title markup and guest execution of copied result flags separate."
         ],
         "operations": [
           {
@@ -8031,6 +8033,38 @@
             "target": "apps/worker/src/source/source.js · Use textContent for the first name and keep the generic welcome when absent.",
             "gaps": ["G16"],
             "issues": [244]
+          },
+          {
+            "path": "clients/portal/src/utils/notifications.ts",
+            "operation": "Recognize a successful first signup on the direct homepage return",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Use the signup result with the active member navigation on the root path without a fragment.",
+            "gaps": ["G16"],
+            "issues": [245]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Display the publication title in the free signup confirmation on Source",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Read the escaped navigation title as text. Match the literal emphasis markers when a title tag is unmatched.",
+            "gaps": ["G16"],
+            "issues": [245]
+          },
+          {
+            "path": "clients/portal/src/components/notification.styles.ts",
+            "operation": "Preserve the Close target when the signup confirmation wraps",
+            "classification": "port",
+            "target": "apps/worker/src/members/email-notice.css · Keep the target 32 pixels square at both widths.",
+            "gaps": ["G16"],
+            "issues": [245]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Dismiss the first signup notice by Close or timeout and clean the homepage address in place",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Share the sign-in notice timer and history replacement. The signed Source navigation persists without another profile read.",
+            "gaps": ["G16"],
+            "issues": [245]
           }
         ]
       }
@@ -8541,7 +8575,7 @@
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
-          228, 229, 230, 233, 241, 244
+          228, 229, 230, 233, 241, 244, 245
         ],
         "operations": [
           {
@@ -15332,6 +15366,14 @@
             "target": "apps/worker/src/members/preferences.ts · Share the first space-delimited token with Source. Preserve the original name and the absent profile value.",
             "gaps": ["G16"],
             "issues": [244]
+          },
+          {
+            "path": "ghost/core/server/services/members/middleware.js",
+            "operation": "Return a new free reader to Source on first use of the default homepage signup link",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Keep the existing 302 and session cookies after the signup exchange. Verify the destination without a configured welcome page.",
+            "gaps": ["G16"],
+            "issues": [245]
           }
         ],
         "status": "in-progress",
@@ -15503,7 +15545,8 @@
           "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · One DELETE returned 204 and a fresh GET returned 200. Member and Admin reads retained the same reader and choices with the delivery flag cleared. The owner kept separate access.",
           "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths.",
           "#241 · G16a · migration/remediation/G16a-mailbox.md · packages/parity/test/fixtures/staff-mail.test.ts · Check exact member links, codes and invitations through local SMTP and JSON. The fixture repair adds no upstream operation or publication comparison.",
-          "#244 · G16a · migration/remediation/G16a-named-welcome.md · packages/parity/test/source-welcome.test.ts · Compare firstname and the full name through sign-out and return with the same signed identity, preferences, Admin record, independent owner and two local inboxes."
+          "#244 · G16a · migration/remediation/G16a-named-welcome.md · packages/parity/test/source-welcome.test.ts · Compare firstname and the full name through sign-out and return with the same signed identity, preferences, Admin record, independent owner and two local inboxes.",
+          "#245 · G16a · migration/remediation/G16a-source-signup.md · packages/parity/test/source-signup.test.ts · Verify the new identity, default newsletter, comment preferences, Admin record, independent staff access and both local inboxes."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -15672,7 +15715,8 @@
           "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review checked the account guard and D1 write. apps/worker/test/member-email.test.ts and packages/database/test/members.test.ts cover sign-out, reassigned addresses, session checks and unchanged consent. Provider removal remains open.",
           "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent code review checked the public fields, ID validation and reader precondition. The Worker test checks the compact guest response on either side of a signed-in read. Provider removal remains open.",
           "#241 · Independent review found a doubled dot on wrapped URLs and the risk of returning a partial action at the capture limit. Both have regression tests. The earlier unsuccessful redirects remain unexplained.",
-          "#244 · G16a · migration/remediation/G16a-named-welcome.md · Review identified an unchecked first name on the profile. The comparison now checks it separately from the saved name and visible title. Leave other naming cases and concurrent changes separate."
+          "#244 · G16a · migration/remediation/G16a-named-welcome.md · Review identified an unchecked first name on the profile. The comparison now checks it separately from the saved name and visible title. Leave other naming cases and concurrent changes separate.",
+          "#245 · G16a · migration/remediation/G16a-source-signup.md · One signup link reaches the reader. The additional Ghost owner messages remain open and separate from the Source notice."
         ]
       }
     },

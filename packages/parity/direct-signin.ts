@@ -1,10 +1,11 @@
 import { expect } from "vitest";
 import { json, readerEmail, staffLogin } from "./comment-fixture";
 import { fixture } from "./fixture";
-import { admin, identity, signOut, type MemberFixture, worker } from "./member-helpers";
+import { admin, identity, signOut, type MemberFixture } from "./member-helpers";
 import { memberMail, subscribeToDigest } from "./portal-email";
 import { freshOpen, portalRoot, routeAssets } from "./portal-fixture";
 import { singlePostFixture } from "./publication";
+import { sourceNotice } from "./source-notice";
 import { pinnedPortal } from "./subscriber-browsers";
 
 const changed = import.meta.env.MODE === "changed";
@@ -104,12 +105,7 @@ export async function directSignIn(
 
     return sent;
   }
-  const notice = worker
-    ? reader.locator(".member-email-notice")
-    : reader.frameLocator('iframe[title="portal-notification"]').locator(".gh-portal-notification");
-  const close = worker
-    ? notice.getByRole("button", { name: "Close notification", exact: true })
-    : notice.locator('.gh-portal-notification-closeicon[alt="Close"]');
+  const { notice, close } = sourceNotice(reader);
 
   return {
     reader,

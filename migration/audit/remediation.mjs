@@ -9333,6 +9333,42 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 245,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Recognize a successful first signup on the direct homepage return",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Display the publication title in the free signup confirmation on Source",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Preserve the Close target when the signup confirmation wraps",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Dismiss the first signup notice by Close or timeout and clean the homepage address in place",
+      ],
+    ],
+  },
+  {
+    issue: 245,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/middleware.js",
+        "Return a new free reader to Source on first use of the default homepage signup link",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

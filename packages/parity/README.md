@@ -769,6 +769,32 @@ Check Account Home on arrival before reopening it. Direct sign-in should return 
 
 For dismissal, follow the Account Home fragment in the same tab without forcing a reload. Compare the seven pairs per width in `test-results/email-dismissal/`, including the refused entry, guest navigation after closing and the reopened sign-in form. Repeat [the adjacent comparisons](../../migration/remediation/G16a-email-dismissal.md#reproduce) for the mail helper, stale controls and membership settings.
 
+## Check the first signup return on Source
+
+Start with the [local email setup](#verify-a-new-member-email-address) and the [Portal build from the pin](#confirm-an-email-change-after-editing-a-name). Leave ports 3039 and 3040 free. Keep the build directory in `$portal`. Run `pnpm build` from the repository root. The [comparison](test/source-signup.test.ts) uses fresh publications with open signup, a new free reader and a separate owner. Keep all mail, credentials, responses, captures and logs private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/source-signup.test.ts --mode changed --reporter=verbose
+    pnpm parity test/source-signup.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+At 1280 and 390 pixels, request signup from the homepage and follow the single captured link once. Check the title in the confirmation. With an unmatched opening tag, Ghost displays the emphasis markers as text too. Click Close and wait for automatic dismissal on separate visits. Check the clean address, Account after reload, default preferences, Admin listing, independent owner and guest access. Compare both inboxes at each step. The [additional owner messages](../../migration/remediation/G16a-source-signup.md#owner-mail) on Ghost remain open.
+
+Expect 28 altered observations per ordinary visit and 27 with an unmatched tag. Expect eight passes per client in normal mode. Match the 24 sets of captures under `test-results/source-signup/` by title, step, dismissal and width. Repeat the [sign-in comparison](#check-the-welcome-after-direct-sign-in) and [direct expiry visits](#recover-from-an-expired-direct-sign-in) to exercise the shared controls.
+
 ## Check the welcome after direct sign-in
 
 Use the [local email setup](#verify-a-new-member-email-address) with ports 3035 and 3036 free. Build the [second Portal client](#confirm-an-email-change-after-editing-a-name) in a separate directory and keep `$portal` set to that directory. The [comparison](test/source-welcome.test.ts) creates a separate owner, a free subscriber who selected Sunday digest alone and two local inboxes. Half the visits save a multi-word name before sign-out. Keep links, codes, messages, browser captures and logs private.
