@@ -357,6 +357,8 @@ The [moderation check](../packages/parity/test/comments-api.test.ts) repeats rea
 
 ### G07
 
+**G07b · Exact time left at web confirmation · [#294](https://github.com/lukonik/ghostflare/issues/294) · 29 December 2026.** The [desktop comparison](remediation/G07b-confirmation-lead.md) finds three strict differences inside the last second of the five-second lead. The Worker refuses schedules that Ghost accepts. Keep the fractional-second contract, delayed mobile publication and daylight saving checks open.
+
 **G07b · Let the web schedule review sit open · [#289](https://github.com/lukonik/ghostflare/issues/289) · 29 December 2026.** The [browser-clock comparison](remediation/G07b-review-delay.md) checks the selected local time before and after its deadline without advancing the server. Delivery, mobile recovery, subsecond boundaries and repeated or skipped hours remain separate.
 
 **G07b · Web posts scheduled in the publication timezone · [#285](https://github.com/lukonik/ghostflare/issues/285) · 29 December 2026.** The [corrected editor](remediation/G07b-publication-clock.md) used the saved zone for both unique Auckland minutes. Both offsets and all six UTC instants matched. This closes the two mismatches in #273. Keep short-range labels, skipped and repeated hours, delayed confirmation and mobile scheduling open.

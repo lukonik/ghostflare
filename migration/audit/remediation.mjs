@@ -10458,6 +10458,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 294,
+    finding: "G07b",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/date-time-picker.tsx",
+        "Change the picker time to a precise Auckland minute before measuring a subsecond confirmation boundary",
+      ],
+      [
+        "clients/admin/src/editor/publish/publish-options.ts",
+        "Compare the whole-second minimum schedule time at five leads between four and five seconds",
+      ],
+      [
+        "clients/admin/src/editor/publish/use-publish-flow.ts",
+        "Distinguish a successful web schedule from a refusal before the selected minute has elapsed",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

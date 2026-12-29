@@ -681,7 +681,7 @@
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
-          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289
+          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294
         ],
         "operations": [
           {
@@ -2357,6 +2357,30 @@
             "target": "packages/parity/test/scheduling-delayed.test.ts · Compare review copy, warning, unchanged draft and revised selection. Allow one exact scheduled write in the separate valid branch.",
             "gaps": ["G07"],
             "issues": [289]
+          },
+          {
+            "path": "clients/admin/src/editor/date-time-picker.tsx",
+            "operation": "Change the picker time to a precise Auckland minute before measuring a subsecond confirmation boundary",
+            "classification": "adapt",
+            "target": "packages/parity/test/scheduling-delayed.test.ts · Derive the unambiguous UTC instant independently, then sample browser time at the confirmation click.",
+            "gaps": ["G07"],
+            "issues": [294]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/publish-options.ts",
+            "operation": "Compare the whole-second minimum schedule time at five leads between four and five seconds",
+            "classification": "adapt",
+            "target": "packages/parity/test/scheduling-delayed.test.ts · Keep strict checks for three early refusals on the Worker. Leave the existing exact millisecond unit assertion intact.",
+            "gaps": ["G07"],
+            "issues": [294]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/use-publish-flow.ts",
+            "operation": "Distinguish a successful web schedule from a refusal before the selected minute has elapsed",
+            "classification": "adapt",
+            "target": "packages/parity/test/scheduling-delayed.test.ts · Check the attempted writes, saved state, unchanged draft on refusal, return to settings and private reads through cleanup.",
+            "gaps": ["G07"],
+            "issues": [294]
           }
         ],
         "status": "in-progress",
@@ -2435,7 +2459,8 @@
           "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · packages/parity/test/admin-newsletter-listing.test.ts · Open the saved subscriber and verify exactly the two active switches and their distinct values on both targets.",
           "#273 · G07b · migration/remediation/G07b-auckland.md · packages/parity/test/scheduling-auckland.test.ts · Both Ghost dates agree with the unique UTC minute. The explicit Worker diagnostic fails the two zone labels and three timestamps on each side.",
           "#285 · G07b · migration/remediation/G07b-publication-clock.md · packages/parity/test/scheduling-auckland.test.ts · Check the picker, review, action, list and disabled settings on both sides of the clock change with independent UTC enumeration and changed readbacks.",
-          "#289 · G07b · migration/remediation/G07b-review-delay.md · packages/parity/test/scheduling-delayed.test.ts · Simulate 105 and 121 seconds in review. Preserve the server clock, independent date calculation, guest privacy and mailbox checks."
+          "#289 · G07b · migration/remediation/G07b-review-delay.md · packages/parity/test/scheduling-delayed.test.ts · Simulate 105 and 121 seconds in review. Preserve the server clock, independent date calculation, guest privacy and mailbox checks.",
+          "#294 · G07b · migration/remediation/G07b-confirmation-lead.md · packages/parity/test/scheduling-delayed.test.ts · Ghost accepts all four measured leads above 4,000 ms. The Worker accepts only 5,000 ms. Both decline 4,000 ms. No server time change or delivery."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2514,7 +2539,8 @@
           "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · Independent review caught an archived choice. The member-portal.test.ts guard caught the loss of newsletter 101. All four callers follow pages. The pinned member field stops after 50.",
           "#273 · G07b · migration/remediation/G07b-auckland.md · Independent review confirmed the web-only guard, slug and side-by-side views. Preserve the failed minutes and missing zone labels for correction.",
           "#285 · G07b · migration/remediation/G07b-publication-clock.md · Code review caught a paused cached read and confirmed the corrected guard. Visual review compared ten desktop pairs. Preserve near-term copy and mobile decisions.",
-          "#289 · G07b · migration/remediation/G07b-review-delay.md · Independent review checked the preflight write guard, both clock readings, private views and the limits of browser-only time. No delivery claim."
+          "#289 · G07b · migration/remediation/G07b-review-delay.md · Independent review checked the preflight write guard, both clock readings, private views and the limits of browser-only time. No delivery claim.",
+          "#294 · G07b · migration/remediation/G07b-confirmation-lead.md · Independent code and visual review checked the sampled leads, guard, reversions and seven desktop review pairs. Three strict differences remain."
         ]
       }
     },

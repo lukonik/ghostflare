@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout } from "node:timers/promises";
-import type { Page } from "playwright";
+import type { Page, Response } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
 import { admin, withMemberPublication, worker } from "../member-helpers";
@@ -52,15 +52,24 @@ async function capture(page: Page, label: string, scene: string) {
     );
   });
   await page.screenshot({
-    path: `test-results/scheduling-delayed/${worker ? "worker" : "ghost"}-${label}-${scene}.png`,
+    path: `test-results/scheduling-lead/${worker ? "worker" : "ghost"}-${label}-${scene}.png`,
     animations: "disabled",
     mask: [page.getByText(/\/p\/[a-z0-9-]{10,}/i), page.locator('[data-testid="user-menu"]')],
   });
 }
 
-async function visit(page: Page, guest: Page, expired: boolean) {
+const visits = [
+  { label: "valid", lead: 15000, expired: false },
+  { label: "expired", lead: -1000, expired: true },
+  { label: "5000", lead: 5000, expired: false },
+  { label: "4999", lead: 4999, expired: false },
+  { label: "4500", lead: 4500, expired: false },
+  { label: "4001", lead: 4001, expired: false },
+  { label: "4000", lead: 4000, expired: true },
+];
+
+async function visit(page: Page, guest: Page, { label, lead, expired }: (typeof visits)[number]) {
   const { date, target, stamp, review } = appointment();
-  const label = expired ? "expired" : "valid";
   const title = "Ferry " + label;
   const body = "Departure " + label + ".";
   // Freeze only browser Date, keeping timers live and the server clock real.
@@ -166,6 +175,7 @@ async function visit(page: Page, guest: Page, expired: boolean) {
   const pickerTime = page.getByTestId("publish-schedule-time");
   await pickerDate.fill(date);
   await pickerDate.blur();
+  expect(await pickerTime.inputValue()).not.toBe(time);
   await pickerTime.fill(time);
   await pickerTime.blur();
 
@@ -184,10 +194,12 @@ async function visit(page: Page, guest: Page, expired: boolean) {
   const opened = await now();
   expect(target - opened).toBe(120000);
   await capture(page, label, "review");
-  await page.clock.setFixedTime(new Date(target + (expired ? 1000 : -15000)));
+  await page.clock.setFixedTime(new Date(target - lead));
   const delayed = await now();
   expect(delayed - opened).toBeGreaterThan(90000);
-  expect(target - delayed).toBe(expired ? -1000 : 15000);
+  expect(target - delayed).toBe(lead);
+  const iso = new Date(target - lead).toISOString();
+  expect(await page.evaluate(() => new Date().toISOString())).toBe(iso);
   expect(await read()).toEqual(draft);
   expect(await error.isVisible()).toBe(false);
   expect(target - Date.now()).toBeGreaterThan(5 * day);
@@ -212,56 +224,79 @@ async function visit(page: Page, guest: Page, expired: boolean) {
   assert(draft.updated_at && draft.lexical);
   expect(attempts).toBe(0);
   confirming = true;
-  if (expired) {
-    await confirm.click();
-    expect(await detail.innerText()).toContain(review);
-    expect(await confirm.innerText()).toMatch(/^Publish post, on /);
-    await error.waitFor();
-    const warning = await error.innerText();
-    expect
-      .soft(changed ? warning.replace("passed", "changed") : warning, "Expired warning")
-      .toBe("The scheduled time has passed. Go back and choose a future date and time.");
-    expect(await confirm.isEnabled()).toBe(true);
-    await capture(page, label, "warning");
-    expect(await read()).toEqual(draft);
-    await privateRead();
-    await page.getByTestId("publish-back-to-settings").click();
-    const timing = page.getByTestId("publish-setting-publish-at").getByRole("button");
-    if (!(await pickerTime.isVisible())) await timing.click();
-    expect(await pickerDate.inputValue()).toBe(date);
-    expect(await pickerTime.inputValue()).toBe(time);
-    await pickerTime.fill("12:05");
-    await pickerTime.blur();
-    expect(await pickerDate.inputValue()).toBe(date);
-    expect(await pickerTime.inputValue()).toBe("12:05");
-    await page.getByTestId("publish-continue").click();
-    expect(await detail.innerText()).toContain(review.replace(time, "12:05"));
-    expect(await error.isVisible()).toBe(false);
-    await capture(page, label, "corrected");
-    expect(await read()).toEqual(draft);
-    expect(attempts).toBe(0);
-    return;
-  }
+  const dialog = page.getByRole("dialog").filter({ hasText: "All set!" });
+  const clicks = await confirm.evaluateHandle((button) => {
+    const samples: { now: number; iso: string }[] = [];
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.composedPath().includes(button))
+          samples.push({ now: Date.now(), iso: new Date().toISOString() });
+      },
+      { capture: true, once: true },
+    );
+    return samples;
+  });
   try {
-    const [response] = await Promise.all([
-      page.waitForResponse(
-        (r) => new URL(r.url()).pathname === path && r.request().method() === "PUT",
-      ),
-      confirm.click(),
-    ]);
+    const writes: Response[] = [];
+    page.on("response", (r) => {
+      if (new URL(r.url()).pathname === path && r.request().method() === "PUT") writes.push(r);
+    });
+    await confirm.click();
+    const measured = await clicks.jsonValue();
+    expect(measured).toEqual([{ now: target - lead, iso }]);
+    const observed = target - measured[0]!.now;
+    const copied =
+      import.meta.env.MODE === "changed-lead" && lead === 5000 ? observed - 1 : observed;
+    expect.soft(copied, "Confirmation lead").toBe(lead);
+    await dialog.or(error).waitFor();
+    const refused = await error.isVisible();
+    // Ordinary Worker visits track its observed refusals. --mode strict requires Ghost's outcome.
+    const strict = import.meta.env.MODE === "strict";
+    const expected = worker && !strict ? lead < 5000 : expired;
+    expect.soft(refused, "Refusal at " + lead + " ms").toBe(expected);
+    if (refused) {
+      expect(await detail.innerText()).toContain(review);
+      expect(await confirm.innerText()).toMatch(/^Publish post, on /);
+      const warning = await error.innerText();
+      expect
+        .soft(changed ? warning.replace("passed", "changed") : warning, "Expired warning")
+        .toBe("The scheduled time has passed. Go back and choose a future date and time.");
+      expect(await confirm.isEnabled()).toBe(true);
+      await capture(page, label, "warning");
+      expect(await read()).toEqual(draft);
+      await privateRead();
+      await page.getByTestId("publish-back-to-settings").click();
+      const timing = page.getByTestId("publish-setting-publish-at").getByRole("button");
+      if (!(await pickerTime.isVisible())) await timing.click();
+      expect(await pickerDate.inputValue()).toBe(date);
+      expect(await pickerTime.inputValue()).toBe(time);
+      await pickerTime.fill("12:05");
+      await pickerTime.blur();
+      expect(await pickerDate.inputValue()).toBe(date);
+      expect(await pickerTime.inputValue()).toBe("12:05");
+      await page.getByTestId("publish-continue").click();
+      expect(await detail.innerText()).toContain(review.replace(time, "12:05"));
+      expect(await error.isVisible()).toBe(false);
+      await capture(page, label, "corrected");
+      expect(await read()).toEqual(draft);
+      expect(attempts).toBe(0);
+      return;
+    }
+    expect(writes).toHaveLength(1);
+    const [result] = writes;
+    assert(result);
     expect(permitted).toBe(true);
-    expect(response.status()).toBe(200);
-    const sent = response.request().postDataJSON().posts[0];
+    expect(result.status()).toBe(200);
+    const sent = result.request().postDataJSON().posts[0];
     expect(sent).toMatchObject({
       status: "scheduled",
       updated_at: draft.updated_at,
       published_at: stamp,
     });
-    const rows = (await response.json()).posts;
+    const rows = (await result.json()).posts;
     expect(rows).toHaveLength(1);
     const saved = rows[0];
-    const dialog = page.getByRole("dialog").filter({ hasText: "All set!" });
-    await dialog.waitFor();
     expect(await dialog.innerText()).toContain(title);
     expect(await dialog.innerText()).toContain(body);
     await capture(page, label, "success");
@@ -283,6 +318,7 @@ async function visit(page: Page, guest: Page, expired: boolean) {
     await privateRead();
   } finally {
     const post = await read();
+    if (permitted) expect.soft(post.status).toBe("scheduled");
     if (post.status === "scheduled") {
       const revert = await page.request.put(path, {
         data: { posts: [{ status: "draft", updated_at: post.updated_at, published_at: null }] },
@@ -290,11 +326,12 @@ async function visit(page: Page, guest: Page, expired: boolean) {
       expect(revert.status()).toBe(200);
       expect(await read()).toMatchObject({ ...contents, status: "draft", published_at: null });
     }
+    await privateRead();
+    expect(attempts).toBe(permitted ? 1 : 0);
   }
-  expect(attempts).toBe(1);
 }
 
-test.each([false, true])("Delay a web schedule review (expired %s)", async (expired) => {
+test.each(visits)("Delay a web schedule review ($label)", async (scenario) => {
   await withMemberPublication(
     async ({ page, password, openViewer, mailUrl }) => {
       const login = admin + "session/";
@@ -322,7 +359,7 @@ test.each([false, true])("Delay a web schedule review (expired %s)", async (expi
       const rows: { key: string; value: unknown }[] = (await fresh.json()).settings;
       expect(rows.filter((row) => row.key === "timezone").map((row) => row.value)).toEqual([zone]);
       const guest = await openViewer();
-      await visit(editor, guest, expired);
+      await visit(editor, guest, scenario);
       expect((await mailbox()).length).toBe(mail.length);
     },
     { port: 28582 },

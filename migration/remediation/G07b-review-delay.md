@@ -28,8 +28,8 @@ Remove-Item Env:PARITY_TARGET -ErrorAction SilentlyContinue
 try {
   foreach ($site in '0','1') {
     $env:PARITY_WORKER = $site
-    pnpm parity test/scheduling-delayed.test.ts --mode changed
-    pnpm parity test/scheduling-delayed.test.ts
+    pnpm parity test/scheduling-delayed.test.ts --mode changed -t 'valid|expired'
+    pnpm parity test/scheduling-delayed.test.ts -t 'valid|expired'
     pnpm parity test/scheduling-auckland.test.ts test/scheduling-admin.test.ts
     pnpm parity test/scheduling-api.test.ts test/publication-timezone.test.ts test/settings-api.test.ts
   }
