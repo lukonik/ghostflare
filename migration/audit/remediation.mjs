@@ -10558,6 +10558,38 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 297,
+    finding: "G18c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/test-utils/acceptance/boot-composition.ts",
+        "Apply explicit labs flags last to startup configuration and serialized settings without editing supplied objects",
+      ],
+      [
+        "clients/admin/test-utils/acceptance/boot-composition.ts",
+        "Pass the request to a deferred startup callback and preserve status and unknown response identity",
+      ],
+      [
+        "clients/admin/test-utils/acceptance/boot-composition.test.ts",
+        "Run the six Admin labs composition examples on the selected settings and config fixtures",
+      ],
+    ],
+  },
+  {
+    issue: 297,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/fixtures/index.ts",
+        "Supply fresh labs defaults for absent startup entries and fill a missing serialized labs row",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
