@@ -681,7 +681,7 @@
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
-          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266
+          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273
         ],
         "operations": [
           {
@@ -2269,6 +2269,22 @@
             "target": "apps/worker/src/admin/newsletter-pages.ts · Request active lists in pages of 50 for member detail and follow later pages to preserve existing subscriptions.",
             "gaps": ["G12"],
             "issues": [266]
+          },
+          {
+            "path": "clients/admin/src/editor/date-time-picker.tsx",
+            "operation": "Interpret local dates on opposite sides of a publication offset change in a UTC browser",
+            "classification": "port",
+            "target": "packages/parity/test/scheduling-auckland.test.ts · Enumerate the possible UTC minutes independently and compare the visible abbreviation and submitted timestamp.",
+            "gaps": ["G07"],
+            "issues": [273]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/publish-date-section.tsx",
+            "operation": "Reopen a scheduled article and compare the local date and disabled controls with the stored instant",
+            "classification": "port",
+            "target": "packages/parity/test/scheduling-auckland.test.ts · Check the scheduled list entry, title, body, fresh read, publication zone, note, guest denial and mailbox.",
+            "gaps": ["G07"],
+            "issues": [273]
           }
         ],
         "status": "in-progress",
@@ -2344,7 +2360,8 @@
           "#206 · G15d · migration/remediation/G15d-bulk-suspension.md · packages/parity/test/bulk-suspension.test.ts · The checkbox stayed selected through keyboard confirmation. Both messages stayed hidden after the member indicators cleared.",
           "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · On both reloads the indicator and menu followed effective permission. The answer kept its one report and direct reply.",
           "#248 · G07b · migration/remediation/G07b-mobile.md · packages/parity/test/scheduling-mobile.test.ts · At 390 pixels compare the Owner, Admin revision, anonymous readers, keyed reads and local mail before and after one delayed delivery.",
-          "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · packages/parity/test/admin-newsletter-listing.test.ts · Open the saved subscriber and verify exactly the two active switches and their distinct values on both targets."
+          "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · packages/parity/test/admin-newsletter-listing.test.ts · Open the saved subscriber and verify exactly the two active switches and their distinct values on both targets.",
+          "#273 · G07b · migration/remediation/G07b-auckland.md · packages/parity/test/scheduling-auckland.test.ts · Both Ghost dates agree with the unique UTC minute. The explicit Worker diagnostic fails the two zone labels and three timestamps on each side."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2420,7 +2437,8 @@
           "#206 · The owner confirmed in the list. Other filters, failed submissions and concurrent edits remain separate. See migration/remediation/G15d-bulk-suspension.md.",
           "#207 · Only the current article’s rows and the menu on its reported answer were checked. An open list remains separate. See migration/remediation/G15d-suspension-expiry.md.",
           "#248 · G07b · migration/remediation/G07b-mobile.md · Open for review. Ghost shows Published while the post is private, retains Unschedule and refuses the stale edit. The Worker confirms publication then accepts an explicit edit. No exception approved.",
-          "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · Independent review caught an archived choice. The member-portal.test.ts guard caught the loss of newsletter 101. All four callers follow pages. The pinned member field stops after 50."
+          "#266 · G12c · migration/remediation/G12c-admin-newsletters.md · Independent review caught an archived choice. The member-portal.test.ts guard caught the loss of newsletter 101. All four callers follow pages. The pinned member field stops after 50.",
+          "#273 · G07b · migration/remediation/G07b-auckland.md · Independent review confirmed the web-only guard, slug and side-by-side views. Preserve the failed minutes and missing zone labels for correction."
         ]
       }
     },
@@ -8724,7 +8742,7 @@
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
-          269, 270, 272, 275, 276
+          269, 270, 272, 275, 276, 278
         ],
         "operations": [
           {
@@ -15795,6 +15813,22 @@
             "target": "packages/database/src/content-query.ts · Update the direction in place after validation and before the sixteen-key bound. Keep the length guard and other callers.",
             "gaps": ["G01"],
             "issues": [276]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Render a local RSS feature before the first paragraph with title-derived alt text and escaped media attributes",
+            "classification": "port",
+            "target": "apps/worker/src/posts/rss.ts · Preserve the prior description, add the media namespace and serialize the feature and body alts only in the encoded item.",
+            "gaps": ["G04"],
+            "issues": [278]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/controllers/rss.ts",
+            "operation": "Distinguish authenticated and anonymous article visibility across repeated restricted feed reads",
+            "classification": "adapt",
+            "target": "packages/parity/test/image-caption-rss.test.ts · Inspect both description and encoded article around a member request. The Worker still limits the member to the guest body.",
+            "gaps": ["G04"],
+            "issues": [278]
           }
         ],
         "status": "in-progress",
@@ -15983,7 +16017,8 @@
           "#270 · G07b · migration/remediation/G07b-timezone-save.md · packages/parity/test/publication-timezone.test.ts and packages/parity/test/settings-api.test.ts · Require the original Auckland check on both sites and compare aliases, groups, demotion, validation and partial saves.",
           "#272 · G04e · migration/remediation/G04e-image-rss.md · packages/parity/test/image-caption-rss.test.ts · Strict image-rss mode reports missing media, missing feature and unchanged body alt on both featured reads. The other states pass.",
           "#275 · G12c · migration/remediation/G12c-newsletter-counts.md · packages/parity/test/admin-newsletter-counts.test.ts · Compare four subscriber choices, three newsletters, omitted and unknown includes, seven combinations, slug projection, filtered paging and anonymous denial.",
-          "#276 · G01c · migration/remediation/G01c-order.md · packages/database/test/content-query.test.ts · Trace five local statements on each of twelve projected pages, recording bindings and SQL bytes. Exercise conflicting directions, bounds and the other listing callers."
+          "#276 · G01c · migration/remediation/G01c-order.md · packages/database/test/content-query.test.ts · Trace five local statements on each of twelve projected pages, recording bindings and SQL bytes. Exercise conflicting directions, bounds and the other listing callers.",
+          "#278 · G04e · migration/remediation/G04e-feature-rss.md · packages/parity/test/image-caption-rss.test.ts · The mandatory public comparison now passes draft, published, featured and cleared states including exact title and caption semantics and Worker cache transitions."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -16169,7 +16204,8 @@
           "#270 · G07b · migration/remediation/G07b-timezone-save.md · Independent review checked the additive upgrade, current staff guard, unchanged public projection and mandatory diagnostic. Empty group filtering and the editor remain separate.",
           "#272 · G04e · migration/remediation/G04e-image-rss.md · Review checked the anchor, bold text, image position and cold and warm reads. The Worker skip is not evidence of agreement. Keep #272 open for correction.",
           "#275 · G12c · migration/remediation/G12c-newsletter-counts.md · Independent review added Author and Editor checks with an explicit count projection to the Worker controls. Other role parity and broader selects remain separate.",
-          "#276 · G01c · migration/remediation/G01c-order.md · The original Worker rejected seventeen terms. Independent review added two opposing-direction checks against the pin. Larger expressions and hosted costs remain separate."
+          "#276 · G01c · migration/remediation/G01c-order.md · The original Worker rejected seventeen terms. Independent review added two opposing-direction checks against the pin. Larger expressions and hosted costs remain separate.",
+          "#278 · G04e · migration/remediation/G04e-feature-rss.md · Review tightened restricted item identity and checked both projections around cookie bypass. Keep the signed-in body difference open without changing access."
         ]
       }
     },
@@ -19283,7 +19319,7 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271, 277, 279],
+        "issues": [7, 249, 252, 254, 255, 260, 262, 268, 271, 277, 279, 280],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
@@ -19296,7 +19332,8 @@
           "#268 · G18c · migration/remediation/G18c-comments.md · packages/parity/host/test/comment-builder.test.ts · Compare full standalone defaults, target and parent identity, shallow overrides, aliases, snippets and isolation after mutation.",
           "#271 · G18c · migration/remediation/G18c-posts.md · packages/parity/host/test/post-builder.test.ts · Compare the published example and all draft fields before and after JSON, single overrides, generated calls, fresh records and a changed email segment.",
           "#277 · G18c · migration/remediation/G18c-members.md · packages/parity/host/test/member-builder.test.ts · Check the five label and twenty member defaults, generator arguments, identity of supplied collections and independent mutable arrays across batches.",
-          "#279 · G18c · migration/remediation/G18c-tiers.md · packages/parity/host/test/tier-builder.test.ts · Check the Silver Tier example, fifteen literal fields, independent prices, nullable fields, generated IDs, indexes and separate mutable benefits."
+          "#279 · G18c · migration/remediation/G18c-tiers.md · packages/parity/host/test/tier-builder.test.ts · Check the Silver Tier example, fifteen literal fields, independent prices, nullable fields, generated IDs, indexes and separate mutable benefits.",
+          "#280 · G18c · migration/remediation/G18c-automation.md · packages/parity/host/test/automation-builder.test.ts · Check the pinned example, exact fields, generator calls, independence after mutation and a changed total on a copy."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
@@ -19309,7 +19346,8 @@
           "#268 · G18c · migration/remediation/G18c-comments.md · Independent review checked the literal member, distinct nested target and integration with analytics. Keep bulk comment generation and application behavior separate.",
           "#271 · G18c · migration/remediation/G18c-posts.md · Independent review checked the literal paragraph, missing optional fields, nullable values and ordered overrides. Revision and write payloads remain separate.",
           "#277 · G18c · migration/remediation/G18c-members.md · Independent review prompted mutation of the actual generated rows and a check of the email arguments after a name override. The comment fixture still uses its own supplied member.",
-          "#279 · G18c · migration/remediation/G18c-tiers.md · Independent review added zero-call checks for empty batches. Changing the copied yearly price to the monthly override must fail while the original remains unchanged."
+          "#279 · G18c · migration/remediation/G18c-tiers.md · Independent review added zero-call checks for empty batches. Changing the copied yearly price to the monthly override must fail while the original remains unchanged.",
+          "#280 · G18c · migration/remediation/G18c-automation.md · Independent review checked supplied references, empty and indexed lists and both counts. No runtime changes."
         ],
         "operations": [
           {
@@ -19511,6 +19549,22 @@
             "target": "packages/parity/host/tier-fixture.ts · Preserve the caller’s benefits list, generate defaults even for replaced names and IDs and skip every generator for empty batches.",
             "gaps": ["G18"],
             "issues": [279]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/automation.ts",
+            "operation": "Generate an inactive automation list row with a slug suffix and independent default statistics",
+            "classification": "adapt",
+            "target": "packages/parity/host/automation-fixture.ts · Supply deterministic words, a sentence, clock and digits. Preserve optional statistics and the generated slug on name overrides.",
+            "gaps": ["G18"],
+            "issues": [280]
+          },
+          {
+            "path": "packages/testing/test-data/src/factory.ts",
+            "operation": "Apply shallow automation overrides and isolate default statistics across ordered batches",
+            "classification": "port",
+            "target": "packages/parity/host/automation-fixture.ts · Build explicit and indexed lists with a new default row per call and retain a supplied statistics object.",
+            "gaps": ["G18"],
+            "issues": [280]
           }
         ]
       }

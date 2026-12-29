@@ -183,7 +183,9 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
-**G04e · A local feature image and linked caption in RSS · [#272](https://github.com/lukonik/ghostflare/issues/272) · 29 December 2026.** The [strict RSS comparison](remediation/G04e-image-rss.md) agrees on both APIs and the feed before adding and after clearing the feature. The Worker omits the featured media entry and prepended image and keeps the body alt. The featured state remains open.
+**G04e · Feature metadata and title text in RSS · [#278](https://github.com/lukonik/ghostflare/issues/278) · 29 December 2026.** The [public RSS correction](remediation/G04e-feature-rss.md) resolves the two featured reads in #272. Both guests receive restricted feeds without body text. An eligible member receives the body only on Ghost. Keep the separate access decision open.
+
+**G04e · A local feature image and linked caption in RSS · [#272](https://github.com/lukonik/ghostflare/issues/272) · 29 December 2026.** The [strict RSS comparison](remediation/G04e-image-rss.md) agrees on both APIs and the feed before adding and after clearing the feature. The Worker omits the featured media entry and prepended image and keeps the body alt. The featured state failed in that run. See the [subsequent correction](remediation/G04e-feature-rss.md).
 
 **G04b · Local GIF and WebP resizing · [#269](https://github.com/lukonik/ghostflare/issues/269) · 29 December 2026.** The [strict animation diagnostic](remediation/G04b-animation.md) found four redirects in place of resized images and an unchanged WebP in place of a 600-pixel conversion. Local fallback checks cover the destinations. The five differences and hosted behavior remain open.
 
@@ -346,6 +348,8 @@ The [cache comparison](../packages/parity/test/cache.test.ts) uses two local Wor
 The [moderation check](../packages/parity/test/comments-api.test.ts) repeats reads with and without member identity. A hidden leaf disappears, a hidden parent remains redacted above its visible replies and a nested reply loses its snippet. The pinned Docker service returned 200 with null HTML on a direct read after deletion despite the deleted-row guard in `getReadableCommentByID`. The Worker follows that observation and omits the deleted leaf from lists. Unpublished posts are withheld. Reader responses bypass shared caching. Comments switched off still retain counts. See `ghost/test/e2e-api/members-comments/post-access.test.js` and [batch 19](sessions/phase-7.md#batch-19--post-discussion-and-moderation). No exception was approved.
 
 ### G07
+
+**G07b · Scheduling across an Auckland clock change · [#273](https://github.com/lukonik/ghostflare/issues/273) · 29 December 2026.** The [editor comparison](remediation/G07b-auckland.md) found the Worker saves two posts thirteen and twelve hours late. The publication setting persists but the editor treats local input as UTC. Keep both failures open.
 
 **G07b · Admin timezone storage and validation · [#270](https://github.com/lukonik/ghostflare/issues/270) · 29 December 2026.** The [settings correction](remediation/G07b-timezone-save.md) resolves the missing rows and invalidation in #264. An explicitly empty group, editor selection, non-UTC scheduling and #248 remain open.
 
@@ -1081,6 +1085,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Synthetic automation list rows · [#280](https://github.com/lukonik/ghostflare/issues/280) · 29 December 2026.** The [controlled rows](remediation/G18c-automation.md) match the pinned six fields, defaults, shallow overrides and independent statistics. Automation execution, persistence and delivery remain separate.
 
 **G18c · Tier defaults and benefit lists · [#279](https://github.com/lukonik/ghostflare/issues/279) · 29 December 2026.** The [host fixture](remediation/G18c-tiers.md) compares all fifteen fields, independent price overrides, generated values and separate benefits across batches. Persisted tiers and entitlement rules remain separate.
 

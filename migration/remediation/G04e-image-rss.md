@@ -4,6 +4,8 @@
 
 The [comparison](../../packages/parity/test/image-caption-rss.test.ts) adds and clears a local feature on a post that already has a linked image and a separate caption link. An RSS reader should receive the feature in the media namespace and in the encoded article while the feature is set. On the Worker both are missing.
 
+The [#278 correction](G04e-feature-rss.md) supersedes the public image failure below. The comparison is now mandatory on both sites. The original instructions and observations apply to [acd83cb](https://github.com/lukonik/ghostflare/commit/acd83cb0418d11e286b7c7059f4191674d14d7c7).
+
 ## Reproduce
 
 Verify the [reference](../../docs/reference.md), install the frozen workspace and build the Worker. Run from the root with port 28472 available. The sites use separate local storage. Leave PARITY_TARGET unset. The altered Ghost visit and strict Worker visit should fail for different reasons.

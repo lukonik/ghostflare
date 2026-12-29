@@ -1,5 +1,11 @@
 import { createPostRepository, type Tag, type Author } from "@ghostflare/database";
-import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
+import {
+  defaultTreeAdapter,
+  html,
+  parseFragment,
+  serialize,
+  type DefaultTreeAdapterTypes,
+} from "parse5";
 import { publicationSettings } from "@ghostflare/database/staff";
 import type { StaffEnv } from "../auth";
 import { escapeHtml } from "./card-html";
@@ -52,6 +58,33 @@ function feedHtml(html: string) {
   return serialize(fragment);
 }
 
+// Ghost adds the feature after building the description. Let parse5 serialize
+// both attributes, including titles that contain quotes or XML delimiters.
+function featuredHtml(body: string, src: string, title: string) {
+  const fragment = parseFragment(body);
+  let paragraph: Element | undefined;
+  function visit(parent: DefaultTreeAdapterTypes.ParentNode) {
+    for (const node of parent.childNodes) {
+      if (!("tagName" in node)) continue;
+      if (node.tagName === "p") paragraph ??= node;
+      if (node.tagName === "img") {
+        node.attrs = node.attrs.filter(({ name }) => name !== "alt");
+        node.attrs.push({ name: "alt", value: title });
+      }
+      visit(node);
+    }
+  }
+  visit(fragment);
+  if (paragraph?.parentNode) {
+    const image = defaultTreeAdapter.createElement("img", html.NS.HTML, [
+      { name: "src", value: src },
+      { name: "alt", value: title },
+    ]);
+    defaultTreeAdapter.insertBefore(paragraph.parentNode, image, paragraph);
+  }
+  return serialize(fragment);
+}
+
 // Ghost's default collection requests the first page of posts. Resolve
 // access as an anonymous reader even when a subscriber fetches the feed.
 export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag, writer?: Author) {
@@ -71,6 +104,10 @@ export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag, wri
     // Ghost builds the feed from the anonymous Content API representation,
     // including attribution on links that survived the reader's access check.
     const html = feedHtml(readerHtml(post.html, origin));
+    const media = post.featureImage
+      ? `<media:content url="${escapeHtml(post.featureImage)}" medium="image"/>`
+      : "";
+    const encoded = post.featureImage ? featuredHtml(html, post.featureImage, post.title) : html;
     const link = origin + "/" + encodeURIComponent(post.slug) + "/";
     const date = new Date(post.publishedAt ?? post.updatedAt).toUTCString();
     const categories = post.tags
@@ -81,7 +118,7 @@ export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag, wri
       <description>${cdata(html)}</description>${categories}
       <link>${escapeHtml(link)}</link><guid isPermaLink="false">${escapeHtml(post.id)}</guid>
       <dc:creator>${cdata(author?.name ?? "Ghost")}</dc:creator><pubDate>${date}</pubDate>
-      <content:encoded>${cdata(html)}</content:encoded></item>`;
+      ${media}<content:encoded>${cdata(encoded)}</content:encoded></item>`;
   });
   const home = escapeHtml(origin + "/");
   const feed = escapeHtml(origin + pathname);
@@ -90,6 +127,7 @@ export async function renderFeed(request: Request, env: StaffEnv, tag?: Tag, wri
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
     <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"
       xmlns:content="http://purl.org/rss/1.0/modules/content/"
+      xmlns:media="http://search.yahoo.com/mrss/"
       xmlns:atom="http://www.w3.org/2005/Atom"><channel>
       <title>${cdata(title)}</title><description>${cdata(site.description)}</description>
       <link>${home}</link><atom:link href="${feed}" rel="self" type="application/rss+xml"/>

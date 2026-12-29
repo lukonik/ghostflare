@@ -10085,6 +10085,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 273,
+    finding: "G07b",
+    group: "clients/admin",
+    tests: ["scheduling-auckland.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/date-time-picker.tsx",
+        "Interpret local dates on opposite sides of a publication offset change in a UTC browser",
+      ],
+      [
+        "clients/admin/src/editor/settings/publish-date-section.tsx",
+        "Reopen a scheduled article and compare the local date and disabled controls with the stored instant",
+      ],
+    ],
+  },
+  {
+    issue: 278,
+    finding: "G04e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Render a local RSS feature before the first paragraph with title-derived alt text and escaped media attributes",
+      ],
+      [
+        "ghost/core/frontend/services/routing/controllers/rss.ts",
+        "Distinguish authenticated and anonymous article visibility across repeated restricted feed reads",
+      ],
+    ],
+  },
+  {
+    issue: 280,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/builders/automation.ts",
+        "Generate an inactive automation list row with a slug suffix and independent default statistics",
+      ],
+      [
+        "packages/testing/test-data/src/factory.ts",
+        "Apply shallow automation overrides and isolate default statistics across ordered batches",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

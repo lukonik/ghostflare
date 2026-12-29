@@ -2,9 +2,10 @@ import type { Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
 import { buildLexicalParagraph } from "../host/lexical";
-import { admin, withMemberPublication, worker } from "../member-helpers";
+import { admin, followLink, requestLink, withMemberPublication, worker } from "../member-helpers";
 import { createResponsiveImage } from "../responsive-fixture";
 
+const title = 'Harbor " data-probe="crossing & ]]> dawn';
 const alt = "Ferry at sunrise";
 const first = "Board at seven.";
 const last = "Return at sunset.";
@@ -22,6 +23,7 @@ async function inspectBody(page: Page, html: string) {
       order: Array.from(body.children, (node) => node.localName),
       paragraphs: Array.from(body.querySelectorAll("p"), (p) => p.textContent),
       images: Array.from(body.querySelectorAll("img"), (img) => ({
+        probe: img.hasAttribute("data-probe"),
         position: Array.from(body.children).findIndex((node) => node.contains(img)),
         src: img.getAttribute("src"),
         alt: img.getAttribute("alt"),
@@ -51,6 +53,8 @@ async function feedItem(page: Page, xml: string, link: string, id: string) {
         );
         if (encoded.length !== 1) throw new Error("Expected one encoded body");
         return {
+          title: item.querySelector("title")?.textContent,
+          description: item.querySelector("description")?.textContent ?? "",
           link: item.querySelector("link")?.textContent,
           guid: item.querySelector("guid")?.textContent,
           media: Array.from(
@@ -68,12 +72,12 @@ async function feedItem(page: Page, xml: string, link: string, id: string) {
   );
 }
 
-// #272: run the strict Worker comparison with PARITY_WORKER=1 and --mode image-rss.
-test.skipIf(worker && import.meta.env.MODE !== "image-rss")(
+test(
   "Adding and clearing a feature image preserves the linked caption in RSS",
+  // Compare feed access for guests and a signed-in member after restricting the article.
   async () => {
     await withMemberPublication(
-      async ({ page, openViewer, origin, password }) => {
+      async ({ page, openViewer, origin, password, mailUrl }) => {
         const staff = page.request;
         const login = await staff.post(admin + "session/", {
           data: { username: fixture.email, password },
@@ -120,31 +124,46 @@ test.skipIf(worker && import.meta.env.MODE !== "image-rss")(
         const lexical = JSON.stringify(document);
         const posts = admin + "posts/";
         const draft = await staff.post(posts, {
-          data: { posts: [{ title: fixture.title, slug: fixture.slug, status: "draft", lexical }] },
+          data: { posts: [{ title, slug: fixture.slug, status: "draft", lexical }] },
         });
         expect(draft.status()).toBe(201);
         const [{ id, updated_at, slug }] = (await draft.json()).posts;
         const link = origin + "/" + slug + "/";
-        async function feed(warm = false) {
-          const response = await reader.get("/rss/", { maxRedirects: 0 });
+        async function feed(cache = "MISS", client = reader) {
+          const response = await client.get("/rss/", { maxRedirects: 0 });
           expect(response.status()).toBe(200);
-          if (worker)
-            expect.soft(response.headers()["x-ghostflare-cache"]).toBe(warm ? "HIT" : "MISS");
+          if (worker) {
+            expect.soft(response.headers()).toMatchObject({
+              "x-ghostflare-cache": cache,
+              "cache-control": "private, no-store",
+              vary: "Cookie, Authorization, Origin, Accept-Encoding",
+            });
+          }
           return feedItem(viewer, await response.text(), link, id);
         }
         expect(await feed()).toEqual([]);
-        expect(await feed(true)).toEqual([]);
+        expect(await feed("HIT")).toEqual([]);
         const original = {
           order: ["p", "figure", "p"],
           paragraphs: [first, last],
-          images: [{ position: 1, src, alt, href }],
+          images: [{ probe: false, position: 1, src, alt, href }],
           caption: "Ferry times",
           destination,
           bold: "Ferry times",
         };
+        // generate-feed.js sets the title on every RSS image, including the body card.
+        const featured = {
+          ...original,
+          order: ["img", ...original.order],
+          images: [
+            { probe: false, position: 0, src: feature, alt: title, href: null },
+            { probe: false, position: 2, src, alt: title, href },
+          ],
+        };
         const empty = { feature_image: null, feature_image_alt: null };
         const cover = { feature_image: feature, feature_image_alt: "Harbor entrance" };
         let revision = updated_at;
+        let description: string | undefined;
         for (const [stage, fields] of [
           ["published", empty],
           ["featured", cover],
@@ -171,25 +190,20 @@ test.skipIf(worker && import.meta.env.MODE !== "image-rss")(
                 caption: image.caption,
               });
             }
-            expect.soft(post, stage).toMatchObject({ id, url: link, ...fields });
+            expect.soft(post, stage).toMatchObject({ id, title, url: link, ...fields });
             expect.soft(await inspectBody(viewer, post.html), stage).toEqual(original);
           }
-          // generate-feed.js sets the title on every RSS image, including the body card.
-          const expected = fields.feature_image
-            ? {
-                ...original,
-                order: ["img", ...original.order],
-                images: [
-                  { position: 0, src: feature, alt: fixture.title, href: null },
-                  { position: 2, src, alt: fixture.title, href },
-                ],
-              }
-            : original;
+          const expected = fields.feature_image ? featured : original;
           for (const pass of ["cold", "warm"]) {
             const label = stage + " " + pass + " " + link;
-            const items = await feed(pass === "warm");
+            const items = await feed(pass === "warm" ? "HIT" : "MISS");
             expect(items, label).toHaveLength(1);
             const [item] = items;
+            expect(item.title, label).toBe(title);
+            expect(item.description, label).toContain(first);
+            expect(item.description, label).not.toContain(feature);
+            description ??= item.description;
+            if (worker) expect(item.description, label).toBe(description);
             expect(item.link, label).toBe(link);
             expect(item.guid, label).toBe(id);
             const body = await inspectBody(viewer, item.html);
@@ -201,6 +215,45 @@ test.skipIf(worker && import.meta.env.MODE !== "image-rss")(
               media: fields.feature_image ? [{ url: feature, medium: "image" }] : [],
               body: expected,
             });
+          }
+        }
+        const member = await openViewer();
+        await member.goto("/");
+        const email = "passenger@example.test";
+        await requestLink(member, "signup", email);
+        await followLink(member, mailUrl, "signup", 1, email);
+        const restricted = await staff.put(posts + id + "/", {
+          data: { posts: [{ updated_at: revision, visibility: "members", ...cover }] },
+        });
+        expect(restricted.status()).toBe(200);
+        expect((await restricted.json()).posts[0].visibility).toBe("members");
+        const article = await member.request.get(link);
+        expect(article.status()).toBe(200);
+        expect(await article.text()).toContain(last);
+        // Ghost passes the member to its RSS query. The Worker deliberately
+        // resolves even cookie-bearing feeds as anonymous. Check both guests
+        // around that request so a private response cannot poison a shared feed.
+        for (const [cache, client] of [
+          ["MISS", reader],
+          ["BYPASS", member.request],
+          ["HIT", reader],
+        ] as const) {
+          const items = await feed(cache, client);
+          expect(items).toHaveLength(1);
+          expect(items[0]).toMatchObject({ link, guid: id, title });
+          expect(items[0].media).toEqual([{ url: feature, medium: "image" }]);
+          const { html, description } = items[0];
+          if (!worker && client === member.request) {
+            expect(await inspectBody(viewer, html)).toEqual(featured);
+            for (const marker of [first, last, src, "Ferry times", destination]) {
+              expect(description).toContain(marker);
+            }
+            expect(description).not.toContain(feature);
+          } else {
+            for (const secret of [first, last, src, alt, href, "Ferry times", destination]) {
+              expect(html, cache).not.toContain(secret);
+              expect(description, cache).not.toContain(secret);
+            }
           }
         }
       },
