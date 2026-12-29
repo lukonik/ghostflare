@@ -187,6 +187,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04e · Local features in sharing metadata · [#292](https://github.com/lukonik/ghostflare/issues/292) · 29 December 2026.** The [structured image comparison](remediation/G04e-local-feature-metadata.md) retains ten strict differences. Both sites update the stored upload and its alt text. The Worker omits dimensions and keeps the original image URL in sharing metadata. Keep the separate origin and feed decisions open.
+
 **G04e · Second-origin draft features · [#286](https://github.com/lukonik/ghostflare/issues/286) · 29 December 2026.** The [Admin comparison](remediation/G04e-second-origin.md) records three refusals. Ghost accepts creation and two edits. The Worker requires a same-origin upload. Keep the policy decision and dependent transitions open.
 
 **G04e · Feature metadata and title text in RSS · [#278](https://github.com/lukonik/ghostflare/issues/278) · 29 December 2026.** The [public RSS correction](remediation/G04e-feature-rss.md) resolves the two featured reads in #272. Both guests receive restricted feeds without body text. An eligible member receives the body only on Ghost. Keep the separate access decision open.
@@ -354,6 +356,8 @@ The [cache comparison](../packages/parity/test/cache.test.ts) uses two local Wor
 The [moderation check](../packages/parity/test/comments-api.test.ts) repeats reads with and without member identity. A hidden leaf disappears, a hidden parent remains redacted above its visible replies and a nested reply loses its snippet. The pinned Docker service returned 200 with null HTML on a direct read after deletion despite the deleted-row guard in `getReadableCommentByID`. The Worker follows that observation and omits the deleted leaf from lists. Unpublished posts are withheld. Reader responses bypass shared caching. Comments switched off still retain counts. See `ghost/test/e2e-api/members-comments/post-access.test.js` and [batch 19](sessions/phase-7.md#batch-19--post-discussion-and-moderation). No exception was approved.
 
 ### G07
+
+**G07b · Let the web schedule review sit open · [#289](https://github.com/lukonik/ghostflare/issues/289) · 29 December 2026.** The [browser-clock comparison](remediation/G07b-review-delay.md) checks the selected local time before and after its deadline without advancing the server. Delivery, mobile recovery, subsecond boundaries and repeated or skipped hours remain separate.
 
 **G07b · Web posts scheduled in the publication timezone · [#285](https://github.com/lukonik/ghostflare/issues/285) · 29 December 2026.** The [corrected editor](remediation/G07b-publication-clock.md) used the saved zone for both unique Auckland minutes. Both offsets and all six UTC instants matched. This closes the two mismatches in #273. Keep short-range labels, skipped and repeated hours, delayed confirmation and mobile scheduling open.
 
@@ -1101,6 +1105,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 
 ### G18
+
+**G18c · Analytics row dispatch and statistics · [#288](https://github.com/lukonik/ghostflare/issues/288) · 29 December 2026.** The [host comparison](remediation/G18c-analytics-pipes.md) covers the eleven typed pipe builders and four other statistic rows, including gift strings, currency and omitted keys. Keep HTTP, analytics runtime and remaining upstream suites separate.
 
 **G18c · Theme, staff and publication fixtures · [#284](https://github.com/lukonik/ghostflare/issues/284) · 29 December 2026.** The [nine builders](remediation/G18c-staff-publication.md) matched the pinned defaults, shallow overrides, generation order and independent nested values. Keep analytics, HTTP and staff actions separate.
 

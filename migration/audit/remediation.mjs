@@ -10362,6 +10362,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 288,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/factory.ts",
+        "Distinguish an optional active visitor input from required analytics contexts and indexed versus explicit batches",
+      ],
+      [
+        "packages/testing/test-data/src/builders/analytics.ts",
+        "Route all eleven analytics pipe names to their input and output row types",
+      ],
+      [
+        "packages/testing/test-data/src/builders/analytics.ts",
+        "Keep source, device and five campaign keys separate and preserve string or numeric gift visits and views",
+      ],
+      [
+        "packages/testing/test-data/src/builders/analytics.ts",
+        "Build six member counts and MRR history for a date without changing the default currency case",
+      ],
+      [
+        "packages/testing/test-data/src/builders/analytics.ts",
+        "Omit optional metadata on top content and post referrers until supplied",
+      ],
+    ],
+  },
+  {
+    issue: 289,
+    finding: "G07b",
+    group: "clients/admin",
+    tests: ["scheduling-delayed.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/publish/publish-options.ts",
+        "Keep a future publication minute selected while the review stays open longer than ninety browser seconds",
+      ],
+      [
+        "clients/admin/src/editor/publish/use-publish-flow.ts",
+        "Accept a still-future web schedule and refuse a stale confirmation without publishing immediately",
+      ],
+      [
+        "clients/admin/src/editor/publish/components/confirm-step.tsx",
+        "Return from an expired review to correct its minute without any scheduled or immediate publication attempt",
+      ],
+    ],
+  },
+  {
+    issue: 292,
+    finding: "G04e",
+    group: "ghost",
+    tests: ["local-feature-metadata.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/meta/get-meta.js",
+        "Read the local feature of a public post and page without sharing overrides after a replacement or hidden page header",
+      ],
+      [
+        "ghost/core/frontend/meta/image-dimensions.js",
+        "Measure a local panorama and a small replacement for social metadata across consecutive anonymous reads",
+      ],
+      [
+        "ghost/core/frontend/meta/structured-data.js",
+        "Compare Open Graph image dimensions and absolute social image URLs with the page feature hidden",
+      ],
+      [
+        "ghost/core/frontend/meta/schema.js",
+        "Inspect the structured image object for a large local post and page feature and its smaller replacement",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

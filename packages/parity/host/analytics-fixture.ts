@@ -1,3 +1,5 @@
+import { fixtureBuilder } from "./fixture-builder";
+
 // Ghost packages/testing/test-data/src/factory.ts and builders/analytics.ts.
 // These host fixtures only build rows. Context is required by TypeScript.
 export type RequiredBuilderInput<Row, Key extends keyof Row> = Required<Pick<Row, Key>> &
@@ -185,3 +187,126 @@ export const topPostViewsStat = requiredBuilder<TopPostViews, "post_id" | "publi
     paid_members: 0,
   }),
 );
+
+// Ghost packages/testing/test-data/src/builders/analytics.ts:209–269,324–328,344–349.
+export const analyticsActiveVisitors = fixtureBuilder<{ active_visitors: number }>(() => ({
+  active_visitors: 0,
+}));
+
+export const analyticsSource = requiredBuilder<{ source: string; visits: number }, "source">(
+  () => ({ visits: 0 }),
+);
+
+export const analyticsDevice = requiredBuilder<{ device: string; visits: number }, "device">(
+  () => ({ visits: 0 }),
+);
+
+export const analyticsUtmSource = requiredBuilder<
+  { utm_source: string; visits: number },
+  "utm_source"
+>(() => ({ visits: 0 }));
+
+export const analyticsUtmMedium = requiredBuilder<
+  { utm_medium: string; visits: number },
+  "utm_medium"
+>(() => ({ visits: 0 }));
+
+export const analyticsUtmCampaign = requiredBuilder<
+  { utm_campaign: string; visits: number },
+  "utm_campaign"
+>(() => ({ visits: 0 }));
+
+export const analyticsUtmContent = requiredBuilder<
+  { utm_content: string; visits: number },
+  "utm_content"
+>(() => ({ visits: 0 }));
+
+export const analyticsUtmTerm = requiredBuilder<{ utm_term: string; visits: number }, "utm_term">(
+  () => ({ visits: 0 }),
+);
+
+type GiftLink = { gift_link: string; visits: number | string; views: number | string };
+export const analyticsGiftLinkVisits = requiredBuilder<GiftLink, "gift_link">(() => ({
+  visits: 0,
+  views: 0,
+}));
+
+type MemberStatus = {
+  date: string;
+  paid: number;
+  free: number;
+  comped: number;
+  gift: number;
+  paid_subscribed: number;
+  paid_canceled: number;
+};
+
+export const memberStatusStat = requiredBuilder<MemberStatus, "date">(() => ({
+  paid: 0,
+  free: 0,
+  comped: 0,
+  gift: 0,
+  paid_subscribed: 0,
+  paid_canceled: 0,
+}));
+
+type MrrHistory = { date: string; mrr: number; currency: string };
+export const mrrHistoryStat = requiredBuilder<MrrHistory, "date">(() => ({
+  mrr: 0,
+  currency: "usd",
+}));
+
+type TopContent = {
+  pathname: string;
+  visits: number;
+  title?: string;
+  post_uuid?: string;
+  post_id?: string;
+  post_type?: string;
+  url_exists?: boolean;
+};
+export const topContentStat = requiredBuilder<TopContent, "pathname">(() => ({
+  title: "Analytics post",
+  visits: 0,
+}));
+
+type Referrer = Growth & { source: string; referrer_url?: string };
+export const postReferrerStat = requiredBuilder<Referrer, "source">(() => ({
+  free_members: 0,
+  paid_members: 0,
+  mrr: 0,
+}));
+
+// Ghost analytics.ts:404–444. Keep the pipe key correlated with both sides of each builder.
+const builders = {
+  api_kpis: analyticsKpi,
+  api_active_visitors: analyticsActiveVisitors,
+  api_top_sources: analyticsSource,
+  api_top_locations: analyticsLocation,
+  api_top_devices: analyticsDevice,
+  api_top_utm_sources: analyticsUtmSource,
+  api_top_utm_mediums: analyticsUtmMedium,
+  api_top_utm_campaigns: analyticsUtmCampaign,
+  api_top_utm_contents: analyticsUtmContent,
+  api_top_utm_terms: analyticsUtmTerm,
+  api_gift_link_visits: analyticsGiftLinkVisits,
+};
+type Builders = typeof builders;
+export type TinybirdPipeName = keyof Builders;
+export type TinybirdPipeInputs = {
+  [P in TinybirdPipeName]: NonNullable<Parameters<Builders[P]>[0]>;
+};
+export type TinybirdPipeRows = {
+  [P in TinybirdPipeName]: ReturnType<Builders[P]>;
+};
+
+const pipeBuilders: {
+  [P in TinybirdPipeName]: (input: TinybirdPipeInputs[P]) => TinybirdPipeRows[P];
+} = builders;
+
+export function buildTinybirdPipeRows<P extends TinybirdPipeName>(
+  pipe: P,
+  inputs: TinybirdPipeInputs[P][],
+): TinybirdPipeRows[P][] {
+  return inputs.map((input) => pipeBuilders[pipe](input));
+}
