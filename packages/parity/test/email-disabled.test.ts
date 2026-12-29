@@ -33,6 +33,9 @@ const visits = viewports.flatMap((viewport) =>
     "single-unselected",
     "single-retry",
     "single-recovery",
+    "single-refresh",
+    // On the phone the confirmation covers Back until it disappears.
+    ...(viewport.width === 1280 ? ["single-refresh-back"] : []),
   ].map((visit) => ({
     viewport,
     visit,
@@ -84,8 +87,11 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
   const unselected = visit === "single-unselected";
   const retry = visit === "single-retry";
   const recovery = visit === "single-recovery";
+  const returnEarly = visit === "single-refresh-back";
+  const failedRefresh = visit === "single-refresh" || returnEarly;
   const change = unselected || visit === "single-rejoin" || retry;
-  const restore = visit === "restore" || visit === "single-enable" || unselected || recovery;
+  const restore =
+    visit === "restore" || visit === "single-enable" || unselected || recovery || failedRefresh;
   await withMemberPublication(
     async ({ page: staff, password, owner, openViewer, mailUrl, origin, disableMemberEmail }) => {
       await staffLogin(staff, fixture.email, password);
@@ -229,7 +235,7 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
             .soft(changed ? "Emails Manage" : visible, stage + " row")
             .toBe("Emails " + description + " Manage");
         }
-        if ((change || recovery) && stage !== "success" && stage !== "refused") {
+        if ((change || recovery || failedRefresh) && stage !== "success" && stage !== "refused") {
           const notices = portal
             .locator(
               '[data-testid^="popup-notification"], [aria-label="Close notification"], [role="alert"]',
@@ -240,13 +246,17 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         if (recovery && stage !== "initial" && stage !== "reopened") {
           // Clicking Re-enable removes the focused button. Portal leaves
           // focus on the document through manual and automatic dismissal.
-          const focus = await portal.evaluate((el) => {
-            const { activeElement } = el.ownerDocument;
-            return [activeElement?.tagName, activeElement?.matches(":focus-visible")];
-          });
-          expect.soft(changed ? [] : focus, stage + " return focus").toEqual(["BODY", false]);
+          await checkDocumentFocus(stage);
         }
         await capture(stage);
+      }
+
+      async function checkDocumentFocus(stage: string) {
+        const focus = await portal.evaluate((el) => {
+          const { activeElement } = el.ownerDocument;
+          return [activeElement?.tagName, activeElement?.matches(":focus-visible")];
+        });
+        expect.soft(changed ? [] : focus, stage + " return focus").toEqual(["BODY", false]);
       }
 
       async function checkFocus(stage: string, focused: boolean) {
@@ -415,6 +425,35 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
       const success = portal.getByText(restoreSuccess, {
         exact: true,
       });
+      async function checkStaleExplanation(stage: "refresh" | "dismissed") {
+        const loading = stage === "refresh";
+        const closePopup = portal.getByRole("button", { name: "Close popup", exact: true });
+        const spinner = portal.locator("button:disabled svg");
+        const explanation = portal.getByText("Emails disabled", { exact: true });
+        await explanation.waitFor({ timeout: 1500 });
+        await (loading ? spinner : action).waitFor({ timeout: 1500 });
+        expect.soft(!changed && (await back.isEnabled()), stage + " Back").toBe(true);
+        expect.soft(!changed && (await closePopup.isEnabled()), stage + " Close").toBe(true);
+        expect
+          .soft(changed ? !loading : await spinner.isVisible(), stage + " spinner")
+          .toBe(loading);
+        expect.soft(changed ? loading : await action.isVisible(), stage + " label").toBe(!loading);
+        if (!loading) expect(await action.isEnabled()).toBe(true);
+        expect.soft(changed || (await toggle.isVisible()), stage + " switch hidden").toBe(false);
+        expect.soft(changed || (await manage.isVisible()), stage + " Manage hidden").toBe(false);
+        expect
+          .soft(
+            changed || (await portal.getByText(restoreFailure).isVisible()),
+            stage + " no refusal",
+          )
+          .toBe(false);
+        expect
+          .soft(changed ? "" : new URL(reader.url()).hash, stage + " address")
+          .toBe("#/portal/account");
+        await checkDocumentFocus(stage);
+        await capture(stage);
+      }
+
       sequence.length = 0;
       if (restore) {
         const suppression = origin + profilePath + "suppression/";
@@ -451,7 +490,11 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
                   visible &&
                   (await portal.getByText("Emails disabled", { exact: true }).isVisible());
               } finally {
-                await route.continue();
+                if (failedRefresh && route.request().method() === "GET") {
+                  await route.fulfill({ status: 500, json: refusal });
+                } else {
+                  await route.continue();
+                }
               }
             },
             { times: 1 },
@@ -470,6 +513,49 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
         if (worker) expect(request.headers()["x-ghostflare-member"]).toBe(uuid);
         expect.soft(changed ? 200 : removed.status(), "Removal status").toBe(204);
         expect(removed.headers()["content-type"]).toBeUndefined();
+        if (failedRefresh) {
+          expect.soft(changed ? 200 : refreshed.status(), "Profile refusal").toBe(500);
+          expect(await refreshed.json()).toEqual(refusal);
+          expect.soft(!changed && notifiedBeforeRefresh, "Success before refresh").toBe(true);
+          await checkStaleExplanation("refresh");
+          const popup = portal.getByTestId("popup-notification-success");
+          const close = popup.getByRole("button", { name: "Close notification", exact: true });
+          expect
+            .soft(changed ? "" : await success.innerText(), "Saved delivery")
+            .toBe(restoreSuccess);
+          expect.soft(!changed && (await close.isVisible()), "Dismiss confirmation").toBe(true);
+          if (returnEarly) {
+            // Back uses the existing profile. Even after the write, the
+            // warning stays until a fresh profile read supplies the new flag.
+            await back.click({ timeout: 1500 });
+            await home("success", true);
+            await checkDocumentFocus("Back before dismissal");
+            expect
+              .soft(!changed && (await success.isVisible()), "Confirmation after Back")
+              .toBe(true);
+          }
+          if (viewport.width === 1280) await close.click({ timeout: 1500 });
+          await popup.waitFor({ state: "hidden", timeout: 5000 });
+          if (returnEarly) {
+            await home("cleared", true);
+            await checkDocumentFocus("Dismissed after Back");
+          } else {
+            await checkStaleExplanation("dismissed");
+          }
+          await verify("after failed refresh", false);
+          const read = "GET " + profilePath;
+          expect.soft(changed ? [] : sequence, "No automatic retry").toEqual([remove, read]);
+          await freshOpen(reader, "/#/portal/account");
+          await home("reopened", false);
+          await verify("reopened", false);
+          // The source-built Portal also loads the custom field directory on startup.
+          const startup = client === "pin" ? [read, read + "metafields/custom/"] : [read];
+          expect
+            .soft(changed ? [] : sequence, "Reopen reads once")
+            .toEqual([remove, read, ...startup]);
+          expect.soft(changed ? [] : writes, "One delivery change").toEqual([remove]);
+          return;
+        }
         expect(refreshed.status()).toBe(200);
         const profile = await refreshed.json();
         expect(profile).toMatchObject({
@@ -529,7 +615,19 @@ test.each(visits)("Account Home email delivery / $scene", async ({ viewport, vis
           recovery ? [remove, remove] : unselected ? [put, remove] : restore ? [remove] : [],
         );
     },
-    { port: recovery ? 3027 : retry ? 3025 : change ? 3023 : single ? 3021 : 3015 },
+    {
+      port: failedRefresh
+        ? 3029
+        : recovery
+          ? 3027
+          : retry
+            ? 3025
+            : change
+              ? 3023
+              : single
+                ? 3021
+                : 3015,
+    },
   );
 });
 

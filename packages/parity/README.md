@@ -1026,7 +1026,7 @@ At each width, expect 14 deliberate differences for **code** and 28 for **expiry
 
 ## Compare Account Home with disabled email
 
-Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3028 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
+Use the [Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`, run `pnpm build` from the workspace root and leave ports 3015–3018 and 3021–3030 free. Run the two Ghost clients separately because they share fixture ports. Use only the disposable publications and their local mailboxes. Keep credentials, messages, links, signed responses, screenshots and logs private.
 
 ```powershell
 Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
@@ -1093,7 +1093,19 @@ Use the [delivery commands](#compare-account-home-with-disabled-email). Add `-t 
 2. Close the error at 1280 pixels. At 390 pixels let it disappear. No control should take focus and no profile read or retry should follow dismissal.
 3. Open **Manage** and choose **Re-enable emails** again. Expect one DELETE at the local publication, a 204 and a fresh profile read. Check the success notice, dismiss it and reopen the account. The warning and **Manage** should disappear. Verify the unchanged selection, help, comment preference, identities and inboxes against both APIs.
 
-Match eight views per width and client by step in `test-results/email-disabled/`. Expect 58 altered observations per visit. The Worker also checks the delivery error when the signed-in reader changes. Across the full file each Ghost client should detect 646 changes and pass 19 restored visits. The Worker should detect 653 and pass 23 including all four reader changes. See [results and limits](../../migration/remediation/G16a-restore-retry.md).
+Match eight views per width and client by step in `test-results/email-disabled/`. Expect 58 altered observations per visit. The Worker also checks the delivery error when the signed-in reader changes. See [results and limits](../../migration/remediation/G16a-restore-retry.md).
+
+### Reopen after a failed profile refresh
+
+Use the [delivery commands](#compare-account-home-with-disabled-email) with `-t 'single-refresh-'` for these three visits. Start with the same single newsletter, comments off and a free subscriber with delivery disabled. Leave the provider unconfigured and its suppression list empty.
+
+1. Open **Emails → Manage** and choose **Re-enable emails**. Let the local DELETE return 204. When the confirmation appears, intercept the following profile GET with a 500. Expect the confirmation to stay on **Emails disabled**. A spinner replaces the action label. **Back** and **Close popup** are enabled, though the notice covers them on the phone.
+2. Close the confirmation at 1280 pixels or wait for it to disappear at 390. The explanation stays open and **Re-enable emails** becomes available again. Focus stays on the document. Verify that delivery is already enabled in the member and Admin APIs.
+3. Open the account in a fresh page in the same session. Expect one profile read, no second write, no warning and no **Manage**. Only the source-built Portal also reads the custom field directory on startup. Check the selected newsletter, help, comment preference, identities and both inboxes again.
+
+In the extra desktop visit, click **Back** while the confirmation is visible. Account Home should retain the confirmation and the earlier warning. Dismiss the notice, verify the saved status through both APIs and repeat step 3.
+
+Pair the five captures per ordinary visit and six for Back in `test-results/email-disabled/`. Expect 48 deliberate differences at each width and 49 for Back. Across the full file each Ghost client should detect 791 changes and pass 22 visits. The Worker should detect 798 and pass 26 including all four reader changes. See [results and limits](../../migration/remediation/G16a-restore-refresh.md).
 
 ### Open help from the single newsletter
 

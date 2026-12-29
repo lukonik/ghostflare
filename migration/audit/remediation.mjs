@@ -9029,6 +9029,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 236,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/utils/api.js",
+        "Handle an HTTP error on the profile read after a successful suppression DELETE",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Keep the delivery confirmation when sessionData returns no profile after restoration",
+      ],
+      [
+        "clients/portal/src/app.jsx",
+        "Leave the refresh action running until another action clears the notice",
+      ],
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.tsx",
+        "Stay on Emails disabled when the refresh returns neither success nor a thrown error",
+      ],
+      [
+        "clients/portal/src/components/common/action-button.tsx",
+        "Replace the delivery action label with a disabled loading indicator during the confirmation",
+      ],
+      [
+        "clients/portal/src/images/icons/loader.svg",
+        "Show a rotating progress mark while the delivery action label is hidden",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Release the delivery action on manual or timed dismissal after a failed refresh",
+      ],
+      [
+        "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+        "Reopen a restored single newsletter account after a failed profile read",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Keep the delivery confirmation on Back before dismissal after a failed profile read",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

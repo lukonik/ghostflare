@@ -462,15 +462,16 @@ export function MemberPortal() {
     }
   }
 
+  function returnFromDelivery(pointerClick: boolean) {
+    deliveryClickReturn.current = pointerClick;
+    setScreen("account");
+  }
+
   async function restoreEmail(showPreferences: boolean, pointerClick: boolean) {
     if (!member || !startAction()) return;
     memberRead.current?.abort();
     const requestedPage = location.hash;
     let removed = false;
-    function returnHome() {
-      deliveryClickReturn.current = pointerClick;
-      setScreen("account");
-    }
     try {
       // Clearing the delivery flag must never send a new set of preferences.
       const response = await fetch(memberEndpoint + "suppression/", {
@@ -485,6 +486,9 @@ export function MemberPortal() {
       if (!showPreferences && location.hash === requestedPage) setNotice(restoredNotice);
       const refreshed = await fetch(memberEndpoint, { cache: "no-store" });
       if (refreshed.status === 204) return location.reload();
+      // The DELETE already succeeded. On a server error Portal has no
+      // refreshed profile, so it keeps the explanation and confirmation.
+      if (!showPreferences && refreshed.status >= 500) return;
       if (refreshed.status !== 200) throw new Error("Account unavailable");
       const account: Account = await refreshed.json();
       if (account.uuid !== member.uuid || account.email !== member.email) return location.reload();
@@ -496,14 +500,14 @@ export function MemberPortal() {
         setScreen("account/newsletters");
         setNotice(restoredNotice);
       } else {
-        returnHome();
+        returnFromDelivery(pointerClick);
       }
     } catch {
       if (location.hash !== requestedPage) return;
       // A refused removal can be retried from Manage. A failed refresh
       // after a 204 is a separate outcome, since delivery already changed.
       if (!removed && !showPreferences) {
-        returnHome();
+        returnFromDelivery(pointerClick);
         return setNotice(restoreError);
       }
       setScreen("account");
@@ -549,8 +553,11 @@ export function MemberPortal() {
   const blockedPaidFree = policy === "paid" && resolvedScreen === "signup/free";
   const codeForm = member === null && signinAllowed && sent?.codeRef ? sent : undefined;
   const dialogError = (codeForm ? "" : error) || accountError;
-  function back() {
-    if (signedIn) {
+  function back(pointerClick: boolean) {
+    if (accountScreen === "email-suppressed" && notice === restoredNotice) {
+      // After a failed read, Back keeps the original confirmation and timer.
+      returnFromDelivery(pointerClick);
+    } else if (signedIn) {
       accountPage(accountBack.current);
     } else {
       setSignupNewsletters(null);
@@ -594,7 +601,12 @@ export function MemberPortal() {
         }}
       >
         {showBack && (
-          <button className="member-back" aria-label="Back" onClick={back} disabled={busy}>
+          <button
+            className="member-back"
+            aria-label="Back"
+            onClick={(event) => back(event.detail > 0)}
+            disabled={busy}
+          >
             <ChevronLeft aria-hidden size={18} strokeWidth={1.4} /> Back
           </button>
         )}
@@ -623,7 +635,9 @@ export function MemberPortal() {
             member={member}
             screen={accountScreen}
             site={site}
-            busy={busy}
+            // The confirmation keeps only Re-enable busy after a failed read.
+            // Back, Close and session refresh are available again.
+            busy={busy || (accountScreen === "email-suppressed" && notice === restoredNotice)}
             navigate={accountPage}
             update={updateAccount}
             restoreEmail={restoreEmail}

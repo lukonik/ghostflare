@@ -343,11 +343,47 @@ test.each(cases)("Portal after sign-out / $via at $width", async ({ viewport, vi
             "Recovered on Source",
           )
           .toBe(true);
-        if (viewport.width === 390) await menu.click();
-        await reader
-          .locator(".gh-navigation-members")
-          .getByRole("link", { name: "Account", exact: true })
-          .waitFor();
+        const navigation = reader.locator(".gh-navigation-members");
+        const menuState = () =>
+          reader.evaluate(() => {
+            const button = document.querySelector(".gh-burger");
+            const bounds = button?.getBoundingClientRect();
+            const top =
+              bounds &&
+              document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            const link = Array.from(document.querySelectorAll(".gh-navigation-members a")).find(
+              (el) => el.textContent?.trim() === "Account",
+            );
+            return {
+              expanded:
+                button?.getAttribute("aria-expanded") ??
+                button?.closest(".gh-navigation")?.classList.contains("is-open"),
+              mobile: matchMedia("(max-width: 767px)").matches,
+              ready: document.readyState,
+              accountPresent: !!link,
+              accountVisible: link?.checkVisibility({ visibilityProperty: true }),
+              notificationOverMenu: top?.matches('iframe[title="portal-notification"]'),
+            };
+          });
+        // A welcome notice can disappear before the Account wait times out.
+        // Keep the original click and record only the state around it.
+        const before = viewport.width === 390 ? await menuState() : undefined;
+        let clicked;
+        try {
+          if (viewport.width === 390) {
+            await menu.click();
+            clicked = await menuState();
+          }
+          await navigation.getByRole("link", { name: "Account", exact: true }).waitFor();
+        } catch (cause) {
+          const after = await menuState();
+          const profile = await reader.request.get(memberPath);
+          throw new Error(
+            "Account missing after recovery " +
+              JSON.stringify({ before, clicked, after, profileStatus: profile.status() }),
+            { cause },
+          );
+        }
         await capture("recovered");
         await check(address, true, 4);
         const sequence = [

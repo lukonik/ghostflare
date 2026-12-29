@@ -6203,7 +6203,7 @@
         "gaps": ["G02", "G05", "G06", "G09", "G13", "G15", "G16"],
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
-          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235
+          219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236
         ],
         "status": "in-progress",
         "evidence": [
@@ -6240,7 +6240,8 @@
           "#232 · G16a · migration/remediation/G16a-single-restore.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker retained the success notice on Account Home at both widths. Back kept delivery disabled. Re-enable emails cleared only the delivery flag and preserved the newsletter, comment preference and separate sessions.",
           "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths.",
           "#234 · G16a · migration/remediation/G16a-single-retry.md · packages/parity/test/email-disabled.test.ts · Compare a local 500 and one real opt-out at 1280 and 390 pixels on both Ghost Portal clients and the Worker. Check the switch, help, warning, focus, both APIs, identities and inboxes before retry and after reopening.",
-          "#235 · G16a · migration/remediation/G16a-restore-retry.md · packages/parity/test/email-disabled.test.ts · Refuse the first DELETE at 1280 and 390 pixels, dismiss the error and retry on both Ghost clients and the Worker. Check focus, the saved selection, warning, help, profile refresh, both APIs, identities and inboxes through reopening."
+          "#235 · G16a · migration/remediation/G16a-restore-retry.md · packages/parity/test/email-disabled.test.ts · Refuse the first DELETE at 1280 and 390 pixels, dismiss the error and retry on both Ghost clients and the Worker. Check focus, the saved selection, warning, help, profile refresh, both APIs, identities and inboxes through reopening.",
+          "#236 · G16a · migration/remediation/G16a-restore-refresh.md · packages/parity/test/email-disabled.test.ts · At 1280 and 390 pixels on both Ghost clients and the Worker, follow a real 204 with one intercepted 500. Check the confirmation, explanation, controls, focus and fresh visit against both APIs, signed identity, owner and inboxes."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6276,7 +6277,8 @@
           "#232 · G16a · migration/remediation/G16a-single-restore.md · Independent review required the disabled heading while waiting for the profile. Visual review found the restored switch dimmed under the pointer. The two-reader checks cover the action and notice. Provider removal remains open.",
           "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent review checked the switch and separate notices. Visual review found lost keyboard focus after opt-in. Both widths failed the new focus check on the first correction. Failed saves remain open.",
           "#234 · G16a · migration/remediation/G16a-single-retry.md · Independent review found a weakened timing check in the switched-reader restoration case. Restored the immediate assertion. The new focus case checks that another reader never inherits the refusal. Exact animation timing and delayed requests remain open.",
-          "#235 · G16a · migration/remediation/G16a-restore-retry.md · Independent review exposed a heading focus mismatch after a click and hover shading on Manage. Both widths passed the stricter checks after correction. Enter retains a focus target on the Worker. A failed profile refresh after a successful DELETE remains open."
+          "#235 · G16a · migration/remediation/G16a-restore-retry.md · Independent review exposed a heading focus mismatch after a click and hover shading on Manage. Both widths passed the stricter checks after correction. Enter retains a focus target on the Worker. A failed profile refresh after a successful DELETE remains open.",
+          "#236 · G16a · migration/remediation/G16a-restore-refresh.md · Review identified a lost confirmation on Back. The desktop comparison also caught heading focus. The corrected Worker retained the notice and document focus. At 390 pixels all three notices cover Back and Close popup until dismissal. Keep the client-specific custom field request and network rejection separate."
         ],
         "operations": [
           {
@@ -7574,6 +7576,78 @@
             "target": "apps/worker/src/members/portal.css · Keep the warning row at full opacity without hover shading.",
             "gaps": ["G16"],
             "issues": [235]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Handle an HTTP error on the profile read after a successful suppression DELETE",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Distinguish a server error during refresh from a refused restoration. Keep the separate session and reader checks.",
+            "gaps": ["G16"],
+            "issues": [236]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Keep the delivery confirmation when sessionData returns no profile after restoration",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Retain the DELETE result without reporting a second failure or replacing the member.",
+            "gaps": ["G16"],
+            "issues": [236]
+          },
+          {
+            "path": "clients/portal/src/app.jsx",
+            "operation": "Leave the refresh action running until another action clears the notice",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · After the read ends, keep the action disabled for the rest of the confirmation. Allow navigation and focus refresh.",
+            "gaps": ["G16"],
+            "issues": [236]
+          },
+          {
+            "path": "clients/portal/src/components/pages/email-suppressed-page.tsx",
+            "operation": "Stay on Emails disabled when the refresh returns neither success nor a thrown error",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Keep the explanation and account fragment until navigation or a fresh profile read.",
+            "gaps": ["G16"],
+            "issues": [236]
+          },
+          {
+            "path": "clients/portal/src/components/common/action-button.tsx",
+            "operation": "Replace the delivery action label with a disabled loading indicator during the confirmation",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Show a spinner in the disabled button. Restore the label and enable the action after dismissal.",
+            "gaps": ["G16"],
+            "issues": [236]
+          },
+          {
+            "path": "clients/portal/src/images/icons/loader.svg",
+            "operation": "Show a rotating progress mark while the delivery action label is hidden",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Draw a white ring with a rotating segment in the delivery button.",
+            "gaps": ["G16"],
+            "issues": [236]
+          },
+          {
+            "path": "clients/portal/src/components/common/popup-notification.jsx",
+            "operation": "Release the delivery action on manual or timed dismissal after a failed refresh",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Clear the confirmation without another write or automatic profile request.",
+            "gaps": ["G16"],
+            "issues": [236]
+          },
+          {
+            "path": "clients/portal/src/components/pages/AccountHomePage/components/account-actions.tsx",
+            "operation": "Reopen a restored single newsletter account after a failed profile read",
+            "classification": "port",
+            "target": "apps/worker/src/members/account.tsx · Show the subscribed switch and help without the delivery warning or Manage after a fresh read.",
+            "gaps": ["G16"],
+            "issues": [236]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Keep the delivery confirmation on Back before dismissal after a failed profile read",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · On a desktop click, leave focus on the document and keep the previous warning and the original confirmation until dismissal.",
+            "gaps": ["G16"],
+            "issues": [236]
           }
         ]
       }

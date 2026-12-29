@@ -228,9 +228,34 @@ export function MemberAccount({
           type="button"
           className="member-action"
           disabled={busy || !site}
+          aria-label={busy ? "Re-enabling emails" : undefined}
           onClick={(event) => restoreEmail(hasPreferences, event.detail > 0)}
         >
-          Re-enable emails
+          {busy ? (
+            <svg
+              aria-hidden
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            >
+              <circle cx="12" cy="12" r="10" opacity=".2" />
+              <path d="M12 2a10 10 0 0 1 5 1.34">
+                <animateTransform
+                  attributeName="transform"
+                  type="rotate"
+                  from="0 12 12"
+                  to="360 12 12"
+                  dur=".5s"
+                  repeatCount="indefinite"
+                />
+              </path>
+            </svg>
+          ) : (
+            "Re-enable emails"
+          )}
         </button>
       </div>
     );

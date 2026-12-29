@@ -325,6 +325,13 @@
     & button.member-action {
       height: 42px;
       margin-top: 36px;
+      &:disabled {
+        display: grid;
+        place-items: center;
+        padding: 0;
+        opacity: 0.5;
+        pointer-events: none;
+      }
     }
   }
   & .member-row-action {
