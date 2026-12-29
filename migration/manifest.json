@@ -8455,7 +8455,7 @@
           120, 123, 124, 125, 126, 129, 130, 141, 143, 179, 180, 181, 182, 183, 184, 185, 186, 187,
           188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205,
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
-          228, 229, 230, 233
+          228, 229, 230, 233, 241
         ],
         "operations": [
           {
@@ -15407,7 +15407,8 @@
           "#228 · G16a · migration/remediation/G16a-code-expiry.md · packages/parity/test/email-signout.test.ts · The original Worker returned 400. Ghost and the corrected Worker returned 200 followed by a 302 with TOKEN_EXPIRED. The Worker response prevents caching. The reader stayed signed out until a new request succeeded.",
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · packages/parity/test/email-disabled.test.ts · The original Worker reported normal delivery in both APIs. Both Ghost clients and the corrected Worker saw the disabled flag alongside active newsletter consent, with no change to the member or owner.",
           "#230 · G16a · migration/remediation/G16a-email-restore.md · packages/parity/test/email-disabled.test.ts · One DELETE returned 204 and a fresh GET returned 200. Member and Admin reads retained the same reader and choices with the delivery flag cleared. The owner kept separate access.",
-          "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths."
+          "#233 · G16a · migration/remediation/G16a-single-consent.md · packages/parity/test/email-disabled.test.ts · Both Ghost clients and the corrected Worker saved each newsletter choice without restoring delivery or showing a save notice. Restoring delivery while unsubscribed left both APIs and the reopened account unselected at both widths.",
+          "#241 · G16a · migration/remediation/G16a-mailbox.md · packages/parity/test/fixtures/staff-mail.test.ts · Check exact member links, codes and invitations through local SMTP and JSON. The fixture repair adds no upstream operation or publication comparison."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -15574,7 +15575,8 @@
           "#228 · G16a · migration/remediation/G16a-code-expiry.md · Independent review verified the separate expiry result, unchanged conditions on redemption and 84 deliberate differences on each client. Pruned records remain separate.",
           "#229 · G16a · migration/remediation/G16a-email-disabled.md · Independent review checked the individual and paged reads, omitted raw flag, unchanged writes and separate staff access. Provider suppression details remain separate.",
           "#230 · G16a · migration/remediation/G16a-email-restore.md · Independent review checked the account guard and D1 write. apps/worker/test/member-email.test.ts and packages/database/test/members.test.ts cover sign-out, reassigned addresses, session checks and unchanged consent. Provider removal remains open.",
-          "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent code review checked the public fields, ID validation and reader precondition. The Worker test checks the compact guest response on either side of a signed-in read. Provider removal remains open."
+          "#233 · G16a · migration/remediation/G16a-single-consent.md · Independent code review checked the public fields, ID validation and reader precondition. The Worker test checks the compact guest response on either side of a signed-in read. Provider removal remains open.",
+          "#241 · Independent review found a doubled dot on wrapped URLs and the risk of returning a partial action at the capture limit. Both have regression tests. The earlier unsuccessful redirects remain unexplained."
         ]
       }
     },

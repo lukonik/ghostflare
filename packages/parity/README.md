@@ -75,6 +75,14 @@ The [Worker target](worker-target.ts) runs Vite's built modules and assets in wo
 - [Browser session](test/staff-session.test.ts) follows Ghost's `e2e/tests/admin/signin.test.ts`, `two-factor-auth.test.ts` and `ghost/test/e2e-api/admin/session.test.js`. Check denial, sign-in, the protected Posts deep link, device challenge, rotated cookie, logout and revoked access. Only the verification mail subject is compared. Welcome mail and the rest of onboarding are outside this fixture.
 - [API guards](test/staff-guards.test.ts) cover anonymous body limits, header precedence, cross-origin refusal, resend invalidation and overlapping submissions. Two clients start with the same pending cookie. Exactly one can read the owner afterward.
 
+## Check the local mailbox
+
+Run `pnpm parity test/fixtures/staff-mail.test.ts` from the workspace root. The [fixture tests](test/fixtures/staff-mail.test.ts) use synthetic messages on ephemeral loopback ports. They need neither Docker nor a running publication. The [receiver](staff-mail.ts) reads plain JSON from the Worker and decodes the text and HTML parts of Ghost's SMTP messages separately. No message leaves the machine.
+
+Expect ten passes. The tests compare the entire link, including the first characters of each value, percent escapes and the invitation's final slash. They also check a code with leading zeros, multipart boundaries, wrapped lines and the 64,000-character SMTP body limit. An oversized message keeps its recipient and subject but supplies no action.
+
+Repeat the [invitations](#compare-editorial-roles), [address changes](#verify-a-new-member-email-address), [confirmations after sign-out](#sign-out-before-confirming-a-new-email) and [direct sign-in](#check-the-welcome-after-direct-sign-in) with isolated publications. Keep mailbox contents, captures and logs private. See [results and limits](../../migration/remediation/G16a-mailbox.md).
+
 ## Compare editorial roles
 
 Use the owner-session prerequisites and leave both target variables unset. The tests create disposable publications on loopback, accept staff invitations through the isolated mailbox and discard all credentials. Neither test accepts a supplied publication.

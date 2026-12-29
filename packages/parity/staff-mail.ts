@@ -2,7 +2,13 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { createServer as createSmtpServer, type Server } from "node:net";
 import { createInterface } from "node:readline";
 
-type Message = { to: string; subject: string; memberLink?: string; invitationLink?: string };
+type Message = {
+  to: string;
+  subject: string;
+  memberCode?: string;
+  memberLink?: string;
+  invitationLink?: string;
+};
 
 type Outcome = "accepted" | "rejected" | "throttled" | "disconnected";
 export interface BulkAttempt {
@@ -240,21 +246,73 @@ function bulkMailbox(newsletterAnalytics: boolean) {
   };
 }
 
-// Retain action links and sign-in codes from the disposable publication. SMTP may split
-// a quoted-printable URL across lines or encode a text part in base64.
-function actionLinks(body: string) {
-  const decoded = body
-    .replace(
-      /content-transfer-encoding: base64\r?\n(?:[^\n]+\n)*?\r?\n([a-z0-9+/=\r\n]+)/gi,
-      (_, value: string) => Buffer.from(value, "base64").toString("utf8"),
-    )
-    .replace(/=\r?\n/g, "")
-    .replace(/=3D/g, "=")
-    .replaceAll("&amp;", "&");
+// Ghost sends Nodemailer text and HTML parts. Split the SMTP lines before decoding:
+// a base64 part need not end in a newline and a boundary is never part of a link.
+function* smtpText(headers: string, body: string, depth = 0): Generator<string> {
+  const fields = headers.replace(/\n[ \t]+/g, " ").split("\n");
+  const field = (name: string) =>
+    fields
+      .find((line) => line.toLowerCase().startsWith(name + ":"))
+      ?.slice(name.length + 1)
+      .trim();
+  const type = field("content-type") ?? "text/plain";
+  const media = type.split(";", 1)[0].trim().toLowerCase();
+  if (/^attachment\b/i.test(field("content-disposition") ?? "")) return;
+
+  if (media.startsWith("multipart/")) {
+    const match = /;\s*boundary\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(type);
+    if (!match || depth >= 8) return;
+    const marker = "--" + (match[1] ?? match[2]);
+    const lines = body.split("\n");
+    let start = -1;
+    for (const [index, line] of lines.entries()) {
+      const delimiter = line.trimEnd();
+      if (delimiter !== marker && delimiter !== marker + "--") continue;
+      if (start >= 0) {
+        const part = lines.slice(start, index);
+        const blank = part.indexOf("");
+        if (blank >= 0) {
+          yield* smtpText(
+            part.slice(0, blank).join("\n"),
+            part.slice(blank + 1).join("\n"),
+            depth + 1,
+          );
+        }
+      }
+      if (delimiter === marker + "--") break;
+      start = index + 1;
+    }
+    return;
+  }
+
+  if (media !== "text/plain" && media !== "text/html") return;
+  switch (field("content-transfer-encoding")?.toLowerCase()) {
+    case "base64":
+      body = Buffer.from(body, "base64").toString("utf8");
+      break;
+    case "quoted-printable":
+      body = body
+        .replace(/=\n/g, "")
+        .replace(/(?:=[\da-f]{2})+/gi, (bytes) =>
+          Buffer.from(bytes.replaceAll("=", ""), "hex").toString("utf8"),
+        );
+      break;
+    case undefined:
+    case "7bit":
+    case "8bit":
+      break;
+    default:
+      return;
+  }
+  yield media === "text/html" ? body.replaceAll("&amp;", "&") : body;
+}
+
+// Worker JSON is already plain text. Never apply MIME decoding to opaque values.
+function actionLinks(text: string) {
   return {
-    memberCode: decoded.match(/Your verification code for [^\r\n]+: (\d{6})\b/)?.[1],
-    memberLink: decoded.match(/https?:\/\/127\.0\.0\.1:\d+\/members\/\?token=[^\s"'<>]+/)?.[0],
-    invitationLink: decoded.match(/https?:\/\/127\.0\.0\.1:\d+\/ghost\/signup\/[\w%-]+\//)?.[0],
+    memberCode: text.match(/Your verification code for [^\r\n]+: (\d{6})\b/)?.[1],
+    memberLink: text.match(/https?:\/\/127\.0\.0\.1:\d+\/members\/\?token=[^\s"'<>]+/)?.[0],
+    invitationLink: text.match(/https?:\/\/127\.0\.0\.1:\d+\/ghost\/signup\/[\w%-]+\//)?.[0],
   };
 }
 
@@ -270,13 +328,13 @@ function listen(server: Server, port: number, host: string) {
 
 // The SMTP endpoint is only reachable by the disposable Ghost container. It
 // accepts the Nodemailer envelope and discards the body after extracting a link.
-function startSmtpMailbox(messages: Message[]) {
-  const server = createSmtpServer((socket) => {
+export function createSmtpMailbox(messages: Message[]) {
+  return createSmtpServer((socket) => {
     const input = createInterface({ input: socket, crlfDelay: Infinity });
     const reply = (line: string) => socket.write(`${line}\r\n`);
     let to: string | undefined;
     let headers: string[] | undefined;
-    let body = "";
+    let body: string | undefined = "";
     let inHeaders = false;
 
     socket.on("error", () => socket.destroy());
@@ -288,7 +346,11 @@ function startSmtpMailbox(messages: Message[]) {
             .find((header) => /^subject:/i.test(header))
             ?.slice(8)
             .trim();
-          if (to && subject) messages.push({ to, subject, ...actionLinks(body) });
+          if (to && subject) {
+            const text =
+              body === undefined ? "" : [...smtpText(headers.join("\n"), body)].join("\n");
+            messages.push({ to, subject, ...actionLinks(text) });
+          }
           body = "";
           headers = undefined;
           to = undefined;
@@ -296,8 +358,11 @@ function startSmtpMailbox(messages: Message[]) {
         } else if (inHeaders) {
           inHeaders = line !== "";
           if (inHeaders) headers.push(line);
-        } else if (body.length < 64_000) {
-          body += line + "\n";
+        } else if (body !== undefined) {
+          // SMTP doubles a leading dot, including on a soft-wrapped URL.
+          const text = line.startsWith("..") ? line.slice(1) : line;
+          // A truncated URL can still look valid. Discard all actions on overflow.
+          body = body.length + text.length + 1 <= 64_000 ? body + text + "\n" : undefined;
         }
         return;
       }
@@ -326,8 +391,6 @@ function startSmtpMailbox(messages: Message[]) {
       }
     });
   });
-
-  return listen(server, 1025, "127.0.0.1");
 }
 
 // This server never delivers messages. The Worker uses a loopback POST while
@@ -344,7 +407,7 @@ export async function startMailCapture(
   const messages: Message[] = [];
   let bulkRequests = 0;
   const captureBulk = options.acceptBulk ? bulkMailbox(!!options.newsletterAnalytics) : undefined;
-  if (options.smtp) await startSmtpMailbox(messages);
+  if (options.smtp) await listen(createSmtpMailbox(messages), 1025, "127.0.0.1");
   const server = createServer(async (request, response) => {
     if (
       (options.bulk || captureBulk) &&

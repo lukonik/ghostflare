@@ -9249,6 +9249,14 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 241,
+    finding: "G16a",
+    group: "ghost",
+    // Local mailbox tests exercise the harness. Existing comparisons cover its callers.
+    tests: [],
+    operations: [],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
