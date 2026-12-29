@@ -10,6 +10,7 @@ import {
   newsletterDirectory,
   setMemberCommenting,
   type MemberProfile,
+  type MemberSubscriptionFilter,
 } from "@ghostflare/database/members";
 import { unsubscribeUrl } from "../members";
 import { deliveryEnabled } from "../posts/delivery";
@@ -280,6 +281,24 @@ function directoryStatus(filter: string | null) {
     return { value, exclude } as const;
 }
 
+// Admin's grouped subscription filters describe directory rows, not delivery audiences.
+function directorySubscription(filter: string | null): MemberSubscriptionFilter | undefined {
+  switch (filter) {
+    case "(subscribed:true+email_disabled:0)":
+      return { value: "subscribed", exclude: false };
+    case "(subscribed:false,email_disabled:1)":
+      return { value: "subscribed", exclude: true };
+    case "(subscribed:false+email_disabled:0)":
+      return { value: "unsubscribed", exclude: false };
+    case "(subscribed:true,email_disabled:1)":
+      return { value: "unsubscribed", exclude: true };
+    case "(email_disabled:1)":
+      return { value: "email-disabled", exclude: false };
+    case "(email_disabled:0)":
+      return { value: "email-disabled", exclude: true };
+  }
+}
+
 export async function audience(ctx: StaffContext, staff: AdminIdentity, path: string) {
   const canRead = ["Owner", "Administrator", "Super Editor", "Admin Integration"].includes(
     staff.role,
@@ -316,10 +335,12 @@ export async function audience(ctx: StaffContext, staff: AdminIdentity, path: st
   const filter = params.get("filter");
   const address = filter && /^email:(?:'([^']+)'|([^' ,+]+))$/i.exec(filter);
   const status = directoryStatus(filter);
-  const selection = filter && !address && !status ? newsletterFilter(filter) : undefined;
+  const subscription = directorySubscription(filter);
+  const selection =
+    filter && !address && !status && !subscription ? newsletterFilter(filter) : undefined;
   const activeSubscribers = filter === "newsletters.status:active+email_disabled:0";
   if (
-    (filter && !address && !status && !selection && !activeSubscribers) ||
+    (filter && !address && !status && !subscription && !selection && !activeSubscribers) ||
     params.getAll("filter").length > 1
   )
     return failure(400, "BadRequestError", "Invalid filter.");
@@ -332,6 +353,7 @@ export async function audience(ctx: StaffContext, staff: AdminIdentity, path: st
     status,
     audience: selection,
     activeSubscribers,
+    subscription,
     email: address ? (address[1] ?? address[2]).toLowerCase() : undefined,
     search: params.get("search") ?? undefined,
   });

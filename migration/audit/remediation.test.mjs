@@ -559,6 +559,11 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G04e", 292, "ghost", ["local-feature-metadata.test.ts"], 4],
   ["G18c", 293, "packages/testing/test-data", [], 4],
   ["G07b", 294, "clients/admin", [], 3],
+  ["G16a", 296, "clients/portal", ["source-signup-empty.test.ts"], 3],
+  ["G12c", 298, "clients/admin", [], 1],
+  ["G12c", 298, "ghost", ["admin-member-subscriptions.test.ts"], 3],
+  ["G01c", 299, "packages/nql-string", ["content-coauthors.test.ts"], 1],
+  ["G01c", 299, "ghost", [], 2],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

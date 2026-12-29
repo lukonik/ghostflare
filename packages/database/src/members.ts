@@ -9,6 +9,7 @@ import {
   getTableColumns,
   gt,
   ne,
+  not,
   or,
   sql,
   type SQL,
@@ -297,10 +298,16 @@ export type NewsletterAudience = {
   )[];
 };
 
+export type MemberSubscriptionFilter = {
+  value: "subscribed" | "unsubscribed" | "email-disabled";
+  exclude: boolean;
+};
+
 type BrowseMembers = {
   limit: number;
   offset: number;
   activeSubscribers?: boolean;
+  subscription?: MemberSubscriptionFilter;
   order?: "id" | "email asc" | "email desc";
   status?: { value: MemberProfile["status"]; exclude: boolean };
   email?: string;
@@ -484,15 +491,26 @@ async function readProfiles(
   return { members: [...members.values()], total: summary.total };
 }
 
+const activeNewsletter = sql`exists (
+  select 1 from member_newsletters l join newsletters n on n.id = l.newsletter_id
+  where l.member_uuid = ${profile.uuid} and n.status = 'active')`;
+
+function directorySubscription({ value, exclude }: MemberSubscriptionFilter) {
+  if (value === "email-disabled") return eq(profile.email_disabled, !exclude);
+  const membership = value === "subscribed" ? activeNewsletter : not(activeNewsletter);
+  // Disabled readers match neither positive choice, so they match both exclusions.
+  const matches = sql`(${profile.email_disabled} = 0 and ${membership})`;
+  return exclude ? not(matches) : matches;
+}
+
 export function browseMembers(binding: D1Database, options: BrowseMembers) {
   const { email, search, audience, status } = options;
   const compareStatus = status?.exclude ? ne : eq;
   const filter = and(
     options.activeSubscribers
-      ? sql`member_profile.email_disabled = 0 and exists (
-          select 1 from member_newsletters l join newsletters n on n.id = l.newsletter_id
-          where l.member_uuid = ${profile.uuid} and n.status = 'active')`
+      ? directorySubscription({ value: "subscribed", exclude: false })
       : undefined,
+    options.subscription && directorySubscription(options.subscription),
     audience && newsletterRecipients(audience),
     // A standalone directory filter also includes readers without an active newsletter.
     status && compareStatus(recipientStatus, status.value),

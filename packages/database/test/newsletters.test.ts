@@ -194,8 +194,8 @@ test("settings counts active subscriptions per list and existing posts independe
   if (!other) throw new Error("Missing newsletter");
   const both = await reader("both", [], [newsletter.id, other.id]);
   const disabled = await reader("disabled", [], [newsletter.id]);
-  await reader("weekly", [], [other.id]);
-  await reader("none", [], []);
+  const weekly = await reader("weekly", [], [other.id]);
+  const none = await reader("none", [], []);
   await db
     .prepare("update member_profile set email_disabled = 1 where uuid = ?")
     .bind(disabled.uuid)
@@ -215,6 +215,22 @@ test("settings counts active subscriptions per list and existing posts independe
     { posts: 0 },
   ]);
   expect(await eligible()).toMatchObject({ total: 1, members: [{ uuid: both.uuid }] });
+  // An archived-only association counts as no active choice. Having both still counts once.
+  for (const [value, exclude, expected] of [
+    ["subscribed", false, [both]],
+    ["subscribed", true, [disabled, none, weekly]],
+    ["unsubscribed", false, [none, weekly]],
+    ["unsubscribed", true, [both, disabled]],
+  ] as const) {
+    const { total, members } = await browseMembers(db, {
+      subscription: { value, exclude },
+      order: "email asc",
+      limit: 4,
+      offset: 0,
+    });
+    expect(total).toBe(expected.length);
+    expect(members.map(({ uuid }) => uuid)).toEqual(expected.map(({ uuid }) => uuid));
+  }
   expect(await listNewsletters(db)).toMatchObject([{ id: newsletter.id }]);
   await db.prepare("delete from posts where id = ?").bind(draft.id).run();
   expect((await newsletterDirectory(db))[0].count.posts).toBe(0);

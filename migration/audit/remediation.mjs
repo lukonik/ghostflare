@@ -10478,6 +10478,86 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 296,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-empty.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/form.ts",
+        "Report Name and Email in form order when both required fields are empty on signup retry",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Refresh both signup errors on submission while retaining the last warnings through edits",
+      ],
+      [
+        "clients/portal/src/components/common/input-field.jsx",
+        "Display simultaneous required field warnings and retain field values and focus through the corrected submission",
+      ],
+    ],
+  },
+  {
+    issue: 298,
+    finding: "G12c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/members/member-value-semantics.ts",
+        "Recognize the six grouped expressions for subscription, non-subscription and disabled delivery in Admin member browsing",
+      ],
+    ],
+  },
+  {
+    issue: 298,
+    finding: "G12c",
+    group: "ghost",
+    tests: ["admin-member-subscriptions.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/member.js",
+        "Test for at least one active newsletter independently of disabled email when filtering the member directory",
+      ],
+      [
+        "ghost/core/server/api/endpoints/members.js",
+        "Return exact paginated subscription matches under an Owner session and deny unauthenticated callers",
+      ],
+      [
+        "ghost/test/e2e-api/admin/members-filter-matrix.test.ts",
+        "Distinguish active, archived-only and missing newsletter links when counting subscribed and unsubscribed members",
+      ],
+    ],
+  },
+  {
+    issue: 299,
+    finding: "G01c",
+    group: "packages/nql-string",
+    tests: ["content-coauthors.test.ts"],
+    operations: [
+      [
+        "packages/nql-string/src/index.ts",
+        "Compose coauthor equalities, a primary byline and exclusions with a shared tag constraint",
+      ],
+    ],
+  },
+  {
+    issue: 299,
+    finding: "G01c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Distinguish repeated author slug terms from ID and slug constraints on one related author",
+      ],
+      [
+        "ghost/test/unit/server/models/post.test.js",
+        "Compare primary and secondary authors on tagged posts with projected IDs and slugs through local D1",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

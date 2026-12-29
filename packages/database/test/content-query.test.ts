@@ -327,6 +327,86 @@ test.each([3, 8])(
   },
 );
 
+test("coauthor filters match one or both saved authors on local D1", async () => {
+  // Match a fresh publication, with stored slugs for both staff records.
+  await db.prepare("UPDATE staff_user SET slug = 'test' WHERE id = 'owner'").run();
+  await db.prepare("UPDATE staff_user SET slug = 'maya-torres' WHERE id = 'writer'").run();
+  const save = async (suffix: string, authorIds: string[]) => {
+    const slug = "byline-" + suffix;
+    const id = "id-" + slug;
+    const target = suffix === "page" ? createPostRepository(db, "page") : repo;
+    const publishedAt = suffix === "draft" ? null : base.publishedAt;
+    const tags = [{ name: suffix === "other" ? "other" : "byline" }];
+    await target.create(
+      { ...base, id, slug, tags, authorIds, publishedAt },
+      publishedAt ? "owner" : undefined,
+    );
+    expect(await target.findById(id)).toMatchObject({
+      slug,
+      status: publishedAt ? "published" : "draft",
+      tags,
+      authors: authorIds.map((id) => ({ id, slug: id === "owner" ? "test" : "maya-torres" })),
+    });
+    return { id, slug };
+  };
+  const both = ["owner", "writer"];
+  const bay = await save("bay", both);
+  const cove = await save("cove", [...both].reverse());
+  const solo = await save("owner", ["owner"]);
+  const writerOnly = await save("writer", ["writer"]);
+  await save("draft", both);
+  await save("page", both);
+  await save("other", both);
+
+  // The pinned builder's wire forms with the independent D1 fixture's writer ID.
+  for (const [terms, matches, parameters] of [
+    ["(author:'test')+(author:'maya-torres')", [bay, cove], ["test", "maya-torres"]],
+    [
+      "(authors.id:'writer')+(author:'maya-torres')",
+      [bay, cove, writerOnly],
+      ["writer", "maya-torres"],
+    ],
+    ["(authors.id:'writer')+(author:'test')", [], ["writer", "test"]],
+    ["(primary_author:'test')+(author:'maya-torres')", [bay], ["test", "maya-torres"]],
+    ["(author:'test')+(author:-'maya-torres')", [solo], ["test", "maya-torres"]],
+  ] as const) {
+    const filter = "(tag:'byline')+" + terms;
+    for (const order of ["slug asc", "slug desc"]) {
+      const rows = order === "slug asc" ? matches : [...matches].reverse();
+      for (let page = 1; page <= Math.max(1, rows.length); page++) {
+        const { projected, queries, bindings } = traceContentQueries();
+        const result = await projected.listContent({ filter, order, page, limit: 1, body: false });
+        expect(result.total).toBe(rows.length);
+        expect(result.posts.map(({ id, slug }) => ({ id, slug }))).toEqual(
+          rows.slice(page - 1, page),
+        );
+        // Check the owner lookup and all five filtered statements separately.
+        expect(queries).toHaveLength(6);
+        expect(queries.join(" ")).not.toMatch(
+          /\b(?:html|lexical)\b|byline|maya-torres|'test'|'writer'/,
+        );
+        expect(bindings).toHaveLength(queries.length);
+        expect(bindings[0]).toEqual([]);
+        for (const values of bindings.slice(1)) {
+          expect(values).toEqual(expect.arrayContaining(["byline", ...parameters]));
+        }
+        const peak = Math.max(...bindings.map((values) => values.length));
+        const bytes = queries.map((query) => Buffer.byteLength(query));
+        console.log("Coauthor browse on local D1", {
+          filter,
+          order,
+          page,
+          statements: queries.length,
+          peak,
+          bytes,
+        });
+        expect(peak).toBeLessThanOrEqual(100);
+        expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
+      }
+    }
+  }
+});
+
 test("bare and qualified metadata titles retain missing values on negation in local D1", async () => {
   const title = `Captain's "Log",tag:other+notes`;
   const tagged = { ...base, tags: [{ name: "Query Metadata" }] };

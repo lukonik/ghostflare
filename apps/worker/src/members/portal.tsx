@@ -346,11 +346,13 @@ export function MemberPortal() {
   }
 
   function invalidEmail(event: InvalidEvent<HTMLInputElement>) {
-    if (!signup) return;
-    // Keep native validation blocking submission. Only replace its popup for signup.
+    const { form, validity } = event.currentTarget;
+    if (!signup || !form) return;
+    // Native validation blocks begin(), so check the raw Name here too when present.
     event.preventDefault();
     setSignupErrors({
-      signupEmailError: event.currentTarget.validity.valueMissing
+      missingName: new FormData(form).get("name") === "",
+      signupEmailError: validity.valueMissing
         ? "Enter your email address"
         : "Invalid email address",
     });
