@@ -6204,7 +6204,7 @@
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
           219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
-          239
+          239, 240
         ],
         "status": "in-progress",
         "evidence": [
@@ -6245,7 +6245,8 @@
           "#236 · G16a · migration/remediation/G16a-restore-refresh.md · packages/parity/test/email-disabled.test.ts · At 1280 and 390 pixels on both Ghost clients and the Worker, follow a real 204 with one intercepted 500. Check the confirmation, explanation, controls, focus and fresh visit against both APIs, signed identity, owner and inboxes.",
           "#237 · G16a · migration/remediation/G16a-restore-network.md · packages/parity/test/email-disabled.test.ts · At 1280 and 390 pixels on both Ghost clients and the Worker, reset only the profile connection after a real 204. Check automatic Back, confirmation, focus, stale warning, dismissal and reopening against both APIs, signed reader, independent owner and inboxes.",
           "#238 · G16a · migration/remediation/G16a-direct-help.md · packages/parity/test/newsletter-help.test.ts · Compare direct newsletter help with the Account Home shortcut at 1280 and 390 pixels on both Ghost clients and the Worker, with ordinary and disabled delivery. Check focus, dismissal, reopening, sender, recipient, both APIs, signed identity, separate owner, inboxes and absence of writes.",
-          "#239 · G16a · migration/remediation/G16a-disabled-help.md · packages/parity/test/newsletter-help.test.ts · Open the disabled email explanation on both Ghost clients and the Worker for ordinary and disabled subscribers at both widths. Check the two causes, contact link, keyboard navigation, dismissal, Account Home, both APIs, signed reader, owner, inboxes and absence of writes."
+          "#239 · G16a · migration/remediation/G16a-disabled-help.md · packages/parity/test/newsletter-help.test.ts · Open the disabled email explanation on both Ghost clients and the Worker for ordinary and disabled subscribers at both widths. Check the two causes, contact link, keyboard navigation, dismissal, Account Home, both APIs, signed reader, owner, inboxes and absence of writes.",
+          "#240 · G16a · migration/remediation/G16a-source-welcome.md · packages/parity/test/source-welcome.test.ts · Check the direct welcome, Close, timed dismissal, URL replacement and reload at both widths on both Ghost clients and the Worker. Confirm one code submission, signed identity, preferences, Admin directory, owner isolation and local inboxes."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6285,7 +6286,8 @@
           "#236 · G16a · migration/remediation/G16a-restore-refresh.md · Review identified a lost confirmation on Back. The desktop comparison also caught heading focus. The corrected Worker retained the notice and document focus. At 390 pixels all three notices cover Back and Close popup until dismissal. Keep the client-specific custom field request and network rejection separate.",
           "#237 · G16a · migration/remediation/G16a-restore-network.md · Independent review confirmed the Close popup label mismatch and identified a dismissal check that allowed automatic expiry after a click. Check manual dismissal within one second and keep the existing mobile wait. Malformed responses and overlapping requests remain separate.",
           "#238 · G16a · migration/remediation/G16a-direct-help.md · Independent code review confirmed how direct and internal navigation differ. Visual review found a narrow desktop dialog and compressed phone instructions. Check the reading width, title wrapping and support visibility before and after keyboard focus. Initial phone focus and wider Portal differences remain open.",
-          "#239 · G16a · migration/remediation/G16a-disabled-help.md · Independent review identified the phone dismissal limit and a missing gap between support and the credit. Compare focus on each link separately and retain the initial phone focus and Escape differences for a maintainer decision."
+          "#239 · G16a · migration/remediation/G16a-disabled-help.md · Independent review identified the phone dismissal limit and a missing gap between support and the credit. Compare focus on each link separately and retain the initial phone focus and Escape differences for a maintainer decision.",
+          "#240 · G16a · migration/remediation/G16a-source-welcome.md · Independent review caught per-keyframe easing, title weight, Close styling and an untested history entry. Preserve the distinct profile request sequences and leave personalization, concurrent changes and the separate mailbox defect open."
         ],
         "operations": [
           {
@@ -7871,6 +7873,78 @@
             "target": "apps/worker/src/members/portal.css · Keep the phone credit below the initial scroll area and leave space for both focus outlines.",
             "gaps": ["G16"],
             "issues": [239]
+          },
+          {
+            "path": "clients/portal/src/utils/notifications.ts",
+            "operation": "Recognize successful sign-in on the direct Source return",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Reserve the homepage without a fragment for this welcome. Keep the Account Home result in Portal.",
+            "gaps": ["G16"],
+            "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Read the signed-in state for the direct welcome on Source",
+            "classification": "replace",
+            "target": "apps/worker/src/source/default.liquid · Use the server-rendered Account link instead of initializing an embedded Portal session on the homepage. Compare the reader and owner separately.",
+            "gaps": ["G16"],
+            "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Welcome an unnamed free subscriber back to the publication after direct sign-in",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Show the two-line message only with a signed-in account. Named greetings remain open.",
+            "gaps": ["G16"],
+            "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/components/notification.styles.ts",
+            "operation": "Position the Source welcome and dismiss target above navigation at desktop and phone widths",
+            "classification": "port",
+            "target": "apps/worker/src/members/email-notice.css · Size the success notice and Close target. Keep the title above the sign-in message.",
+            "gaps": ["G16"],
+            "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Let a reader dismiss the direct welcome immediately with the close control",
+            "classification": "replace",
+            "target": "apps/worker/src/source/source.js · Use the existing labeled Source button in place of the clickable SVG and cancel the pending timeout.",
+            "gaps": ["G16"],
+            "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Expire the unattended welcome on Source after the display interval and exit animation",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Start dismissal at three seconds. Finish after exit or immediately when reduced motion is requested.",
+            "gaps": ["G16"],
+            "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/components/notification.styles.ts",
+            "operation": "Slide the sign-in welcome in and out from the right or the top on Source",
+            "classification": "replace",
+            "target": "apps/worker/src/source/source.js · Use Web Animations for the desktop and phone transitions. Keep the same settled position.",
+            "gaps": ["G16"],
+            "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/utils/notifications.ts",
+            "operation": "Remove the direct sign-in result from the address bar without navigating",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Delete action and success on dismissal with replaceState. Verify a quiet reload.",
+            "gaps": ["G16"],
+            "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Keep the current member available to Portal after dismissing the Source welcome",
+            "classification": "replace",
+            "target": "apps/worker/src/source/default.liquid · Source retains signed-in navigation until the next document reads the session again. No embedded profile refresh. Changes in another tab remain open.",
+            "gaps": ["G16"],
+            "issues": [240]
           }
         ]
       }

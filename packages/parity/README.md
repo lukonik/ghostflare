@@ -761,6 +761,32 @@ Check Account Home on arrival before reopening it. Direct sign-in should return 
 
 For dismissal, follow the Account Home fragment in the same tab without forcing a reload. Compare the seven pairs per width in `test-results/email-dismissal/`, including the refused entry, guest navigation after closing and the reopened sign-in form. Repeat [the adjacent comparisons](../../migration/remediation/G16a-email-dismissal.md#reproduce) for the mail helper, stale controls and membership settings.
 
+## Check the welcome after direct sign-in
+
+Use the [local email setup](#verify-a-new-member-email-address) with ports 3035 and 3036 free. Build the [second Portal client](#confirm-an-email-change-after-editing-a-name) in a separate directory and keep `$portal` set to that directory. The [comparison](test/source-welcome.test.ts) creates a separate owner, an unnamed free subscriber who selected Sunday digest alone and two local inboxes. Keep links, codes, messages, browser captures and logs private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/source-welcome.test.ts --mode changed --reporter=verbose
+    pnpm parity test/source-welcome.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+At 1280 and 390 pixels, sign out and start again from `/#/portal/signin` in a fresh document. Enter the six-digit code once. Check **Welcome back!** on Source. Close it on one visit and let it expire on another. The sign-in flags should disappear in place. Reload and check that Account remains available without a second notice or another message. On phones open Menu to see Account.
+
+Expect 25 altered observations per visit in changed mode. These cover code entry, the return destination, the notice and Close target, dismissal, URL and history cleanup, profile reads, newsletter choice, inboxes, requests and reload. Expect four passes in normal mode. Match the 12 sets of three captures in `test-results/source-welcome/` by step, dismissal and width. See [results and limits](../../migration/remediation/G16a-source-welcome.md) and repeat the [Account Home and expiry checks](#sign-out-after-confirming-a-new-email).
+
 ## Confirm an email change after editing a name
 
 Use the [email change setup](#verify-a-new-member-email-address) with ports 2987 and 2988 free. The [comparison](test/email-name.test.ts) creates a free subscriber who receives only Sunday digest and a separate owner. Keep local messages, browser data and logs private.

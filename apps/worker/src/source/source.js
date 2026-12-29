@@ -40,31 +40,73 @@ function openPortal() {
 openPortal();
 window.addEventListener("hashchange", openPortal);
 
-// The verification link returns to Source, outside the Portal document.
-function showEmailConfirmation() {
+// A direct sign-in and an email change return to Source. Account Home
+// handles its own sign-in result in the separate Portal document.
+function showMemberNotice() {
   const params = new URLSearchParams(location.search);
-  if (params.get("action") !== "updateEmail" || !document.querySelector(".gh-account")) return;
+  const action = params.get("action");
   const success = params.get("success");
+  const welcome =
+    action === "signin" && success === "true" && location.pathname === "/" && !location.hash;
   const expired = success === "false" && params.get("errorCode") === "TOKEN_EXPIRED";
-  if (success !== "true" && !expired) return;
+  if (!welcome && !(action === "updateEmail" && (success === "true" || expired))) return;
+  if (!document.querySelector("#gh-navigation .gh-account")) return;
   const notice = document.createElement("div");
   notice.className = "member-email-notice";
   const message = document.createElement("span");
   message.setAttribute("role", "status");
-  if (expired) notice.classList.add("expired");
-  message.textContent = expired
-    ? "Could not update email! Invalid link."
-    : "Success! Your email is updated.";
+  if (welcome) {
+    notice.classList.add("member-welcome");
+    const title = document.createElement("strong");
+    title.textContent = "Welcome back!";
+    message.append(title, document.createElement("br"), "You've successfully signed in.");
+  } else {
+    if (expired) notice.classList.add("expired");
+    message.textContent = expired
+      ? "Could not update email! Invalid link."
+      : "Success! Your email is updated.";
+  }
   const close = document.createElement("button");
   close.type = "button";
   close.setAttribute("aria-label", "Close notification");
-  close.textContent = "×";
-  close.addEventListener("click", () => notice.remove());
+  if (!welcome) close.textContent = "×";
+  function dismiss() {
+    if (!notice.isConnected) return;
+    clearTimeout(timer);
+    notice.remove();
+    if (welcome) {
+      const url = new URL(location.href);
+      url.searchParams.delete("action");
+      url.searchParams.delete("success");
+      history.replaceState(history.state, "", url.href);
+    }
+  }
+  close.addEventListener("click", dismiss);
   notice.append(message, close);
   document.body.append(notice);
-  setTimeout(() => notice.remove(), 3000);
+  const motion = welcome && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (motion) slideWelcome(notice, true);
+  const timer = setTimeout(() => {
+    if (!motion) return dismiss();
+    slideWelcome(notice, false).finished.then(dismiss, dismiss);
+  }, 3000);
 }
-showEmailConfirmation();
+
+function slideWelcome(notice, entering) {
+  const phone = matchMedia("(max-width: 480px)").matches;
+  const outside = phone ? "translateY(-150px)" : "translateX(380px)";
+  const bounce = phone ? "translateY(6px)" : entering ? "translateX(-6px)" : "translateX(-10px)";
+  return notice.animate(
+    {
+      transform: entering ? [outside, bounce, "none"] : ["none", bounce, outside],
+      offset: [0, entering ? (phone ? 0.5 : 0.6) : phone ? 0.35 : 0.3, 1],
+      // CSS keyframes apply the easing separately on either side of the bounce.
+      easing: entering ? "cubic-bezier(.215,.61,.355,1)" : "cubic-bezier(.55,.055,.675,.19)",
+    },
+    { duration: entering || phone ? 550 : 400 },
+  );
+}
+showMemberNotice();
 
 const menu = document.querySelector(".gh-burger");
 menu.addEventListener("click", () => {

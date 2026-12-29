@@ -67,6 +67,40 @@
   }
 }
 
+.member-email-notice.member-welcome {
+  font-family: system-ui, sans-serif;
+  letter-spacing: 0.2px;
+  color: #1d1d1d;
+  box-shadow:
+    0 0 1px rgb(0 0 0 / 30%),
+    0 51px 40px rgb(0 0 0 / 5%),
+    0 15px 12px rgb(0 0 0 / 3%),
+    0 6px 5px rgb(0 0 0 / 3%),
+    0 2px 2px rgb(0 0 0 / 2%);
+  & strong {
+    font-weight: 600;
+  }
+  & button {
+    color: #aeaeae;
+    opacity: 0.8;
+  }
+  & button::before,
+  & button::after {
+    content: "";
+    grid-area: 1 / 1;
+    width: 16px;
+    height: 1px;
+    background: currentColor;
+    transform: rotate(45deg) scaleY(0.6);
+  }
+  & button::after {
+    transform: rotate(-45deg) scaleY(0.6);
+  }
+  & button:hover {
+    opacity: 1;
+  }
+}
+
 .member-account-home .member-email-notice.error {
   min-height: 55px;
   & button svg {

@@ -9205,6 +9205,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 240,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-welcome.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Recognize successful sign-in on the direct Source return",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Read the signed-in state for the direct welcome on Source",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Welcome an unnamed free subscriber back to the publication after direct sign-in",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Position the Source welcome and dismiss target above navigation at desktop and phone widths",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Let a reader dismiss the direct welcome immediately with the close control",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Expire the unattended welcome on Source after the display interval and exit animation",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Slide the sign-in welcome in and out from the right or the top on Source",
+      ],
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Remove the direct sign-in result from the address bar without navigating",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Keep the current member available to Portal after dismissing the Source welcome",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
