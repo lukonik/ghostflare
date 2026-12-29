@@ -1,6 +1,7 @@
 import { constantTimeEqual } from "better-auth/crypto";
 import { z } from "zod";
 import {
+  allowMemberEmail,
   editMember,
   getMemberByUuid,
   listNewsletters,
@@ -179,6 +180,31 @@ async function parseChanges(env: StaffEnv, input: object, signedLink: boolean) {
   return changes;
 }
 
+async function accountSession(ctx: Members, write: boolean) {
+  const current = await readMemberSession(ctx);
+  if (!current) return write ? unauthorized() : empty();
+  // A second tab may have changed the cookie since Portal rendered.
+  // This optional precondition cannot grant access to another member.
+  const expected = ctx.request.headers.get("X-Ghostflare-Member");
+  if (write && expected !== null && expected !== current.user.id)
+    return failure(409, "ConflictError", "The signed-in member has changed.");
+  return current;
+}
+
+export async function removeEmailSuppression(ctx: Members) {
+  const error = originError(ctx.request, ctx.origin);
+  if (error) return error;
+  const current = await accountSession(ctx, true);
+  if (current instanceof Response) return current;
+  // Ghost removes provider suppressions before clearing the member flag.
+  // The local operation can only complete when no provider is configured.
+  if (ctx.env.BULK_MAIL_URL)
+    return failure(503, "ServiceUnavailableError", "Email suppression removal is unavailable.");
+  const { user, session } = current;
+  const saved = await allowMemberEmail(ctx.env.DB, user.id, user.email, session.id);
+  return saved ? empty() : unauthorized();
+}
+
 export async function memberAccount(ctx: Members, signedLink: boolean) {
   const { request, env } = ctx;
   const write = request.method === "PUT";
@@ -197,15 +223,10 @@ export async function memberAccount(ctx: Members, signedLink: boolean) {
     if (!verified) return unauthorized("Invalid key.");
     uuid = verified;
   } else {
-    const current = await readMemberSession(ctx);
-    if (!current) return write ? unauthorized() : empty();
+    const current = await accountSession(ctx, write);
+    if (current instanceof Response) return current;
     uuid = current.user.id;
     sessionId = current.session.id;
-    // A second tab may have changed the cookie since Portal rendered.
-    // This optional precondition cannot grant access to another member.
-    const expected = request.headers.get("X-Ghostflare-Member");
-    if (write && expected !== null && expected !== uuid)
-      return failure(409, "ConflictError", "The signed-in member has changed.");
   }
   if (body) {
     const changes = await parseChanges(env, body, signedLink);

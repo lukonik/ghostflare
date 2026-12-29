@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import {
   addNewsletter,
+  allowMemberEmail,
   browseMembers,
   editMember,
   getMember,
@@ -71,6 +72,14 @@ const events = async () =>
       .prepare("SELECT newsletter_id, subscribed FROM member_newsletter_events ORDER BY id")
       .all()
   ).results;
+
+async function addSession(uuid: string, id: string, expiresAt = Date.now() + 60000) {
+  await db
+    .prepare(`INSERT INTO member_session (id,token,user_id,expires_at,created_at,updated_at)
+    VALUES (?,?,?,?,1,1)`)
+    .bind(id, id, uuid, expiresAt)
+    .run();
+}
 
 test("upgrading keeps earlier reader identities and records no unverified newsletter consent", async () => {
   await db.prepare("INSERT INTO publication (id, title) VALUES (1, 'Existing')").run();
@@ -302,14 +311,48 @@ test("newsletter count excludes other choices, opt-outs and disabled email witho
     expect(member).not.toHaveProperty("email_disabled");
   }
   expect(await events()).toEqual(before);
-  await db.prepare("UPDATE member_profile SET email_disabled = 0").run();
-  expect((await page()).total).toBe(1);
-  expect((await getMember(db, person.id))?.email_suppression).toEqual({
-    suppressed: false,
-    info: null,
-  });
+  await addSession(person.uuid, "reader-session");
+  expect(await allowMemberEmail(db, person.uuid, person.email, "reader-session")).toBe(true);
+  expect(await allowMemberEmail(db, person.uuid, person.email, "reader-session")).toBe(true);
+  const restored = { ...saved, email_suppression: { suppressed: false, info: null } };
+  expect(await page()).toEqual({ members: [restored], total: 1 });
+  expect(await getMember(db, person.id)).toEqual(restored);
+  expect(await events()).toEqual(before);
   await db.prepare("UPDATE newsletters SET status = 'archived' WHERE id = ?").bind(weekly.id).run();
   expect(await page()).toEqual({ members: [], total: 0 });
+});
+
+test("restoring email requires a live session for the current owner of a reassigned address", async () => {
+  await setup();
+  await registerMember(db, reader, "original");
+  const current = "new@example.test";
+  await db.prepare("UPDATE member_user SET email = ? WHERE id = 'original'").bind(current).run();
+  await registerMember(db, { ...reader, newsletters: [] }, "replacement");
+  await addSession("original", "first");
+  await addSession("replacement", "second");
+  await addSession("replacement", "expired", 1);
+  await db.prepare("UPDATE member_profile SET email_disabled = 1").run();
+  const before = await browseMembers(db, all);
+  const consent = await events();
+  expect(await allowMemberEmail(db, "original", reader.email, "first")).toBe(false);
+  expect(await allowMemberEmail(db, "missing", reader.email, "first")).toBe(false);
+  for (const session of ["first", "expired", "missing"]) {
+    expect(await allowMemberEmail(db, "replacement", reader.email, session)).toBe(false);
+  }
+  expect(await browseMembers(db, all)).toEqual(before);
+
+  expect(await allowMemberEmail(db, "replacement", reader.email, "second")).toBe(true);
+  expect(await getMemberByUuid(db, "replacement")).toMatchObject({
+    email_suppression: { suppressed: false, info: null },
+    subscribed: false,
+    newsletters: [],
+  });
+  expect(await getMemberByUuid(db, "original")).toMatchObject({
+    email: current,
+    email_suppression: { suppressed: true, info: null },
+  });
+  expect((await browseMembers(db, { ...all, activeSubscribers: true })).total).toBe(0);
+  expect(await events()).toEqual(consent);
 });
 
 test("page and count newsletter recipients before expanding their memberships, beyond 100 matches", async () => {

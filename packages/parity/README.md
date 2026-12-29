@@ -1041,16 +1041,20 @@ try {
     pnpm parity test/email-disabled.test.ts --mode changed --reporter=verbose
     if (!$LASTEXITCODE) { throw "Expected deliberate differences on $site" }
     pnpm parity test/email-disabled.test.ts --reporter=verbose
-    if ($LASTEXITCODE) { throw "Check the five restored visits on $site" }
+    if ($LASTEXITCODE) { throw "Check the restored visits on $site" }
   }
 } finally {
   Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
 }
 ```
 
-The [comparison](test/email-disabled.test.ts) selects Sunday digest alone. In the disabled visits the fixture changes only the subscriber’s existing email flag. At 1280 and 390 pixels, check **Emails → Manage → Back** and reopen Account Home. Ordinary email opens preferences. Disabled email opens an explanation. In the separate single-newsletter case with comments off, check that the newsletter switch stays on alongside the warning at both widths.
+The [comparison](test/email-disabled.test.ts) selects Sunday digest alone. In the disabled visits the fixture changes only the subscriber’s existing email flag. At 1280 and 390 pixels, check **Emails → Manage → Back** and reopen Account Home. Ordinary email opens preferences. Disabled email opens an explanation. In the separate single-newsletter case with comments off, check that the newsletter switch stays on alongside the warning at both widths. These [five visits](../../migration/remediation/G16a-email-disabled.md) make no member writes after setup.
 
-Expect 17 deliberate differences per ordinary or disabled visit and two in the single-newsletter case, then five passes per client. Pair the 18 views per client in `test-results/email-disabled/` by step, fixture and width. Leave **Re-enable emails** untouched. The [results and limits](../../migration/remediation/G16a-email-disabled.md) distinguish delivery status from newsletter consent.
+### Restore email delivery
+
+The same commands include two more visits with no mail provider or provider suppression record. To repeat just these visits, add `-t 'restore-'` to each parity command. Choose **Re-enable emails** on the explanation. Expect one bodyless `DELETE /members/api/member/suppression/`, an empty 204 and a fresh account read. **Email preferences** should show a success notice, Sunday digest and Comments on, and the default newsletter off. Dismiss the notice on desktop and wait for it to disappear on mobile. Check the ordinary Emails row after Back and after a fresh visit. Verify both APIs, inboxes, reader identity and separate owner access.
+
+Expect 17 deliberate differences per ordinary or disabled visit, two in the single-newsletter case and 30 per restoration. Each Ghost client should catch 130 differences and pass seven restored visits. The Worker also checks that a change of reader on focus dismisses the previous warning, for 131 differences and eight restored visits. Pair the 30 views per client in `test-results/email-disabled/` by step, fixture and width. The [results and limits](../../migration/remediation/G16a-email-restore.md) cover the local delivery flag. These visits do not send a newsletter.
 
 ## Moderate a reported answer in Admin
 

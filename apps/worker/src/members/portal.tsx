@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+} from "react";
 import { ChevronLeft, Mail, MailCheck, X } from "lucide-react";
 import { plansSource } from "./plans-source";
 import {
@@ -22,6 +29,7 @@ type SignupDetails = { email: string; name: string };
 type SentMail = { email: string; codeRef?: string; redirect?: string };
 const memberEndpoint = "/members/api/member/";
 const inboxNotice = "Check your inbox to verify email update";
+const restoredNotice = "You have been successfully resubscribed";
 const signInNotice = "You've successfully signed in.";
 const expiredSignIn = "Could not sign in. Login link expired.";
 
@@ -84,7 +92,10 @@ export function MemberPortal() {
     notice === inboxNotice ||
     notice === profileNotice ||
     (screen === "account/newsletters" &&
-      (notice === newsletterNotice || notice === commentNotice || notice === unsubscribeNotice));
+      (notice === newsletterNotice ||
+        notice === commentNotice ||
+        notice === unsubscribeNotice ||
+        notice === restoredNotice));
   useEffect(() => {
     if (!accountNotice && notice !== signInNotice && notice !== expiredSignIn) return;
     // Keep the retry link available until the reader acts or closes the warning.
@@ -129,6 +140,21 @@ export function MemberPortal() {
     };
   }, [directoryAttempt]);
 
+  const showRefreshedAccount = useEffectEvent((next: Account | null) => {
+    // The warning omits the address. Never leave its action open for a
+    // different reader after another tab changes the account.
+    if (
+      screen === "email-suppressed" &&
+      (!next?.email_suppression.suppressed ||
+        next.uuid !== member?.uuid ||
+        next.email !== member.email)
+    ) {
+      setScreen("account");
+    }
+    setMember(next);
+    setAccountError("");
+  });
+
   useEffect(() => {
     async function refresh() {
       if (pending.current) return;
@@ -143,8 +169,7 @@ export function MemberPortal() {
         if (!response.ok) throw new Error("Account unavailable");
         const data: Account | null = response.status === 204 ? null : await response.json();
         if (controller.signal.aborted) return;
-        setMember(data);
-        setAccountError("");
+        showRefreshedAccount(data);
       } catch {
         if (!controller.signal.aborted) {
           setMember(undefined);
@@ -433,6 +458,38 @@ export function MemberPortal() {
     }
   }
 
+  async function restoreEmail(showPreferences: boolean) {
+    if (!member || !startAction()) return;
+    memberRead.current?.abort();
+    const requestedPage = location.hash;
+    try {
+      // Clearing the delivery flag must never send a new set of preferences.
+      const response = await fetch(memberEndpoint + "suppression/", {
+        method: "DELETE",
+        headers: { "X-Ghostflare-Member": member.uuid },
+      });
+      if (response.status === 409 || response.status === 401) return location.reload();
+      if (response.status !== 204) throw new Error("Delivery unavailable");
+      const refreshed = await fetch(memberEndpoint, { cache: "no-store" });
+      if (refreshed.status === 204) return location.reload();
+      if (refreshed.status !== 200) throw new Error("Account unavailable");
+      const account: Account = await refreshed.json();
+      if (account.uuid !== member.uuid || account.email !== member.email) return location.reload();
+      setMember(account);
+      if (location.hash !== requestedPage) return;
+      if (account.email_suppression.suppressed) throw new Error("Delivery still disabled");
+      // Portal keeps the Account Home fragment during this internal transition.
+      setScreen(showPreferences ? "account/newsletters" : "account");
+      if (showPreferences) setNotice(restoredNotice);
+    } catch {
+      if (location.hash !== requestedPage) return;
+      setScreen("account");
+      setError("Your email has failed to resubscribe, please try again");
+    } finally {
+      finishAction();
+    }
+  }
+
   async function logout() {
     if (!member || !startAction()) return;
     memberRead.current?.abort();
@@ -549,6 +606,7 @@ export function MemberPortal() {
             busy={busy}
             navigate={accountPage}
             update={updateAccount}
+            restoreEmail={restoreEmail}
             logout={logout}
           />
         ) : member === undefined || site === undefined ? (
@@ -756,7 +814,10 @@ export function MemberPortal() {
             className={expired ? "member-email-notice expired" : "member-email-notice"}
             data-testid={expired ? "popup-notification-error" : "popup-notification-success"}
           >
-            <span role={expired ? "alert" : "status"}>
+            <span
+              role={expired ? "alert" : "status"}
+              className={notice === restoredNotice ? "member-restored" : undefined}
+            >
               {notice === signInNotice && (
                 <>
                   <strong>

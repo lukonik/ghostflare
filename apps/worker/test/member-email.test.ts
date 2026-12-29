@@ -12,6 +12,7 @@ import {
   migratePosts,
   type TestDatabase,
 } from "../../../packages/database/test/d1";
+import { readSession, staffContext } from "../src/auth/staff";
 import { handleMembers } from "../src/members";
 import { members, verifyIdentity } from "../src/members/session";
 
@@ -37,6 +38,7 @@ beforeEach(async () => {
   await DB.batch([
     DB.prepare("DELETE FROM member_verification"),
     DB.prepare("DELETE FROM member_user"),
+    DB.prepare("DELETE FROM staff_session"),
     DB.prepare("DELETE FROM staff_limit"),
   ]);
   mail.length = 0;
@@ -359,6 +361,121 @@ test("the publication's read-only entitlement response is separate from member i
   expect(guest.status).toBe(204);
   expect(guest.headers.get("Cache-Control")).toContain("no-store");
   expect((await guest.text()).length).toBe(0);
+});
+
+const suppression = "/members/api/member/suppression/";
+
+test("re-enabling email clears only the signed-in reader's flag and keeps the session and consent", async () => {
+  const { reader, cookie } = await signup();
+  await DB.prepare("UPDATE member_profile SET email_disabled = 1 WHERE uuid = ?")
+    .bind(reader.uuid)
+    .run();
+  const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+  const restore = await request(suppression, undefined, headers, "DELETE");
+  expect(restore.status).toBe(204);
+  expect(await restore.text()).toBe("");
+  expect(restore.headers.has("Content-Type")).toBe(false);
+  expect(restore.headers.has("Set-Cookie")).toBe(false);
+  expect(restore.headers.get("Cache-Control")).toContain("no-store");
+  const account = await request("/members/api/member/", undefined, { cookie });
+  expect(await account.json()).toMatchObject({
+    uuid: reader.uuid,
+    email: oldEmail,
+    newsletters: reader.newsletters.map(({ id }) => ({ id })),
+    enable_comment_notifications: true,
+    email_suppression: { suppressed: false, info: null },
+  });
+  expect((await request(suppression, undefined, { cookie }, "DELETE")).status).toBe(204);
+  expect(mail.length).toBe(1);
+});
+
+test("anonymous, staff-only and signed-out requests cannot restore a member's email", async () => {
+  const { reader, cookie, identity } = await signup();
+  await DB.prepare("UPDATE member_profile SET email_disabled = 1").run();
+  const owner = staffContext(new Request(origin), { ...settings, DB });
+  const { headers } = await owner.auth.api.verifiedSession({
+    body: { userId: "owner" },
+    returnHeaders: true,
+  });
+  const staff = headers.get("set-cookie")!.split(";")[0];
+  const checkOwner = () =>
+    readSession(
+      staffContext(new Request(origin, { headers: { cookie: staff } }), { ...settings, DB }),
+    );
+  expect((await checkOwner())?.user.email).toBe(oldEmail);
+  expect(
+    (await request("/members/api/session/", { all: false }, { cookie }, "DELETE")).status,
+  ).toBe(204);
+  for (const active of [undefined, staff, cookie]) {
+    const credentials = active ? { cookie: active } : undefined;
+    const denied = await request(
+      suppression,
+      { identity, uuid: reader.uuid },
+      credentials,
+      "DELETE",
+    );
+    expect(denied.status).toBe(401);
+    expect(await denied.json()).toMatchObject({
+      errors: [{ type: "UnauthorizedError", message: "You must be signed in to do this." }],
+    });
+    expect(denied.headers.has("Set-Cookie")).toBe(false);
+  }
+  expect((await checkOwner())?.user.id).toBe("owner");
+  expect((await getMemberByUuid(DB, reader.uuid))?.email_suppression.suppressed).toBe(true);
+});
+
+test("a switched session, cross-origin request or reassigned address cannot target another reader", async () => {
+  const { reader, cookie, identity } = await signup();
+  expect((await change(identity)).status).toBe(201);
+  cookies(await request(lastLink()));
+  const replacement = cookies(await request(await link("signup", oldEmail)));
+  await DB.prepare("UPDATE member_profile SET email_disabled = 1").run();
+  const headers = { cookie, "X-Ghostflare-Member": reader.uuid };
+  expect(
+    (await request(suppression, undefined, { ...headers, cookie: replacement }, "DELETE")).status,
+  ).toBe(409);
+  expect(
+    (
+      await request(
+        suppression,
+        undefined,
+        { ...headers, Origin: "https://other.example.test" },
+        "DELETE",
+      )
+    ).status,
+  ).toBe(400);
+  expect(await DB.prepare("SELECT sum(email_disabled) n FROM member_profile").first("n")).toBe(2);
+  const other = await request("/members/api/member/", undefined, { cookie: replacement });
+  const { uuid } = await other.json();
+  const path = suppression + "?uuid=" + uuid;
+  expect((await request(path, { uuid, email: oldEmail, identity }, headers, "DELETE")).status).toBe(
+    204,
+  );
+  expect(await getMemberByUuid(DB, reader.uuid)).toMatchObject({
+    email: newEmail,
+    email_suppression: { suppressed: false },
+  });
+  expect(await getMemberByUuid(DB, uuid)).toMatchObject({
+    email: oldEmail,
+    email_suppression: { suppressed: true },
+  });
+});
+
+test("a configured bulk provider or missing member profile cannot report successful removal", async () => {
+  const { reader, cookie } = await signup();
+  await DB.prepare("UPDATE member_profile SET email_disabled = 1").run();
+  const configured = await handleMembers(
+    new Request(new URL(suppression, origin), {
+      method: "DELETE",
+      headers: { cookie, Origin: origin },
+    }),
+    { ...settings, DB, BULK_MAIL_URL: "http://127.0.0.1:3001/bulk-mail/" },
+  );
+  expect(configured?.status).toBe(503);
+  expect((await getMemberByUuid(DB, reader.uuid))?.email_suppression.suppressed).toBe(true);
+  expect(mail.length).toBe(1);
+  await DB.prepare("DELETE FROM member_profile WHERE uuid = ?").bind(reader.uuid).run();
+  expect((await request(suppression, undefined, { cookie }, "DELETE")).status).toBe(401);
 });
 
 test("only confirmation changes the same free identity and old sign-in and signup links never follow a reassigned address", async () => {

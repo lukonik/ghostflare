@@ -20,7 +20,12 @@ import {
 import { consumeBudget, memberLinkSettings, resetLimit } from "@ghostflare/database/staff";
 import type { StaffEnv } from "../auth";
 import { failure, originError, readBody } from "../auth/http";
-import { memberAccount, portalNewsletters, signupNewsletters } from "./preferences";
+import {
+  memberAccount,
+  portalNewsletters,
+  removeEmailSuppression,
+  signupNewsletters,
+} from "./preferences";
 import { memberComments } from "../comments";
 import { stripeWebhook, type BillingEnv } from "./stripe";
 import { newsletterEvent } from "../analytics/newsletters";
@@ -500,6 +505,8 @@ export async function handleMembers(
     case "GET /members/api/member":
     case "PUT /members/api/member":
       return memberAccount(ctx, false);
+    case "DELETE /members/api/member/suppression":
+      return removeEmailSuppression(ctx);
     case "GET /members/api/member/newsletters":
     case "PUT /members/api/member/newsletters":
       return memberAccount(ctx, true);

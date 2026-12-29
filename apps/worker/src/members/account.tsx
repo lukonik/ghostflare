@@ -64,6 +64,7 @@ type MemberAccountProps = {
   busy: boolean;
   navigate: (screen: AccountScreen) => void;
   update: (fields: AccountUpdate, message: string, newEmail?: string) => void;
+  restoreEmail: (showPreferences: boolean) => void;
   logout: () => void;
 };
 
@@ -83,6 +84,7 @@ export function MemberAccount({
   busy,
   navigate,
   update,
+  restoreEmail,
   logout,
 }: MemberAccountProps) {
   const subscribed = member.newsletters.length > 0;
@@ -94,7 +96,7 @@ export function MemberAccount({
   const commentsEnabled = !!site?.comments_enabled && site.comments_enabled !== "off";
   const newsletters = site?.newsletters ?? [];
   const suppressed = member.email_suppression.suppressed;
-  const managePreferences = suppressed || newsletters.length > 1 || commentsEnabled;
+  const hasPreferences = newsletters.length > 1 || commentsEnabled;
   const fallback = `noreply@${location.hostname}`;
   const supportAddress = site?.support_email_address || fallback;
   const sender = site?.default_email_address || fallback;
@@ -226,8 +228,12 @@ export function MemberAccount({
           You're not receiving emails because you either marked a recent message as spam, or because
           messages could not be delivered to your provided email address.
         </p>
-        {/* Removing a suppression is separate from changing newsletter preferences. */}
-        <button type="button" className="member-action" disabled>
+        <button
+          type="button"
+          className="member-action"
+          disabled={busy || !site}
+          onClick={() => restoreEmail(hasPreferences)}
+        >
           Re-enable emails
         </button>
       </div>
@@ -315,7 +321,7 @@ export function MemberAccount({
             </span>
           </div>
         )}
-        {managePreferences && (
+        {(suppressed || hasPreferences) && (
           <button
             className="member-row"
             data-test-button="manage-newsletters"

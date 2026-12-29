@@ -8789,6 +8789,54 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 230,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/components/pages/email-suppressed-page.tsx",
+        "Re-enable delivery and refresh the signed-in member before returning to preferences",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Delete suppression for the signed-in member and require a successful response",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Report resubscription success or failure and refresh the member data",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the delivery restoration notice manually or automatically on the preferences screen",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Fit the successful resubscription message on one line at both tested widths",
+      ],
+    ],
+  },
+  {
+    issue: 230,
+    finding: "G16a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/members/account/routes.ts",
+        "Require the signed-in member for deletion of account suppression",
+      ],
+      [
+        "ghost/core/server/api/endpoints/members-account.ts",
+        "Restore delivery for the member from the signed account context",
+      ],
+      [
+        "ghost/core/server/services/members/account-service.ts",
+        "Clear the member disabled flag when no provider record exists",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

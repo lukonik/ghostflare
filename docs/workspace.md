@@ -93,6 +93,8 @@ To [check comment notifications](../packages/parity/README.md#confirm-an-email-c
 
 Repeat with a fresh subscriber and choose **Unsubscribe from all emails** while the new address awaits confirmation. All three switches should turn off, **Get help** should disappear and the unsubscribe button should become disabled. Follow the original link, reopen **Manage** and [check the saved choices](../packages/parity/README.md#confirm-an-email-change-after-unsubscribing-from-all-emails). Admin should show the same subscriber at the new address with no active newsletters.
 
+The [disabled email comparison](../packages/parity/README.md#restore-email-delivery) uses a local subscriber with delivery turned off and Sunday digest still selected. Under **Emails → Manage**, choose **Re-enable emails** to clear the local delivery flag. The subscriber keeps their newsletter and comment preferences. With `BULK_MAIL_URL` configured, the Worker returns 503 and leaves the flag in place. Provider suppression removal remains open.
+
 Keep magic links and signed unsubscribe URLs private. The latter authorize preference changes without signing in. For the delivery help screen, set `DEFAULT_EMAIL_ADDRESS` to the public sender address. It falls back to `noreply` at the publication hostname. This setting does not enable mail delivery. See [G16](../migration/gaps.md#g16) for the limits of the local setup.
 
 ## Set who can subscribe

@@ -1,7 +1,7 @@
 import { integrationPermission, type AdminActor } from "./api-keys";
 import type { D1Database } from "@cloudflare/workers-types";
 import { and, count, desc, eq, exists, getTableColumns, gt, or, sql, type SQL } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/d1";
+import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { newsletters } from "./newsletter-directory";
 import { commentingState, type CommentingState } from "./member-commenting";
@@ -674,6 +674,38 @@ export async function confirmMemberEmail(binding: D1Database, change: EmailChang
   return saved.length > 0;
 }
 
+function hasMemberSession(db: DrizzleD1Database, uuid: string, sessionId: string, now: Date) {
+  return exists(
+    db
+      .select({ id: session.id })
+      .from(session)
+      .where(and(eq(session.id, sessionId), eq(session.userId, uuid), gt(session.expiresAt, now))),
+  );
+}
+
+// Recheck the session and address in the write. A reassigned address must
+// never let an old session restore email for either member.
+export async function allowMemberEmail(
+  binding: D1Database,
+  uuid: string,
+  email: string,
+  sessionId: string,
+) {
+  const db = drizzle(binding);
+  const active = hasMemberSession(db, uuid, sessionId, new Date());
+  const current = db
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.id, uuid), eq(user.email, email), active));
+  const saved = await db
+    .update(profile)
+    .set({ email_disabled: false })
+    .where(eq(profile.uuid, current))
+    .returning({ uuid: profile.uuid })
+    .get();
+  return !!saved;
+}
+
 export type MemberChanges = Partial<
   Pick<
     MemberProfile,
@@ -703,14 +735,7 @@ export async function editMember(
   const allowed =
     sessionId === undefined
       ? exists(db.select({ id: user.id }).from(user).where(eq(user.id, uuid)))
-      : exists(
-          db
-            .select({ id: session.id })
-            .from(session)
-            .where(
-              and(eq(session.id, sessionId), eq(session.userId, uuid), gt(session.expiresAt, now)),
-            ),
-        );
+      : hasMemberSession(db, uuid, sessionId, now);
   const updatedAt = sql`max(updated_at + 1, ${now.getTime()})`;
   const person = db
     .update(user)
