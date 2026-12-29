@@ -351,6 +351,8 @@ test("Deliver the selected newsletter and retry only the failed recipient", asyn
       if (worker) {
         await page.reload();
         await page.getByTestId("newsletter-delivery").click();
+        // The post supplies the label before the status query supplies the counts.
+        await statusLine.getByText(/recipients processed\./).waitFor();
         await statusLine.getByText("Email submitted", { exact: true }).waitFor();
         expect(await statusLine.innerText()).toContain("2 of 2 recipients processed.");
         await retryButton.waitFor({ state: "hidden" });

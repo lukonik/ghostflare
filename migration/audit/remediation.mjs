@@ -10606,6 +10606,82 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 302,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-keyboard.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/components/common/input-field.jsx",
+        "Forward Enter from a blank or corrected input without transferring focus to the signup button",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Validate both signup fields on Enter and clear the Name warning on resubmitting a valid Name alone",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Submit one replacement signup after keyboard correction without submitting on the earlier invalid attempts",
+      ],
+    ],
+  },
+  {
+    issue: 303,
+    finding: "G12c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/members/newsletter-filter-fields.ts",
+        "Recognize the subscribed and unsubscribed groups that Admin generates for a named newsletter",
+      ],
+    ],
+  },
+  {
+    issue: 303,
+    finding: "G12c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/member.js",
+        "Include or exclude members by newsletter slug while accounting for disabled email",
+      ],
+      [
+        "ghost/test/e2e-api/admin/members-filter-matrix.test.ts",
+        "Verify membership in each of two active newsletters with disabled readers, search and pagination",
+      ],
+    ],
+  },
+  {
+    issue: 304,
+    finding: "G01c",
+    group: "packages/nql-string",
+    tests: ["content-primary-pairs.test.ts"],
+    operations: [
+      [
+        "packages/nql-string/src/index.ts",
+        "Bracket primary tag and primary author alternatives under a shared outer tag with allOf",
+      ],
+    ],
+  },
+  {
+    issue: 304,
+    finding: "G01c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Preserve each primary author and primary tag pair independently when a tag condition applies to both alternatives",
+      ],
+      [
+        "ghost/test/unit/server/models/post.test.js",
+        "Compare crossed primary tag and byline orders together against the projected Content listing",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

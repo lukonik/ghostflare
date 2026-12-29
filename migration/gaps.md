@@ -18,6 +18,8 @@ The [Phase 8 audit](audit/README.md) reconciles these historical findings agains
 
 ### G01
 
+**G01c · Paired primary tags and authors · [#304](https://github.com/lukonik/ghostflare/issues/304) · 29 December 2026.** The [paired relationship comparison](remediation/G01c-primary-pairs.md) checks that each primary tag stays with its own primary author across alternatives and both share the outer tag. Keep other combinations, longer lists and hosted costs open.
+
 **G01c · Coauthors in Content post filters · [#299](https://github.com/lukonik/ghostflare/issues/299) · 29 December 2026.** The [coauthor comparison](remediation/G01c-coauthors.md) distinguishes two required bylines from two fields of the same author. Primary and excluded authors, visible records, order and local D1 costs are covered. Larger bylines, deeper expressions and hosted limits remain open.
 
 **G01c · Intersect repeated tag filters · [#291](https://github.com/lukonik/ghostflare/issues/291) · 29 December 2026.** The [Content query comparison](remediation/G01c-tag-joins.md) checks three and eight required tags with another tag excluded. Keep larger expressions, deeper nesting, remaining joins and hosted costs separate.
@@ -460,6 +462,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12c · Membership in an individual newsletter · [#303](https://github.com/lukonik/ghostflare/issues/303) · 29 December 2026.** The [Admin comparison](remediation/G12c-newsletter-slugs.md) checks the two directory filters for each of two newsletter slugs. A disabled reader with a saved selection matches the negative group. Archived lists, other operators and delivery selection remain separate.
 
 **G12c · Member directory subscription filters · [#298](https://github.com/lukonik/ghostflare/issues/298) · 29 December 2026.** The [Admin member comparison](remediation/G12c-member-subscriptions.md) distinguishes disabled delivery from newsletter choice for all six grouped subscription filters. Keep single-list rules, other compound queries and the Admin interface separate.
 
@@ -1009,6 +1013,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 **Newsletter reports · #38 · open differences.** The [three desktop pairs](../packages/parity/README.md#compare-newsletter-performance) cover the post and the publication’s open and click tabs. The Worker shows the same counts, rates and leading links. Ghost also shows a Total subscribers tab with growth, post Growth and sharing controls. The Worker links to the editor and omits link editing. Navigation, type, spacing and local timestamps differ. Font CSS was stubbed for Ghost. Mobile, keyboard-only operation, hover and focus states, assistive technology, multiple newsletters and varied rates remain visually unchecked.
 
 ### G16
+
+**G16a · Keyboard signup after an expired link · [#302](https://github.com/lukonik/ghostflare/issues/302) · 29 December 2026.** The [Enter comparison](remediation/G16a-signup-keyboard.md) checks which warnings survive editing, which field keeps focus and when the replacement request occurs. A failed replacement request, Tab order and visual differences remain separate.
 
 **G16a · Both fields empty on signup retry · [#296](https://github.com/lukonik/ghostflare/issues/296) · 29 December 2026.** The [expired signup comparison](remediation/G16a-signup-empty.md) now reports both required fields and clears the Email warning after a valid address is submitted alone. Keyboard submission, attribution and surrounding layout remain open.
 

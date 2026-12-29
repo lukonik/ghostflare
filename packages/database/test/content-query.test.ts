@@ -407,6 +407,77 @@ test("coauthor filters match one or both saved authors on local D1", async () =>
   }
 });
 
+test("paired primary tags and authors retain the outer tag on local D1", async () => {
+  await db.prepare("UPDATE staff_user SET slug = 'test' WHERE id = 'owner'").run();
+  await db.prepare("UPDATE staff_user SET slug = 'maya-torres' WHERE id = 'writer'").run();
+  const save = async (suffix: string, names: string[], authorIds: string[]) => {
+    const slug = "pair-" + suffix;
+    const id = "id-" + slug;
+    const target = suffix === "page" ? createPostRepository(db, "page") : repo;
+    const publishedAt = suffix === "draft" ? null : base.publishedAt;
+    const tags = names.map((name) => ({ name }));
+    await target.create(
+      { ...base, id, slug, tags, authorIds, publishedAt },
+      publishedAt ? "owner" : undefined,
+    );
+    expect(await target.findById(id)).toMatchObject({
+      slug,
+      status: publishedAt ? "published" : "draft",
+      tags: names.map((slug) => ({ slug })),
+      authors: authorIds.map((id) => ({ id, slug: id === "owner" ? "test" : "maya-torres" })),
+    });
+    return { id, slug };
+  };
+  const inlet = ["inlet", "reef", "voyage"];
+  const reef = ["reef", "inlet", "voyage"];
+  const ownerFirst = ["owner", "writer"];
+  const writerFirst = ["writer", "owner"];
+  const bay = await save("bay", inlet, ownerFirst);
+  await save("cape", inlet, writerFirst);
+  const cove = await save("cove", reef, writerFirst);
+  await save("dock", reef, ownerFirst);
+  await save("other-inlet", inlet.slice(0, 2), ownerFirst);
+  await save("other-reef", reef.slice(0, 2), writerFirst);
+  await save("draft", inlet, ownerFirst);
+  await save("page", reef, writerFirst);
+
+  // Match the nested allOf calls in content-primary-pairs.test.ts without loading Ghost.
+  const filter =
+    "(tag:'voyage')+((primary_tag:'inlet')+(primary_author:'test')," +
+    "(primary_tag:'reef')+(primary_author:'maya-torres'))";
+  for (const order of ["slug asc", "slug desc"]) {
+    const rows = order === "slug asc" ? [bay, cove] : [cove, bay];
+    for (const page of [1, 2]) {
+      const { projected, queries, bindings } = traceContentQueries();
+      const result = await projected.listContent({ filter, order, page, limit: 1, body: false });
+      expect(result.total).toBe(2);
+      expect(result.posts.map(({ id, slug }) => ({ id, slug }))).toEqual([rows[page - 1]]);
+      expect(queries).toHaveLength(6);
+      expect(queries.join(" ")).not.toMatch(
+        /\b(?:html|lexical)\b|voyage|inlet|reef|maya-torres|'test'/,
+      );
+      expect(bindings).toHaveLength(queries.length);
+      expect(bindings[0]).toEqual([]);
+      for (const values of bindings.slice(1)) {
+        expect(values).toEqual(
+          expect.arrayContaining(["voyage", "inlet", "reef", "test", "maya-torres"]),
+        );
+      }
+      const peak = Math.max(...bindings.map((values) => values.length));
+      const bytes = queries.map((query) => Buffer.byteLength(query));
+      console.log("Primary pairs on local D1", {
+        order,
+        page,
+        statements: queries.length,
+        peak,
+        bytes,
+      });
+      expect(peak).toBeLessThanOrEqual(100);
+      expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
+    }
+  }
+});
+
 test("bare and qualified metadata titles retain missing values on negation in local D1", async () => {
   const title = `Captain's "Log",tag:other+notes`;
   const tagged = { ...base, tags: [{ name: "Query Metadata" }] };

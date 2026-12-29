@@ -298,10 +298,9 @@ export type NewsletterAudience = {
   )[];
 };
 
-export type MemberSubscriptionFilter = {
-  value: "subscribed" | "unsubscribed" | "email-disabled";
-  exclude: boolean;
-};
+export type MemberSubscriptionFilter =
+  | { value: "subscribed" | "unsubscribed" | "email-disabled"; exclude: boolean }
+  | { value: "newsletter"; slug: string; exclude: boolean };
 
 type BrowseMembers = {
   limit: number;
@@ -491,13 +490,14 @@ async function readProfiles(
   return { members: [...members.values()], total: summary.total };
 }
 
-const activeNewsletter = sql`exists (
-  select 1 from member_newsletters l join newsletters n on n.id = l.newsletter_id
-  where l.member_uuid = ${profile.uuid} and n.status = 'active')`;
-
-function directorySubscription({ value, exclude }: MemberSubscriptionFilter) {
+function directorySubscription(filter: MemberSubscriptionFilter) {
+  const { value, exclude } = filter;
   if (value === "email-disabled") return eq(profile.email_disabled, !exclude);
-  const membership = value === "subscribed" ? activeNewsletter : not(activeNewsletter);
+  const scope = value === "newsletter" ? sql`n.slug = ${filter.slug}` : sql`n.status = 'active'`;
+  const selected = sql`exists (
+    select 1 from member_newsletters l join newsletters n on n.id = l.newsletter_id
+    where l.member_uuid = ${profile.uuid} and ${scope})`;
+  const membership = value === "unsubscribed" ? not(selected) : selected;
   // Disabled readers match neither positive choice, so they match both exclusions.
   const matches = sql`(${profile.email_disabled} = 0 and ${membership})`;
   return exclude ? not(matches) : matches;

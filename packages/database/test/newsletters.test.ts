@@ -14,6 +14,7 @@ import {
   editMember,
   listNewsletters,
   newsletterDirectory,
+  type MemberSubscriptionFilter,
 } from "../src/members";
 import {
   claimDelivery,
@@ -202,6 +203,28 @@ test("settings counts active subscriptions per list and existing posts independe
     .run();
   const eligible = () => browseMembers(db, { limit: 1, offset: 0, activeSubscribers: true });
   expect((await eligible()).total).toBe(2);
+  async function directory(
+    subscription: MemberSubscriptionFilter,
+    expected: readonly { uuid: string }[],
+  ) {
+    const { total, members } = await browseMembers(db, {
+      subscription,
+      order: "email asc",
+      limit: 4,
+      offset: 0,
+    });
+    expect(total).toBe(expected.length);
+    expect(members.map(({ uuid }) => uuid)).toEqual(expected.map(({ uuid }) => uuid));
+  }
+  // A disabled reader is excluded from the selected list even with a saved association.
+  for (const [slug, exclude, expected] of [
+    [newsletter.audience.newsletterSlug, false, [both]],
+    [newsletter.audience.newsletterSlug, true, [disabled, none, weekly]],
+    [other.slug, false, [both, weekly]],
+    [other.slug, true, [disabled, none]],
+  ] as const) {
+    await directory({ value: "newsletter", slug, exclude }, expected);
+  }
   await publish();
   await db.prepare("update newsletters set status = 'archived' where id = ?").bind(other.id).run();
   expect(
@@ -222,14 +245,7 @@ test("settings counts active subscriptions per list and existing posts independe
     ["unsubscribed", false, [none, weekly]],
     ["unsubscribed", true, [both, disabled]],
   ] as const) {
-    const { total, members } = await browseMembers(db, {
-      subscription: { value, exclude },
-      order: "email asc",
-      limit: 4,
-      offset: 0,
-    });
-    expect(total).toBe(expected.length);
-    expect(members.map(({ uuid }) => uuid)).toEqual(expected.map(({ uuid }) => uuid));
+    await directory({ value, exclude }, expected);
   }
   expect(await listNewsletters(db)).toMatchObject([{ id: newsletter.id }]);
   await db.prepare("delete from posts where id = ?").bind(draft.id).run();

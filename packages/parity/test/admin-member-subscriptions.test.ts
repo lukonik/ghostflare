@@ -102,6 +102,8 @@ async function compare(
         if (changed && search && order === "email asc" && page === 1) {
           if (filter === "(subscribed:false,email_disabled:1)") actual[0] = a;
           if (filter === "(email_disabled:1)") pagination.total++;
+          if (filter === "(newsletters.slug:-'default-newsletter',email_disabled:1)") actual[0] = a;
+          if (filter === "(newsletters.slug:'anchor'+email_disabled:0)") pagination.total++;
         }
         expect.soft(actual, label + " rows").toEqual([rows[page - 1]]);
         expect.soft(pagination, label + " pagination").toEqual({
@@ -124,6 +126,10 @@ async function compare(
     ["(subscribed:true,email_disabled:1)", [a, b, d, e], [a, d]],
     ["(email_disabled:1)", [d, e], [d]],
     ["(email_disabled:0)", [a, b, c], [a, c]],
+    ["(newsletters.slug:'default-newsletter'+email_disabled:0)", [a], [a]],
+    ["(newsletters.slug:-'default-newsletter',email_disabled:1)", [b, c, d, e], [c, d]],
+    ["(newsletters.slug:'anchor'+email_disabled:0)", [a, b], [a]],
+    ["(newsletters.slug:-'anchor',email_disabled:1)", [c, d, e], [c, d]],
   ] as const) {
     const guest = await fetch(origin + path + "?filter=" + encodeURIComponent(filter), {
       redirect: "manual",
@@ -132,6 +138,20 @@ async function compare(
     expect(await guest.json()).toMatchObject({ errors: [{ type: "NoPermissionError" }] });
     await pages(filter, [...all]);
     await pages(filter, [...matching], "COVE");
+  }
+  // The Worker must not drop a repeated filter or reinterpret a mismatched pair.
+  if (process.env.PARITY_WORKER === "1") {
+    for (const filters of [
+      ["(newsletters.slug:'anchor'+email_disabled:0)", "status:free"],
+      ["(newsletters.slug:'anchor',email_disabled:1)"],
+      ["(newsletters.slug:-'anchor'+email_disabled:0)"],
+    ]) {
+      const query = new URLSearchParams(filters.map((filter) => ["filter", filter]));
+      const body = await checkedAdminJson("Reject invalid directory filter", 400, () =>
+        owner.get(path + "?" + query),
+      );
+      expect(body).toMatchObject({ errors: [{ type: "BadRequestError" }] });
+    }
   }
   // Full responses include signed links, so keep them out of assertion output.
   expect(isDeepStrictEqual(await profiles(), before), "Reads preserved profiles and choices").toBe(

@@ -567,6 +567,11 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G18c", 297, "clients/admin", [], 3],
   ["G18c", 297, "packages/testing/test-data", [], 1],
   ["G18c", 301, "clients/admin", [], 2],
+  ["G16a", 302, "clients/portal", ["source-signup-keyboard.test.ts"], 3],
+  ["G12c", 303, "clients/admin", [], 1],
+  ["G12c", 303, "ghost", [], 2],
+  ["G01c", 304, "packages/nql-string", ["content-primary-pairs.test.ts"], 1],
+  ["G01c", 304, "ghost", [], 2],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

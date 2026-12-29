@@ -297,6 +297,11 @@ function directorySubscription(filter: string | null): MemberSubscriptionFilter 
     case "(email_disabled:0)":
       return { value: "email-disabled", exclude: true };
   }
+  if (!filter) return;
+  const selected = /^\(newsletters\.slug:'([\p{L}\p{N}_-]+)'\+email_disabled:0\)$/u.exec(filter);
+  if (selected) return { value: "newsletter", slug: selected[1], exclude: false };
+  const excluded = /^\(newsletters\.slug:-'([\p{L}\p{N}_-]+)',email_disabled:1\)$/u.exec(filter);
+  if (excluded) return { value: "newsletter", slug: excluded[1], exclude: true };
 }
 
 export async function audience(ctx: StaffContext, staff: AdminIdentity, path: string) {
