@@ -24,7 +24,15 @@ export const sequence = ["GET /members/api/integrity-token/", "POST " + sendPath
 export async function signupVisit(
   { page: staff, owner, password, openViewer, mailUrl, origin }: MemberFixture,
   viewport: { width: number; height: number },
-  { portalName = true } = {},
+  {
+    portalName = true,
+    expectedName = portalName
+      ? { submitted: readerName, saved: readerName, first: "Harbor" }
+      : { submitted: "", saved: null, first: null },
+  }: {
+    portalName?: boolean;
+    expectedName?: { submitted: string; saved: string | null; first: string | null };
+  } = {},
 ) {
   await staffLogin(staff, fixture.email, password);
   await singlePostFixture(staff.request, origin);
@@ -104,7 +112,7 @@ export async function signupVisit(
     const expectedMember = {
       uuid,
       email: readerEmail,
-      name: portalName ? readerName : null,
+      name: expectedName.saved,
       status: "free",
       subscriptions: [],
       newsletters: [{ id, name }],
@@ -119,7 +127,7 @@ export async function signupVisit(
     const profile = await json(await reader.request.get(memberPath), 200, "Reader profile");
     expect.soft(changed ? {} : profile, step + " free profile").toMatchObject({
       ...expectedMember,
-      firstname: portalName ? "Harbor" : null,
+      firstname: expectedName.first,
       paid: false,
       subscribed: false,
     });
@@ -176,6 +184,7 @@ export async function signupVisit(
     reader,
     profiles,
     portalName,
+    expectedName,
     requests,
     check,
     exchange,
@@ -232,7 +241,7 @@ export async function signupRetry(
     const input = sent.request().postDataJSON();
     expect
       .soft(changed ? [] : [input.name, input.email, input.emailType], "Replacement signup")
-      .toEqual([portalName ? readerName : "", readerEmail, "signup"]);
+      .toEqual([visit.expectedName.submitted, readerEmail, "signup"]);
     if (!portalName) {
       const fields = ["autoRedirect", "email", "emailType", "integrityToken", "name", "requestSrc"];
       if (!worker) fields.push("urlHistory");

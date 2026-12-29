@@ -250,6 +250,80 @@ test("grouped title alternatives and a tag keep escaped text in D1 bindings", as
   expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
 });
 
+test("bare and qualified metadata titles retain missing values on negation in local D1", async () => {
+  const title = `Captain's "Log",tag:other+notes`;
+  const tagged = { ...base, tags: [{ name: "Query Metadata" }] };
+  for (const [id, slug, ordinary, meta_title] of [
+    ["f", "meta-anchorage", "Anchorage", title],
+    ["g", "meta-bay", "Bay", title],
+    ["h", "meta-cove", title, "Different notes"],
+    ["i", "meta-empty", "No metadata", null],
+  ] as const) {
+    await repo.create({ ...tagged, id, slug, title: ordinary, meta_title }, "owner");
+    expect(await repo.findContentBySlug(slug, false)).toMatchObject({
+      id,
+      title: ordinary,
+      meta_title,
+      tags: tagged.tags,
+    });
+  }
+  await repo.create({ ...base, id: "j", slug: "meta-other", meta_title: title }, "owner");
+  await repo.create({
+    ...tagged,
+    id: "k",
+    slug: "meta-draft",
+    meta_title: title,
+    publishedAt: null,
+  });
+  await createPostRepository(db, "page").create(
+    { ...tagged, id: "l", slug: "meta-page", meta_title: title },
+    "owner",
+  );
+
+  // Use the pinned builder's wire form without loading Ghost in the D1 tests.
+  const literal = String.raw`'Captain\'s \"Log\",tag:other+notes'`;
+  for (const key of ["meta_title", "posts_meta.meta_title"]) {
+    for (const negative of [false, true]) {
+      const filter = "(" + key + ":" + (negative ? "-" : "") + literal + ")+(tag:query-metadata)";
+      const matches = negative ? ["h", "i"] : ["f", "g"];
+      for (const order of ["slug asc", "slug desc"]) {
+        const expected = order === "slug asc" ? matches : [...matches].reverse();
+        for (const page of [1, 2]) {
+          const { projected, queries, bindings } = traceContentQueries();
+          const result = await projected.listContent({
+            filter,
+            order,
+            page,
+            limit: 1,
+            body: false,
+          });
+          expect(result.total).toBe(2);
+          expect(result.posts.map((row) => row.id)).toEqual([expected[page - 1]]);
+          expect(queries).toHaveLength(5);
+          expect(queries.join(" ")).not.toMatch(/\bhtml\b|Captain|query-metadata/);
+          expect(bindings).toHaveLength(queries.length);
+          for (const values of bindings) {
+            expect(values).toEqual(expect.arrayContaining([title, "query-metadata"]));
+          }
+          const peak = Math.max(...bindings.map((values) => values.length));
+          const bytes = queries.map((query) => Buffer.byteLength(query));
+          console.log("Metadata title on local D1", {
+            key,
+            negative,
+            order,
+            page,
+            statements: queries.length,
+            peak,
+            bytes,
+          });
+          expect(peak).toBeLessThanOrEqual(100);
+          expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
+        }
+      }
+    }
+  }
+});
+
 test("quoted slug lists bind JSON for membership and first-occurrence order on local D1", async () => {
   for (const slug of ["builder-bay", "builder-cove", "builder-near", "builder-unlisted"]) {
     await repo.create({ ...base, id: slug, slug, tags: [{ name: "Query Builder" }] }, "owner");

@@ -271,6 +271,13 @@ async function commenting(ctx: StaffContext, staff: AdminIdentity, id: string, d
   return response;
 }
 
+function directoryStatus(filter: string | null) {
+  if (!filter?.startsWith("status:")) return;
+  const status = filter.slice(7);
+  if (status === "-free") return "nonFree";
+  if (status === "free" || status === "comped" || status === "paid") return status;
+}
+
 export async function audience(ctx: StaffContext, staff: AdminIdentity, path: string) {
   const canRead = ["Owner", "Administrator", "Super Editor", "Admin Integration"].includes(
     staff.role,
@@ -306,18 +313,21 @@ export async function audience(ctx: StaffContext, staff: AdminIdentity, path: st
   const params = new URL(ctx.request.url).searchParams;
   const filter = params.get("filter");
   const address = filter && /^email:(?:'([^']+)'|([^' ,+]+))$/i.exec(filter);
-  const selection = filter && !address ? newsletterFilter(filter) : undefined;
+  const status = directoryStatus(filter);
+  const selection = filter && !address && !status ? newsletterFilter(filter) : undefined;
   const activeSubscribers = filter === "newsletters.status:active+email_disabled:0";
   if (
-    (filter && !address && !selection && !activeSubscribers) ||
+    (filter && !address && !status && !selection && !activeSubscribers) ||
     params.getAll("filter").length > 1
   )
     return failure(400, "BadRequestError", "Invalid filter.");
   const page = staffPage(ctx.request);
+  const order = params.get("order")?.trim().toLowerCase();
   const { members, total } = await browseMembers(ctx.env.DB, {
     limit: page.limit,
     offset: page.offset,
-    order: params.get("order") === "id" ? "id" : undefined,
+    order: order === "id" || order === "email asc" || order === "email desc" ? order : undefined,
+    status,
     audience: selection,
     activeSubscribers,
     email: address ? (address[1] ?? address[2]).toLowerCase() : undefined,

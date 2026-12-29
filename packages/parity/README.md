@@ -137,7 +137,7 @@ Match the ignored PNGs under `test-results/admin-interactions/` and `test-result
 
 ## Compare Portal and newsletter controls
 
-Compare [Owner directory reads](../../migration/remediation/G12c-admin-newsletters.md#reproduce) and [the seven count combinations](../../migration/remediation/G12c-newsletter-counts.md#reproduce) with the Admin API.
+Compare [Owner directory reads](../../migration/remediation/G12c-admin-newsletters.md#reproduce) and [the seven count combinations](../../migration/remediation/G12c-newsletter-counts.md#reproduce) with the Admin API. Check the separate [member status and email order comparison](../../migration/remediation/G12c-member-listing.md#reproduce).
 
 The [newsletter directory comparison](test/newsletter-directory.test.ts) checks Active, Archived, keyboard navigation and opening and canceling Add newsletter under Public and Nobody. It separately saves the sending preference, checks the immediate tab selection and reloads. Follow [the reproduction steps](../../migration/remediation/G15h-directory.md#reproduce) for both widths. Keep loopback ports 2621–2622, 2625–2626, 2629–2630 and 2633–2634 free. Only the disposable beta fixtures enable Ghost’s Automations lab or the Worker’s alternate directory layout. The Worker also exercises failed reads, a late response after Back and creation without enrolling an existing reader.
 
@@ -781,7 +781,7 @@ For dismissal, follow the Account Home fragment in the same tab without forcing 
 
 ## Validate Name before sending another link
 
-Compare [refusal and correction](../../migration/remediation/G16a-signup-name.md) and [retry with Name disabled](../../migration/remediation/G16a-signup-no-name.md) after following an expired first signup link on Source. Check [the confirmation and keyboard dismissal](../../migration/remediation/G16a-signup-confirmation.md#reproduce) with each setting. Keep the ordinary immediate retry below as a separate control.
+Compare [refusal and correction](../../migration/remediation/G16a-signup-name.md) and [retry with Name disabled](../../migration/remediation/G16a-signup-no-name.md) after following an expired first signup link on Source. Check [the confirmation and keyboard dismissal](../../migration/remediation/G16a-signup-confirmation.md#reproduce) with each setting. Compare [spaces in the signup name](../../migration/remediation/G16a-signup-spaces.md#reproduce) with Name enabled. Keep the ordinary immediate retry below as a separate control.
 
 ## Recover from an expired first signup
 
@@ -2632,7 +2632,7 @@ try {
 
 ## Compare published post queries
 
-Check the [repeated order terms](../../migration/remediation/G01c-order.md#reproduce) in the dedicated NQL modes with the pinned builder.
+Check the [repeated order terms](../../migration/remediation/G01c-order.md#reproduce) and [metadata title filters](../../migration/remediation/G01c-metadata.md#reproduce) in the dedicated NQL modes with the pinned builder.
 
 Use the installed `@tryghost/content-api` 1.12.16 with `version: "v6.0"`. Leave port 2398 free and start with both target variables unset. The [shared client test](test/content-client.test.ts) changes the origin and publication key. It checks IDs, UUIDs and times against the same publication's Admin responses. Keep all three credentials (owner password, session cookie and saved preview link) out of logs and reports.
 

@@ -2,7 +2,7 @@ import { integrationPermission, type AdminActor } from "./api-keys";
 import type { D1Database } from "@cloudflare/workers-types";
 import { and, count, desc, eq, exists, getTableColumns, gt, or, sql, type SQL } from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { newsletters } from "./newsletter-directory";
 import { commentingState, type CommentingState } from "./member-commenting";
 import {
@@ -289,7 +289,8 @@ type BrowseMembers = {
   limit: number;
   offset: number;
   activeSubscribers?: boolean;
-  order?: "id";
+  order?: "id" | "email asc" | "email desc";
+  status?: MemberProfile["status"] | "nonFree";
   email?: string;
   search?: string;
   audience?: NewsletterAudience;
@@ -350,6 +351,13 @@ async function readProfiles(
   includeArchived = false,
 ) {
   const db = drizzle(binding);
+  // Use the same order to select the page and return its rows.
+  function memberOrder(columns: Record<"id" | "email" | "created_at", SQLiteColumn>) {
+    if (order === "id") return [columns.id];
+    if (order === "email asc") return [columns.email];
+    if (order === "email desc") return [desc(columns.email)];
+    return [desc(columns.created_at), desc(columns.id)];
+  }
   const page = db
     .select({
       ...getTableColumns(profile),
@@ -362,17 +370,14 @@ async function readProfiles(
     .from(profile)
     .innerJoin(user, eq(profile.uuid, user.id))
     .where(filter)
-    .orderBy(...(order === "id" ? [profile.id] : [desc(user.createdAt), desc(profile.id)]))
+    .orderBy(memberOrder)
     .limit(limit)
     .offset(offset)
     .as("person");
   // D1 batch returns rows keyed by column name. Read people and newsletters
   // separately so their id, uuid and name columns cannot overwrite each other.
   const [people, choices, memberships, paid, [summary]] = await db.batch([
-    db
-      .select()
-      .from(page)
-      .orderBy(...(order === "id" ? [page.id] : [desc(page.created_at), desc(page.id)])),
+    db.select().from(page).orderBy(memberOrder),
     db
       .select({ member: links.member, ...getTableColumns(newsletters) })
       .from(page)
@@ -476,6 +481,8 @@ export function browseMembers(binding: D1Database, options: BrowseMembers) {
           where l.member_uuid = ${profile.uuid} and n.status = 'active')`
       : undefined,
     audience && newsletterRecipients(audience),
+    // A standalone directory filter also includes readers without an active newsletter.
+    options.status && recipientSegments([options.status]),
     email === undefined ? undefined : eq(user.email, email),
     search
       ? sql`(instr(lower(${user.name}), lower(${search})) or instr(lower(${user.email}), lower(${search})))`

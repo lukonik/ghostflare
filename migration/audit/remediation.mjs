@@ -10133,6 +10133,74 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 281,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-spaces.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/form.ts",
+        "Distinguish an empty required signup name from a value containing only spaces",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Trim only the outside of the replacement signup name before requesting a new link",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Retry signup after expiry and distinguish field focus, the sent name and the profile after exchange",
+      ],
+    ],
+  },
+  {
+    issue: 282,
+    finding: "G01c",
+    group: "packages/nql-string",
+    tests: [],
+    operations: [
+      [
+        "packages/nql-string/src/index.ts",
+        "Escape punctuation in a metadata title and combine either spelling of the key with a tag",
+      ],
+    ],
+  },
+  {
+    issue: 282,
+    finding: "G01c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Match bare and qualified metadata title filters and include a missing optional row on negation",
+      ],
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Distinguish a post with no associated metadata from a post with a different metadata title",
+      ],
+    ],
+  },
+  {
+    issue: 283,
+    finding: "G12c",
+    group: "ghost",
+    tests: ["admin-member-listing.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/members.js",
+        "Accept standalone member status filters and email order on authorized directory reads",
+      ],
+      [
+        "ghost/core/server/models/member.js",
+        "Intersect a reader status with search before counting and paging by email",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/members.js",
+        "Preserve member identity, grants and newsletter choices across filtered directory reads and a grant revocation",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

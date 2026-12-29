@@ -6,7 +6,7 @@ import { request, type APIResponse } from "playwright";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
-import { publication } from "../target";
+import { disposableGhost } from "../target";
 
 const worker = process.env.PARITY_WORKER === "1";
 const api = "/ghost/api/content/";
@@ -257,6 +257,85 @@ async function checkNestedRelations(
   }
 }
 
+async function checkMetadataFilters(
+  posts: Endpoint,
+  create: (resource: "posts" | "pages", fields: object) => Promise<AdminRecord>,
+  ghostSql?: (statement: string) => void,
+) {
+  const { allOf, escapeNqlString } = nqlBuilder();
+  const title = `Captain's "Log",tag:other+notes`;
+  const save = async (
+    slug: string,
+    ordinary: string,
+    metadata: string | null,
+    options: { draft?: boolean; tag?: string; page?: boolean } = {},
+  ) => {
+    const status = options.draft ? "draft" : "published";
+    const name = options.tag ?? "Query Metadata";
+    const record = await create(options.page ? "pages" : "posts", {
+      slug,
+      title: ordinary,
+      ...(metadata === null ? {} : { meta_title: metadata }),
+      tags: [name],
+      status,
+      lexical: content("Publication notes").lexical,
+    });
+    expect(record).toMatchObject({
+      slug,
+      title: ordinary,
+      meta_title: metadata,
+      tags: [{ name }],
+      status,
+    });
+    return { id: record.id, slug };
+  };
+  const first = await save("meta-anchorage", "Anchorage", title);
+  const second = await save("meta-bay", "Bay", title);
+  const decoy = await save("meta-cove", title, "Different notes");
+  const missing = await save("meta-empty", "No metadata", null);
+  await save("meta-other", "Other", title, { tag: "Other" });
+  await save("meta-draft", "Draft", title, { draft: true });
+  await save("meta-page", "Page", title, { page: true });
+
+  // A null API field alone cannot distinguish an absent row from an empty column.
+  ghostSql?.(`CREATE TEMP TABLE absent_meta (n INTEGER CHECK (n = 1));
+    INSERT INTO absent_meta SELECT count(*) FROM posts p
+      LEFT JOIN posts_meta m ON m.post_id = p.id WHERE p.slug = 'meta-empty' AND m.id IS NULL;`);
+  for (const key of ["meta_title", "posts_meta.meta_title"]) {
+    for (const negative of [false, true]) {
+      const predicate = key + ":" + (negative ? "-" : "") + escapeNqlString(title);
+      const built = allOf(predicate, "tag:query-metadata");
+      assert(built);
+      const filter =
+        import.meta.env.MODE === "changed-nql-meta" ? built.replace(key + ":", "title:") : built;
+      const matches = negative ? [decoy, missing] : [first, second];
+      for (const order of ["slug asc", "slug desc"]) {
+        const rows = order === "slug asc" ? matches : [...matches].reverse();
+        for (const page of [1, 2]) {
+          const label = built + ", " + order + ", page " + page;
+          const result = await successful(
+            posts.browse({ filter, fields: "id,slug", order, page, limit: 1 }),
+            label,
+          );
+          expect.soft({ rows: [...result], meta: result.meta }, label).toEqual({
+            rows: [rows[page - 1]],
+            meta: {
+              pagination: {
+                page,
+                limit: 1,
+                pages: 2,
+                total: 2,
+                next: page === 1 ? 2 : null,
+                prev: page === 2 ? 1 : null,
+              },
+            },
+          });
+        }
+      }
+    }
+  }
+}
+
 async function checkBuiltFilters(
   posts: Endpoint,
   create: (resource: "posts" | "pages", fields: object) => Promise<AdminRecord>,
@@ -466,7 +545,7 @@ async function checkBuiltFilters(
 test("An unchanged Ghost client can query published posts without exposing protected bodies", async () => {
   const target = worker
     ? await (await import("../worker-target")).workerPublication({}, true)
-    : publication(undefined, 2398);
+    : disposableGhost(2398);
   const { origin } = target;
   const staff = await request.newContext({
     baseURL: origin + "/ghost/api/admin/",
@@ -544,6 +623,13 @@ test("An unchanged Ghost client can query published posts without exposing prote
       lexical: content("The office is open daily.").lexical,
     });
     const client: { posts: Endpoint } = new GhostContentAPI({ url: origin, key, version: "v6.0" });
+    if (["nql", "changed-nql-meta"].includes(import.meta.env.MODE)) {
+      await checkMetadataFilters(
+        client.posts,
+        create,
+        "fixtureSql" in target ? target.fixtureSql : undefined,
+      );
+    }
     if (["nql", "changed-nql-relations"].includes(import.meta.env.MODE)) {
       await checkNestedRelations(client.posts, first, second, members, paid);
     }

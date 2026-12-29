@@ -18,6 +18,8 @@ The [Phase 8 audit](audit/README.md) reconciles these historical findings agains
 
 ### G01
 
+**G01c · Metadata title filters through the Content client · [#282](https://github.com/lukonik/ghostflare/issues/282) · 29 December 2026.** The [alias comparison](remediation/G01c-metadata.md) checks both spellings, punctuation, negation with an absent metadata row, projected IDs and pagination. Other joins, deeper nesting and hosted measurements remain separate.
+
 **G01c · Repeated order keys in a Content post query · [#276](https://github.com/lukonik/ghostflare/issues/276) · 29 December 2026.** The [ordered page comparison](remediation/G01c-order.md) checks both directions at 15, 16 and 17 terms. Repeated terms no longer consume the distinct-key limit for Content posts. Other joins, longer expressions and hosted measurements remain open.
 
 **G01c · Nested primary tag and author filters · [#267](https://github.com/lukonik/ghostflare/issues/267) · 29 December 2026.** The [nested filter comparison](remediation/G01c-relations.md) checks an author and tag around a primary-tag or featured condition. Each local read used six statements and at most eight bindings. Long order expressions, other joins and hosted limits remain open.
@@ -444,6 +446,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12c · Member status and email order in Admin · [#283](https://github.com/lukonik/ghostflare/issues/283) · 29 December 2026.** The [Owner directory](remediation/G12c-member-listing.md) now filters free and complimentary members independently of newsletter choices and sorts by email before pagination. Other filters, roles, paid members and large directories remain open.
 
 **G12c · Newsletter totals for an owner · [#275](https://github.com/lukonik/ghostflare/issues/275) · 29 December 2026.** The [seven count combinations](remediation/G12c-newsletter-counts.md) distinguish everyone on a list from members who can receive email. Slug projection drops the counts. Other fields, roles, writes and larger directories remain open.
 
@@ -987,6 +991,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 **Newsletter reports · #38 · open differences.** The [three desktop pairs](../packages/parity/README.md#compare-newsletter-performance) cover the post and the publication’s open and click tabs. The Worker shows the same counts, rates and leading links. Ghost also shows a Total subscribers tab with growth, post Growth and sharing controls. The Worker links to the editor and omits link editing. Navigation, type, spacing and local timestamps differ. Font CSS was stubbed for Ghost. Mobile, keyboard-only operation, hover and focus states, assistive technology, multiple newsletters and varied rates remain visually unchecked.
 
 ### G16
+
+**G16a · Spaces in a signup name · [#281](https://github.com/lukonik/ghostflare/issues/281) · 29 December 2026.** The [signup retry](remediation/G16a-signup-spaces.md) distinguishes an empty field from three spaces and checks the exact submitted and stored values at both widths. Other signup fields, owner messages and surrounding layouts remain open.
 
 **G16a · Closing the signup confirmation · [#274](https://github.com/lukonik/ghostflare/issues/274) · 29 December 2026.** The [confirmation comparison](remediation/G16a-signup-confirmation.md) checks the envelope, three-minute reminder, privacy, keyboard dismissal and return to Source with Name on and off. Desktop placement, referrer suppression, attribution and owner mail remain open.
 
