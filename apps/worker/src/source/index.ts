@@ -355,7 +355,12 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
     tracker: options.preview ? undefined : options.tracker,
     isPage: options.view === "page",
     font,
-    css: [css, member && emailNotice, media && mediaStyles, options.discussion && commentStyles]
+    css: [
+      css,
+      (member || (home && access.members_enabled)) && emailNotice,
+      media && mediaStyles,
+      options.discussion && commentStyles,
+    ]
       .filter(Boolean)
       .join("\n"),
     script: [script, media && mediaScript, options.discussion && commentScript]

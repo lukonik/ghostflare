@@ -6204,7 +6204,7 @@
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
           219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
-          239, 240
+          239, 240, 242
         ],
         "status": "in-progress",
         "evidence": [
@@ -6246,7 +6246,8 @@
           "#237 · G16a · migration/remediation/G16a-restore-network.md · packages/parity/test/email-disabled.test.ts · At 1280 and 390 pixels on both Ghost clients and the Worker, reset only the profile connection after a real 204. Check automatic Back, confirmation, focus, stale warning, dismissal and reopening against both APIs, signed reader, independent owner and inboxes.",
           "#238 · G16a · migration/remediation/G16a-direct-help.md · packages/parity/test/newsletter-help.test.ts · Compare direct newsletter help with the Account Home shortcut at 1280 and 390 pixels on both Ghost clients and the Worker, with ordinary and disabled delivery. Check focus, dismissal, reopening, sender, recipient, both APIs, signed identity, separate owner, inboxes and absence of writes.",
           "#239 · G16a · migration/remediation/G16a-disabled-help.md · packages/parity/test/newsletter-help.test.ts · Open the disabled email explanation on both Ghost clients and the Worker for ordinary and disabled subscribers at both widths. Check the two causes, contact link, keyboard navigation, dismissal, Account Home, both APIs, signed reader, owner, inboxes and absence of writes.",
-          "#240 · G16a · migration/remediation/G16a-source-welcome.md · packages/parity/test/source-welcome.test.ts · Check the direct welcome, Close, timed dismissal, URL replacement and reload at both widths on both Ghost clients and the Worker. Confirm one code submission, signed identity, preferences, Admin directory, owner isolation and local inboxes."
+          "#240 · G16a · migration/remediation/G16a-source-welcome.md · packages/parity/test/source-welcome.test.ts · Check the direct welcome, Close, timed dismissal, URL replacement and reload at both widths on both Ghost clients and the Worker. Confirm one code submission, signed identity, preferences, Admin directory, owner isolation and local inboxes.",
+          "#242 · G16a · migration/remediation/G16a-source-expiry.md · packages/parity/test/source-expiry.test.ts · Enter an unused code at 25 hours. Check the guest warning, Close and reload, retry and return to Source, Account Home, both APIs, preferences and local inboxes at both widths on both Ghost clients and the Worker."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6287,7 +6288,8 @@
           "#237 · G16a · migration/remediation/G16a-restore-network.md · Independent review confirmed the Close popup label mismatch and identified a dismissal check that allowed automatic expiry after a click. Check manual dismissal within one second and keep the existing mobile wait. Malformed responses and overlapping requests remain separate.",
           "#238 · G16a · migration/remediation/G16a-direct-help.md · Independent code review confirmed how direct and internal navigation differ. Visual review found a narrow desktop dialog and compressed phone instructions. Check the reading width, title wrapping and support visibility before and after keyboard focus. Initial phone focus and wider Portal differences remain open.",
           "#239 · G16a · migration/remediation/G16a-disabled-help.md · Independent review identified the phone dismissal limit and a missing gap between support and the credit. Compare focus on each link separately and retain the initial phone focus and Escape differences for a maintainer decision.",
-          "#240 · G16a · migration/remediation/G16a-source-welcome.md · Independent review caught per-keyframe easing, title weight, Close styling and an untested history entry. Preserve the distinct profile request sequences and leave personalization, concurrent changes and the separate mailbox defect open."
+          "#240 · G16a · migration/remediation/G16a-source-welcome.md · Independent review caught per-keyframe easing, title weight, Close styling and an untested history entry. Preserve the distinct profile request sequences and leave personalization, concurrent changes and the separate mailbox defect open.",
+          "#242 · G16a · migration/remediation/G16a-source-expiry.md · Independent review added profile reads and navigation counts through retry and recovery. All 16 visual sets matched the warning or the expected destination. The known backdrop, form, menu and preference layout differences remain open."
         ],
         "operations": [
           {
@@ -7945,6 +7947,70 @@
             "target": "apps/worker/src/source/default.liquid · Source retains signed-in navigation until the next document reads the session again. No embedded profile refresh. Changes in another tab remain open.",
             "gaps": ["G16"],
             "issues": [240]
+          },
+          {
+            "path": "clients/portal/src/utils/notifications.ts",
+            "operation": "Identify an expired direct sign-in on the Source homepage",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Limit the guest warning to a failed sign-in with TOKEN_EXPIRED and no fragment. Keep Account Home separate.",
+            "gaps": ["G16"],
+            "issues": [242]
+          },
+          {
+            "path": "clients/portal/src/utils/api.js",
+            "operation": "Determine guest status for the direct sign-in warning",
+            "classification": "replace",
+            "target": "apps/worker/src/source/default.liquid · Use the current document’s membership setting and Account link. Verify both session endpoints separately.",
+            "gaps": ["G16"],
+            "issues": [242]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Keep the expired direct sign-in warning visible until the reader acts",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Render the warning with a retry link and skip the welcome timeout.",
+            "gaps": ["G16"],
+            "issues": [242]
+          },
+          {
+            "path": "clients/portal/src/components/notification.styles.ts",
+            "operation": "Show the direct sign-in error and underlined retry action above Source navigation",
+            "classification": "port",
+            "target": "apps/worker/src/members/email-notice.css · Use the red warning mark and the same desktop and phone placement as the direct welcome.",
+            "gaps": ["G16"],
+            "issues": [242]
+          },
+          {
+            "path": "clients/portal/src/utils/helpers.js",
+            "operation": "Open a clean sign-in form from the direct expiry warning",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Link to the sign-in fragment at the publication root without result flags. Verify a fresh request and return to Source.",
+            "gaps": ["G16"],
+            "issues": [242]
+          },
+          {
+            "path": "clients/portal/src/components/notification.jsx",
+            "operation": "Dismiss the direct sign-in warning without opening the retry form",
+            "classification": "replace",
+            "target": "apps/worker/src/source/source.js · Use a labeled button in place of the Portal frame’s clickable icon.",
+            "gaps": ["G16"],
+            "issues": [242]
+          },
+          {
+            "path": "clients/portal/src/utils/notifications.ts",
+            "operation": "Keep the error code after closing the expired direct sign-in notice",
+            "classification": "port",
+            "target": "apps/worker/src/source/source.js · Remove action and success with replaceState. Check the remaining address, history length and quiet reload.",
+            "gaps": ["G16"],
+            "issues": [242]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Leave the guest signed out on dismissal of the direct sign-in error",
+            "classification": "replace",
+            "target": "apps/worker/src/source/index.ts · Render the guest header on each document request. No embedded profile refresh on dismissal. Compare both sites before and after reload.",
+            "gaps": ["G16"],
+            "issues": [242]
           }
         ]
       }

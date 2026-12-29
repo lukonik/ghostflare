@@ -1,17 +1,13 @@
 import { assert, expect, test } from "vitest";
-import { json, readerEmail, staffLogin } from "../comment-fixture";
-import { fixture } from "../fixture";
-import { admin, identity, signOut, withMemberPublication, worker } from "../member-helpers";
+import { readerEmail } from "../comment-fixture";
+import { directSignIn } from "../direct-signin";
+import { withMemberPublication, worker } from "../member-helpers";
 import { viewports } from "../newsletter-editor-helpers";
 import { submitSignInCode } from "../portal-code";
-import { memberMail, subscribeToDigest } from "../portal-email";
-import { freshOpen, portalRoot, routeAssets } from "../portal-fixture";
-import { singlePostFixture } from "../publication";
 import { pinnedPortal } from "../subscriber-browsers";
 
 const changed = import.meta.env.MODE === "changed";
 const client = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
-const memberPath = "/members/api/member/";
 const sendPath = "/members/api/send-magic-link/";
 const cases = viewports.flatMap((viewport) =>
   ["close", "expire"].map((via) => ({ viewport, via, scene: via + "-" + viewport.width })),
@@ -19,49 +15,11 @@ const cases = viewports.flatMap((viewport) =>
 
 test.each(cases)("Direct sign-in on Source / $scene", async ({ viewport, via, scene }) => {
   await withMemberPublication(
-    async ({ page: staff, password, owner, openViewer, mailUrl, origin }) => {
-      await staffLogin(staff, fixture.email, password);
-      await singlePostFixture(staff.request, origin);
-      const reader = await openViewer();
-      await reader.setViewportSize(viewport);
-      const { uuid, newsletters, id, list } = await subscribeToDigest(staff, reader, mailUrl);
-      const mail = () => memberMail(mailUrl, [readerEmail, fixture.email]);
-      const initialMail = await mail();
-      expect(initialMail.filter(([to, action]) => to !== fixture.email || action !== null)).toEqual(
-        [[readerEmail, "signup"]],
-      );
-      const delivery = [...initialMail, [readerEmail, "signin"]];
-      const expected = {
-        uuid,
-        email: readerEmail,
-        name: null,
-        status: "free",
-        subscriptions: [],
-        newsletters,
-        enable_comment_notifications: true,
-        email_suppression: { suppressed: false, info: null },
-      };
-      async function check(step: string, signedIn: boolean, requested: boolean) {
-        if (signedIn) {
-          expect(await identity(reader, true, readerEmail)).toBe(uuid);
-          const profile = await json(await reader.request.get(memberPath), 200, "Reader profile");
-          expect(profile).toMatchObject({ ...expected, paid: false, subscribed: false });
-          expect
-            .soft(changed ? [] : profile.newsletters, step + " selection")
-            .toMatchObject(newsletters);
-        } else {
-          await identity(reader, false);
-        }
-        expect((await reader.request.get(admin + "users/me/")).status()).toBe(403);
-        const me = await json(await staff.request.get(admin + "users/me/"), 200, "Owner retained");
-        expect(me.users).toMatchObject([{ id: owner.id, email: fixture.email }]);
-        await identity(staff, false);
-        expect(await list(readerEmail)).toMatchObject([{ ...expected, id, subscribed: true }]);
-        const inboxes = await mail();
-        expect
-          .soft(changed ? [] : inboxes, step + " inboxes")
-          .toEqual(requested ? delivery : initialMail);
-      }
+    async (publication) => {
+      const { mailUrl, origin } = publication;
+      const visit = await directSignIn(publication, viewport);
+      const { reader, portal, check, notice, close, profiles, requests } = visit;
+
       async function capture(step: string) {
         if (!changed)
           await reader.screenshot({
@@ -69,39 +27,9 @@ test.each(cases)("Direct sign-in on Source / $scene", async ({ viewport, via, sc
             path: "test-results/source-welcome/" + client + "-" + step + "-" + scene + ".png",
           });
       }
-      await check("Before sign-out", true, false);
-      await signOut(reader);
-      await check("Signed out", false, false);
-      const requests: string[] = [];
-      const profiles: number[] = [];
-      let landings = 0;
-      reader.on("request", (req) => {
-        const url = new URL(req.url());
-        if (url.origin !== origin) return;
-        if (url.pathname === "/" && req.isNavigationRequest() && req.frame() === reader.mainFrame())
-          landings++;
-        if (url.pathname === "/members/" || !["GET", "HEAD", "OPTIONS"].includes(req.method()))
-          requests.push(req.method() + " " + url.pathname);
-      });
-      reader.on("response", (res) => {
-        if (res.url() === origin + memberPath) profiles.push(res.status());
-      });
-      await routeAssets(reader, pinnedPortal);
-      await reader.bringToFront();
-      await freshOpen(reader, "/#/portal/signin");
-      const portal = portalRoot(reader);
-      await portal.getByRole("textbox", { name: /^Email/ }).fill(readerEmail);
-      const [sent] = await Promise.all([
-        reader.waitForResponse(
-          (r) => r.url() === origin + sendPath && r.request().method() === "POST",
-        ),
-        portal.getByRole("button", { name: "Continue", exact: true }).click(),
-      ]);
-      expect(sent.status()).toBe(201);
-      const input = sent.request().postDataJSON();
-      expect([input.email, input.emailType]).toEqual([readerEmail, "signin"]);
+      const sent = await visit.requestCode();
       const exchange = await submitSignInCode(reader, mailUrl, readerEmail, sent, "/", {
-        beforeEntry: () => check("Before entry", false, true),
+        beforeEntry: () => check("Before entry", false, 1),
       });
       assert(exchange);
       const result = new URL(exchange.headers().location, origin);
@@ -118,14 +46,6 @@ test.each(cases)("Direct sign-in on Source / $scene", async ({ viewport, via, sc
           "Sign-in redirect and landing",
         )
         .toBe(true);
-      const notice = worker
-        ? reader.locator(".member-email-notice")
-        : reader
-            .frameLocator('iframe[title="portal-notification"]')
-            .locator(".gh-portal-notification");
-      const close = worker
-        ? notice.getByRole("button", { name: "Close notification", exact: true })
-        : notice.locator('.gh-portal-notification-closeicon[alt="Close"]');
       await notice.waitFor({ timeout: 4000 });
       const shown = Date.now();
       const historyLength = await reader.evaluate(() => history.length);
@@ -170,7 +90,7 @@ test.each(cases)("Direct sign-in on Source / $scene", async ({ viewport, via, sc
       expect((await navigation.locator("a").allTextContents()).map((text) => text.trim())).toEqual([
         "Account",
       ]);
-      expect(landings).toBe(2);
+      expect(visit.landings).toBe(2);
       expect(profiles).toEqual(worker ? [204] : [204, 200]);
       // A broken Close must not pass by waiting for the automatic timeout.
       if (via === "close") await close.click({ timeout: 1000 });
@@ -184,7 +104,7 @@ test.each(cases)("Direct sign-in on Source / $scene", async ({ viewport, via, sc
       expect
         .soft(changed ? "?action=signin" : new URL(reader.url()).search, "Flags removed")
         .toBe("");
-      expect.soft(changed ? 3 : landings, "Clean up in place").toBe(2);
+      expect.soft(changed ? 3 : visit.landings, "Clean up in place").toBe(2);
       const cleanedLength = await reader.evaluate(() => history.length);
       expect
         .soft(changed ? cleanedLength + 1 : cleanedLength, "Replace history entry")
@@ -197,7 +117,7 @@ test.each(cases)("Direct sign-in on Source / $scene", async ({ viewport, via, sc
           (await navigation.locator("a").allTextContents()).map((text) => text.trim()),
         ).toEqual(["Account"]);
       }
-      await check("After dismissal", true, true);
+      await check("After dismissal", true, 1);
       if (!worker) await expect.poll(() => profiles.length).toBe(3);
       expect
         .soft(changed ? [] : profiles, "Profile reads through dismissal")
@@ -206,11 +126,11 @@ test.each(cases)("Direct sign-in on Source / $scene", async ({ viewport, via, sc
       await capture("dismissed");
       const reload = await reader.reload();
       expect(reload?.status()).toBe(200);
-      await check("Reload", true, true);
+      await check("Reload", true, 1);
       await account();
       await capture("reload");
       if (!worker) await expect.poll(() => profiles.length).toBe(4);
-      expect(landings).toBe(3);
+      expect(visit.landings).toBe(3);
       expect(profiles).toEqual(worker ? [204] : [204, 200, 200, 200]);
       expect
         .soft(

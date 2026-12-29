@@ -795,6 +795,32 @@ At 1280 and 390 pixels, sign out and start again from `/#/portal/signin` in a fr
 
 Expect 25 altered observations per visit in changed mode. These cover code entry, the return destination, the notice and Close target, dismissal, URL and history cleanup, profile reads, newsletter choice, inboxes, requests and reload. Expect four passes in normal mode. Match the 12 sets of three captures in `test-results/source-welcome/` by step, dismissal and width. See [results and limits](../../migration/remediation/G16a-source-welcome.md) and repeat the [Account Home and expiry checks](#sign-out-after-confirming-a-new-email).
 
+## Recover from an expired direct sign-in
+
+Use the [local email setup](#verify-a-new-member-email-address) and the [pinned Portal build](#confirm-an-email-change-after-editing-a-name) in `$portal`. Keep loopback ports 3037 and 3038 free. The [four visits](test/source-expiry.test.ts) use the [same subscriber and owner setup](direct-signin.ts) as the direct welcome. Keep messages, credentials, codes, links, signed responses, captures and logs private.
+
+```powershell
+Remove-Item Env:PARITY_TARGET, Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+try {
+  foreach ($site in "ghost", "pin", "worker") {
+    $env:PARITY_WORKER = if ($site -eq "worker") { "1" } else { "0" }
+    if ($site -eq "pin") {
+      $env:PARITY_PORTAL_BUNDLE = (Resolve-Path "$portal/clients/portal/umd/portal.min.js").Path
+    } else {
+      Remove-Item Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+    }
+    pnpm parity test/source-expiry.test.ts --mode changed --reporter=verbose
+    pnpm parity test/source-expiry.test.ts --reporter=verbose
+  }
+} finally {
+  Remove-Item Env:PARITY_WORKER, Env:PARITY_PORTAL_BUNDLE -ErrorAction SilentlyContinue
+}
+```
+
+At 1280 and 390 pixels, sign out and open `/#/portal/signin` in a fresh document. Request a code and advance only the disposable server clock by 25 hours after reading the local message. Enter it once. Source should show a persistent warning with **Click here to retry**. Close leaves the guest at `/?errorCode=TOKEN_EXPIRED` without another page load. Reload should stay quiet. On separate visits follow the retry link, request a new code and use it to return to Source. Reopen Account and Manage to check the identity and Sunday digest.
+
+Expect 25 deliberate failures per Close visit and 35 per retry visit, then four passes per client. The changes cover code entry, guest return, warning and controls, persistence, dismissal, requests, inboxes, identity and recovery. Match 16 sets of three captures by step, route and width in `test-results/source-expiry/`. Repeat the [direct welcome](#check-the-welcome-after-direct-sign-in), [Account Home expiry](#compare-first-entry-of-an-expired-sign-in-code) and [mailbox checks](#check-the-local-mailbox). See [results and limits](../../migration/remediation/G16a-source-expiry.md).
+
 ## Confirm an email change after editing a name
 
 Use the [email change setup](#verify-a-new-member-email-address) with ports 2987 and 2988 free. The [comparison](test/email-name.test.ts) creates a free subscriber who receives only Sunday digest and a separate owner. Keep local messages, browser data and logs private.

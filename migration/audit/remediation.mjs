@@ -9257,6 +9257,46 @@ const assignments = [
     tests: [],
     operations: [],
   },
+  {
+    issue: 242,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-expiry.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Identify an expired direct sign-in on the Source homepage",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Determine guest status for the direct sign-in warning",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Keep the expired direct sign-in warning visible until the reader acts",
+      ],
+      [
+        "clients/portal/src/components/notification.styles.ts",
+        "Show the direct sign-in error and underlined retry action above Source navigation",
+      ],
+      [
+        "clients/portal/src/utils/helpers.js",
+        "Open a clean sign-in form from the direct expiry warning",
+      ],
+      [
+        "clients/portal/src/components/notification.jsx",
+        "Dismiss the direct sign-in warning without opening the retry form",
+      ],
+      [
+        "clients/portal/src/utils/notifications.ts",
+        "Keep the error code after closing the expired direct sign-in notice",
+      ],
+      [
+        "clients/portal/src/actions.js",
+        "Leave the guest signed out on dismissal of the direct sign-in error",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

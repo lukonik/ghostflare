@@ -67,7 +67,7 @@
   }
 }
 
-.member-email-notice.member-welcome {
+.member-email-notice.member-signin-notice {
   font-family: system-ui, sans-serif;
   letter-spacing: 0.2px;
   color: #1d1d1d;
@@ -77,6 +77,9 @@
     0 15px 12px rgb(0 0 0 / 3%),
     0 6px 5px rgb(0 0 0 / 3%),
     0 2px 2px rgb(0 0 0 / 2%);
+  &.error::before {
+    background: #f02525;
+  }
   & strong {
     font-weight: 600;
   }

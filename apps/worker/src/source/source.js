@@ -46,17 +46,26 @@ function showMemberNotice() {
   const params = new URLSearchParams(location.search);
   const action = params.get("action");
   const success = params.get("success");
-  const welcome =
-    action === "signin" && success === "true" && location.pathname === "/" && !location.hash;
   const expired = success === "false" && params.get("errorCode") === "TOKEN_EXPIRED";
-  if (!welcome && !(action === "updateEmail" && (success === "true" || expired))) return;
-  if (!document.querySelector("#gh-navigation .gh-account")) return;
+  const direct = action === "signin" && location.pathname === "/" && !location.hash;
+  const member = document.querySelector("#gh-navigation .gh-account");
+  const retry = direct && expired && !member && signupAccess !== "none";
+  const welcome = direct && success === "true" && member;
+  const emailChange = action === "updateEmail" && (success === "true" || expired) && member;
+  if (!retry && !welcome && !emailChange) return;
+
   const notice = document.createElement("div");
   notice.className = "member-email-notice";
+  if (direct) notice.classList.add("member-signin-notice");
   const message = document.createElement("span");
-  message.setAttribute("role", "status");
-  if (welcome) {
-    notice.classList.add("member-welcome");
+  message.setAttribute("role", retry ? "alert" : "status");
+  if (retry) {
+    notice.classList.add("error");
+    const link = document.createElement("a");
+    link.href = "/#/portal/signin";
+    link.textContent = "Click here to retry";
+    message.append("Could not sign in. Login link expired.", document.createElement("br"), link);
+  } else if (welcome) {
     const title = document.createElement("strong");
     title.textContent = "Welcome back!";
     message.append(title, document.createElement("br"), "You've successfully signed in.");
@@ -69,12 +78,14 @@ function showMemberNotice() {
   const close = document.createElement("button");
   close.type = "button";
   close.setAttribute("aria-label", "Close notification");
-  if (!welcome) close.textContent = "×";
+  if (!direct) close.textContent = "×";
+  let timer;
   function dismiss() {
     if (!notice.isConnected) return;
     clearTimeout(timer);
     notice.remove();
-    if (welcome) {
+    if (direct) {
+      // Portal clears the sign-in flags but leaves errorCode on a failed return.
       const url = new URL(location.href);
       url.searchParams.delete("action");
       url.searchParams.delete("success");
@@ -84,15 +95,16 @@ function showMemberNotice() {
   close.addEventListener("click", dismiss);
   notice.append(message, close);
   document.body.append(notice);
-  const motion = welcome && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (motion) slideWelcome(notice, true);
-  const timer = setTimeout(() => {
+  const motion = direct && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (motion) slideSignInNotice(notice, true);
+  if (retry) return;
+  timer = setTimeout(() => {
     if (!motion) return dismiss();
-    slideWelcome(notice, false).finished.then(dismiss, dismiss);
+    slideSignInNotice(notice, false).finished.then(dismiss, dismiss);
   }, 3000);
 }
 
-function slideWelcome(notice, entering) {
+function slideSignInNotice(notice, entering) {
   const phone = matchMedia("(max-width: 480px)").matches;
   const outside = phone ? "translateY(-150px)" : "translateX(380px)";
   const bounce = phone ? "translateY(6px)" : entering ? "translateX(-6px)" : "translateX(-10px)";
