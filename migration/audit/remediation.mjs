@@ -9541,6 +9541,22 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 254,
+    finding: "G18c",
+    group: "packages/testing/test-data",
+    tests: [],
+    operations: [
+      [
+        "packages/testing/test-data/src/fixtures/index.ts",
+        "Return one active theme alongside the selected default theme setting in a synthetic Admin boot",
+      ],
+      [
+        "packages/testing/test-data/src/builders/theme.ts",
+        "Give each synthetic active theme fresh defaults while retaining supplied diagnostic arrays",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -54,6 +54,7 @@ it("returns a complete default settings array after a caller clears its response
   const expected = [
     { key: "title", value: "Test Site" },
     { key: "description", value: "Thoughts, stories and ideas." },
+    { key: "active_theme", value: "casper" },
     { key: "all_blocked_email_domains", value: [] },
     { key: "labs", value: JSON.stringify(defaults) },
   ];

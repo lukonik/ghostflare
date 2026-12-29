@@ -17,6 +17,7 @@ export function settingsResponse({
   const merged = {
     title: "Test Site",
     description: "Thoughts, stories and ideas.",
+    active_theme: "casper",
     all_blocked_email_domains: [],
     ...settings,
     labs: JSON.stringify({ ...labsDefaults, ...labs }),
@@ -33,5 +34,29 @@ export function configResponse({ labs }: LabsOverrides = {}) {
       environment: "development",
       labs: { ...labsDefaults, ...labs },
     },
+  };
+}
+
+// Ghost's theme builder creates fresh defaults but keeps caller-supplied gscan arrays.
+export function activeThemeResponse({
+  errors = [],
+  warnings = [],
+}: { errors?: unknown[]; warnings?: unknown[] } = {}) {
+  return {
+    themes: [
+      {
+        name: "casper",
+        package: {
+          name: "casper",
+          description: "A clean, minimal default theme for the Ghost publishing platform",
+          version: "5.4.10",
+          author: { name: "Ghost Foundation" },
+        },
+        active: true,
+        templates: [] as unknown[],
+        errors,
+        warnings,
+      },
+    ],
   };
 }

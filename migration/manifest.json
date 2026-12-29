@@ -18826,17 +18826,19 @@
         "classification": "port",
         "target": "packages/parity/host/boot-fixture.ts · Re-express the selected Admin settings and config defaults for local host comparisons. Other fixture families remain open.",
         "gaps": ["G13", "G18"],
-        "issues": [7, 249, 252],
+        "issues": [7, 249, 252, 254],
         "status": "in-progress",
         "evidence": [
           "#7 · migration/sessions/phase-4.md · packages/parity/fixture.ts uses fixed inputs for the publishing comparison. Upstream builder reuse, override precedence and response shapes remain untested.",
           "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · packages/parity/host/test/boot.test.ts · Verify paired defaults, override precedence, isolated arrays and a failing copied title.",
-          "#252 · G18c · migration/remediation/G18c-envelopes.md · packages/parity/host/test/envelopes.test.ts · Translate the three pinned cases and check three additional branches."
+          "#252 · G18c · migration/remediation/G18c-envelopes.md · packages/parity/host/test/envelopes.test.ts · Translate the three pinned cases and check three additional branches.",
+          "#254 · G18c · migration/remediation/G18c-active-theme.md · packages/parity/host/test/active-theme.test.ts · Exercise the final active theme case of fixtures.test.ts and separate diagnostic mutation controls."
         ],
         "review": [
           "#7 · Independent review checked the scope of the reference evidence only. Remaining module checks are open.",
           "#249 · G18c · migration/remediation/G18c-admin-fixtures.md · Only selected Admin boot fields are covered. Theme fixtures, entity builders and response envelopes remain open.",
-          "#252 · G18c · migration/remediation/G18c-envelopes.md · Only the envelope helper is translated. Filtering, resource selection and live API behavior remain separate."
+          "#252 · G18c · migration/remediation/G18c-envelopes.md · Only the envelope helper is translated. Filtering, resource selection and live API behavior remain separate.",
+          "#254 · G18c · migration/remediation/G18c-active-theme.md · Diagnostic identity is an in-memory contract. Real theme installation and scanner results remain outside the fixture comparison."
         ],
         "operations": [
           {
@@ -18870,6 +18872,22 @@
             "target": "packages/parity/host/browse-response.ts · Compare the complete pagination object and a changed copy.",
             "gaps": ["G18"],
             "issues": [252]
+          },
+          {
+            "path": "packages/testing/test-data/src/fixtures/index.ts",
+            "operation": "Return one active theme alongside the selected default theme setting in a synthetic Admin boot",
+            "classification": "port",
+            "target": "packages/parity/host/boot-fixture.ts · Compare the five selected settings and the separate theme response.",
+            "gaps": ["G18"],
+            "issues": [254]
+          },
+          {
+            "path": "packages/testing/test-data/src/builders/theme.ts",
+            "operation": "Give each synthetic active theme fresh defaults while retaining supplied diagnostic arrays",
+            "classification": "port",
+            "target": "packages/parity/host/boot-fixture.ts · Check errors, warnings, templates, selected metadata and nested identities.",
+            "gaps": ["G18"],
+            "issues": [254]
           }
         ]
       }

@@ -2,7 +2,7 @@
 
 Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
 
-The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md) use an explicit mode to exercise the pinned string builder. For boundary cases on disposable publications, see [Admin file collisions](../../migration/remediation/G04c-file-collisions.md) and [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md).
+The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs synthetic fixtures, [active themes](../../migration/remediation/G18c-active-theme.md), [browse responses](../../migration/remediation/G18c-envelopes.md) and worker limits separately. The [grouped Content filters](../../migration/remediation/G01c-builder.md) use an explicit mode to exercise the pinned string builder. For boundary cases on disposable publications, see [Admin file collisions](../../migration/remediation/G04c-file-collisions.md) and [ordered Admin tags](../../migration/remediation/G12c-admin-tags.md).
 
 ## Prove the comparison
 

@@ -6,6 +6,8 @@ The [Admin acceptance helpers](https://github.com/TryGhost/Ghost/blob/a52d8d396e
 
 ## Reproduce
 
+The three-file count below applies at [db9bcd7](https://github.com/lukonik/ghostflare/commit/db9bcd77749ffcbcb6083d30331b985463ab6b41). The later [active-theme comparison](G18c-active-theme.md) adds seven cases and a fourth host file.
+
 Use the [verified checkout](../../docs/reference.md), Node 26.15.0 and [frozen dependencies](../../docs/workspace.md). Compare the complete results from the two local TypeScript modules, then run each command separately from the root. The changed modes each fail once.
 
 ```powershell

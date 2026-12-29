@@ -1046,7 +1046,9 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 
 ### G18
 
-**G18c · Admin browse fixtures · [#252](https://github.com/lukonik/ghostflare/issues/252) · 29 December 2026.** The [browse response comparison](remediation/G18c-envelopes.md) translates the three pinned envelope cases and checks three additional branches. It extends the two-file #249 host project. Other builders, active themes and live request handling remain separate.
+**G18c · Active theme in Admin fixtures · [#254](https://github.com/lukonik/ghostflare/issues/254) · 29 December 2026.** The [active theme case](remediation/G18c-active-theme.md) extends the selected boot data with the active theme and covers diagnostic identity before serialization. The fixture suite’s theme case is translated. Other builders, metadata, scanner execution and application behavior remain separate.
+
+**G18c · Admin browse fixtures · [#252](https://github.com/lukonik/ghostflare/issues/252) · 29 December 2026.** The [browse response comparison](remediation/G18c-envelopes.md) translates the three pinned envelope cases and checks three additional branches. It extends the two-file #249 host project. See #254 for active themes. Other builders and live request handling remain separate.
 
 **G18c · Admin boot fixtures and host test limits · [#249](https://github.com/lukonik/ghostflare/issues/249) · 29 December 2026.** The [host comparison](remediation/G18c-admin-fixtures.md) covers selected settings and config overrides, independent data, test discovery and CPU and memory limits. Publication tests remain serial. See #252 for response envelopes. Theme fixtures and other builders still need individual comparisons.
 
