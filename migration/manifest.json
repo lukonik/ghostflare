@@ -681,7 +681,7 @@
           9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 29, 30, 31, 32, 33, 34,
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
-          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207
+          182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248
         ],
         "operations": [
           {
@@ -2245,6 +2245,22 @@
             "target": "apps/worker/src/admin/comments.tsx · Reopen the reported answer’s menu after each fresh read without submitting either action.",
             "gaps": ["G15"],
             "issues": [207]
+          },
+          {
+            "path": "clients/admin/src/editor/post-status.ts",
+            "operation": "Check for publication after a missed delivery without presenting a private scheduled post as live",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/use-draft.ts · Confirm the unchanged schedule again after 90 seconds and preserve local edits. The elapsed label differs pending review.",
+            "gaps": ["G07"],
+            "issues": [248]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-header-actions.tsx",
+            "operation": "Inspect mobile status actions and pending edits after one late web delivery",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/use-draft.ts · Observe Unschedule versus Unpublish and compare an explicit Update with a stale scheduled save.",
+            "gaps": ["G07"],
+            "issues": [248]
           }
         ],
         "status": "in-progress",
@@ -2318,7 +2334,8 @@
           "#189 · G15d · migration/remediation/G15d-restore-thread.md · packages/parity/test/source-moderation.test.ts · Show restored the two links, full opacity and Hide inside the open panel at both widths. Closing and Back retained one published answer with one report.",
           "#190 · G15d · migration/remediation/G15d-revisit-answer.md · packages/parity/test/source-moderation.test.ts · From the hidden answer link, View in admin selected the reported reply. Show in its thread restored it, and dismissal and Back retained the report.",
           "#206 · G15d · migration/remediation/G15d-bulk-suspension.md · packages/parity/test/bulk-suspension.test.ts · The checkbox stayed selected through keyboard confirmation. Both messages stayed hidden after the member indicators cleared.",
-          "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · On both reloads the indicator and menu followed effective permission. The answer kept its one report and direct reply."
+          "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · On both reloads the indicator and menu followed effective permission. The answer kept its one report and direct reply.",
+          "#248 · G07b · migration/remediation/G07b-mobile.md · packages/parity/test/scheduling-mobile.test.ts · At 390 pixels compare the Owner, Admin revision, anonymous readers, keyed reads and local mail before and after one delayed delivery."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2392,7 +2409,8 @@
           "#189 · The visit covers one response and one report. Other visibility changes and filters remain separate. See migration/remediation/G15d-restore-thread.md.",
           "#190 · Other filters, moderation actions and larger lists remain separate. See migration/remediation/G15d-revisit-answer.md.",
           "#206 · The owner confirmed in the list. Other filters, failed submissions and concurrent edits remain separate. See migration/remediation/G15d-bulk-suspension.md.",
-          "#207 · Only the current article’s rows and the menu on its reported answer were checked. An open list remains separate. See migration/remediation/G15d-suspension-expiry.md."
+          "#207 · Only the current article’s rows and the menu on its reported answer were checked. An open list remains separate. See migration/remediation/G15d-suspension-expiry.md.",
+          "#248 · G07b · migration/remediation/G07b-mobile.md · Open for review. Ghost shows Published while the post is private, retains Unschedule and refuses the stale edit. The Worker confirms publication then accepts an explicit edit. No exception approved."
         ]
       }
     },

@@ -203,6 +203,16 @@ export function usePostEditor(
       if (canceled || savedPost.current !== scheduled) return;
       if (!current || current.status === "scheduled" || pending.current || transition.current) {
         if (++attempts < 7) timeout = window.setTimeout(() => void check(scheduled), 15_000);
+        // Cover a missed delivery up to nine minutes late. After +90s,
+        // check at most eight more times at the one-minute Cron cadence,
+        // only while Admin confirms this same scheduled revision.
+        else if (
+          attempts < 15 &&
+          current?.status === "scheduled" &&
+          current.updated_at === scheduled.updated_at
+        ) {
+          timeout = window.setTimeout(() => void check(scheduled), 60_000);
+        }
         return;
       }
       if (

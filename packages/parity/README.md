@@ -300,6 +300,8 @@ try {
 
 ## Compare scheduled publication
 
+For a separate UTC touch visit, follow [the delayed publication comparison](../../migration/remediation/G07b-mobile.md#reproduce). It records the elapsed label, actual delivery, pending edit and explicit save independently. The observed status and action differences remain open.
+
 Use Chrome, Docker and the pinned reference image. Leave both target variables unset and ports 2372–2373, 2392–2393 and 2396 free. Run these PowerShell commands from the workspace root. Only the two changed runs should fail. One comparison substitutes the original schedule for the second one on reopen. The other moves a copy of the observed Content API date one minute forward.
 
 ```powershell

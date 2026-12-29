@@ -9422,6 +9422,22 @@ const assignments = [
     ],
   },
   {
+    issue: 248,
+    finding: "G07b",
+    group: "clients/admin",
+    tests: ["scheduling-mobile.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/post-status.ts",
+        "Check for publication after a missed delivery without presenting a private scheduled post as live",
+      ],
+      [
+        "clients/admin/src/editor/editor-header-actions.tsx",
+        "Inspect mobile status actions and pending edits after one late web delivery",
+      ],
+    ],
+  },
+  {
     issue: 249,
     finding: "G18c",
     group: "packages/testing/test-data",
