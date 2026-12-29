@@ -273,9 +273,11 @@ async function commenting(ctx: StaffContext, staff: AdminIdentity, id: string, d
 
 function directoryStatus(filter: string | null) {
   if (!filter?.startsWith("status:")) return;
-  const status = filter.slice(7);
-  if (status === "-free") return "nonFree";
-  if (status === "free" || status === "comped" || status === "paid") return status;
+  const term = filter.slice("status:".length);
+  const exclude = term.startsWith("-");
+  const value = exclude ? term.slice(1) : term;
+  if (value === "free" || value === "comped" || value === "paid")
+    return { value, exclude } as const;
 }
 
 export async function audience(ctx: StaffContext, staff: AdminIdentity, path: string) {

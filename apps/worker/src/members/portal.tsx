@@ -5,6 +5,7 @@ import {
   useState,
   type CSSProperties,
   type FormEvent,
+  type InvalidEvent,
 } from "react";
 import { ChevronLeft, Mail, MailCheck, X } from "lucide-react";
 import { plansSource } from "./plans-source";
@@ -84,7 +85,10 @@ export function MemberPortal() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [sent, setSent] = useState<SentMail>();
-  const [missingName, setMissingName] = useState(false);
+  const [{ missingName, signupEmailError }, setSignupErrors] = useState<{
+    missingName?: boolean;
+    signupEmailError?: string;
+  }>({});
   const [signupDetails, setSignupDetails] = useState<SignupDetails | null>(null);
   const [signupNewsletters, setSignupNewsletters] = useState<Newsletter[] | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -192,7 +196,7 @@ export function MemberPortal() {
       accountBack.current = "account";
       setScreen(next);
       setSent(undefined);
-      setMissingName(false);
+      setSignupErrors({});
       setSignupDetails(null);
       setSignupNewsletters(null);
       setError("");
@@ -231,6 +235,7 @@ export function MemberPortal() {
   const errorNotice = expired || emailError;
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
+  const emailWarning = signup && signupEmailError;
   const signupConfirmation = member === null && signup && signinAllowed && !!sent;
   const choosingNewsletters = !!signupNewsletters;
   const focusDialog =
@@ -319,7 +324,7 @@ export function MemberPortal() {
     history.replaceState(history.state, "", location.pathname + location.search);
     setScreen(undefined);
     setSent(undefined);
-    setMissingName(false);
+    setSignupErrors({});
     setSignupDetails(null);
     setSignupNewsletters(null);
     setError("");
@@ -340,6 +345,17 @@ export function MemberPortal() {
     setBusy(false);
   }
 
+  function invalidEmail(event: InvalidEvent<HTMLInputElement>) {
+    if (!signup) return;
+    // Keep native validation blocking submission. Only replace its popup for signup.
+    event.preventDefault();
+    setSignupErrors({
+      signupEmailError: event.currentTarget.validity.valueMissing
+        ? "Enter your email address"
+        : "Invalid email address",
+    });
+  }
+
   function begin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!site || !signinAllowed || (signup && !freeSignupAllowed)) return;
@@ -348,10 +364,10 @@ export function MemberPortal() {
     // Portal validates the raw field on submit and keeps the error while the reader edits.
     const enteredName = String(form.get("name") ?? "");
     if (signup && site.portal_name && !enteredName) {
-      setMissingName(true);
+      setSignupErrors({ missingName: true });
       return;
     }
-    setMissingName(false);
+    setSignupErrors({});
     const name = enteredName.trim();
     if (signup && site.newsletters.length > 1) {
       setSignupDetails({ email, name });
@@ -876,8 +892,17 @@ export function MemberPortal() {
               )}
               <label>
                 {signup ? "Email" : "Email address"}
+                {emailWarning && (
+                  <span id="member-email-error" role="alert">
+                    {emailWarning}
+                  </span>
+                )}
                 <input
                   type="email"
+                  aria-label={signup ? "Email" : undefined}
+                  aria-invalid={emailWarning ? true : undefined}
+                  aria-describedby={emailWarning ? "member-email-error" : undefined}
+                  onInvalid={invalidEmail}
                   autoComplete="email"
                   name="email"
                   placeholder="you@example.com"

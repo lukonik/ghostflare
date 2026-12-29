@@ -1,6 +1,18 @@
 import { integrationPermission, type AdminActor } from "./api-keys";
 import type { D1Database } from "@cloudflare/workers-types";
-import { and, count, desc, eq, exists, getTableColumns, gt, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  getTableColumns,
+  gt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import { integer, sqliteTable, text, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { newsletters } from "./newsletter-directory";
@@ -290,7 +302,7 @@ type BrowseMembers = {
   offset: number;
   activeSubscribers?: boolean;
   order?: "id" | "email asc" | "email desc";
-  status?: MemberProfile["status"] | "nonFree";
+  status?: { value: MemberProfile["status"]; exclude: boolean };
   email?: string;
   search?: string;
   audience?: NewsletterAudience;
@@ -473,7 +485,8 @@ async function readProfiles(
 }
 
 export function browseMembers(binding: D1Database, options: BrowseMembers) {
-  const { email, search, audience } = options;
+  const { email, search, audience, status } = options;
+  const compareStatus = status?.exclude ? ne : eq;
   const filter = and(
     options.activeSubscribers
       ? sql`member_profile.email_disabled = 0 and exists (
@@ -482,7 +495,7 @@ export function browseMembers(binding: D1Database, options: BrowseMembers) {
       : undefined,
     audience && newsletterRecipients(audience),
     // A standalone directory filter also includes readers without an active newsletter.
-    options.status && recipientSegments([options.status]),
+    status && compareStatus(recipientStatus, status.value),
     email === undefined ? undefined : eq(user.email, email),
     search
       ? sql`(instr(lower(${user.name}), lower(${search})) or instr(lower(${user.email}), lower(${search})))`

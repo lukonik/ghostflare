@@ -10290,6 +10290,78 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 287,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: ["source-signup-email.test.ts"],
+    operations: [
+      [
+        "clients/portal/src/utils/form.ts",
+        "Distinguish missing and malformed email after an expired first signup when the name is valid",
+      ],
+      [
+        "clients/portal/src/components/common/input-field.jsx",
+        "Display the current signup email warning beside the label and mark the field invalid",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Preserve the last submission warning across email edits and clear it on a valid replacement",
+      ],
+      [
+        "clients/portal/src/utils/api.js",
+        "Check the replacement request fields, source, automatic return and integrity value when Name is enabled",
+      ],
+    ],
+  },
+  {
+    issue: 290,
+    finding: "G12c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/members.js",
+        "Read a standalone negative paid or complimentary status filter without treating it as a newsletter selection",
+      ],
+      [
+        "ghost/core/server/models/member.js",
+        "Exclude the current member status before applying email order and returning both count and page",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+        "Repeat negative member status filters with search before and after removing a complimentary grant",
+      ],
+    ],
+  },
+  {
+    issue: 291,
+    finding: "G01c",
+    group: "packages/nql-string",
+    tests: [],
+    operations: [
+      [
+        "packages/nql-string/src/index.ts",
+        "Combine three or eight independent quoted tag equalities with a final exclusion for either tag spelling",
+      ],
+    ],
+  },
+  {
+    issue: 291,
+    finding: "G01c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Select posts carrying all required tags in any order while excluding a blocked tag in the last position",
+      ],
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Measure repeated tag predicates and their related reads for opposite slug orders on two pages",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -98,6 +98,10 @@ async function compare(owner: APIRequestContext) {
         const pagination = { ...meta.pagination };
         if (changed && !filter && limit === 1 && order === "email desc" && page === 2)
           actual[0] = a;
+        if (changed && search && order === "email asc" && page === 1 && d.comped) {
+          if (filter === "status:-paid") actual[0] = a;
+          if (filter === "status:-comped") pagination.total++;
+        }
         if (
           changed &&
           filter === "status:comped" &&
@@ -128,6 +132,10 @@ async function compare(owner: APIRequestContext) {
   await pages("status:-free", [b, d]);
   await pages("status:paid", []);
   await pages("status:comped", [d], 1, "COVE");
+  await pages("status:-paid", all, 2);
+  await pages("status:-paid", [c, d], 1, "COVE");
+  await pages("status:-comped", [a, c]);
+  await pages("status:-comped", [c], 1, "COVE");
   // Avoid printing complete member responses, including unsubscribe links, in a failure.
   expect(isDeepStrictEqual(await profiles(), before), "Reads preserved profiles and grants").toBe(
     true,
@@ -143,6 +151,10 @@ async function compare(owner: APIRequestContext) {
   await pages("status:comped", [b]);
   await pages("status:-free", [b]);
   await pages("status:comped", [], 1, "COVE");
+  await pages("status:-paid", all, 2);
+  await pages("status:-paid", [c, d], 1, "COVE");
+  await pages("status:-comped", [a, c, d]);
+  await pages("status:-comped", [c, d], 1, "COVE");
   expect(isDeepStrictEqual(await profiles(), revoked), "Reads preserved revoked access").toBe(true);
 }
 
@@ -154,11 +166,13 @@ test("Owner member listings filter by status before paging in email order, inclu
         owner.post(admin + "session/", { data: { username: fixture.email, password } }),
       );
       expect(session.status()).toBe(201);
-      const guest = await read(path + "?filter=status:free&order=email%20asc");
-      expect(guest.status).toBe(403);
-      expect(JSON.parse(await guest.text())).toMatchObject({
-        errors: [{ type: "NoPermissionError" }],
-      });
+      for (const status of ["free", "-paid", "-comped"]) {
+        const guest = await read(path + "?filter=status:" + status + "&order=email%20asc");
+        expect(guest.status).toBe(403);
+        expect(JSON.parse(await guest.text())).toMatchObject({
+          errors: [{ type: "NoPermissionError" }],
+        });
+      }
       await compare(owner);
     },
     { port: 28283, complimentaryTiers: true },

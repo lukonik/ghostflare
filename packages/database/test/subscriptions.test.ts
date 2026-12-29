@@ -104,6 +104,44 @@ const changes = async () =>
   (await db.prepare("SELECT tier_id, action FROM member_tier_events ORDER BY id").all()).results;
 const count = () => db.prepare("SELECT COUNT(*) AS total FROM stripe_events").first("total");
 
+test("directory exclusions page by current status even when paid and complimentary access overlap", async () => {
+  const { paid, second, send } = await setup();
+  await addAdminMember(db, { email: "free@example.test", name: null, tiers: [] }, "owner");
+  await addAdminMember(
+    db,
+    { email: "comp@example.test", name: null, tiers: [paid.id], newsletters: [] },
+    "owner",
+  );
+  await send({ nickname: "Complimentary" });
+  const premium = {
+    subscriptionId: "sub2",
+    productId: "prod2",
+    priceId: "yearly",
+    tierId: second.id,
+  };
+  await send(premium);
+
+  async function excluding(value: "free" | "paid" | "comped", expected: string[]) {
+    for (let offset = 0; offset <= expected.length; offset++) {
+      const { members, total } = await browseMembers(db, {
+        status: { value, exclude: true },
+        order: "email asc",
+        limit: 1,
+        offset,
+      });
+      expect(total).toBe(expected.length);
+      expect(members.map((member) => member.email)).toEqual(expected.slice(offset, offset + 1));
+    }
+  }
+
+  await excluding("paid", ["comp@example.test", "free@example.test"]);
+  await excluding("comped", ["free@example.test", "reader@example.test"]);
+  await excluding("free", ["comp@example.test", "reader@example.test"]);
+  await send({ ...premium, status: "canceled" });
+  await excluding("paid", ["comp@example.test", "free@example.test", "reader@example.test"]);
+  await excluding("comped", ["free@example.test"]);
+});
+
 test("newsletter groups union overlapping tiers and use current access for paid, complimentary and free", async () => {
   const { paid, second, send } = await setup(true);
   const audience = { newsletterSlug: "default-newsletter" };

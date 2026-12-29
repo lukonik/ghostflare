@@ -250,6 +250,83 @@ test("grouped title alternatives and a tag keep escaped text in D1 bindings", as
   expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
 });
 
+test.each([3, 8])(
+  "requires all %i tag joins and excludes blocked posts on local D1",
+  async (size) => {
+    const prefix = "join-" + size + "-";
+    const required = Array.from({ length: size }, (_, i) => prefix + "tag-" + i);
+    const blocked = prefix + "blocked";
+    const save = async (suffix: string, names: string[]) => {
+      const slug = prefix + suffix;
+      const id = "id-" + slug;
+      const tags = names.map((name) => ({ name }));
+      const target = suffix === "page" ? createPostRepository(db, "page") : repo;
+      const publishedAt = suffix === "draft" ? null : base.publishedAt;
+      await target.create(
+        { ...base, id, slug, tags, publishedAt },
+        publishedAt ? "owner" : undefined,
+      );
+      expect(await target.findById(id)).toMatchObject({
+        slug,
+        status: publishedAt ? "published" : "draft",
+        tags: names.map((slug) => ({ slug })),
+      });
+      return { id, slug };
+    };
+    const first = await save("bay", required);
+    const second = await save("cove", [...required].reverse());
+    for (const missing of required) {
+      await save(
+        "missing-" + missing,
+        required.filter((tag) => tag !== missing),
+      );
+    }
+    await save("excluded", [...required, blocked]);
+    await save("draft", required);
+    await save("page", required);
+
+    // Reproduce the pinned builder's wire form without requiring the Ghost checkout.
+    for (const key of ["tag", "tags.slug"]) {
+      const terms = required.map((tag) => "(" + key + ":'" + tag + "')");
+      const filter = [...terms, "(" + key + ":-'" + blocked + "')"].join("+");
+      for (const order of ["slug asc", "slug desc"]) {
+        const rows = order === "slug asc" ? [first, second] : [second, first];
+        for (const page of [1, 2]) {
+          const { projected, queries, bindings } = traceContentQueries();
+          const result = await projected.listContent({
+            filter,
+            order,
+            page,
+            limit: 1,
+            body: false,
+          });
+          expect(result.total).toBe(2);
+          expect(result.posts.map(({ id, slug }) => ({ id, slug }))).toEqual([rows[page - 1]]);
+          expect(queries).toHaveLength(5);
+          expect(queries.join(" ")).not.toMatch(/\b(?:html|lexical)\b|join-\d-/);
+          expect(bindings).toHaveLength(queries.length);
+          for (const values of bindings) {
+            expect(values).toEqual(expect.arrayContaining([...required, blocked]));
+          }
+          const peak = Math.max(...bindings.map((values) => values.length));
+          const bytes = queries.map((query) => Buffer.byteLength(query));
+          console.log("Repeated tag joins on local D1", {
+            size,
+            key,
+            order,
+            page,
+            statements: queries.length,
+            peak,
+            bytes,
+          });
+          expect(peak).toBeLessThanOrEqual(100);
+          expect(Math.max(...bytes)).toBeLessThanOrEqual(100_000);
+        }
+      }
+    }
+  },
+);
+
 test("bare and qualified metadata titles retain missing values on negation in local D1", async () => {
   const title = `Captain's "Log",tag:other+notes`;
   const tagged = { ...base, tags: [{ name: "Query Metadata" }] };

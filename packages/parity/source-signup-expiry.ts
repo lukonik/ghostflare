@@ -242,22 +242,22 @@ export async function signupRetry(
     expect
       .soft(changed ? [] : [input.name, input.email, input.emailType], "Replacement signup")
       .toEqual([visit.expectedName.submitted, readerEmail, "signup"]);
+    const fields = ["autoRedirect", "email", "emailType", "integrityToken", "name", "requestSrc"];
+    if (!worker) fields.push("urlHistory");
+    const keys = Object.keys(input).sort();
+    expect
+      .soft(changed ? keys.filter((key) => key !== "name") : keys, "Request fields")
+      .toEqual(fields);
+    expect
+      .soft(changed ? [] : [input.requestSrc, input.autoRedirect], "Signup source and return")
+      .toEqual(["portal", true]);
+    expect
+      .soft(
+        !changed && !!input.integrityToken && input.integrityToken === (await integrity.text()),
+        "Replacement integrity",
+      )
+      .toBe(true);
     if (!portalName) {
-      const fields = ["autoRedirect", "email", "emailType", "integrityToken", "name", "requestSrc"];
-      if (!worker) fields.push("urlHistory");
-      const keys = Object.keys(input).sort();
-      expect
-        .soft(changed ? keys.filter((key) => key !== "name") : keys, "Request fields")
-        .toEqual(fields);
-      expect
-        .soft(changed ? [] : [input.requestSrc, input.autoRedirect], "Signup source and return")
-        .toEqual(["portal", true]);
-      expect
-        .soft(
-          !changed && !!input.integrityToken && input.integrityToken === (await integrity.text()),
-          "Replacement integrity",
-        )
-        .toBe(true);
       // Source records visit history in Ghost. The Worker does not collect this attribution.
       const history = await reader.evaluate(() => sessionStorage.getItem("ghost-history"));
       expect

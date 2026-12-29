@@ -257,6 +257,87 @@ async function checkNestedRelations(
   }
 }
 
+async function checkTagJoins(
+  posts: Endpoint,
+  create: (resource: "posts" | "pages", fields: object) => Promise<AdminRecord>,
+) {
+  const { allOf, escapeNqlString } = nqlBuilder();
+  for (const size of [3, 8]) {
+    const prefix = "join-" + size + "-";
+    const required = Array.from({ length: size }, (_, i) => prefix + "tag-" + i);
+    const blocked = prefix + "blocked";
+    const save = async (suffix: string, tags: string[]) => {
+      const slug = prefix + suffix;
+      const status = suffix === "draft" ? "draft" : "published";
+      const record = await create(suffix === "page" ? "pages" : "posts", {
+        slug,
+        title: slug,
+        status,
+        tags,
+        lexical: content("Tag membership").lexical,
+      });
+      expect(record).toMatchObject({ slug, status, tags: tags.map((slug) => ({ slug })) });
+      return { id: record.id, slug };
+    };
+    const first = await save("bay", required);
+    const second = await save("cove", [...required].reverse());
+    const misses = [];
+    for (const missing of required) {
+      misses.push(
+        await save(
+          "missing-" + missing,
+          required.filter((tag) => tag !== missing),
+        ),
+      );
+    }
+    await save("excluded", [...required, blocked]);
+    await save("draft", required);
+    await save("page", required);
+
+    for (const key of ["tag", "tags.slug"]) {
+      const terms = required.map((tag) => key + ":" + escapeNqlString(tag));
+      const exclude = key + ":-" + escapeNqlString(blocked);
+      const built = allOf(...terms, exclude);
+      assert(built);
+      const changed = import.meta.env.MODE === "changed-nql-joins";
+      const filter = changed ? allOf(...terms.slice(0, -1), exclude) : built;
+      assert(filter);
+      if (changed) {
+        // Prove exactly which post enters before checking the original page contract.
+        const result = await successful(
+          posts.browse({ filter, fields: "id,slug", order: "slug asc", limit: 3 }),
+          filter,
+        );
+        expect([...result]).toEqual([first, second, misses.at(-1)]);
+        expect(result.meta.pagination?.total).toBe(3);
+      }
+      for (const order of ["slug asc", "slug desc"]) {
+        const rows = order === "slug asc" ? [first, second] : [second, first];
+        for (const page of [1, 2]) {
+          const label = built + ", " + order + ", page " + page;
+          const result = await successful(
+            posts.browse({ filter, fields: "id,slug", order, page, limit: 1 }),
+            label,
+          );
+          expect.soft({ rows: [...result], meta: result.meta }, label).toEqual({
+            rows: [rows[page - 1]],
+            meta: {
+              pagination: {
+                page,
+                limit: 1,
+                pages: 2,
+                total: 2,
+                next: page === 1 ? 2 : null,
+                prev: page === 2 ? 1 : null,
+              },
+            },
+          });
+        }
+      }
+    }
+  }
+}
+
 async function checkMetadataFilters(
   posts: Endpoint,
   create: (resource: "posts" | "pages", fields: object) => Promise<AdminRecord>,
@@ -623,6 +704,9 @@ test("An unchanged Ghost client can query published posts without exposing prote
       lexical: content("The office is open daily.").lexical,
     });
     const client: { posts: Endpoint } = new GhostContentAPI({ url: origin, key, version: "v6.0" });
+    if (["nql", "changed-nql-joins"].includes(import.meta.env.MODE)) {
+      await checkTagJoins(client.posts, create);
+    }
     if (["nql", "changed-nql-meta"].includes(import.meta.env.MODE)) {
       await checkMetadataFilters(
         client.posts,
