@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326
+          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339
         ],
         "operations": [
           {
@@ -2688,6 +2688,30 @@
             "target": "packages/parity/test/network-private.test.ts · Compare the initial and restored state and detect a changed section and explanation.",
             "gaps": ["G17"],
             "issues": [326]
+          },
+          {
+            "path": "clients/admin/src/settings/hooks/site/use-navigation-link-suggestions.ts",
+            "operation": "Search by a shared title stem after a post match and distinguish a published page from a draft",
+            "classification": "adapt",
+            "target": "packages/parity/test/navigation-page-suggestion.test.ts · Check the settled options after changing the query and verify public access independently.",
+            "gaps": ["G05"],
+            "issues": [339]
+          },
+          {
+            "path": "clients/admin/src/settings/site/navigation/url-suggestion-input.tsx",
+            "operation": "Choose a suggested page with the keyboard in a new primary navigation row",
+            "classification": "adapt",
+            "target": "packages/parity/test/navigation-page-suggestion.test.ts · Observe the active option and absolute field value before saving the relative destination.",
+            "gaps": ["G05"],
+            "issues": [339]
+          },
+          {
+            "path": "clients/admin/src/settings/site/navigation.acceptance.test.tsx",
+            "operation": "Compare a selected page with an independently entered relative path through settings and anonymous Source navigation",
+            "classification": "adapt",
+            "target": "packages/parity/test/navigation-page-suggestion.test.ts · Reset the primary menu and verify each reachable save through both a fresh read and a guest click.",
+            "gaps": ["G05"],
+            "issues": [339]
           }
         ],
         "status": "in-progress",
@@ -2782,7 +2806,8 @@
           "#327 · G07b · migration/remediation/G07b-held-time.md · packages/parity/test/scheduling-auckland-picker.test.ts · Both sites showed valid 03:35 NZDT in the gap and 02:35 NZDT in the fold before recovery. The picker was dismissed without Continue. Worker units checked the instants and a half-hour change.",
           "#323 · G15a · migration/remediation/G15a-site-preview.md · packages/parity/test/admin-site-history.test.ts · Both clients stayed in one tab at both widths. Back restored Posts, Forward restored Site and canceling navigation preserved an unsaved tag. The separate private frontend read and grant checks passed.",
           "#319 · G04e · migration/remediation/G04e-draft-feature-save.md · packages/parity/test/editor-feature-image.test.ts · #306 strict and normal checks agree on six desktop drafts per site. Both mutations failed as intended. apps/worker/test/editor-feature-image.test.ts covers abort, ordering, invalid responses and retry.",
-          "#326 · G17a · migration/remediation/G17a-private-network.md · Ghost shows a disabled unchecked switch and prioritizes the private warning. Worker Access saves and reopens but the Network section is absent. Seventeen strict differences remain across the API and UI."
+          "#326 · G17a · migration/remediation/G17a-private-network.md · Ghost shows a disabled unchecked switch and prioritizes the private warning. Worker Access saves and reopens but the Network section is absent. Seventeen strict differences remain across the API and UI.",
+          "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Ghost offered only the published page. The Worker found the control post but offered no page. Manual relative entry, persistence and anonymous visits agreed."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2877,7 +2902,8 @@
           "#327 · G07b · migration/remediation/G07b-held-time.md · Independent code review checked date blur, time entry, both offset changes and retained guards. Six paired desktop views agreed on wall time, abbreviation and validity. Date format and surrounding labels differ.",
           "#323 · G15a · migration/remediation/G15a-site-preview.md · Independent code review caught an unintended change to the Editor link. The revised comparison checks the old external destination and the Posts fallback. Paired review found differences in shell navigation, frame insets and the private badge.",
           "#319 · G04e · migration/remediation/G04e-draft-feature-save.md · Independent code and visual reviews confirmed the saved-alt correction and all twelve paired desktop states. Provider icon, typography and small offsets still differ. Other roles, published edits, removal and mobile remain open.",
-          "#326 · G17a · migration/remediation/G17a-private-network.md · Independent code and visual reviews checked warning precedence, write keys and six private crops. The masked Worker Access images cannot establish Network absence. The page probes do that separately."
+          "#326 · G17a · migration/remediation/G17a-private-network.md · Independent code and visual reviews checked warning precedence, write keys and six private crops. The masked Worker Access images cannot establish Network absence. The page probes do that separately.",
+          "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Independent review checked the warmed post search, empty result, keyboard path and saved destination. Visual review confirmed the missing page list with the same query and focus."
         ]
       }
     },

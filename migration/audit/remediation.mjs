@@ -11346,6 +11346,26 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 339,
+    finding: "G05h",
+    group: "clients/admin",
+    tests: ["navigation-page-suggestion.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/hooks/site/use-navigation-link-suggestions.ts",
+        "Search by a shared title stem after a post match and distinguish a published page from a draft",
+      ],
+      [
+        "clients/admin/src/settings/site/navigation/url-suggestion-input.tsx",
+        "Choose a suggested page with the keyboard in a new primary navigation row",
+      ],
+      [
+        "clients/admin/src/settings/site/navigation.acceptance.test.tsx",
+        "Compare a selected page with an independently entered relative path through settings and anonymous Source navigation",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

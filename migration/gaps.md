@@ -243,6 +243,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05h · Published pages in primary navigation · [#339](https://github.com/lukonik/ghostflare/issues/339) · 30 December 2026.** The [desktop comparison](remediation/G05h-page-suggestion.md) found one missing option. After a successful post search Ghost offered the published page alone. The Worker showed no result. Both accepted the manual path and served the page from the saved menu.
+
 **G05e · Guest discussion locale · [#336](https://github.com/lukonik/ghostflare/issues/336) · 30 December 2026.** The [locale comparison](remediation/G05e-discussion-locale.md) found seven strict differences. The Worker omits the setting from reads and writes. The German step kept the English document language and sign-in label. Translation with a saved German setting remains unverified.
 
 **G05c · Deleting an inactive custom theme · [#331](https://github.com/lukonik/ghostflare/issues/331) · 30 December 2026.** After a switch the [Owner deletion comparison](remediation/G05c-inactive-theme.md) found that Ghost removes the old theme and returns a typed error on repeat. The Worker retains it and returns two empty 404s. The new theme remains active on both sites.
