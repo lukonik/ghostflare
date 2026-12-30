@@ -4,6 +4,8 @@
 
 **The Worker refused a bare host with a port and retained the previous website.** The same address with an explicit HTTP scheme saved successfully.
 
+The [website correction](G06d-website-port.md) cleared these four differences under [#344](https://github.com/lukonik/ghostflare/issues/344). The results below describe the original comparison on [371142f](https://github.com/lukonik/ghostflare/commit/371142fa8793753cce83412f379858c35287adfe).
+
 ## Comparison
 
 The [Ghost user model](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/models/user.js#L127-L135) supplies HTTP when protocol validation fails. The [schema](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/data/schema/schema.ts#L302-L306) checks the resulting value. The [Worker profile validator](../../apps/worker/src/auth/directory.ts) treats the dotted host before the colon as a scheme and skips the prefix. The existing URL check then refuses the value.

@@ -243,6 +243,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05i · Second page inside a tag archive · [#338](https://github.com/lukonik/ghostflare/issues/338) · 30 December 2026.** The [filtered query comparison](remediation/G05i-query-page.md) held North on page one. Ghost displayed South results five and three. The Worker refused the second theme with 422 and preserved its installed list and first query. X01 covers the syntax change only.
+
 **G05h · Published pages in primary navigation · [#339](https://github.com/lukonik/ghostflare/issues/339) · 30 December 2026.** The [desktop comparison](remediation/G05h-page-suggestion.md) found one missing option. After a successful post search Ghost offered the published page alone. The Worker showed no result. Both accepted the manual path and served the page from the saved menu.
 
 **G05e · Guest discussion locale · [#336](https://github.com/lukonik/ghostflare/issues/336) · 30 December 2026.** The [locale comparison](remediation/G05e-discussion-locale.md) found seven strict differences. The Worker omits the setting from reads and writes. The German step kept the English document language and sign-in label. Translation with a saved German setting remains unverified.
@@ -300,6 +302,8 @@ The original tests covered anonymous and free-member sessions, short paragraphs 
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**G06d · Author websites with a port · [#344](https://github.com/lukonik/ghostflare/issues/344) · 30 December 2026.** The [website correction](remediation/G06d-website-port.md) clears all four #330 differences. Both dotted hosts saved with HTTP when the scheme was absent. Explicit HTTP and HTTPS survived. Refusals preserved the last secure value. Keep other URL forms, slug handling and byline filters separate.
 
 **G06f · Long staff excerpts after revocation · [#335](https://github.com/lukonik/ghostflare/issues/335) · 30 December 2026.** The [paid discussion comparison](remediation/G06f-long-excerpt.md) found the same 500-character excerpt for staff on both sites. Former subscribers and guests still saw the root comment without the excerpt or protected article text. Keep the separate withdrawal decision open.
 
@@ -506,6 +510,10 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12f · Discovery and site privacy · [#345](https://github.com/lukonik/ghostflare/issues/345) · 30 December 2026.** The [index access comparison](remediation/G12f-index-access.md) found that the Worker ignored the discovery setting. Both missing routes returned 404 on the public site. The private gate protected the article, but the missing index leaves 33 strict differences across the settings and response checks. Keep discovery and private routing policy open.
+
+**G12i · Staff post search · [#340](https://github.com/lukonik/ghostflare/issues/340) · 30 December 2026.** The [Admin index comparison](remediation/G12i-post-search.md) found both drafts and the published post for the Ghost Author and Owner. The Worker returned three staff 404s. Both denied the guest with 403. Review cross-author visibility before changing access.
 
 **G12h · Legacy AMP suffix on a Content API page slug · [#337](https://github.com/lukonik/ghostflare/issues/337) · 30 December 2026.** On [keyed GET and HEAD requests](remediation/G12h-content-amp.md), Ghost redirected twice per method to the path relative to the Content API mount and preserved the exact search. The Worker returned four 404s. Both denied anonymous requests without disclosing the key. Redirect and cache policy remain open.
 

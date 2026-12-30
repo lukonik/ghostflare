@@ -41,6 +41,18 @@ const imageUrl = z
       .regex(/^\/content\/images\/[^\s\\]+$/),
   ])
   .nullish();
+export const staffWebsite = z
+  .string()
+  .trim()
+  .transform((value) => {
+    // A dotted hostname before a numeric port can look like a URI scheme.
+    if (!value) return value;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(value)) return "http://" + value;
+    const host = value.match(/^([^:]+):\d+(?:\/|$)/)?.[1];
+    return host && z.regexes.domain.test(host) ? "http://" + value : value;
+  })
+  .pipe(z.union([z.literal(""), webUrl]))
+  .nullish();
 const profileFields = z.object({
   name: z.string().trim().min(1).max(191).optional(),
   slug: z.string().max(191).optional(),
@@ -48,14 +60,7 @@ const profileFields = z.object({
   cover_image: imageUrl,
   bio: text(250),
   location: text(150),
-  website: z
-    .string()
-    .trim()
-    .transform((value) =>
-      value && !/^[a-z][a-z0-9+.-]*:/i.test(value) ? "http://" + value : value,
-    )
-    .pipe(z.union([z.literal(""), webUrl]))
-    .nullish(),
+  website: staffWebsite,
   facebook: text(2000),
   twitter: text(2000),
   threads: text(191),

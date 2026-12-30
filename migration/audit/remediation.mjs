@@ -11470,6 +11470,102 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 338,
+    finding: "G05i",
+    group: "ghost",
+    tests: ["theme-query-page.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/helpers/get.js",
+        "Request the second pair of South posts separately from the enclosing North archive page",
+      ],
+      [
+        "ghost/core/frontend/services/routing/controllers/channel.js",
+        "Hold the first North archive page and its navigation constant across a filtered South query",
+      ],
+      [
+        "ghost/test/e2e-api/admin/themes.test.js",
+        "Separate the upload and inactive listing of a paged query theme from its activation or refusal",
+      ],
+      [
+        "ghost/test/e2e-frontend/helpers/get.test.js",
+        "Exercise a literal tag filter and two-result limit across consecutive pages for different viewers",
+      ],
+    ],
+  },
+  {
+    issue: 340,
+    finding: "G12i",
+    group: "ghost",
+    tests: ["admin-search-posts.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/search-index.js",
+        "Compare Admin post search membership for Owner, Author, guest and the returning Owner",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/search-index.js",
+        "Verify exactly the eight selected Admin post search fields against ordinary post reads",
+      ],
+      [
+        "ghost/test/e2e-api/admin/search-index.test.js",
+        "Inspect post index status, type and cache across independent staff sessions and the anonymous refusal",
+      ],
+    ],
+  },
+  {
+    issue: 344,
+    finding: "G06d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/user.js",
+        "Supply HTTP for a bare dotted Author website host followed by a numeric port with an optional path",
+      ],
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Check website length after HTTP insertion and reject invalid ports and non-web schemes",
+      ],
+      [
+        "ghost/test/e2e-api/admin/users.test.js",
+        "Save two dotted website hosts with ports across repeated self edits and retain the secure address on refusal",
+      ],
+      [
+        "ghost/test/e2e-api/content/author-fields.test.ts",
+        "Check the first and warm public author projection after switching between bare and explicit website ports",
+      ],
+    ],
+  },
+  {
+    issue: 345,
+    finding: "G12f",
+    group: "ghost",
+    tests: ["llms-index-access.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/services/llms/service.js",
+        "Distinguish a disabled public index from a private publication and a missing setting",
+      ],
+      [
+        "ghost/core/frontend/services/llms/handler.js",
+        "Revisit both index paths after disabling and restoring discovery and changing publication privacy",
+      ],
+      [
+        "ghost/core/frontend/web/middleware/llms-discovery.ts",
+        "Remove discovery headers on disabled and private index responses and check both after restoration",
+      ],
+      [
+        "ghost/core/frontend/apps/private-blogging/lib/middleware.js",
+        "Separate anonymous private index requests from requests with a valid publication grant",
+      ],
+      [
+        "ghost/test/e2e-frontend/llms-routes.test.js",
+        "Compare the original public index entry and body after each discovery and privacy reversal",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

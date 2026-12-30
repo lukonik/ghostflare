@@ -35,6 +35,9 @@ test("An Author saves a website with or without a scheme and port on a published
       assert(key, "Expected a publication key");
       const path =
         "/ghost/api/content/authors/slug/" + slug + "/?fields=id,slug,website&key=" + key;
+      const second = "harbor-news.example.test:8443";
+      const secondUrl = "http://" + second;
+      const newsUrl = secondUrl + "/news";
       const published = async (expected: string) => {
         for (const warm of [false, true]) {
           const response = await read(path);
@@ -54,7 +57,7 @@ test("An Author saves a website with or without a scheme and port on a published
           const { authors } = JSON.parse(raw);
           expect(authors).toHaveLength(1);
           const observed = { ...authors[0] };
-          if (import.meta.env.MODE === "changed-published" && warm && expected === website) {
+          if (import.meta.env.MODE === "changed-published" && warm && expected === newsUrl) {
             observed.website = "https://stale.example.test/";
           }
           expect
@@ -77,17 +80,23 @@ test("An Author saves a website with or without a scheme and port on a published
       const host = "avery.example.test";
       const port = host + ":8080/about";
       const explicit = "http://" + port;
+      const secure = "https://" + port;
       for (const [input, expected] of [
         [host + "/about", "http://" + host + "/about"],
         [port, explicit],
         [explicit, explicit],
+        [second, secondUrl],
+        ["https://" + second, "https://" + second],
+        [second + "/news", newsUrl],
+        [secondUrl, secondUrl],
+        [secure, secure],
       ] as const) {
         const response = await writer.put(user, { data: { users: [{ id, website: input }] } });
         expect.soft(response.status(), input).toBe(200);
         if (response.status() === 200) {
           const saved = await profile(response);
           const observed = { ...saved };
-          if (import.meta.env.MODE === "changed-update" && input === host + "/about")
+          if (import.meta.env.MODE === "changed-update" && input === port)
             observed.website = website;
           expect.soft(observed, "Admin update website").toEqual({ id, slug, website: expected });
         } else {
@@ -102,12 +111,12 @@ test("An Author saves a website with or without a scheme and port on a published
       const invalid = await writer.put(user, { data: { users: [{ id, website: "bad url" }] } });
       expect(invalid.status()).toBe(422);
       expect((await invalid.json()).errors[0].type).toBe("ValidationError");
-      await verify(explicit);
+      await verify(secure);
       const forbidden = await writer.put(admin + "users/" + owner.id + "/", {
         data: { users: [{ website: "https://forbidden.example.test/" }] },
       });
       expect(forbidden.status()).toBe(403);
-      await verify(explicit);
+      await verify(secure);
     },
     { port: 28171, secondReader: true },
   );
