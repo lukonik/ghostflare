@@ -9,6 +9,7 @@ import {
   type PublicationPatch,
 } from "@ghostflare/database/staff";
 import isEmail from "validator/es/lib/isEmail";
+import isLength from "validator/es/lib/isLength";
 import { z } from "zod";
 import { analyticsConfig } from "../analytics/provider";
 import { signupSettings } from "../members/signup-access";
@@ -108,6 +109,7 @@ async function browse(
       ? [
           { key: "title", value: site.title || null },
           { key: "description", value: site.description || null },
+          { key: "locale", value: site.locale },
           { key: "timezone", value: site.timezone },
           { key: "navigation", value: JSON.stringify(site.navigation) },
           { key: "secondary_navigation", value: JSON.stringify(site.secondary_navigation) },
@@ -244,6 +246,25 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
       const mode = recipientMode.safeParse(value);
       if (mode.success) patch[key] = mode.data;
       else modelError ??= invalidChoice(key, value);
+    } else if (key === "locale") {
+      if (value === undefined) invalidateWithoutWrite = true;
+      else if (value === "" || value === null)
+        modelError ??= invalid("ValidationError: Validation (isEmpty) failed for locale");
+      else {
+        // The reference stores strings verbatim, objects as JSON and boolean
+        // bindings as numeric text in this string setting.
+        const text =
+          typeof value === "boolean"
+            ? Number(value).toFixed(1)
+            : typeof value === "object"
+              ? JSON.stringify(value)
+              : String(value);
+        if (!isLength(text, { max: 65535 }))
+          modelError ??= invalid(
+            "Value in [settings.value] exceeds maximum length of 65535 characters. settings.value",
+          );
+        else patch.locale = text;
+      }
     } else if (key === "timezone") {
       // A missing value keeps the setting, but changesSite still invalidates.
       if (value === undefined) invalidateWithoutWrite = true;

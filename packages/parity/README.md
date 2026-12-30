@@ -6,6 +6,8 @@ The [Admin host suite](../../migration/remediation/G18c-admin-fixtures.md) runs 
 
 Apply [migration 0035](../database/migrations/0035_publication_timezone.sql) after 0034 before starting the Worker. The [Admin timezone comparison](../../migration/remediation/G07b-timezone-save.md#reproduce) runs on both sites by default. The [original diagnostic](../../migration/remediation/G07b-timezone.md) records the earlier Worker failure. The [Auckland editor comparison](../../migration/remediation/G07b-publication-clock.md#reproduce) now checks both sites by default. It uses the publication clock and compares the picker, saved UTC minutes, list offsets and reopened fields across a clock change.
 
+Apply [migration 0036](../database/migrations/0036_publication_locale.sql) after 0035 on every local publication. Run the [locale checks](../../migration/remediation/G05e-admin-locale.md#reproduce) for the Admin default, a fresh session and the two remaining German display differences. The [navigation comparison](../../migration/remediation/G05h-navigation-pages.md#reproduce) checks published page selection, manual entry and both listing failures.
+
 ## Prove the comparison
 
 Use the [workspace prerequisites](../../docs/workspace.md), Git, Chrome, Linux containers and Docker Compose with `!override` support (tested with 5.8.1). Leave port 2370 free and `PARITY_TARGET` unset. Run each command separately. The fourth command should fail.
@@ -629,7 +631,7 @@ Changed mode should fail seven assertions per width. It drops the expiry and men
 
 ## Check the support address for suspended commenters
 
-Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0035](../database/migrations/0035_publication_timezone.sql). Leave ports 2973 and 2974 free and keep `$client` available.
+Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0036](../database/migrations/0036_publication_locale.sql). Leave ports 2973 and 2974 free and keep `$client` available.
 
 The [comparison](test/support-address.test.ts) uses a single public article, two free subscribers and a separate owner session. It checks the default and custom addresses in Admin and the Content API, the staff report, reader controls and fresh visits at both widths. The local publication saves the custom address immediately. The test checks the mailbox for verification mail, tabs to **Contact support**, moves away and returns with Shift+Tab. It reads the destination without activating the link.
 
@@ -652,7 +654,7 @@ Changed mode should fail 12 assertions on each site. For each address it alters 
 
 ## Check the support address in Portal
 
-Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0035](../database/migrations/0035_publication_timezone.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
+Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0036](../database/migrations/0036_publication_locale.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
 
 ```powershell
 pnpm build

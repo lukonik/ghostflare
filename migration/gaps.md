@@ -243,6 +243,10 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05h · Published pages in navigation · [#347](https://github.com/lukonik/ghostflare/issues/347) · 30 December 2026.** The [primary menu](remediation/G05h-navigation-pages.md) now offers the published page by title or path. Keyboard and manual links reached the same destination. The Worker displays suggestions inline, moving the footer down.
+
+**G05e · Admin locale storage · [#346](https://github.com/lukonik/ghostflare/issues/346) · 30 December 2026.** The [locale comparison](remediation/G05e-admin-locale.md) now requires the three reads and two write responses on both sites. German document language and discussion sign-in still differ. Changed long values can save before Ghost reports a translation error.
+
 **G05i · Second page inside a tag archive · [#338](https://github.com/lukonik/ghostflare/issues/338) · 30 December 2026.** The [filtered query comparison](remediation/G05i-query-page.md) held North on page one. Ghost displayed South results five and three. The Worker refused the second theme with 422 and preserved its installed list and first query. X01 covers the syntax change only.
 
 **G05h · Published pages in primary navigation · [#339](https://github.com/lukonik/ghostflare/issues/339) · 30 December 2026.** The [desktop comparison](remediation/G05h-page-suggestion.md) found one missing option. After a successful post search Ghost offered the published page alone. The Worker showed no result. Both accepted the manual path and served the page from the saved menu.
@@ -420,6 +424,8 @@ The [moderation check](../packages/parity/test/comments-api.test.ts) repeats rea
 The Worker uses the current UTC publication setting. Its native date field follows the browser's locale. Ghost displays an ISO date. The Worker confirms publication with Admin before changing the open editor's status. The first seven checks span 90 seconds. [The late delivery comparison](remediation/G07b-mobile.md) extends checks at one-minute intervals for up to eight more attempts on the same scheduled revision. Pending edits survive. Reopen after a longer delay. Ghost derives the display from the clock. Other publication timezones, wider mobile Admin coverage, the editor shell and the confirmation card's social sharing actions remain under #30. The card and Copy link share the preview address in both implementations. No exception was approved.
 
 ### G08
+
+**G08d · Failure detail by role and edition · [#348](https://github.com/lukonik/ghostflare/issues/348) · 30 December 2026.** The [two-edition comparison](remediation/G08d-failure-access.md) found one temporary failure for the Ghost Owner and Editor on the first edition. Both guests received 403. Eight empty staff 404s on the Worker leave permissions unresolved.
 
 **G08c · Accepted newsletter without a receipt · [#341](https://github.com/lukonik/ghostflare/issues/341) · 30 December 2026.** With [two locally accepted editions](remediation/G08c-null-receipt.md), Ghost reported both submitted. The Worker reported the edition without a receipt as failed and ineligible for retry. Status and saved edition differed at four points. Neither publication repeated either attempt after restart and two more ticks. Delivery policy remains open.
 
@@ -624,6 +630,10 @@ The Worker counts existing members after submission confirmation. A click before
 **Routing** · #27, #29, #30, #39. Check cold and repeated requests. Compare missing API and media responses, Admin deep links, custom permalinks and feeds. Detect a theme fallback swallowing errors or request state crossing viewers.
 
 ### G13
+
+**G13c · Default upgrade reads · [#351](https://github.com/lukonik/ghostflare/issues/351) · 30 December 2026.** The [read-only comparison](remediation/G13c-upgrade-status.md) found four Worker 404s. Ghost reported an unsupported adapter and echoed the unknown job with status 200. Both guest denials matched. No upgrade was requested.
+
+**G13b · Identical media paths · [#350](https://github.com/lukonik/ghostflare/issues/350) · 30 December 2026.** The [two-publication test](remediation/G13b-media-isolation.md) now verifies both upload orders before and after restart. Each anonymous response kept its own exact PNG bytes at the same path. Other bindings and hosted verification remain open.
 
 **G13a · Saving the first publication description · [#329](https://github.com/lukonik/ghostflare/issues/329) · 30 December 2026.** The [first setup request](remediation/G13a-first-description.md) now refuses overlong descriptions before creating an Owner. A valid retry saves the trimmed value through repeat setup and restart. Seven cases match for configuration and stored text. The Worker still lacks the welcome message.
 

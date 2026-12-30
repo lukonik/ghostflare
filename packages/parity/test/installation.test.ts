@@ -83,22 +83,22 @@ async function viewer(browser: Browser, origin: string) {
   return page;
 }
 
-async function setupOther(staff: Page) {
+async function setupOwner(staff: Page, owner: typeof otherOwner) {
   const password = randomUUID();
-  const setup = await adminClientCall("Set up the second owner", () =>
+  const setup = await adminClientCall("Set up the owner", () =>
     staff.request.post(admin + "authentication/setup/", {
-      data: { setup: [{ ...otherOwner, password }] },
+      data: { setup: [{ ...owner, password }] },
       maxRedirects: 0,
     }),
   );
-  expect(setup.status(), "Set up the second owner").toBe(201);
-  const session = await adminClientCall("Sign in the second owner", () =>
+  expect(setup.status(), "Set up the owner").toBe(201);
+  const session = await adminClientCall("Sign in the owner", () =>
     staff.request.post(admin + "session/", {
-      data: { username: otherOwner.email, password },
+      data: { username: owner.email, password },
       maxRedirects: 0,
     }),
   );
-  expect(session.status(), "Sign in the second owner").toBe(201);
+  expect(session.status(), "Sign in the owner").toBe(201);
 }
 
 async function checkOwner(staff: Page, name: string, email: string, title: string) {
@@ -275,7 +275,7 @@ test("Install independently, publish through Admin, and isolate drafts, settings
         const reader = await viewer(browser, first);
         const publishedId = await createDraft(owner, first);
         const privateId = await saveDraft(owner, privateDraft);
-        await setupOther(other);
+        await setupOwner(other, otherOwner);
         const otherId = await saveDraft(other, otherDraft);
         await publish(owner, publishedId);
         const uploaded = await uploadMedia(owner, first, image);
@@ -306,3 +306,67 @@ test("Install independently, publish through Admin, and isolate drafts, settings
     });
   });
 }, 180_000);
+
+async function checkSharedPath(
+  site: Publication,
+  origin: string,
+  path: string,
+  own: Buffer,
+  peer: Buffer,
+) {
+  const response = await publicRead(origin, path);
+  expect(response.status, `${site} publication serves the shared path`).toBe(200);
+  expect(response.headers.get("content-type")).toMatch(/^image\/png\b/);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const changedMode = site === "First" ? "changed-media-first" : "changed-media-second";
+  const observed = import.meta.env.MODE === changedMode ? Buffer.from(peer) : bytes;
+  expect(observed.equals(own), `${site} publication serves its own PNG bytes`).toBe(true);
+  expect(observed.equals(peer), `${site} publication exposes peer PNG bytes`).toBe(false);
+}
+
+for (const starts of ["Second", "First"] as const) {
+  test(`Isolate same-name uploads when the ${starts} publication uploads first`, async () => {
+    assert(process.env.PARITY_TARGET === undefined, "Use disposable installations");
+    await withInstallation(28300, async (primary) => {
+      await withInstallation(28301, async (secondary) => {
+        const { origin: first } = primary;
+        const { origin: second } = secondary;
+        expect(second).not.toBe(first);
+        const browser = await chromium.launch({ channel: "chrome" });
+        try {
+          const owner = await viewer(browser, first);
+          const other = await viewer(browser, second);
+          await setupOwner(owner, {
+            name: fixture.name,
+            email: fixture.email,
+            blogTitle: fixture.site,
+          });
+          await setupOwner(other, otherOwner);
+          const name = "collision.png";
+          const uploadFirst = () => uploadMedia(owner, first, { ...image, name });
+          const uploadSecond = () => uploadMedia(other, second, { ...otherImage, name });
+          const month = new Date().toISOString().slice(0, 7);
+          const path = starts === "Second" ? await uploadSecond() : await uploadFirst();
+          const nextPath = starts === "Second" ? await uploadFirst() : await uploadSecond();
+          expect(
+            new Date().toISOString().slice(0, 7),
+            "UTC month changed, rerun on fresh sites",
+          ).toBe(month);
+          expect(nextPath, "Independent uploads share the same pathname").toBe(path);
+          const checkBoth = async () => {
+            await checkSharedPath("First", first, path, image.buffer, otherImage.buffer);
+            await checkSharedPath("Second", second, path, otherImage.buffer, image.buffer);
+          };
+          await checkBoth();
+          await primary.restart();
+          await secondary.restart();
+          await checkOwner(owner, fixture.name, fixture.email, fixture.site);
+          await checkOwner(other, otherOwner.name, otherOwner.email, otherOwner.blogTitle);
+          await checkBoth();
+        } finally {
+          await browser.close();
+        }
+      });
+    });
+  }, 180_000);
+}

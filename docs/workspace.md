@@ -288,6 +288,8 @@ Apply [migration 0034](../packages/database/migrations/0034_members_support_addr
 
 Apply [migration 0035](../packages/database/migrations/0035_publication_timezone.sql) after 0034 on every local database before running the updated Worker. The publication timezone defaults to `Etc/UTC`. Use the [Admin timezone comparison](../migration/remediation/G07b-timezone-save.md#reproduce) to verify a saved zone after a fresh login. The editor and non-UTC scheduling still need separate verification.
 
+Apply [migration 0036](../packages/database/migrations/0036_publication_locale.sql) after 0035 before starting the Worker. Run the local D1 migration command above with the same persistence directory as the publication. New and existing publications start with locale `en`. The [Admin locale comparison](../migration/remediation/G05e-admin-locale.md#reproduce) verifies the saved value after a new login. German guest discussions still display English.
+
 Choose **Edit** to [correct a saved question](../packages/parity/README.md#compare-edits-to-a-saved-comment). The caret starts at the end. Clearing the field disables **Save**. **Cancel** and **Escape** discard the change. **Save** updates the paragraph. In Chrome, **Ctrl+Enter** inserts a line break and saves. The byline shows **(edited)** and the reply stays visible.
 
 For a question or direct answer with [one link in a single paragraph](../packages/parity/README.md#edit-words-after-a-link), replace the words after the link and choose **Save**. The underlined label should still point to the same destination. Reload as the other subscriber and check the link and any replies.

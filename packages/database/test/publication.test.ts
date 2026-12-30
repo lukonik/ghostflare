@@ -35,6 +35,7 @@ const initial = {
 const adminInitial = {
   ...initial,
   timezone: "Etc/UTC",
+  locale: "en",
   editor_default_email_recipients_filter: "all",
 };
 
@@ -73,6 +74,8 @@ beforeEach(async () => {
   expect(await publicRevision(db)).not.toBe(beforeSupport);
   const beforeZone = await publicRevision(db);
   await migrate(db, "0035_publication_timezone.sql");
+  expect(await publicRevision(db)).toBe(beforeZone);
+  await migrate(db, "0036_publication_locale.sql");
   expect(await publicRevision(db)).toBe(beforeZone);
 });
 
@@ -119,6 +122,42 @@ test("timezone edits preserve the public projection and independent updates", as
     timezone: "america/new_york",
   });
   expect(await publicationSettings(db)).toEqual({ ...initial, title });
+});
+
+test("Admin locale survives independent edits without entering the public projection", async () => {
+  const before = await publicRevision(db);
+  const locale = "de";
+  expect(await updatePublicationSettings(db, "admin", { locale })).toEqual({
+    ...adminInitial,
+    locale,
+  });
+  expect(await publicRevision(db)).not.toBe(before);
+  expect(await publicationSettings(db)).toEqual(initial);
+
+  const timezone = "Pacific/Auckland";
+  await Promise.all([
+    updatePublicationSettings(db, "owner", { locale: "de-DE" }),
+    updatePublicationSettings(db, "admin", { timezone }),
+  ]);
+  expect(await adminPublicationSettings(db)).toEqual({
+    ...adminInitial,
+    timezone,
+    locale: "de-DE",
+  });
+  await updatePublicationSettings(db, "owner", { locale: "en" });
+  expect(await adminPublicationSettings(db)).toEqual({ ...adminInitial, timezone });
+  expect(await publicationSettings(db)).toEqual(initial);
+});
+
+test("a failed locale save preserves the previous large value, title and revision", async () => {
+  const locale = "⛴️".repeat(65535);
+  await updatePublicationSettings(db, "owner", { locale });
+  const before = await publicRevision(db);
+  await expect(
+    updatePublicationSettings(db, "owner", { locale: "", title: "Discarded" }),
+  ).rejects.toThrow();
+  expect(await adminPublicationSettings(db)).toEqual({ ...adminInitial, locale });
+  expect(await publicRevision(db)).toBe(before);
 });
 
 test("support address changes refresh public settings and survive unrelated edits", async () => {
@@ -322,6 +361,7 @@ test("a failed multi-field save leaves the previous settings and public revision
   await expect(
     updatePublicationSettings(db, "owner", {
       title: "Discard this title",
+      locale: "de",
       timezone: "Pacific/Auckland",
       members_support_address: "discard@example.test",
       web_analytics: false,
@@ -356,6 +396,7 @@ test("a pending edit loses permission after demotion, suspension or account remo
   const pending = () =>
     updatePublicationSettings(db, "admin", {
       title: "Denied",
+      locale: "de",
       timezone: "Pacific/Auckland",
       members_signup_access: "invite",
       members_support_address: "denied@example.test",

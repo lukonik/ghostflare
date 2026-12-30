@@ -151,14 +151,21 @@ test("staff see the original report with the current member and no private data 
   const address = "crew@example.test";
   await db.prepare("UPDATE publication SET members_support_address = ?").bind(address).run();
   await migrate(db, "0035_publication_timezone.sql");
+  const zone = await db.prepare("SELECT timezone FROM publication").first("timezone");
+  expect(zone).toBe("Etc/UTC");
+  await db.prepare("UPDATE publication SET timezone = 'Pacific/Auckland'").run();
+  await migrate(db, "0036_publication_locale.sql");
   expect(await adminPublicationSettings(db)).toMatchObject({
     title: "Harbor",
-    timezone: "Etc/UTC",
+    timezone: "Pacific/Auckland",
+    locale: "en",
     members_support_address: address,
   });
   const support = { members_support_address: "help@example.test" };
   expect(await updatePublicationSettings(db, "owner", support)).toMatchObject({
     title: "Harbor",
+    timezone: "Pacific/Auckland",
+    locale: "en",
     comments_enabled: "all",
     ...support,
   });

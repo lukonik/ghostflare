@@ -148,18 +148,54 @@ test("Owner finds only the published page and links it in primary Source navigat
     expect(await navigation(owner)).toEqual(initial);
     const form = await editor(owner);
     await form.label.fill("Visit the pier");
-    const options = owner.getByRole("listbox", { name: "URL suggestions" }).getByRole("option");
+    const list = owner.getByRole("listbox", { name: "URL suggestions" });
+    const options = list.getByRole("option");
+    const source = admin + (worker ? "" : "search-index/");
+    const pages = (url: URL) => url.origin === origin && url.pathname === source + "pages/";
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await owner.route(pages, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    try {
+      // Both titles contain "er". A late page must not replace a highlighted post.
+      const [, posts] = await Promise.all([
+        owner.waitForRequest(origin + source + "pages/**"),
+        owner.waitForResponse(origin + source + "posts/**"),
+        form.url.fill("er"),
+      ]);
+      expect(posts.status()).toBe(200);
+      await posts.finished();
+      await form.url.press("ArrowDown");
+      expect(await options.filter({ hasText: post }).count(), "Posts wait for Pages").toBe(0);
+    } finally {
+      release();
+    }
+    await options.filter({ hasText: post }).waitFor();
+    await options.filter({ hasText: published }).waitFor();
+    await owner.unroute(pages);
+    expect(await form.url.getAttribute("aria-activedescendant")).toBeNull();
+    await form.url.fill(post);
+    await options.filter({ hasText: published }).waitFor({ state: "hidden" });
+    await options.filter({ hasText: post }).waitFor();
+    const pageOption = list.getByRole("group", { name: "Pages" }).getByRole("option");
+    await form.url.clear();
+    await options.filter({ hasText: "Homepage" }).waitFor();
+    await pageOption.filter({ hasText: published }).waitFor();
+    expect(
+      await list
+        .getByRole("group")
+        .evaluateAll((groups) => groups.map((group) => group.getAttribute("aria-label"))),
+    ).toEqual(["Links", "Pages", "Posts"]);
+    await form.url.fill("PIER-GUI");
+    await options.filter({ hasText: post }).waitFor({ state: "hidden" });
+    await pageOption.filter({ hasText: published }).waitFor();
+    expect(await options.count()).toBe(1);
     await form.url.fill(post);
     await options.filter({ hasText: post }).waitFor();
     await form.url.fill(stem);
-    // The search indexes are warm. Allow Ghost's 150 ms trailing debounce to replace the post results.
-    await options.filter({ hasText: post }).waitFor({ state: "hidden" });
-    await options
-      .filter({ hasText: published })
-      .waitFor({ timeout: 2500 })
-      .catch((error) => {
-        if (error.name !== "TimeoutError") throw error;
-      });
+    await pageOption.filter({ hasText: published }).waitFor();
     expect(await form.url.inputValue()).toBe(stem);
     const rows = await options.evaluateAll((nodes) =>
       nodes.map((node) => Array.from(node.children, (child) => child.textContent)),
@@ -171,26 +207,19 @@ test("Owner finds only the published page and links it in primary Source navigat
       });
     }
     const available = rows.some(([title]) => title === published);
-    if (!available) expect(rows, "Settled empty suggestions").toEqual([]);
-
     const observed = import.meta.env.MODE === "changed-availability" ? !available : available;
-    // #339: the Worker indexes only posts. Strict mode keeps the pinned expectation.
-    expect
-      .soft(observed, "Published page suggestion available")
-      .toBe(!worker || import.meta.env.MODE === "strict");
+    expect.soft(observed, "Published page suggestion available").toBe(true);
     expect.soft(rows.flat(), "Draft page excluded").not.toContain(draft);
-    if (available) {
-      expect(rows, "Page label and relative URL").toEqual([[published, path]]);
-      await form.url.press("ArrowDown");
-      const optionId = await options.first().getAttribute("id");
-      expect(optionId).toBeTruthy();
-      expect(await form.url.getAttribute("aria-activedescendant")).toBe(optionId);
-      await form.url.press("Enter");
-      expect(await form.url.inputValue()).toBe(origin + path);
-      await save(owner, guest, form, "Visit the pier");
-    } else {
-      console.info("Page keyboard selection, save and selected link unreachable");
-    }
+
+    expect(rows, "Page label and relative URL").toEqual([[published, path]]);
+    await form.url.press("ArrowDown");
+    const optionId = await options.first().getAttribute("id");
+    expect(optionId).toBeTruthy();
+    expect(await form.url.getAttribute("aria-activedescendant")).toBe(optionId);
+    await form.url.press("Enter");
+    expect(await form.url.inputValue()).toBe(origin + path);
+    await save(owner, guest, form, "Visit the pier");
+
     await owner.goto("about:blank");
     await resetMenu(owner);
     expect(await navigation(owner)).toEqual(initial);
@@ -199,6 +228,29 @@ test("Owner finds only the published page and links it in primary Source navigat
     await manual.url.fill(path);
     await manual.url.press("Tab");
     await save(owner, guest, manual, "Manual guide");
+
+    // Each search index may fail independently. Reopen with a fresh modal cache.
+    for (const missing of ["pages", "posts"]) {
+      await owner.goto("about:blank");
+      const pattern = (url: URL) =>
+        url.origin === origin && url.pathname === source + missing + "/";
+      let failures = 0;
+      await owner.route(pattern, (route) => {
+        failures++;
+        return route.fulfill({ status: 500, body: "" });
+      });
+      const isolated = await editor(owner);
+      await isolated.url.focus();
+      const remaining = missing === "pages" ? post : published;
+      await options.filter({ hasText: remaining }).waitFor();
+      expect(failures).toBeGreaterThan(0);
+      await options.filter({ hasText: "Homepage" }).waitFor();
+      expect(
+        await options.filter({ hasText: missing === "pages" ? published : post }).count(),
+      ).toBe(0);
+      await owner.unroute(pattern);
+    }
+    expect(await navigation(owner)).toEqual([...initial, { label: "Manual guide", url: path }]);
   } finally {
     try {
       await browser?.close();

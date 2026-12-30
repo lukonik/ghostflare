@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339
+          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347
         ],
         "operations": [
           {
@@ -2712,6 +2712,30 @@
             "target": "packages/parity/test/navigation-page-suggestion.test.ts · Reset the primary menu and verify each reachable save through both a fresh read and a guest click.",
             "gaps": ["G05"],
             "issues": [339]
+          },
+          {
+            "path": "clients/admin/src/settings/hooks/site/use-navigation-link-suggestions.ts",
+            "operation": "Offer up to five published routable page matches before posts using independently fallible authorized listings",
+            "classification": "port",
+            "target": "apps/worker/src/admin/navigation-settings.tsx · Match title or path within the existing list limit and reject credentials, other origins and unavailable destinations.",
+            "gaps": ["G05"],
+            "issues": [347]
+          },
+          {
+            "path": "clients/admin/src/settings/site/navigation/url-suggestion-input.tsx",
+            "operation": "Preserve the active keyboard destination when page and post listings resolve out of order",
+            "classification": "port",
+            "target": "apps/worker/src/admin/navigation-settings.tsx · Wait for both requests and discard listing data when the editor closes.",
+            "gaps": ["G05"],
+            "issues": [347]
+          },
+          {
+            "path": "clients/admin/src/settings/site/navigation.acceptance.test.tsx",
+            "operation": "Compare a delayed page listing, separate source failures and keyboard selection followed by saved primary navigation",
+            "classification": "adapt",
+            "target": "packages/parity/test/navigation-page-suggestion.test.ts · Verify the group order, draft exclusion, relative selection, independent manual save and anonymous visits.",
+            "gaps": ["G05"],
+            "issues": [347]
           }
         ],
         "status": "in-progress",
@@ -2807,7 +2831,8 @@
           "#323 · G15a · migration/remediation/G15a-site-preview.md · packages/parity/test/admin-site-history.test.ts · Both clients stayed in one tab at both widths. Back restored Posts, Forward restored Site and canceling navigation preserved an unsaved tag. The separate private frontend read and grant checks passed.",
           "#319 · G04e · migration/remediation/G04e-draft-feature-save.md · packages/parity/test/editor-feature-image.test.ts · #306 strict and normal checks agree on six desktop drafts per site. Both mutations failed as intended. apps/worker/test/editor-feature-image.test.ts covers abort, ordering, invalid responses and retry.",
           "#326 · G17a · migration/remediation/G17a-private-network.md · Ghost shows a disabled unchecked switch and prioritizes the private warning. Worker Access saves and reopens but the Network section is absent. Seventeen strict differences remain across the API and UI.",
-          "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Ghost offered only the published page. The Worker found the control post but offered no page. Manual relative entry, persistence and anonymous visits agreed."
+          "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Ghost offered only the published page. The Worker found the control post but offered no page. Manual relative entry, persistence and anonymous visits agreed.",
+          "#347 · G05h · migration/remediation/G05h-navigation-pages.md · The missing page suggestion in #339 now appears. ArrowDown and Enter, manual entry, guest navigation and both source failures matched."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2903,7 +2928,8 @@
           "#323 · G15a · migration/remediation/G15a-site-preview.md · Independent code review caught an unintended change to the Editor link. The revised comparison checks the old external destination and the Posts fallback. Paired review found differences in shell navigation, frame insets and the private badge.",
           "#319 · G04e · migration/remediation/G04e-draft-feature-save.md · Independent code and visual reviews confirmed the saved-alt correction and all twelve paired desktop states. Provider icon, typography and small offsets still differ. Other roles, published edits, removal and mobile remain open.",
           "#326 · G17a · migration/remediation/G17a-private-network.md · Independent code and visual reviews checked warning precedence, write keys and six private crops. The masked Worker Access images cannot establish Network absence. The page probes do that separately.",
-          "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Independent review checked the warmed post search, empty result, keyboard path and saved destination. Visual review confirmed the missing page list with the same query and focus."
+          "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Independent review checked the warmed post search, empty result, keyboard path and saved destination. Visual review confirmed the missing page list with the same query and focus.",
+          "#347 · G05h · migration/remediation/G05h-navigation-pages.md · Independent review found an index race and stale suggestions across modal openings. The correction waits for both sources and clears their cache on close. Visual review confirmed the matching page and the remaining inline versus overlay layout difference."
         ]
       }
     },
@@ -9373,7 +9399,7 @@
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
-          336, 342, 334, 337, 341, 338, 340, 344, 345
+          336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351
         ],
         "operations": [
           {
@@ -17340,6 +17366,102 @@
             "target": "packages/parity/test/llms-index-access.test.ts · Use the same article, normalized publication origin and two independent guests.",
             "gaps": ["G12"],
             "issues": [345]
+          },
+          {
+            "path": "ghost/core/server/data/schema/default-settings/default-settings.json",
+            "operation": "Give each new or upgraded publication an English locale independent of its timezone",
+            "classification": "replace",
+            "target": "packages/database/migrations/0036_publication_locale.sql · Add a nonempty default on local D1 and retain existing settings and comments.",
+            "gaps": ["G05"],
+            "issues": [346]
+          },
+          {
+            "path": "ghost/core/server/models/settings.js",
+            "operation": "Commit the valid sibling of a rejected locale and guard independent publication edits",
+            "classification": "replace",
+            "target": "packages/database/src/staff.ts · Use guarded partial Drizzle updates without adding locale to the public projection.",
+            "gaps": ["G05"],
+            "issues": [346]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Read the site locale and preserve omitted values, normalized scalar bindings and invalidation on valid Admin writes",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts · Keep permission checks and distinguish an empty value from an omitted one.",
+            "gaps": ["G05"],
+            "issues": [346]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/settings.test.js",
+            "operation": "Compare locale edits across a new Owner session, denied writes, group filters and independent title validation",
+            "classification": "adapt",
+            "target": "packages/parity/test/publication-locale.test.ts · Recheck default, JSON conversion, length errors, whitespace, unknown tags and restoration.",
+            "gaps": ["G05"],
+            "issues": [346]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/emails.js",
+            "operation": "Check recipient failure access for an Owner, Author, promoted Editor, guest and returning Owner across two editions",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-failure-access.test.ts · Verify profiles before each pair and distinguish denials from an absent route.",
+            "gaps": ["G08"],
+            "issues": [348]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/email-failures.ts",
+            "operation": "Verify the included address and temporary diagnostic belong only to the permitted first edition",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-failure-access.test.ts · Compare event identity, timestamp and recipient privately and exclude sensitive data on unrelated reads.",
+            "gaps": ["G08"],
+            "issues": [348]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/emails.test.js",
+            "operation": "Associate two accepted messages for one recipient with separate editions before reading a single temporary failure",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-failure-access.test.ts · Check attempts, enriched rejection, reduced ingestion and stable ordinary counts.",
+            "gaps": ["G08"],
+            "issues": [348]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/images.js",
+            "operation": "Compare two independent Owner uploads under the same PNG basename in both creation orders",
+            "classification": "adapt",
+            "target": "packages/parity/test/installation.test.ts · Require two 201 responses at their own origins within a single date partition.",
+            "gaps": ["G13"],
+            "issues": [350]
+          },
+          {
+            "path": "ghost/core/server/adapters/storage/LocalStorageBase.ts",
+            "operation": "Read different PNG bytes at the same pathname across independent installations and restarts",
+            "classification": "adapt",
+            "target": "packages/parity/test/installation.test.ts · Check anonymous content type and exact bytes, exclude the peer and reread both Owner profiles and publication titles.",
+            "gaps": ["G13"],
+            "issues": [350]
+          },
+          {
+            "path": "ghost/core/server/adapters/upgrade/NoopUpgradeAdapter.ts",
+            "operation": "Distinguish the default unsupported adapter and its reason from an absent route",
+            "classification": "adapt",
+            "target": "packages/parity/test/upgrade-status.test.ts · Require an exact status object before and after the two job reads.",
+            "gaps": ["G13"],
+            "issues": [351]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/upgrades.ts",
+            "operation": "Look up a valid unknown job twice without submitting an upgrade request",
+            "classification": "adapt",
+            "target": "packages/parity/test/upgrade-status.test.ts · Verify the same local job identifier and unknown state in the singleton envelope.",
+            "gaps": ["G13"],
+            "issues": [351]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/upgrades.test.ts",
+            "operation": "Check private status and job responses between Owner controls and compare anonymous denials",
+            "classification": "adapt",
+            "target": "packages/parity/test/upgrade-status.test.ts · Preserve strict assertions and distinguish four missing Worker routes in diagnostics.",
+            "gaps": ["G13"],
+            "issues": [351]
           }
         ],
         "status": "in-progress",
@@ -17568,7 +17690,11 @@
           "#338 · G05i · migration/remediation/G05i-query-page.md · Both targets showed North 8 and 6 and the full five South results in order. Ghost activated page two for 5 and 3. The Worker refused upload with 422 and kept 9 and 7. Strict mode retains the expected 200.",
           "#340 · G12i · migration/remediation/G12i-post-search.md · Ghost returned three posts, including the other writer’s draft, to each staff request. The Worker returned 404 without JSON or cache headers, for nine strict differences. Both guest refusals matched.",
           "#344 · G06d · migration/remediation/G06d-website-port.md · The original four differences cleared. Eight updates, the fresh reads and both public reads matched on each publication. Invalid input returned 422 and an edit of the Owner returned 403 without changing either profile.",
-          "#345 · G12f · migration/remediation/G12f-index-access.md · Ghost redirected disabled requests to the root, gated anonymous private requests and returned plain 404s to the granted client. The Worker omitted the setting and lacked the public routes. Nine setting and 24 response differences remain."
+          "#345 · G12f · migration/remediation/G12f-index-access.md · Ghost redirected disabled requests to the root, gated anonymous private requests and returned plain 404s to the granted client. The Worker omitted the setting and lacked the public routes. Nine setting and 24 response differences remain.",
+          "#346 · G05e · migration/remediation/G05e-admin-locale.md · All five Admin differences in #336 cleared. The guest still received en and Sign in after a verified German save. New and populated D1, independent writes and rollback passed.",
+          "#348 · G08d · migration/remediation/G08d-failure-access.md · Ghost returned one temporary failure and an empty second list to Owner and Editor. Author and guest received 403. Both Worker guest denials matched and eight staff reads returned empty 404s.",
+          "#350 · G13b · migration/remediation/G13b-media-isolation.md · Both orders passed with the same path in each pair and the correct bytes before and after both restarts. The original distinct-name and draft isolation controls passed.",
+          "#351 · G13c · migration/remediation/G13c-upgrade-status.md · Both status and both job reads returned private JSON 200 on Ghost and empty 404s on the Worker. Both independent guest denials agreed."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -17794,7 +17920,11 @@
           "#338 · G05i · migration/remediation/G05i-query-page.md · Independent review required a plain North list on the same publication. The revision verifies both lists, access, memberships, resolved links and outer pagination. Activation after refusal is unreachable. X01 does not cover the difference.",
           "#340 · G12i · migration/remediation/G12i-post-search.md · Independent review checked invitations, ordinary reads, membership and denial controls. Staff rows on the Worker cannot be compared yet. The Author observation does not establish permission policy.",
           "#344 · G06d · migration/remediation/G06d-website-port.md · Independent review checked protocol and length handling, credentials, role separation, field limits and both altered observations. No submitted address was visited.",
-          "#345 · G12f · migration/remediation/G12f-index-access.md · Independent review checked isolated transport, private grant separation, both paths, copied status failures and restoration. A missing index cannot demonstrate privacy for a future implementation."
+          "#345 · G12f · migration/remediation/G12f-index-access.md · Independent review checked isolated transport, private grant separation, both paths, copied status failures and restoration. A missing index cannot demonstrate privacy for a future implementation.",
+          "#346 · G05e · migration/remediation/G05e-admin-locale.md · Independent review checked validation, access and persistence. Changed 251 and 65,535 character ASCII values persisted on both. Ghost returned 500 after the write and the Worker invalidated with 200. Keep translation loading and guest rendering open.",
+          "#348 · G08d · migration/remediation/G08d-failure-access.md · Independent review confirmed role transitions, attempt association and non-disclosure. The local 204 does not prove storage or authorization. Retain #342 and keep provider policy and staff access open.",
+          "#350 · G13b · migration/remediation/G13b-media-isolation.md · Independent review checked separate sessions and storage, month rollover and both peer-byte substitutions. Hosted bindings, older schemas, themes and queues remain separate.",
+          "#351 · G13c · migration/remediation/G13c-upgrade-status.md · Independent review confirmed GET-only coverage, repeated job identity and exact envelopes. Configured hosts, other roles, outages and actual upgrade operations remain separate."
         ]
       }
     },

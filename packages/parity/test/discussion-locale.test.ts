@@ -36,15 +36,14 @@ test("Source guest discussion follows the saved publication locale and its resto
         ["German", "de", german],
         ["restored", "en", english],
       ] as const) {
-        // Keep the Ghost contract available even when the Worker omits the setting entirely.
-        const missing = worker && mode !== "strict";
-        const expected = missing ? undefined : locale;
+        // Admin storage must match in every mode. German Source rendering remains open.
+        const englishOnly = worker && mode !== "strict";
         if (step !== "initial") {
           const response = await page.request.put(settings, {
             data: { settings: [{ key: "locale", value: locale }] },
           });
           const written = await readLocale(response, step + " write");
-          expect.soft(written, step + " write response").toBe(expected);
+          expect.soft(written, step + " write response").toBe(locale);
         }
         const saved = await readLocale(await page.request.get(settings), step + " read");
         const guest = await openViewer();
@@ -75,11 +74,13 @@ test("Source guest discussion follows the saved publication locale and its resto
           name,
         };
         const copy = { ...observed };
-        if (step === "German" && mode === "changed") copy.name = missing ? german : english;
-        if (step === "German" && mode === "changed-locale") copy.saved = missing ? "de" : "en";
-        expect.soft(copy.saved, step + " saved locale").toBe(expected);
-        expect.soft(copy.language, step + " document language").toBe(missing ? "en" : locale);
-        expect.soft(copy.name, step + " accessible sign-in label").toBe(missing ? english : label);
+        if (step === "German" && mode === "changed") copy.name = englishOnly ? german : english;
+        if (step === "German" && mode === "changed-locale") copy.saved = "en";
+        expect.soft(copy.saved, step + " saved locale").toBe(locale);
+        expect.soft(copy.language, step + " document language").toBe(englishOnly ? "en" : locale);
+        expect
+          .soft(copy.name, step + " accessible sign-in label")
+          .toBe(englishOnly ? english : label);
         await guest.context().close();
       }
     },

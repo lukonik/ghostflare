@@ -11566,6 +11566,106 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 346,
+    finding: "G05e",
+    group: "ghost",
+    tests: ["publication-locale.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/data/schema/default-settings/default-settings.json",
+        "Give each new or upgraded publication an English locale independent of its timezone",
+      ],
+      [
+        "ghost/core/server/models/settings.js",
+        "Commit the valid sibling of a rejected locale and guard independent publication edits",
+      ],
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Read the site locale and preserve omitted values, normalized scalar bindings and invalidation on valid Admin writes",
+      ],
+      [
+        "ghost/test/e2e-api/admin/settings.test.js",
+        "Compare locale edits across a new Owner session, denied writes, group filters and independent title validation",
+      ],
+    ],
+  },
+  {
+    issue: 347,
+    finding: "G05h",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/settings/hooks/site/use-navigation-link-suggestions.ts",
+        "Offer up to five published routable page matches before posts using independently fallible authorized listings",
+      ],
+      [
+        "clients/admin/src/settings/site/navigation/url-suggestion-input.tsx",
+        "Preserve the active keyboard destination when page and post listings resolve out of order",
+      ],
+      [
+        "clients/admin/src/settings/site/navigation.acceptance.test.tsx",
+        "Compare a delayed page listing, separate source failures and keyboard selection followed by saved primary navigation",
+      ],
+    ],
+  },
+  {
+    issue: 348,
+    finding: "G08d",
+    group: "ghost",
+    tests: ["newsletter-failure-access.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/emails.js",
+        "Check recipient failure access for an Owner, Author, promoted Editor, guest and returning Owner across two editions",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/email-failures.ts",
+        "Verify the included address and temporary diagnostic belong only to the permitted first edition",
+      ],
+      [
+        "ghost/test/e2e-api/admin/emails.test.js",
+        "Associate two accepted messages for one recipient with separate editions before reading a single temporary failure",
+      ],
+    ],
+  },
+  {
+    issue: 350,
+    finding: "G13b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/images.js",
+        "Compare two independent Owner uploads under the same PNG basename in both creation orders",
+      ],
+      [
+        "ghost/core/server/adapters/storage/LocalStorageBase.ts",
+        "Read different PNG bytes at the same pathname across independent installations and restarts",
+      ],
+    ],
+  },
+  {
+    issue: 351,
+    finding: "G13c",
+    group: "ghost",
+    tests: ["upgrade-status.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/adapters/upgrade/NoopUpgradeAdapter.ts",
+        "Distinguish the default unsupported adapter and its reason from an absent route",
+      ],
+      [
+        "ghost/core/server/api/endpoints/upgrades.ts",
+        "Look up a valid unknown job twice without submitting an upgrade request",
+      ],
+      [
+        "ghost/test/e2e-api/admin/upgrades.test.ts",
+        "Check private status and job responses between Owner controls and compare anonymous denials",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

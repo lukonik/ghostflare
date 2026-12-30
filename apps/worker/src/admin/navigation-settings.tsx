@@ -25,8 +25,27 @@ type Menus = Record<NavigationKey, NavigationItem[]>;
 type Row = { id: string; item: NavigationItem };
 type MenuDraft = { rows: Row[]; newItem: NavigationItem };
 type Errors = Record<string, Partial<Record<"label" | "url", string>>>;
-type Suggestion = { title: string; url: string };
-type Suggestions = { posts: Suggestion[]; load: () => void };
+type Suggestion = { title: string; url: string; description?: string };
+type PageSuggestion = Suggestion & { status: string };
+type Suggestions = { pages: Suggestion[]; posts: Suggestion[]; load: () => void };
+
+export function pageSuggestions(pages: PageSuggestion[], base: URL) {
+  return pages.flatMap(({ title, url, status }) => {
+    if (status !== "published" || !url) return [];
+    const parsed = URL.parse(url);
+    if (
+      !parsed ||
+      parsed.username ||
+      parsed.password ||
+      parsed.origin !== base.origin ||
+      !parsed.pathname.startsWith(base.pathname) ||
+      parsed.pathname.startsWith("//") ||
+      parsed.pathname.endsWith("/404/")
+    )
+      return [];
+    return [{ title, url, description: parsed.pathname + parsed.search + parsed.hash }];
+  });
+}
 
 const menus = [
   ["navigation", "Primary"],
@@ -131,13 +150,35 @@ export function NavigationSettings({
     secondary_navigation: drafts(saved.secondary_navigation, "secondary_navigation"),
   }));
   const [errors, setErrors] = useState<Errors>({});
-  const [loadPosts, setLoadPosts] = useState(false);
-  const posts = useQuery({
-    queryKey: ["admin", "publication", "navigation-posts"],
-    queryFn: () => getAdmin<{ posts: Suggestion[] }>("posts/?filter=status:published&limit=100"),
-    enabled: loadPosts,
+  const [loadSuggestions, setLoadSuggestions] = useState(false);
+  // Keep both listings local to the open editor. A page can be unpublished between visits.
+  const listing = {
+    enabled: loadSuggestions,
     refetchOnWindowFocus: false,
+    retry: false,
+    gcTime: 0,
+  };
+  const pages = useQuery({
+    ...listing,
+    queryKey: ["admin", "publication", "navigation-pages"],
+    queryFn: ({ signal }) =>
+      getAdmin<{ pages: PageSuggestion[] }>(
+        "pages/?filter=status:published&limit=100&fields=title,url,status",
+        signal,
+      ),
   });
+  const posts = useQuery({
+    ...listing,
+    queryKey: ["admin", "publication", "navigation-posts"],
+    queryFn: ({ signal }) =>
+      getAdmin<{ posts: Suggestion[] }>("posts/?filter=status:published&limit=100", signal),
+  });
+  const siteUrl = new URL(baseUrl);
+  if (!siteUrl.pathname.endsWith("/")) siteUrl.pathname += "/";
+  // Pages precede Posts. Inserting them under an active keyboard selection would change Enter.
+  const ready = loadSuggestions && !pages.isFetching && !posts.isFetching;
+  const suggestedPages = ready && pages.isSuccess ? pageSuggestions(pages.data.pages, siteUrl) : [];
+  const suggestedPosts = ready && posts.isSuccess ? posts.data.posts : [];
   const dirty = menus.some(([key]) => {
     const current = draft[key];
     return (
@@ -145,8 +186,6 @@ export function NavigationSettings({
       serialize(current.rows.map(({ item }) => item)) !== serialize(saved[key])
     );
   });
-  const siteUrl = new URL(baseUrl);
-  if (!siteUrl.pathname.endsWith("/")) siteUrl.pathname += "/";
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
@@ -269,7 +308,11 @@ export function NavigationSettings({
                   newRow={{ id: key + "-new", item: draft[key].newItem }}
                   errors={errors}
                   baseUrl={siteUrl.href}
-                  suggestions={{ posts: posts.data?.posts ?? [], load: () => setLoadPosts(true) }}
+                  suggestions={{
+                    pages: suggestedPages,
+                    posts: suggestedPosts,
+                    load: () => setLoadSuggestions(true),
+                  }}
                   disabled={isSaving}
                   add={() => add(key)}
                   changeItem={(id, field, value) => changeItem(key, id, field, value)}
@@ -585,7 +628,7 @@ function NavigationUrl({
     const pathNeedle = URL.parse(needle)?.pathname ?? needle;
     return title.toLowerCase().includes(needle) || path.toLowerCase().includes(pathNeedle);
   };
-  const groups = [
+  const groups: [string, Suggestion[]][] = [
     [
       "Links",
       [
@@ -593,8 +636,9 @@ function NavigationUrl({
         { title: "Free signup", url: "#/portal/signup/free" },
       ].filter(matches),
     ],
+    ["Pages", suggestions.pages.filter(matches).slice(0, 5)],
     ["Posts", suggestions.posts.filter(matches).slice(0, 5)],
-  ] as const;
+  ];
   const options = groups.flatMap(([, items]) => items);
   const open = term !== undefined && options.length > 0 && !disabled;
   const listId = id + "-suggestions";
@@ -697,7 +741,9 @@ function NavigationUrl({
                         onClick={() => select(option)}
                       >
                         <span className="block truncate">{option.title}</span>
-                        <span className="block truncate text-xs text-[#626d79]">{option.url}</span>
+                        <span className="block truncate text-xs text-[#626d79]">
+                          {option.description ?? option.url}
+                        </span>
                       </div>
                     );
                   })}

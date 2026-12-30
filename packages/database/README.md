@@ -11,9 +11,13 @@ Each [post](test/posts.test.ts) and [page](test/pages.test.ts) test starts a fre
 
 ## Contract and atomicity
 
-Apply migrations through [0035_publication_timezone.sql](migrations/0035_publication_timezone.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
+Apply migrations through [0036_publication_locale.sql](migrations/0036_publication_locale.sql) before using this repository. Existing rows default to posts with `showTitleAndFeatureImage` enabled. Use `createPostRepository(env.DB)` for posts and `createPostRepository(env.DB, "page")` for standalone pages. Pages publish to the web only. All statuses reserve their slugs across both types.
 
 [`availableSlug`](src/index.ts) looks up the first free candidate across that shared namespace in one statement. It tries the base, then `-2`, `-3` and so on, stopping at the first available number. Pass the record ID as the second argument when suggesting a slug or saving a title with a new slug. Only that record may reuse its own address. An edit with no slug retains the saved address. An explicit slug change alone keeps the old slug occupied during lookup. The unique index still rejects a competing write that takes the same slug before the batch commits. See the [D1 tests](test/pages.test.ts) and [local read costs](../../migration/remediation/G12d-draft-slugs.md#database-cost).
+
+### Publication locale
+
+Apply [0036](migrations/0036_publication_locale.sql) after 0035 on each local D1 database. The nonempty locale defaults to `en` for both new and existing rows. An active Owner or Administrator can update it independently of timezone. The [repository tests](test/publication.test.ts) check concurrent edits, rejected writes and the unchanged public settings projection. The [populated upgrade test](test/comment-reports.test.ts) retains a custom timezone, support address, discussion and report.
 
 ### Publication timezone
 
