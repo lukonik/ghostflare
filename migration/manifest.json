@@ -9346,7 +9346,8 @@
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
-          310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332
+          310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
+          336
         ],
         "operations": [
           {
@@ -16961,6 +16962,86 @@
             "target": "packages/parity/test/public-llms-index.test.ts · Confirm the article canonical and reject any draft title, slug or body in either route.",
             "gaps": ["G12"],
             "issues": [332]
+          },
+          {
+            "path": "ghost/core/server/models/user.js",
+            "operation": "Compare the Author profile update for a bare host and path with and without a numeric port against explicit HTTP",
+            "classification": "adapt",
+            "target": "packages/parity/test/author-website.test.ts · Check status, normalized website or validation error and a fresh read under the same Author.",
+            "gaps": ["G06"],
+            "issues": [330]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/authors-public.js",
+            "operation": "Read the published Author by slug before each profile edit and repeat the selected public fields",
+            "classification": "adapt",
+            "target": "packages/parity/test/author-website.test.ts · Check the first and warm responses for the same identity and website without staff fields.",
+            "gaps": ["G06"],
+            "issues": [330]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/users.test.js",
+            "operation": "Retain the Owner profile and previous valid website across malformed input and a forbidden edit",
+            "classification": "adapt",
+            "target": "packages/parity/test/author-website.test.ts · Check a separate Owner session and both projections after each refusal.",
+            "gaps": ["G06"],
+            "issues": [330]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/cache.js",
+            "operation": "Warm both author feeds and inspect the first reads after reversing only the order of the shared byline",
+            "classification": "adapt",
+            "target": "packages/parity/test/author-feed-order.test.ts · Send both reads before either repeat and before fetching the saved post.",
+            "gaps": ["G06"],
+            "issues": [333]
+          },
+          {
+            "path": "ghost/core/frontend/services/rss/generate-feed.js",
+            "operation": "Compare the channel identity and sole primary creator with stable article GUID and link on both author feeds",
+            "classification": "adapt",
+            "target": "packages/parity/test/author-feed-order.test.ts · Parse each XML document with namespace-aware creator and Atom checks.",
+            "gaps": ["G06"],
+            "issues": [333]
+          },
+          {
+            "path": "ghost/test/unit/frontend/services/rss/generate-feed.test.js",
+            "operation": "Verify one item per author and the changed primary creator after a revision-checked post update",
+            "classification": "adapt",
+            "target": "packages/parity/test/author-feed-order.test.ts · Alter the first reordered secondary response for creator and membership independently.",
+            "gaps": ["G06"],
+            "issues": [333]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Check the exact last character of a generated staff post excerpt before and after removing a complimentary grant",
+            "classification": "adapt",
+            "target": "packages/parity/test/comment-access-long.test.ts · Compare the first 500 characters of one paid paragraph and exclude the following suffix.",
+            "gaps": ["G06"],
+            "issues": [335]
+          },
+          {
+            "path": "ghost/test/e2e-api/members-comments/post-access.test.js",
+            "operation": "Distinguish published comment visibility from reader access to long paid text on both detail and thread reads",
+            "classification": "adapt",
+            "target": "packages/parity/test/comment-access-long.test.ts · Check the same reader after revocation and a guest against the full public relation and raw article.",
+            "gaps": ["G06"],
+            "issues": [335]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Check a locale-only Owner write and independent settings read before each fresh guest article visit",
+            "classification": "adapt",
+            "target": "packages/parity/test/discussion-locale.test.ts · Compare English, German and restored English while holding signup and discussion access fixed.",
+            "gaps": ["G05"],
+            "issues": [336]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/comments.js",
+            "operation": "Observe the publication locale supplied to guest comments through the visible sign-in action and document language",
+            "classification": "adapt",
+            "target": "packages/parity/test/discussion-locale.test.ts · Use the same public article and a separate guest for every read.",
+            "gaps": ["G05"],
+            "issues": [336]
           }
         ],
         "status": "in-progress",
@@ -17177,7 +17258,11 @@
           "#329 · G13a · migration/remediation/G13a-first-description.md · packages/parity/test/setup-description.test.ts · All seven cases matched for validation, repeat setup and restart. Both altered observations failed independently on each site. Strict Worker results still expose 21 welcome mail differences.",
           "#326 · G17a · migration/remediation/G17a-private-network.md · Two fresh projections per state on each site. The reference retained true for social_web and changed the calculated field from true to false and back. Both fields are absent on the Worker.",
           "#331 · G05c · migration/remediation/G05c-inactive-theme.md · Ghost removed bay with 204 and then returned NotFoundError. Worker returned two empty 404 responses and retained bay. The port marker and active identity survived. Four strict differences remain.",
-          "#332 · G12f · migration/remediation/G12f-public-index.md · The reference exposed the setting, both plain text indexes and the Markdown link. The Worker omitted the setting and returned HTML 404 on both paths. Four strict differences remain."
+          "#332 · G12f · migration/remediation/G12f-public-index.md · The reference exposed the setting, both plain text indexes and the Markdown link. The Worker omitted the setting and returned HTML 404 on both paths. Four strict differences remain.",
+          "#330 · G06d · migration/remediation/G06d-author-website.md · The bare host with port produced 200 and a prefixed HTTP URL on Ghost. Worker returned 422 and kept the prior website in Admin and both public reads. Portless and explicit inputs agreed.",
+          "#333 · G06e · migration/remediation/G06e-author-feed-order.md · Both sites preserved one item per archive and showed the new primary author immediately and on repeat. A separate Admin read confirmed the reversed order.",
+          "#335 · G06f · migration/remediation/G06f-long-excerpt.md · Staff saw character 500 but no later text on both sites. The same free reader and a guest retained the published root and public relation without protected text.",
+          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Ghost returned the saved locale each time. Three Worker reads and both successful write responses lacked the field. The German visit retained English."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -17391,7 +17476,11 @@
           "#329 · G13a · migration/remediation/G13a-first-description.md · Independent review checked validation before any write, the atomic insert, defaults, both multibyte boundaries, repeat denial and bounded inbox checks. Later delivery and concurrent setup remain unverified.",
           "#326 · G17a · migration/remediation/G17a-private-network.md · Independent review verified the full and grouped reads, changed calculations and saved choice. No hosted network or federation behavior was tested.",
           "#331 · G05c · migration/remediation/G05c-inactive-theme.md · Independent review checked the per-engine input, separate reader, list and active controls. Both targets detected changed responses and list membership. Keep #317 and the runtime deletion route separate.",
-          "#332 · G12f · migration/remediation/G12f-public-index.md · Independent review checked manual redirects, anonymous access, repeat consistency and the separate altered alias and entry or refusal. No indexing service or full export exercised."
+          "#332 · G12f · migration/remediation/G12f-public-index.md · Independent review checked manual redirects, anonymous access, repeat consistency and the separate altered alias and entry or refusal. No indexing service or full export exercised.",
+          "#330 · G06d · migration/remediation/G06d-author-website.md · Independent review checked the invited Author, stable slug, projected fields and both changed values. All four differences remain open.",
+          "#333 · G06e · migration/remediation/G06e-author-feed-order.md · Independent review checked the read sequence, channel identity and changed item and creator. Warm reads alone establish no cache hit.",
+          "#335 · G06f · migration/remediation/G06f-long-excerpt.md · Independent review checked the matched member identity, revocation, copied boundary, extra reader field and raw response controls. Other withdrawal cases remain open.",
+          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Independent review separated the setting omission from the two visible differences and verified continued access to the article and prompts."
         ]
       }
     },
@@ -20219,10 +20308,24 @@
         "classification": "adapt",
         "target": "Keep translations and browser registries. Replace disk reads with bundled locales and R2 theme resources. Check interpolation and English fallback.",
         "gaps": ["G05"],
-        "issues": [28, 29],
-        "status": "planned",
-        "evidence": [],
-        "review": []
+        "issues": [28, 29, 336],
+        "status": "in-progress",
+        "evidence": [
+          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Ghost displayed Einloggen on the German visit and Sign in on both English visits. Worker displayed Sign in throughout. Seven strict differences include the missing settings values."
+        ],
+        "review": [
+          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Independent review checked the pinned translation, accessible name and separate copied changes. German rendering with an actually saved locale is still untested on the Worker."
+        ],
+        "operations": [
+          {
+            "path": "packages/i18n/locales/de/comments.json",
+            "operation": "Check the pinned German guest sign-in label when the publication locale changes and returns to English",
+            "classification": "adapt",
+            "target": "packages/parity/test/discussion-locale.test.ts · Assert the exact accessible button name against the German translation and both English visits.",
+            "gaps": ["G05"],
+            "issues": [336]
+          }
+        ]
       }
     },
     {

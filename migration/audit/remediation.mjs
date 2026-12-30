@@ -11262,6 +11262,90 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 330,
+    finding: "G06d",
+    group: "ghost",
+    tests: ["author-website.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/user.js",
+        "Compare the Author profile update for a bare host and path with and without a numeric port against explicit HTTP",
+      ],
+      [
+        "ghost/core/server/api/endpoints/authors-public.js",
+        "Read the published Author by slug before each profile edit and repeat the selected public fields",
+      ],
+      [
+        "ghost/test/e2e-api/admin/users.test.js",
+        "Retain the Owner profile and previous valid website across malformed input and a forbidden edit",
+      ],
+    ],
+  },
+  {
+    issue: 333,
+    finding: "G06e",
+    group: "ghost",
+    tests: ["author-feed-order.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/services/rss/cache.js",
+        "Warm both author feeds and inspect the first reads after reversing only the order of the shared byline",
+      ],
+      [
+        "ghost/core/frontend/services/rss/generate-feed.js",
+        "Compare the channel identity and sole primary creator with stable article GUID and link on both author feeds",
+      ],
+      [
+        "ghost/test/unit/frontend/services/rss/generate-feed.test.js",
+        "Verify one item per author and the changed primary creator after a revision-checked post update",
+      ],
+    ],
+  },
+  {
+    issue: 335,
+    finding: "G06f",
+    group: "ghost",
+    tests: ["comment-access-long.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Check the exact last character of a generated staff post excerpt before and after removing a complimentary grant",
+      ],
+      [
+        "ghost/test/e2e-api/members-comments/post-access.test.js",
+        "Distinguish published comment visibility from reader access to long paid text on both detail and thread reads",
+      ],
+    ],
+  },
+  {
+    issue: 336,
+    finding: "G05e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Check a locale-only Owner write and independent settings read before each fresh guest article visit",
+      ],
+      [
+        "ghost/core/frontend/helpers/comments.js",
+        "Observe the publication locale supplied to guest comments through the visible sign-in action and document language",
+      ],
+    ],
+  },
+  {
+    issue: 336,
+    finding: "G05e",
+    group: "packages/i18n",
+    tests: ["discussion-locale.test.ts"],
+    operations: [
+      [
+        "packages/i18n/locales/de/comments.json",
+        "Check the pinned German guest sign-in label when the publication locale changes and returns to English",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

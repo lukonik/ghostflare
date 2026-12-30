@@ -243,6 +243,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05e · Guest discussion locale · [#336](https://github.com/lukonik/ghostflare/issues/336) · 30 December 2026.** The [locale comparison](remediation/G05e-discussion-locale.md) found seven strict differences. The Worker omits the setting from reads and writes. The German step kept the English document language and sign-in label. Translation with a saved German setting remains unverified.
+
 **G05c · Deleting an inactive custom theme · [#331](https://github.com/lukonik/ghostflare/issues/331) · 30 December 2026.** After a switch the [Owner deletion comparison](remediation/G05c-inactive-theme.md) found that Ghost removes the old theme and returns a typed error on repeat. The Worker retains it and returns two empty 404s. The new theme remains active on both sites.
 
 **G05a · Bundled Casper activation before uploads · [#317](https://github.com/lukonik/ghostflare/issues/317) · 29 December 2026.** The [bundled theme comparison](remediation/G05a-bundled-theme-activation.md) found Source 1.7.7 on both publications. Ghost also offered and activated Casper 5.12.5. The Worker listed only Source and refused Casper with 422. Casper, asset equivalence and gated rendering remain open.
@@ -296,6 +298,12 @@ The original tests covered anonymous and free-member sessions, short paragraphs 
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**G06f · Long staff excerpts after revocation · [#335](https://github.com/lukonik/ghostflare/issues/335) · 30 December 2026.** The [paid discussion comparison](remediation/G06f-long-excerpt.md) found the same 500-character excerpt for staff on both sites. Former subscribers and guests still saw the root comment without the excerpt or protected article text. Keep the separate withdrawal decision open.
+
+**G06e · Reordering a shared byline · [#333](https://github.com/lukonik/ghostflare/issues/333) · 30 December 2026.** Both [warm author feeds](remediation/G06e-author-feed-order.md) showed the new primary creator on their first response and again on repeat. Both retained the article and distinct channel identities. Other feeds and cache behavior remain open.
+
+**G06d · Author website with a port · [#330](https://github.com/lukonik/ghostflare/issues/330) · 30 December 2026.** The [website comparison](remediation/G06d-author-website.md) found four strict differences. The Worker refuses the bare host with a port and keeps the preceding value in Admin and both public reads. Explicit HTTP works.
 
 **G06a · A delayed Content list fill during withdrawal · [#318](https://github.com/lukonik/ghostflare/issues/318) · 29 December 2026.** The [delayed cache fill](remediation/G06a-cache-withdrawal.md) returned the withdrawn marker twice on explicitly configured Ghost after a real cache reset. Default Ghost omitted it. The Worker stored the late fill under the old revision and omitted the marker on both reads. Keep the revision guard pending policy review.
 
