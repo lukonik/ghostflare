@@ -9373,7 +9373,7 @@
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
-          336
+          336, 342
         ],
         "operations": [
           {
@@ -17068,6 +17068,38 @@
             "target": "packages/parity/test/discussion-locale.test.ts · Use the same public article and a separate guest for every read.",
             "gaps": ["G05"],
             "issues": [336]
+          },
+          {
+            "path": "ghost/core/server/services/email-analytics/email-analytics-service.ts",
+            "operation": "Replay a temporary recipient failure across two latest-event polls, then ingest a later delivery",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-temporary-failure.test.ts · Check counts at the receiver and distinguish a skipped event from storage deduplication.",
+            "gaps": ["G08"],
+            "issues": [342]
+          },
+          {
+            "path": "ghost/core/server/services/email-analytics/newsletter-email-analytics-batch-processor.js",
+            "operation": "Process a synthetic temporary failure without incrementing a newsletter’s failed count",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-temporary-failure.test.ts · Separate the provider payload from the Worker projection and check the same edition after each step.",
+            "gaps": ["G08"],
+            "issues": [342]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/newsletter-email-event-storage.js",
+            "operation": "Retain a temporary failure independently of the failed and delivered timestamps on the recipient",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-temporary-failure.test.ts · Check the included recipient and use read-only local observations where staff detail is unavailable.",
+            "gaps": ["G08"],
+            "issues": [342]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/emails.test.js",
+            "operation": "Browse the recorded failure with its recipient as the Owner before and after replay and delivery",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-temporary-failure.test.ts · Compare all three authorized detail reads with the ordinary email counts.",
+            "gaps": ["G08"],
+            "issues": [342]
           }
         ],
         "status": "in-progress",
@@ -17288,7 +17320,8 @@
           "#330 · G06d · migration/remediation/G06d-author-website.md · The bare host with port produced 200 and a prefixed HTTP URL on Ghost. Worker returned 422 and kept the prior website in Admin and both public reads. Portless and explicit inputs agreed.",
           "#333 · G06e · migration/remediation/G06e-author-feed-order.md · Both sites preserved one item per archive and showed the new primary author immediately and on repeat. A separate Admin read confirmed the reversed order.",
           "#335 · G06f · migration/remediation/G06f-long-excerpt.md · Staff saw character 500 but no later text on both sites. The same free reader and a guest retained the published root and public relation without protected text.",
-          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Ghost returned the saved locale each time. Three Worker reads and both successful write responses lacked the field. The German visit retained English."
+          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Ghost returned the saved locale each time. Three Worker reads and both successful write responses lacked the field. The German visit retained English.",
+          "#342 · G08d · migration/remediation/G08d-temporary-failure.md · Both sites kept zero failed and counted one delivery. Ghost kept one temporary 450. The Worker rejected the enriched event, acknowledged the supported projection without storing the diagnostic and returned three staff 404s."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -17506,7 +17539,8 @@
           "#330 · G06d · migration/remediation/G06d-author-website.md · Independent review checked the invited Author, stable slug, projected fields and both changed values. All four differences remain open.",
           "#333 · G06e · migration/remediation/G06e-author-feed-order.md · Independent review checked the read sequence, channel identity and changed item and creator. Warm reads alone establish no cache hit.",
           "#335 · G06f · migration/remediation/G06f-long-excerpt.md · Independent review checked the matched member identity, revocation, copied boundary, extra reader field and raw response controls. Other withdrawal cases remain open.",
-          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Independent review separated the setting omission from the two visible differences and verified continued access to the article and prompts."
+          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Independent review separated the setting omission from the two visible differences and verified continued access to the article and prompts.",
+          "#342 · G08d · migration/remediation/G08d-temporary-failure.md · Independent review verified the poll cursor, recipient identity, enriched rejection, supported projection, early return before storage and the limits of the read-only D1 inspection."
         ]
       }
     },

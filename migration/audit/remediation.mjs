@@ -11366,6 +11366,30 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 342,
+    finding: "G08d",
+    group: "ghost",
+    tests: ["newsletter-temporary-failure.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/email-analytics/email-analytics-service.ts",
+        "Replay a temporary recipient failure across two latest-event polls, then ingest a later delivery",
+      ],
+      [
+        "ghost/core/server/services/email-analytics/newsletter-email-analytics-batch-processor.js",
+        "Process a synthetic temporary failure without incrementing a newsletter’s failed count",
+      ],
+      [
+        "ghost/core/server/services/email-service/newsletter-email-event-storage.js",
+        "Retain a temporary failure independently of the failed and delivered timestamps on the recipient",
+      ],
+      [
+        "ghost/test/e2e-api/admin/emails.test.js",
+        "Browse the recorded failure with its recipient as the Owner before and after replay and delivery",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

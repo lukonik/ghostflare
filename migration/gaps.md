@@ -417,6 +417,8 @@ The Worker uses the current UTC publication setting. Its native date field follo
 
 ### G08
 
+**G08d · Temporary failure detail after delivery · [#342](https://github.com/lukonik/ghostflare/issues/342) · 30 December 2026.** The [recipient comparison](remediation/G08d-temporary-failure.md) found matching counts after a temporary failure, replay and delivery. Ghost retained the same diagnostic for staff throughout. The Worker refused the extra provider fields, acknowledged a smaller event without storing the failure and returned 404 for all three detail requests.
+
 **G08b · Video destinations · [#100](https://github.com/lukonik/ghostflare/issues/100) · 25 December 2026.** Three [newsletter previews](remediation/G03e-video-visibility.md#newsletter-links) and two local deliveries matched. Subscribers received direct links to the guest-only and paid-only clips. The public control linked to the draft or published article. The eight play and eight caption redirects retained their own destinations and attribution.
 
 **G08b · Recording links · [#99](https://github.com/lukonik/ghostflare/issues/99) · 25 December 2026.** Both sites [selected the same recordings](remediation/G03e-audio-visibility.md#newsletter-links) for three previews and two isolated deliveries. The five links on a restricted player led to the recording even when only guests lacked access. The public control led to the article. Preheaders, plaintext and 30 tracked redirects agreed. The unsubscribed control received nothing. This does not establish remote inbox rendering.
