@@ -58,13 +58,39 @@ test("A fractional offset crosses the year boundary", () => {
   expect(zone.list(instant)).toBe("at 00:35 (UTC+5:45) on 01 Jan 2027");
 });
 
+test.each([
+  ["Pacific/Auckland", "2027-09-25", "02:35", "2027-09-24T14:35:00.000Z", "02:35", "NZST"],
+  ["Pacific/Auckland", "2027-09-26", "02:35", "2027-09-25T14:35:00.000Z", "03:35", "NZDT"],
+  ["Pacific/Auckland", "2027-09-26", "04:35", "2027-09-25T15:35:00.000Z", "04:35", "NZDT"],
+  ["Pacific/Auckland", "2027-04-03", "02:35", "2027-04-02T13:35:00.000Z", "02:35", "NZDT"],
+  ["Pacific/Auckland", "2027-04-04", "02:35", "2027-04-03T13:35:00.000Z", "02:35", "NZDT"],
+  ["Pacific/Auckland", "2027-04-04", "04:35", "2027-04-03T16:35:00.000Z", "04:35", "NZST"],
+  ["Australia/Lord_Howe", "2027-10-03", "02:15", "2027-10-02T15:45:00.000Z", "02:45", "LHDT"],
+  ["Australia/Lord_Howe", "2027-04-04", "01:45", "2027-04-03T14:45:00.000Z", "01:45", "LHDT"],
+  ["UTC", "2028-02-29", "00:35", "2028-02-29T00:35:00.000Z", "00:35", "UTC"],
+])("Hold the minute in %s on %s at %s", (name, date, time, instant, resolved, label) => {
+  const zone = clock(name);
+  expect(zone.timestamp({ date, time, heldTime: true })).toBe(instant);
+  const fields = zone.fields(instant);
+  expect(fields).toEqual({ date, time: resolved, label });
+  expect(zone.timestamp({ ...fields, heldTime: true })).toBe(instant);
+});
+
+test("Entering a time on the target day retains the existing validation and occurrence", () => {
+  const zone = clock("Pacific/Auckland");
+  expect(zone.timestamp({ date: "2027-09-26", time: "02:35" })).toBeNull();
+  expect(zone.timestamp({ date: "2027-04-04", time: "02:35" })).toBe("2027-04-03T14:35:00.000Z");
+});
+
 test("Reject impossible calendar days and times before applying the offset", () => {
   const zone = clock("Pacific/Auckland");
   for (const date of ["2027-02-29", "2027-04-31", "2027-13-01", "2027-1-1", ""]) {
     expect(zone.timestamp({ date, time: "00:35" })).toBeNull();
+    expect(zone.timestamp({ date, time: "00:35", heldTime: true })).toBeNull();
   }
   for (const time of ["24:00", "23:60", "0:35", ""]) {
     expect(zone.timestamp({ date: "2027-04-04", time })).toBeNull();
+    expect(zone.timestamp({ date: "2027-04-04", time, heldTime: true })).toBeNull();
   }
   expect(zone.timestamp({ date: "2028-02-29", time: "00:35" })).toBe("2028-02-28T11:35:00.000Z");
 });

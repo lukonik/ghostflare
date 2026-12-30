@@ -11086,6 +11086,50 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 327,
+    finding: "G07b",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/date-time-picker.tsx",
+        "Reparse an accepted wall minute on a different publication date across a forward or backward offset change",
+      ],
+      [
+        "clients/admin/src/editor/date-time-picker.tsx",
+        "Distinguish an edit to the date from entering a new time when leaving the schedule fields",
+      ],
+      [
+        "clients/admin/src/editor/publish/components/publish-at-options.tsx",
+        "Keep the resolved fields and occurrence together across a web post date blur and an unchanged blur",
+      ],
+    ],
+  },
+  {
+    issue: 323,
+    finding: "G15a",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/layout/app-sidebar/nav-main.tsx",
+        "Keep the main View site link in Admin and expose the external destination as a separate action",
+      ],
+      [
+        "clients/admin/src/view-site/view-site.tsx",
+        "Mount the publication homepage with a stable version and the toolbar suppressed for each new visit",
+      ],
+      [
+        "clients/admin/src/layout/sidebar.acceptance.test.tsx",
+        "Keep the Site visit in the original tab across Back and Forward and guard an unsaved tag on departure",
+      ],
+      [
+        "clients/admin/src/private-site-login.acceptance.test.tsx",
+        "Reuse the private grant for two in-Admin site previews before an independent frontend page and draft preview",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

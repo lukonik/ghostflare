@@ -28,6 +28,8 @@ export function normalizeScheduleTime(time: string) {
 export interface ScheduleFieldsValue {
   date: string;
   time: string;
+  // A date edit reparses the held minute, including which occurrence of a fold to use.
+  heldTime?: boolean;
 }
 
 function clockFormatter(timeZone: string) {
@@ -75,11 +77,34 @@ export function scheduleClock({ settings }: SettingsResponse) {
     };
   }
 
-  function timestamp({ date, time }: ScheduleFieldsValue) {
+  function heldTimestamp(wall: number) {
+    const localWall = (instant: number) => {
+      const { date, time } = parts(instant);
+      return Date.parse(`${date}T${time}Z`);
+    };
+    // Start with the preceding day's offset so a repeated minute selects
+    // the first occurrence. Recheck for an offset change before this minute.
+    const prior = wall - 86400000;
+    const first = wall - (localWall(prior) - prior);
+    if (!Number.isFinite(first)) return null;
+    const jump = localWall(first) - wall;
+    if (!Number.isFinite(jump)) return null;
+    if (!jump) return new Date(first).toISOString();
+    const second = first - jump;
+    const actual = localWall(second);
+    if (actual === wall) return new Date(second).toISOString();
+    // In a gap the correction crosses back over the change. The first
+    // candidate carries the held minute forward by exactly that jump.
+    if (jump > 0 && actual === wall - jump) return new Date(first).toISOString();
+    return null;
+  }
+
+  function timestamp({ date, time, heldTime }: ScheduleFieldsValue) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
     const iso = `${date}T${time}:00.000Z`;
     const wall = Date.parse(iso);
     if (!Number.isFinite(wall) || new Date(wall).toISOString() !== iso) return null;
+    if (heldTime) return heldTimestamp(wall);
 
     // Start with the wall fields as UTC coordinates. Recheck the offset at the
     // resulting instant, which can be on the other side of a clock change.

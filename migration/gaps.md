@@ -373,6 +373,8 @@ The [moderation check](../packages/parity/test/comments-api.test.ts) repeats rea
 
 ### G07
 
+**G07b · Changing just the publication date · [#327](https://github.com/lukonik/ghostflare/issues/327) · 30 December 2026.** The web post picker now [resolves the held Auckland minute](remediation/G07b-held-time.md) on date blur. Both sites advance a skipped 02:35 to 03:35 and show the earlier occurrence for a repeated minute. Keep reverse edit order, mobile and confirmation separate.
+
 **G07b · Holding 02:35 across Auckland clock changes · [#307](https://github.com/lukonik/ghostflare/issues/307) · 29 December 2026.** The [desktop picker](remediation/G07b-scheduling-auckland-picker.md) moved the skipped minute to 03:35 NZDT on Ghost. The Worker rejected 02:35. For the repeated minute Ghost showed NZDT and the Worker showed NZST. Both recovered without writes. The interpretation of a changed date remains open.
 
 **G07b · Whole seconds at web confirmation · [#300](https://github.com/lukonik/ghostflare/issues/300) · 29 December 2026.** The [web schedule correction](remediation/G07b-web-confirmation.md) resolves the three early refusals after a post reaches review. Keep picker timing, pages, newsletter schedules, mobile, pending saves and clock changes separate.
@@ -622,6 +624,8 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
 ### G15
+
+**G15a · View site inside Admin · [#323](https://github.com/lukonik/ghostflare/issues/323) · 30 December 2026.** The primary link now [opens the local homepage in Admin](remediation/G15a-site-preview.md) at both widths. Back returns to Posts and Forward restores the frame. The external action stays separate. Keep other roles, onboarding and shell layout open.
 
 **G15a · Owner View site and browser history · [#313](https://github.com/lukonik/ghostflare/issues/313) · 29 December 2026.** The [Owner comparison](remediation/G15a-site-history.md) followed the primary View site link. Ghost navigated to an Admin preview. The Worker opened another tab and kept Posts underneath. Back, Forward, focus and the phone drawer differed. The navigation correction, dashboard, onboarding and other roles remain open.
 

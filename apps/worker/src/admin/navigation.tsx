@@ -7,7 +7,9 @@ import {
 } from "@ui-sdk/react/dialog";
 import { useQuery } from "@tanstack/react-query";
 import {
+  AppWindow,
   Ellipsis,
+  ExternalLink,
   File,
   Globe,
   LogOut,
@@ -94,12 +96,32 @@ function SidebarLinks({
           </NavLink>
         </div>
       )}
-      {site?.url && (
+      {site?.url && access.administrator && (
+        <div className="group/site relative">
+          <a
+            href="#/site"
+            aria-current={screen === "/site" ? "page" : undefined}
+            className={sidebarAction + " pr-10"}
+          >
+            <AppWindow size={iconSize} strokeWidth={1.5} aria-hidden /> View site
+          </a>
+          <a
+            href="/?admin=1"
+            aria-label="View site in new tab"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="absolute top-0 right-0 grid size-8 place-items-center rounded-full text-[#6b7280] opacity-0 group-hover/site:opacity-100 hover:bg-black/5 focus-visible:opacity-100"
+          >
+            <ExternalLink size={iconSize} strokeWidth={1.5} aria-hidden />
+          </a>
+        </div>
+      )}
+      {site?.url && !access.administrator && (
         <a
           href={site.url}
           target="_blank"
           rel="noopener noreferrer"
-          className={sidebarAction + (access.administrator ? "" : " mt-5")}
+          className={sidebarAction + " mt-5"}
         >
           <Globe size={iconSize} strokeWidth={1.5} aria-hidden /> View site
         </a>
@@ -308,7 +330,7 @@ export function AdminNavigation(props: NavigationProps) {
               id={sidebarId}
               data-admin-sidebar=""
               initialFocus={() => close.current}
-              finalFocus={() => toggle.current}
+              finalFocus={administrator && screen === "/site" ? "none" : () => toggle.current}
               className="fixed inset-y-0 left-0 z-40 w-[min(85vw,280px)] overflow-y-auto bg-[#f8f9f9] p-5 shadow-xl md:hidden"
               onClick={(event) => {
                 // Activating a link to the current route has no hash change.

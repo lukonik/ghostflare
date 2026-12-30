@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308, 313, 307, 324
+          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323
         ],
         "operations": [
           {
@@ -2584,6 +2584,62 @@
             "target": "packages/parity/test/staff-suspension.test.ts · Distinguish an unavailable Actions menu from the results of a separate status-only request.",
             "gaps": ["G02"],
             "issues": [324]
+          },
+          {
+            "path": "clients/admin/src/editor/date-time-picker.tsx",
+            "operation": "Reparse an accepted wall minute on a different publication date across a forward or backward offset change",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/schedule.ts · Use the publication clock to advance through a gap or choose the earlier occurrence at a fold after validating the input.",
+            "gaps": ["G07"],
+            "issues": [327]
+          },
+          {
+            "path": "clients/admin/src/editor/date-time-picker.tsx",
+            "operation": "Distinguish an edit to the date from entering a new time when leaving the schedule fields",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/schedule-fields.tsx · Identify the input that lost focus while keeping time entry normalization.",
+            "gaps": ["G07"],
+            "issues": [327]
+          },
+          {
+            "path": "clients/admin/src/editor/publish/components/publish-at-options.tsx",
+            "operation": "Keep the resolved fields and occurrence together across a web post date blur and an unchanged blur",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/publish.tsx · Preserve the held minute on date edits and display the resulting site clock fields without changing the separate time entry policy.",
+            "gaps": ["G07"],
+            "issues": [327]
+          },
+          {
+            "path": "clients/admin/src/layout/app-sidebar/nav-main.tsx",
+            "operation": "Keep the main View site link in Admin and expose the external destination as a separate action",
+            "classification": "port",
+            "target": "apps/worker/src/admin/navigation.tsx · Mark Site current and dismiss the phone drawer on the internal visit.",
+            "gaps": ["G15"],
+            "issues": [323]
+          },
+          {
+            "path": "clients/admin/src/view-site/view-site.tsx",
+            "operation": "Mount the publication homepage with a stable version and the toolbar suppressed for each new visit",
+            "classification": "port",
+            "target": "apps/worker/src/admin/site-preview.tsx · Resolve the frame from the same-origin root without reading a destination from the route.",
+            "gaps": ["G15"],
+            "issues": [323]
+          },
+          {
+            "path": "clients/admin/src/layout/sidebar.acceptance.test.tsx",
+            "operation": "Keep the Site visit in the original tab across Back and Forward and guard an unsaved tag on departure",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-site-history.test.ts · Follow the primary link at both widths and cancel keyboard navigation from an edited tag on desktop.",
+            "gaps": ["G15"],
+            "issues": [323]
+          },
+          {
+            "path": "clients/admin/src/private-site-login.acceptance.test.tsx",
+            "operation": "Reuse the private grant for two in-Admin site previews before an independent frontend page and draft preview",
+            "classification": "adapt",
+            "target": "packages/parity/test/private-preview.test.ts · Check the private headline at both widths, a separate bare root visit, Editor restrictions, guest gates and grant rotation.",
+            "gaps": ["G15"],
+            "issues": [323]
           }
         ],
         "status": "in-progress",
@@ -2674,7 +2730,9 @@
           "#308 · G18c · migration/remediation/G18c-user-preferences.md · packages/parity/host/test/edit-user-preferences.test.ts · Compare eleven predicates, eight JSON bodies and invalid JSON, concurrent calls, role isolation, exhaustion and request bytes.",
           "#313 · G15a · migration/remediation/G15a-site-history.md · packages/parity/test/admin-site-history.test.ts · Compare a real Owner click and two original-tab history actions after Tags and Posts. The Worker exposes a different history and no embedded preview.",
           "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · packages/parity/test/scheduling-auckland-picker.test.ts · Ghost advanced the gap and displayed the earlier fold abbreviation. The Worker refused the gap and showed the later abbreviation. Both recovered without changing the draft.",
-          "#324 · G02a · migration/remediation/G02a-author-suspension.md · packages/parity/test/staff-suspension.test.ts · Ghost canceled without writing and persisted two status changes. The Worker lacked the action and made no browser write."
+          "#324 · G02a · migration/remediation/G02a-author-suspension.md · packages/parity/test/staff-suspension.test.ts · Ghost canceled without writing and persisted two status changes. The Worker lacked the action and made no browser write.",
+          "#327 · G07b · migration/remediation/G07b-held-time.md · packages/parity/test/scheduling-auckland-picker.test.ts · Both sites showed valid 03:35 NZDT in the gap and 02:35 NZDT in the fold before recovery. The picker was dismissed without Continue. Worker units checked the instants and a half-hour change.",
+          "#323 · G15a · migration/remediation/G15a-site-preview.md · packages/parity/test/admin-site-history.test.ts · Both clients stayed in one tab at both widths. Back restored Posts, Forward restored Site and canceling navigation preserved an unsaved tag. The separate private frontend read and grant checks passed."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2765,7 +2823,9 @@
           "#308 · G18c · migration/remediation/G18c-user-preferences.md · Independent in-memory review checked 384 predicate combinations and nine valid payloads. The host checks add no upstream example count or HTTP claim.",
           "#313 · G15a · migration/remediation/G15a-site-history.md · Independent review checked private paired scenes and the separate Worker tab. Keep long-page scrolling, later navigation and other roles separate.",
           "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · Independent review checked the seven-day threshold, mutation guard and six private pairs. No persisted instant was inferred.",
-          "#324 · G02a · migration/remediation/G02a-author-suspension.md · Independent review checked real controls, request counts, role continuity and paired views. The suspended and restored states were unreachable on the Worker."
+          "#324 · G02a · migration/remediation/G02a-author-suspension.md · Independent review checked real controls, request counts, role continuity and paired views. The suspended and restored states were unreachable on the Worker.",
+          "#327 · G07b · migration/remediation/G07b-held-time.md · Independent code review checked date blur, time entry, both offset changes and retained guards. Six paired desktop views agreed on wall time, abbreviation and validity. Date format and surrounding labels differ.",
+          "#323 · G15a · migration/remediation/G15a-site-preview.md · Independent code review caught an unintended change to the Editor link. The revised comparison checks the old external destination and the Posts fallback. Paired review found differences in shell navigation, frame insets and the private badge."
         ]
       }
     },

@@ -455,19 +455,27 @@ export function PublishDialog({
     setSchedule(clock);
   }
 
-  function commitSchedule(value: ScheduleFieldsValue) {
+  function commitSchedule(value: ScheduleFieldsValue, field: "date" | "time") {
     if (!schedule) return;
+    const previous = acceptedFields.current;
     const next = {
-      date: value.date || acceptedFields.current.date,
-      time: value.time || acceptedFields.current.time,
+      date: value.date || previous.date,
+      time: value.time || previous.time,
     };
-    const iso = schedule.timestamp(next);
+    // Keep the chosen occurrence on a second blur without edits.
+    const heldTime =
+      type === "post" &&
+      !sendEmail &&
+      next.time === previous.time &&
+      (next.date === previous.date ? previous.heldTime : field === "date");
+    const iso = schedule.timestamp({ ...next, heldTime });
     if (!iso) {
       setFields(next);
       setTimingError('Use a valid date and a time in 24-hour format, such as "15:00".');
       return;
     }
-    acceptedFields.current = canScheduleAt(iso) ? next : schedule.earliestFields();
+    const resolved = heldTime ? { ...schedule.fields(iso), heldTime } : next;
+    acceptedFields.current = canScheduleAt(iso) ? resolved : schedule.earliestFields();
     setFields(acceptedFields.current);
     setTimingError("");
   }
@@ -849,8 +857,8 @@ export function PublishDialog({
                           compact
                           value={fields}
                           prefix="publish-schedule"
-                          onChange={(value) => {
-                            setFields(value);
+                          onChange={({ date, time }) => {
+                            setFields({ date, time });
                             setTimingError("");
                           }}
                           onCommit={commitSchedule}

@@ -183,21 +183,14 @@ async function visit(page: Page, guest: Page, label: string, checkMail: () => Pr
   await checkMail();
   expect(attempts).toBe(0);
   expect(observed.date).toBe(date);
-  // Ordinary Worker runs pin the observed differences. --mode strict always uses Ghost.
-  const knownDifference = worker && mode !== "strict";
-  const refused = gap && knownDifference;
   const minute = gap && mode === "changed" ? observed.time.slice(0, 4) + "6" : observed.time;
   const abbreviation =
     !gap && mode === "changed-zone" ? (observed.zone === "NZDT" ? "NZST" : "NZDT") : observed.zone;
-  expect.soft(minute, label + " wall minute").toBe(gap && !refused ? "03:35" : time);
-  expect
-    .soft(abbreviation, label + " abbreviation")
-    .toBe(refused ? "" : !gap && knownDifference ? "NZST" : "NZDT");
-  expect.soft(observed.dateInvalid, label + " invalid date").toBe(refused ? "true" : null);
-  expect.soft(observed.timeInvalid, label + " invalid time").toBe(refused ? "true" : null);
-  expect
-    .soft(observed.warnings, label + " warnings")
-    .toEqual(refused ? ['Use a valid date and a time in 24-hour format, such as "15:00".'] : []);
+  expect.soft(minute, label + " wall minute").toBe(gap ? "03:35" : time);
+  expect.soft(abbreviation, label + " abbreviation").toBe("NZDT");
+  expect.soft(observed.dateInvalid, label + " invalid date").toBeNull();
+  expect.soft(observed.timeInvalid, label + " invalid time").toBeNull();
+  expect.soft(observed.warnings, label + " warnings").toEqual([]);
 }
 
 test.each(["gap", "fold"])("Hold 02:35 while changing the Auckland date (%s)", async (label) => {

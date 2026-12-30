@@ -12,6 +12,7 @@ import { PublicationSettings } from "./publication-settings";
 import { usePrivateSiteLogin } from "./publication-query";
 import { TagScreen } from "./tags";
 import { AdminNavigation, postViews } from "./navigation";
+import { SitePreview } from "./site-preview";
 import { Members } from "./members";
 import { TierSettings } from "./tiers/settings";
 import { Comments } from "./comments";
@@ -151,6 +152,7 @@ export function Admin() {
     } else if (!data.staff && !signupScreen && !["/signin", "/signin/verify"].includes(screen)) {
       if (
         screen.startsWith("/posts") ||
+        screen === "/site" ||
         pagesScreen ||
         tagsScreen ||
         membersScreen ||
@@ -218,6 +220,7 @@ export function Admin() {
 
   const staff = data.staff;
   const access = staffAccess(staff);
+  const siteScreen = screen === "/site" && access.administrator;
   const ownStaffProfile = staffScreen && isOwnStaffProfile(staff, screen);
   const type = editor?.[1].toLowerCase() === "page" || pagesScreen ? "page" : "post";
   if (ownStaffProfile && !access.staffSettings) {
@@ -252,6 +255,7 @@ export function Admin() {
       ? postViews.find((view) => view.status === params.get("type"))?.status
       : undefined;
   const postsActive =
+    !siteScreen &&
     !pagesScreen &&
     !tagsScreen &&
     !membersScreen &&
@@ -272,7 +276,9 @@ export function Admin() {
         settingsActive={publicationScreen}
         analyticsActive={analyticsScreen}
       />
-      {staffScreen && access.staffSettings ? (
+      {siteScreen ? (
+        <SitePreview key={staff.id} />
+      ) : staffScreen && access.staffSettings ? (
         <StaffPanel
           key={staff.id}
           staff={staff}

@@ -21,7 +21,7 @@ export function ScheduleFields({
   value: ScheduleFieldsValue;
   prefix: "publish-schedule" | "settings-publish";
   onChange?: (value: ScheduleFieldsValue) => void;
-  onCommit?: (value: ScheduleFieldsValue) => void;
+  onCommit?: (value: ScheduleFieldsValue, field: "date" | "time") => void;
   error?: string;
   dateRef?: Ref<HTMLInputElement>;
   timeRef?: Ref<HTMLInputElement>;
@@ -49,7 +49,7 @@ export function ScheduleFields({
             data-testid={`${prefix}-date`}
             value={value.date}
             onChange={(event) => onChange?.({ ...value, date: event.currentTarget.value })}
-            onBlur={(event) => onCommit?.({ ...value, date: event.currentTarget.value })}
+            onBlur={(event) => onCommit?.({ ...value, date: event.currentTarget.value }, "date")}
           />
         </label>
         <label className="relative min-w-0 text-xs text-gray-700">
@@ -77,7 +77,10 @@ export function ScheduleFields({
               value={value.time}
               onChange={(event) => onChange?.({ ...value, time: event.currentTarget.value })}
               onBlur={(event) =>
-                onCommit?.({ ...value, time: normalizeScheduleTime(event.currentTarget.value) })
+                onCommit?.(
+                  { ...value, time: normalizeScheduleTime(event.currentTarget.value) },
+                  "time",
+                )
               }
             />
           </span>

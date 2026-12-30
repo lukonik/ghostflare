@@ -94,20 +94,35 @@ test("Staff sign in to the private frontend once per Admin load for site and pos
   await owner.reload();
   await posts(owner);
   await login(attempts, 1, origin, code);
-  // The Worker currently opens a new tab. Ghost shows the site in a frame.
-  const view = owner.getByText("View site", { exact: true });
-  const article = worker
-    ? await Promise.all([owner.context().waitForEvent("page"), view.click()]).then(([page]) => page)
-    : await owner.context().newPage();
-  if (!worker) {
+  const view = owner.getByRole("link", { name: "View site", exact: true });
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    await owner.setViewportSize(viewport);
+    if (viewport.width === 390)
+      await owner.getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
     await view.click();
+    await owner.waitForURL(origin + "/ghost/#/site");
     await owner
       .frameLocator('iframe[title="Site preview"]')
       .getByText(fixture.title, { exact: true })
       .first()
       .waitFor();
-    await article.goto("/");
+    expect(owner.context().pages()).toHaveLength(1);
+    expect(attempts.length, "Private frames reuse the Admin load's grant").toBe(1);
+    if (process.env.PARITY_PRIVATE_SCREENSHOTS === "1") {
+      await owner.screenshot({
+        path: `test-results/private-preview/${worker ? "worker" : "ghost"}-${viewport.width}.png`,
+        animations: "disabled",
+      });
+    }
+    await owner.goBack();
+    await posts(owner);
   }
+  // Read the bare homepage independently, without the Admin frame parameters.
+  const article = await owner.context().newPage();
+  await article.goto("/");
   await article.waitForURL(origin + "/");
   expect(new URL(article.url()).pathname).toBe("/");
   await article.getByText(fixture.title, { exact: true }).first().waitFor();
@@ -127,6 +142,16 @@ test("Staff sign in to the private frontend once per Admin load for site and pos
   await editor.goto("/ghost/#/posts");
   await posts(editor);
   await login(editorAttempts, 1, origin, code);
+  if (worker) {
+    const editorView = editor.getByRole("link", { name: "View site", exact: true });
+    expect(await editorView.getAttribute("href")).toBe(origin + "/");
+    expect(await editorView.getAttribute("target")).toBe("_blank");
+    await editor.goto("/ghost/#/site");
+    await posts(editor);
+    await editor.locator('a[href="#/posts/"][aria-current="page"]:visible').first().waitFor();
+    expect(await editor.locator('iframe[title="Site preview"]').count()).toBe(0);
+    expect(editorAttempts.length).toBe(1);
+  }
   expect((await editor.request.post(settings + "access_code/regenerate/")).status()).toBe(403);
   expect(
     (
