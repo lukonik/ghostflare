@@ -10,7 +10,7 @@ type Message = {
   invitationLink?: string;
 };
 
-type Outcome = "accepted" | "rejected" | "throttled" | "disconnected";
+type Outcome = "accepted" | "accepted-null-id" | "rejected" | "throttled" | "disconnected";
 export interface BulkAttempt {
   to: string;
   subject: string;
@@ -102,6 +102,7 @@ async function mailgunEnvelope(
 
 function bulkMailbox(newsletterAnalytics: boolean) {
   const attempts: BulkAttempt[] = [];
+  const acceptances: { to: string; subject: string; receipt: boolean }[] = [];
   let events: MailgunEvent[] = [];
   const outcomes = new Map<string, Outcome>();
   const held = new Map<string, { promise: Promise<void>; release: () => void }>();
@@ -161,7 +162,9 @@ function bulkMailbox(newsletterAnalytics: boolean) {
         const { to, outcome, hold } = JSON.parse((await requestBody(request, 4096)).toString());
         if (
           !syntheticAddress(to) ||
-          !["accepted", "rejected", "throttled", "disconnected"].includes(outcome)
+          !["accepted", "accepted-null-id", "rejected", "throttled", "disconnected"].includes(
+            outcome,
+          )
         ) {
           throw new Error("Invalid provider control");
         }
@@ -179,7 +182,7 @@ function bulkMailbox(newsletterAnalytics: boolean) {
         return;
       }
       if (request.url === "/bulk-mail/attempts/" && request.method === "GET") {
-        replyJson(response, 200, { attempts, waiting: [...waiting] });
+        replyJson(response, 200, { attempts, acceptances, waiting: [...waiting] });
         return;
       }
       if (request.method !== "POST") {
@@ -225,8 +228,17 @@ function bulkMailbox(newsletterAnalytics: boolean) {
       const outcome = outcomes.get(envelope.to) ?? "accepted";
       // Do not deduplicate at the fixture. Duplicate submissions must appear in the evidence.
       attempts.push({ ...envelope, outcome });
+      if (outcome === "accepted" || outcome === "accepted-null-id") {
+        acceptances.push({
+          to: envelope.to,
+          subject: envelope.subject,
+          receipt: outcome === "accepted",
+        });
+      }
       if (outcome === "disconnected") {
         response.destroy();
+      } else if (outcome === "accepted-null-id") {
+        replyJson(response, 200, { id: null, message: "Queued" });
       } else if (outcome === "rejected") {
         replyJson(response, 400, { message: "Synthetic provider rejection" });
       } else if (outcome === "throttled") {

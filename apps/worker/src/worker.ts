@@ -12,6 +12,7 @@ import { adminPosts } from "./posts/admin";
 import { notifyScheduledPosts } from "./webhooks/delivery";
 import { deliverEmails, recoverEmails } from "./posts/delivery";
 import { siteRoute } from "./private-site";
+import { handleRedirects, publicRedirect } from "./redirects";
 import { contentApi } from "./posts/content-api";
 import { preview, previewSource, publicPage } from "./posts/public";
 
@@ -27,6 +28,7 @@ async function adminResponse(
   if (new URL(request.url).pathname === "/ghost/api/admin/themes/source/preview/")
     return previewSource(request, env, actor);
   return (
+    (await handleRedirects(request, env.THEMES, actor.role)) ??
     (await adminPosts(request, env, actor, execution)) ??
     (await handleMedia(request, env, actor)) ??
     (await handleThemes(request, env, actor)) ??
@@ -125,7 +127,8 @@ export default {
       if (pathname.startsWith("/p/") && pathname !== "/p/") return preview(page, env);
       if (page.method !== "GET" && page.method !== "HEAD")
         return new Response(null, { status: 405 });
-      return publicPage(page, env, privateSite);
+      // A redirect is public routing, subject to the same private-site gate.
+      return (await publicRedirect(page, env.THEMES)) ?? publicPage(page, env, privateSite);
     });
   },
 };

@@ -1,5 +1,7 @@
 # Redirect uploads, capture groups and rollback
 
+**Update, 30 December 2026.** [Temporary same-site redirects](G12e-temporary-redirects.md) now pass the upload, download, rollback and restart checks. Use the new reproduction steps for the current Worker. The results below describe the original comparison.
+
 [Phase 8.5 · #310](https://github.com/lukonik/ghostflare/issues/310) · 29 December 2026 · [G12e](../gaps.md#g12) · Stories 15, 16, 23 and 26 · Requires #27 and #29.
 
 **Ghost kept the last valid rule through a malformed upload and restart. The Worker lacks the Owner upload and download handlers.** The Worker’s slash redirect is independent of the uploaded rule.

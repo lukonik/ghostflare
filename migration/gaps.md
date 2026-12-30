@@ -417,6 +417,8 @@ The Worker uses the current UTC publication setting. Its native date field follo
 
 ### G08
 
+**G08c · Accepted newsletter without a receipt · [#341](https://github.com/lukonik/ghostflare/issues/341) · 30 December 2026.** With [two locally accepted editions](remediation/G08c-null-receipt.md), Ghost reported both submitted. The Worker reported the edition without a receipt as failed and ineligible for retry. Status and saved edition differed at four points. Neither publication repeated either attempt after restart and two more ticks. Delivery policy remains open.
+
 **G08d · Temporary failure detail after delivery · [#342](https://github.com/lukonik/ghostflare/issues/342) · 30 December 2026.** The [recipient comparison](remediation/G08d-temporary-failure.md) found matching counts after a temporary failure, replay and delivery. Ghost retained the same diagnostic for staff throughout. The Worker refused the extra provider fields, acknowledged a smaller event without storing the failure and returned 404 for all three detail requests.
 
 **G08b · Video destinations · [#100](https://github.com/lukonik/ghostflare/issues/100) · 25 December 2026.** Three [newsletter previews](remediation/G03e-video-visibility.md#newsletter-links) and two local deliveries matched. Subscribers received direct links to the guest-only and paid-only clips. The public control linked to the draft or published article. The eight play and eight caption redirects retained their own destinations and attribution.
@@ -504,6 +506,10 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12h · Legacy AMP suffix on a Content API page slug · [#337](https://github.com/lukonik/ghostflare/issues/337) · 30 December 2026.** On [keyed GET and HEAD requests](remediation/G12h-content-amp.md), Ghost redirected twice per method to the path relative to the Content API mount and preserved the exact search. The Worker returned four 404s. Both denied anonymous requests without disclosing the key. Redirect and cache policy remain open.
+
+**G12e · Temporary same-site redirects · [#334](https://github.com/lukonik/ghostflare/issues/334) · 30 December 2026.** The [bounded YAML upload](remediation/G12e-temporary-redirects.md) now replaces the active file in one R2 write. Ghost and the Worker kept the last valid capture through denied and malformed uploads and a restart. Both returned the same active redirects attachment before and after the export requests. The Worker still lacks the routes download and ZIP export. Seven strict export differences remain.
 
 **G12f · Public llms.txt index and alias · [#332](https://github.com/lukonik/ghostflare/issues/332) · 30 December 2026.** Ghost serves the same [public index](remediation/G12f-public-index.md) at both URLs. The Worker omits the setting and returns an HTML 404 on both routes. Four strict differences remain. Full text, private sites and notifications are separate.
 

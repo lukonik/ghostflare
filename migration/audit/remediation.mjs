@@ -11390,6 +11390,86 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 334,
+    finding: "G12e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Route redirect uploads and downloads through staff authentication and the integration allowlist",
+      ],
+      [
+        "ghost/core/server/web/api/middleware/upload.js",
+        "Require a single named redirects file with a case-insensitive YAML extension and an accepted media type",
+      ],
+      [
+        "ghost/core/server/api/endpoints/redirects.js",
+        "Authorize temporary redirect upload and attachment download under the current staff role",
+      ],
+      [
+        "ghost/core/server/services/custom-redirects/redirect-config-parser.ts",
+        "Parse and serialize a bounded 302 mapping with literal same-site targets and one optional capture",
+      ],
+      [
+        "ghost/core/server/services/custom-redirects/redirects-service.ts",
+        "Replace validated temporary rules together and recover the same routing table on restart",
+      ],
+      [
+        "ghost/core/server/web/shared/dynamic-redirect-manager.js",
+        "Match an anchored literal slug or lowercase capture and forward query parameters on temporary redirects",
+      ],
+      [
+        "ghost/test/e2e-api/admin/redirects.test.js",
+        "Check accepted and refused replacements through restart across staff sessions and tokens",
+      ],
+      [
+        "ghost/core/server/data/exporter/site-exporter.ts",
+        "Compare the active redirects download on either side of the routes-only export requests",
+      ],
+    ],
+  },
+  {
+    issue: 337,
+    finding: "G12h",
+    group: "ghost",
+    tests: ["content-amp.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/content/middleware.js",
+        "Authenticate anonymous and keyed Content page requests before AMP handling in both rounds",
+      ],
+      [
+        "ghost/core/server/web/shared/middleware/pretty-urls.js",
+        "Distinguish a trailing AMP page slug from an ordinary unknown slug on a mounted Content endpoint",
+      ],
+      [
+        "ghost/core/server/web/shared/middleware/redirect-amp-urls.ts",
+        "Remove the AMP suffix from the mounted page path and preserve the exact search on the same origin",
+      ],
+    ],
+  },
+  {
+    issue: 341,
+    finding: "G08c",
+    group: "ghost",
+    tests: ["newsletter-null-receipt.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/email-service/mailgun-email-provider.js",
+        "Distinguish a successful submission with a null provider ID from a lost response",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Inspect persisted editions after accepting one submission with a receipt and one without it",
+      ],
+      [
+        "ghost/core/server/services/email-service/sending-status.ts",
+        "Compare submitting progress and retry eligibility before and after restarting an accepted newsletter without a receipt",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

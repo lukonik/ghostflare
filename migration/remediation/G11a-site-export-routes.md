@@ -1,5 +1,7 @@
 # Routes-only Admin exports
 
+**Update, 30 December 2026.** The [redirects attachment](G12e-temporary-redirects.md) now matches before and after the export requests. Seven strict Worker differences remain across the routes file and export requests. The original nine observations follow.
+
 [Phase 8.5 · #314](https://github.com/lukonik/ghostflare/issues/314) · 29 December 2026 · [G11a](../gaps.md#g11) · Stories 2, 3, 23 and 26 · Requires #40 and #43.
 
 **Ghost returned the same two routing files whether the Owner selected routes once or twice.** The Worker denied the guest but returned 404 on every authenticated export request. Neither active YAML download was available there.

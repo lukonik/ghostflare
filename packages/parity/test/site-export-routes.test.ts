@@ -9,7 +9,7 @@ import { admin, withMemberPublication, worker } from "../member-helpers";
 const download = "exports/download/?components=";
 const routes = "settings/routes/yaml/";
 const mode = import.meta.env.MODE;
-// Authenticated requests currently fall through the Worker Admin router.
+// The routes YAML and authenticated export requests still fall through.
 // Use --mode strict to compare each of them with Ghost instead.
 const missing = worker && mode !== "strict";
 
@@ -69,7 +69,17 @@ test("Routes-only site export and duplicate component", async () => {
         expect(draft).toMatchObject({ title: fixture.title, status: "draft" });
         async function downloadYaml(path: string) {
           const response = await owner.get(admin + path, { maxRedirects: 0 });
-          if (missing) await missingEndpoint(response, stage + path);
+          if (path !== routes) {
+            expect(response.status(), stage + path).toBe(200);
+            expect(response.headers()["content-disposition"]).toBe(
+              'Attachment; filename="redirects.yaml"',
+            );
+            expect(await response.body()).toEqual(
+              Buffer.from(
+                "# See https://docs.ghost.org/themes/routing/#redirects\n301: {}\n302: {}\n",
+              ),
+            );
+          } else if (missing) await missingEndpoint(response, stage + path);
           else expect.soft(response.status(), stage + path).toBe(200);
           return response.body();
         }

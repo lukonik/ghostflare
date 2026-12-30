@@ -9373,7 +9373,7 @@
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
-          336, 342
+          336, 342, 334, 337, 341
         ],
         "operations": [
           {
@@ -17100,6 +17100,118 @@
             "target": "packages/parity/test/newsletter-temporary-failure.test.ts · Compare all three authorized detail reads with the ordinary email counts.",
             "gaps": ["G08"],
             "issues": [342]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Route redirect uploads and downloads through staff authentication and the integration allowlist",
+            "classification": "port",
+            "target": "apps/worker/src/worker.ts · Dispatch after authentication and reserve API, media and reader paths before public redirects.",
+            "gaps": ["G12"],
+            "issues": [334]
+          },
+          {
+            "path": "ghost/core/server/web/api/middleware/upload.js",
+            "operation": "Require a single named redirects file with a case-insensitive YAML extension and an accepted media type",
+            "classification": "port",
+            "target": "apps/worker/src/redirects.ts · Check the whole bounded multipart body and refuse additional files before replacing rules.",
+            "gaps": ["G12"],
+            "issues": [334]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/redirects.js",
+            "operation": "Authorize temporary redirect upload and attachment download under the current staff role",
+            "classification": "port",
+            "target": "apps/worker/src/redirects.ts · Return private responses and invalidate only after a successful write.",
+            "gaps": ["G12"],
+            "issues": [334]
+          },
+          {
+            "path": "ghost/core/server/services/custom-redirects/redirect-config-parser.ts",
+            "operation": "Parse and serialize a bounded 302 mapping with literal same-site targets and one optional capture",
+            "classification": "replace",
+            "target": "apps/worker/src/redirects.ts · Use a fixed grammar for the measured subset. Exclude external targets and arbitrary regular expressions.",
+            "gaps": ["G12"],
+            "issues": [334]
+          },
+          {
+            "path": "ghost/core/server/services/custom-redirects/redirects-service.ts",
+            "operation": "Replace validated temporary rules together and recover the same routing table on restart",
+            "classification": "replace",
+            "target": "apps/worker/src/redirects.ts · Read the publication’s private settings object on each eligible request and replace it in one put.",
+            "gaps": ["G12"],
+            "issues": [334]
+          },
+          {
+            "path": "ghost/core/server/web/shared/dynamic-redirect-manager.js",
+            "operation": "Match an anchored literal slug or lowercase capture and forward query parameters on temporary redirects",
+            "classification": "port",
+            "target": "apps/worker/src/redirects.ts · Resolve GET and HEAD behind the site gate, preserving normal handling of unrelated paths.",
+            "gaps": ["G12"],
+            "issues": [334]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/redirects.test.js",
+            "operation": "Check accepted and refused replacements through restart across staff sessions and tokens",
+            "classification": "adapt",
+            "target": "packages/parity/test/redirect-yaml.test.ts · Compare status, exact attachment bytes, capture, cache and unrelated requests.",
+            "gaps": ["G12"],
+            "issues": [334]
+          },
+          {
+            "path": "ghost/core/server/data/exporter/site-exporter.ts",
+            "operation": "Compare the active redirects download on either side of the routes-only export requests",
+            "classification": "adapt",
+            "target": "packages/parity/test/site-export-routes.test.ts · Check the default attachment independently of the routes file and both ZIP responses.",
+            "gaps": ["G12"],
+            "issues": [334]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/content/middleware.js",
+            "operation": "Authenticate anonymous and keyed Content page requests before AMP handling in both rounds",
+            "classification": "adapt",
+            "target": "packages/parity/test/content-amp.test.ts · Alternate identities and check anonymous bodies and headers for the publication key.",
+            "gaps": ["G12"],
+            "issues": [337]
+          },
+          {
+            "path": "ghost/core/server/web/shared/middleware/pretty-urls.js",
+            "operation": "Distinguish a trailing AMP page slug from an ordinary unknown slug on a mounted Content endpoint",
+            "classification": "adapt",
+            "target": "packages/parity/test/content-amp.test.ts · Compare GET and HEAD with redirection disabled, including response type, version, cache and body presence.",
+            "gaps": ["G12"],
+            "issues": [337]
+          },
+          {
+            "path": "ghost/core/server/web/shared/middleware/redirect-amp-urls.ts",
+            "operation": "Remove the AMP suffix from the mounted page path and preserve the exact search on the same origin",
+            "classification": "adapt",
+            "target": "packages/parity/test/content-amp.test.ts · Compare the destination as a Boolean without retaining a Location header or key.",
+            "gaps": ["G12"],
+            "issues": [337]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/mailgun-email-provider.js",
+            "operation": "Distinguish a successful submission with a null provider ID from a lost response",
+            "classification": "adapt",
+            "target": "packages/parity/staff-mail.ts · Record local acceptance before returning either a normal receipt or a null ID.",
+            "gaps": ["G08"],
+            "issues": [341]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Inspect persisted editions after accepting one submission with a receipt and one without it",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-null-receipt.test.ts · Retain one edition per post and one attempt and acceptance per subject across restart and two empty slots.",
+            "gaps": ["G08"],
+            "issues": [341]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/sending-status.ts",
+            "operation": "Compare submitting progress and retry eligibility before and after restarting an accepted newsletter without a receipt",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-null-receipt.test.ts · Read both staff status objects at four checkpoints and compare each with the saved edition.",
+            "gaps": ["G08"],
+            "issues": [341]
           }
         ],
         "status": "in-progress",
@@ -17321,7 +17433,10 @@
           "#333 · G06e · migration/remediation/G06e-author-feed-order.md · Both sites preserved one item per archive and showed the new primary author immediately and on repeat. A separate Admin read confirmed the reversed order.",
           "#335 · G06f · migration/remediation/G06f-long-excerpt.md · Staff saw character 500 but no later text on both sites. The same free reader and a guest retained the published root and public relation without protected text.",
           "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Ghost returned the saved locale each time. Three Worker reads and both successful write responses lacked the field. The German visit retained English.",
-          "#342 · G08d · migration/remediation/G08d-temporary-failure.md · Both sites kept zero failed and counted one delivery. Ghost kept one temporary 450. The Worker rejected the enriched event, acknowledged the supported projection without storing the diagnostic and returned three staff 404s."
+          "#342 · G08d · migration/remediation/G08d-temporary-failure.md · Both sites kept zero failed and counted one delivery. Ghost kept one temporary 450. The Worker rejected the enriched event, acknowledged the supported projection without storing the diagnostic and returned three staff 404s.",
+          "#334 · G12e · migration/remediation/G12e-temporary-redirects.md · All ten earlier redirect differences cleared. Malformed YAML, extra files, a bare extension and unauthorized requests left the 37-byte file active. Uppercase extension replacement, two captures, a literal, HEAD and query normalization matched. Seven routes and export differences remain.",
+          "#337 · G12h · migration/remediation/G12h-content-amp.md · Four keyed AMP observations differed. Ghost returned 301 with the original search on the mounted path. The Worker treated the slug as missing. All anonymous 403s, ordinary keyed 404s and empty HEAD bodies matched.",
+          "#341 · G08c · migration/remediation/G08c-null-receipt.md · The same two attempts and acceptances persisted. Only the null-ID edition differed in eight strict checks. Ghost reported submitted with one completed. The Worker reported failed with zero completed and retry disabled."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -17540,7 +17655,10 @@
           "#333 · G06e · migration/remediation/G06e-author-feed-order.md · Independent review checked the read sequence, channel identity and changed item and creator. Warm reads alone establish no cache hit.",
           "#335 · G06f · migration/remediation/G06f-long-excerpt.md · Independent review checked the matched member identity, revocation, copied boundary, extra reader field and raw response controls. Other withdrawal cases remain open.",
           "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Independent review separated the setting omission from the two visible differences and verified continued access to the article and prompts.",
-          "#342 · G08d · migration/remediation/G08d-temporary-failure.md · Independent review verified the poll cursor, recipient identity, enriched rejection, supported projection, early return before storage and the limits of the read-only D1 inspection."
+          "#342 · G08d · migration/remediation/G08d-temporary-failure.md · Independent review verified the poll cursor, recipient identity, enriched rejection, supported projection, early return before storage and the limits of the read-only D1 inspection.",
+          "#334 · G12e · migration/remediation/G12e-temporary-redirects.md · Independent review checked staff and integration boundaries, rollback, the private-site cache override, all four altered observations and the unchanged ZIP checks. Broader syntax, custom routes and permalink precedence remain open.",
+          "#337 · G12h · migration/remediation/G12h-content-amp.md · Independent review confirmed authentication order, exact search and mounted path checks, anonymous key exclusion and sanitized output. Redirect handling outside the API prefix remains a policy question.",
+          "#341 · G08c · migration/remediation/G08c-null-receipt.md · Independent review checked acceptance before reply, compatibility with other capture readers, the saved edition and the same receiver across both ticks. No delivery policy changed."
         ]
       }
     },
