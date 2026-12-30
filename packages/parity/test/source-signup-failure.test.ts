@@ -8,7 +8,6 @@ import { sequence, signupRetry, signupVisit } from "../source-signup-expiry";
 import { pinnedPortal } from "../subscriber-browsers";
 
 const changed = import.meta.env.MODE === "changed";
-const reference = !worker || import.meta.env.MODE === "strict";
 const client = worker ? "worker" : pinnedPortal ? "pin" : "ghost";
 
 test.each(viewports)("Failed replacement signup / $width", async (viewport) => {
@@ -21,16 +20,15 @@ test.each(viewports)("Failed replacement signup / $width", async (viewport) => {
       const { notice } = sourceNotice(reader);
       const portal = portalRoot(reader);
       async function capture(step: string) {
-        if (step === "sent") {
-          expect
-            .soft(
-              changed ||
-                (await portal
-                  .locator('[role="alert"], [data-testid="popup-notification-error"]')
-                  .isVisible()),
-              "Failure cleared on confirmation",
+        if (step === "dismissed" || step === "sent") {
+          const notices = portal
+            .locator(
+              '[role="alert"], [data-testid="popup-notification-error"], [aria-label="Close notification"]',
             )
-            .toBe(false);
+            .filter({ visible: true });
+          expect.soft(changed ? 1 : await notices.count(), step + " failure cleared").toBe(0);
+        }
+        if (step === "sent") {
           expect
             .soft(changed ? 1 : await portal.locator("input").count(), "No code challenge")
             .toBe(0);
@@ -60,24 +58,20 @@ test.each(viewports)("Failed replacement signup / $width", async (viewport) => {
       await fail();
 
       const popup = portal.getByTestId("popup-notification-error");
-      const error = worker ? portal.getByRole("alert") : popup.locator("p");
+      const error = worker ? popup.getByRole("alert") : popup.locator("p");
       const close = portal.getByRole("button", { name: "Close notification", exact: true });
-      const action = worker ? submit : portal.getByRole("button", { name: "Retry", exact: true });
+      const action = portal.getByRole("button", { name: "Retry", exact: true });
       await error.waitFor();
-      await action.waitFor();
-      const message = reference
-        ? "Failed to sign up, please try again"
-        : "We couldn't send the link. Please try again.";
-      expect.soft(changed ? "" : await error.innerText(), "Failure text").toBe(message);
       expect
-        .soft(changed ? !reference : await close.isVisible(), "Dismissible failure")
-        .toBe(reference);
+        .soft(changed ? "" : await error.innerText(), "Failure text")
+        .toBe("Failed to sign up, please try again");
+      expect.soft(!changed && (await close.isVisible()), "Dismissible failure").toBe(true);
       async function retained(step: string) {
         const button = step === "failed" ? action : submit;
         await button.waitFor();
         expect
           .soft(changed ? "" : await button.innerText(), step + " action")
-          .toBe(step === "failed" && reference ? "Retry" : "Sign up");
+          .toBe(step === "failed" ? "Retry" : "Sign up");
         await check(step, "first");
         expect
           .soft(
@@ -105,11 +99,9 @@ test.each(viewports)("Failed replacement signup / $width", async (viewport) => {
         await capture(step);
       }
       await retained("failed");
-      if (!worker) {
-        await close.click();
-        await popup.waitFor({ state: "hidden" });
-        await retained("dismissed");
-      }
+      await close.click();
+      await popup.waitFor({ state: "hidden" });
+      await retained("dismissed");
       await finish();
     },
     { port: 28255, memberClock: true },

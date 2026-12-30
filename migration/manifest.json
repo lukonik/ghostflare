@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308, 313, 307
+          297, 301, 303, 300, 305, 306, 308, 313, 307, 324
         ],
         "operations": [
           {
@@ -2568,6 +2568,22 @@
             "target": "packages/parity/test/scheduling-auckland-picker.test.ts · Measure the minute, abbreviation, invalid fields and exact alert before Continue.",
             "gaps": ["G07"],
             "issues": [307]
+          },
+          {
+            "path": "clients/admin/src/settings/general/staff-actions.acceptance.test.tsx",
+            "operation": "Cancel suspension and then suspend and restore an invited Author through the Owner's staff directory",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-suspension.test.ts · Check each submitted status, response and unchanged Author role while retaining a separate member session.",
+            "gaps": ["G02"],
+            "issues": [324]
+          },
+          {
+            "path": "clients/admin/src/settings/general/user-detail-modal.tsx",
+            "operation": "Compare the Author status marker in the profile and directory after each confirmed edit and reload",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-suspension.test.ts · Distinguish an unavailable Actions menu from the results of a separate status-only request.",
+            "gaps": ["G02"],
+            "issues": [324]
           }
         ],
         "status": "in-progress",
@@ -2657,7 +2673,8 @@
           "#306 · G04e · migration/remediation/G04e-draft-feature-editor.md · packages/parity/test/editor-feature-image.test.ts · Compare four independent Owner drafts, guest denial, writes, Admin readback and desktop captures. The strict Worker comparison exposes eight differences.",
           "#308 · G18c · migration/remediation/G18c-user-preferences.md · packages/parity/host/test/edit-user-preferences.test.ts · Compare eleven predicates, eight JSON bodies and invalid JSON, concurrent calls, role isolation, exhaustion and request bytes.",
           "#313 · G15a · migration/remediation/G15a-site-history.md · packages/parity/test/admin-site-history.test.ts · Compare a real Owner click and two original-tab history actions after Tags and Posts. The Worker exposes a different history and no embedded preview.",
-          "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · packages/parity/test/scheduling-auckland-picker.test.ts · Ghost advanced the gap and displayed the earlier fold abbreviation. The Worker refused the gap and showed the later abbreviation. Both recovered without changing the draft."
+          "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · packages/parity/test/scheduling-auckland-picker.test.ts · Ghost advanced the gap and displayed the earlier fold abbreviation. The Worker refused the gap and showed the later abbreviation. Both recovered without changing the draft.",
+          "#324 · G02a · migration/remediation/G02a-author-suspension.md · packages/parity/test/staff-suspension.test.ts · Ghost canceled without writing and persisted two status changes. The Worker lacked the action and made no browser write."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2747,7 +2764,8 @@
           "#306 · G04e · migration/remediation/G04e-draft-feature-editor.md · Independent review checked the upload and save paths, empty controls and settled states. Visual review confirmed the absent action, image and alt controls. Captions, removal and other roles remain open.",
           "#308 · G18c · migration/remediation/G18c-user-preferences.md · Independent in-memory review checked 384 predicate combinations and nine valid payloads. The host checks add no upstream example count or HTTP claim.",
           "#313 · G15a · migration/remediation/G15a-site-history.md · Independent review checked private paired scenes and the separate Worker tab. Keep long-page scrolling, later navigation and other roles separate.",
-          "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · Independent review checked the seven-day threshold, mutation guard and six private pairs. No persisted instant was inferred."
+          "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · Independent review checked the seven-day threshold, mutation guard and six private pairs. No persisted instant was inferred.",
+          "#324 · G02a · migration/remediation/G02a-author-suspension.md · Independent review checked real controls, request counts, role continuity and paired views. The suspended and restored states were unreachable on the Worker."
         ]
       }
     },
@@ -6559,7 +6577,7 @@
         "issues": [
           10, 16, 17, 29, 31, 32, 33, 108, 110, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218,
           219, 220, 221, 222, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
-          239, 240, 242, 243, 244, 245, 246, 256, 265, 274, 281, 287, 296, 302, 309
+          239, 240, 242, 243, 244, 245, 246, 256, 265, 274, 281, 287, 296, 302, 309, 322
         ],
         "status": "in-progress",
         "evidence": [
@@ -6614,7 +6632,8 @@
           "#287 · G16a · migration/remediation/G16a-signup-email.md · packages/parity/test/source-signup-email.test.ts · Check empty, typed, malformed, corrected and sent states at two widths with both Ghost clients and the Worker. Confirm both inboxes, identity, preferences and owner isolation.",
           "#296 · G16a · migration/remediation/G16a-signup-empty.md · packages/parity/test/source-signup-empty.test.ts · On a fresh expired retry, both Ghost clients and the Worker report two missing inputs and then just Name. Verify no requests before correction, one replacement, both inboxes and identity after reload.",
           "#302 · G16a · migration/remediation/G16a-signup-keyboard.md · packages/parity/test/source-signup-keyboard.test.ts · Test both Ghost clients before the original Worker at 1280 and 390 pixels. Keep the click comparison and separate code entry.",
-          "#309 · G16a · migration/remediation/G16a-signup-failure.md · packages/parity/test/source-signup-failure.test.ts · Compare both Ghost clients and the original Worker after one failed replacement and a single manual retry. Strict Worker checks expose three differences per width."
+          "#309 · G16a · migration/remediation/G16a-signup-failure.md · packages/parity/test/source-signup-failure.test.ts · Compare both Ghost clients and the original Worker after one failed replacement and a single manual retry. Strict Worker checks expose three differences per width.",
+          "#322 · G16a · migration/remediation/G16a-signup-retry.md · packages/parity/test/source-signup-failure.test.ts · Both Ghost clients and the Worker showed the same error, Close notification and Retry at both widths. Dismissal kept the fields and sent nothing. One manual submission recovered the account through reload."
         ],
         "review": [
           "Independent #10 review checked same-email isolation. The Ghost Portal bundle was blocked externally. Only the Worker UI and the shared browser HTTP flow ran.",
@@ -6668,7 +6687,8 @@
           "#287 · G16a · migration/remediation/G16a-signup-email.md · Independent code and visual review covered the signup-only error handling, request boundary and private pairs. Other validation cases and layout remain open.",
           "#296 · G16a · migration/remediation/G16a-signup-empty.md · Independent review covered native validation, edits, the network boundary and private paired captures. Keyboard submission and wider layout remain separate.",
           "#302 · G16a · migration/remediation/G16a-signup-keyboard.md · Independent review checked real Enter events, the shared assertions and private captures. Failure recovery on the replacement request and Tab order remain separate.",
-          "#309 · G16a · migration/remediation/G16a-signup-failure.md · Independent review checked the one-use route, request sequence and portal-wide dismissal lookup. Paired views confirmed the error differences and recovery. Other failures and attribution remain open."
+          "#309 · G16a · migration/remediation/G16a-signup-failure.md · Independent review checked the one-use route, request sequence and portal-wide dismissal lookup. Paired views confirmed the error differences and recovery. Other failures and attribution remain open.",
+          "#322 · G16a · migration/remediation/G16a-signup-retry.md · Independent code review checked the one-use interception, request guards and other errors. Paired review of 42 views found a roughly two-pixel height difference and existing form and backdrop differences."
         ],
         "operations": [
           {
@@ -8678,6 +8698,30 @@
             "target": "packages/parity/test/source-signup-failure.test.ts · Compare the button, exact message and recovery at both widths. The Worker keeps Sign up throughout.",
             "gaps": ["G16"],
             "issues": [309]
+          },
+          {
+            "path": "clients/portal/src/actions.js",
+            "operation": "Keep the signup fallback visible after a failed form submission without automatically requesting another link",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Preserve the supplied server message and use the signup notice only on an unmessaged HTTP 500 from the form.",
+            "gaps": ["G16"],
+            "issues": [322]
+          },
+          {
+            "path": "clients/portal/src/components/common/popup-notification.jsx",
+            "operation": "Dismiss the signup error independently of sending a new request or closing the signup form",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Reuse the error alert and Close notification action while preserving both editable inputs.",
+            "gaps": ["G16"],
+            "issues": [322]
+          },
+          {
+            "path": "clients/portal/src/components/pages/signup-page.jsx",
+            "operation": "Switch from Retry to Sign up when the replacement signup notification is dismissed",
+            "classification": "port",
+            "target": "apps/worker/src/members/portal.tsx · Use the ordinary submit path and clear the warning when a new action begins.",
+            "gaps": ["G16"],
+            "issues": [322]
           }
         ]
       }
@@ -9190,7 +9234,7 @@
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
-          310, 314, 311, 315, 317, 318
+          310, 314, 311, 315, 317, 318, 320, 321, 325, 324
         ],
         "operations": [
           {
@@ -16645,6 +16689,62 @@
             "target": "packages/parity/test/cache-withdrawal.test.ts · Compare effective adapter, anonymous lists and slug reads, and the Worker revision on the second reader.",
             "gaps": ["G06"],
             "issues": [318]
+          },
+          {
+            "path": "ghost/core/frontend/services/routing/controllers/unsubscribe.js",
+            "operation": "Keep both newsletter memberships while disabling only the selected comment or announcement notification",
+            "classification": "adapt",
+            "target": "packages/parity/test/member-preferences.test.ts · Compare signed redirects, key refusals and two successful one-click requests per category.",
+            "gaps": ["G16"],
+            "issues": [320]
+          },
+          {
+            "path": "ghost/test/e2e-frontend/members.test.js",
+            "operation": "Verify both notification categories across signed, member and staff reads after every one-click request",
+            "classification": "adapt",
+            "target": "packages/parity/test/member-preferences.test.ts · Restore both flags and active lists between visits and recheck session isolation.",
+            "gaps": ["G16"],
+            "issues": [320]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+            "operation": "Follow a grant on one product through another subscription's activation, cancellation and stale deliveries",
+            "classification": "adapt",
+            "target": "packages/parity/test/billing-access.test.ts · Check six signed deliveries against current local provider state and both gated articles.",
+            "gaps": ["G09"],
+            "issues": [321]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+            "operation": "Distinguish a retained complimentary tier from an incomplete external subscription and a canceled history row",
+            "classification": "adapt",
+            "target": "packages/parity/test/billing-access.test.ts · Read member and Admin projections after every delivery and compare the exact active tier set.",
+            "gaps": ["G09"],
+            "issues": [321]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/presence.js",
+            "operation": "Inspect the effective presence flags and request a single draft lease from two tab identities in one staff session",
+            "classification": "adapt",
+            "target": "packages/parity/test/editor-presence-tabs.test.ts · Compare authenticated poll and leave responses, including both cleanup calls.",
+            "gaps": ["G14"],
+            "issues": [325]
+          },
+          {
+            "path": "ghost/core/server/services/editor-presence/editor-presence-service.ts",
+            "operation": "Measure tab ownership through takeover, displaced departure, watch, renewal, release and reacquisition",
+            "classification": "adapt",
+            "target": "packages/parity/test/editor-presence-tabs.test.ts · Compare holder, mine, active peers and server time separately from current and stale draft saves.",
+            "gaps": ["G14"],
+            "issues": [325]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/users.js",
+            "operation": "Update only staff status as Owner and verify the saved Author and the independent member with the same email",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-suspension.test.ts · Check active and inactive reads with roles and restore only after confirming suspension.",
+            "gaps": ["G02"],
+            "issues": [324]
           }
         ],
         "status": "in-progress",
@@ -16852,7 +16952,11 @@
           "#311 · G13a · migration/remediation/G13a-setup-description.md · packages/parity/test/setup-description.test.ts · Ghost refused oversized input with 422. The Worker returned 201 and denied the retry. It kept the default description without a captured welcome on both publications.",
           "#315 · G10b · migration/remediation/G10b-top-commenters.md · packages/parity/test/top-commenters.test.ts · Ghost returned one qualifying commenter or an empty range to three roles, denying the rest. Worker staff requests each returned 404. Both denied the guest.",
           "#317 · G05a · migration/remediation/G05a-bundled-theme-activation.md · packages/parity/test/bundled-theme-activation.test.ts · Ghost activated Casper 5.12.5. The Worker retained Source 1.7.7 with a missing-directory validation error. Both denied the guest.",
-          "#318 · G06a · migration/remediation/G06a-cache-withdrawal.md · packages/parity/test/cache-withdrawal.test.ts · Only configured Ghost served the withdrawn marker twice. The Worker advanced its revision and returned a clean miss then a clean hit. Both slugs returned 404 on all three publications."
+          "#318 · G06a · migration/remediation/G06a-cache-withdrawal.md · packages/parity/test/cache-withdrawal.test.ts · Only configured Ghost served the withdrawn marker twice. The Worker advanced its revision and returned a clean miss then a clean hit. Both slugs returned 404 on all three publications.",
+          "#320 · G16b · migration/remediation/G16b-notification-opt-outs.md · packages/parity/test/member-preferences.test.ts · Each category alone turned off after two valid requests. Both lists remained selected. The redirect and two invalid keys left preferences untouched on both sites.",
+          "#321 · G09a · migration/remediation/G09a-grant-replay.md · packages/parity/test/billing-access.test.ts · Harbor survived incomplete Channel events. Activation removed Harbor and cancellation ended paid access. Neither stale replay restored an entitlement on either site.",
+          "#325 · G14a · migration/remediation/G14a-editor-presence-tabs.md · packages/parity/test/editor-presence-tabs.test.ts · Ghost returned eight successful polls and three empty 204 leaves. The Worker omitted all three flags and returned eleven empty 404s. Both refused the stale title with UPDATE_COLLISION and retained the newer revision.",
+          "#324 · G02a · migration/remediation/G02a-author-suspension.md · packages/parity/test/staff-suspension.test.ts · Ghost accepted the separate updates. The Worker refused suspension with 422 and retained active status. The member identity remained stable."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -17057,7 +17161,11 @@
           "#311 · G13a · migration/remediation/G13a-setup-description.md · Independent review confirmed the bounded mailbox wait after every 201 and distinct altered observations. Later delivery remains unchecked.",
           "#315 · G10b · migration/remediation/G10b-top-commenters.md · Independent review checked the separate sessions, twelve strict staff differences and preserved report state. The missing endpoint leaves staff access unresolved.",
           "#317 · G05a · migration/remediation/G05a-bundled-theme-activation.md · Independent review distinguished the two gitlinks, fixture versions and packaged versions. No Worker Casper page or complete asset comparison was possible.",
-          "#318 · G06a · migration/remediation/G06a-cache-withdrawal.md · Independent review checked real adapter calls, the hold and reset order, duplicate protection and bounded cleanup. No change to cache policy."
+          "#318 · G06a · migration/remediation/G06a-cache-withdrawal.md · Independent review checked real adapter calls, the hold and reset order, duplicate protection and bounded cleanup. No change to cache policy.",
+          "#320 · G16b · migration/remediation/G16b-notification-opt-outs.md · Independent review checked the four read paths, session boundaries and separate first-POST alterations to the flags and newsletter selection.",
+          "#321 · G09a · migration/remediation/G09a-grant-replay.md · Independent review checked distinct products, the unchanged event bodies, the separate provider snapshot and raw guest and member reads. Server request counts remain unmeasured.",
+          "#325 · G14a · migration/remediation/G14a-editor-presence-tabs.md · Independent review checked takeover and release order, both cleanup calls and the stale revision. The Worker collision check establishes no lease behavior.",
+          "#324 · G02a · migration/remediation/G02a-author-suspension.md · Independent review checked the direct update separately from the UI and retained the three strict differences. Session revocation remains unverified."
         ]
       }
     },

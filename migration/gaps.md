@@ -60,6 +60,8 @@ The pinned Bookshelf collision plugin checks changes to the main post record. A 
 
 ### G02
 
+**G02a · Author suspension and a same-email member · [#324](https://github.com/lukonik/ghostflare/issues/324) · 30 December 2026.** The [Owner comparison](remediation/G02a-author-suspension.md) found that Ghost suspended and restored an Author while the independent member stayed signed in. The Worker offered no action and rejected the separate status change with 422. Staff suspension remains open.
+
 **Admin credentials · [#40](https://github.com/lukonik/ghostflare/issues/40).** The [paired scenarios](../packages/parity/README.md#compare-admin-api-credentials) cover custom integrations and active staff on the SQLite reference and local Worker. Both accept independently issued Admin credentials with the same client. Only the promoted staff token can edit settings or read integration keys. Demotion immediately removes those privileges. A custom integration can list roles, including Administrator, but can invite only Editor, Super Editor, Author and Contributor. The comparison exercises an Author invitation and an Administrator denial.
 
 - **Baseline failure.** An integration has no staff identity. On Ghost, `users/me/` returns 404 and the personal token read returns 500 with `UNEXPECTED_ERROR`. The Worker returns those responses without looking up a personal secret. See `permissionOnlySelf` in `ghost/core/server/api/endpoints/users.js`.
@@ -441,6 +443,8 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 
 ### G09
 
+**G09a · An unrelated grant during subscription replay · [#321](https://github.com/lukonik/ghostflare/issues/321) · 29 December 2026.** The [two-tier comparison](remediation/G09a-grant-replay.md) retained complimentary access while the other subscription was incomplete. Both sites removed the grant on activation. Stale events restored no access. Expiry, ties and cancellation policy remain open.
+
 **G09e · Open · Featured edits and revision history.** During [#49](remediation/G01a.md#review-and-limits), an Owner created drafts of one and 1,140 paragraphs, moved the initial revision back eleven minutes in each disposable database, and set only `featured: true` with the latest `updated_at`. Ghost 6.85.0 added a `background_save` to both. The Worker retained just the initial revision on ordinary rows. The [Admin update](../apps/worker/src/posts/admin.ts) now preserves that Worker result on pre-upgrade documents as well. The comparison read revision reasons directly. Trace [Ghost's selected fields](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/models/post.js#L1034) and [revision comparison](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/lib/post-revisions.ts#L131) and compare signed webhook histories and pruning with and without a custom excerpt under #23 and #42. No exception was approved.
 
 **Complimentary access · #32.** The [provider fixture](../packages/parity/ghost-complimentary-tiers.cjs) exercises Ghost's configured status calculation for local product updates. Without provider readiness a probe removed the tier while the member remained complimentary. The Worker derives status from the grant itself. That comparison excluded purchases, charges, timed subscriptions and provider events.
@@ -610,6 +614,8 @@ The optional host upgrade protocol also needs an isolated fixture. Compare the d
 The [generated gap index](manifest/README.md#read-the-map) also lists groups without local test paths and counts paths with ambiguous runtime signals. These are review leads. The export comparison in [G11](#g11), the bundled Casper proposal and the optional host integration still need issue assignments.
 
 ### G14
+
+**G14a · Two editor tab identities and one draft · [#325](https://github.com/lukonik/ghostflare/issues/325) · 29 December 2026.** Ghost tracked a [lease per tab](remediation/G14a-editor-presence-tabs.md). The Worker omitted the three flags and returned empty 404 responses on every presence request. Both preserved the winning title after a stale write. Storage and coordination remain open.
 
 **Editor presence** · open · missing rule and evidence · unassigned. At the [pin](inventory/README.md), `ghost/core/server/services/editor-presence/index.ts` uses the configured presence adapter to select memory or Redis. It holds staff activity and advisory editing leases. The public response cache in [G06](#g06) cannot own private leases. Under [ADR 0006](../docs/adr/0006-start-with-drizzle-and-d1.md), can D1 preserve concurrent acquisition, renewal, takeover and expiry across Worker instances? Decide whether to adapt the service or port its rules after measuring contention and latency.
 
@@ -1037,6 +1043,10 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 **Newsletter reports · #38 · open differences.** The [three desktop pairs](../packages/parity/README.md#compare-newsletter-performance) cover the post and the publication’s open and click tabs. The Worker shows the same counts, rates and leading links. Ghost also shows a Total subscribers tab with growth, post Growth and sharing controls. The Worker links to the editor and omits link editing. Navigation, type, spacing and local timestamps differ. Font CSS was stubbed for Ghost. Mobile, keyboard-only operation, hover and focus states, assistive technology, multiple newsletters and varied rates remain visually unchecked.
 
 ### G16
+
+**G16a · Dismissal and Retry after a failed signup · [#322](https://github.com/lukonik/ghostflare/issues/322) · 29 December 2026.** The Worker now [offers Retry and a dismissible notification](remediation/G16a-signup-retry.md) for a signup 500 without a supplied message. Both widths recover after one manual submission. Notification height, surrounding layout, Owner mail and attribution remain separate.
+
+**G16b · One-click notification choices · [#320](https://github.com/lukonik/ghostflare/issues/320) · 29 December 2026.** Both publications [disabled only the requested category](remediation/G16b-notification-opt-outs.md). The other category and both active newsletters survived the first and repeated POSTs. Keep ambiguous consent, mixed selectors and account changes separate.
 
 **G16a · Failed replacement signup after expiry · [#309](https://github.com/lukonik/ghostflare/issues/309) · 29 December 2026.** The [failed signup comparison](remediation/G16a-signup-failure.md) found that Ghost offers Retry and a dismissible notification. The Worker keeps Sign up and shows a different inline alert without a dismiss action. Both retain the inputs and recover on one manual attempt. The error presentation remains open.
 

@@ -35,6 +35,7 @@ const restoreError = "Your email has failed to resubscribe, please try again";
 const newsletterError = "Failed to update newsletter settings";
 const signInNotice = "You've successfully signed in.";
 const expiredSignIn = "Could not sign in. Login link expired.";
+const signupError = "Failed to sign up, please try again";
 
 async function requestEmailChange(uuid: string, email: string) {
   const session = await fetch("/members/api/session/", { cache: "no-store" });
@@ -232,12 +233,18 @@ export function MemberPortal() {
   const freeSignupAllowed = policy === "all";
   const guestAccount = screen === "account" && member === null && signinAllowed;
   const expired = guestAccount && notice === expiredSignIn;
-  const errorNotice = expired || emailError;
   const resolvedScreen = screen === "portal" ? (freeSignupAllowed ? "signup" : "signin") : screen;
   const signup = resolvedScreen === "signup" || resolvedScreen === "signup/free";
   const emailWarning = signup && signupEmailError;
   const signupConfirmation = member === null && signup && signinAllowed && !!sent;
   const choosingNewsletters = !!signupNewsletters;
+  const retrySignup =
+    signup &&
+    member === null &&
+    freeSignupAllowed &&
+    !choosingNewsletters &&
+    notice === signupError;
+  const errorNotice = expired || emailError || retrySignup;
   const focusDialog =
     signedIn &&
     (screen === "account/plans" ||
@@ -410,14 +417,11 @@ export function MemberPortal() {
       if (!response.ok) {
         const body = await response.json().catch(() => null);
         const message = body?.errors?.[0]?.message;
-        if (location.hash === requestedPage) {
-          setError(
-            typeof message === "string" && message
-              ? message
-              : "We couldn't send the link. Please try again.",
-          );
-        }
-        return;
+        if (location.hash !== requestedPage) return;
+        if (typeof message === "string" && message) return setError(message);
+        // Only the signup form offers Retry. The newsletter picker has a separate action.
+        if (signup && !newsletters && response.status === 500) return setNotice(signupError);
+        return setError("We couldn't send the link. Please try again.");
       }
       const body = signup ? null : await response.json().catch(() => null);
       const codeRef = typeof body?.otc_ref === "string" ? body.otc_ref : undefined;
@@ -601,6 +605,7 @@ export function MemberPortal() {
   }
 
   const action = signup ? "Sign up" : "Sign in";
+  const submitLabel = retrySignup ? "Retry" : signup ? action : "Continue";
   const accountScreen =
     resolvedScreen === "account/plans" ||
     resolvedScreen === "account/profile" ||
@@ -914,7 +919,7 @@ export function MemberPortal() {
                 />
               </label>
               <button className="member-action" type="submit" disabled={busy}>
-                {busy ? "Sending…" : signup ? action : "Continue"}
+                {busy ? "Sending…" : submitLabel}
               </button>
             </form>
             {signup ? (
@@ -950,9 +955,15 @@ export function MemberPortal() {
           </>
         )}
         {dialogError && <p role="alert">{dialogError}</p>}
-        {accountNotice || (notice === signInNotice && member) || expired ? (
+        {accountNotice || (notice === signInNotice && member) || expired || retrySignup ? (
           <div
-            className={errorNotice ? "member-email-notice error" : "member-email-notice"}
+            className={
+              retrySignup
+                ? "member-email-notice member-signin-notice error"
+                : errorNotice
+                  ? "member-email-notice error"
+                  : "member-email-notice"
+            }
             data-testid={errorNotice ? "popup-notification-error" : "popup-notification-success"}
           >
             <span
@@ -976,11 +987,12 @@ export function MemberPortal() {
               )}
             </span>
             <button type="button" aria-label="Close notification" onClick={() => setNotice("")}>
-              <X aria-hidden size={16} strokeWidth={1.5} />
+              {!retrySignup && <X aria-hidden size={16} strokeWidth={1.5} />}
             </button>
           </div>
         ) : (
           notice &&
+          notice !== signupError &&
           notice !== signInNotice &&
           notice !== expiredSignIn && (
             <p role="status" data-testid="popup-notification-success">

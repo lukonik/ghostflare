@@ -129,7 +129,14 @@ async function assertPages(
     expect(html).toContain(preview);
     const allowed = article.visibility === "paid" ? paid : selected;
     const altered =
-      changed && step === "ended" && viewer === "subscriber" && article.visibility === "paid";
+      viewer === "subscriber" &&
+      ((changed && step === "ended" && article.visibility === "paid") ||
+        (import.meta.env.MODE === "changed-activation" &&
+          step === "Channel active" &&
+          article.visibility === "tiers") ||
+        (import.meta.env.MODE === "changed-replay" &&
+          step === "stale active" &&
+          article.visibility === "paid"));
     const raw = altered ? html + protectedText : html;
     expect(raw.includes("The Lantern Ledger"), `${step} ${viewer} ${article.slug} access`).toBe(
       allowed,
@@ -137,7 +144,7 @@ async function assertPages(
   }
 }
 
-test("Signed Stripe subscription changes update account and Source access in the existing session", async () => {
+async function billing(otherProduct: boolean) {
   await withMemberPublication(
     async ({ page: staff, password, origin, stripe, mailUrl, openViewer }) => {
       assert(stripe, "Expected an isolated Stripe fixture");
@@ -278,7 +285,7 @@ test("Signed Stripe subscription changes update account and Source access in the
         );
         const status = !tier
           ? "free"
-          : subscription?.items.data[0].price.nickname === "Complimentary"
+          : !subscription || subscription.items.data[0].price.nickname === "Complimentary"
             ? "comped"
             : "paid";
         expect(read, step + " member identity").toMatchObject({
@@ -292,10 +299,11 @@ test("Signed Stripe subscription changes update account and Source access in the
           email,
           status,
         });
-        expect(
-          adminRead.tiers.map(({ id }: { id: string }) => id),
-          step + " Admin tiers",
-        ).toEqual(tier ? [tier.tierId] : []);
+        const granted = adminRead.tiers.map(({ id }: { id: string }) => id);
+        const observed = [...granted];
+        if (import.meta.env.MODE === "changed-grant" && step === "Channel incomplete")
+          observed.pop();
+        expect(observed, step + " Admin tiers").toEqual(tier ? [tier.tierId] : []);
         if (subscription) {
           const { price } = subscription.items.data[0];
           expect(adminRead.current_subscription, step + " resolved subscription").toMatchObject({
@@ -346,6 +354,32 @@ test("Signed Stripe subscription changes update account and Source access in the
               subscription.current_period_end * 1000,
             );
           }
+        } else if (tier) {
+          expect(adminRead.current_subscription, step + " no external payment").toBeNull();
+          const plan = {
+            id: "",
+            nickname: "Complimentary",
+            interval: "year",
+            currency: "USD",
+            amount: 0,
+          };
+          for (const copy of [read, adminRead]) {
+            expect(copy.subscriptions, step + " retained grant").toHaveLength(1);
+            const [saved] = copy.subscriptions;
+            expect(saved).toMatchObject({
+              id: "",
+              status: "active",
+              customer: { id: "" },
+              plan,
+              price: { ...plan, type: "recurring" },
+              cancel_at_period_end: false,
+              current_period_end: null,
+              tier: { id: tier.tierId, name: tier.name },
+            });
+            expect(copy === read ? saved.price.product.product_id : saved.price.tier.tier_id).toBe(
+              tier.tierId,
+            );
+          }
         } else {
           expect(adminRead.current_subscription).toBeNull();
           expect(read.subscriptions, step + " account subscription count").toEqual([]);
@@ -357,6 +391,44 @@ test("Signed Stripe subscription changes update account and Source access in the
       }
 
       await check("before billing");
+      if (otherProduct) {
+        const granted = await json(
+          await staff.request.put(admin + "members/" + member.id + "/", {
+            data: { members: [{ tiers: [{ id: harbor.tierId }] }] },
+          }),
+          200,
+          "Grant Harbor before any Channel subscription",
+        );
+        expect(granted.members[0].status).toBe("comped");
+        await check("Harbor grant", harbor);
+        const pending = snapshot(channel, "incomplete", firstEnd);
+        const live = snapshot(channel, "active", firstEnd);
+        const ended = snapshot(channel, "canceled", firstEnd);
+        const created = event("created", pending);
+        const activated = event("updated", live);
+        const deleted = event("deleted", ended);
+        // Stale retries reuse the signed event body. Only a real transition rewrites the local fake.
+        async function observe(step: string, body: string, current: ReturnType<typeof snapshot>) {
+          await deliver(origin, body);
+          const raw = await fetch(providerOrigin + "/v1/subscriptions/" + subscriptionId, {
+            redirect: "manual",
+          });
+          expect(raw.status, step + " local provider").toBe(200);
+          expect(await raw.json(), step + " current Channel snapshot").toEqual(current);
+          if (current.status === "incomplete") await check(step, harbor);
+          else await check(step, current.status === "active" ? channel : undefined, current);
+        }
+        await updateProvider(pending);
+        await observe("Channel incomplete", created, pending);
+        await observe("Channel incomplete retry", created, pending);
+        await updateProvider(live);
+        await observe("Channel active", activated, live);
+        await observe("stale incomplete", created, live);
+        await updateProvider(ended);
+        await observe("Channel canceled", deleted, ended);
+        await observe("stale active", activated, ended);
+        return;
+      }
       const active = snapshot(harbor, "active", firstEnd);
       const incomplete = snapshot(harbor, "incomplete", firstEnd);
       const delayedActivation = event("updated", active);
@@ -457,6 +529,14 @@ test("Signed Stripe subscription changes update account and Source access in the
       await check("ended after retries", undefined, canceled);
       await checkBillingViews(staff, subscriber, member.id, "ended");
     },
-    { stripeSecret: webhookSecret },
+    { stripeSecret: webhookSecret, port: 28621 },
   );
+}
+
+test("Signed Stripe subscription changes update account and Source access in the existing session", async () => {
+  await billing(false);
+});
+
+test("A Harbor grant survives an unrelated incomplete Channel subscription until activation", async () => {
+  await billing(true);
 });

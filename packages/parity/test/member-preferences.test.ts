@@ -1,7 +1,15 @@
+import { isDeepStrictEqual } from "node:util";
 import type { APIRequestContext, APIResponse, Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
-import { admin, followLink, requestLink, signOut, withMemberPublication } from "../member-helpers";
+import {
+  admin,
+  followLink,
+  identity,
+  requestLink,
+  signOut,
+  withMemberPublication,
+} from "../member-helpers";
 
 const accountPath = "/members/api/member/";
 const preferencesPath = accountPath + "newsletters/";
@@ -121,6 +129,36 @@ async function join(page: Page, mailUrl: string, email: string, name: string, ma
   await followLink(page, mailUrl, "signup", mailCount, email);
 }
 
+async function signInOwner(staff: APIRequestContext, password: string, ownerId: string) {
+  const session = await staff.post(admin + "session/", {
+    data: { username: fixture.email, password },
+  });
+  expect(session.status()).toBe(201);
+  return async () => {
+    const response = await staff.get(admin + "users/me/");
+    expect(response.status()).toBe(200);
+    const [user] = (await response.json()).users;
+    assert(user.id === ownerId, "Owner identity changed");
+    expect({ email: user.email, name: user.name }).toEqual({
+      email: fixture.email,
+      name: fixture.name,
+    });
+  };
+}
+
+async function addDispatch(staff: APIRequestContext) {
+  const browse = await staff.get(newslettersPath);
+  expect(browse.status()).toBe(200);
+  const initialNewsletters: Newsletter[] = (await browse.json()).newsletters;
+  expect(initialNewsletters).toHaveLength(1);
+  const [defaultNewsletter] = initialNewsletters;
+  const add = await staff.post(newslettersPath, { data: { newsletters: [dispatch] } });
+  expect(add.status()).toBe(201);
+  const [optionalNewsletter]: Newsletter[] = (await add.json()).newsletters;
+  expect(optionalNewsletter).toMatchObject(dispatch);
+  return [defaultNewsletter, optionalNewsletter];
+}
+
 async function assertAdminMember(
   staff: APIRequestContext,
   member: Profile,
@@ -134,30 +172,29 @@ async function assertAdminMember(
   expect(members).toHaveLength(1);
   const [listed] = members;
   expect(typeof listed.id).toBe("string");
-  if (previousId) expect(listed.id).toBe(previousId);
+  if (previousId) assert(listed.id === previousId, "Admin member changed");
   const fetched = await staff.get(membersPath + listed.id + "/");
   expect(fetched.status()).toBe(200);
   const { members: detail } = await fetched.json();
   expect(detail).toHaveLength(1);
   for (const record of [listed, detail[0]]) {
     const { id, uuid, name, email, status, subscribed, newsletters } = record;
+    assert(id === listed.id && uuid === member.uuid, "Admin reader identity changed");
+    assert(
+      isDeepStrictEqual(newsletters, expected.newsletters.map(adminNewsletter)),
+      "Admin newsletter selection changed",
+    );
     expect({
-      id,
-      uuid,
       name,
       email,
       status,
       subscribed,
-      newsletters,
       ...notificationFlags(record),
     }).toEqual({
-      id: listed.id,
-      uuid: member.uuid,
       name: member.name,
       email: member.email,
       status: "free",
       subscribed: expected.newsletters.length > 0,
-      newsletters: expected.newsletters.map(adminNewsletter),
       ...notificationFlags(expected),
     });
   }
@@ -166,8 +203,9 @@ async function assertAdminMember(
 
 function unsubscribeParams(member: Profile, origin: string) {
   assert(typeof member.unsubscribe_url === "string", "Member unsubscribe URL is missing");
+  assert(URL.canParse(member.unsubscribe_url), "Invalid member unsubscribe URL");
   const url = new URL(member.unsubscribe_url);
-  expect([url.origin, url.pathname]).toEqual([origin, "/unsubscribe/"]);
+  assert(url.origin === origin && url.pathname === "/unsubscribe/", "Unexpected unsubscribe route");
   const key = url.searchParams.get("key");
   assert(key && url.searchParams.get("uuid") === member.uuid, "Unsubscribe parameters are missing");
   return { uuid: member.uuid, key };
@@ -207,23 +245,7 @@ test("Reader profile, newsletter preferences and unsubscribe agree with Admin an
       await Promise.all([reader.goto("/"), page.goto("/")]);
       const staff = page.request;
       const member = reader.request;
-      expect(
-        (
-          await staff.post(admin + "session/", {
-            data: { username: fixture.email, password },
-          })
-        ).status(),
-      ).toBe(201);
-      const staffIdentity = async () => {
-        const response = await staff.get(admin + "users/me/");
-        expect(response.status()).toBe(200);
-        const [user] = (await response.json()).users;
-        expect({ id: user.id, email: user.email, name: user.name }).toEqual({
-          id: owner.id,
-          email: fixture.email,
-          name: fixture.name,
-        });
-      };
+      const staffIdentity = await signInOwner(staff, password, owner.id);
 
       // Upstream members/middleware.test.js checks both anonymous reads and profile writes.
       for (const client of [staff, anonymous.request]) {
@@ -237,15 +259,7 @@ test("Reader profile, newsletter preferences and unsubscribe agree with Admin an
           "You must be signed in to do this.",
         );
       }
-      const browse = await staff.get(newslettersPath);
-      expect(browse.status()).toBe(200);
-      const initialNewsletters: Newsletter[] = (await browse.json()).newsletters;
-      expect(initialNewsletters).toHaveLength(1);
-      const [defaultNewsletter] = initialNewsletters;
-      const add = await staff.post(newslettersPath, { data: { newsletters: [dispatch] } });
-      expect(add.status()).toBe(201);
-      const [optionalNewsletter]: Newsletter[] = (await add.json()).newsletters;
-      expect(optionalNewsletter).toMatchObject(dispatch);
+      const [defaultNewsletter, optionalNewsletter] = await addDispatch(staff);
 
       await join(reader, mailUrl, readerEmail, readerName, 1);
       const first = await profile(await member.get(accountPath));
@@ -456,5 +470,112 @@ test("Reader profile, newsletter preferences and unsubscribe agree with Admin an
       await assertAdminMember(staff, unsubscribed, afterOneClick, readerId);
     },
     { port: 2418 },
+  );
+});
+
+// ghost/test/e2e-frontend/members.test.js checks the two notification POSTs.
+// Read back both subscriptions and both flags through each public projection.
+test("Signed one-click notification opt-outs keep both newsletters and the other category", async () => {
+  await withMemberPublication(
+    async ({ page, openViewer, origin, mailUrl, password, owner }) => {
+      const reader = await openViewer();
+      const guest = await openViewer();
+      await Promise.all([page.goto("/"), reader.goto("/")]);
+      const staff = page.request;
+      const staffIdentity = await signInOwner(staff, password, owner.id);
+      const newsletters = await addDispatch(staff);
+      expect(newsletters.map(({ status }) => status)).toEqual(["active", "active"]);
+      assert(newsletters[0].id !== newsletters[1].id, "Expected two distinct newsletters");
+      await join(reader, mailUrl, readerEmail, readerName, 1);
+      const member = await profile(await reader.request.get(accountPath));
+      const params = unsubscribeParams(member, origin);
+      const readerId = await assertAdminMember(staff, member, {
+        ...defaults,
+        newsletters: [newsletters[0]],
+      });
+      const enabled = {
+        enable_comment_notifications: true,
+        enable_updates_and_announcements: true,
+      };
+      const selected = newsletters.map(accountNewsletter);
+
+      for (const [category, flag] of [
+        ["comments", "enable_comment_notifications"],
+        ["updatesandannouncements", "enable_updates_and_announcements"],
+      ] as const) {
+        const link = { ...params, [category]: "1" };
+        const optedOut = { ...enabled, [flag]: false };
+        async function observe(stage: string, expected: typeof enabled) {
+          const signed = await profile(await signedPreferences(guest.request, params));
+          const account = await profile(await reader.request.get(accountPath));
+          for (const [viewer, result] of [
+            ["signed", signed],
+            ["reader", account],
+          ] as const) {
+            const label = `${category} ${stage} ${viewer}`;
+            assert(result.uuid === member.uuid, label + " reader identity");
+            expect([result.email, result.name, result.status], label).toEqual([
+              readerEmail,
+              readerName,
+              "free",
+            ]);
+            const flags = notificationFlags(result);
+            const lists = result.newsletters.slice();
+            if (viewer === "signed" && stage === "first POST") {
+              if (import.meta.env.MODE === "changed-notification") flags[flag] = true;
+              if (import.meta.env.MODE === "changed-newsletter") lists.pop();
+            }
+            expect.soft(flags, label + " notification flags").toEqual(expected);
+            expect
+              .soft(isDeepStrictEqual(lists, selected), label + " retained newsletters")
+              .toBe(true);
+          }
+          await assertAdminMember(staff, member, { ...expected, newsletters }, readerId);
+          await staffIdentity();
+          await identity(page, false);
+          await identity(guest, false);
+          for (const viewer of [reader, guest]) {
+            expect((await viewer.request.get(admin + "users/me/")).status()).toBe(403);
+          }
+        }
+
+        await profile(
+          await signedPreferences(guest.request, params, {
+            ...enabled,
+            newsletters: newsletters.map(({ id }) => ({ id })),
+          }),
+        );
+        await observe("restored", enabled);
+
+        const redirect = await unsubscribe(guest.request, link, "GET");
+        expect(redirect.status()).toBe(302);
+        const location = redirect.headers().location;
+        assert(URL.canParse(location), "Invalid unsubscribe redirect");
+        const actual = new URL(location);
+        const home = new URL("/", origin);
+        home.search = new URLSearchParams({ ...link, action: "unsubscribe" }).toString();
+        // Ignore query order and keep signed URLs out of assertion diagnostics.
+        actual.searchParams.sort();
+        home.searchParams.sort();
+        assert(actual.href === home.href, category + " redirect must preserve the signed category");
+        await observe("GET", enabled);
+
+        const { key, ...unsigned } = link;
+        const wrongKey = (key[0] === "0" ? "1" : "0") + key.slice(1);
+        for (const invalid of [unsigned, { ...unsigned, key: wrongKey }]) {
+          const refused = await unsubscribe(guest.request, invalid, "POST");
+          expect(refused.status()).toBe(400);
+          expect((await refused.body()).length).toBe(0);
+          await observe("key" in invalid ? "incorrect key" : "missing key", enabled);
+        }
+        for (const stage of ["first POST", "repeat POST"]) {
+          const response = await unsubscribe(guest.request, link, "POST");
+          expect(response.status()).toBe(201);
+          expect((await response.body()).length).toBe(0);
+          await observe(stage, optedOut);
+        }
+      }
+    },
+    { port: 28372 },
   );
 });

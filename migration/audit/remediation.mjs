@@ -10990,6 +10990,102 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 320,
+    finding: "G16b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/services/routing/controllers/unsubscribe.js",
+        "Keep both newsletter memberships while disabling only the selected comment or announcement notification",
+      ],
+      [
+        "ghost/test/e2e-frontend/members.test.js",
+        "Verify both notification categories across signed, member and staff reads after every one-click request",
+      ],
+    ],
+  },
+  {
+    issue: 321,
+    finding: "G09a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Follow a grant on one product through another subscription's activation, cancellation and stale deliveries",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+        "Distinguish a retained complimentary tier from an incomplete external subscription and a canceled history row",
+      ],
+    ],
+  },
+  {
+    issue: 322,
+    finding: "G16a",
+    group: "clients/portal",
+    tests: [],
+    operations: [
+      [
+        "clients/portal/src/actions.js",
+        "Keep the signup fallback visible after a failed form submission without automatically requesting another link",
+      ],
+      [
+        "clients/portal/src/components/common/popup-notification.jsx",
+        "Dismiss the signup error independently of sending a new request or closing the signup form",
+      ],
+      [
+        "clients/portal/src/components/pages/signup-page.jsx",
+        "Switch from Retry to Sign up when the replacement signup notification is dismissed",
+      ],
+    ],
+  },
+  {
+    issue: 325,
+    finding: "G14a",
+    group: "ghost",
+    tests: ["editor-presence-tabs.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/presence.js",
+        "Inspect the effective presence flags and request a single draft lease from two tab identities in one staff session",
+      ],
+      [
+        "ghost/core/server/services/editor-presence/editor-presence-service.ts",
+        "Measure tab ownership through takeover, displaced departure, watch, renewal, release and reacquisition",
+      ],
+    ],
+  },
+  {
+    issue: 324,
+    finding: "G02a",
+    group: "clients/admin",
+    tests: ["staff-suspension.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/general/staff-actions.acceptance.test.tsx",
+        "Cancel suspension and then suspend and restore an invited Author through the Owner's staff directory",
+      ],
+      [
+        "clients/admin/src/settings/general/user-detail-modal.tsx",
+        "Compare the Author status marker in the profile and directory after each confirmed edit and reload",
+      ],
+    ],
+  },
+  {
+    issue: 324,
+    finding: "G02a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/users.js",
+        "Update only staff status as Owner and verify the saved Author and the independent member with the same email",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
