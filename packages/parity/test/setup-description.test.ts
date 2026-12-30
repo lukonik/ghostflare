@@ -10,7 +10,7 @@ const setup = "/ghost/api/admin/authentication/setup/";
 const description = "a".repeat(200);
 const welcome = [{ to: fixture.email, subject: "Your New Ghost Site" }];
 const worker = process.env.PARITY_WORKER === "1";
-const reference = !worker || import.meta.env.MODE === "strict";
+const expectedInbox = worker && import.meta.env.MODE !== "strict" ? [] : welcome;
 
 // Keep the inbox running across restart without registering a scheduled newsletter.
 function emptyGhost(port: number) {
@@ -79,9 +79,21 @@ async function read(url: string) {
   return response.json();
 }
 
-for (const retry of [true, false]) {
+const boundary = "a".repeat(199);
+const defaultDescription = "Thoughts, stories and ideas.";
+const cases = [
+  { name: "Reject 201 characters then retry setup", value: description, retry: true },
+  { name: "Trim before setup on a fresh site", value: description },
+  { name: "Count a surrogate pair as one character", value: boundary + "🚢", retry: true },
+  { name: "Count a presentation sequence as one character", value: boundary + "❤️", retry: true },
+  { name: "Use the default for an omitted description", value: undefined },
+  { name: "Use the default for a null description", value: null },
+  { name: "Use the default for a blank description", value: "  " },
+];
+
+for (const { name, value, retry } of cases) {
   test(
-    retry ? "Reject 201 characters then retry setup" : "Trim before setup on a fresh site",
+    name,
     async () => {
       expect(process.env.PARITY_TARGET).toBeUndefined();
       const target = worker ? await emptyWorker() : emptyGhost(retry ? 28286 : 28288);
@@ -92,7 +104,7 @@ for (const retry of [true, false]) {
         password: randomUUID(),
         blogTitle: fixture.site,
       };
-      async function submit(value: string, blogTitle: string = fixture.site) {
+      async function submit(value: string | null | undefined, blogTitle: string = fixture.site) {
         const response = await fetch(origin + setup, {
           method: "POST",
           redirect: "manual",
@@ -123,46 +135,44 @@ for (const retry of [true, false]) {
           configured: (await read(origin + setup)).setup[0].status,
           title: site.title,
           description: site.description,
-          inbox: await inbox(),
         };
+      }
+      async function checkWelcome(step: string) {
+        expect.soft(await inbox(), "Welcome mail " + step).toEqual(expectedInbox);
       }
       try {
         if ("start" in target) target.start();
         const initial = await state();
         expect(initial.configured).toBe(false);
-        expect(initial.inbox).toEqual([]);
+        expect(await inbox()).toEqual([]);
         const accepted = { status: 201, property: undefined, email: fixture.email };
         const expected = {
           configured: true,
           title: fixture.site,
-          description: reference ? description : "Thoughts, stories and ideas.",
-          inbox: reference ? welcome : [],
+          description: value?.trim() || defaultDescription,
         };
-        if (retry) {
-          const invalid = await submit(description + "a");
+        if (retry && value) {
+          const invalid = await submit(value + "a");
           const observed =
             import.meta.env.MODE === "changed-validation"
               ? { ...invalid, property: "body.setup.0.blogTitle" }
               : invalid;
-          expect
-            .soft(observed, "Oversized description")
-            .toStrictEqual(
-              reference
-                ? { status: 422, property: "body.setup.0.description", email: undefined }
-                : accepted,
-            );
-          expect.soft(await state(), "After invalid setup").toEqual(reference ? initial : expected);
+          expect.soft(observed, "Oversized description").toStrictEqual({
+            status: 422,
+            property: "body.setup.0.description",
+            email: undefined,
+          });
+          expect.soft(await state(), "After invalid setup").toEqual(initial);
+          expect.soft(await inbox(), "After invalid setup").toEqual([]);
         }
-        const valid = await submit(description + " ");
-        expect
-          .soft(valid, "Trim before validation")
-          .toStrictEqual(
-            retry && !reference ? { status: 403, property: null, email: undefined } : accepted,
-          );
+        const valid = await submit(value ? value + " " : value);
+        expect.soft(valid, "Trim before validation").toStrictEqual(accepted);
         expect.soft(await state(), "After setup").toEqual(expected);
+        await checkWelcome("after setup");
         const repeat = await submit("Overwrite", "Replacement");
         expect.soft(repeat.status, "Repeated setup").toBe(403);
         expect.soft(await state(), "After repeated setup").toEqual(expected);
+        await checkWelcome("after repeated setup");
         await target.restart();
         const saved = await state();
         const persisted =
@@ -170,6 +180,7 @@ for (const retry of [true, false]) {
             ? { ...saved, description: "Changed" }
             : saved;
         expect.soft(persisted, "After restart").toEqual(expected);
+        await checkWelcome("after restart");
       } finally {
         await target.stop();
       }

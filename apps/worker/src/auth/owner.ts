@@ -1,3 +1,4 @@
+import isLength from "validator/es/lib/isLength";
 import { z } from "zod";
 import { failure, respond } from "./http";
 import { account, publication, staffSlug, user } from "@ghostflare/database/staff";
@@ -15,6 +16,11 @@ const setupSchema = z.object({
           .trim()
           .min(1)
           .refine((title) => Array.from(title).length <= 150),
+        description: z
+          .string()
+          .trim()
+          .refine((text) => isLength(text, { max: 200 }))
+          .nullish(),
       }),
     )
     .length(1),
@@ -120,8 +126,16 @@ export async function setup(ctx: StaffContext, site = false, input?: object) {
   if (existing) return alreadySetup();
 
   const parsed = setupSchema.safeParse(input);
-  if (!parsed.success) return failure(400, "BadRequestError", "Invalid setup data.");
-  const [{ email, name, password, blogTitle }] = parsed.data.setup;
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    if (issue.path.join(".") === "setup.0.description") {
+      return failure(422, "ValidationError", issue.message, {
+        property: "body.setup.0.description",
+      });
+    }
+    return failure(400, "BadRequestError", "Invalid setup data.");
+  }
+  const [{ email, name, password, blogTitle, description }] = parsed.data.setup;
   const issue = passwordError(password, email, blogTitle, new URL(origin).host);
   if (issue) return failure(422, "ValidationError", issue);
 
@@ -142,7 +156,9 @@ export async function setup(ctx: StaffContext, site = false, input?: object) {
   };
   try {
     await db.batch([
-      db.insert(publication).values({ id: 1, title: blogTitle }),
+      db
+        .insert(publication)
+        .values({ id: 1, title: blogTitle, description: description || undefined }),
       db.insert(user).values(owner),
       db.insert(account).values({
         id: crypto.randomUUID(),

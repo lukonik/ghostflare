@@ -5,6 +5,7 @@ import {
   type AnalyticsPost,
 } from "@ghostflare/database";
 import { publicationSettings } from "@ghostflare/database/staff";
+import { topCommenters } from "./commenters";
 import { newsletterStats } from "./newsletters";
 import { forbidden, readBody, respond } from "../auth/http";
 import type { AdminIdentity } from "../auth/roles";
@@ -208,6 +209,8 @@ async function topPosts(ctx: StaffContext, config: Provider, query: URLSearchPar
 }
 
 export async function adminAnalytics(ctx: StaffContext, staff: AdminIdentity, action: string) {
+  if (action === "GET /ghost/api/admin/stats/comments/top-commenters")
+    return topCommenters(ctx, staff);
   if (action.startsWith("GET /ghost/api/admin/stats/newsletter-"))
     return newsletterStats(ctx, action);
   const config = analyticsConfig(ctx.env);

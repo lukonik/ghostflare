@@ -37,7 +37,7 @@ export {
   type TierInput,
 } from "./tiers";
 export { setMemberTiers } from "./members";
-export { analyticsPosts, type AnalyticsPost } from "./analytics";
+export { analyticsPosts, topReportedCommenters, type AnalyticsPost } from "./analytics";
 export {
   addIntegration,
   deleteIntegration,

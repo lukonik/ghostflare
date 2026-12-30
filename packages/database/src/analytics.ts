@@ -10,6 +10,25 @@ export type AnalyticsPost = Pick<
 
 type Lookup = { ids?: string[]; uuids?: string[]; slugs?: string[]; latest?: number };
 
+export async function topReportedCommenters(
+  db: D1Database,
+  { from, until, limit }: { from: string; until: string; limit: number },
+) {
+  // Filter by comment creation time. Multiple reports still count only once.
+  const { results } = await db
+    .prepare(`select c.member_id, nullif(u.name, '') as name, count(*) as comments
+      from comments c
+      join member_profile m on m.id = c.member_id
+      join member_user u on u.id = m.uuid
+      where c.created_at >= ? and c.created_at < ? and c.status <> 'deleted'
+        and exists (select 1 from comment_reports r where r.comment_id = c.id)
+      group by c.member_id
+      order by comments desc, c.member_id asc limit ?`)
+    .bind(from, until, limit)
+    .all<{ member_id: string; name: string | null; comments: number }>();
+  return results;
+}
+
 export async function analyticsPosts(
   db: D1Database,
   { ids = [], uuids = [], slugs = [], latest = 0 }: Lookup,

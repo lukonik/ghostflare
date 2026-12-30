@@ -9294,7 +9294,7 @@
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
-          310, 314, 311, 315, 317, 318, 320, 321, 325, 324
+          310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329
         ],
         "operations": [
           {
@@ -16805,6 +16805,54 @@
             "target": "packages/parity/test/staff-suspension.test.ts · Check active and inactive reads with roles and restore only after confirming suspension.",
             "gaps": ["G02"],
             "issues": [324]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/stats.js",
+            "operation": "Authorize the reported-comment ranking before parsing the request and return the filtered result to staff who can browse comments",
+            "classification": "port",
+            "target": "apps/worker/src/analytics/commenters.ts · Restrict the read to Owner, Administrator and Super Editor, parse the supported UTC range and exact report filter and return only ranking fields.",
+            "gaps": ["G10"],
+            "issues": [328]
+          },
+          {
+            "path": "ghost/core/server/services/stats/comments-analytics.ts",
+            "operation": "Rank members by distinct reported comments in inclusive UTC days and break equal counts by member ID",
+            "classification": "port",
+            "target": "packages/database/src/analytics.ts · Bind a half-open interval and capped limit. Count each nondeleted comment with a member and at least one report once.",
+            "gaps": ["G10"],
+            "issues": [328]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/comments-stats.test.ts",
+            "operation": "Check ranking ties, hidden and deleted comments, multiple reports and both edges of the selected days",
+            "classification": "adapt",
+            "target": "packages/database/test/analytics.test.ts · Exercise the stored rows with three qualifying members, an absent member, an unreported comment and adjacent milliseconds.",
+            "gaps": ["G10"],
+            "issues": [328]
+          },
+          {
+            "path": "ghost/core/server/auth/setup.ts",
+            "operation": "Trim the optional setup description and enforce the 200-character boundary before hashing or creating an Owner",
+            "classification": "port",
+            "target": "apps/worker/src/auth/owner.ts · Use the same length check after trimming and return the description property on a 422 refusal.",
+            "gaps": ["G13"],
+            "issues": [329]
+          },
+          {
+            "path": "ghost/core/server/auth/setup.ts",
+            "operation": "Persist the first description or the publication default alongside the initial title and Owner",
+            "classification": "port",
+            "target": "apps/worker/src/auth/owner.ts · Supply the trimmed text or use the existing default in the same database batch as the Owner and account.",
+            "gaps": ["G13"],
+            "issues": [329]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/setup.test.ts",
+            "operation": "Check description defaults, Unicode limits and restart separately from the missing Owner welcome",
+            "classification": "adapt",
+            "target": "packages/parity/test/setup-description.test.ts · Require the same configuration and saved fields on both sites and retain three strict inbox observations per case.",
+            "gaps": ["G13"],
+            "issues": [329]
           }
         ],
         "status": "in-progress",
@@ -17016,7 +17064,9 @@
           "#320 · G16b · migration/remediation/G16b-notification-opt-outs.md · packages/parity/test/member-preferences.test.ts · Each category alone turned off after two valid requests. Both lists remained selected. The redirect and two invalid keys left preferences untouched on both sites.",
           "#321 · G09a · migration/remediation/G09a-grant-replay.md · packages/parity/test/billing-access.test.ts · Harbor survived incomplete Channel events. Activation removed Harbor and cancellation ended paid access. Neither stale replay restored an entitlement on either site.",
           "#325 · G14a · migration/remediation/G14a-editor-presence-tabs.md · packages/parity/test/editor-presence-tabs.test.ts · Ghost returned eight successful polls and three empty 204 leaves. The Worker omitted all three flags and returned eleven empty 404s. Both refused the stale title with UPDATE_COLLISION and retained the newer revision.",
-          "#324 · G02a · migration/remediation/G02a-author-suspension.md · packages/parity/test/staff-suspension.test.ts · Ghost accepted the separate updates. The Worker refused suspension with 422 and retained active status. The member identity remained stable."
+          "#324 · G02a · migration/remediation/G02a-author-suspension.md · packages/parity/test/staff-suspension.test.ts · Ghost accepted the separate updates. The Worker refused suspension with 422 and retained active status. The member identity remained stable.",
+          "#328 · G10b · migration/remediation/G10b-reported-ranking.md · packages/parity/test/top-commenters.test.ts · All 28 repeated reads per site agreed across seven callers and two UTC periods. The copied count and guest status failed independently. Comment and report snapshots stayed unchanged.",
+          "#329 · G13a · migration/remediation/G13a-first-description.md · packages/parity/test/setup-description.test.ts · All seven cases matched for validation, repeat setup and restart. Both altered observations failed independently on each site. Strict Worker results still expose 21 welcome mail differences."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -17225,7 +17275,9 @@
           "#320 · G16b · migration/remediation/G16b-notification-opt-outs.md · Independent review checked the four read paths, session boundaries and separate first-POST alterations to the flags and newsletter selection.",
           "#321 · G09a · migration/remediation/G09a-grant-replay.md · Independent review checked distinct products, the unchanged event bodies, the separate provider snapshot and raw guest and member reads. Server request counts remain unmeasured.",
           "#325 · G14a · migration/remediation/G14a-editor-presence-tabs.md · Independent review checked takeover and release order, both cleanup calls and the stale revision. The Worker collision check establishes no lease behavior.",
-          "#324 · G02a · migration/remediation/G02a-author-suspension.md · Independent review checked the direct update separately from the UI and retained the three strict differences. Session revocation remains unverified."
+          "#324 · G02a · migration/remediation/G02a-author-suspension.md · Independent review checked the direct update separately from the UI and retained the three strict differences. Session revocation remains unverified.",
+          "#328 · G10b · migration/remediation/G10b-reported-ranking.md · Independent review checked the role and token boundaries, exact filter, date bounds, limits and bound query. The rejected email field lacks Ghost’s error context. Other filters and zones remain open.",
+          "#329 · G13a · migration/remediation/G13a-first-description.md · Independent review checked validation before any write, the atomic insert, defaults, both multibyte boundaries, repeat denial and bounded inbox checks. Later delivery and concurrent setup remain unverified."
         ]
       }
     },

@@ -11,7 +11,7 @@ import {
   signInReader,
   staffLogin,
 } from "../comment-fixture";
-import { admin, followLink, requestLink, withMemberPublication, worker } from "../member-helpers";
+import { admin, followLink, requestLink, withMemberPublication } from "../member-helpers";
 
 const endpoint = admin + "stats/comments/top-commenters/";
 const mode = import.meta.env.MODE;
@@ -167,14 +167,6 @@ test("Top commenters count only reported comments visible to each staff role", a
               params: { ...range, timezone: "UTC", filter: "count.reports:>0" },
               maxRedirects: 0,
             });
-            if (response.status() === 404) {
-              expect(await response.text(), label + " missing body").toBe("");
-              expect(
-                response.headers()["content-type"],
-                label + " missing media type",
-              ).toBeUndefined();
-              return { status: 404, body: null };
-            }
             expect(response.headers()["content-type"], label).toContain("application/json");
             const body = await response.json();
             // Each refusal carries its own request identifier.
@@ -188,23 +180,14 @@ test("Top commenters count only reported comments visible to each staff role", a
           const access = { status, error };
           if (role === "Guest" && period === "empty" && mode === "changed-access")
             access.status = 200;
-          const missing = worker && mode !== "strict" && role !== "Guest";
           expect
             .soft(access, label + " access")
             .toEqual(
-              missing
-                ? { status: 404, error: null }
-                : ["Guest", "Editor", "Author", "Contributor"].includes(role)
-                  ? { status: 403, error: "NoPermissionError" }
-                  : { status: 200, error: null },
+              ["Guest", "Editor", "Author", "Contributor"].includes(role)
+                ? { status: 403, error: "NoPermissionError" }
+                : { status: 200, error: null },
             );
-          if (status === 404) {
-            const copy =
-              mode === "changed" && role === "Owner" && period === "included"
-                ? { ...observed, status: 410 }
-                : observed;
-            expect(copy, label + " missing response").toEqual({ status: 404, body: null });
-          } else if (status === 200) {
+          if (status === 200) {
             const stats = structuredClone(body.stats);
             if (mode === "changed" && role === "Owner" && period === "included" && stats.length)
               stats[0].comments++;
@@ -215,6 +198,30 @@ test("Top commenters count only reported comments visible to each staff role", a
             expect(body.errors).toHaveLength(1);
           }
         }
+      }
+      const params = { ...windows.included, timezone: "UTC", filter: "count.reports:>0" };
+      for (const limit of ["1", "all", "1001"]) {
+        const response = await page.request.get(endpoint, { params: { ...params, limit } });
+        expect(await json(response, 200, "Ranking limit " + limit)).toEqual({
+          stats: [ranked],
+          meta: { filters: true },
+        });
+      }
+      for (const [label, changes, status] of [
+        ["unsupported field", { filter: "members.email:secret" }, 400],
+        ["invalid date", { date_from: "2020-02-30" }, 422],
+        ["reversed range", { date_from: "2020-01-03", date_to: "2020-01-02" }, 422],
+        ["oversized range", { date_from: "2001-01-01", date_to: "2020-01-02" }, 422],
+        ["future end", { date_to: "9999-12-31" }, 422],
+        ["zero limit", { limit: "0" }, 422],
+      ] as const) {
+        const response = await page.request.get(endpoint, { params: { ...params, ...changes } });
+        const body = await json(response, status, label);
+        expect(body.stats, label).toBeUndefined();
+        expect(body.errors, label).toHaveLength(1);
+        expect(body.errors[0].type, label).toBe(
+          status === 400 ? "BadRequestError" : "ValidationError",
+        );
       }
       expect(await snapshot()).toEqual(before);
     },

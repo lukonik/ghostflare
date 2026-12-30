@@ -465,6 +465,8 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 
 ### G10
 
+**G10b · Reported comments by member · [#328](https://github.com/lukonik/ghostflare/issues/328) · 30 December 2026.** The [ranking](remediation/G10b-reported-ranking.md) now counts a reported comment once and returns the same member, totals and empty range to three staff roles. Four other viewers receive 403. Keep other filters, error context, time zones and remaining statistics open.
+
 **G10b · Reported comments in staff rankings · [#315](https://github.com/lukonik/ghostflare/issues/315) · 29 December 2026.** The [role comparison](remediation/G10b-top-commenters.md) returned one reported commenter on Ghost for Owner, Administrator and Super Editor. The Worker returned an empty 404 for all six staff roles. Guest denial matched. Ranking and permissions remain open.
 
 **G10a · Report identifiers · [#64](remediation/G06c-reports.md).** The [staff comparison](../packages/parity/test/report-uuid.test.ts) verified Admin UUID filters, visitor counts and history for a post and page on Ghost 6.85.0 and the Worker. See [G06c](#g06) for the separate decision about direct provider identifiers. The earlier #37 limits on collection, outages and time zones still apply.
@@ -590,6 +592,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Routing** · #27, #29, #30, #39. Check cold and repeated requests. Compare missing API and media responses, Admin deep links, custom permalinks and feeds. Detect a theme fallback swallowing errors or request state crossing viewers.
 
 ### G13
+
+**G13a · Saving the first publication description · [#329](https://github.com/lukonik/ghostflare/issues/329) · 30 December 2026.** The [first setup request](remediation/G13a-first-description.md) now refuses overlong descriptions before creating an Owner. A valid retry saves the trimmed value through repeat setup and restart. Seven cases match for configuration and stored text. The Worker still lacks the welcome message.
 
 **G13a · First setup description and retry · [#311](https://github.com/lukonik/ghostflare/issues/311) · 29 December 2026.** The [setup comparison](remediation/G13a-setup-description.md) found that Ghost rejects 201 letters and stores 200 after trimming. The Worker configures the site on the oversized attempt, keeps the default description and sends no observed welcome. Validation, persistence and welcome behavior remain open.
 

@@ -11130,6 +11130,46 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 328,
+    finding: "G10b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/stats.js",
+        "Authorize the reported-comment ranking before parsing the request and return the filtered result to staff who can browse comments",
+      ],
+      [
+        "ghost/core/server/services/stats/comments-analytics.ts",
+        "Rank members by distinct reported comments in inclusive UTC days and break equal counts by member ID",
+      ],
+      [
+        "ghost/test/e2e-api/admin/comments-stats.test.ts",
+        "Check ranking ties, hidden and deleted comments, multiple reports and both edges of the selected days",
+      ],
+    ],
+  },
+  {
+    issue: 329,
+    finding: "G13a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/auth/setup.ts",
+        "Trim the optional setup description and enforce the 200-character boundary before hashing or creating an Owner",
+      ],
+      [
+        "ghost/core/server/auth/setup.ts",
+        "Persist the first description or the publication default alongside the initial title and Owner",
+      ],
+      [
+        "ghost/test/e2e-api/admin/setup.test.ts",
+        "Check description defaults, Unicode limits and restart separately from the missing Owner welcome",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

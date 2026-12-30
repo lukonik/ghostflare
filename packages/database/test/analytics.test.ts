@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { analyticsPosts, createPostRepository, publicRevision } from "../src";
+import {
+  analyticsPosts,
+  createPostRepository,
+  publicRevision,
+  topReportedCommenters,
+} from "../src";
 import { claimDelivery, finishDelivery, getPostEmail } from "../src/newsletters";
 import { addAdminMember, editMember } from "../src/members";
 import { content } from "./content";
@@ -25,6 +30,58 @@ const draft = {
   authorId: "owner",
   ...content("Private"),
 };
+
+test("ranks reported comments once per comment within the UTC range, breaking ties by member ID", async () => {
+  await posts.create(draft);
+  const members = [];
+  for (const name of [null, "Harbor", "Marina"]) {
+    const member = await addAdminMember(
+      db,
+      { name, email: (name ?? "guest") + "@example.test", tiers: [] },
+      "owner",
+    );
+    members.push({ member_id: member!.id, name });
+  }
+  const [a, b, c] = members.sort((x, y) => (x.member_id < y.member_id ? -1 : 1));
+  const from = "2020-01-02T00:00:00.000Z";
+  const until = "2020-01-04T00:00:00.000Z";
+  const comments = [
+    ["early", a.member_id, "2020-01-01T23:59:59.999Z", "published"],
+    ["start", a.member_id, from, "published"],
+    ["hidden", b.member_id, from, "hidden"],
+    ["last", c.member_id, "2020-01-03T23:59:59.999Z", "published"],
+    ["other", c.member_id, from, "published"],
+    ["deleted", a.member_id, from, "deleted"],
+    ["late", b.member_id, until, "published"],
+    ["unreported", a.member_id, from, "published"],
+    ["anonymous", null, from, "published"],
+  ];
+  await db.batch(
+    comments.map(([id, memberId, time, status]) =>
+      db
+        .prepare(`insert into comments (id, post_id, member_id, html, created_at, status)
+        values (?, 'post', ?, 'Comment', ?, ?)`)
+        .bind(id, memberId, time, status),
+    ),
+  );
+  await db
+    .prepare(`insert into comment_reports (comment_id, member_id)
+    select id, null from comments where id <> 'unreported'`)
+    .run();
+  await db
+    .prepare("insert into comment_reports (comment_id, member_id) values ('start', ?)")
+    .bind(b.member_id)
+    .run();
+
+  const ranked = (limit: number) => topReportedCommenters(db, { from, until, limit });
+  const expected = [
+    { ...c, comments: 2 },
+    { ...a, comments: 1 },
+    { ...b, comments: 1 },
+  ];
+  expect(await ranked(25)).toEqual(expected);
+  expect(await ranked(2)).toEqual(expected.slice(0, 2));
+});
 
 test("analytics keeps private historical matches separate from live slug and latest lookups", async () => {
   const post = await posts.create({
