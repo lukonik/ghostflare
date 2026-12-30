@@ -6,12 +6,15 @@ import { admin, withMemberPublication, worker } from "../member-helpers";
 import { createResponsiveImage, responsiveImage } from "../responsive-fixture";
 
 const mode = import.meta.env.MODE;
-// The Worker currently omits both the picker and the saved feature. Use --mode strict
-// to compare against Ghost even when the dependent upload and edits are unreachable.
-const missing = worker && mode !== "strict";
 const uploadPath = admin + "images/upload/";
 
-test("Owner draft feature selection and saved alt text in post and page editors", async () => {
+test("Owner draft feature selection and saved alt text in post and page editors", () =>
+  checkDrafts(["pick", "seed"], 28479));
+
+test("Choosing a feature preserves alt saved without an image on post and page drafts", () =>
+  checkDrafts(["prefilled"], 28579));
+
+async function checkDrafts(scenes: ("pick" | "seed" | "prefilled")[], port: number) {
   await withMemberPublication(
     async ({ page, password, origin, openViewer }) => {
       const staff = page.request;
@@ -59,7 +62,7 @@ test("Owner draft feature selection and saved alt text in post and page editors"
       for (const type of ["post", "page"] as const) {
         const kind = type + "s";
         const endpoint = admin + kind + "/";
-        for (const scene of ["pick", "seed"] as const) {
+        for (const scene of scenes) {
           const seeded = scene === "seed";
           const title = type + " " + scene;
           const body = "Harbor crossing for " + title + ".";
@@ -71,7 +74,7 @@ test("Owner draft feature selection and saved alt text in post and page editors"
                 ),
                 feature_image_alt: alt,
               }
-            : { feature_image: null, feature_image_alt: null };
+            : { feature_image: null, feature_image_alt: scene === "prefilled" ? alt : null };
           const fields = {
             title,
             lexical: content(body).lexical,
@@ -142,14 +145,14 @@ test("Owner draft feature selection and saved alt text in post and page editors"
           }
 
           async function preview(src: string, value: string) {
-            expect.soft(await toggle.isVisible(), title + " alt toggle").toBe(!missing);
+            expect.soft(await toggle.isVisible(), title + " alt toggle").toBe(true);
             expect(await page.locator(`img[src="${src}"]`).count()).toBe(await image.count());
             if (await image.count()) {
               await image.evaluate((img: HTMLImageElement) => img.decode());
               expect(await image.getAttribute("src")).toBe(src);
               expect(await image.getAttribute("alt")).toBe(value);
             }
-            expect.soft(await image.isVisible(), title + " image").toBe(!missing);
+            expect.soft(await image.isVisible(), title + " image").toBe(true);
             if (await toggle.isVisible()) {
               await toggle.click();
               await altInput.waitFor();
@@ -176,14 +179,16 @@ test("Owner draft feature selection and saved alt text in post and page editors"
           expect(await page.getByLabel("Add feature image", { exact: true }).count()).toBe(
             await input.count(),
           );
-          if (missing) expect(await input.count()).toBe(0);
           const visible = await action.isVisible();
           const available = (await input.count()) === 1 && (await input.isEnabled());
-          await capture(scene);
+          await capture(scene === "prefilled" ? "prefilled-before" : scene);
           expect
-            .soft(mode === "changed" ? !visible : visible, title + " visible feature action")
-            .toBe(!missing);
-          expect.soft(available, title + " feature file input").toBe(!missing);
+            .soft(
+              mode === "changed" && scene === "pick" ? !visible : visible,
+              title + " visible feature action",
+            )
+            .toBe(true);
+          expect.soft(available, title + " feature file input").toBe(true);
           expect(await image.count()).toBe(0);
           if (!visible || !available) {
             expect(writes).toEqual([]);
@@ -196,10 +201,16 @@ test("Owner draft feature selection and saved alt text in post and page editors"
               (response) =>
                 new URL(response.url()).pathname === path &&
                 response.request().method() === "PUT" &&
-                response.request().postDataJSON()[kind][0].feature_image_alt === value,
+                (scene === "prefilled" ||
+                  response.request().postDataJSON()[kind][0].feature_image_alt === value),
             );
           }
-          async function saved(response: Response, expected: typeof initial, previous: string) {
+          async function saved(
+            response: Response,
+            expected: typeof initial,
+            previous: string,
+            step: "select" | "edit",
+          ) {
             expect(response.status()).toBe(200);
             const item = (await response.json())[kind][0];
             expect(draftFields(item)).toMatchObject({
@@ -214,10 +225,10 @@ test("Owner draft feature selection and saved alt text in post and page editors"
             expect(Date.parse(item.updated_at)).toBeGreaterThanOrEqual(Date.parse(previous));
             await read(expected, item.updated_at);
             const allowed = ["PUT " + path];
-            if (!expected.feature_image_alt) allowed.unshift("POST " + uploadPath);
+            if (step === "select") allowed.unshift("POST " + uploadPath);
             expect([...new Set(writes)]).toEqual(allowed);
             expect(writes.filter((write) => write === "POST " + uploadPath)).toHaveLength(
-              expected.feature_image_alt ? 0 : 1,
+              step === "select" ? 1 : 0,
             );
             writes.length = 0;
             await open();
@@ -230,24 +241,35 @@ test("Owner draft feature selection and saved alt text in post and page editors"
             page.waitForResponse(
               (r) => new URL(r.url()).pathname === uploadPath && r.request().method() === "POST",
             ),
-            saving(null),
+            saving(initial.feature_image_alt),
             input.setInputFiles(file),
           ]);
           const src = await uploaded(upload);
+          if (scene === "prefilled") await preview(src, alt);
           const revision = await saved(
             first,
-            { feature_image: src, feature_image_alt: null },
+            { feature_image: src, feature_image_alt: initial.feature_image_alt },
             draft.updated_at,
+            "select",
           );
+          if (scene === "prefilled") {
+            await capture("prefilled-after");
+            continue;
+          }
           await capture("selected");
           const final = saving(alt);
           await altInput.fill(alt);
           await altInput.blur();
-          await saved(await final, { feature_image: src, feature_image_alt: alt }, revision);
+          await saved(
+            await final,
+            { feature_image: src, feature_image_alt: alt },
+            revision,
+            "edit",
+          );
           await capture("edited");
         }
       }
     },
-    { port: 28479 },
+    { port },
   );
-});
+}

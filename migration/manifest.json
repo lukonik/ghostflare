@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323
+          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326
         ],
         "operations": [
           {
@@ -2640,6 +2640,54 @@
             "target": "packages/parity/test/private-preview.test.ts · Check the private headline at both widths, a separate bare root visit, Editor restrictions, guest gates and grant rotation.",
             "gaps": ["G15"],
             "issues": [323]
+          },
+          {
+            "path": "clients/admin/src/editor/feature-image.tsx",
+            "operation": "Expose the local draft chooser and show a saved local feature with a keyboard-accessible Alt field",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/feature-image.tsx · Limit display to local uploads, cancel a pending choice on exit and keep a disabled page header dimmed.",
+            "gaps": ["G04"],
+            "issues": [319]
+          },
+          {
+            "path": "clients/admin/src/editor/use-image-field-upload.ts",
+            "operation": "Stage the current draft image before releasing navigation and reject invalid or canceled upload results",
+            "classification": "adapt",
+            "target": "apps/worker/src/admin/editor/upload.ts · Use the staff session and pending upload guard. Accept only a same-origin uploaded image.",
+            "gaps": ["G04"],
+            "issues": [319]
+          },
+          {
+            "path": "clients/admin/src/editor/session/feature-image-binding.ts",
+            "operation": "Preserve prefilled alt on selection and commit subsequent edits against the last acknowledged draft revision",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/use-draft.ts · Queue changes without resending untouched body, title or slug on a feature-only save.",
+            "gaps": ["G04"],
+            "issues": [319]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-feature-image.acceptance.test.tsx",
+            "operation": "Verify desktop draft selection, quoted alt and saved features on both draft types through a fresh read and reopen",
+            "classification": "adapt",
+            "target": "packages/parity/test/editor-feature-image.test.ts · Require all eight reference observations and check a separate prefilled field before and after upload.",
+            "gaps": ["G04"],
+            "issues": [319]
+          },
+          {
+            "path": "clients/admin/src/settings/growth/network.tsx",
+            "operation": "Check the Network switch and distinguish private-mode guidance from the custom domain warning",
+            "classification": "adapt",
+            "target": "packages/parity/test/network-private.test.ts · Inspect the settings page after each fresh Access read, including the private mode button.",
+            "gaps": ["G17"],
+            "issues": [326]
+          },
+          {
+            "path": "clients/admin/src/settings/growth/network.acceptance.test.tsx",
+            "operation": "Restore a public site and recheck the private warning and disabled switch after reload",
+            "classification": "adapt",
+            "target": "packages/parity/test/network-private.test.ts · Compare the initial and restored state and detect a changed section and explanation.",
+            "gaps": ["G17"],
+            "issues": [326]
           }
         ],
         "status": "in-progress",
@@ -2732,7 +2780,9 @@
           "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · packages/parity/test/scheduling-auckland-picker.test.ts · Ghost advanced the gap and displayed the earlier fold abbreviation. The Worker refused the gap and showed the later abbreviation. Both recovered without changing the draft.",
           "#324 · G02a · migration/remediation/G02a-author-suspension.md · packages/parity/test/staff-suspension.test.ts · Ghost canceled without writing and persisted two status changes. The Worker lacked the action and made no browser write.",
           "#327 · G07b · migration/remediation/G07b-held-time.md · packages/parity/test/scheduling-auckland-picker.test.ts · Both sites showed valid 03:35 NZDT in the gap and 02:35 NZDT in the fold before recovery. The picker was dismissed without Continue. Worker units checked the instants and a half-hour change.",
-          "#323 · G15a · migration/remediation/G15a-site-preview.md · packages/parity/test/admin-site-history.test.ts · Both clients stayed in one tab at both widths. Back restored Posts, Forward restored Site and canceling navigation preserved an unsaved tag. The separate private frontend read and grant checks passed."
+          "#323 · G15a · migration/remediation/G15a-site-preview.md · packages/parity/test/admin-site-history.test.ts · Both clients stayed in one tab at both widths. Back restored Posts, Forward restored Site and canceling navigation preserved an unsaved tag. The separate private frontend read and grant checks passed.",
+          "#319 · G04e · migration/remediation/G04e-draft-feature-save.md · packages/parity/test/editor-feature-image.test.ts · #306 strict and normal checks agree on six desktop drafts per site. Both mutations failed as intended. apps/worker/test/editor-feature-image.test.ts covers abort, ordering, invalid responses and retry.",
+          "#326 · G17a · migration/remediation/G17a-private-network.md · Ghost shows a disabled unchecked switch and prioritizes the private warning. Worker Access saves and reopens but the Network section is absent. Seventeen strict differences remain across the API and UI."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2825,7 +2875,9 @@
           "#307 · G07b · migration/remediation/G07b-scheduling-auckland-picker.md · Independent review checked the seven-day threshold, mutation guard and six private pairs. No persisted instant was inferred.",
           "#324 · G02a · migration/remediation/G02a-author-suspension.md · Independent review checked real controls, request counts, role continuity and paired views. The suspended and restored states were unreachable on the Worker.",
           "#327 · G07b · migration/remediation/G07b-held-time.md · Independent code review checked date blur, time entry, both offset changes and retained guards. Six paired desktop views agreed on wall time, abbreviation and validity. Date format and surrounding labels differ.",
-          "#323 · G15a · migration/remediation/G15a-site-preview.md · Independent code review caught an unintended change to the Editor link. The revised comparison checks the old external destination and the Posts fallback. Paired review found differences in shell navigation, frame insets and the private badge."
+          "#323 · G15a · migration/remediation/G15a-site-preview.md · Independent code review caught an unintended change to the Editor link. The revised comparison checks the old external destination and the Posts fallback. Paired review found differences in shell navigation, frame insets and the private badge.",
+          "#319 · G04e · migration/remediation/G04e-draft-feature-save.md · Independent code and visual reviews confirmed the saved-alt correction and all twelve paired desktop states. Provider icon, typography and small offsets still differ. Other roles, published edits, removal and mobile remain open.",
+          "#326 · G17a · migration/remediation/G17a-private-network.md · Independent code and visual reviews checked warning precedence, write keys and six private crops. The masked Worker Access images cannot establish Network absence. The page probes do that separately."
         ]
       }
     },
@@ -9294,7 +9346,7 @@
           206, 207, 208, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227,
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
-          310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329
+          310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332
         ],
         "operations": [
           {
@@ -16853,6 +16905,62 @@
             "target": "packages/parity/test/setup-description.test.ts · Require the same configuration and saved fields on both sites and retain three strict inbox observations per case.",
             "gaps": ["G13"],
             "issues": [329]
+          },
+          {
+            "path": "ghost/core/server/services/settings/settings-service.js",
+            "operation": "Read the raw social choice and calculated Network field both with and without the social_web group filter",
+            "classification": "adapt",
+            "target": "packages/parity/test/network-private.test.ts · Distinguish Boolean false from a field that the Worker omits.",
+            "gaps": ["G17"],
+            "issues": [326]
+          },
+          {
+            "path": "ghost/core/server/services/settings-helpers/settings-helpers.js",
+            "operation": "Compare the calculated private-mode veto with an unchanged public social choice",
+            "classification": "adapt",
+            "target": "packages/parity/test/network-private.test.ts · Save Access and restore public visibility without submitting a social setting.",
+            "gaps": ["G17"],
+            "issues": [326]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/themes.js",
+            "operation": "Compare the first and repeated deletion of an inactive custom theme after switching away from it",
+            "classification": "adapt",
+            "target": "packages/parity/test/inactive-theme-delete.test.ts · Read status, body or error type and cache invalidation with redirects disabled.",
+            "gaps": ["G05"],
+            "issues": [331]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/themes.test.js",
+            "operation": "Recheck the complete installed theme list, sole active theme and anonymous home page after both deletion attempts",
+            "classification": "adapt",
+            "target": "packages/parity/test/inactive-theme-delete.test.ts · Preserve each original bundled set and check the active theme through a separate read.",
+            "gaps": ["G05"],
+            "issues": [331]
+          },
+          {
+            "path": "ghost/core/frontend/services/llms/handler.js",
+            "operation": "Read the anonymous llms.txt index and its well-known alias twice without following redirects",
+            "classification": "adapt",
+            "target": "packages/parity/test/public-llms-index.test.ts · Check status, type, cache and discovery headers, absent Location and alias equality.",
+            "gaps": ["G12"],
+            "issues": [332]
+          },
+          {
+            "path": "ghost/core/frontend/services/llms/service.js",
+            "operation": "Check a single published entry and its exact Markdown destination against a separate draft",
+            "classification": "adapt",
+            "target": "packages/parity/test/public-llms-index.test.ts · Normalize only the origin and compare the complete index where available.",
+            "gaps": ["G12"],
+            "issues": [332]
+          },
+          {
+            "path": "ghost/test/e2e-frontend/llms-routes.test.js",
+            "operation": "Check the published article and draft access before and after repeat index reads",
+            "classification": "adapt",
+            "target": "packages/parity/test/public-llms-index.test.ts · Confirm the article canonical and reject any draft title, slug or body in either route.",
+            "gaps": ["G12"],
+            "issues": [332]
           }
         ],
         "status": "in-progress",
@@ -17066,7 +17174,10 @@
           "#325 · G14a · migration/remediation/G14a-editor-presence-tabs.md · packages/parity/test/editor-presence-tabs.test.ts · Ghost returned eight successful polls and three empty 204 leaves. The Worker omitted all three flags and returned eleven empty 404s. Both refused the stale title with UPDATE_COLLISION and retained the newer revision.",
           "#324 · G02a · migration/remediation/G02a-author-suspension.md · packages/parity/test/staff-suspension.test.ts · Ghost accepted the separate updates. The Worker refused suspension with 422 and retained active status. The member identity remained stable.",
           "#328 · G10b · migration/remediation/G10b-reported-ranking.md · packages/parity/test/top-commenters.test.ts · All 28 repeated reads per site agreed across seven callers and two UTC periods. The copied count and guest status failed independently. Comment and report snapshots stayed unchanged.",
-          "#329 · G13a · migration/remediation/G13a-first-description.md · packages/parity/test/setup-description.test.ts · All seven cases matched for validation, repeat setup and restart. Both altered observations failed independently on each site. Strict Worker results still expose 21 welcome mail differences."
+          "#329 · G13a · migration/remediation/G13a-first-description.md · packages/parity/test/setup-description.test.ts · All seven cases matched for validation, repeat setup and restart. Both altered observations failed independently on each site. Strict Worker results still expose 21 welcome mail differences.",
+          "#326 · G17a · migration/remediation/G17a-private-network.md · Two fresh projections per state on each site. The reference retained true for social_web and changed the calculated field from true to false and back. Both fields are absent on the Worker.",
+          "#331 · G05c · migration/remediation/G05c-inactive-theme.md · Ghost removed bay with 204 and then returned NotFoundError. Worker returned two empty 404 responses and retained bay. The port marker and active identity survived. Four strict differences remain.",
+          "#332 · G12f · migration/remediation/G12f-public-index.md · The reference exposed the setting, both plain text indexes and the Markdown link. The Worker omitted the setting and returned HTML 404 on both paths. Four strict differences remain."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -17277,7 +17388,10 @@
           "#325 · G14a · migration/remediation/G14a-editor-presence-tabs.md · Independent review checked takeover and release order, both cleanup calls and the stale revision. The Worker collision check establishes no lease behavior.",
           "#324 · G02a · migration/remediation/G02a-author-suspension.md · Independent review checked the direct update separately from the UI and retained the three strict differences. Session revocation remains unverified.",
           "#328 · G10b · migration/remediation/G10b-reported-ranking.md · Independent review checked the role and token boundaries, exact filter, date bounds, limits and bound query. The rejected email field lacks Ghost’s error context. Other filters and zones remain open.",
-          "#329 · G13a · migration/remediation/G13a-first-description.md · Independent review checked validation before any write, the atomic insert, defaults, both multibyte boundaries, repeat denial and bounded inbox checks. Later delivery and concurrent setup remain unverified."
+          "#329 · G13a · migration/remediation/G13a-first-description.md · Independent review checked validation before any write, the atomic insert, defaults, both multibyte boundaries, repeat denial and bounded inbox checks. Later delivery and concurrent setup remain unverified.",
+          "#326 · G17a · migration/remediation/G17a-private-network.md · Independent review verified the full and grouped reads, changed calculations and saved choice. No hosted network or federation behavior was tested.",
+          "#331 · G05c · migration/remediation/G05c-inactive-theme.md · Independent review checked the per-engine input, separate reader, list and active controls. Both targets detected changed responses and list membership. Keep #317 and the runtime deletion route separate.",
+          "#332 · G12f · migration/remediation/G12f-public-index.md · Independent review checked manual redirects, anonymous access, repeat consistency and the separate altered alias and entry or refusal. No indexing service or full export exercised."
         ]
       }
     },

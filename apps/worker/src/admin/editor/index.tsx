@@ -19,6 +19,7 @@ import { publicationQuery, type SettingsResponse } from "../publication-query";
 import { readDefaultAccess } from "../../posts/default-access";
 import { staffAccess, type StaffUser } from "../staff-access";
 import { PostSettings } from "./post-settings";
+import { FeatureImage } from "./feature-image";
 import {
   canEditPost,
   editorialResources,
@@ -655,16 +656,33 @@ function PostEditor({
             {singular} reverted to a draft.
           </p>
         )}
-        <div className="relative mx-auto mt-28 max-w-[788px] px-8 pb-28 sm:px-6">
+        <div
+          className={`relative mx-auto max-w-[788px] px-8 pb-28 sm:px-6 ${manualUpdate ? "mt-28" : "mt-10"}`}
+        >
+          {!manualUpdate && (
+            <FeatureImage
+              image={editor.feature.feature_image}
+              alt={editor.feature.feature_image_alt}
+              faded={isPage && !editor.showTitle}
+              disabled={
+                !ready || failed || !canEdit || publishOpen || openingPreview || preview !== null
+              }
+              onChoose={editor.chooseFeature}
+              onAlt={editor.stageFeatureAlt}
+              onBlur={editor.saveError ? undefined : save}
+            />
+          )}
           {isPage && !editor.showTitle && (
-            <span
-              aria-label="Page title is hidden on the site"
-              data-testid="title-hidden-indicator"
-              role="img"
-              className="absolute top-4 left-0 text-gray-500"
-            >
-              <EyeOff size={16} aria-hidden />
-            </span>
+            <div className="relative -mx-8 sm:-mx-6">
+              <span
+                aria-label="Page title is hidden on the site"
+                data-testid="title-hidden-indicator"
+                role="img"
+                className="absolute top-4 left-0 text-gray-500"
+              >
+                <EyeOff size={16} aria-hidden />
+              </span>
+            </div>
           )}
           <textarea
             ref={titleInput}
@@ -686,6 +704,7 @@ function PostEditor({
               const { value, selectionStart } = event.currentTarget;
               const atEnd = selectionStart === value.length;
               const arrow = event.key === "ArrowDown" || event.key === "ArrowRight";
+              if (event.key === "Tab" && event.shiftKey && !manualUpdate) return;
               if (event.key !== "Enter" && event.key !== "Tab" && !(arrow && atEnd)) return;
               event.preventDefault();
               if (event.key === "Enter" && !api.current.editorIsEmpty()) {

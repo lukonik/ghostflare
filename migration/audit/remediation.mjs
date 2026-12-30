@@ -11170,6 +11170,98 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 319,
+    finding: "G04e",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/feature-image.tsx",
+        "Expose the local draft chooser and show a saved local feature with a keyboard-accessible Alt field",
+      ],
+      [
+        "clients/admin/src/editor/use-image-field-upload.ts",
+        "Stage the current draft image before releasing navigation and reject invalid or canceled upload results",
+      ],
+      [
+        "clients/admin/src/editor/session/feature-image-binding.ts",
+        "Preserve prefilled alt on selection and commit subsequent edits against the last acknowledged draft revision",
+      ],
+      [
+        "clients/admin/src/editor/editor-feature-image.acceptance.test.tsx",
+        "Verify desktop draft selection, quoted alt and saved features on both draft types through a fresh read and reopen",
+      ],
+    ],
+  },
+  {
+    issue: 326,
+    finding: "G17a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/settings/settings-service.js",
+        "Read the raw social choice and calculated Network field both with and without the social_web group filter",
+      ],
+      [
+        "ghost/core/server/services/settings-helpers/settings-helpers.js",
+        "Compare the calculated private-mode veto with an unchanged public social choice",
+      ],
+    ],
+  },
+  {
+    issue: 326,
+    finding: "G17a",
+    group: "clients/admin",
+    tests: ["network-private.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/growth/network.tsx",
+        "Check the Network switch and distinguish private-mode guidance from the custom domain warning",
+      ],
+      [
+        "clients/admin/src/settings/growth/network.acceptance.test.tsx",
+        "Restore a public site and recheck the private warning and disabled switch after reload",
+      ],
+    ],
+  },
+  {
+    issue: 331,
+    finding: "G05c",
+    group: "ghost",
+    tests: ["inactive-theme-delete.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/themes.js",
+        "Compare the first and repeated deletion of an inactive custom theme after switching away from it",
+      ],
+      [
+        "ghost/test/e2e-api/admin/themes.test.js",
+        "Recheck the complete installed theme list, sole active theme and anonymous home page after both deletion attempts",
+      ],
+    ],
+  },
+  {
+    issue: 332,
+    finding: "G12f",
+    group: "ghost",
+    tests: ["public-llms-index.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/services/llms/handler.js",
+        "Read the anonymous llms.txt index and its well-known alias twice without following redirects",
+      ],
+      [
+        "ghost/core/frontend/services/llms/service.js",
+        "Check a single published entry and its exact Markdown destination against a separate draft",
+      ],
+      [
+        "ghost/test/e2e-frontend/llms-routes.test.js",
+        "Check the published article and draft access before and after repeat index reads",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

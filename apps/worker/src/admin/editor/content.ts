@@ -50,6 +50,8 @@ export const editorialResources = {
 
 export interface Canvas {
   title: string;
+  feature_image?: string | null;
+  feature_image_alt?: string | null;
   email_subject?: string | null;
   lexical: string | null;
   visibility: PostVisibility;
@@ -70,7 +72,6 @@ export interface Post extends Canvas {
   url: string;
   primary_author?: PostAuthor;
   excerpt?: string | null;
-  feature_image?: string | null;
   email_segment?: string | null;
   newsletter?: { name: string } | null;
   email?: {
@@ -164,6 +165,8 @@ export async function writePost(
     [plural]: [
       {
         title: canvas.title === undefined ? savedTitle : canvas.title || "(Untitled)",
+        feature_image: canvas.feature_image,
+        feature_image_alt: canvas.feature_image_alt,
         email_subject: type === "post" ? canvas.email_subject : undefined,
         slug: canvas.slug,
         lexical: canvas.lexical,

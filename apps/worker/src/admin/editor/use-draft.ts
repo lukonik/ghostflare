@@ -18,7 +18,12 @@ import {
 } from "./content";
 import type { NewsletterSend } from "./newsletter";
 import { canConfirmWebPostSchedule, canScheduleAt, schedulePassed } from "./schedule";
-import { mediaMetadataTimeout, type PendingUpload, type UploadLabel } from "./upload";
+import {
+  mediaMetadataTimeout,
+  uploadFeatureImage,
+  type PendingUpload,
+  type UploadLabel,
+} from "./upload";
 
 const autosaveDelay = 3000;
 const noTags: readonly SelectedTag[] = [];
@@ -66,6 +71,8 @@ type DraftCanvas = Canvas & { inheritedAccess?: boolean };
 function sameCanvas(before: DraftCanvas, after: DraftCanvas) {
   return (
     before.title === after.title &&
+    before.feature_image === after.feature_image &&
+    before.feature_image_alt === after.feature_image_alt &&
     before.email_subject === after.email_subject &&
     before.lexical === after.lexical &&
     sameAccess(before, after) &&
@@ -132,12 +139,17 @@ export function usePostEditor(
       : [writer],
   );
   const [showTitle, setShowTitle] = useState(initial?.show_title_and_feature_image ?? true);
+  const [feature, setFeature] = useState({
+    feature_image: initial?.feature_image ?? null,
+    feature_image_alt: initial?.feature_image_alt ?? null,
+  });
   const [subject, setSubject] = useState(
     type === "post" ? (initial?.email_subject ?? null) : undefined,
   );
   const editingSubject = useRef(false);
   const savedCanvas = useRef<DraftCanvas>({
     title,
+    ...feature,
     email_subject: subject,
     lexical: initial?.lexical ?? null,
     ...access,
@@ -286,6 +298,32 @@ export function usePostEditor(
 
   function stageTitle(value: string) {
     stage({ ...liveCanvas.current, title: value.trim() });
+  }
+
+  function stageFeature(image: string, alt: string | null) {
+    const next = { feature_image: image, feature_image_alt: alt };
+    setFeature(next);
+    stage({ ...liveCanvas.current, ...next });
+  }
+
+  async function chooseFeature(file: File, signal: AbortSignal) {
+    if (
+      transition.current ||
+      usesManualUpdates(savedPost.current) ||
+      liveCanvas.current.feature_image
+    )
+      return;
+    await uploadFeatureImage(file, signal, startUpload("image"), (url) =>
+      stageFeature(url, liveCanvas.current.feature_image_alt ?? null),
+    );
+    void flush().catch(() => {});
+  }
+
+  function stageFeatureAlt(value: string) {
+    const image = liveCanvas.current.feature_image;
+    if (!image || transition.current || usesManualUpdates(savedPost.current)) return;
+    stageFeature(image, value || null);
+    schedule(autosaveDelay);
   }
 
   function stageSubject(value: string) {
@@ -446,6 +484,9 @@ export function usePostEditor(
         : snapshot;
       if (sameCanvas(savedSnapshot, baseline)) break;
       const subjectChanged = snapshot.email_subject !== baseline.email_subject;
+      const featureChanged =
+        snapshot.feature_image !== baseline.feature_image ||
+        snapshot.feature_image_alt !== baseline.feature_image_alt;
       // Changing just the subject must not replace the stored body with
       // Koenig's possibly normalized serialization of the loaded document.
       if (
@@ -465,6 +506,12 @@ export function usePostEditor(
       const post = await save.mutateAsync({
         ...snapshot,
         saveRevision,
+        title:
+          featureChanged && !creating && snapshot.title === baseline.title
+            ? undefined
+            : snapshot.title,
+        feature_image: featureChanged ? snapshot.feature_image : undefined,
+        feature_image_alt: featureChanged ? snapshot.feature_image_alt : undefined,
         email_subject: subjectChanged ? snapshot.email_subject : undefined,
         visibility: undefined,
         tiers: undefined,
@@ -475,7 +522,7 @@ export function usePostEditor(
             ? undefined
             : snapshot.authors,
         lexical:
-          (type === "page" || subjectChanged) &&
+          (type === "page" || subjectChanged || featureChanged) &&
           savedPost.current &&
           snapshot.lexical === savedCanvas.current.lexical
             ? undefined
@@ -623,6 +670,9 @@ export function usePostEditor(
   return {
     authors,
     beforeNavigation,
+    feature,
+    chooseFeature,
+    stageFeatureAlt,
     startUpload,
     uploading: uploadLabel !== undefined,
     uploadLabel,

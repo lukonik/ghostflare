@@ -195,6 +195,8 @@ The [pilot checks](examples.md#keep-the-last-edit-and-image) cover a paragraph a
 
 ### G04
 
+**G04e · Save a local feature in the draft editor · [#319](https://github.com/lukonik/ghostflare/issues/319) · 30 December 2026.** The [editor correction](remediation/G04e-draft-feature-save.md) restores selection, display and alt editing on desktop Owner drafts. Both draft types also retain alt text saved before selection. Keep #286, captions, removal, other roles and mobile separate.
+
 **G04e · Draft feature selection and alternative text · [#306](https://github.com/lukonik/ghostflare/issues/306) · 29 December 2026.** The [post and page comparison](remediation/G04e-draft-feature-editor.md) found no Worker editor action or file input. Admin retained a separately saved feature and alternative text, but the Worker editor displayed neither. Selection, alt editing and their reloads still need implementation. Keep #286 separate.
 
 **G04e · Local PNG dimensions and first-use sharing images · [#295](https://github.com/lukonik/ghostflare/issues/295) · 29 December 2026.** The [PNG comparison](remediation/G04e-local-png-size.md) now requires the measured social URLs and dimensions on public Source post and page details. The earlier ten differences are corrected for these reads. Keep other formats, explicit overrides, bypasses and distributed caches separate.
@@ -240,6 +242,8 @@ Miniflare cannot encode GIFs and can return a still for an animated WebP. The [t
 The [Source templates](../apps/worker/src/source/) use the local upload URL and alt text supplied through the Admin API. Remote feature images, captions, the Admin picker and custom theme helpers remain open. Existing stored cards gain responsive attributes on access-checked web and Content API reads. Admin and RSS still show their stored HTML until the next save. The previous five-template Source upload from `72a6dec` upgrades in memory by whole-package hash. The feature-image partial is bundled.
 
 ### G05
+
+**G05c · Deleting an inactive custom theme · [#331](https://github.com/lukonik/ghostflare/issues/331) · 30 December 2026.** After a switch the [Owner deletion comparison](remediation/G05c-inactive-theme.md) found that Ghost removes the old theme and returns a typed error on repeat. The Worker retains it and returns two empty 404s. The new theme remains active on both sites.
 
 **G05a · Bundled Casper activation before uploads · [#317](https://github.com/lukonik/ghostflare/issues/317) · 29 December 2026.** The [bundled theme comparison](remediation/G05a-bundled-theme-activation.md) found Source 1.7.7 on both publications. Ghost also offered and activated Casper 5.12.5. The Worker listed only Source and refused Casper with 422. Casper, asset equivalence and gated rendering remain open.
 
@@ -488,6 +492,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Exports** · unassigned. Which streams need durable work? Preserve the synchronous download contract. Compare archive entries and filtered CSV rows, interrupt a large export and check for truncation or duplicates after retry.
 
 ### G12
+
+**G12f · Public llms.txt index and alias · [#332](https://github.com/lukonik/ghostflare/issues/332) · 30 December 2026.** Ghost serves the same [public index](remediation/G12f-public-index.md) at both URLs. The Worker omits the setting and returns an HTML 404 on both routes. Four strict differences remain. Full text, private sites and notifications are separate.
 
 **G12e · Redirect YAML and capture rollback · [#310](https://github.com/lukonik/ghostflare/issues/310) · 29 December 2026.** The [redirect comparison](remediation/G12e-redirect-yaml.md) found that Ghost returns canonical YAML and retains the rule after a parse error and restart. The Worker has no authenticated upload or download handler. It redirects the example to its trailing slash URL. Custom rules, rollback and configured persistence remain open.
 
@@ -1159,6 +1165,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17a · Network in private mode · [#326](https://github.com/lukonik/ghostflare/issues/326) · 30 December 2026.** The [visibility comparison](remediation/G17a-private-network.md) distinguishes the saved Network choice from its calculated state. The Worker saves Access but omits both social settings and the Network controls. Keep all 17 strict differences open.
 
 **Optional apps, widgets and integrations · #44 · missing coverage · unassigned.** The pinned Admin apps router, `contracts/app-contracts`, `packages/app-sdk` and `clients/activitypub` require disabled and locally configured fixtures. The [Worker entry point](../apps/worker/src/worker.ts) has no matching apps router. No paired evidence establishes social replies, bridge permissions, the toolbar, announcement dismissal, embedded signup attribution, automation enrollment or external notification behavior. For [ADR 0004](../docs/adr/0004-preserve-ghost-behavior.md), compare each separately with [G17a–e](audit/follow-ups.md#g17--additional-publication-features). Staff login, Portal membership and newsletter submission are only prerequisites.
 

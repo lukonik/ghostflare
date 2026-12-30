@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { isUploadedImage } from "../../media/path";
 import { AdminError, adminRequest } from "../api";
 
 const imageTypes = {
@@ -53,6 +54,29 @@ export const StartUpload = createContext<
 
 export const mediaMetadataTimeout = 15_000;
 export const videoMetadataError = "Could not read the video file. Please choose the video again.";
+
+export async function uploadFeatureImage(
+  file: File,
+  signal: AbortSignal,
+  pending: PendingUpload,
+  stage: (url: string) => void,
+) {
+  try {
+    const body = new FormData();
+    body.append("file", file);
+    const { path, method } = endpoints.image;
+    const result = JSON.parse(await adminRequest(path, method, body, signal));
+    signal.throwIfAborted();
+    const url = result?.images?.[0]?.url;
+    if (typeof url !== "string" || !isUploadedImage(url, location.origin))
+      throw new Error("Invalid feature image URL.");
+    // Unlike a card, the URL goes directly into the live draft. Stage it
+    // before releasing any pending shortcut, preview or navigation.
+    stage(url);
+  } finally {
+    pending.done();
+  }
+}
 
 function canReadAudio(file: File): Promise<boolean> {
   const audio = new Audio();
