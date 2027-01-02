@@ -12,7 +12,9 @@ On both sites the editor issued no post write. Independent Admin reads retained 
 
 The matched Owner views show a shorter Worker list. Ghost’s pane and both return outlines were visible only in its captures. The test checked the active element separately. Shortcut execution, other roles, pending edits, mobile and other platforms remain open.
 
-## Reproduce
+## Reproduce the earlier result
+
+These commands describe [the baseline before the port](https://github.com/lukonik/ghostflare/commit/82f0677069fbd7390f71cf787b037c6016410366). For current behavior and ports, see [the shortcut reference](G15g-post-shortcuts.md#reproduce).
 
 The [comparison](../../packages/parity/test/editor-shortcuts-escape.test.ts) follows [editor-settings-keyboard-shortcuts.acceptance.test.tsx](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/editor/editor-settings-keyboard-shortcuts.acceptance.test.tsx), [settings-subview.tsx](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/editor/settings/settings-subview.tsx). Use the [workspace prerequisites](../../docs/workspace.md) with Chrome, disposable Ghost 6.85.0 and local D1. Leave ports 28562–28563 free for the scenario. Keep mail, provider traffic and browser access local. Use a sealed reference network, synthetic accounts and a private directory for results. Never publish raw output, captures or credentials.
 

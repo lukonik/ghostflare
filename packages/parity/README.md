@@ -8,9 +8,13 @@ Apply [migration 0035](../database/migrations/0035_publication_timezone.sql) aft
 
 The [routing export](../../migration/remediation/G11a-active-routes.md#reproduce) and [second tag query page](../../migration/remediation/G05i-second-page.md#reproduce) require matching results on both sites. For [formatted Toggles](../../migration/remediation/G03c-toggle-draft.md#reproduce) and [unknown cards after a lost reply](../../migration/remediation/G03h-unknown-card-retry.md#reproduce), use strict mode to expose the remaining Worker differences. Default mode checks each measured outcome. Keep deliveries on the isolated receiver and never follow external links.
 
+The [staff Comments API](../../migration/remediation/G15b-staff-comments-api.md#reproduce) and [Post settings shortcut reference](../../migration/remediation/G15g-post-shortcuts.md#reproduce) require agreement. Strict mode exposes the [missing negative voter list](../../migration/remediation/G02e-negative-voters.md#reproduce), [refused tag hook](../../migration/remediation/G09e-tag-added.md#reproduce) and [untyped app error](../../migration/remediation/G17b-disabled-installations.md#reproduce). Keep member location checks isolated and review the [separate reporter result](../../migration/remediation/G02e-negative-voters.md#separate-report-control) when running the adjacent tests.
+
 The [default upgrade reads](../../migration/remediation/G13c-default-upgrade-reads.md#reproduce), [oversized newsletter links](../../migration/remediation/G10c-oversized-link-fallback.md#reproduce) and [verified browser return](../../migration/remediation/G02d-verified-browser-return.md#reproduce) now require agreement in both modes. Strict mode still exposes the [missing sign-in dialog after a timed draft save](../../migration/remediation/G02c-draft-cancel.md#reproduce) and the [duplicate webhook edit refusal](../../migration/remediation/G09d-webhook-edit-conflict.md#reproduce). Run the staff comparisons separately on shared ports. Use only loopback receivers and GET requests for upgrade checks.
 
 Apply [migration 0036](../database/migrations/0036_publication_locale.sql) after 0035 on every local publication. Run the [locale checks](../../migration/remediation/G05e-admin-locale.md#reproduce) for the Admin default, a fresh session and the two remaining German display differences. The [navigation comparison](../../migration/remediation/G05h-navigation-pages.md#reproduce) checks published page selection, manual entry and both listing failures.
+
+Apply [migration 0037](../database/migrations/0037_staff_comment_notifications.sql) after 0036 on each local D1 database. Use the [staff Comments checks](../../migration/remediation/G15b-staff-comments-api.md#reproduce) for the existing staff upgrade and fresh session. The profile tab remains separate.
 
 ## Prove the comparison
 
@@ -637,7 +641,7 @@ Changed mode should fail seven assertions per width. It drops the expiry and men
 
 ## Check the support address for suspended commenters
 
-Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0036](../database/migrations/0036_publication_locale.sql). Leave ports 2973 and 2974 free and keep `$client` available.
+Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0037](../database/migrations/0037_staff_comment_notifications.sql). Leave ports 2973 and 2974 free and keep `$client` available.
 
 The [comparison](test/support-address.test.ts) uses a single public article, two free subscribers and a separate owner session. It checks the default and custom addresses in Admin and the Content API, the staff report, reader controls and fresh visits at both widths. The local publication saves the custom address immediately. The test checks the mailbox for verification mail, tabs to **Contact support**, moves away and returns with Shift+Tab. It reads the destination without activating the link.
 
@@ -660,7 +664,7 @@ Changed mode should fail 12 assertions on each site. For each address it alters 
 
 ## Check the support address in Portal
 
-Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0036](../database/migrations/0036_publication_locale.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
+Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0037](../database/migrations/0037_staff_comment_notifications.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
 
 ```powershell
 pnpm build

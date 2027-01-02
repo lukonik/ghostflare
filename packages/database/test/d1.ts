@@ -102,12 +102,17 @@ export async function migrateThroughSchedules(db: TestDatabase) {
   await migrate(db, "0032_scheduled_newsletters.sql");
 }
 
-export async function migrateAfterAuthors(db: TestDatabase) {
+export async function migrateThroughLocale(db: TestDatabase) {
   await migrateThroughSchedules(db);
   await migrate(db, "0033_comment_reports.sql");
   await migrate(db, "0034_members_support_address.sql");
   await migrate(db, "0035_publication_timezone.sql");
   await migrate(db, "0036_publication_locale.sql");
+}
+
+export async function migrateAfterAuthors(db: TestDatabase) {
+  await migrateThroughLocale(db);
+  await migrate(db, "0037_staff_comment_notifications.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

@@ -12102,6 +12102,118 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 370,
+    finding: "G02e",
+    group: "ghost",
+    tests: ["staff-dislike-details.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/comment-dislikes.js",
+        "Distinguish a staff moderation list from a member vote on one comment",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Select only negative scores for the requested comment and include each voter",
+      ],
+      [
+        "ghost/test/e2e-api/admin/comments.test.js",
+        "Replay a mixed vote fixture and verify the surrounding reader choices",
+      ],
+    ],
+  },
+  {
+    issue: 372,
+    finding: "G09e",
+    group: "ghost",
+    tests: ["tag-added-webhook.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/tag.js",
+        "Distinguish tag creation from a later edit of the same public tag",
+      ],
+      [
+        "ghost/core/server/services/webhooks/listen.js",
+        "Observe tag.added separately from the registered post.published control",
+      ],
+      [
+        "ghost/test/e2e-webhooks/tags.test.js",
+        "Compare the signed tag payload with the saved public tag and an empty previous object",
+      ],
+    ],
+  },
+  {
+    issue: 374,
+    finding: "G17b",
+    group: "ghost",
+    tests: ["app-installations-disabled.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Authenticate the installation list request before applying the disabled apps gate",
+      ],
+      [
+        "ghost/core/shared/labs.js",
+        "Distinguish a disabled apps feature from a missing installations handler",
+      ],
+      [
+        "ghost/test/e2e-api/admin/app-installations.test.ts",
+        "Check the ordinary legacy configuration outside the enabled installation suite",
+      ],
+    ],
+  },
+  {
+    issue: 375,
+    finding: "G15b",
+    group: "ghost",
+    tests: ["staff-comment-notifications-api.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Give existing and newly invited staff an enabled Comments preference",
+      ],
+      [
+        "ghost/core/server/data/schema/validator.ts",
+        "Validate and normalize the measured comment notification inputs after checking access",
+      ],
+      [
+        "ghost/core/server/api/endpoints/users.js",
+        "Exclude a private Comments change from public invalidation while preserving combined profile edits",
+      ],
+      [
+        "ghost/core/server/models/user.js",
+        "Read a saved false value through staff profiles and retain the default for setup",
+      ],
+      [
+        "ghost/test/e2e-api/admin/users.test.js",
+        "Check the selected staff user after repeated writes, omissions, denied edits and a fresh session",
+      ],
+    ],
+  },
+  {
+    issue: 376,
+    finding: "G15g",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/settings/keyboard-shortcuts.ts",
+        "Reuse the four ordered groups and platform-specific shortcut tokens in the post reference",
+      ],
+      [
+        "clients/admin/src/editor/settings/keyboard-shortcuts-section.tsx",
+        "Render each shortcut as a read-only label and key sequence with an accessible back control",
+      ],
+      [
+        "clients/admin/src/editor/settings/settings-subview.tsx",
+        "Keep Post settings mounted and move focus into and out of the shortcut pane",
+      ],
+      [
+        "clients/admin/src/editor/editor-settings-keyboard-shortcuts.acceptance.test.tsx",
+        "Verify all 51 shortcut labels and tokens with scroll, keyboard re-entry and two focus returns",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

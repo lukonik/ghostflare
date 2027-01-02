@@ -90,7 +90,7 @@ export function profile(person: Profile, origin: string) {
     meta_title: person.meta_title ?? null,
     meta_description: person.meta_description ?? null,
     tour: null,
-    comment_notifications: true,
+    comment_notifications: person.comment_notifications ?? true,
     free_member_signup_notification: true,
     paid_subscription_started_notification: true,
     paid_subscription_canceled_notification: false,

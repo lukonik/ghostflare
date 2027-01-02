@@ -101,6 +101,7 @@ const editBody = z.object({
       profileFields.extend({
         id: z.string().optional(),
         status: z.string().optional(),
+        comment_notifications: z.unknown().optional(),
         roles: z.array(z.union([z.string(), z.object({ id: z.string() })])).optional(),
       }),
     )
@@ -158,7 +159,14 @@ async function editUser(ctx: StaffContext, actor: StaffIdentity, target: Person,
       if (!canAssign(actor.role, role.name)) return refuse();
     }
   }
-  const { profile_image, id: _id, status: _status, roles: _roles, ...fields } = data;
+  const {
+    profile_image,
+    comment_notifications,
+    id: _id,
+    status: _status,
+    roles: _roles,
+    ...fields
+  } = data;
   // A role and profile submitted together must succeed or fail together.
   const patch: Partial<Person> = fields;
   const absolute = (value: string | null) => (value?.startsWith("/") ? ctx.origin + value : value);
@@ -172,6 +180,22 @@ async function editUser(ctx: StaffContext, actor: StaffIdentity, target: Person,
     if (patch[key] === target[key]) delete patch[key];
   }
   const invalidate = Object.keys(patch).length > 0;
+  // Ghost validates the scalar's spelling, then converts the original value
+  // to a Boolean. Even "false" and "0" are truthy. Null fails its NOT NULL
+  // constraint. Preserve that refusal without exposing database diagnostics.
+  if (comment_notifications !== undefined) {
+    if (comment_notifications === null)
+      return failure(500, "InternalServerError", "Could not save user.");
+    const value = z
+      .literal([true, false, 0, 1, "", "true", "false", "0", "1"])
+      .safeParse(comment_notifications);
+    if (!value.success)
+      return invalid(
+        "Value in [users.comment_notifications] must be one of true, false, 0 or 1. users.comment_notifications",
+      );
+    if (Boolean(value.data) !== target.comment_notifications)
+      patch.comment_notifications = Boolean(value.data);
+  }
   if (assigned && role && role.name !== target.role) patch.role = role.name;
   if (!Object.keys(patch).length) return { person: target, invalidate };
   const editor = alias(user, "editor");

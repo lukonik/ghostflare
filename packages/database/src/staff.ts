@@ -241,6 +241,7 @@ export const user = sqliteTable("staff_user", {
   linkedin: text(),
   meta_title: text(),
   meta_description: text(),
+  comment_notifications: integer({ mode: "boolean" }).notNull().default(true),
   ...timestamps,
   lastSeen: integer("last_seen", { mode: "timestamp_ms" }),
   status: text("status").notNull(),

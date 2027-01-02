@@ -60,6 +60,8 @@ The pinned Bookshelf collision plugin checks changes to the main post record. A 
 
 ### G02
 
+**G02e · The staff list of negative voters · [#370](https://github.com/lukonik/ghostflare/issues/370) · 2 January 2027.** Both sites [retained two dislikes and a like](remediation/G02e-negative-voters.md). Ghost listed the two negative voters for the Owner. The Worker returned an empty 404. Reporter location after a failed lookup remains a separate difference.
+
 **G02d · A verified browser after sign-out · [#373](https://github.com/lukonik/ghostflare/issues/373) · 2 January 2027.** Both publications [accepted the returning Owner](remediation/G02d-verified-browser-return.md) after a new password entry and challenged the fresh browser. Posts and verification screens still differ. Other users, mandatory verification and providers remain open.
 
 **G02c · Timed draft saves after sign-out · [#369](https://github.com/lukonik/ghostflare/issues/369) · 2 January 2027.** Both editors [kept unsaved text](remediation/G02c-draft-cancel.md). Only Ghost offered sign-in in the editor and saved once after cancellation and Retry. Worker recovery and longer replay sequences remain open.
@@ -487,6 +489,8 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 
 ### G09
 
+**G09e · One public tag creation · [#372](https://github.com/lukonik/ghostflare/issues/372) · 2 January 2027.** Ghost [registered the event and delivered one signed callback](remediation/G09e-tag-added.md). The Worker refused registration with 422. The post control worked on both. Other events and longer delivery windows remain open.
+
 **G09d · A webhook edit that creates a duplicate · [#371](https://github.com/lukonik/ghostflare/issues/371) · 2 January 2027.** Ghost accepted a [duplicate event and destination on edit](remediation/G09d-webhook-edit-conflict.md). The Worker returned 422 with both fields unchanged. Keep the D1 constraint and the difference open pending a decision.
 
 **G09a · An unrelated grant during subscription replay · [#321](https://github.com/lukonik/ghostflare/issues/321) · 29 December 2026.** The [two-tier comparison](remediation/G09a-grant-replay.md) retained complimentary access while the other subscription was incomplete. Both sites removed the grant on activation. Stale events restored no access. Expiry, ties and cancellation policy remain open.
@@ -698,6 +702,10 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
 ### G15
+
+**G15g · The Post settings shortcut reference · [#376](https://github.com/lukonik/ghostflare/issues/376) · 2 January 2027.** The [four shortcut groups](remediation/G15g-post-shortcuts.md) now open on the Worker. Escape and Close return focus to the same row without a post write. Parent dismissal and styling still differ. Actual shortcuts remain separate.
+
+**G15b · Persisting staff Comments notices · [#375](https://github.com/lukonik/ghostflare/issues/375) · 2 January 2027.** The [authorized profile edit](remediation/G15b-staff-comments-api.md) now retains the Comments preference through reload and a fresh sign-in. The Worker profile still lacks the Email Notifications tab. Delivery remains untested.
 
 **G15f · Switch traffic metrics by keyboard · [#363](https://github.com/lukonik/ghostflare/issues/363) · 2 January 2027.** The [phone traffic report](remediation/G15f-traffic-keyboard.md) uses a menu in Ghost and tabs on the Worker. Desktop arrow selection changes the Worker plot before Enter. Other reports and spoken output remain open.
 
@@ -1243,6 +1251,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17b · The installation list with apps disabled · [#374](https://github.com/lukonik/ghostflare/issues/374) · 2 January 2027.** Both sites [refused a guest before the Owner read](remediation/G17b-disabled-installations.md). Only Ghost returned a private typed 404 for the Owner. The Worker lacks this route. Enabled apps and installation remain separate.
 
 **G17a · Network in private mode · [#326](https://github.com/lukonik/ghostflare/issues/326) · 30 December 2026.** The [visibility comparison](remediation/G17a-private-network.md) distinguishes the saved Network choice from its calculated state. The Worker saves Access but omits both social settings and the Network controls. Keep all 17 strict differences open.
 
