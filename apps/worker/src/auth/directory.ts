@@ -95,6 +95,7 @@ async function profileSlug(ctx: StaffContext, target: Person, input: string) {
   return slug;
 }
 
+const notificationChoice = z.literal([true, false, 0, 1, "", "true", "false", "0", "1"]);
 const editBody = z.object({
   users: z
     .array(
@@ -102,6 +103,7 @@ const editBody = z.object({
         id: z.string().optional(),
         status: z.string().optional(),
         comment_notifications: z.unknown().optional(),
+        recommendation_notifications: z.unknown().optional(),
         roles: z.array(z.union([z.string(), z.object({ id: z.string() })])).optional(),
       }),
     )
@@ -162,6 +164,7 @@ async function editUser(ctx: StaffContext, actor: StaffIdentity, target: Person,
   const {
     profile_image,
     comment_notifications,
+    recommendation_notifications,
     id: _id,
     status: _status,
     roles: _roles,
@@ -183,19 +186,15 @@ async function editUser(ctx: StaffContext, actor: StaffIdentity, target: Person,
   // Ghost validates the scalar's spelling, then converts the original value
   // to a Boolean. Even "false" and "0" are truthy. Null fails its NOT NULL
   // constraint. Preserve that refusal without exposing database diagnostics.
-  if (comment_notifications !== undefined) {
-    if (comment_notifications === null)
-      return failure(500, "InternalServerError", "Could not save user.");
-    const value = z
-      .literal([true, false, 0, 1, "", "true", "false", "0", "1"])
-      .safeParse(comment_notifications);
+  for (const key of ["comment_notifications", "recommendation_notifications"] as const) {
+    if (data[key] === undefined || data[key] === null) continue;
+    const value = notificationChoice.safeParse(data[key]);
     if (!value.success)
-      return invalid(
-        "Value in [users.comment_notifications] must be one of true, false, 0 or 1. users.comment_notifications",
-      );
-    if (Boolean(value.data) !== target.comment_notifications)
-      patch.comment_notifications = Boolean(value.data);
+      return invalid(`Value in [users.${key}] must be one of true, false, 0 or 1. users.${key}`);
+    if (Boolean(value.data) !== target[key]) patch[key] = Boolean(value.data);
   }
+  if (comment_notifications === null || recommendation_notifications === null)
+    return failure(500, "InternalServerError", "Could not save user.");
   if (assigned && role && role.name !== target.role) patch.role = role.name;
   if (!Object.keys(patch).length) return { person: target, invalidate };
   const editor = alias(user, "editor");

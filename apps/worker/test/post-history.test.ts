@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Post } from "../src/admin/editor/content";
 import { previewText, readHistory } from "../src/admin/editor/post-history";
@@ -96,9 +97,12 @@ test.each([
   await expect(read()).rejects.toThrow();
 });
 
-test("Treat text as a string and reject non-text cards and malformed bodies", () => {
+test("Escape text and reject non-text cards and malformed bodies", () => {
   const inert = "<img src=x onerror=alert(1)>";
-  expect(previewText(content(inert, 2).lexical)).toBe(inert + "\n\n" + inert);
+  const escaped = "&lt;img src=x onerror=alert(1)&gt;";
+  expect(renderToStaticMarkup(previewText(content(inert, 2).lexical))).toBe(
+    escaped + "\n\n" + escaped,
+  );
   expect(
     previewText(
       JSON.stringify({ root: { type: "root", children: [{ type: "html", html: inert }] } }),
@@ -106,4 +110,23 @@ test("Treat text as a string and reject non-text cards and malformed bodies", ()
   ).toBeNull();
   expect(previewText("invalid")).toBeNull();
   expect(previewText(null)).toBeNull();
+});
+
+test("Emphasize only the saved runs, preserving breaks and ignoring styles and other marks", () => {
+  const paragraph = {
+    type: "paragraph",
+    children: [
+      { type: "text", text: "Read " },
+      { type: "extended-text", text: "<first>", format: 1, style: "background:url(/private)" },
+      { type: "linebreak" },
+      { type: "text", text: "next & last", format: 2 },
+      { type: "extended-text", text: ".", format: 4 },
+    ],
+  };
+  const body = (...children: object[]) => JSON.stringify({ root: { type: "root", children } });
+  const html = renderToStaticMarkup(
+    previewText(body(paragraph, { type: "paragraph", children: [] })),
+  );
+  expect(html).toBe("Read <strong>&lt;first&gt;</strong>\n<em>next &amp; last</em>.\n\n");
+  expect(previewText(body(paragraph, { type: "image", src: "/private" }))).toBeNull();
 });

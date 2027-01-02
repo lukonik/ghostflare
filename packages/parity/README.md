@@ -2,7 +2,7 @@
 
 The Ghost [announcement dismissal check](../../migration/remediation/G17c-announcement-dismissal.md#build-the-reference-client) needs a local build of the pinned client. Set `PARITY_ANNOUNCEMENT_BUNDLE` before running it or the complete reference suite. Keep the build and browser captures private.
 
-The [Admin announcement comparison](../../migration/remediation/G17c-announcement-settings.md#reproduce) checks storage, access and reset independently. Apply local D1 migrations through 0038. Strict viewer checks still expose two missing responses and the missing script on the Worker.
+The [Admin announcement comparison](../../migration/remediation/G17c-announcement-settings.md#reproduce) checks storage, access and reset independently. Apply local D1 migrations through [0039](../database/migrations/0039_staff_recommendation_notifications.sql). Strict viewer checks still expose two missing responses and the missing script on the Worker.
 
 The [direct announcement reads](../../migration/remediation/G17c-announcement-audiences.md#reproduce) use separate guest, free and complimentary sessions. A missing route cannot demonstrate that a notice was hidden. The [disabled discussion comparison](../../migration/remediation/G06f-comment-access-disabled.md#reproduce) checks the message and context even when both sites refuse the operation with 405.
 
@@ -10,7 +10,9 @@ Run the [setup accent cases](../../migration/remediation/G13a-setup-accent.md#re
 
 The [phone traffic menu](../../migration/remediation/G15f-traffic-menu.md#reproduce) and [draft revision read](../../migration/remediation/G15c-draft-revision-read.md#reproduce) require matching phone and API results. Strict mode also checks the desktop tab and plot differences. The [click attribution comparison](../../migration/remediation/G17e-record-clicks.md#reproduce) checks stored events without opening any recommendation link.
 
-Run [Member actions](../../migration/remediation/G16c-member-actions.md#reproduce) separately from the [direct session deletion](../../migration/remediation/G16c-session-revocation.md#reproduce). Cancel must leave both sessions active. Strict mode still exposes the [Recommendations preference](../../migration/remediation/G15b-staff-recommendations.md#reproduce) and [page search](../../migration/remediation/G12i-page-search.md#reproduce) differences.
+Run [Member actions](../../migration/remediation/G16c-member-actions.md#reproduce) separately from the [direct session deletion](../../migration/remediation/G16c-session-revocation.md#reproduce). Cancel must leave both sessions active. The [Recommendations preference](../../migration/remediation/G15b-recommendations-storage.md#reproduce) must survive fresh staff sign-in independently of Comments. Strict mode still exposes the [page search](../../migration/remediation/G12i-page-search.md#reproduce) difference.
+
+Check the [German guest invitation](../../migration/remediation/G05e-guest-invitation.md#reproduce) and [saved draft emphasis](../../migration/remediation/G15c-draft-emphasis.md#reproduce) with private browser captures. The [encoded click](../../migration/remediation/G17e-encoded-click.md#reproduce) and [routing ZIP name](../../migration/remediation/G11a-export-name.md#reproduce) checks retain the Ghost expectations in strict mode. Default mode checks the exact local outcomes. Keep recommendation destinations inert.
 
 Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
 
@@ -655,7 +657,7 @@ Changed mode should fail seven assertions per width. It drops the expiry and men
 
 ## Check the support address for suspended commenters
 
-Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0037](../database/migrations/0037_staff_comment_notifications.sql). Leave ports 2973 and 2974 free and keep `$client` available.
+Follow the [local client build](#compare-a-saved-comment-and-its-author-menu) through `pnpm build`. Use the current migrations through [0039](../database/migrations/0039_staff_recommendation_notifications.sql). Leave ports 2973 and 2974 free and keep `$client` available.
 
 The [comparison](test/support-address.test.ts) uses a single public article, two free subscribers and a separate owner session. It checks the default and custom addresses in Admin and the Content API, the staff report, reader controls and fresh visits at both widths. The local publication saves the custom address immediately. The test checks the mailbox for verification mail, tabs to **Contact support**, moves away and returns with Shift+Tab. It reads the destination without activating the link.
 
@@ -678,7 +680,7 @@ Changed mode should fail 12 assertions on each site. For each address it alters 
 
 ## Check the support address in Portal
 
-Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0037](../database/migrations/0037_staff_comment_notifications.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
+Follow the [workspace setup](../../docs/workspace.md) and [reference check](../../docs/reference.md). Use the current migrations through [0039](../database/migrations/0039_staff_recommendation_notifications.sql). Keep ports 2975 and 2976 free. The [comparison](test/portal-support.test.ts) supplies Portal 2.72.0 locally on Ghost and uses a separate browser session for the owner. No external mail or payment service is needed.
 
 ```powershell
 pnpm build

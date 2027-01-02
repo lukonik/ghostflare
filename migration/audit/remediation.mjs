@@ -12954,6 +12954,122 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 409,
+    finding: "G17e",
+    group: "ghost",
+    tests: ["recommendation-click-path.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/web/members/app.js",
+        "Check the exact clicked path for the same canonical and percent-encoded recommendation ID",
+      ],
+      [
+        "ghost/core/server/api/endpoints/recommendations-public.js",
+        "Compare the response and cache directives for both ID spellings with redirects disabled",
+      ],
+      [
+        "ghost/core/server/services/recommendations/service/recommendation-service.ts",
+        "Count anonymous and verified clicks after each request while excluding the peer and subscriptions",
+      ],
+    ],
+  },
+  {
+    issue: 410,
+    finding: "G15b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Default Recommendations to enabled on both existing staff rows and new invitations",
+      ],
+      [
+        "ghost/core/server/data/schema/validator.ts",
+        "Validate Recommendations alongside Comments before saving any private or public change",
+      ],
+      [
+        "ghost/core/server/models/user.js",
+        "Check the active actor and both roles when persisting an authorized Recommendations edit",
+      ],
+      [
+        "ghost/core/server/api/endpoints/users.js",
+        "Return the saved Recommendations value without invalidating public profiles for a private edit",
+      ],
+      [
+        "ghost/test/e2e-api/admin/users.test.js",
+        "Verify refused combined writes and both users’ saved preferences after fresh sign-in",
+      ],
+    ],
+  },
+  {
+    issue: 411,
+    finding: "G05e",
+    group: "clients/comments-ui",
+    tests: ["discussion-invitation-locale.test.ts"],
+    operations: [
+      [
+        "clients/comments-ui/src/components/content/cta-box.tsx",
+        "Invite a signed-out reader by publication name on an empty German all-member discussion",
+      ],
+      [
+        "clients/comments-ui/test/e2e/cta.test.ts",
+        "Compare accessible actions and local Portal destinations across language changes on a warm article",
+      ],
+    ],
+  },
+  {
+    issue: 411,
+    finding: "G05e",
+    group: "packages/i18n",
+    tests: [],
+    operations: [
+      [
+        "packages/i18n/locales/de/comments.json",
+        "Use the German heading, membership invitation, signup action and existing-member question for an empty guest thread",
+      ],
+    ],
+  },
+  {
+    issue: 412,
+    finding: "G15c",
+    group: "clients/admin",
+    tests: ["draft-history-emphasis.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/settings/revision-preview.tsx",
+        "Show saved bold and italic runs as inert text within supported read-only paragraphs",
+      ],
+      [
+        "clients/admin/src/editor/settings/post-history.ts",
+        "Verify selection of the older formatted draft while keeping the latest draft and both stored versions unchanged",
+      ],
+      [
+        "clients/admin/src/editor/editor-settings-post-history.acceptance.test.tsx",
+        "Check computed emphasis boundaries, Escape focus, reload, guest denials and zero preview writes",
+      ],
+    ],
+  },
+  {
+    issue: 414,
+    finding: "G11a",
+    group: "ghost",
+    tests: ["route-export-filename.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/csv-export-filename.js",
+        "Compare the saved site title and UTC day in routing ZIP names across three scripts and restoration",
+      ],
+      [
+        "ghost/core/server/api/endpoints/exports.js",
+        "Check routing attachment headers and prevent title or archive disclosure on Editor and guest refusals",
+      ],
+      [
+        "ghost/test/e2e-api/admin/exports-download.test.js",
+        "Check the exact two routing entries against independent attachment reads after each title change",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

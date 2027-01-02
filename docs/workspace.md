@@ -298,6 +298,8 @@ Apply [migration 0037](../packages/database/migrations/0037_staff_comment_notifi
 
 Apply [migration 0038](../packages/database/migrations/0038_announcement_settings.sql) after 0037 in the same local D1 directory before starting this build. An Owner or Administrator can save [announcement settings](../migration/remediation/G17c-announcement-settings.md) through the Admin API. Use `GET /ghost/api/admin/settings/?group=announcement` to check the saved content, serialized audience list and background. Public settings omit these fields. Saving the notice does not display it on the Worker.
 
+Apply [migration 0039](../packages/database/migrations/0039_staff_recommendation_notifications.sql) after 0038 in that same local directory. The [staff Recommendations check](../migration/remediation/G15b-recommendations-storage.md#reproduce) saves the preference through the Admin API and reads it from another session. Comments keeps its existing value. This migration does not send notifications.
+
 To [inspect an earlier draft](../migration/remediation/G15c-saved-preview.md), wait for the post to finish saving, then open **Post settings → Post history**. Select a version to read its title and plain text. Press Escape to return to the settings row. The current draft stays in place. This view cannot restore an earlier save or render rich cards.
 
 To [end one member’s sessions](../migration/remediation/G16c-member-actions.md), open **Members**, select the member and choose **Actions → Sign out of all devices**. Verify the member before choosing **Sign out**. Cancel leaves current sessions active. The action keeps the account, subscriptions and outstanding sign-in links.

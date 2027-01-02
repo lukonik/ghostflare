@@ -263,6 +263,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05e · German guest invitation · [#411](https://github.com/lukonik/ghostflare/issues/411) · 2 January 2027.** On an empty discussion, [the guest invitation](remediation/G05e-guest-invitation.md) now uses the saved German copy and one inert publication name. Straight double quotes remain a separate difference.
+
 **G05h · Primary navigation beyond one hundred posts · [#408](https://github.com/lukonik/ghostflare/issues/408) · 2 January 2027.** The [second-page post](remediation/G05h-navigation-post-limit.md) appeared for both searches on Ghost. The Worker offered only the first-page control and displayed an absolute URL. Both saved the manual path.
 
 **G05e · German guest sign-in on Source · [#397](https://github.com/lukonik/ghostflare/issues/397) · 2 January 2027.** The built-in theme now [uses the saved language](remediation/G05e-source-language.md) for guest documents and the discussion sign-in button. Other copy, locales and translation failures remain open.
@@ -559,6 +561,8 @@ The Worker counts existing members after submission confirmation. A click before
 
 ### G11
 
+**G11a · Routing download filenames · [#414](https://github.com/lukonik/ghostflare/issues/414) · 2 January 2027.** [Two routing ZIP names](remediation/G11a-export-name.md) differ on Chinese characters. Both files still matched the active attachments byte for byte and both unauthorized readers were refused.
+
 **G11c · Backup replacement refusals · [#359](https://github.com/lukonik/ghostflare/issues/359) · 2 January 2027.** A [named snapshot](remediation/G11c-backup-refusal.md) on disposable Ghost kept the original draft after two refused requests. The Worker lacked the authenticated route. Both denied the guest. Keep storage, retention and other maintenance actions open.
 
 **G11a · Active routing files · [#349](https://github.com/lukonik/ghostflare/issues/349) · 2 January 2027.** The [two-file export](remediation/G11a-active-routes.md) cleared all seven remaining #314 differences. Ordinary staff can read the default routes file. Only Owners and Administrators can export both files. Non-Latin title slugs, other components and large transfers remain open.
@@ -728,6 +732,10 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
 ### G15
+
+**G15c · Emphasis in an earlier draft · [#412](https://github.com/lukonik/ghostflare/issues/412) · 2 January 2027.** The [read-only history preview](remediation/G15c-draft-emphasis.md) now shows the saved bold and italic words. The newer revision, editor and writer checks stay intact.
+
+**G15b · Staff Recommendations storage · [#410](https://github.com/lukonik/ghostflare/issues/410) · 2 January 2027.** After migration 0039 an authorized staff edit [saves Recommendations](remediation/G15b-recommendations-storage.md) independently of Comments. The profile switch and delivery remain separate.
 
 **G15g · Preview with a missing author · [#400](https://github.com/lukonik/ghostflare/issues/400) · 2 January 2027.** After [Preview from Keyboard shortcuts](remediation/G15g-author-validation-focus.md) Ghost revealed and focused the missing author. The Worker left focus on Preview. Neither wrote during validation. Only Ghost sent a PUT after reselecting the Owner.
 
@@ -1299,6 +1307,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17e · Encoded click IDs · [#409](https://github.com/lukonik/ghostflare/issues/409) · 2 January 2027.** Ghost recorded [both path spellings](remediation/G17e-encoded-click.md) for each viewer. The Worker refused the encoded ID and used a shorter cache directive on canonical success.
 
 **G17c · Announcement audiences after revocation · [#405](https://github.com/lukonik/ghostflare/issues/405) · 2 January 2027.** On [alternating reads](remediation/G17c-announcement-audiences.md) Ghost served twelve notices and sixty empty placeholders. All 72 Worker responses were empty 404s despite matching saved settings.
 

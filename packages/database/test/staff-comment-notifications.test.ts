@@ -26,6 +26,11 @@ beforeEach(async () => {
 
 afterEach(async () => runtime.dispose());
 
+async function finishUpgrade() {
+  await migrate(db, "0038_announcement_settings.sql");
+  await migrate(db, "0039_staff_recommendation_notifications.sql");
+}
+
 test("upgrading populated staff and inserting a new account both enable Comments", async () => {
   await db
     .prepare(`WITH RECURSIVE people(i) AS
@@ -40,6 +45,7 @@ test("upgrading populated staff and inserting a new account both enable Comments
   const revision = await publicRevision(db);
   await migrate(db, "0037_staff_comment_notifications.sql");
   expect(await rows()).toEqual(before.map((row) => ({ ...row, comment_notifications: 1 })));
+  await finishUpgrade();
   await db
     .prepare(`INSERT INTO staff_user (id, name, email, created_at, updated_at, status, role)
     VALUES ('new', 'New', 'new@example.test', 2, 2, 'active', 'Administrator')`)
@@ -69,6 +75,7 @@ test("a private edit leaves the byline, revision and same-email member unchanged
   expect(byline).not.toHaveProperty("comment_notifications");
   const revision = await publicRevision(db);
   await migrate(db, "0037_staff_comment_notifications.sql");
+  await finishUpgrade();
   const ids = ["writer", "owner"];
   for (const enabled of [false, false, true]) {
     await drizzle(db)
@@ -85,6 +92,7 @@ test("a private edit leaves the byline, revision and same-email member unchanged
 
 test("invalid stored values refuse the whole profile edit", async () => {
   await migrate(db, "0037_staff_comment_notifications.sql");
+  await finishUpgrade();
   const read = () => staffByIds(db, ["writer"]);
   const before = await read();
   const revision = await publicRevision(db);

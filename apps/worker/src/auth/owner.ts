@@ -95,7 +95,7 @@ export function profile(person: Profile, origin: string) {
     paid_subscription_started_notification: true,
     paid_subscription_canceled_notification: false,
     mention_notifications: true,
-    recommendation_notifications: true,
+    recommendation_notifications: person.recommendation_notifications ?? true,
     milestone_notifications: true,
     donation_notifications: true,
     gift_subscription_notifications: true,

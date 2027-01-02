@@ -160,6 +160,7 @@
       ],
       "G05": [
         "clients/admin",
+        "clients/comments-ui",
         "clients/portal",
         "clients/sodo-search",
         "ghost",
@@ -685,7 +686,7 @@
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
           297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360,
-          362, 363, 364, 369, 376, 377, 380, 385, 395, 396, 394, 400, 408
+          362, 363, 364, 369, 376, 377, 380, 385, 395, 396, 394, 400, 408, 412
         ],
         "operations": [
           {
@@ -3073,6 +3074,30 @@
             "target": "packages/parity/test/navigation-post-limit.test.ts",
             "gaps": ["G05"],
             "issues": [408]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/revision-preview.tsx",
+            "operation": "Show saved bold and italic runs as inert text within supported read-only paragraphs",
+            "classification": "replace",
+            "target": "apps/worker/src/admin/editor/post-history.tsx · Use strong and em for the two measured formats and reject unsupported blocks.",
+            "gaps": ["G15"],
+            "issues": [412]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/post-history.ts",
+            "operation": "Verify selection of the older formatted draft while keeping the latest draft and both stored versions unchanged",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-history-emphasis.test.ts",
+            "gaps": ["G15"],
+            "issues": [412]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-settings-post-history.acceptance.test.tsx",
+            "operation": "Check computed emphasis boundaries, Escape focus, reload, guest denials and zero preview writes",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-history-emphasis.test.ts",
+            "gaps": ["G15"],
+            "issues": [412]
           }
         ],
         "status": "in-progress",
@@ -3184,7 +3209,8 @@
           "#396 · G16c · migration/remediation/G16c-member-actions.md · Cancel left both browsers signed in. Confirmation returned 204 and kept the Owner on the selected member.",
           "#394 · G15a · migration/remediation/G15a-site-by-role.md · Owner and Administrator visits loaded the local home on both sites. Only Ghost showed the preview on direct Contributor navigation.",
           "#400 · G15g · migration/remediation/G15g-author-validation-focus.md · Ghost returned to the author input. The Worker stayed in shortcuts. Both retained the saved draft and denied guest reads.",
-          "#408 · G05h · migration/remediation/G05h-navigation-post-limit.md · Ghost offered both posts. The Worker omitted the second-page match and showed the first link with its origin. Both accepted the manual path."
+          "#408 · G05h · migration/remediation/G05h-navigation-post-limit.md · Ghost offered both posts. The Worker omitted the second-page match and showed the first link with its origin. Both accepted the manual path.",
+          "#412 · G15c · migration/remediation/G15c-draft-emphasis.md · Both previews showed the same five runs in the earlier draft and plain text in the latest. Escape restored focus. No post write or revision change occurred."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -3296,7 +3322,8 @@
           "#396 · G16c · migration/remediation/G16c-member-actions.md · Checked role visibility, selected detail, stale address, pending lock, refusal and repeat click against the existing API.",
           "#394 · G15a · migration/remediation/G15a-site-by-role.md · Checked the direct hash independently of the offered links and distinguished the Worker Posts fallback from an explicit denial.",
           "#400 · G15g · migration/remediation/G15g-author-validation-focus.md · Reviewed real controls, focus and stored content, separating zero invalid writes from the recovery PUT observed on Ghost.",
-          "#408 · G05h · migration/remediation/G05h-navigation-post-limit.md · Reviewed the dated listing boundary, draft exclusion and persisted destinations. Strict mode counts outside availability once."
+          "#408 · G05h · migration/remediation/G05h-navigation-post-limit.md · Reviewed the dated listing boundary, draft exclusion and persisted destinations. Strict mode counts outside availability once.",
+          "#412 · G15c · migration/remediation/G15c-draft-emphasis.md · Checked inert rendering, unsupported block refusal, account and revision guards, private storage, role denials and four paired views. No restoration or mutation feature."
         ]
       }
     },
@@ -3898,13 +3925,13 @@
       "work": {
         "classification": "port",
         "target": "Source renders the post discussion directly in apps/worker/src/source/comments.js and comments.css. The test harness uses the pinned Ghost Comments UI only for reference comparisons.",
-        "gaps": ["G02", "G06", "G15"],
+        "gaps": ["G02", "G06", "G15", "G05"],
         "issues": [
           36, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147, 148,
           149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166,
           167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 183, 184, 185, 186, 187, 188, 189,
           190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207,
-          208
+          208, 411
         ],
         "status": "in-progress",
         "evidence": [
@@ -3980,7 +4007,8 @@
           "#205 · G15d · migration/remediation/G15d-moderation-keyboard.md · packages/parity/test/hidden-only-answer.test.ts · packages/parity/moderation-keyboard.ts compared the Tab sequence, Escape, reopening, label clipping and focus after Enter at both widths.",
           "#206 · G15d · migration/remediation/G15d-bulk-suspension.md · packages/parity/test/bulk-suspension.test.ts · At both widths the guest and both subscribers saw a placeholder above the response and an empty second discussion after the owner confirmed.",
           "#207 · G15d · migration/remediation/G15d-suspension-expiry.md · packages/parity/test/suspension-expiry.test.ts · The answering subscriber’s editor and row actions returned after expiry. The questioner retained both and the guest retained the public discussion.",
-          "#208 · G15d · migration/remediation/G15d-support-address.md · packages/parity/test/support-address.test.ts · On fresh visits the suspended subscriber reached the link by Tab and returned by Shift+Tab. Both widths showed the updated destination without changing the other subscriber’s editor or the public thread."
+          "#208 · G15d · migration/remediation/G15d-support-address.md · packages/parity/test/support-address.test.ts · On fresh visits the suspended subscriber reached the link by Tab and returned by Shift+Tab. Both widths showed the updated destination without changing the other subscriber’s editor or the public thread.",
+          "#411 · G05e · migration/remediation/G05e-guest-invitation.md · English, German and restored English agreed for fresh and returning guests with a literal markup-like name. Ghost truncated a separate straight-quote input."
         ],
         "review": [
           "#36 · Review caught missing dislikes, read-only like totals and incomplete off-page reply links. G15 records the plain-text composer, sign-in flow and visual differences. Mobile and keyboard-only interaction remain unchecked.",
@@ -4055,7 +4083,8 @@
           "#205 · Compared the keyboard path on both Ghost builds and the Worker. Trigger name, expanded state and phone clipping need a maintainer decision. Spoken output remains unverified. See migration/remediation/G15d-moderation-keyboard.md.",
           "#206 · Fresh visits exercise both articles. Changes in a tab that stays open remain separate. See migration/remediation/G15d-bulk-suspension.md.",
           "#207 · The discussion uses the default support address and fresh page loads. A custom address and an already open article remain separate. See migration/remediation/G15d-suspension-expiry.md.",
-          "#208 · The paired captures show the focused link. The browser checks its destination without launching a mail client. Portal remains separate. See migration/remediation/G15d-support-address.md."
+          "#208 · The paired captures show the focused link. The browser checks its destination without launching a mail client. Portal remains separate. See migration/remediation/G15d-support-address.md.",
+          "#411 · G05e · migration/remediation/G05e-guest-invitation.md · Checked text-only insertion, guest and empty-thread guards, local destinations and paired captures. Wider layout and popup translations remain open."
         ],
         "operations": [
           {
@@ -7097,6 +7126,22 @@
             "target": "apps/worker/src/source/comments.js · Give the named link the resolved mailto destination.",
             "gaps": ["G15"],
             "issues": [208]
+          },
+          {
+            "path": "clients/comments-ui/src/components/content/cta-box.tsx",
+            "operation": "Invite a signed-out reader by publication name on an empty German all-member discussion",
+            "classification": "port",
+            "target": "apps/worker/src/source/comments.js",
+            "gaps": ["G05"],
+            "issues": [411]
+          },
+          {
+            "path": "clients/comments-ui/test/e2e/cta.test.ts",
+            "operation": "Compare accessible actions and local Portal destinations across language changes on a warm article",
+            "classification": "adapt",
+            "target": "packages/parity/test/discussion-invitation-locale.test.ts",
+            "gaps": ["G05"],
+            "issues": [411]
           }
         ]
       }
@@ -9790,7 +9835,7 @@
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
           352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375, 379, 381,
           382, 378, 380, 384, 383, 387, 388, 389, 390, 386, 391, 392, 393, 396, 397, 398, 399, 401,
-          402, 404, 403, 405, 406, 407
+          402, 404, 403, 405, 406, 407, 409, 410, 414
         ],
         "operations": [
           {
@@ -18965,6 +19010,94 @@
             "target": "packages/parity/test/comment-access-disabled.test.ts",
             "gaps": ["G06"],
             "issues": [407]
+          },
+          {
+            "path": "ghost/core/server/web/members/app.js",
+            "operation": "Check the exact clicked path for the same canonical and percent-encoded recommendation ID",
+            "classification": "adapt",
+            "target": "packages/parity/test/recommendation-click-path.test.ts",
+            "gaps": ["G17"],
+            "issues": [409]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/recommendations-public.js",
+            "operation": "Compare the response and cache directives for both ID spellings with redirects disabled",
+            "classification": "adapt",
+            "target": "packages/parity/test/recommendation-click-path.test.ts",
+            "gaps": ["G17"],
+            "issues": [409]
+          },
+          {
+            "path": "ghost/core/server/services/recommendations/service/recommendation-service.ts",
+            "operation": "Count anonymous and verified clicks after each request while excluding the peer and subscriptions",
+            "classification": "adapt",
+            "target": "packages/parity/test/recommendation-click-path.test.ts",
+            "gaps": ["G17"],
+            "issues": [409]
+          },
+          {
+            "path": "ghost/core/server/data/schema/schema.ts",
+            "operation": "Default Recommendations to enabled on both existing staff rows and new invitations",
+            "classification": "adapt",
+            "target": "packages/database/migrations/0039_staff_recommendation_notifications.sql",
+            "gaps": ["G15"],
+            "issues": [410]
+          },
+          {
+            "path": "ghost/core/server/data/schema/validator.ts",
+            "operation": "Validate Recommendations alongside Comments before saving any private or public change",
+            "classification": "port",
+            "target": "apps/worker/src/auth/directory.ts",
+            "gaps": ["G15"],
+            "issues": [410]
+          },
+          {
+            "path": "ghost/core/server/models/user.js",
+            "operation": "Check the active actor and both roles when persisting an authorized Recommendations edit",
+            "classification": "adapt",
+            "target": "apps/worker/src/auth/directory.ts",
+            "gaps": ["G15"],
+            "issues": [410]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/users.js",
+            "operation": "Return the saved Recommendations value without invalidating public profiles for a private edit",
+            "classification": "port",
+            "target": "apps/worker/src/auth/owner.ts",
+            "gaps": ["G15"],
+            "issues": [410]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/users.test.js",
+            "operation": "Verify refused combined writes and both users’ saved preferences after fresh sign-in",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-recommendation-notifications.test.ts",
+            "gaps": ["G15"],
+            "issues": [410]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/csv-export-filename.js",
+            "operation": "Compare the saved site title and UTC day in routing ZIP names across three scripts and restoration",
+            "classification": "adapt",
+            "target": "packages/parity/test/route-export-filename.test.ts",
+            "gaps": ["G11"],
+            "issues": [414]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/exports.js",
+            "operation": "Check routing attachment headers and prevent title or archive disclosure on Editor and guest refusals",
+            "classification": "adapt",
+            "target": "packages/parity/test/route-export-filename.test.ts",
+            "gaps": ["G11"],
+            "issues": [414]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/exports-download.test.js",
+            "operation": "Check the exact two routing entries against independent attachment reads after each title change",
+            "classification": "adapt",
+            "target": "packages/parity/test/route-export-filename.test.ts",
+            "gaps": ["G11"],
+            "issues": [414]
           }
         ],
         "status": "in-progress",
@@ -19244,7 +19377,10 @@
           "#403 · G13a · migration/remediation/G13a-setup-accent.md · Ghost kept both colors and one local welcome per site. The Worker omitted both projections and the welcome. Both refused setup with 403 once configured.",
           "#405 · G17c · migration/remediation/G17c-announcement-audiences.md · Ghost returned 72 private 200 responses with twelve visible notices. The Worker returned 72 empty 404 responses.",
           "#406 · G03c · migration/remediation/G03c-markdown-draft.md · Ghost accepted three edits. The Worker refused insertion with 422, kept the draft intact and accepted divider removal at the same revision.",
-          "#407 · G06f · migration/remediation/G06f-comment-access-disabled.md · The 32 disabled reads and two attempted writes returned 405 on both. The Worker differed on 28 messages and contexts. Restoration did not restore the grant."
+          "#407 · G06f · migration/remediation/G06f-comment-access-disabled.md · The 32 disabled reads and two attempted writes returned 405 on both. The Worker differed on 28 messages and contexts. Restoration did not restore the grant.",
+          "#409 · G17e · migration/remediation/G17e-encoded-click.md · Ghost recorded four clicks. The Worker recorded only the two canonical requests. Neither site changed the directory or added subscriptions.",
+          "#410 · G15b · migration/remediation/G15b-recommendations-storage.md · Both sites retained false across a profile edit and fresh sign-in, refused invalid combined writes and restored true. Populated D1 upgrades preserved existing fields.",
+          "#414 · G11a · migration/remediation/G11a-export-name.md · The Worker dropped the Chinese prefix and omitted those characters from the mixed title. Accented Latin and restored titles matched. Both archives retained the active files."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -19521,7 +19657,10 @@
           "#403 · G13a · migration/remediation/G13a-setup-accent.md · Reviewed the first session, missing versus null fields, bounded inbox and independent public reads.",
           "#405 · G17c · migration/remediation/G17c-announcement-audiences.md · Reviewed the identities, independent settings reads and revocation sequence. A missing route proves no cache isolation.",
           "#406 · G03c · migration/remediation/G03c-markdown-draft.md · Reviewed fresh reads, sibling order, guest denial and recovery. Movement and removal of the card on the Worker remain unverified.",
-          "#407 · G06f · migration/remediation/G06f-comment-access-disabled.md · Reviewed independent identities, raw reply lists, thread counts, denied writes and the 500-character staff projection."
+          "#407 · G06f · migration/remediation/G06f-comment-access-disabled.md · Reviewed independent identities, raw reply lists, thread counts, denied writes and the 500-character staff projection.",
+          "#409 · G17e · migration/remediation/G17e-encoded-click.md · Checked exact paths, viewer identities, per-request counts and attribution. No recommendation destination was opened.",
+          "#410 · G15b · migration/remediation/G15b-recommendations-storage.md · Checked Boolean conversion, active actor and target roles, failed writes, public revision and same-email reader isolation. Delivery and hosted upgrades remain open.",
+          "#414 · G11a · migration/remediation/G11a-export-name.md · Checked bounded UTC dates, full disposition and cache fields, two entries, exact bytes and refusal bodies. Transliteration and large exports remain open."
         ]
       }
     },
@@ -22387,15 +22526,17 @@
         "classification": "adapt",
         "target": "Keep translations and browser registries. Replace disk reads with bundled locales and R2 theme resources. Check interpolation and English fallback.",
         "gaps": ["G05"],
-        "issues": [28, 29, 336, 397],
+        "issues": [28, 29, 336, 397, 411],
         "status": "in-progress",
         "evidence": [
           "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Ghost displayed Einloggen on the German visit and Sign in on both English visits. Worker displayed Sign in throughout. Seven strict differences include the missing settings values.",
-          "#397 · G05e · migration/remediation/G05e-source-language.md · The guest control read Einloggen in German and Sign in on both English visits. Each opened a local sign-in form."
+          "#397 · G05e · migration/remediation/G05e-source-language.md · The guest control read Einloggen in German and Sign in on both English visits. Each opened a local sign-in form.",
+          "#411 · G05e · migration/remediation/G05e-guest-invitation.md · Both German visits used the four expected strings and the existing sign-in label."
         ],
         "review": [
           "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Independent review checked the pinned translation, accessible name and separate copied changes. German rendering with an actually saved locale is still untested on the Worker.",
-          "#397 · G05e · migration/remediation/G05e-source-language.md · Checked accessible names and restoration. Other labels, catalogs and filesystem errors remain separate."
+          "#397 · G05e · migration/remediation/G05e-source-language.md · Checked accessible names and restoration. Other labels, catalogs and filesystem errors remain separate.",
+          "#411 · G05e · migration/remediation/G05e-guest-invitation.md · Checked exact catalog text, punctuation and the single inert name. No additional locale or fallback claim."
         ],
         "operations": [
           {
@@ -22413,6 +22554,14 @@
             "target": "apps/worker/src/source/comments.js · Use the exact pinned German string for this control.",
             "gaps": ["G05"],
             "issues": [397]
+          },
+          {
+            "path": "packages/i18n/locales/de/comments.json",
+            "operation": "Use the German heading, membership invitation, signup action and existing-member question for an empty guest thread",
+            "classification": "reuse",
+            "target": "apps/worker/src/source/comments.js",
+            "gaps": ["G05"],
+            "issues": [411]
           }
         ]
       }

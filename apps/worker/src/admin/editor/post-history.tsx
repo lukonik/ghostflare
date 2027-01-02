@@ -7,7 +7,7 @@ import {
   DialogTitle,
 } from "@ui-sdk/react/dialog";
 import { ChevronRight, History } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { getAdmin } from "../api";
 import type { Post } from "./content";
@@ -39,7 +39,11 @@ const documentText = z.object({
         type: z.literal("paragraph"),
         children: z.array(
           z.union([
-            z.object({ type: z.enum(["text", "extended-text"]), text: z.string() }),
+            z.object({
+              type: z.enum(["text", "extended-text"]),
+              text: z.string(),
+              format: z.unknown().optional(),
+            }),
             z.object({ type: z.literal("linebreak") }),
           ]),
         ),
@@ -51,11 +55,18 @@ export function previewText(lexical: string | null) {
   if (lexical === null) return null;
   try {
     const { root } = documentText.parse(JSON.parse(lexical));
-    return root.children
-      .map(({ children }) =>
-        children.map((node) => (node.type === "linebreak" ? "\n" : node.text)).join(""),
-      )
-      .join("\n\n");
+    return root.children.map(({ children }, paragraph) => (
+      <Fragment key={paragraph}>
+        {paragraph > 0 && "\n\n"}
+        {children.map((node, index) => {
+          if (node.type === "linebreak") return "\n";
+          // Only the two verified Lexical formats. Keep all other runs plain.
+          if (node.format === 1) return <strong key={index}>{node.text}</strong>;
+          if (node.format === 2) return <em key={index}>{node.text}</em>;
+          return node.text;
+        })}
+      </Fragment>
+    ));
   } catch {
     return null;
   }

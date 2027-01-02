@@ -2,11 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { APIResponse, Page } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
-import { worker, admin, withMemberPublication } from "../member-helpers";
+import { admin, withMemberPublication } from "../member-helpers";
 
 const mode = import.meta.env.MODE;
-// The Worker accepts the edit but always projects true. Strict mode keeps the Ghost assertion.
-const ignoresDisable = worker && mode !== "strict";
 const users = admin + "users/";
 const email = "harbor-admin@example.test";
 const name = "Harbor Administrator";
@@ -156,9 +154,11 @@ test("Owner changes only the selected Administrator’s Recommendations preferen
         expect(await user(await author.request.get(me), "Author")).toStrictEqual(writer);
       }
 
-      async function save(fields: Record<string, boolean>) {
+      async function save(fields: Record<string, unknown>, enabled: boolean, bio?: string) {
         const response = await edit(fields);
-        expect(response.headers()["x-cache-invalidate"]).toBeUndefined();
+        expect(response.headers()["x-cache-invalidate"]).toBe(bio ? "/*" : undefined);
+        expected.recommendations = enabled;
+        if (bio) expected.bio = bio;
         expect(
           await user(response, "Administrator"),
           "Saved Recommendations response",
@@ -166,31 +166,37 @@ test("Owner changes only the selected Administrator’s Recommendations preferen
         await read(fields.recommendation_notifications === false);
       }
 
-      async function refused(client: Page, label: string) {
-        const response = await edit(
-          { recommendation_notifications: !expected.recommendations },
-          client.request,
-        );
+      async function refused(
+        response: APIResponse,
+        label: string,
+        status: number,
+        type: string,
+        context?: string,
+      ) {
         const result = { status: response.status() };
         if (mode === "changed-refused" && label === "Author") result.status = 200;
-        expect(result.status, label + " edit refused").toBe(403);
+        expect(result.status, label + " edit refused").toBe(status);
         expect(response.headers()["content-type"]).toContain("application/json");
         expect(response.headers()["x-cache-invalidate"]).toBeUndefined();
         const body = await response.json();
         expect(Object.keys(body)).toEqual(["errors"]);
         expect(body.errors).toHaveLength(1);
-        expect(body.errors[0].type).toBe("NoPermissionError");
+        expect(body.errors[0]).toMatchObject({
+          type,
+          ...(context ? { context, message: "Validation error, cannot edit user." } : {}),
+        });
         await read();
       }
 
       await read();
       expected.comments = false;
-      await save({ comment_notifications: false });
-
-      expected.recommendations = ignoresDisable;
-      await save({ recommendation_notifications: false });
-      await refused(author, "Author");
-      await refused(guest, "Guest");
+      await save({ comment_notifications: false }, true);
+      const off = { recommendation_notifications: false };
+      const on = { recommendation_notifications: true };
+      await save(off, false);
+      await refused(await edit(on, author.request), "Author", 403, "NoPermissionError");
+      await refused(await edit(on, guest.request), "Guest", 403, "NoPermissionError");
+      await save({ bio: "About" }, false, "About");
 
       const fresh = await openViewer();
       const login = await fresh.request.post(admin + "session/", {
@@ -210,8 +216,42 @@ test("Owner changes only the selected Administrator’s Recommendations preferen
       ).toBe(200);
       expect(await user(await fresh.request.get(me), "Administrator")).toStrictEqual(expected);
 
-      expected.recommendations = initial;
-      await save({ recommendation_notifications: true });
+      await save(on, true);
+      await refused(
+        await edit({ ...off, bio: "a".repeat(251) }),
+        "Overlong bio",
+        422,
+        "ValidationError",
+        "Value in [users.bio] exceeds maximum length of 250 characters. users.bio",
+      );
+      const combined = { comment_notifications: true, location: "Unsaved" };
+      const missing = { ...combined, recommendation_notifications: null };
+      await refused(await edit(missing, author.request), "Author null", 403, "NoPermissionError");
+      await refused(await edit(missing), "Null", 500, "InternalServerError");
+      for (const value of ["invalid", 2, {}]) {
+        await refused(
+          await edit({ ...combined, recommendation_notifications: value, roles: [writer.roleId] }),
+          "Invalid preference",
+          422,
+          "ValidationError",
+          "Value in [users.recommendation_notifications] must be one of true, false, 0 or 1. users.recommendation_notifications",
+        );
+      }
+      expect(await user(await fresh.request.get(me), "Administrator")).toStrictEqual(expected);
+
+      // Ghost checks the spelling but converts the original scalar, including nonempty strings.
+      await save({ ...off, bio: "Updated" }, false, "Updated");
+      await save({ recommendation_notifications: "false" }, true);
+      await save({ recommendation_notifications: "" }, false);
+      await save({ recommendation_notifications: "0" }, true);
+      await save({ recommendation_notifications: 0 }, false);
+      await save({ recommendation_notifications: 1 }, true);
+      await save(off, false);
+      await save({ recommendation_notifications: "1" }, true);
+      await save(off, false);
+      await save({ recommendation_notifications: "true" }, true);
+      await save(off, false);
+      await save({ ...on, bio: "Restored" }, true, "Restored");
       expect(await user(await fresh.request.get(me), "Administrator")).toStrictEqual(expected);
     },
     { port: 28490 },

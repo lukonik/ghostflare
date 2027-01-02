@@ -81,6 +81,7 @@ beforeEach(async () => {
   await migrate(db, "0036_publication_locale.sql");
   await migrate(db, "0037_staff_comment_notifications.sql");
   await migrate(db, "0038_announcement_settings.sql");
+  await migrate(db, "0039_staff_recommendation_notifications.sql");
   expect(await publicRevision(db)).toBe(beforeZone);
 });
 

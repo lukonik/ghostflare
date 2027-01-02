@@ -728,25 +728,33 @@ function discussion(section) {
       });
       return;
     }
-    intro.replaceChildren(invitation(heading));
+    intro.replaceChildren(invitation(heading, { empty: count === 0 }));
   }
 
-  function invitation(heading, commentId) {
+  function invitation(heading, { empty, commentId }) {
+    const german = document.documentElement.lang === "de";
+    const germanGuest = german && empty && !member && commentsMode === "all";
     const cta = node("div", "", "gh-comments-invite");
     cta.dataset.testid = "cta-box";
-    const headingNode = node("h3", heading);
+    const headingNode = node("h3", germanGuest ? "Beginne das Gespräch" : heading);
     // Ghost styles the popup by membership and the inline heading by discussion size.
     if (commentId ? !member : !roots.length) headingNode.className = "gh-comments-first";
-    const explain = node("p", `Become a ${paidOnly ? "paid " : ""}member of `);
-    explain.append(node("strong", publication), " to start commenting.");
+    const explain = node(
+      "p",
+      germanGuest ? "Werde Mitglied bei " : `Become a ${paidOnly ? "paid " : ""}member of `,
+    );
+    explain.append(
+      node("strong", publication),
+      germanGuest ? ", um Kommentare zu schreiben." : " to start commenting.",
+    );
     const signUp = member
       ? portal("account/plans", "Upgrade now", "gh-comments-join")
-      : portal("signup", "Sign up now", "gh-comments-join");
+      : portal("signup", germanGuest ? "Jetzt registrieren" : "Sign up now", "gh-comments-join");
     signUp.dataset.testid = "signup-button";
     cta.append(headingNode, explain, signUp);
     if (!member) {
-      const signIn = node("p", "Already a member?");
-      const label = document.documentElement.lang === "de" ? "Einloggen" : "Sign in";
+      const signIn = node("p", germanGuest ? "Bist du bereits Mitglied?" : "Already a member?");
+      const label = german ? "Einloggen" : "Sign in";
       const signInButton = portal("signin", label, "gh-comments-signin", commentId);
       signInButton.dataset.testid = "signin-button";
       signIn.append(signInButton);
@@ -780,7 +788,7 @@ function discussion(section) {
   function inviteToComment(id) {
     if (commentingDisabled) return;
     const heading = "Join the discussion";
-    const { panel, overlay } = openPopup(heading, invitation(heading, id));
+    const { panel, overlay } = openPopup(heading, invitation(heading, { commentId: id }));
     panel.addEventListener("click", () => overlay.remove());
   }
 
