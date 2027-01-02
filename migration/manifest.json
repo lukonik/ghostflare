@@ -685,7 +685,7 @@
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
           297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360,
-          362, 363, 364, 369, 376, 377, 380, 385, 395, 396, 394, 400
+          362, 363, 364, 369, 376, 377, 380, 385, 395, 396, 394, 400, 408
         ],
         "operations": [
           {
@@ -3049,6 +3049,30 @@
             "target": "packages/parity/test/shortcut-validation-focus.test.ts",
             "gaps": ["G15"],
             "issues": [400]
+          },
+          {
+            "path": "clients/admin/src/settings/hooks/site/use-navigation-link-suggestions.ts",
+            "operation": "Compare a title and an uppercase slug on both sides of the first hundred published posts",
+            "classification": "adapt",
+            "target": "packages/parity/test/navigation-post-limit.test.ts",
+            "gaps": ["G05"],
+            "issues": [408]
+          },
+          {
+            "path": "clients/admin/src/settings/site/navigation/url-suggestion-input.tsx",
+            "operation": "Check the displayed destination, keyboard selection and separately typed path in the primary menu",
+            "classification": "adapt",
+            "target": "packages/parity/test/navigation-post-limit.test.ts",
+            "gaps": ["G05"],
+            "issues": [408]
+          },
+          {
+            "path": "clients/admin/src/settings/site/navigation.acceptance.test.tsx",
+            "operation": "Check saved navigation and guest visits while excluding a draft matching both queries",
+            "classification": "adapt",
+            "target": "packages/parity/test/navigation-post-limit.test.ts",
+            "gaps": ["G05"],
+            "issues": [408]
           }
         ],
         "status": "in-progress",
@@ -3159,7 +3183,8 @@
           "#395 · G15c · migration/remediation/G15c-saved-preview.md · Verified both stored versions, newest selection, earlier text, focus, no post writes and the unchanged revision after reload.",
           "#396 · G16c · migration/remediation/G16c-member-actions.md · Cancel left both browsers signed in. Confirmation returned 204 and kept the Owner on the selected member.",
           "#394 · G15a · migration/remediation/G15a-site-by-role.md · Owner and Administrator visits loaded the local home on both sites. Only Ghost showed the preview on direct Contributor navigation.",
-          "#400 · G15g · migration/remediation/G15g-author-validation-focus.md · Ghost returned to the author input. The Worker stayed in shortcuts. Both retained the saved draft and denied guest reads."
+          "#400 · G15g · migration/remediation/G15g-author-validation-focus.md · Ghost returned to the author input. The Worker stayed in shortcuts. Both retained the saved draft and denied guest reads.",
+          "#408 · G05h · migration/remediation/G05h-navigation-post-limit.md · Ghost offered both posts. The Worker omitted the second-page match and showed the first link with its origin. Both accepted the manual path."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -3270,7 +3295,8 @@
           "#395 · G15c · migration/remediation/G15c-saved-preview.md · Reviewed writer checks around the read and before selection, dirty state, abort handling, inert text and private failure cases.",
           "#396 · G16c · migration/remediation/G16c-member-actions.md · Checked role visibility, selected detail, stale address, pending lock, refusal and repeat click against the existing API.",
           "#394 · G15a · migration/remediation/G15a-site-by-role.md · Checked the direct hash independently of the offered links and distinguished the Worker Posts fallback from an explicit denial.",
-          "#400 · G15g · migration/remediation/G15g-author-validation-focus.md · Reviewed real controls, focus and stored content, separating zero invalid writes from the recovery PUT observed on Ghost."
+          "#400 · G15g · migration/remediation/G15g-author-validation-focus.md · Reviewed real controls, focus and stored content, separating zero invalid writes from the recovery PUT observed on Ghost.",
+          "#408 · G05h · migration/remediation/G05h-navigation-post-limit.md · Reviewed the dated listing boundary, draft exclusion and persisted destinations. Strict mode counts outside availability once."
         ]
       }
     },
@@ -9764,7 +9790,7 @@
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
           352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375, 379, 381,
           382, 378, 380, 384, 383, 387, 388, 389, 390, 386, 391, 392, 393, 396, 397, 398, 399, 401,
-          402, 404
+          402, 404, 403, 405, 406, 407
         ],
         "operations": [
           {
@@ -18859,6 +18885,86 @@
             "target": "packages/parity/test/tier-trial-create.test.ts",
             "gaps": ["G16"],
             "issues": [404]
+          },
+          {
+            "path": "ghost/core/server/auth/setup.ts",
+            "operation": "Compare the initial accent setting with omission and a second rejected setup",
+            "classification": "adapt",
+            "target": "packages/parity/test/setup-accent.test.ts",
+            "gaps": ["G13"],
+            "issues": [403]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/site.ts",
+            "operation": "Read the public accent independently from the Owner settings through restart",
+            "classification": "adapt",
+            "target": "packages/parity/test/setup-accent.test.ts",
+            "gaps": ["G13"],
+            "issues": [403]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/setup.test.ts",
+            "operation": "Check the original Owner, title, description and local welcome at each setup step",
+            "classification": "adapt",
+            "target": "packages/parity/test/setup-accent.test.ts",
+            "gaps": ["G13"],
+            "issues": [403]
+          },
+          {
+            "path": "ghost/core/server/web/members/app.js",
+            "operation": "Alternate guest, free and complimentary sessions on direct announcement reads",
+            "classification": "adapt",
+            "target": "packages/parity/test/announcement-audiences.test.ts",
+            "gaps": ["G17"],
+            "issues": [405]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/announcements.js",
+            "operation": "Compare visitors, free members and paid members with absent content and an empty audience",
+            "classification": "adapt",
+            "target": "packages/parity/test/announcement-audiences.test.ts",
+            "gaps": ["G17"],
+            "issues": [405]
+          },
+          {
+            "path": "ghost/test/e2e-api/members/announcement.test.js",
+            "operation": "Recheck the unchanged paid audience after revocation and distinguish a hidden notice from an absent route",
+            "classification": "adapt",
+            "target": "packages/parity/test/announcement-audiences.test.ts",
+            "gaps": ["G17"],
+            "issues": [405]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/posts.test.ts",
+            "operation": "Reopen each private Markdown edit, check HTML and use the saved revision for recovery after refusal",
+            "classification": "adapt",
+            "target": "packages/parity/test/markdown-draft.test.ts",
+            "gaps": ["G03"],
+            "issues": [406]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Compare disabled reads and replies for a revoked author and a paid peer before restoring the site policy",
+            "classification": "adapt",
+            "target": "packages/parity/test/comment-access-disabled.test.ts",
+            "gaps": ["G06"],
+            "issues": [407]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Verify the exact staff excerpt after restoration without exposing it through member comment relations",
+            "classification": "adapt",
+            "target": "packages/parity/test/comment-access-disabled.test.ts",
+            "gaps": ["G06"],
+            "issues": [407]
+          },
+          {
+            "path": "ghost/test/e2e-api/members-comments/post-access.test.js",
+            "operation": "Separate article access from the published thread and the disabled policy for four viewers",
+            "classification": "adapt",
+            "target": "packages/parity/test/comment-access-disabled.test.ts",
+            "gaps": ["G06"],
+            "issues": [407]
           }
         ],
         "status": "in-progress",
@@ -19134,7 +19240,11 @@
           "#399 · G12i · migration/remediation/G12i-page-search.md · Four successful staff index reads on Ghost became empty 404s without type or cache on the Worker. Guest and ordinary access matched.",
           "#401 · G09e · migration/remediation/G09e-public-tag-rename.md · One signed edit followed the public rename. The prior name and timestamp matched the fresh reads. The rejected edit and post-removal rename added no callback.",
           "#402 · G17b · migration/remediation/G17b-installation-slash.md · Owner and Editor got empty Worker 404s instead of public redirects. The direct disabled response and unauthenticated denials matched.",
-          "#404 · G16d · migration/remediation/G16d-null-trial-create.md · Explicit null now returns 201 and numeric zero on the response and subsequent read. Both lower privilege requests leave the directory unchanged."
+          "#404 · G16d · migration/remediation/G16d-null-trial-create.md · Explicit null now returns 201 and numeric zero on the response and subsequent read. Both lower privilege requests leave the directory unchanged.",
+          "#403 · G13a · migration/remediation/G13a-setup-accent.md · Ghost kept both colors and one local welcome per site. The Worker omitted both projections and the welcome. Both refused setup with 403 once configured.",
+          "#405 · G17c · migration/remediation/G17c-announcement-audiences.md · Ghost returned 72 private 200 responses with twelve visible notices. The Worker returned 72 empty 404 responses.",
+          "#406 · G03c · migration/remediation/G03c-markdown-draft.md · Ghost accepted three edits. The Worker refused insertion with 422, kept the draft intact and accepted divider removal at the same revision.",
+          "#407 · G06f · migration/remediation/G06f-comment-access-disabled.md · The 32 disabled reads and two attempted writes returned 405 on both. The Worker differed on 28 messages and contexts. Restoration did not restore the grant."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -19407,7 +19517,11 @@
           "#399 · G12i · migration/remediation/G12i-page-search.md · Reviewed a copied draft title on Ghost, a copied missing status on the Worker and independent guest errors. No policy change.",
           "#401 · G09e · migration/remediation/G09e-public-tag-rename.md · Reviewed both visibility checks, conditional writes, payload fields, target and receipt revisions. The collision check simulates a zero-row update.",
           "#402 · G17b · migration/remediation/G17b-installation-slash.md · Checked exact paths and query, private refusal bodies and identity on either side of every request group. Enabled applications remain outside scope.",
-          "#404 · G16d · migration/remediation/G16d-null-trial-create.md · Reviewed the shared partial schema, retained omission, separate Author and guest refusals and the Owner-only preview filter."
+          "#404 · G16d · migration/remediation/G16d-null-trial-create.md · Reviewed the shared partial schema, retained omission, separate Author and guest refusals and the Owner-only preview filter.",
+          "#403 · G13a · migration/remediation/G13a-setup-accent.md · Reviewed the first session, missing versus null fields, bounded inbox and independent public reads.",
+          "#405 · G17c · migration/remediation/G17c-announcement-audiences.md · Reviewed the identities, independent settings reads and revocation sequence. A missing route proves no cache isolation.",
+          "#406 · G03c · migration/remediation/G03c-markdown-draft.md · Reviewed fresh reads, sibling order, guest denial and recovery. Movement and removal of the card on the Worker remain unverified.",
+          "#407 · G06f · migration/remediation/G06f-comment-access-disabled.md · Reviewed independent identities, raw reply lists, thread counts, denied writes and the 500-character staff projection."
         ]
       }
     },
@@ -19814,7 +19928,7 @@
         "gaps": ["G03", "G04", "G08"],
         "issues": [
           11, 24, 25, 26, 32, 34, 51, 67, 72, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 85, 86, 87,
-          88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 104, 353
+          88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 104, 353, 406
         ],
         "status": "in-progress",
         "evidence": [
@@ -19855,7 +19969,8 @@
           "#100 · G03e and G06b · migration/remediation/G03e-video-visibility.md · packages/parity/test/rich-card-api.test.ts · Both sites retained the paid web and all-member email settings for the tested post and page. Twelve invalid Worker edits preserved the published revisions. Fifty local layouts matched on player text spacing after correction.",
           "#101 · G03e and G06b · migration/remediation/G03e-unknown-web-buttons.md · packages/parity/test/rich-card-api.test.ts · Ghost and the Worker preserved both guest settings with status:gold and a separate unknown string across six post and page edits. Twelve refused Worker edits preserved the published revisions.",
           "#104 · G03e and G06b · migration/remediation/G03e-missing-button-email.md · packages/parity/test/rich-card-api.test.ts · Ghost accepted all eight post and page edits. The Worker accepted two public controls and refused six edits without changing the last saved revision.",
-          "#353 · G03c · migration/remediation/G03c-toggle-draft.md · On Ghost the closed card changed from Dawn to Dusk and disappeared on removal. The Worker never rendered the refused Toggle."
+          "#353 · G03c · migration/remediation/G03c-toggle-draft.md · On Ghost the closed card changed from Dawn to Dusk and disappeared on removal. The Worker never rendered the refused Toggle.",
+          "#406 · G03c · migration/remediation/G03c-markdown-draft.md · Ghost accepted three edits. The Worker refused insertion with 422, kept the draft intact and accepted divider removal at the same revision."
         ],
         "review": [
           "#24 · G03 records the limits. The 17 other non-image card families above still need comparisons. Empty issue lists identify work for scoping at the audit. Image coverage remains partial under #12 and #25.",
@@ -19895,7 +20010,8 @@
           "#100 · Independent review identified the extra paragraph break before a gated video. Rechecked starts, adjacent cards and public controls. Older settings, nesting and editor controls remain separate.",
           "#101 · Independent review checked 242 complete settings individually and together, including unknown web and email segments. Incomplete settings, editor controls and nested cards remain separate.",
           "#104 · Independent review traced the missing email object to Ghost’s legacy defaults. The Worker refusal remains an open difference.",
-          "#353 · G03c · migration/remediation/G03c-toggle-draft.md · Independent review confirmed separate document and markup checks and both mutations. No renderer or trust policy changed."
+          "#353 · G03c · migration/remediation/G03c-toggle-draft.md · Independent review confirmed separate document and markup checks and both mutations. No renderer or trust policy changed.",
+          "#406 · G03c · migration/remediation/G03c-markdown-draft.md · Reviewed fresh reads, sibling order, guest denial and recovery. Movement and removal of the card on the Worker remain unverified."
         ],
         "operations": [
           {
@@ -20801,6 +20917,22 @@
             "target": "packages/parity/test/toggle-draft.test.ts · Check element order, card count, state and disappearance of stale text.",
             "gaps": ["G03"],
             "issues": [353]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/markdown/MarkdownNode.ts",
+            "operation": "Compare a version one Markdown block before and after moving it across a divider",
+            "classification": "adapt",
+            "target": "packages/parity/test/markdown-draft.test.ts",
+            "gaps": ["G03"],
+            "issues": [406]
+          },
+          {
+            "path": "koenig/kg-default-nodes/src/nodes/markdown/markdown-renderer.ts",
+            "operation": "Check the heading and emphasized paragraph as ordered siblings after insertion, movement and removal",
+            "classification": "adapt",
+            "target": "packages/parity/test/markdown-draft.test.ts",
+            "gaps": ["G03"],
+            "issues": [406]
           }
         ]
       }

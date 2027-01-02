@@ -12846,6 +12846,114 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 403,
+    finding: "G13a",
+    group: "ghost",
+    tests: ["setup-accent.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/auth/setup.ts",
+        "Compare the initial accent setting with omission and a second rejected setup",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/site.ts",
+        "Read the public accent independently from the Owner settings through restart",
+      ],
+      [
+        "ghost/test/e2e-api/admin/setup.test.ts",
+        "Check the original Owner, title, description and local welcome at each setup step",
+      ],
+    ],
+  },
+  {
+    issue: 405,
+    finding: "G17c",
+    group: "ghost",
+    tests: ["announcement-audiences.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/web/members/app.js",
+        "Alternate guest, free and complimentary sessions on direct announcement reads",
+      ],
+      [
+        "ghost/core/server/api/endpoints/announcements.js",
+        "Compare visitors, free members and paid members with absent content and an empty audience",
+      ],
+      [
+        "ghost/test/e2e-api/members/announcement.test.js",
+        "Recheck the unchanged paid audience after revocation and distinguish a hidden notice from an absent route",
+      ],
+    ],
+  },
+  {
+    issue: 406,
+    finding: "G03c",
+    group: "ghost",
+    tests: ["markdown-draft.test.ts"],
+    operations: [
+      [
+        "ghost/test/e2e-api/admin/posts.test.ts",
+        "Reopen each private Markdown edit, check HTML and use the saved revision for recovery after refusal",
+      ],
+    ],
+  },
+  {
+    issue: 406,
+    finding: "G03c",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/markdown/MarkdownNode.ts",
+        "Compare a version one Markdown block before and after moving it across a divider",
+      ],
+      [
+        "koenig/kg-default-nodes/src/nodes/markdown/markdown-renderer.ts",
+        "Check the heading and emphasized paragraph as ordered siblings after insertion, movement and removal",
+      ],
+    ],
+  },
+  {
+    issue: 407,
+    finding: "G06f",
+    group: "ghost",
+    tests: ["comment-access-disabled.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Compare disabled reads and replies for a revoked author and a paid peer before restoring the site policy",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Verify the exact staff excerpt after restoration without exposing it through member comment relations",
+      ],
+      [
+        "ghost/test/e2e-api/members-comments/post-access.test.js",
+        "Separate article access from the published thread and the disabled policy for four viewers",
+      ],
+    ],
+  },
+  {
+    issue: 408,
+    finding: "G05h",
+    group: "clients/admin",
+    tests: ["navigation-post-limit.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/hooks/site/use-navigation-link-suggestions.ts",
+        "Compare a title and an uppercase slug on both sides of the first hundred published posts",
+      ],
+      [
+        "clients/admin/src/settings/site/navigation/url-suggestion-input.tsx",
+        "Check the displayed destination, keyboard selection and separately typed path in the primary menu",
+      ],
+      [
+        "clients/admin/src/settings/site/navigation.acceptance.test.tsx",
+        "Check saved navigation and guest visits while excluding a draft matching both queries",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

@@ -99,6 +99,8 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03c · Markdown in a private draft · [#406](https://github.com/lukonik/ghostflare/issues/406) · 2 January 2027.** Ghost saved a [Markdown heading and emphasis](remediation/G03c-markdown-draft.md) on either side of a divider, then removed the card. The Worker refused insertion with 422. The unchanged revision accepted a supported recovery.
+
 **G03h · Unknown card after a lost reply · [#354](https://github.com/lukonik/ghostflare/issues/354) · 2 January 2027.** On an [identical retry](remediation/G03h-unknown-card-retry.md) Ghost kept both buttons and the opaque node but rendered only the first button. The Worker refused both writes and retained both original buttons. Keep the handling of unknown nodes open.
 
 **G03c · Formatted Toggle in a draft · [#353](https://github.com/lukonik/ghostflare/issues/353) · 2 January 2027.** Ghost saved, moved and removed a [formatted Toggle](remediation/G03c-toggle-draft.md). The Worker refused insertion with 422, kept both paragraphs and the divider intact and accepted a supported edit at the same revision. Keep Toggle support and the other card families open.
@@ -261,6 +263,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05h · Primary navigation beyond one hundred posts · [#408](https://github.com/lukonik/ghostflare/issues/408) · 2 January 2027.** The [second-page post](remediation/G05h-navigation-post-limit.md) appeared for both searches on Ghost. The Worker offered only the first-page control and displayed an absolute URL. Both saved the manual path.
+
 **G05e · German guest sign-in on Source · [#397](https://github.com/lukonik/ghostflare/issues/397) · 2 January 2027.** The built-in theme now [uses the saved language](remediation/G05e-source-language.md) for guest documents and the discussion sign-in button. Other copy, locales and translation failures remain open.
 
 **G05i · Second page within a tag archive · [#356](https://github.com/lukonik/ghostflare/issues/356) · 2 January 2027.** The [bounded index query](remediation/G05i-second-page.md) now returns the second South pair without changing North pagination. Guests still receive no paid text. Other page expressions, settings and private preview remain open.
@@ -328,6 +332,8 @@ The original tests covered anonymous and free-member sessions, short paragraphs 
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**G06f · Disable and restore a paid discussion · [#407](https://github.com/lukonik/ghostflare/issues/407) · 2 January 2027.** [Turning off comments](remediation/G06f-comment-access-disabled.md) produced 405 on both sites after one grant was revoked. Twenty-eight Worker errors returned the reason directly. Six member reply lists already agreed. Restoration preserved the loss of paid access.
 
 **G06f · A hidden question after revocation · [#392](https://github.com/lukonik/ghostflare/issues/392) · 2 January 2027.** Both sites [kept the published reply](remediation/G06f-hidden-parent.md) and hid the parent text from readers. The former subscriber lost article access and could no longer reply. Only staff received the generated excerpt.
 
@@ -678,6 +684,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Routing** · #27, #29, #30, #39. Check cold and repeated requests. Compare missing API and media responses, Admin deep links, custom permalinks and feeds. Detect a theme fallback swallowing errors or request state crossing viewers.
 
 ### G13
+
+**G13a · First setup accent color · [#403](https://github.com/lukonik/ghostflare/issues/403) · 2 January 2027.** Ghost preserved a [custom or omitted accent](remediation/G13a-setup-accent.md) across restart. The Worker omitted both color projections and produced no local welcome.
 
 **G13c · Default upgrade reads · [#366](https://github.com/lukonik/ghostflare/issues/366) · 2 January 2027.** Owner and Administrator can now read [unsupported status and an unknown job](remediation/G13c-default-upgrade-reads.md). The four earlier empty Worker responses are resolved. Host configuration, request creation, throttling and outages remain open.
 
@@ -1291,6 +1299,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17c · Announcement audiences after revocation · [#405](https://github.com/lukonik/ghostflare/issues/405) · 2 January 2027.** On [alternating reads](remediation/G17c-announcement-audiences.md) Ghost served twelve notices and sixty empty placeholders. All 72 Worker responses were empty 404s despite matching saved settings.
 
 **G17b · Installation list without a trailing slash · [#402](https://github.com/lukonik/ghostflare/issues/402) · 2 January 2027.** [The slashless list](remediation/G17b-installation-slash.md) returned a relative 301 for staff on Ghost and an empty 404 on the Worker. Direct canonical refusals and anonymous denials agreed. No redirect was followed.
 

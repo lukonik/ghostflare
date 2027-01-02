@@ -4,6 +4,10 @@ The Ghost [announcement dismissal check](../../migration/remediation/G17c-announ
 
 The [Admin announcement comparison](../../migration/remediation/G17c-announcement-settings.md#reproduce) checks storage, access and reset independently. Apply local D1 migrations through 0038. Strict viewer checks still expose two missing responses and the missing script on the Worker.
 
+The [direct announcement reads](../../migration/remediation/G17c-announcement-audiences.md#reproduce) use separate guest, free and complimentary sessions. A missing route cannot demonstrate that a notice was hidden. The [disabled discussion comparison](../../migration/remediation/G06f-comment-access-disabled.md#reproduce) checks the message and context even when both sites refuse the operation with 405.
+
+Run the [setup accent cases](../../migration/remediation/G13a-setup-accent.md#reproduce) on empty publications. The [Markdown draft](../../migration/remediation/G03c-markdown-draft.md#reproduce) checks recovery at the same revision after refusal. The [navigation limit](../../migration/remediation/G05h-navigation-post-limit.md#reproduce) uses 101 published posts and a draft. Keep its private browser captures outside version control.
+
 The [phone traffic menu](../../migration/remediation/G15f-traffic-menu.md#reproduce) and [draft revision read](../../migration/remediation/G15c-draft-revision-read.md#reproduce) require matching phone and API results. Strict mode also checks the desktop tab and plot differences. The [click attribution comparison](../../migration/remediation/G17e-record-clicks.md#reproduce) checks stored events without opening any recommendation link.
 
 Run [Member actions](../../migration/remediation/G16c-member-actions.md#reproduce) separately from the [direct session deletion](../../migration/remediation/G16c-session-revocation.md#reproduce). Cancel must leave both sessions active. Strict mode still exposes the [Recommendations preference](../../migration/remediation/G15b-staff-recommendations.md#reproduce) and [page search](../../migration/remediation/G12i-page-search.md#reproduce) differences.

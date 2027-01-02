@@ -735,6 +735,12 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G09e", 401, "ghost", ["tag-edited-webhook.test.ts"], 5],
   ["G17b", 402, "ghost", ["app-installations-slash.test.ts"], 3],
   ["G16d", 404, "ghost", [], 3],
+  ["G13a", 403, "ghost", ["setup-accent.test.ts"], 3],
+  ["G17c", 405, "ghost", ["announcement-audiences.test.ts"], 3],
+  ["G03c", 406, "ghost", ["markdown-draft.test.ts"], 1],
+  ["G03c", 406, "koenig/kg-default-nodes", [], 2],
+  ["G06f", 407, "ghost", ["comment-access-disabled.test.ts"], 3],
+  ["G05h", 408, "clients/admin", ["navigation-post-limit.test.ts"], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

@@ -15,6 +15,8 @@ pnpm test
 
 ## Start an isolated publication
 
+Use the [first setup comparison](../migration/remediation/G13a-setup-accent.md) to check which settings survive a restart. The local Worker keeps the title and description but omits the saved and public accent color. Use a fresh fixture for each case and keep the inbox on loopback.
+
 This local rehearsal needs Node.js and pnpm. It runs the built Worker on loopback without Ghost, Docker or a Cloudflare account. Use synthetic data. Leave mail, billing and webhook destinations unset.
 
 From the repository root in PowerShell or Bash, run `pnpm install --frozen-lockfile` and `pnpm build`. Choose an unused name and port. The commands below use `harbor` and `8787`. Start with a new `apps/worker/.wrangler/harbor` directory. Wrangler creates it on first use.
