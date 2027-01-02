@@ -2690,7 +2690,9 @@ try {
 }
 ```
 
-Only changed mode should fail. It substitutes 200 for 403 on a copy of the demoted writer's response. Check for `Demoted staff token member-directory status`. Both restored runs must pass.
+In this sequence only changed mode should fail. It substitutes 200 for 403 on a copy of the demoted writer's response. Check for `Demoted staff token member-directory status`. Both restored runs must pass.
+
+The integration case also reads [refresh actions](../../migration/remediation/G02b-refresh-actor.md) for both keys before and after rotation. Use `pnpm parity admin-tokens --mode strict` to require private JSON lists and the Owner’s attribution. The Worker currently returns four 404s. An ordinary run checks that exact gap and keeps the credential assertions. The separate `changed-actor` and `changed-sibling` modes must fail individually.
 
 - Start with `ghost/test/e2e-api/admin/integrations.test.js` and `invites.test.js`. Issue a custom integration's two keys. Use unmodified `@tryghost/admin-api` 1.14.17 to create a draft and `@tryghost/content-api` 1.12.16 for public reads. Verify the default byline, invitation effects in the local mailbox, denied settings edits and distinct errors for current user and personal key access. Rotate the Admin secret, then delete the integration. Check both keys again and confirm the draft survives.
 - Follow `api-tokens.test.js` and `key-authentication.test.js` in the same directory. Use the staff member's own key with the Admin client. Reuse one signed request credential as the writer moves from Author to Administrator to Editor. Compare the user, settings write, access to integration keys and member directory at each step. Check the three protected operations even with an Owner token. Verify that key rotation and browser logout have different effects.

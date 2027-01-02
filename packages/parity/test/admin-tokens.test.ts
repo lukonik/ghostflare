@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import type { APIRequestContext, APIResponse } from "playwright";
 import { assert, expect, test } from "vitest";
 import { fixture } from "../fixture";
-import { admin, withMemberPublication } from "../member-helpers";
+import { admin, withMemberPublication, worker } from "../member-helpers";
 
 const require = createRequire(import.meta.url);
 const GhostAdminAPI = require("@tryghost/admin-api");
@@ -27,6 +27,36 @@ type ApiKey = {
 };
 type Integration = { id: string; name: string; api_keys: ApiKey[] };
 type Role = { id: string; name: string };
+type KeyAction = {
+  resource_id: string;
+  resource_type: string;
+  event: string;
+  actor_type: string;
+  actor_id: string;
+  actor?: { id: string };
+};
+
+async function readRefreshes(manager: APIRequestContext, key: ApiKey, ownerId: string) {
+  const query = new URLSearchParams({ filter: `resource_id:'${key.id}'`, include: "actor" });
+  const response = await manager.get(admin + "actions/?" + query, { maxRedirects: 0 });
+  const headers = response.headers();
+  const body = await response.json().catch(() => null);
+  const actions: KeyAction[] | undefined = Array.isArray(body?.actions) ? body.actions : undefined;
+  const refreshes = actions?.filter((action) => action?.event === "refreshed");
+  return {
+    status: response.status(),
+    privateCache: /(?:^|,)\s*private\s*(?:,|$)/i.test(headers["cache-control"] ?? ""),
+    json: headers["content-type"]?.startsWith("application/json") ?? false,
+    scoped: actions?.every(
+      (action) => action?.resource_type === "api_key" && action.resource_id === key.id,
+    ),
+    count: refreshes?.length,
+    attributed: refreshes?.every(
+      (action) =>
+        action.actor_type === "user" && action.actor_id === ownerId && action.actor?.id === ownerId,
+    ),
+  };
+}
 
 async function checked(response: APIResponse | Response, status: number, label: string) {
   expect(typeof response.status === "number" ? response.status : response.status(), label).toBe(
@@ -402,9 +432,19 @@ test("Publication-issued integration credentials authorize their API scopes and 
         { code: "INVALID_API_KEY_TYPE" },
       );
       const refresh = path + `api_key/${key.id}/refresh/`;
+      const actor = (await checked(await manager.get(me, { maxRedirects: 0 }), 200, "Acting staff"))
+        .users[0];
+      expect(actor.id === owner.id && actor.roles.some((role: Role) => role.name === "Owner")).toBe(
+        true,
+      );
+      const beforeAdmin = await readRefreshes(manager, key, actor.id);
+      const beforeContent = await readRefreshes(manager, contentKey, actor.id);
       expect(
         (
-          await manager.post(refresh, { data: { integrations: [{ id: newIntegration.id }] } })
+          await manager.post(refresh, {
+            data: { integrations: [{ id: newIntegration.id }] },
+            maxRedirects: 0,
+          })
         ).status(),
         "Refresh integration key",
       ).toBe(200);
@@ -416,12 +456,15 @@ test("Publication-issued integration credentials authorize their API scopes and 
         )
       ).integrations[0];
       const rotated = integrationKey(saved, "admin");
+      const afterAdmin = await readRefreshes(manager, key, actor.id);
+      const afterContent = await readRefreshes(manager, contentKey, actor.id);
       expect(
         rotated.id === key.id && rotated.secret !== key.secret,
         "Rotation preserves the key ID and replaces its secret",
       ).toBe(true);
       expect(
-        integrationKey(saved, "content").secret === contentKey.secret,
+        integrationKey(saved, "content").id === contentKey.id &&
+          integrationKey(saved, "content").secret === contentKey.secret,
         "Refresh preserves the other key",
       ).toBe(true);
       await denial(
@@ -461,6 +504,48 @@ test("Publication-issued integration credentials authorize their API scopes and 
           )
         ).posts[0].title,
       ).toBe(title);
+
+      // Compare after revocation so an unavailable audit route cannot mask credential checks.
+      const adminCopy = { ...afterAdmin };
+      const siblingCopy = { ...afterContent };
+      // If a list is unavailable, perturb only its observed HTTP status.
+      if (import.meta.env.MODE === "changed-actor") {
+        if (adminCopy.attributed === undefined) adminCopy.status = 503;
+        else adminCopy.attributed = false;
+      }
+      if (import.meta.env.MODE === "changed-sibling") {
+        if (siblingCopy.count === undefined) siblingCopy.status = 503;
+        else siblingCopy.count = 1;
+      }
+      expect(adminCopy.status, "Admin actions status across refresh").toBe(beforeAdmin.status);
+      expect(siblingCopy.status, "Content actions status across refresh").toBe(
+        beforeContent.status,
+      );
+      const unchanged = {
+        status: 200,
+        privateCache: true,
+        json: true,
+        scoped: true,
+        count: 0,
+        attributed: true,
+      };
+      // A missing route supplies no list, count or actor. Strict mode keeps all four comparisons.
+      const unavailable = {
+        status: 404,
+        privateCache: false,
+        json: false,
+        scoped: undefined,
+        count: undefined,
+        attributed: undefined,
+      };
+      const missing = worker && import.meta.env.MODE !== "strict";
+      const baseline = missing ? unavailable : unchanged;
+      expect.soft(beforeAdmin, "Admin key actions before refresh").toStrictEqual(baseline);
+      expect.soft(beforeContent, "Content key actions before refresh").toStrictEqual(baseline);
+      expect
+        .soft(adminCopy, "Admin key refresh by the Owner")
+        .toStrictEqual(missing ? unavailable : { ...unchanged, count: 1 });
+      expect.soft(siblingCopy, "Content key actions after Admin refresh").toStrictEqual(baseline);
     },
     { port: 2530 },
   );

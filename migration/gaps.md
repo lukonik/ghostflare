@@ -60,6 +60,8 @@ The pinned Bookshelf collision plugin checks changes to the main post record. A 
 
 ### G02
 
+**G02b · Attribute an integration key refresh · [#368](https://github.com/lukonik/ghostflare/issues/368) · 2 January 2027.** Ghost attributed one [Admin key refresh](remediation/G02b-refresh-actor.md) to the Owner and none to the Content key. All four Worker reads returned 404. Stored actions and other integration scopes remain unverified.
+
 **G02a · Author suspension and a same-email member · [#324](https://github.com/lukonik/ghostflare/issues/324) · 30 December 2026.** The [Owner comparison](remediation/G02a-author-suspension.md) found that Ghost suspended and restored an Author while the independent member stayed signed in. The Worker offered no action and rejected the separate status change with 422. Staff suspension remains open.
 
 **Admin credentials · [#40](https://github.com/lukonik/ghostflare/issues/40).** The [paired scenarios](../packages/parity/README.md#compare-admin-api-credentials) cover custom integrations and active staff on the SQLite reference and local Worker. Both accept independently issued Admin credentials with the same client. Only the promoted staff token can edit settings or read integration keys. Demotion immediately removes those privileges. A custom integration can list roles, including Administrator, but can invite only Editor, Super Editor, Author and Contributor. The comparison exercises an Author invitation and an Administrator denial.
@@ -501,6 +503,8 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 
 ### G10
 
+**G10d · Recover after a refused page hit · [#357](https://github.com/lukonik/ghostflare/issues/357) · 2 January 2027.** Both trackers left the [rejected hit](remediation/G10d-ingestion-outage.md) out of storage and sent fresh events for the next two navigations. Visitor assignment, pixels and other failure modes remain open.
+
 **G10c · Oversized newsletter destination · [#355](https://github.com/lukonik/ghostflare/issues/355) · 2 January 2027.** One [2,001-character tagged destination](remediation/G10c-newsletter-link-length.md) left all three Ghost links direct and an unused first registration. The Worker tracked both neighbors. Keep this difference, placement limits, scheduling and other database engines open.
 
 **G10b · Reported comments by member · [#328](https://github.com/lukonik/ghostflare/issues/328) · 30 December 2026.** The [ranking](remediation/G10b-reported-ranking.md) now counts a reported comment once and returns the same member, totals and empty range to three staff roles. Four other viewers receive 403. Keep other filters, error context, time zones and remaining statistics open.
@@ -684,6 +688,10 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
 ### G15
+
+**G15f · Switch traffic metrics by keyboard · [#363](https://github.com/lukonik/ghostflare/issues/363) · 2 January 2027.** The [phone traffic report](remediation/G15f-traffic-keyboard.md) uses a menu in Ghost and tabs on the Worker. Desktop arrow selection changes the Worker plot before Enter. Other reports and spoken output remain open.
+
+**G15g · Return from Keyboard shortcuts · [#362](https://github.com/lukonik/ghostflare/issues/362) · 2 January 2027.** Ghost returned focus to the [shortcuts row](remediation/G15g-editor-shortcuts.md) after Escape and Close. The Worker had no row. Pane behavior, shortcut execution and other editor settings remain open.
 
 **G15c · Earlier draft preview · [#360](https://github.com/lukonik/ghostflare/issues/360) · 2 January 2027.** Both sites stored two revisions. Ghost exposed an [earlier draft preview](remediation/G15c-draft-history.md) and kept the newer draft current. The Worker omitted the history relation and control. Keep restoration, retention and concurrent saves open.
 
@@ -1111,6 +1119,10 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 **Newsletter reports · #38 · open differences.** The [three desktop pairs](../packages/parity/README.md#compare-newsletter-performance) cover the post and the publication’s open and click tabs. The Worker shows the same counts, rates and leading links. Ghost also shows a Total subscribers tab with growth, post Growth and sharing controls. The Worker links to the editor and omits link editing. Navigation, type, spacing and local timestamps differ. Font CSS was stubbed for Ghost. Mobile, keyboard-only operation, hover and focus states, assistive technology, multiple newsletters and varied rates remain visually unchecked.
 
 ### G16
+
+**G16f · Refuse private and unknown member fields · [#365](https://github.com/lukonik/ghostflare/issues/365) · 2 January 2027.** Ghost rejected both [field writes](remediation/G16f-field-refusals.md) with 422 and preserved the two views. The Worker returned four empty 404s during setup. Its validation and persistence remain untested.
+
+**G16c · Sign one member out from Admin · [#364](https://github.com/lukonik/ghostflare/issues/364) · 2 January 2027.** Ghost [revoked two sessions](remediation/G16c-admin-session-removal.md) after confirmation. The Worker lacked the action and the Owner’s direct request returned an empty 404. Keep the other member and staff controls separate from that gap.
 
 **G16d · Clear a tier trial · [#361](https://github.com/lukonik/ghostflare/issues/361) · 2 January 2027.** An [explicit null trial edit](remediation/G16d-clear-trial.md) now saves numeric zero on both sites. Omitting the field retains seven days. The two denied callers cannot change the tier. Other coercions, billing and grants remain separate.
 

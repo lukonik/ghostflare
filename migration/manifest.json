@@ -684,7 +684,8 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360
+          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360,
+          362, 363, 364
         ],
         "operations": [
           {
@@ -2768,6 +2769,54 @@
             "target": "packages/parity/test/draft-history-preview.test.ts · Observe post requests, reload the editor and compare the current title, body and revision.",
             "gaps": ["G15"],
             "issues": [360]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-settings-keyboard-shortcuts.acceptance.test.tsx",
+            "operation": "Open a saved post’s shortcut reference with Enter and dismiss it by Escape and Close",
+            "classification": "adapt",
+            "target": "packages/parity/test/editor-shortcuts-escape.test.ts · Verify four groups and 51 rows, unchanged saved content, zero editor writes and two guest denials.",
+            "gaps": ["G15"],
+            "issues": [362]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/settings-subview.tsx",
+            "operation": "Check exact active controls on shortcut pane entry, dismissal and keyboard re-entry",
+            "classification": "adapt",
+            "target": "packages/parity/test/editor-shortcuts-escape.test.ts · Distinguish an unavailable navigation row from a reachable row that fails to receive focus.",
+            "gaps": ["G15"],
+            "issues": [362]
+          },
+          {
+            "path": "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+            "operation": "Compare keyboard opening, cancellation and reselection of Web traffic metrics on a phone",
+            "classification": "adapt",
+            "target": "packages/parity/test/mobile-traffic-metrics.test.ts · Check the visible control, focus, period, totals, overflow and chart point with a separate two-tab fallback.",
+            "gaps": ["G15"],
+            "issues": [363]
+          },
+          {
+            "path": "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+            "operation": "Distinguish arrow focus and activation of a desktop Web traffic tab using a known daily bucket",
+            "classification": "adapt",
+            "target": "packages/parity/test/mobile-traffic-metrics.test.ts · Compare the selected seven views with the visible November 16 tooltip before Enter and after activation.",
+            "gaps": ["G15"],
+            "issues": [363]
+          },
+          {
+            "path": "clients/admin/src/members/detail/member-actions-menu.tsx",
+            "operation": "Locate sign-out for one selected member from the Admin detail page",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-member-session-removal.test.ts · Compare the action entry for the same Owner fixture and record an unavailable control before testing the route.",
+            "gaps": ["G16"],
+            "issues": [364]
+          },
+          {
+            "path": "clients/admin/src/members/detail/member-logout-modal.tsx",
+            "operation": "Cancel an all-device sign-out before confirming the same selection again",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-member-session-removal.test.ts · Require zero cancellation requests, one targeted confirmation and fresh checks in all four contexts.",
+            "gaps": ["G16"],
+            "issues": [364]
           }
         ],
         "status": "in-progress",
@@ -2866,7 +2915,10 @@
           "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Ghost offered only the published page. The Worker found the control post but offered no page. Manual relative entry, persistence and anonymous visits agreed.",
           "#347 · G05h · migration/remediation/G05h-navigation-pages.md · The missing page suggestion in #339 now appears. ArrowDown and Enter, manual entry, guest navigation and both source failures matched.",
           "#358 · G15b · migration/remediation/G15b-staff-comments.md · Ghost retained the enabled preference on discard and persisted both changes on save. The Worker returned the setting but lacked the tab. No Worker write was attempted.",
-          "#360 · G15c · migration/remediation/G15c-draft-history.md · Both sites stored two drafts in order. Ghost previewed the older one without a write. The Worker omitted history from the read and settings. Both reloaded the latest save."
+          "#360 · G15c · migration/remediation/G15c-draft-history.md · Both sites stored two drafts in order. Ghost previewed the older one without a write. The Worker omitted history from the read and settings. Both reloaded the latest save.",
+          "#362 · G15g · migration/remediation/G15g-editor-shortcuts.md · Ghost exposed four sections and 51 rows, focused Close on entry and returned focus twice. The Worker lacked the row. Draft and guest checks passed on both.",
+          "#363 · G15f · migration/remediation/G15f-traffic-keyboard.md · Both sites displayed three visitors and seven views. The Worker lacked the phone menu and changed the desktop point from one to three on ArrowRight. Ghost waited for Enter.",
+          "#364 · G16c · migration/remediation/G16c-admin-session-removal.md · Ghost cancelled without a request and confirmed with one 204. Both target browsers lost access. On the Worker the missing action and direct 404 left both signed in. The other member and Owner retained access."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2965,7 +3017,10 @@
           "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Independent review checked the warmed post search, empty result, keyboard path and saved destination. Visual review confirmed the missing page list with the same query and focus.",
           "#347 · G05h · migration/remediation/G05h-navigation-pages.md · Independent review found an index race and stale suggestions across modal openings. The correction waits for both sources and clears their cache on close. Visual review confirmed the matching page and the remaining inline versus overlay layout difference.",
           "#358 · G15b · migration/remediation/G15b-staff-comments.md · Independent review checked both staff identities, the discard path, user-specific writes, reloads and restoration. The missing tab prevents testing those writes on the Worker.",
-          "#360 · G15c · migration/remediation/G15c-draft-history.md · Independent review checked both stored versions independently of the API, the two different presentation orders, guest denials and the absence of a post write while previewing."
+          "#360 · G15c · migration/remediation/G15c-draft-history.md · Independent review checked both stored versions independently of the API, the two different presentation orders, guest denials and the absence of a post write while previewing.",
+          "#362 · G15g · migration/remediation/G15g-editor-shortcuts.md · Independent code and visual review distinguished the missing entry from unreachable Escape behavior at 1280 × 844. Only Ghost exposed the pane and both return states.",
+          "#363 · G15f · migration/remediation/G15f-traffic-keyboard.md · Independent review added the missing strict desktop assertion and separate viewport labels. Paired review confirmed the selected total and plotted value can differ. Menu cancellation was reachable only on Ghost.",
+          "#364 · G16c · migration/remediation/G16c-admin-session-removal.md · Review checked four independent contexts, identities and record reads. Paired detail captures show the missing action. The after-action reader views follow different operations."
         ]
       }
     },
@@ -9436,7 +9491,7 @@
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
-          352, 359, 360, 361
+          352, 359, 360, 361, 357, 364, 365, 368
         ],
         "operations": [
           {
@@ -17691,6 +17746,86 @@
             "target": "packages/parity/test/tier-trial-edit.test.ts · Compare invalidation, field types, benefits, pricing and identity with separate Owner, Author and guest requests.",
             "gaps": ["G16"],
             "issues": [361]
+          },
+          {
+            "path": "ghost/core/frontend/src/ghost-stats/ghost-stats.js",
+            "operation": "Observe a visible article after its first valid page hit receives HTTP 503",
+            "classification": "adapt",
+            "target": "packages/parity/test/analytics-ingestion-outage.test.ts · Keep the deployed script and change only its loopback collector. Check the page and the six-second interval.",
+            "gaps": ["G10"],
+            "issues": [357]
+          },
+          {
+            "path": "ghost/test/unit/frontend/public/ghost-stats.test.js",
+            "operation": "Separate ingestion refusal from a reporting outage and verify the next two real navigations",
+            "classification": "adapt",
+            "target": "packages/parity/test/analytics-ingestion-outage.test.ts · Check tracker loads, responses, distinct event IDs and the two UTC article buckets after reopening SQLite.",
+            "gaps": ["G10"],
+            "issues": [357]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/ghost_head.js",
+            "operation": "Preserve the configured site and per-article identity through a collector outage",
+            "classification": "adapt",
+            "target": "packages/parity/analytics-ingestion-sink.ts · Validate each synthetic hit before refusal or insert and forbid credentials at the receiver.",
+            "gaps": ["G10"],
+            "issues": [357]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+            "operation": "Check one member’s transient ID rotation through two reader contexts and a separate member",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-member-session-removal.test.ts · Read protected articles before profile checks and preserve both records, the other reader and staff access.",
+            "gaps": ["G16"],
+            "issues": [364]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/members.test.js",
+            "operation": "Verify the exact Admin session deletion, empty response and fresh local sign-in after revocation",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-member-session-removal.test.ts · Check guest and member denials before the Owner action. Measure the missing Worker route separately.",
+            "gaps": ["G16"],
+            "issues": [364]
+          },
+          {
+            "path": "ghost/test/e2e-api/members/custom-fields.test.ts",
+            "operation": "Compare member access to writable and staff-only short text values before and after refused writes",
+            "classification": "adapt",
+            "target": "packages/parity/test/member-field-refusal.test.ts · Use returned keys, compare independent staff and member views and require a separate anonymous refusal.",
+            "gaps": ["G16"],
+            "issues": [365]
+          },
+          {
+            "path": "ghost/core/server/services/members-metafields/metafields/values-service.ts",
+            "operation": "Compare the error for a private field with the error for a nonexistent key on a member update",
+            "classification": "adapt",
+            "target": "packages/parity/test/member-field-refusal.test.ts · Check the property and submitted key without exposing stored values or the other field, then reread both views.",
+            "gaps": ["G16"],
+            "issues": [365]
+          },
+          {
+            "path": "ghost/core/server/models/api-key.js",
+            "operation": "Observe a single secret change as a refresh attributed to the verified Owner",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-tokens.test.ts · Check both actor IDs, actor type, stable resource IDs and replacement of only the selected secret.",
+            "gaps": ["G02"],
+            "issues": [368]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/actions.js",
+            "operation": "Filter actions separately for sibling Admin and Content credentials immediately before and after rotation",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-tokens.test.ts · Distinguish unavailable responses from private JSON lists with zero matching refreshes.",
+            "gaps": ["G02"],
+            "issues": [368]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/integrations.test.js",
+            "operation": "Retain revocation and scope checks while comparing the acting user on a refreshed integration key",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-tokens.test.ts · Collect actions first and compare after the existing credential and deletion controls.",
+            "gaps": ["G02"],
+            "issues": [368]
           }
         ],
         "status": "in-progress",
@@ -17932,7 +18067,11 @@
           "#352 · G08h · migration/remediation/G08h-proof-recipients.md · Ghost sent one ordinary proof and three empty envelopes to the local receiver. The Worker sent the control and the consecutive-dot input only. Neither site recorded a list edition.",
           "#359 · G11c · migration/remediation/G11c-backup-refusal.md · Ghost retained identical backup bytes and the newer live draft after both refusals. The Worker returned empty 404s to Owner and Editor. Both denied guests with 403.",
           "#360 · G15c · migration/remediation/G15c-draft-history.md · Both sites stored two drafts in order. Ghost previewed the older one without a write. The Worker omitted history from the read and settings. Both reloaded the latest save.",
-          "#361 · G16d · migration/remediation/G16d-clear-trial.md · The Worker originally refused the null edit. Both sites now return and save zero. Omission and both refused requests preserve seven days and the other tier fields."
+          "#361 · G16d · migration/remediation/G16d-clear-trial.md · The Worker originally refused the null edit. Both sites now return and save zero. Omission and both refused requests preserve seven days and the other tier fields.",
+          "#357 · G10d · migration/remediation/G10d-ingestion-outage.md · Both sites returned readable articles. The collector refused the first hit with 503 and accepted the next two with 202. Only the latter two survived reopening. No second attempt occurred during six visible seconds.",
+          "#364 · G16c · migration/remediation/G16c-admin-session-removal.md · Ghost cancelled without a request and confirmed with one 204. Both target browsers lost access. On the Worker the missing action and direct 404 left both signed in. The other member and Owner retained access.",
+          "#365 · G16f · migration/remediation/G16f-field-refusals.md · Ghost exposed the writable field only. Both refused writes preserved the staff pair and reader value. Both Worker definitions and both field listings returned empty 404s.",
+          "#368 · G02b · migration/remediation/G02b-refresh-actor.md · Ghost returned four private JSON lists and one Owner-attributed refresh on the Admin key. All four Worker requests returned 404. Replacement, old credential denial, deletion and staff controls passed on both."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -18171,7 +18310,11 @@
           "#352 · G08h · migration/remediation/G08h-proof-recipients.md · Independent review checked the distinction between an empty envelope and no request, the unchanged receiver guard and isolation. The reviewer also verified the change to stop immediately on a failed ordinary proof. Subsequent comparisons can collect several differences.",
           "#359 · G11c · migration/remediation/G11c-backup-refusal.md · Independent review checked the separate Owner, Editor and guest results, response metadata, private byte comparison and live draft rereads. No Worker snapshot was available to inspect.",
           "#360 · G15c · migration/remediation/G15c-draft-history.md · Independent review checked both stored versions independently of the API, the two different presentation orders, guest denials and the absence of a post write while previewing.",
-          "#361 · G16d · migration/remediation/G16d-clear-trial.md · Independent review checked the pre-fix response and saved value, permission checks before parsing, edit-only conversion and unchanged numeric and storage rules. The final test stops at the status mismatch on the old Worker. A separate pre-fix probe established the seven-day reread."
+          "#361 · G16d · migration/remediation/G16d-clear-trial.md · Independent review checked the pre-fix response and saved value, permission checks before parsing, edit-only conversion and unchanged numeric and storage rules. The final test stops at the status mismatch on the old Worker. A separate pre-fix probe established the seven-day reread.",
+          "#357 · G10d · migration/remediation/G10d-ingestion-outage.md · Independent review led to full request header checks and a response-stage redirect guard. A separate preflight verifies the CORS contract without assuming Chromium sent OPTIONS through interception.",
+          "#364 · G16c · migration/remediation/G16c-admin-session-removal.md · Review checked four independent contexts, identities and record reads. Paired detail captures show the missing action. The after-action reader views follow different operations.",
+          "#365 · G16f · migration/remediation/G16f-field-refusals.md · Independent review checked projection isolation, disclosure assertions and the distinction between setup and refusal. The anonymous profile check exercises an available endpoint on both sites.",
+          "#368 · G02b · migration/remediation/G02b-refresh-actor.md · Review preserved the original credential checks and the separate staff mutation. Normal Worker runs assert the unavailable shape. Strict runs compare all four reads to Ghost without inferring storage."
         ]
       }
     },

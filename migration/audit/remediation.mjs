@@ -11890,6 +11890,126 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 357,
+    finding: "G10d",
+    group: "ghost",
+    tests: ["analytics-ingestion-outage.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/src/ghost-stats/ghost-stats.js",
+        "Observe a visible article after its first valid page hit receives HTTP 503",
+      ],
+      [
+        "ghost/test/unit/frontend/public/ghost-stats.test.js",
+        "Separate ingestion refusal from a reporting outage and verify the next two real navigations",
+      ],
+      [
+        "ghost/core/frontend/helpers/ghost_head.js",
+        "Preserve the configured site and per-article identity through a collector outage",
+      ],
+    ],
+  },
+  {
+    issue: 362,
+    finding: "G15g",
+    group: "clients/admin",
+    tests: ["editor-shortcuts-escape.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/editor-settings-keyboard-shortcuts.acceptance.test.tsx",
+        "Open a saved post’s shortcut reference with Enter and dismiss it by Escape and Close",
+      ],
+      [
+        "clients/admin/src/editor/settings/settings-subview.tsx",
+        "Check exact active controls on shortcut pane entry, dismissal and keyboard re-entry",
+      ],
+    ],
+  },
+  {
+    issue: 363,
+    finding: "G15f",
+    group: "clients/admin",
+    tests: ["mobile-traffic-metrics.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+        "Compare keyboard opening, cancellation and reselection of Web traffic metrics on a phone",
+      ],
+      [
+        "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+        "Distinguish arrow focus and activation of a desktop Web traffic tab using a known daily bucket",
+      ],
+    ],
+  },
+  {
+    issue: 364,
+    finding: "G16c",
+    group: "ghost",
+    tests: ["admin-member-session-removal.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/members/members-api/services/member-bread-service.js",
+        "Check one member’s transient ID rotation through two reader contexts and a separate member",
+      ],
+      [
+        "ghost/test/e2e-api/admin/members.test.js",
+        "Verify the exact Admin session deletion, empty response and fresh local sign-in after revocation",
+      ],
+    ],
+  },
+  {
+    issue: 364,
+    finding: "G16c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/members/detail/member-actions-menu.tsx",
+        "Locate sign-out for one selected member from the Admin detail page",
+      ],
+      [
+        "clients/admin/src/members/detail/member-logout-modal.tsx",
+        "Cancel an all-device sign-out before confirming the same selection again",
+      ],
+    ],
+  },
+  {
+    issue: 365,
+    finding: "G16f",
+    group: "ghost",
+    tests: ["member-field-refusal.test.ts"],
+    operations: [
+      [
+        "ghost/test/e2e-api/members/custom-fields.test.ts",
+        "Compare member access to writable and staff-only short text values before and after refused writes",
+      ],
+      [
+        "ghost/core/server/services/members-metafields/metafields/values-service.ts",
+        "Compare the error for a private field with the error for a nonexistent key on a member update",
+      ],
+    ],
+  },
+  {
+    issue: 368,
+    finding: "G02b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/models/api-key.js",
+        "Observe a single secret change as a refresh attributed to the verified Owner",
+      ],
+      [
+        "ghost/core/server/api/endpoints/actions.js",
+        "Filter actions separately for sibling Admin and Content credentials immediately before and after rotation",
+      ],
+      [
+        "ghost/test/e2e-api/admin/integrations.test.js",
+        "Retain revocation and scope checks while comparing the acting user on a refreshed integration key",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.
