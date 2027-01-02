@@ -8,6 +8,7 @@ import {
   getMember,
   listNewsletters,
   newsletterDirectory,
+  revokeMemberSessions,
   setMemberCommenting,
   type MemberProfile,
   type MemberSubscriptionFilter,
@@ -312,6 +313,26 @@ export async function audience(ctx: StaffContext, staff: AdminIdentity, path: st
     if (staff.role === "Contributor")
       return forbidden(ctx.request.method === "GET" ? "browse" : "add", "newsletters");
     return directory(ctx, staff);
+  }
+
+  const sessions = /^\/ghost\/api\/admin\/members\/([^/]*)\/sessions$/.exec(path);
+  if (sessions && ctx.request.method === "DELETE") {
+    const id = sessions[1];
+    if (!id) return failure(404, "NotFoundError", "Resource not found");
+    // members.logout validates the ID after authentication, before checking edit access.
+    if (!/^(?:[a-f\d]{24}|me)$/i.test(id))
+      return failure(422, "ValidationError", "Validation (matches) failed for id", {
+        context: "undefined.id",
+      });
+    const result = canRead ? await revokeMemberSessions(ctx.env.DB, staff.id, id) : "forbidden";
+    if (result === "forbidden")
+      return failure(403, "NoPermissionError", "You do not have permission to edit members");
+    if (result === "missing") return failure(404, "NotFoundError", `Could not find Member ${id}`);
+    const response = respond(204, null);
+    // Ghost returns the same weak validator for every empty logout result.
+    response.headers.set("ETag", 'W/"10-g1uubfFL1aV0eaN2irxKmnjijvU"');
+    response.headers.set("Vary", "Origin");
+    return response;
   }
 
   const permission = /^\/ghost\/api\/admin\/members\/([\w-]+)\/commenting\/(enable|disable)$/.exec(

@@ -1,153 +1,234 @@
-import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import { isDeepStrictEqual } from "node:util";
 import { request, type APIRequestContext } from "playwright";
 import { assert, expect, test } from "vitest";
+import { adminClientCall, adminIntegration } from "../admin-client-helpers";
+import { inviteEditor } from "../comment-fixture";
 import { fixture } from "../fixture";
-import { admin, worker } from "../member-helpers";
-import { staffGhostPublication } from "../staff-ghost-target";
-import { startMailCapture } from "../staff-mail";
+import { admin, withMemberPublication } from "../member-helpers";
 
+const token: (key: string, audience: string) => string = createRequire(import.meta.url)(
+  "@tryghost/admin-api/lib/token",
+);
 const me = admin + "users/me/?include=roles";
+const cache =
+  "no-cache, private, no-store, must-revalidate, max-stale=0, post-check=0, pre-check=0";
+const disabled = {
+  status: 404,
+  type: "NotFoundError",
+  message: "Resource could not be found.",
+};
+const guestDenied = {
+  status: 403,
+  type: "NoPermissionError",
+  message: "Authorization failed",
+  context:
+    "Unable to determine the authenticated user or integration. Check that cookies are being passed through if using session authentication.",
+};
+const integrationDenied = {
+  status: 403,
+  type: "NoPermissionError",
+  message: "API tokens do not have permission to access this endpoint",
+};
 
-async function identities(owner: APIRequestContext, guest: APIRequestContext) {
-  const anonymous = await guest.get(me);
-  expect(anonymous.status(), "Guest staff identity").toBe(403);
-  const denied = await anonymous.json();
-  expect(denied.errors?.[0]?.type).toBe("NoPermissionError");
-  const active = await owner.get(me);
-  expect(active.status(), "Signed-in staff identity").toBe(200);
-  const { users } = await active.json();
+async function identify(client: APIRequestContext, role: string) {
+  const response = await adminClientCall(role + " identity", () =>
+    client.get(me, { maxRedirects: 0 }),
+  );
+  expect(response.status(), role + " identity").toBe(200);
+  const { users } = await response.json();
   expect(users.length).toBe(1);
   const [user] = users;
-  expect(user.status, "Active Owner account").toBe("active");
-  expect(user.email === fixture.email && user.name === fixture.name, "Fixture Owner identity").toBe(
-    true,
-  );
-  expect(user.roles.map(({ name }: { name: string }) => name)).toEqual(["Owner"]);
+  expect(user.status, "Active " + role + " account").toBe("active");
+  expect(user.roles.map(({ name }: { name: string }) => name)).toEqual([role]);
+  expect(/^[a-f0-9]{24}$/.test(user.id)).toBe(true);
+  if (role === "Owner")
+    expect(
+      user.email === fixture.email && user.name === fixture.name,
+      "Fixture Owner identity",
+    ).toBe(true);
   return user.id as string;
 }
 
-async function installations(
-  client: APIRequestContext,
-  viewer: "Guest" | "Owner",
-  password: string,
-) {
-  const response = await client.get(admin + "apps/installations/");
-  const headers = response.headers();
-  const raw = await response.text();
-  const observation = {
-    status: response.status(),
-    cache: headers["cache-control"] ?? null,
-    type: headers["content-type"] ?? null,
-    redirect: !!headers.location,
-    empty: raw.length === 0,
-    html: /<!doctype|<html/i.test(raw),
-    unsafe:
-      raw.includes(password) ||
-      raw.includes(fixture.email) ||
-      /secret|password|api_key|access_token|authorization:|session=|\beyJ[\w-]+\.[\w-]+\.[\w-]+/i.test(
-        raw,
-      ),
-  };
-  const body = observation.type?.includes("application/json") ? JSON.parse(raw) : null;
-  if (import.meta.env.MODE === "changed" && viewer === "Owner") observation.status = 200;
-  if (import.meta.env.MODE === "changed-guest" && viewer === "Guest") observation.status = 200;
-  expect.soft(observation.status, viewer + " list status").toBe(viewer === "Guest" ? 403 : 404);
-  expect
-    .soft(
-      observation.redirect || observation.unsafe || observation.html,
-      viewer + " unrelated response",
-    )
-    .toBe(false);
-  // The Worker falls through after authentication. Strict mode requires the flag error.
-  if (worker && viewer === "Owner" && import.meta.env.MODE !== "strict") {
-    expect.soft(observation.cache, "Unhandled route cache").toBeNull();
-    expect.soft(observation.type, "Unhandled route media").toBeNull();
-    expect.soft(observation.empty, "Unhandled route body").toBe(true);
-    return;
-  }
-  expect
-    .soft(observation.cache ?? "", viewer + " private cache")
-    .toMatch(/\bprivate\b.*\bno-store\b/);
-  expect.soft(observation.type, viewer + " error media").toBe("application/json; charset=utf-8");
-  expect.soft(observation.empty, viewer + " empty body").toBe(false);
-  expect.soft(Object.keys(body ?? {}), viewer + " error envelope").toEqual(["errors"]);
-  const error = body?.errors?.[0];
-  expect
-    .soft(Object.keys(error ?? {}).sort(), viewer + " error fields")
-    .toEqual([
-      "code",
-      "context",
-      "details",
-      "ghostErrorCode",
-      "help",
-      "id",
-      "message",
-      "property",
-      "type",
-    ]);
-  expect
-    .soft(typeof error?.message === "string" && error.message.length > 0, viewer + " message")
-    .toBe(true);
-  expect
-    .soft(error?.code === null && error.ghostErrorCode === null, viewer + " no error codes")
-    .toBe(true);
-  expect
-    .soft(
-      body?.errors?.map(({ type }: { type: string }) => type),
-      viewer + " error type",
-    )
-    .toEqual([viewer === "Guest" ? "NoPermissionError" : "NotFoundError"]);
+async function staffKey(client: APIRequestContext, userId: string) {
+  const response = await client.get(admin + "users/me/token/", { maxRedirects: 0 });
+  expect(response.status(), "Read personal key").toBe(200);
+  const { apiKey } = await response.json();
+  expect(
+    apiKey.user_id === userId && apiKey.integration_id === null && apiKey.type === "admin",
+  ).toBe(true);
+  return apiKey.id + ":" + apiKey.secret;
 }
 
-test("Admin installation list authenticates guests before checking the default apps flag", async () => {
-  const mail = worker ? await startMailCapture() : undefined;
-  try {
-    const target = mail
-      ? await (await import("../worker-target")).workerPublication({ STAFF_MAIL_URL: mail.url })
-      : staffGhostPublication(28266);
-    try {
-      if ("start" in target) target.start();
-      assert(new URL(target.origin).hostname === "127.0.0.1");
-      const options = {
-        baseURL: target.origin,
-        extraHTTPHeaders: { Origin: target.origin },
-        maxRedirects: 0,
-      };
-      const owner = await request.newContext(options);
-      try {
-        const guest = await request.newContext(options);
-        try {
-          const password = randomUUID();
-          const { name, email, site } = fixture;
-          expect(
-            (
-              await owner.post(admin + "authentication/setup/", {
-                data: { setup: [{ name, email, blogTitle: site, password }] },
-              })
-            ).status(),
-          ).toBe(201);
-          expect(
-            (
-              await owner.post(admin + "session/", { data: { username: email, password } })
-            ).status(),
-          ).toBe(201);
-          const id = await identities(owner, guest);
-          expect(/^[a-f0-9]{24}$/.test(id)).toBe(true);
-          await installations(guest, "Guest", password);
-          await installations(owner, "Owner", password);
-          expect((await identities(owner, guest)) === id, "Same Owner after the two reads").toBe(
-            true,
-          );
-        } finally {
-          await guest.dispose();
-        }
-      } finally {
-        await owner.dispose();
+test("Admin installation list authenticates callers before checking the default apps flag", async () => {
+  await withMemberPublication(
+    async ({ page, openViewer, origin, mailUrl, password, owner }) => {
+      assert(new URL(origin).hostname === "127.0.0.1");
+      const staff = page.request;
+      const guest = (await openViewer()).request;
+      const { adminKey } = await adminIntegration(page, origin, password, "Installation controls");
+
+      async function identities() {
+        const anonymous = await guest.get(me, { maxRedirects: 0 });
+        expect(anonymous.status(), "Guest staff identity").toBe(403);
+        expect((await anonymous.json()).errors?.[0]?.type).toBe("NoPermissionError");
+        expect((await identify(staff, "Owner")) === owner.id, "Same Owner").toBe(true);
       }
-    } finally {
-      await target.stop();
-    }
-  } finally {
-    await mail?.stop();
-  }
+
+      async function installations(
+        client: APIRequestContext,
+        label: string,
+        expected: typeof disabled & { context?: string; code?: string } = disabled,
+        headers?: Record<string, string>,
+      ) {
+        const response = await adminClientCall(label + " installation list", () =>
+          client.get(admin + "apps/installations/", { maxRedirects: 0, headers }),
+        );
+        const fields = response.headers();
+        const raw = await response.text();
+        const copy = { status: response.status() };
+        if (import.meta.env.MODE === "changed" && label === "Owner") copy.status = 200;
+        if (import.meta.env.MODE === "changed-guest" && label === "Guest") copy.status = 200;
+        const { status, ...error } = expected;
+        expect.soft(copy.status, label + " list status").toBe(status);
+        expect
+          .soft(
+            "location" in fields || "x-cache-invalidate" in fields,
+            label + " redirect or invalidation",
+          )
+          .toBe(false);
+        expect.soft(fields["cache-control"], label + " private cache").toBe(cache);
+        expect
+          .soft(fields["content-type"], label + " error media")
+          .toBe("application/json; charset=utf-8");
+        const unsafe =
+          [password, fixture.email, fixture.name, owner.id].some((value) =>
+            raw.toLowerCase().includes(value.toLowerCase()),
+          ) ||
+          /<!doctype|<html|installation|secret|password|api[_-]?key|access[_-]?token|authorization:|session=|\beyJ[\w-]+\.[\w-]+\.[\w-]+/i.test(
+            raw,
+          );
+        expect.soft(unsafe, label + " private data, app state or HTML").toBe(false);
+
+        // Check the entire envelope without printing response data on a mismatch.
+        const body = await response.json().catch(() => null);
+        const id = body?.errors?.[0]?.id;
+        expect
+          .soft(
+            typeof id === "string" && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id),
+            label + " error ID",
+          )
+          .toBe(true);
+        const denial = {
+          id,
+          context: null,
+          details: null,
+          property: null,
+          help: null,
+          code: null,
+          ghostErrorCode: null,
+          ...error,
+        };
+        expect
+          .soft(isDeepStrictEqual(body, { errors: [denial] }), label + " exact error")
+          .toBe(true);
+      }
+
+      await identities();
+      await installations(guest, "Guest", guestDenied);
+      await installations(staff, "Owner");
+      await identities();
+
+      async function signed(key: string, run: (api: APIRequestContext) => Promise<void>) {
+        const api = await request.newContext({
+          baseURL: origin,
+          maxRedirects: 0,
+          extraHTTPHeaders: { Authorization: "Ghost " + token(key, "/admin/") },
+        });
+        try {
+          await run(api);
+        } finally {
+          await api.dispose();
+        }
+      }
+
+      await signed(adminKey, async (api) => {
+        const users = async () => {
+          const response = await adminClientCall("Integration lists users", () =>
+            api.get(admin + "users/"),
+          );
+          expect(response.status()).toBe(200);
+          expect(
+            (await response.json()).users.some((user: { id: string }) => user.id === owner.id),
+          ).toBe(true);
+        };
+        await users();
+        await installations(api, "Integration", integrationDenied);
+        await users();
+      });
+      await installations(staff, "Integration with Owner cookie", integrationDenied, {
+        Authorization: "Ghost " + token(adminKey, "/admin/"),
+      });
+      await installations(
+        staff,
+        "Invalid token with Owner cookie",
+        {
+          status: 400,
+          type: "BadRequestError",
+          message: "Invalid token",
+          code: "INVALID_JWT",
+        },
+        { Authorization: "Ghost invalid" },
+      );
+      const other = "http://127.0.0.1:1";
+      await installations(
+        staff,
+        "Wrong origin",
+        {
+          status: 400,
+          type: "BadRequestError",
+          message: `Request made from incorrect origin. Expected '${origin}' received '${other}'.`,
+        },
+        { Origin: other },
+      );
+
+      async function checkStaff(
+        client: APIRequestContext,
+        role: string,
+        id: string,
+        label: string,
+      ) {
+        expect((await identify(client, role)) === id).toBe(true);
+        await installations(client, label);
+        expect((await identify(client, role)) === id).toBe(true);
+      }
+      await signed(await staffKey(staff, owner.id), (api) =>
+        checkStaff(api, "Owner", owner.id, "Owner key"),
+      );
+
+      const editor = await openViewer();
+      await inviteEditor(staff, editor, origin, mailUrl);
+      const client = editor.request;
+      const userId = await identify(client, "Editor");
+      expect(userId !== owner.id).toBe(true);
+      const key = await staffKey(client, userId);
+      const { roles } = await (await staff.get(admin + "roles/")).json();
+      for (const name of ["Editor", "Super Editor", "Author", "Contributor", "Administrator"]) {
+        if (name !== "Editor") {
+          const role = roles.find((item: { name: string }) => item.name === name);
+          const update = await staff.put(admin + "users/" + userId + "/", {
+            data: { users: [{ roles: [role.id] }] },
+            maxRedirects: 0,
+          });
+          expect(update.status(), name).toBe(200);
+        }
+        await checkStaff(client, name, userId, name);
+        await signed(key, (api) => checkStaff(api, name, userId, name + " key"));
+      }
+      await identities();
+      expect((await staff.delete(admin + "session/")).status()).toBe(204);
+      await installations(staff, "Signed out", guestDenied);
+    },
+    { port: 28266 },
+  );
 });

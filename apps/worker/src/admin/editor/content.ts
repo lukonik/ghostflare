@@ -150,7 +150,7 @@ export async function draftSlug(
 
 export async function writePost(
   type: EditorialType,
-  canvas: Partial<Canvas> & { slug?: string; saveRevision?: boolean },
+  canvas: Partial<Canvas> & { slug?: string; saveRevision?: boolean; expectedWriter?: string },
   previous?: Post,
   status = previous?.status ?? "draft",
   publishedAt?: string | null,
@@ -189,7 +189,13 @@ export async function writePost(
     query.set("email_segment", send.segment);
   }
   const data: Record<typeof plural, Post[]> = JSON.parse(
-    await adminRequest(endpoint(type, previous?.id) + "?" + query, previous ? "PUT" : "POST", body),
+    await adminRequest(
+      endpoint(type, previous?.id) + "?" + query,
+      previous ? "PUT" : "POST",
+      body,
+      undefined,
+      canvas.expectedWriter,
+    ),
   );
   const post = data[plural]?.[0];
   if (!post || post.status !== status) throw new Error(`The ${type} could not be saved.`);

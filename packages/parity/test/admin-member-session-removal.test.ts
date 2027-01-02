@@ -64,8 +64,8 @@ test("Owner cancels then confirms signing one member out of all devices", async 
       await check("denied");
       await record();
       // Verify access before account reads, then mutate only copies of the fresh outcomes.
-      async function outcome(ended: boolean) {
-        await check("after-action", { firstSignedIn: !ended, secondSignedIn: !ended });
+      async function outcome() {
+        await check("after-action", { firstSignedIn: false, secondSignedIn: false });
         await record();
         const state = await Promise.all(
           [first, second].map(async (browser) =>
@@ -74,9 +74,9 @@ test("Owner cancels then confirms signing one member out of all devices", async 
         );
         const retained = await identity(other, true, otherMember.email);
         expect(
-          mode === "changed-target" ? [ended ? 200 : 204, state[1]] : state,
+          mode === "changed-target" ? [200, state[1]] : state,
           "Target sessions after action",
-        ).toEqual(ended ? [204, 204] : [200, 200]);
+        ).toEqual([204, 204]);
         expect(mode === "changed-other" ? undefined : retained, "Other browser identity").toBe(
           otherMember.uuid,
         );
@@ -100,9 +100,9 @@ test("Owner cancels then confirms signing one member out of all devices", async 
         await check("unavailable");
         expect(deletes).toEqual([]);
         const result = await page.request.delete(endpoint, { maxRedirects: 0 });
-        expect(result.status(), "Owner direct session removal").toBe(404);
+        expect(result.status(), "Owner direct session removal").toBe(204);
         expect((await result.body()).length).toBe(0);
-        await outcome(false);
+        await outcome();
         return;
       }
       expect(await actions.count(), "Member actions").toBe(1);
@@ -133,7 +133,7 @@ test("Owner cancels then confirms signing one member out of all devices", async 
       expect(response.status()).toBe(204);
       // Chromium exposes no response stream for 204 No Content.
       expect(response.headers()["content-length"] ?? "0").toBe("0");
-      await outcome(true);
+      await outcome();
       await signIn(first, readerEmail);
       expect(await identity(first, true, readerEmail)).toBe(uuid);
       await check("returned", { secondSignedIn: false });

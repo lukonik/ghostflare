@@ -5,9 +5,6 @@ import { fixture } from "../fixture";
 import { admin, worker, withMemberPublication } from "../member-helpers";
 
 const mode = import.meta.env.MODE;
-// Strict mode requires the Ghost tab on both targets. The Worker still
-// returns the preference in authenticated reads when its control is absent.
-const gap = worker && mode !== "strict";
 const directory = "/ghost/#/settings/staff";
 const users = admin + "users/";
 const email = "harbor-admin@example.test";
@@ -134,9 +131,7 @@ test("Owner discards, saves and restores Comments notices for one Administrator"
         const observed = await user(await staff.get(path + "?include=roles"), "Administrator");
         const expected = { ...editor, comments: enabled };
         const copy = { ...observed };
-        if (mode === "changed-save" && (gap || !enabled)) {
-          copy.comments = gap ? undefined : true;
-        }
+        if (mode === "changed-save" && !enabled) copy.comments = true;
         expect(copy, "Owner reads saved Comments setting").toEqual(expected);
         expect(
           await user(await viewer.request.get(users + "me/?include=roles"), "Administrator"),
@@ -145,7 +140,8 @@ test("Owner discards, saves and restores Comments notices for one Administrator"
       }
       async function open(enabled: boolean, stage: string) {
         await page.getByRole("tab", { name: /^Administrators/ }).click();
-        await row.click();
+        if (worker) await row.getByRole("link", { name, exact: false }).first().click();
+        else await row.click();
         await modal.getByLabel("Full name").waitFor();
         expect(await modal.getByLabel("Full name").inputValue()).toBe(name);
         expect(await modal.getByLabel("Slug").inputValue()).toBe(editor.slug);
@@ -156,11 +152,7 @@ test("Owner discards, saves and restores Comments notices for one Administrator"
         await capture(stage + "-profile");
         const available = await notifications.count();
         const count = mode === "changed" ? Number(!available) : available;
-        expect(count, "Email Notifications tab").toBe(Number(!gap));
-        if (gap) {
-          expect(await comments.count()).toBe(0);
-          return;
-        }
+        expect(count, "Email Notifications tab").toBe(1);
         await notifications.click();
         await comments.waitFor();
         expect(await comments.isChecked(), "Comments preference").toBe(enabled);
@@ -172,21 +164,28 @@ test("Owner discards, saves and restores Comments notices for one Administrator"
       expect(current.comments).toBe(true);
       expect(editor.comments).toBe(true);
       await read(true);
-      if (gap) {
-        // Discard, save and restore are unreachable without the tab.
-        await page.reload();
-        await modal.getByLabel("Full name").waitFor();
-        await modal.getByRole("tab", { name: "Social Links", exact: true }).waitFor();
-        expect(await notifications.count()).toBe(0);
-        expect(await comments.count()).toBe(0);
-        await read(true);
-        expect(writes).toEqual([]);
-        return;
-      }
-      await comments.click();
+      await comments.focus();
+      await page.keyboard.press("Space");
       expect(await comments.isChecked()).toBe(false);
-      await close.click();
-      await page.getByRole("button", { name: "Leave", exact: true }).click();
+      expect(await comments.evaluate((node) => document.activeElement === node)).toBe(true);
+      await modal.getByRole("tab", { name: "Social Links", exact: true }).click();
+      await modal.getByTestId("website-input").waitFor();
+      await notifications.click();
+      expect(await comments.isChecked(), "Unsaved change retained across tabs").toBe(false);
+      if (worker) {
+        // The Worker uses the profile's native discard confirmation.
+        const cancel = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
+        await Promise.all([cancel, close.click()]);
+        await expect
+          .poll(() => new URL(page.url()).hash.endsWith("/email-notifications"))
+          .toBe(true);
+        expect(await comments.isChecked()).toBe(false);
+        const confirm = page.waitForEvent("dialog").then((dialog) => dialog.accept());
+        await Promise.all([confirm, close.click()]);
+      } else {
+        await close.click();
+        await page.getByRole("button", { name: "Leave", exact: true }).click();
+      }
       await modal.waitFor({ state: "hidden" });
       await open(true, "discarded");
       await read(true);
@@ -208,16 +207,31 @@ test("Owner discards, saves and restores Comments notices for one Administrator"
         expect(body.users).toHaveLength(1);
         expect(body.users[0].comment_notifications).toBe(enabled);
         expect(body.users[0].id).toBe(editor.id);
+        if (worker)
+          expect(Object.keys(body.users[0]).sort()).toEqual(["comment_notifications", "id"]);
+        expect(writes).toEqual(Array(enabled ? 2 : 1).fill("PUT " + path));
         const saved = await user(response, "Administrator");
         expect(saved).toEqual({ ...editor, comments: enabled });
         await read(enabled);
         await page.reload();
         await comments.waitFor();
+        expect(await notifications.getAttribute("aria-selected")).toBe("true");
         expect(await comments.isChecked(), "Reloaded Comments setting").toBe(enabled);
         await capture(enabled ? "restored" : "saved");
         await read(enabled);
       }
       expect(writes).toEqual(["PUT " + path, "PUT " + path]);
+      if (worker) {
+        await viewer.goto(directory + "/" + current.slug + "/email-notifications");
+        const ownerProfile = viewer.getByTestId("user-detail-modal");
+        const locked = ownerProfile.getByRole("switch", { name: "Comments", exact: true });
+        await locked.waitFor();
+        expect(await locked.isDisabled(), "Administrator cannot edit the Owner").toBe(true);
+        expect(await ownerProfile.getByRole("button", { name: "Save", exact: true }).count()).toBe(
+          0,
+        );
+        await read(true);
+      }
     },
     { port: 28286 },
   );

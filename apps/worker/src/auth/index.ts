@@ -209,7 +209,8 @@ export async function handleStaff(
   actor: AdminIdentity,
 ): Promise<Response | undefined> {
   const { request } = ctx;
-  const path = new URL(request.url).pathname.replace(/\/$/, "");
+  const { pathname } = new URL(request.url);
+  const path = pathname.replace(/\/$/, "");
   const action = request.method + " " + path;
   if (path === "/ghost/api/admin/settings") return settings(ctx, actor);
   if (action === "POST /ghost/api/admin/settings/access_code/regenerate")
@@ -230,6 +231,10 @@ export async function handleStaff(
   }
 
   if (actor.role === "Admin Integration") return;
+  // Ghost reaches the disabled apps flag after authentication and trailing-slash
+  // handling, before any installation permissions are checked.
+  if (request.method === "GET" && pathname === "/ghost/api/admin/apps/installations/")
+    return failure(404, "NotFoundError", "Resource could not be found.");
   const upgrade = /^GET \/ghost\/api\/admin\/upgrades(?:\/([^/]+))?$/.exec(action);
   if (upgrade) return upgradeStatus(actor.role, upgrade[1]);
   if (action === "GET /ghost/api/admin/links") return adminLinks(ctx, actor);

@@ -18,6 +18,7 @@ import { AdminError } from "../api";
 import { publicationQuery, type SettingsResponse } from "../publication-query";
 import { readDefaultAccess } from "../../posts/default-access";
 import { staffAccess, type StaffUser } from "../staff-access";
+import { ReauthDialog } from "./reauth-dialog";
 import { PostSettings } from "./post-settings";
 import { FeatureImage } from "./feature-image";
 import {
@@ -241,7 +242,7 @@ function PostEditor({
   const manualUpdate = usesManualUpdates(editor.post);
   const clock = useScheduleClock(staff.id);
   const scheduledAt = scheduled ? editor.post?.published_at : undefined;
-  const canEdit = canEditPost(staff, editor.post);
+  const canEdit = editor.blockedBy !== "forbidden" && canEditPost(staff, editor.post);
   const canPublish = canEdit && access.canPublish;
   const audienceAvailable = canPublish && !isPage;
   const newsletter = useNewsletterOptions(
@@ -360,7 +361,7 @@ function PostEditor({
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || typeof event.key !== "string")
         return;
-      if (deliveryOpen) return;
+      if (deliveryOpen || editorRef.current.reauthenticating) return;
       const key = event.key.toLowerCase();
       if (key === "s") {
         event.preventDefault();
@@ -488,7 +489,7 @@ function PostEditor({
               data-testid="editor-status"
               className={`py-2 text-[13px] font-medium [overflow-wrap:anywhere] ${scheduled ? "text-[#00834b]" : "text-gray-500"}`}
             >
-              {saveMessage ? (
+              {saveMessage && !editor.reauthenticating ? (
                 <span data-testid="editor-save-error" className="text-red-600">
                   <TriangleAlert
                     size={15}
@@ -511,7 +512,7 @@ function PostEditor({
                 </span>
               ) : editor.uploading ? (
                 `Uploading ${editor.uploadLabel}…`
-              ) : editor.saving ? (
+              ) : editor.saving || editor.reauthenticating ? (
                 "Saving…"
               ) : scheduled ? (
                 "Scheduled"
@@ -640,7 +641,7 @@ function PostEditor({
             </Button>
           </div>
         </header>
-        {!canEdit && (
+        {!canEdit && editor.blockedBy !== "forbidden" && (
           <p
             role="alert"
             className="mx-auto max-w-[740px] bg-red-50 px-4 py-3 text-sm text-red-700"
@@ -810,6 +811,13 @@ function PostEditor({
             onShowTitle={editor.editShowTitle}
           />
         )}
+      {editor.reauthenticating && (
+        <ReauthDialog
+          email={staff.email}
+          onCancel={editor.cancelSignIn}
+          onSuccess={editor.resumeDraft}
+        />
+      )}
       <PublishDialog
         clock={clock}
         type={type}

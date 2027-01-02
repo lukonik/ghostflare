@@ -2,6 +2,8 @@
 
 2 January 2027 · [#364](https://github.com/lukonik/ghostflare/issues/364) · Phase 8.5 · Requires #31 and #36 · [Open scope](../gaps.md#g16)
 
+The [later API work](G16c-session-revocation.md) changed the direct Worker result to 204 and ended both selected sessions. The missing Member actions control remains visible in strict mode.
+
 ## What the comparison showed
 
 Two isolated browser contexts signed in as the selected member. A third signed in as a different member. The Owner used a fourth. Fresh reads identified each account. Both publications refused guest and member attempts to delete the selected member’s sessions with 403 and retained access. The two contexts for the same reader need not have different Ghost transient IDs.

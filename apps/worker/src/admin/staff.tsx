@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/react/select";
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { ChevronDown, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -96,7 +97,7 @@ const staffTabs = [
   ["invited", "Invited"],
 ] as const;
 
-type ProfileTab = "profile" | "social-links";
+type ProfileTab = "profile" | "social-links" | "email-notifications";
 
 function staffPath(tab: string, detail?: "invite" | { slug: string; section?: ProfileTab }) {
   const route =
@@ -108,7 +109,9 @@ function staffPath(tab: string, detail?: "invite" | { slug: string; section?: Pr
           ? "/" + encodeURIComponent(detail.slug)
           : "";
   const section =
-    detail && detail !== "invite" && detail.section === "social-links" ? "/social-links" : "";
+    detail && detail !== "invite" && detail.section && detail.section !== "profile"
+      ? "/" + detail.section
+      : "";
   return (
     "/settings/staff" +
     route +
@@ -124,7 +127,7 @@ export function staffProfilePath(slug: string) {
 export function staffProfileSlug(path: string) {
   if (!path.startsWith("/settings/staff/")) return;
   const detail = path.slice("/settings/staff".length).replace(/^\/|\/$/g, "");
-  const slug = detail.replace(/\/(?:edit|social-links)$/, "");
+  const slug = detail.replace(/\/(?:edit|social-links|email-notifications)$/, "");
   if (!slug || slug === "invite") return;
   return slug === "profile/invite" ? "invite" : slug;
 }
@@ -276,7 +279,11 @@ export function StaffPanel({
   const invites = invitesQuery.data ?? [];
   const owner = users.find((user) => user.roles.some((role) => role.name === "Owner"));
   const slug = staffProfileSlug(pathname);
-  const section = detail.endsWith("/social-links") ? "social-links" : "profile";
+  const section = detail.endsWith("/social-links")
+    ? "social-links"
+    : detail.endsWith("/email-notifications")
+      ? "email-notifications"
+      : "profile";
   const selected =
     slugChange?.previous === path && location.hash === "#" + slugChange.next
       ? slugChange.user
@@ -786,6 +793,8 @@ function ProfileDialog({
   const [choice, setChoice] = useState<string | null>(null);
   const [original, setOriginal] = useState(() => readProfile(user));
   const [details, setDetails] = useState(original);
+  const [savedComments, setSavedComments] = useState(user.comment_notifications);
+  const [comments, setComments] = useState(savedComments);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const acceptedSlug = useRef(user.slug || user.id);
   const current = user.roles[0];
@@ -827,6 +836,8 @@ function ProfileDialog({
       const next = readProfile(updated);
       setOriginal(next);
       setDetails(next);
+      setSavedComments(updated.comment_notifications);
+      setComments(updated.comment_notifications);
       setChoice(null);
       if (updated.slug !== user.slug) {
         acceptedSlug.current = updated.slug;
@@ -845,7 +856,9 @@ function ProfileDialog({
   const selected = options.find(({ id }) => id === (choice ?? current?.id));
   const roleChange = roleEditable && selected && selected.id !== current?.id ? selected : undefined;
   const dirty = Boolean(
-    roleChange || profileFields.some((field) => details[field] !== original[field]),
+    roleChange ||
+    comments !== savedComments ||
+    profileFields.some((field) => details[field] !== original[field]),
   );
   const busy = save.isPending || upload.isPending;
 
@@ -889,7 +902,11 @@ function ProfileDialog({
       else document.getElementById("staff-" + firstError)?.focus();
       return;
     }
-    save.mutate({ ...changes, ...(roleChange ? { roles: [{ id: roleChange.id }] } : {}) });
+    save.mutate({
+      ...changes,
+      ...(comments !== savedComments ? { comment_notifications: comments } : {}),
+      ...(roleChange ? { roles: [{ id: roleChange.id }] } : {}),
+    });
   }
 
   function requestClose() {
@@ -929,10 +946,11 @@ function ProfileDialog({
         <Tabs
           value={section}
           onValueChange={(next) => {
-            if (next === "profile" || next === "social-links") onSection(next);
+            if (next === "profile" || next === "social-links" || next === "email-notifications")
+              onSection(next);
           }}
         >
-          <TabsList className="flex gap-5 border-b border-gray-200">
+          <TabsList className="flex flex-wrap gap-x-5 border-b border-gray-200">
             <TabsTab
               value="profile"
               title="Profile"
@@ -946,6 +964,13 @@ function ProfileDialog({
               className="staff-tab aria-selected:border-[#15171a] aria-selected:text-[#15171a]"
             >
               Social Links
+            </TabsTab>
+            <TabsTab
+              value="email-notifications"
+              title="Email Notifications"
+              className="staff-tab aria-selected:border-[#15171a] aria-selected:text-[#15171a]"
+            >
+              Email Notifications
             </TabsTab>
           </TabsList>
           <TabsPanel value="profile" className="grid gap-5 pt-5">
@@ -1012,6 +1037,34 @@ function ProfileDialog({
               onChange={change}
               onSocialBlur={change}
             />
+          </TabsPanel>
+          <TabsPanel value="email-notifications" className="grid gap-3 pt-5">
+            <h3 className="text-sm font-medium uppercase tracking-wide text-gray-700">
+              Engagement
+            </h3>
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <div>
+                <label htmlFor="comment-notifications" className="font-medium">
+                  Comments
+                </label>
+                <p id="comment-description" className="text-gray-500">
+                  Every time a member comments on one of your posts
+                </p>
+              </div>
+              <Switch
+                id="comment-notifications"
+                aria-describedby="comment-description"
+                checked={comments === true}
+                disabled={!editable || busy || comments === undefined}
+                onCheckedChange={(checked) => {
+                  setComments(checked);
+                  save.reset();
+                }}
+                className="group flex h-4 w-7 shrink-0 items-center rounded-full bg-[#e2e4e6] p-0.5 aria-checked:bg-[#0b0c0d] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40"
+              >
+                <SwitchThumb className="block size-3 rounded-full bg-white shadow-xs transition-transform group-aria-checked:translate-x-3" />
+              </Switch>
+            </div>
           </TabsPanel>
         </Tabs>
         {upload.isPending && (

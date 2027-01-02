@@ -708,6 +708,11 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G17e", 381, "ghost", ["recommendation-clicks.test.ts"], 3],
   ["G17c", 382, "ghost", ["free-announcement-dismissal.test.ts"], 3],
   ["G17c", 382, "clients/announcement-bar", [], 2],
+  ["G16c", 378, "ghost", ["admin-member-session-api.test.ts"], 3],
+  ["G02c", 380, "clients/admin", [], 4],
+  ["G02c", 380, "ghost", [], 1],
+  ["G17b", 384, "ghost", [], 3],
+  ["G15b", 385, "clients/admin", [], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

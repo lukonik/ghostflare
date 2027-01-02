@@ -685,7 +685,7 @@
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
           297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360,
-          362, 363, 364, 369, 376, 377
+          362, 363, 364, 369, 376, 377, 380, 385
         ],
         "operations": [
           {
@@ -2897,6 +2897,62 @@
             "target": "packages/parity/test/mobile-traffic-metrics.test.ts · Check keyboard cancellation, return and resize independently.",
             "gaps": ["G15"],
             "issues": [377]
+          },
+          {
+            "path": "clients/admin/src/editor/session/error-mapping.ts",
+            "operation": "Separate an expired timed draft save from a signed-in author losing write permission",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/use-draft.ts · Keep the pending canvas and stop background retries after cancellation.",
+            "gaps": ["G02"],
+            "issues": [380]
+          },
+          {
+            "path": "clients/admin/src/editor/session/reauth-dialog.tsx",
+            "operation": "Sign the displayed writer back in and handle a new-device challenge without leaving the draft",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/reauth-dialog.tsx · Use the existing session and verification requests.",
+            "gaps": ["G02"],
+            "issues": [380]
+          },
+          {
+            "path": "clients/admin/src/editor/engine/save-engine.ts",
+            "operation": "Resume the latest held draft once after checking current writer, draft access and revision",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/use-draft.ts · Use the existing save and revision guards without confirming publication.",
+            "gaps": ["G02"],
+            "issues": [380]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-session-expiry.acceptance.test.tsx",
+            "operation": "Check timed refusal, cancellation, retry, wrong password and verified return against an independent draft reader",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-session-cancel.test.ts · Distinguish a denied writer from a signed-out writer and count successful writes.",
+            "gaps": ["G02"],
+            "issues": [380]
+          },
+          {
+            "path": "clients/admin/src/settings/general/user-detail-modal.tsx",
+            "operation": "Select Email Notifications on reload and preserve a pending Comments change across settings tabs",
+            "classification": "port",
+            "target": "apps/worker/src/admin/staff.tsx · Extend the existing profile route and dirty-state guard.",
+            "gaps": ["G15"],
+            "issues": [385]
+          },
+          {
+            "path": "clients/admin/src/settings/general/users/email-notifications-tab.tsx",
+            "operation": "Expose the authorized Comments switch and save just the changed preference",
+            "classification": "port",
+            "target": "apps/worker/src/admin/staff.tsx · Reuse the existing edit, UI SDK switch and profile permissions.",
+            "gaps": ["G15"],
+            "issues": [385]
+          },
+          {
+            "path": "clients/admin/src/settings/general/staff-profile.acceptance.test.tsx",
+            "operation": "Check keyboard focus, discard, exact Comments saves and independent profile reads after reload",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-comment-preference.test.ts · Verify both saved values and a separate restricted Owner profile.",
+            "gaps": ["G15"],
+            "issues": [385]
           }
         ],
         "status": "in-progress",
@@ -3001,7 +3057,9 @@
           "#364 · G16c · migration/remediation/G16c-admin-session-removal.md · Ghost cancelled without a request and confirmed with one 204. Both target browsers lost access. On the Worker the missing action and direct 404 left both signed in. The other member and Owner retained access.",
           "#369 · G02c · migration/remediation/G02c-draft-cancel.md · Both editors kept the local edit after a refused timed save and reconnect. Ghost offered cancellation and saved once after Retry and sign-in. The Worker repeated the refusal without a dialog.",
           "#376 · G15g · migration/remediation/G15g-post-shortcuts.md · Ghost and the Worker showed 12, 7, 4 and 28 rows for a saved post. Escape and Close returned focus without saving. Both guest checks remained 404.",
-          "#377 · G15f · migration/remediation/G15f-traffic-menu.md · The original Worker had two tabs on a phone. Both sites now show one trigger with totals three and seven, and daily points one and three. The Worker retains the views tab on resize and changes series on desktop ArrowRight."
+          "#377 · G15f · migration/remediation/G15f-traffic-menu.md · The original Worker had two tabs on a phone. Both sites now show one trigger with totals three and seven, and daily points one and three. The Worker retains the views tab on resize and changes series on desktop ArrowRight.",
+          "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · Both sites retained the unsaved text after Cancel and reconnect. A returning writer and a newly challenged writer each saved once. A demoted Author stayed signed in without write permission.",
+          "#385 · G15b · migration/remediation/G15b-comments-switch.md · Discard produced no write. Each save changed only the selected Administrator’s preference and survived reload. The Administrator could not edit the Owner."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -3106,7 +3164,9 @@
           "#364 · G16c · migration/remediation/G16c-admin-session-removal.md · Review checked four independent contexts, identities and record reads. Paired detail captures show the missing action. The after-action reader views follow different operations.",
           "#369 · G02c · migration/remediation/G02c-draft-cancel.md · Independent code and visual review checked the unchanged revision and matched four editor stages. Recovery and reopening were observable only on Ghost. Challenge policy remains separate.",
           "#376 · G15g · migration/remediation/G15g-post-shortcuts.md · Independent code and paired visual review checked entry, pane, Escape and Close. Surrounding settings and outer Escape differ. Mac display and actual shortcut execution remain unverified.",
-          "#377 · G15f · migration/remediation/G15f-traffic-menu.md · Independent review separated strict desktop resize diagnostics from the consistent Worker series. Phone focus and chart values were checked separately from paired views. Desktop behavior and wider reporting remain open."
+          "#377 · G15f · migration/remediation/G15f-traffic-menu.md · Independent review separated strict desktop resize diagnostics from the consistent Worker series. Phone focus and chart values were checked separately from paired views. Desktop behavior and wider reporting remain open.",
+          "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · Check separate challenge, authorization and cancellation outcomes. The Copy content action and recovery during other operations remain open.",
+          "#385 · G15b · migration/remediation/G15b-comments-switch.md · Check omitted fields, preserved profile values, role restrictions and navigation. The Worker uses native discard confirmation and omits neighboring preference controls. No delivery claim."
         ]
       }
     },
@@ -9599,7 +9659,7 @@
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
           352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375, 379, 381,
-          382
+          382, 378, 380, 384
         ],
         "operations": [
           {
@@ -18214,6 +18274,62 @@
             "target": "packages/parity/test/free-announcement-dismissal.test.ts · Check private, non-stored responses where a client can load them.",
             "gaps": ["G17"],
             "issues": [382]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/members.js",
+            "operation": "Apply logout ID validation and member edit permission in the measured order for the Admin sessions DELETE",
+            "classification": "port",
+            "target": "apps/worker/src/auth/audience.ts · Return private errors or an empty 204 for the selected profile.",
+            "gaps": ["G16"],
+            "issues": [378]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+            "operation": "Invalidate only the selected reader’s existing sessions and allow a repeated request",
+            "classification": "replace",
+            "target": "packages/database/src/members.ts · Check current authority and resolve the profile UUID in the same D1 batch as session deletion.",
+            "gaps": ["G16"],
+            "issues": [378]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/members.test.js",
+            "operation": "Exercise session removal with independent staff, reader and token credentials before and after role changes",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-member-session-api.test.ts · Verify repeated removal, same-address identity, unrelated readers and an independent pending link.",
+            "gaps": ["G16"],
+            "issues": [378]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/posts.js",
+            "operation": "Refuse a held draft edit if the actual staff identity changes between the editor read and the PUT",
+            "classification": "adapt",
+            "target": "apps/worker/src/posts/admin.ts · The optional editor precondition can only refuse an edit. Existing authentication and post permissions still apply.",
+            "gaps": ["G02"],
+            "issues": [380]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Recognize only the canonical disabled installation list GET after Admin access checks",
+            "classification": "port",
+            "target": "apps/worker/src/auth/index.ts · Preserve the existing token and origin checks before the list response.",
+            "gaps": ["G17"],
+            "issues": [384]
+          },
+          {
+            "path": "ghost/core/shared/labs.js",
+            "operation": "Return the private default disabled apps error before any installation browse",
+            "classification": "port",
+            "target": "apps/worker/src/auth/index.ts · Use the existing error helper without enabling a feature or creating app state.",
+            "gaps": ["G17"],
+            "issues": [384]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/app-installations.test.ts",
+            "operation": "Distinguish the disabled flag error from a fallback and from denied credentials across all staff roles",
+            "classification": "adapt",
+            "target": "packages/parity/test/app-installations-disabled.test.ts · Compare complete responses and independent role, integration and origin controls.",
+            "gaps": ["G17"],
+            "issues": [384]
           }
         ],
         "status": "in-progress",
@@ -18470,7 +18586,10 @@
           "#375 · G15b · migration/remediation/G15b-staff-comments-api.md · The Worker originally echoed true. Both sites now save false and true for the selected Administrator, preserve omissions and reject invalid combined changes. A populated 203-row upgrade retained all earlier columns.",
           "#379 · G15c · migration/remediation/G15c-draft-revision-read.md · All four include choices agreed for fifteen credential cases. The separate large draft retained its writer and false Comments setting. A rotated snapshot failed instead of substituting another draft. The Worker still lacks the editor control.",
           "#381 · G17e · migration/remediation/G17e-recommendation-clicks.md · Ghost recorded a null member and then the verified reader. The Worker returned 404 twice with no rows. No second recommendation or subscription changed.",
-          "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Ghost saved the audience and served only the free reader. The Worker omitted all three fields and returned an empty 404 for each direct read."
+          "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Ghost saved the audience and served only the free reader. The Worker omitted all three fields and returned an empty 404 for each direct read.",
+          "#378 · G16c · migration/remediation/G16c-session-revocation.md · Owner, Administrator, Super Editor, the promoted personal key and a scoped integration could revoke sessions. Guest, reader, lower roles and demoted credentials could not. Two reader sessions ended without changing the subscription.",
+          "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · A different Editor could not resume the original writer’s edit, including when the browser switched during the final draft read.",
+          "#384 · G17b · migration/remediation/G17b-disabled-list.md · Six roles using sessions and staff keys received the same private typed 404. Guest and integration received 403. Invalid token and wrong origin received 400."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -18724,7 +18843,10 @@
           "#375 · G15b · migration/remediation/G15b-staff-comments-api.md · Independent review checked D1 defaults, role guards, atomicity and cache safety. The missing profile tab, concurrent changes and notification delivery remain open.",
           "#379 · G15c · migration/remediation/G15c-draft-revision-read.md · Independent review checked role and projection boundaries, private caching, retained IDs and the separate webhook cutoff. Mixed relations, simultaneous changes, hosted capacity and restoration remain open.",
           "#381 · G17e · migration/remediation/G17e-recommendation-clicks.md · Independent review checked session isolation and SQL constraints. Failed storage checks have separate sanitized diagnostics. The absent route leaves authorization and implementation open.",
-          "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Independent review prompted explicit default and automatic cache checks. Missing Worker settings and responses leave the audience gate unverified."
+          "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Independent review prompted explicit default and automatic cache checks. Missing Worker settings and responses leave the audience gate unverified.",
+          "#378 · G16c · migration/remediation/G16c-session-revocation.md · Check token precedence, permission order, same-address staff and member isolation and the retained pending link. Keep the absent Admin control and error validators separate.",
+          "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · The additional refusal is a Worker safeguard. Keep simultaneous edits, mandatory verification and unrelated clients separate.",
+          "#384 · G17b · migration/remediation/G17b-disabled-list.md · Check credential ordering and absence of state or credentials. Keep slashless redirects, enabled apps, registration and other methods separate."
         ]
       }
     },

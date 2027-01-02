@@ -12318,6 +12318,102 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 378,
+    finding: "G16c",
+    group: "ghost",
+    tests: ["admin-member-session-api.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/members.js",
+        "Apply logout ID validation and member edit permission in the measured order for the Admin sessions DELETE",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/repositories/member-repository.js",
+        "Invalidate only the selected reader’s existing sessions and allow a repeated request",
+      ],
+      [
+        "ghost/test/e2e-api/admin/members.test.js",
+        "Exercise session removal with independent staff, reader and token credentials before and after role changes",
+      ],
+    ],
+  },
+  {
+    issue: 380,
+    finding: "G02c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/session/error-mapping.ts",
+        "Separate an expired timed draft save from a signed-in author losing write permission",
+      ],
+      [
+        "clients/admin/src/editor/session/reauth-dialog.tsx",
+        "Sign the displayed writer back in and handle a new-device challenge without leaving the draft",
+      ],
+      [
+        "clients/admin/src/editor/engine/save-engine.ts",
+        "Resume the latest held draft once after checking current writer, draft access and revision",
+      ],
+      [
+        "clients/admin/src/editor/editor-session-expiry.acceptance.test.tsx",
+        "Check timed refusal, cancellation, retry, wrong password and verified return against an independent draft reader",
+      ],
+    ],
+  },
+  {
+    issue: 380,
+    finding: "G02c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/posts.js",
+        "Refuse a held draft edit if the actual staff identity changes between the editor read and the PUT",
+      ],
+    ],
+  },
+  {
+    issue: 384,
+    finding: "G17b",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Recognize only the canonical disabled installation list GET after Admin access checks",
+      ],
+      [
+        "ghost/core/shared/labs.js",
+        "Return the private default disabled apps error before any installation browse",
+      ],
+      [
+        "ghost/test/e2e-api/admin/app-installations.test.ts",
+        "Distinguish the disabled flag error from a fallback and from denied credentials across all staff roles",
+      ],
+    ],
+  },
+  {
+    issue: 385,
+    finding: "G15b",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/settings/general/user-detail-modal.tsx",
+        "Select Email Notifications on reload and preserve a pending Comments change across settings tabs",
+      ],
+      [
+        "clients/admin/src/settings/general/users/email-notifications-tab.tsx",
+        "Expose the authorized Comments switch and save just the changed preference",
+      ],
+      [
+        "clients/admin/src/settings/general/staff-profile.acceptance.test.tsx",
+        "Check keyboard focus, discard, exact Comments saves and independent profile reads after reload",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

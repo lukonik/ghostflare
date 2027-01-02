@@ -2,6 +2,8 @@
 
 2 January 2027 · [#374](https://github.com/lukonik/ghostflare/issues/374) · [G17b](../gaps.md#g17) · Requires #40
 
+The [later disabled list check](G17b-disabled-list.md) supersedes the Worker fallback result below. The canonical GET now returns the typed staff error.
+
 **A 404 alone conceals the difference.** Ghost returned a private JSON feature error to the Owner. The Worker reached a bare fallback with no body, media type or cache policy.
 
 ## Default configuration

@@ -2,6 +2,8 @@
 
 2 January 2027 · [#369](https://github.com/lukonik/ghostflare/issues/369) · [G02c](../gaps.md#g02) · Requires #9, #11 and #17
 
+The [later recovery check](G02c-timed-draft-recovery.md) supersedes the Worker sign-in result below. The expanded comparison uses ports 28280–28281 and now exercises both sites through the saved revision.
+
 **Both editors preserved the unsaved sentence. Only Ghost offered sign-in without leaving the editor.** A Retry on the Worker led to the same authorization error, with the saved draft still unchanged.
 
 ## Session and storage checks

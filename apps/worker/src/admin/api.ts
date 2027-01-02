@@ -15,8 +15,10 @@ export async function adminRequest(
   method = "GET",
   body?: unknown,
   signal?: AbortSignal,
+  expectedWriter?: string,
 ) {
   const headers = new Headers({ "Accept-Version": "v6.0" });
+  if (expectedWriter !== undefined) headers.set("X-Ghostflare-Draft-Writer", expectedWriter);
   if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
   const response = await fetch("/ghost/api/admin/" + path, {
     method,

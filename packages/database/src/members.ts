@@ -532,6 +532,27 @@ export async function getMemberByUuid(binding: D1Database, uuid: string) {
   return result.members[0] ?? null;
 }
 
+// The Admin ID addresses a profile. Only the corresponding reader UUID owns
+// these sessions, even when a staff account has the same email address.
+export async function revokeMemberSessions(binding: D1Database, actor: AdminActor, id: string) {
+  const db = drizzle(binding);
+  const allowed = canEditMembers(actor);
+  const target = sql`select uuid from member_profile where id = ${id}`;
+  // Resolve the result in the same transaction as the guarded delete. A
+  // repeat request for a known member succeeds even with no sessions left.
+  const [[result]] = await db.batch([
+    db
+      .select({
+        allowed: allowed.mapWith(Boolean),
+        found: sql`exists (${target})`.mapWith(Boolean),
+      })
+      .from(sql`(select 1)`),
+    db.delete(session).where(and(allowed, sql`user_id = (${target})`)),
+  ]);
+  if (!result.allowed) return "forbidden";
+  return result.found ? "revoked" : "missing";
+}
+
 const memberComments = sqliteTable("comments", {
   memberId: text("member_id"),
   status: text().notNull(),

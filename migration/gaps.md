@@ -60,6 +60,8 @@ The pinned Bookshelf collision plugin checks changes to the main post record. A 
 
 ### G02
 
+**G02c · Recover a timed draft save · [#380](https://github.com/lukonik/ghostflare/issues/380) · 2 January 2027.** After a refused save the editor can [sign the original writer back in](remediation/G02c-timed-draft-recovery.md), keep the draft and save once. Cancel holds the edit. Role loss stays distinct. The Worker still lacks the copy action.
+
 **G02e · The staff list of negative voters · [#370](https://github.com/lukonik/ghostflare/issues/370) · 2 January 2027.** Both sites [retained two dislikes and a like](remediation/G02e-negative-voters.md). Ghost listed the two negative voters for the Owner. The Worker returned an empty 404. Reporter location after a failed lookup remains a separate difference.
 
 **G02d · A verified browser after sign-out · [#373](https://github.com/lukonik/ghostflare/issues/373) · 2 January 2027.** Both publications [accepted the returning Owner](remediation/G02d-verified-browser-return.md) after a new password entry and challenged the fresh browser. Posts and verification screens still differ. Other users, mandatory verification and providers remain open.
@@ -703,6 +705,8 @@ Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/serv
 
 ### G15
 
+**G15b · Staff Comments switch · [#385](https://github.com/lukonik/ghostflare/issues/385) · 2 January 2027.** An Owner can [discard, save and restore Comments](remediation/G15b-comments-switch.md) for a separate Administrator. Other notification switches and actual delivery remain separate.
+
 **G15c · Admin draft revision reads · [#379](https://github.com/lukonik/ghostflare/issues/379) · 2 January 2027.** The [private draft detail](remediation/G15c-draft-revision-read.md) now returns ordered saved versions with optional authors. Webhook delivery keeps its original cutoff. Post history is still missing from Worker settings.
 
 **G15f · Phone traffic menu · [#377](https://github.com/lukonik/ghostflare/issues/377) · 2 January 2027.** The [compact menu](remediation/G15f-traffic-menu.md) now switches metrics and returns focus. The Worker keeps the selected label aligned with the plotted series at desktop widths. Ghost resets its tab on resize and waits for Enter after an arrow. Both differences remain visible.
@@ -1142,6 +1146,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 
 ### G16
 
+**G16c · Revoke one member’s reader sessions · [#378](https://github.com/lukonik/ghostflare/issues/378) · 2 January 2027.** The [Admin sessions DELETE](remediation/G16c-session-revocation.md) ends both sessions for the selected reader. It leaves other readers, staff and pending sign-in links intact. The Admin confirmation action is still missing.
+
 **G16f · Refuse private and unknown member fields · [#365](https://github.com/lukonik/ghostflare/issues/365) · 2 January 2027.** Ghost rejected both [field writes](remediation/G16f-field-refusals.md) with 422 and preserved the two views. The Worker returned four empty 404s during setup. Its validation and persistence remain untested.
 
 **G16c · Sign one member out from Admin · [#364](https://github.com/lukonik/ghostflare/issues/364) · 2 January 2027.** Ghost [revoked two sessions](remediation/G16c-admin-session-removal.md) after confirmation. The Worker lacked the action and the Owner’s direct request returned an empty 404. Keep the other member and staff controls separate from that gap.
@@ -1255,6 +1261,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17b · Disabled installation list · [#384](https://github.com/lukonik/ghostflare/issues/384) · 2 January 2027.** The [disabled installation list](remediation/G17b-disabled-list.md) now returns Ghost’s private typed 404 to staff. Guest and integration refusals happen first. The slashless redirect and enabled apps remain separate.
 
 **G17c · Free member announcement dismissal · [#382](https://github.com/lukonik/ghostflare/issues/382) · 2 January 2027.** Ghost [kept the notice hidden](remediation/G17c-announcement-dismissal.md) in the same tab until the content changed. The Worker omitted the settings, route and script. Its missing banner cannot verify dismissal or audience selection.
 

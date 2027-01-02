@@ -273,6 +273,21 @@ export async function adminPosts(
   const repo = createPostRepository(env.DB, type);
   const [, , bySlug, id] = match;
   if (bySlug && request.method !== "GET") return missingRecord(type);
+  // A different tab can change the session after the editor checks users/me.
+  // This precondition can only refuse an edit. Permissions still use the
+  // identity authenticated for this request.
+  if (type === "post" && id && request.method === "PUT") {
+    const expected = request.headers.get("X-Ghostflare-Draft-Writer");
+    if (expected !== null && (staff.role === "Admin Integration" || expected !== staff.id))
+      return failure(
+        403,
+        "NoPermissionError",
+        "Sign in as the original writer before retrying this save.",
+        {
+          code: "DRAFT_WRITER_CHANGED",
+        },
+      );
+  }
   const existing = bySlug
     ? await repo.findBySlug(segment(bySlug))
     : id

@@ -23,6 +23,7 @@ export interface StaffUser extends Partial<Record<StaffSocialField, string | nul
   email: string;
   slug: string;
   status?: string;
+  comment_notifications?: boolean;
   bio?: string | null;
   location?: string | null;
   website?: string | null;

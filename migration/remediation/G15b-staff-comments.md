@@ -2,6 +2,8 @@
 
 2 January 2027 · [#358](https://github.com/lukonik/ghostflare/issues/358) · [G15b](../gaps.md#g15) · Requires #18, #21, #22 and #30
 
+The [later profile change](G15b-comments-switch.md) adds the Comments switch on the Worker. The missing tab below describes the earlier comparison.
+
 **The Worker returned the enabled staff preference to both sessions but had no Email Notifications tab.** This prevents the Owner from reaching the Comments switch through the profile. The later [direct API comparison](G15b-staff-comments-api.md) covers the saved preference independently of the missing tab.
 
 The [pinned profile scenario](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/settings/general/staff-profile.acceptance.test.tsx) checks the submitted notification settings. [EmailNotificationsTab](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/settings/general/users/email-notifications-tab.tsx) binds Comments to `comment_notifications`. The [Worker profile](../../apps/worker/src/admin/staff.tsx) offers Profile and Social Links. Its [user projection](../../apps/worker/src/auth/owner.ts) supplied the enabled default at the time of this comparison.

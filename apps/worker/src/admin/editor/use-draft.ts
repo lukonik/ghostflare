@@ -1,9 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AdminError } from "../api";
+import { AdminError, getAdmin } from "../api";
+import { isStaffRole } from "../../auth/roles";
+import type { StaffUser } from "../staff-access";
 import { tagKey, tagsKey, type SelectedTag } from "../tags/api";
 import type { TierReference } from "../tiers/api";
 import {
+  canEditPost,
   draftSlug,
   editorialResources,
   editorUrl,
@@ -34,14 +37,51 @@ export const tiersRequired = "Select at least one tier.";
 export const subjectTooLong = "Email subject cannot be longer than 300 characters.";
 
 class BlockedDraft extends Error {
-  constructor(readonly reason: "conflict" | "deleted") {
+  constructor(readonly reason: "conflict" | "deleted" | "forbidden") {
     super(
       reason === "conflict"
         ? "Someone else has edited this post since you opened it. Reload the editor to get their changes before publishing."
-        : "This post has been deleted. Copy your content and paste it into a new post to keep it.",
+        : reason === "forbidden"
+          ? "You no longer have permission to edit this post. Copy your content to keep your changes."
+          : "This post has been deleted. Copy your content and paste it into a new post to keep it.",
     );
   }
 }
+
+export function expiredSession(error: unknown) {
+  return (
+    error instanceof AdminError &&
+    (error.status === 401 || (error.status === 403 && error.message === "Authorization failed"))
+  );
+}
+
+// The Admin session belongs to the browser, not the tab. Never adopt a
+// different writer or silently rebase onto a newer or published revision.
+export async function confirmDraftWriter(previous: Post, writerId: string) {
+  const {
+    users: [current],
+  } = await getAdmin<{ users: StaffUser[] }>("users/me/?include=roles");
+  if (
+    !current ||
+    current.id !== writerId ||
+    current.status !== "active" ||
+    current.roles?.length !== 1 ||
+    !isStaffRole(current.roles[0].name)
+  ) {
+    throw new Error("Sign in as the original writer before retrying this save.");
+  }
+  const latest = await loadPost("post", previous.id);
+  if (
+    previous.status !== "draft" ||
+    latest.id !== previous.id ||
+    latest.status !== "draft" ||
+    latest.updated_at !== previous.updated_at
+  )
+    throw new BlockedDraft("conflict");
+  if (!canEditPost(current, latest)) throw new BlockedDraft("forbidden");
+}
+
+type SaveTrigger = "timer" | "retry" | "resume";
 
 function subjectSaveFailure(error: unknown) {
   if (error instanceof AdminError) {
@@ -252,14 +292,66 @@ export function usePostEditor(
   // The open draft keeps its original revision until the editor is reloaded.
   // A queued blur, shortcut or autosave must observe the same refusal.
   const blockedDraft = useRef<BlockedDraft | null>(null);
+  // A refused autosave stays paused through Cancel, offline/online changes
+  // and queued blurs. Only explicit Retry or successful sign-in can resume it.
+  const interrupted = useRef(false);
+  const [reauthenticating, setReauthenticating] = useState(false);
   const save = useMutation({
-    mutationFn: async (canvas: Partial<Canvas> & { saveRevision?: boolean }) => {
+    mutationFn: async ({
+      trigger,
+      ...canvas
+    }: Partial<Canvas> & { saveRevision?: boolean; trigger?: SaveTrigger }) => {
       const previous = savedPost.current;
       const proposal = await draftSlug(initial, previous, canvas.title, retrySlug.current);
       let saved: Post;
       try {
-        saved = await writePost(type, { ...canvas, slug: proposal?.slug }, previous);
+        if (interrupted.current && previous) {
+          try {
+            await confirmDraftWriter(previous, writer.id);
+          } catch (error) {
+            if (error instanceof BlockedDraft) blockedDraft.current = error;
+            // Retry on a still expired browser gets the normal refused PUT.
+            // Once sign-in succeeds, missing identity must stop the replay.
+            if (trigger !== "retry" || !expiredSession(error)) throw error;
+          }
+        }
+        // A retry after a network failure or a blur can submit the same edit
+        // as the timer. Bind each path to the writer who opened the draft.
+        const expectedWriter =
+          type === "post" && previous?.status === "draft" ? writer.id : undefined;
+        saved = await writePost(
+          type,
+          { ...canvas, slug: proposal?.slug, expectedWriter },
+          previous,
+        );
+        interrupted.current = false;
       } catch (error) {
+        if (error instanceof AdminError && error.code === "DRAFT_WRITER_CHANGED") {
+          interrupted.current = true;
+          throw error;
+        }
+        if (
+          type === "post" &&
+          previous?.status === "draft" &&
+          trigger &&
+          error instanceof AdminError &&
+          error.status === 403 &&
+          error.context === "You do not have permission to edit posts"
+        ) {
+          blockedDraft.current = new BlockedDraft("forbidden");
+          throw blockedDraft.current;
+        }
+        if (
+          type === "post" &&
+          previous?.status === "draft" &&
+          (trigger === "timer" || trigger === "retry") &&
+          expiredSession(error)
+        ) {
+          window.clearTimeout(timer.current);
+          interrupted.current = true;
+          setReauthenticating(true);
+          throw new Error("Your session expired. Retry to sign in again.");
+        }
         if (previous?.status !== "draft" || canvas.email_subject === undefined) throw error;
         const failure = subjectSaveFailure(error);
         if (failure instanceof BlockedDraft) blockedDraft.current = failure;
@@ -327,7 +419,12 @@ export function usePostEditor(
   }
 
   function stageSubject(value: string) {
-    if (save.error && save.variables?.email_subject !== undefined && !blockedDraft.current)
+    if (
+      !interrupted.current &&
+      save.error &&
+      save.variables?.email_subject !== undefined &&
+      !blockedDraft.current
+    )
       save.reset();
     editingSubject.current = true;
     setSubject(value);
@@ -382,12 +479,15 @@ export function usePostEditor(
   function schedule(delay: number) {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      void flush().catch(() => {});
+      void flush(false, "timer").catch(() => {});
     }, delay);
   }
 
-  function flush(saveRevision = false): Promise<Post | undefined> {
+  function flush(saveRevision = false, trigger?: SaveTrigger): Promise<Post | undefined> {
     window.clearTimeout(timer.current);
+    if (blockedDraft.current) return Promise.reject(blockedDraft.current);
+    if (interrupted.current && trigger !== "retry" && trigger !== "resume")
+      return Promise.reject(save.error ?? new Error("Retry to sign in again."));
     if (invalidSubject(liveCanvas.current.email_subject))
       return Promise.reject(new Error(subjectTooLong));
     editingSubject.current = false;
@@ -395,17 +495,16 @@ export function usePostEditor(
       setSubject(null);
       stage({ ...liveCanvas.current, email_subject: null });
     }
-    if (blockedDraft.current) return Promise.reject(blockedDraft.current);
     if (liveCanvas.current.authors?.length === 0) return Promise.reject(new Error(authorsRequired));
     if (uploads.current.size)
       return new Promise<void>((resolve) => idle.current.add(resolve)).then(() =>
-        flush(saveRevision),
+        flush(saveRevision, trigger),
       );
     if (transition.current) return transition.current;
     if (pending.current && savingSettings.current)
-      return pending.current.then(() => flush(saveRevision));
+      return pending.current.then(() => flush(saveRevision, trigger));
     if (!pending.current) {
-      pending.current = saveChanges(saveRevision).finally(() => {
+      pending.current = saveChanges(saveRevision, trigger).finally(() => {
         pending.current = undefined;
       });
     }
@@ -465,7 +564,7 @@ export function usePostEditor(
     return pending.current;
   }
 
-  async function saveChanges(saveRevision: boolean) {
+  async function saveChanges(saveRevision: boolean, trigger?: SaveTrigger) {
     while (!uploads.current.size && !sameCanvas(liveCanvas.current, savedCanvas.current)) {
       validateAuthors();
       const snapshot = liveCanvas.current;
@@ -496,6 +595,7 @@ export function usePostEditor(
         const post = await save.mutateAsync({
           email_subject: snapshot.email_subject,
           saveRevision,
+          trigger,
         });
         acknowledge(post, snapshot);
         // A second edit may still have focus when this save returns.
@@ -506,6 +606,7 @@ export function usePostEditor(
       const post = await save.mutateAsync({
         ...snapshot,
         saveRevision,
+        trigger,
         title:
           featureChanged && !creating && snapshot.title === baseline.title
             ? undefined
@@ -686,7 +787,18 @@ export function usePostEditor(
     flush,
     post,
     transitionTo,
-    retry: () => (save.variables?.title === undefined ? flushSettings() : flush()),
+    retry: () =>
+      interrupted.current
+        ? flush(false, "retry")
+        : save.variables?.title === undefined
+          ? flushSettings()
+          : flush(),
+    reauthenticating,
+    cancelSignIn: () => setReauthenticating(false),
+    resumeDraft: () => {
+      setReauthenticating(false);
+      void flush(false, "resume").catch(() => {});
+    },
     saveError: save.error,
     blockedBy: save.error instanceof BlockedDraft ? save.error.reason : undefined,
     saving: save.isPending,
