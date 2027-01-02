@@ -12414,6 +12414,114 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 383,
+    finding: "G17d",
+    group: "ghost",
+    tests: ["automation-disable.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/automations/service.ts",
+        "Verify suppression of the startup poll and both subscriptions before placing any wait steps",
+      ],
+      [
+        "ghost/core/server/api/endpoints/automations.ts",
+        "Compare a gated Owner status edit and separate anonymous refusal with the enabled flag",
+      ],
+      [
+        "ghost/test/unit/server/services/automations/database-automations-repository.test.ts",
+        "Read all four stored steps after disabling one automation with expired and fresh claims",
+      ],
+    ],
+  },
+  {
+    issue: 387,
+    finding: "G02b",
+    group: "ghost",
+    tests: ["key-action-access.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/auth/permissions/permissions-data.ts",
+        "Observe one filtered refresh through a personal key and an existing session across promotion and demotion",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/middleware.js",
+        "Separate legacy integration access to refresh history from anonymous and staff results",
+      ],
+      [
+        "ghost/test/e2e-api/admin/actions.test.js",
+        "Check the selected resource and included actor on repeated authorized refresh reads without returning key material",
+      ],
+    ],
+  },
+  {
+    issue: 388,
+    finding: "G08c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/services/email-service/mailgun-email-provider.js",
+        "Count message POSTs independently of parses, receipts and unrelated requests at the local provider boundary",
+      ],
+      [
+        "ghost/core/server/services/email-service/batch-sending-service.js",
+        "Confirm two distinct submissions and their receipt histories across publication restart and two ticks",
+      ],
+      [
+        "ghost/core/server/services/email-service/sending-status.ts",
+        "Distinguish saved edition state from transport and acceptance counts when a receipt is null",
+      ],
+    ],
+  },
+  {
+    issue: 389,
+    finding: "G09e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/tags.js",
+        "Notify matching hooks only after successful direct Admin creation of a public tag",
+      ],
+      [
+        "ghost/core/server/services/webhooks/listen.js",
+        "Register the added event for direct public tags without widening supported post events",
+      ],
+      [
+        "ghost/core/server/services/webhooks/serialize.js",
+        "Serialize the saved public tag with an empty previous record and canonical URL for each matching receiver",
+      ],
+      [
+        "ghost/test/e2e-webhooks/tags.test.js",
+        "Verify exact signed tag delivery and the absence of additional requests after a failed creation, rename or removal",
+      ],
+    ],
+  },
+  {
+    issue: 390,
+    finding: "G17e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/recommendations-public.js",
+        "Accept a public click for a known recommendation without redirecting the reader",
+      ],
+      [
+        "ghost/core/server/services/recommendations/service/recommendation-controller.ts",
+        "Attribute a click only to the optional verified member in the request context",
+      ],
+      [
+        "ghost/core/server/services/recommendations/service/recommendation-service.ts",
+        "Check the recommendation and store one event with a nullable member reference",
+      ],
+      [
+        "ghost/test/e2e-api/members/recommendations.test.js",
+        "Count anonymous and member clicks independently while leaving subscriptions untouched",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

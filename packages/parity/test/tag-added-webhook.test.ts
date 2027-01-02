@@ -12,6 +12,8 @@ type Hook = {
   integration_id: string;
   target_url: string;
   last_triggered_status: string | null;
+  last_triggered_at: string | null;
+  last_triggered_error: string | null;
 };
 type Tag = { id: string; name: string; slug: string; visibility: string; url: string };
 const added = "tag.added";
@@ -22,7 +24,12 @@ async function checked(response: APIResponse, status = 200) {
   return response.json();
 }
 
-async function exercise(staff: APIRequestContext, destination: string, monitor: string) {
+async function exercise(
+  staff: APIRequestContext,
+  destination: string,
+  monitor: string,
+  origin: string,
+) {
   const password = randomUUID();
   const { name, email, site } = fixture;
   await checked(
@@ -47,15 +54,6 @@ async function exercise(staff: APIRequestContext, destination: string, monitor: 
   async function register(event: string, path: string) {
     const hook = { event, target_url: destination + path, integration_id: integration.id };
     const response = await staff.post("webhooks/", { data: { webhooks: [{ ...hook, secret }] } });
-    if (event === added) {
-      const refused = process.env.PARITY_WORKER === "1" && import.meta.env.MODE !== "strict";
-      expect.soft(response.status(), "Register tag.added").toBe(refused ? 422 : 201);
-    }
-    if (event === added && response.status() === 422) {
-      const { errors } = await checked(response, 422);
-      expect(errors.map(({ type }: { type: string }) => type)).toEqual(["ValidationError"]);
-      return;
-    }
     const { webhooks } = await checked(response, 201);
     expect(webhooks).toMatchObject([
       { ...hook, id: expect.stringMatching(/^[a-f0-9]{24}$/), last_triggered_status: null },
@@ -68,12 +66,22 @@ async function exercise(staff: APIRequestContext, destination: string, monitor: 
     );
     expect(integrations).toMatchObject([{ id: integration.id }]);
     return integrations[0].webhooks.map(
-      ({ id, event, integration_id, target_url, last_triggered_status }: Hook) => ({
+      ({
         id,
         event,
         integration_id,
         target_url,
         last_triggered_status,
+        last_triggered_at,
+        last_triggered_error,
+      }: Hook) => ({
+        id,
+        event,
+        integration_id,
+        target_url,
+        last_triggered_status,
+        last_triggered_at,
+        last_triggered_error,
       }),
     );
   }
@@ -102,70 +110,87 @@ async function exercise(staff: APIRequestContext, destination: string, monitor: 
     expect((await staff.delete(`webhooks/${hook.id}/`)).status()).toBe(204);
   }
   const control = await register("post.published", "/publish");
-  assert(control);
   expect(await list()).toMatchObject([control]);
   const tagHook = await register(added, "/update");
   const registered = await list();
-  for (const hook of tagHook ? [tagHook, control] : [control])
-    expect(registered.find((h) => h.id === hook.id)).toMatchObject(hook);
-  if (!tagHook) {
-    const events = registered.map((hook) => hook.event);
-    if (import.meta.env.MODE === "changed") events.push(added);
-    expect(events, "No tag hook after refused registration").not.toContain(added);
-  }
-  expect(registered).toHaveLength(tagHook ? 2 : 1);
-  expect((await paths()).length).toBe(0);
-  const first = await save("Harbor café", "harbor-cafe");
-  if (tagHook) {
-    await expect
-      .poll(async () => (await paths()).map((d) => d.path), { timeout: 10000 })
-      .toEqual(["/update"]);
-    const [delivery] = await paths();
-    expect(delivery.status).toBe(204);
-    expect(delivery.headers["content-type"]).toBe("application/json");
-    expect(delivery.headers["content-version"]).toBe("v6.85");
-    expect(Number(delivery.headers["content-length"])).toBe(Buffer.byteLength(delivery.body));
-    expect(delivery.headers.authorization).toBeUndefined();
-    expect(delivery.headers.cookie).toBeUndefined();
-    const signature = delivery.headers["x-ghost-signature"];
-    const match =
-      typeof signature === "string" && /^sha256=([a-f0-9]{64}), t=(\d{13})$/.exec(signature);
-    assert(match, "Signed tag delivery");
-    const [, digest, timestamp] = match;
-    const expected = createHmac("sha256", secret)
-      .update(delivery.body + timestamp)
-      .digest("hex");
-    expect(digest === expected, "Tag body and timestamp signature").toBe(true);
-    expect(Math.abs(delivery.receivedAt - Number(timestamp))).toBeLessThan(10000);
-    const payload = JSON.parse(delivery.body);
-    const current = { ...payload.tag.current };
-    if (import.meta.env.MODE === "changed") current.slug = "wrong-tag";
-    expect(current.slug, "Saved tag slug in callback").toBe(first.slug);
-    expect(payload).toEqual({
-      event: added,
-      tag: {
-        current: expect.objectContaining({
-          id: first.id,
-          name: first.name,
-          slug: first.slug,
-          visibility: first.visibility,
-          url: first.url,
-        }),
-        previous: {},
-      },
+  for (const hook of [tagHook, control])
+    expect(registered.find((h) => h.id === hook.id)).toMatchObject({
+      ...hook,
+      last_triggered_status: null,
+      last_triggered_at: null,
+      last_triggered_error: null,
     });
-    await expect
-      .poll(async () => (await list()).find((h) => h.id === tagHook.id)?.last_triggered_status)
-      .toBe("204");
-  }
-  const expectedPaths = tagHook ? ["/update"] : [];
+  expect(registered).toHaveLength(2);
+  const duplicate = await checked(
+    await staff.post("webhooks/", {
+      data: {
+        webhooks: [
+          { event: added, integration_id: integration.id, target_url: destination + "/update" },
+        ],
+      },
+    }),
+    422,
+  );
+  expect(duplicate.errors).toMatchObject([{ type: "ValidationError" }]);
+  expect(await list()).toEqual(registered);
+  const invalid = await checked(await staff.post("tags/", { data: { tags: [{ name: "" }] } }), 422);
+  expect(invalid.errors).toMatchObject([{ type: "ValidationError", property: "name" }]);
+  await pause(1100);
+  expect((await paths()).length, "No delivery after failed creation").toBe(0);
+  const first = await save("Harbor café", "harbor-cafe");
+  expect(first.url).toBe(origin + "/tag/harbor-cafe/");
+  await expect
+    .poll(async () => (await paths()).map((d) => d.path), { timeout: 10000 })
+    .toEqual(["/update"]);
+  const [delivery] = await paths();
+  expect(delivery.status).toBe(204);
+  expect(delivery.headers["content-type"]).toBe("application/json");
+  expect(delivery.headers["content-version"]).toBe("v6.85");
+  expect(Number(delivery.headers["content-length"])).toBe(Buffer.byteLength(delivery.body));
+  expect(delivery.headers.authorization).toBeUndefined();
+  const requestData = JSON.stringify([delivery.headers, delivery.body]);
+  expect(
+    [password, secret].some((value) => requestData.includes(value)),
+    "No credentials in the callback",
+  ).toBe(false);
+  expect(delivery.headers.cookie).toBeUndefined();
+  const signature = delivery.headers["x-ghost-signature"];
+  const match =
+    typeof signature === "string" && /^sha256=([a-f0-9]{64}), t=(\d{13})$/.exec(signature);
+  assert(match, "Signed tag delivery");
+  const [, digest, timestamp] = match;
+  const expected = createHmac("sha256", secret)
+    .update(delivery.body + timestamp)
+    .digest("hex");
+  expect(digest === expected, "Tag body and timestamp signature").toBe(true);
+  expect(Math.abs(delivery.receivedAt - Number(timestamp))).toBeLessThan(10000);
+  const payload = JSON.parse(delivery.body);
+  const current = { ...payload.tag.current };
+  if (import.meta.env.MODE === "changed") current.slug = "wrong-tag";
+  expect(current.slug, "Saved tag slug in callback").toBe(first.slug);
+  expect(payload).toEqual({
+    event: added,
+    tag: {
+      current: first,
+      previous: {},
+    },
+  });
+  await expect
+    .poll(async () => (await list()).find((h) => h.id === tagHook.id), { timeout: 10000 })
+    .toMatchObject({
+      ...tagHook,
+      last_triggered_status: "204",
+      last_triggered_at: expect.any(String),
+      last_triggered_error: null,
+    });
+  const expectedPaths = ["/update"];
   await save("Evening café", "evening-cafe", first.id);
   await pause(1100);
   expect(
     (await paths()).map((d) => d.path),
     "No additional delivery after rename",
   ).toEqual(expectedPaths);
-  if (tagHook) await remove(tagHook);
+  await remove(tagHook);
   expect(await list()).toMatchObject([{ ...control, last_triggered_status: null }]);
   const second = await save("Day trips", "day-trips");
   expect(second.id).not.toBe(first.id);
@@ -199,7 +224,7 @@ test("Only the first public tag creation reaches the signed tag.added receiver",
         maxRedirects: 0,
       });
       try {
-        await exercise(staff, destination, monitor);
+        await exercise(staff, destination, monitor, target.origin);
       } finally {
         await staff.dispose();
       }

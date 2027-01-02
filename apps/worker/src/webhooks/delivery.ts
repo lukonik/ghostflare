@@ -5,10 +5,12 @@ import {
   isWebhookCurrent,
   recordWebhookResult,
   type Post,
+  type Tag,
   type ScheduledPublication,
   type WebhookTarget,
 } from "@ghostflare/database";
 import type { StaffEnv } from "../auth/staff";
+import { serializeTag } from "../posts/tags";
 import { postPayload } from "./payload";
 import { targetAllowed, type postEvents } from "./target";
 
@@ -91,7 +93,22 @@ async function send(env: StaffEnv, hook: WebhookTarget, body: string) {
 
 function failed() {
   // Never log URLs, signatures, payloads or D1 parameters.
-  console.warn("Could not complete a post webhook delivery.");
+  console.warn("Could not complete a webhook delivery.");
+}
+
+export async function notifyTagAdded(env: StaffEnv, tag: Tag) {
+  // Use the committed visibility. A leading # overrides an explicit public input.
+  if (!env.ADMIN_ORIGIN || tag.visibility !== "public") return;
+  try {
+    const event = "tag.added";
+    const hooks = await findWebhooksByEvent(env.DB, event);
+    if (!hooks.length) return;
+    const current = serializeTag(tag, new URL(env.ADMIN_ORIGIN).origin, true);
+    const body = JSON.stringify({ event, tag: { current, previous: {} } });
+    for (const hook of hooks) await send(env, hook, body).catch(failed);
+  } catch {
+    failed();
+  }
 }
 
 export async function notifyPostChange(

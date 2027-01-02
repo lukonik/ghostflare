@@ -11,7 +11,7 @@ const fields = z.object({
   name: z.string().max(191).nullish(),
   secret: z.string().max(191).nullish(),
   api_version: z.string().min(1).max(50).optional(),
-  event: z.enum(postEvents).optional(),
+  event: z.enum([...postEvents, "tag.added"]).optional(),
   target_url: z.string().max(2000).optional(),
 });
 const envelope = z.object({

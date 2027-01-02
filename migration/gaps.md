@@ -60,6 +60,8 @@ The pinned Bookshelf collision plugin checks changes to the main post record. A 
 
 ### G02
 
+**G02b · Read a key refresh after a role change · [#387](https://github.com/lukonik/ghostflare/issues/387) · 2 January 2027.** The [refresh action](remediation/G02b-refresh-access.md) followed the current role on Ghost. The Worker returned eight staff 404s and refused the legacy integration. Both denied the guest.
+
 **G02c · Recover a timed draft save · [#380](https://github.com/lukonik/ghostflare/issues/380) · 2 January 2027.** After a refused save the editor can [sign the original writer back in](remediation/G02c-timed-draft-recovery.md), keep the draft and save once. Cancel holds the edit. Role loss stays distinct. The Worker still lacks the copy action.
 
 **G02e · The staff list of negative voters · [#370](https://github.com/lukonik/ghostflare/issues/370) · 2 January 2027.** Both sites [retained two dislikes and a like](remediation/G02e-negative-voters.md). Ghost listed the two negative voters for the Owner. The Worker returned an empty 404. Reporter location after a failed lookup remains a separate difference.
@@ -441,6 +443,8 @@ The Worker uses the current UTC publication setting. Its native date field follo
 
 ### G08
 
+**G08c · Count provider requests at restart · [#388](https://github.com/lukonik/ghostflare/issues/388) · 2 January 2027.** The [receiver breakdown](remediation/G08c-provider-counts.md) found exactly two message submissions, two acceptances and no other requests across restart on both sites. The previous third request remains unexplained. Keep the null receipt difference open.
+
 **G08h · Test newsletter recipients · [#352](https://github.com/lukonik/ghostflare/issues/352) · 2 January 2027.** The [loopback receiver](remediation/G08h-proof-recipients.md) refused three empty Ghost envelopes. The Worker submitted a consecutive-dot address and rejected a display name and a group locally. Keep mailbox validation, headers and international domains open.
 
 **G08d · Failure detail by role and edition · [#348](https://github.com/lukonik/ghostflare/issues/348) · 30 December 2026.** The [two-edition comparison](remediation/G08d-failure-access.md) found one temporary failure for the Ghost Owner and Editor on the first edition. Both guests received 403. Eight empty staff 404s on the Worker leave permissions unresolved.
@@ -490,6 +494,8 @@ The #34 preview comparison used a reject-only bulk endpoint and recorded zero re
 The [D1 records](../packages/database/README.md#newsletter-performance) store first observations and unique clicks. Real provider polling, open pixel behavior, raw event history, failure diagnostics, suppression and hosted retries remain unverified. Earlier editions have no tracking backfill. See [G10](#g10) for click attribution and reports.
 
 ### G09
+
+**G09e · Deliver a public tag callback · [#389](https://github.com/lukonik/ghostflare/issues/389) · 2 January 2027.** Direct Admin creation of a [public tag](remediation/G09e-public-tag-delivery.md) now sends one signed callback per matching registration. Failed creation, internal tags, renames and removed destinations stay quiet. Keep other tag events and delayed delivery open.
 
 **G09e · One public tag creation · [#372](https://github.com/lukonik/ghostflare/issues/372) · 2 January 2027.** Ghost [registered the event and delivered one signed callback](remediation/G09e-tag-added.md). The Worker refused registration with 422. The post control worked on both. Other events and longer delivery windows remain open.
 
@@ -1261,6 +1267,10 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17e · Record recommendation clicks · [#390](https://github.com/lukonik/ghostflare/issues/390) · 2 January 2027.** The [clicked endpoint](remediation/G17e-record-clicks.md) records anonymous and signed-in visits without opening the destination. The session determines the member even if the request names someone else. Keep subscription events and concurrent edits open.
+
+**G17d · Disable pending steps · [#383](https://github.com/lukonik/ghostflare/issues/383) · 2 January 2027.** When an Owner [disabled one automation](remediation/G17d-disable-pending.md), Ghost cancelled two eligible steps and left a fresh claim alone. The Worker has no matching staff route. Both denied the guest.
 
 **G17b · Disabled installation list · [#384](https://github.com/lukonik/ghostflare/issues/384) · 2 January 2027.** The [disabled installation list](remediation/G17b-disabled-list.md) now returns Ghost’s private typed 404 to staff. Guest and integration refusals happen first. The slashless redirect and enabled apps remain separate.
 

@@ -41,7 +41,7 @@ export function segment(path: string) {
 }
 
 // Internal tags stay queryable through the keyed API. They have no archive.
-function serialize(tag: Tag, origin: string, admin: boolean) {
+export function serializeTag(tag: Tag, origin: string, admin: boolean) {
   return {
     id: tag.id,
     name: tag.name,
@@ -65,7 +65,7 @@ export function postTags(
   origin: string,
   admin: boolean,
 ) {
-  const tags = post.tags.map((tag) => serialize(tag, origin, admin));
+  const tags = post.tags.map((tag) => serializeTag(tag, origin, admin));
   return { tags, primary_tag: post.primaryTag ? tags[0] : null };
 }
 
@@ -116,7 +116,7 @@ export async function readTags(url: URL, env: StaffEnv, admin: boolean) {
   const options = { public: !admin, visibility, slug };
   const format = (tag: Tag & { postCount: number }) => {
     const data = {
-      ...serialize(tag, origin, admin),
+      ...serializeTag(tag, origin, admin),
       ...(include ? { count: { posts: tag.postCount } } : {}),
     };
     if (!fields) return data;
@@ -144,7 +144,12 @@ export async function readTags(url: URL, env: StaffEnv, admin: boolean) {
   return respond(200, { tags: rows.map(format), meta: page.meta(total) });
 }
 
-export async function adminTags(request: Request, env: StaffEnv, staff: AdminIdentity) {
+export async function adminTags(
+  request: Request,
+  env: StaffEnv,
+  staff: AdminIdentity,
+  onAdded: (tag: Tag) => void,
+) {
   const url = new URL(request.url);
   if (request.method === "GET") return readTags(url, env, true);
   const match = /^\/ghost\/api\/admin\/tags(?:\/([a-z0-9_-]+))?\/?$/.exec(url.pathname);
@@ -201,7 +206,7 @@ export async function adminTags(request: Request, env: StaffEnv, staff: AdminIde
       ? await repo.edit(id, existing.updatedAt, input)
       : await repo.create(input);
     if (!saved) return collision();
-    const record = serialize(saved, url.origin, true);
+    const record = serializeTag(saved, url.origin, true);
     const response = respond(existing ? 200 : 201, {
       tags: [
         {
@@ -212,8 +217,10 @@ export async function adminTags(request: Request, env: StaffEnv, staff: AdminIde
         },
       ],
     });
-    if (!existing)
+    if (!existing) {
       response.headers.set("Location", url.origin + "/ghost/api/admin/tags/" + saved.id + "/");
+      onAdded(saved);
+    }
     response.headers.set("X-Cache-Invalidate", "/*");
     return response;
   } catch (error) {

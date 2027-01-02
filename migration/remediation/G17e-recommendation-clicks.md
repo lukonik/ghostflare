@@ -2,6 +2,8 @@
 
 2 January 2027 · [#381](https://github.com/lukonik/ghostflare/issues/381) · [G17e](../gaps.md#g17) · Requires #19, #40, #31 and #56
 
+[The clicked endpoint now records both kinds of event](G17e-record-clicks.md). The results below describe the Worker before #390. Use the [current checks](G17e-record-clicks.md#reproduce) for reproduction.
+
 **The directory worked on both sites. Only Ghost recorded the clicks.** An empty 404 on the Worker leaves the permission and attribution rules untested there.
 
 The [members route](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/web/members/app.js) calls the [public endpoint](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/api/endpoints/recommendations-public.js). The [controller](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/services/recommendations/service/recommendation-controller.ts) passes an optional member ID. The [service](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/services/recommendations/service/recommendation-service.ts) checks that the recommendation exists before storing the click. The [pinned test](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/test/e2e-api/members/recommendations.test.js) checks click and subscription effects. The [Worker members handler](../../apps/worker/src/members/index.ts) has no clicked route. Its [event tables](../../packages/database/migrations/0027_content_recommendations.sql) use the member profile as the foreign key.

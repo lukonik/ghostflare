@@ -112,7 +112,40 @@ async function mailgunEnvelope(
   };
 }
 
-function bulkMailbox(newsletterAnalytics: boolean) {
+function methodCounts() {
+  return { POST: 0, GET: 0, other: 0 };
+}
+
+function requestCounts() {
+  return {
+    worker: methodCounts(),
+    mailgun: methodCounts(),
+    events: methodCounts(),
+    other: methodCounts(),
+    parsed: 0,
+  };
+}
+
+export type BulkRequestCounts = ReturnType<typeof requestCounts>;
+
+// Mirror the raw counter at ingress, including traffic that will be refused.
+// Only fixed buckets survive the request, never a URL, query or header.
+function countRequest(counts: BulkRequestCounts, request: IncomingMessage) {
+  const path = request.url?.split("?", 1)[0];
+  const bucket =
+    path === "/bulk-mail/"
+      ? counts.worker
+      : path?.endsWith("/messages")
+        ? counts.mailgun
+        : path === "/v3/parity.example.test/events" ||
+            path === "/v3/parity.example.test/events/empty"
+          ? counts.events
+          : counts.other;
+  const method = request.method;
+  bucket[method === "POST" || method === "GET" ? method : "other"]++;
+}
+
+function bulkMailbox(newsletterAnalytics: boolean, counts: BulkRequestCounts) {
   let emptyEnvelopes = 0;
   const attempts: BulkAttempt[] = [];
   const acceptances: { to: string; subject: string; receipt: boolean }[] = [];
@@ -232,6 +265,7 @@ function bulkMailbox(newsletterAnalytics: boolean) {
           envelope.emailId = data.emailId;
         }
       }
+      counts.parsed++;
       const gate = held.get(envelope.to);
       if (gate) {
         waiting.add(envelope.to);
@@ -431,9 +465,16 @@ export async function startMailCapture(
 ) {
   const messages: Message[] = [];
   let bulkRequests = 0;
-  const captureBulk = options.acceptBulk ? bulkMailbox(!!options.newsletterAnalytics) : undefined;
+  const counts = requestCounts();
+  const captureBulk = options.acceptBulk
+    ? bulkMailbox(!!options.newsletterAnalytics, counts)
+    : undefined;
   if (options.smtp) await listen(createSmtpMailbox(messages), 1025, "127.0.0.1");
   const server = createServer(async (request, response) => {
+    if (captureBulk && request.method === "GET" && request.url === "/bulk-mail/request-counts/") {
+      replyJson(response, 200, counts);
+      return;
+    }
     if (
       (options.bulk || captureBulk) &&
       request.method === "GET" &&
@@ -448,12 +489,16 @@ export async function startMailCapture(
         request.url?.endsWith("/messages") ||
         (options.newsletterAnalytics && request.url?.startsWith("/v3/parity.example.test/events")))
     ) {
-      if (request.method === "POST") bulkRequests++;
+      if (request.method === "POST") {
+        bulkRequests++;
+        countRequest(counts, request);
+      }
       await captureBulk(request, response);
       return;
     }
     if ((options.bulk || captureBulk) && request.url?.startsWith("/v3/")) {
       bulkRequests++;
+      countRequest(counts, request);
       // The newsletter parity fixture checks that even attempts to deliver are absent.
       request.resume();
       response.writeHead(405).end();

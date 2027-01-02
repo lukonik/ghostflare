@@ -1,8 +1,94 @@
+import { isDeepStrictEqual } from "node:util";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
 import { admin, withMemberPublication, worker } from "../member-helpers";
-import type { BulkAttempt } from "../staff-mail";
+import { startMailCapture, type BulkAttempt, type BulkRequestCounts } from "../staff-mail";
+
+interface Edition {
+  postId: string;
+  emailId: string;
+  subject: string;
+  outcome: BulkAttempt["outcome"];
+}
+
+async function checkReceiver(receiver: URL, stage: string, editions: Edition[], to?: string) {
+  const read = async (url: URL) => {
+    const response = await fetch(url, { redirect: "error" });
+    expect(response.status).toBe(200);
+    return response;
+  };
+  const requests = await read(receiver);
+  const counts: BulkRequestCounts = await (await read(new URL("request-counts/", receiver))).json();
+  const {
+    attempts,
+    waiting,
+    acceptances,
+  }: {
+    attempts: BulkAttempt[];
+    waiting: string[];
+    acceptances: { to: string; subject: string; receipt: boolean }[];
+  } = await (await read(new URL("attempts/", receiver))).json();
+
+  // The stand-alone probe has one refused event lookup and no edition.
+  const total = editions.length;
+  const expected = {
+    worker: { POST: worker ? total : 0, GET: 0, other: 0 },
+    mailgun: { POST: worker ? 0 : total, GET: 0, other: 0 },
+    events: { POST: 0, GET: total ? 0 : 1, other: 0 },
+    other: { POST: 0, GET: 0, other: 0 },
+    parsed: total,
+  };
+  const copy = structuredClone(counts);
+  let attemptCount = attempts.length;
+  if (stage === "after restart") {
+    if (import.meta.env.MODE === "changed-attempts") attemptCount++;
+    if (import.meta.env.MODE === "changed-messages") copy[worker ? "worker" : "mailgun"].POST++;
+    if (import.meta.env.MODE === "changed-other") copy.events.GET++;
+  }
+  for (const category of ["worker", "mailgun", "events", "other"] as const) {
+    expect
+      .soft(copy[category], stage + " " + category + " request counts")
+      .toEqual(expected[category]);
+  }
+  expect.soft(counts.parsed, stage + " parsed envelopes").toBe(total);
+  expect.soft(attemptCount, stage + " provider attempt count").toBe(total);
+  expect.soft(acceptances.length, stage + " accepted messages").toBe(total);
+  expect.soft(waiting.length, stage + " pending submissions").toBe(0);
+  const history = attempts.map(({ to, subject, outcome }) => ({ to, subject, outcome }));
+  const exactAttempts = isDeepStrictEqual(
+    history,
+    editions.map(({ subject, outcome }) => ({ to, subject, outcome })),
+  );
+  const exactAcceptances = isDeepStrictEqual(
+    acceptances,
+    editions.map(({ subject, outcome }) => ({ to, subject, receipt: outcome === "accepted" })),
+  );
+  expect.soft(exactAttempts, stage + " attempt identities and outcomes").toBe(true);
+  expect.soft(exactAcceptances, stage + " acceptance identities and receipts").toBe(true);
+  // Keep the original raw assertion after all diagnostics. Stop before the
+  // next publication, restart or tick if the real receiver differs in any way.
+  if (total === 2) expect(await requests.json()).toBe(2);
+  else expect(await requests.json()).toBe(1);
+  expect(
+    isDeepStrictEqual(counts, expected) && exactAttempts && exactAcceptances && !waiting.length,
+    stage + " safe receiver state",
+  ).toBe(true);
+}
+
+test("A refused provider lookup counts separately from a message submission", async () => {
+  const mailbox = await startMailCapture({ acceptBulk: true });
+  try {
+    const receiver = new URL("/bulk-mail/", mailbox.url);
+    const probe = await fetch(new URL("/v3/parity.example.test/events", receiver), {
+      redirect: "error",
+    });
+    expect(probe.status).toBe(405);
+    await checkReceiver(receiver, "separate lookup", []);
+  } finally {
+    await mailbox.stop();
+  }
+});
 
 test("Newsletter acceptance without a receipt survives restart", async () => {
   await withMemberPublication(
@@ -25,13 +111,9 @@ test("Newsletter acceptance without a receipt survives restart", async () => {
         data: { members: [{ email: to, newsletters: [{ id: list.id }] }] },
       });
       expect(member.status()).toBe(201);
+      assert(/^http:\/\/127\.0\.0\.1:\d+\/mail\/$/.test(mailUrl));
       const receiver = new URL("/bulk-mail/", mailUrl);
-      const editions: {
-        postId: string;
-        emailId: string;
-        subject: string;
-        outcome: BulkAttempt["outcome"];
-      }[] = [];
+      const editions: Edition[] = [];
 
       async function draft(title: string) {
         const response = await api.post(admin + "posts/", {
@@ -69,6 +151,7 @@ test("Newsletter acceptance without a receipt survives restart", async () => {
           .poll(() => sending(emailId), { timeout: 35000 })
           .toMatchObject({ status: expect.stringMatching(/^(submitted|failed)$/) });
         editions.push({ postId: post.id, emailId, subject, outcome });
+        if (outcome === "accepted") await checkReceiver(receiver, "ordinary receipt", editions, to);
       }
       expect(new Set(editions.map(({ emailId }) => emailId)).size).toBe(2);
 
@@ -110,35 +193,7 @@ test("Newsletter acceptance without a receipt survives restart", async () => {
               email: { id: emailId, status: expected.status, subject, email_count: 1 },
             });
         }
-        const requests = await fetch(receiver);
-        expect(requests.status).toBe(200);
-        expect(await requests.json()).toBe(2);
-        const capture = await fetch(new URL("attempts/", receiver));
-        expect(capture.status).toBe(200);
-        const {
-          attempts,
-          waiting,
-          acceptances,
-        }: {
-          attempts: BulkAttempt[];
-          waiting: string[];
-          acceptances: { to: string; subject: string; receipt: boolean }[];
-        } = await capture.json();
-        expect(waiting).toEqual([]);
-        expect(acceptances).toEqual(
-          editions.map(({ subject, outcome }) => ({
-            to,
-            subject,
-            receipt: outcome === "accepted",
-          })),
-        );
-        const history = attempts.map(({ to, subject, outcome }) => ({ to, subject, outcome }));
-        const count = { attempts: history.length };
-        if (import.meta.env.MODE === "changed-attempts" && stage === "after restart") {
-          count.attempts++;
-        }
-        expect.soft(count.attempts, stage + " provider attempt count").toBe(2);
-        expect(history).toEqual(editions.map(({ subject, outcome }) => ({ to, subject, outcome })));
+        await checkReceiver(receiver, stage, editions, to);
       }
 
       // Ghost's boot check requires one live job. Keep a separate publication

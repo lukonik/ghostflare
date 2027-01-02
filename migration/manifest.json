@@ -9659,7 +9659,7 @@
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
           352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375, 379, 381,
-          382, 378, 380, 384
+          382, 378, 380, 384, 383, 387, 388, 389, 390
         ],
         "operations": [
           {
@@ -18330,6 +18330,142 @@
             "target": "packages/parity/test/app-installations-disabled.test.ts · Compare complete responses and independent role, integration and origin controls.",
             "gaps": ["G17"],
             "issues": [384]
+          },
+          {
+            "path": "ghost/core/server/services/automations/service.ts",
+            "operation": "Verify suppression of the startup poll and both subscriptions before placing any wait steps",
+            "classification": "adapt",
+            "target": "packages/parity/test/automation-disable.test.ts · Fail before seeding unless the disposable service has no poller or outbound route.",
+            "gaps": ["G17"],
+            "issues": [383]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/automations.ts",
+            "operation": "Compare a gated Owner status edit and separate anonymous refusal with the enabled flag",
+            "classification": "adapt",
+            "target": "packages/parity/test/automation-disable.test.ts · Compare list, detail and edit responses before drawing persistence conclusions.",
+            "gaps": ["G17"],
+            "issues": [383]
+          },
+          {
+            "path": "ghost/test/unit/server/services/automations/database-automations-repository.test.ts",
+            "operation": "Read all four stored steps after disabling one automation with expired and fresh claims",
+            "classification": "adapt",
+            "target": "packages/parity/test/automation-disable.test.ts · Check lock release, completion times and preservation of the second definition.",
+            "gaps": ["G17"],
+            "issues": [383]
+          },
+          {
+            "path": "ghost/core/server/auth/permissions/permissions-data.ts",
+            "operation": "Observe one filtered refresh through a personal key and an existing session across promotion and demotion",
+            "classification": "adapt",
+            "target": "packages/parity/test/key-action-access.test.ts · Confirm each staff identity and current role independently.",
+            "gaps": ["G02"],
+            "issues": [387]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/middleware.js",
+            "operation": "Separate legacy integration access to refresh history from anonymous and staff results",
+            "classification": "adapt",
+            "target": "packages/parity/test/key-action-access.test.ts · Use the rotated credential on an independent allowed route first.",
+            "gaps": ["G02"],
+            "issues": [387]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/actions.test.js",
+            "operation": "Check the selected resource and included actor on repeated authorized refresh reads without returning key material",
+            "classification": "adapt",
+            "target": "packages/parity/test/key-action-access.test.ts · Compare identity, private caching and omission independently.",
+            "gaps": ["G02"],
+            "issues": [387]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/mailgun-email-provider.js",
+            "operation": "Count message POSTs independently of parses, receipts and unrelated requests at the local provider boundary",
+            "classification": "adapt",
+            "target": "packages/parity/staff-mail.ts · Retain only fixed method and path counts and keep the separate raw counter.",
+            "gaps": ["G08"],
+            "issues": [388]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/batch-sending-service.js",
+            "operation": "Confirm two distinct submissions and their receipt histories across publication restart and two ticks",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-null-receipt.test.ts · Stop on actual divergence before any later stage.",
+            "gaps": ["G08"],
+            "issues": [388]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/sending-status.ts",
+            "operation": "Distinguish saved edition state from transport and acceptance counts when a receipt is null",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-null-receipt.test.ts · Keep separate status and retry assertions at each checkpoint.",
+            "gaps": ["G08"],
+            "issues": [388]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/tags.js",
+            "operation": "Notify matching hooks only after successful direct Admin creation of a public tag",
+            "classification": "port",
+            "target": "apps/worker/src/posts/tags.ts · Pass the committed tag to the background task only on insertion.",
+            "gaps": ["G09"],
+            "issues": [389]
+          },
+          {
+            "path": "ghost/core/server/services/webhooks/listen.js",
+            "operation": "Register the added event for direct public tags without widening supported post events",
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/admin.ts · Keep authorization, allowed origins, integration ownership and uniqueness checks.",
+            "gaps": ["G09"],
+            "issues": [389]
+          },
+          {
+            "path": "ghost/core/server/services/webhooks/serialize.js",
+            "operation": "Serialize the saved public tag with an empty previous record and canonical URL for each matching receiver",
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/delivery.ts · Share the Admin projection and existing signature, target and receipt path.",
+            "gaps": ["G09"],
+            "issues": [389]
+          },
+          {
+            "path": "ghost/test/e2e-webhooks/tags.test.js",
+            "operation": "Verify exact signed tag delivery and the absence of additional requests after a failed creation, rename or removal",
+            "classification": "adapt",
+            "target": "packages/parity/test/tag-added-webhook.test.ts · Compare callback bytes and an independent Admin read on both publications.",
+            "gaps": ["G09"],
+            "issues": [389]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/recommendations-public.js",
+            "operation": "Accept a public click for a known recommendation without redirecting the reader",
+            "classification": "port",
+            "target": "apps/worker/src/members/index.ts · Mount only the clicked POST in the member router.",
+            "gaps": ["G17"],
+            "issues": [390]
+          },
+          {
+            "path": "ghost/core/server/services/recommendations/service/recommendation-controller.ts",
+            "operation": "Attribute a click only to the optional verified member in the request context",
+            "classification": "adapt",
+            "target": "apps/worker/src/members/recommendation-clicks.ts · Preserve the origin guard and ignore caller identity fields.",
+            "gaps": ["G17"],
+            "issues": [390]
+          },
+          {
+            "path": "ghost/core/server/services/recommendations/service/recommendation-service.ts",
+            "operation": "Check the recommendation and store one event with a nullable member reference",
+            "classification": "adapt",
+            "target": "packages/database/src/recommendations.ts · Recheck the session, expiry, UUID and recommendation at insertion using the existing tables.",
+            "gaps": ["G17"],
+            "issues": [390]
+          },
+          {
+            "path": "ghost/test/e2e-api/members/recommendations.test.js",
+            "operation": "Count anonymous and member clicks independently while leaving subscriptions untouched",
+            "classification": "adapt",
+            "target": "packages/parity/test/recommendation-clicks.test.ts · Include spoofed fields, sign-out and both invalid ID cases.",
+            "gaps": ["G17"],
+            "issues": [390]
           }
         ],
         "status": "in-progress",
@@ -18589,7 +18725,12 @@
           "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Ghost saved the audience and served only the free reader. The Worker omitted all three fields and returned an empty 404 for each direct read.",
           "#378 · G16c · migration/remediation/G16c-session-revocation.md · Owner, Administrator, Super Editor, the promoted personal key and a scoped integration could revoke sessions. Guest, reader, lower roles and demoted credentials could not. Two reader sessions ended without changing the subscription.",
           "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · A different Editor could not resume the original writer’s edit, including when the browser switched during the final draft read.",
-          "#384 · G17b · migration/remediation/G17b-disabled-list.md · Six roles using sessions and staff keys received the same private typed 404. Guest and integration received 403. Invalid token and wrong origin received 400."
+          "#384 · G17b · migration/remediation/G17b-disabled-list.md · Six roles using sessions and staff keys received the same private typed 404. Guest and integration received 403. Invalid token and wrong origin received 400.",
+          "#383 · G17d · migration/remediation/G17d-disable-pending.md · Ghost cancelled the unclaimed and stale steps alone. The Worker returned 404 for three staff requests. Both denied the guest.",
+          "#387 · G02b · migration/remediation/G02b-refresh-access.md · Ghost allowed the Owner, promoted Administrator and legacy integration. Author and guest received 403. The Worker returned eight staff 404s and two denials.",
+          "#388 · G08c · migration/remediation/G08c-provider-counts.md · Two parsed messages and two acceptances persisted across restart with no other counted requests. The isolated refused lookup counted once. Eight strict differences remain.",
+          "#389 · G09e · migration/remediation/G09e-public-tag-delivery.md · Both publications accepted tag.added and delivered the exact saved record with a valid signature and a 204 receipt. Internal and failed local writes produced no callback.",
+          "#390 · G17e · migration/remediation/G17e-record-clicks.md · Both publications returned four empty 204s and saved two anonymous clicks and two reader clicks. Invalid and unknown IDs created no events."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -18846,7 +18987,12 @@
           "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Independent review prompted explicit default and automatic cache checks. Missing Worker settings and responses leave the audience gate unverified.",
           "#378 · G16c · migration/remediation/G16c-session-revocation.md · Check token precedence, permission order, same-address staff and member isolation and the retained pending link. Keep the absent Admin control and error validators separate.",
           "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · The additional refusal is a Worker safeguard. Keep simultaneous edits, mandatory verification and unrelated clients separate.",
-          "#384 · G17b · migration/remediation/G17b-disabled-list.md · Check credential ordering and absence of state or credentials. Keep slashless redirects, enabled apps, registration and other methods separate."
+          "#384 · G17b · migration/remediation/G17b-disabled-list.md · Check credential ordering and absence of state or credentials. Keep slashless redirects, enabled apps, registration and other methods separate.",
+          "#383 · G17d · migration/remediation/G17d-disable-pending.md · Check the boot guard before setup and seeding. Do not infer cancellation from an absent route or run a sender.",
+          "#387 · G02b · migration/remediation/G02b-refresh-access.md · Verify the staff role through each credential. Keep the missing route distinct from permission and storage.",
+          "#388 · G08c · migration/remediation/G08c-provider-counts.md · Preserve the raw count, check all diagnostics before it and halt if actual acceptance history changes. Never retry an accepted edition.",
+          "#389 · G09e · migration/remediation/G09e-public-tag-delivery.md · Check the committed visibility, prior draft writer guard and current target before every send. Preserve D1 uniqueness and the duplicate edit difference.",
+          "#390 · G17e · migration/remediation/G17e-record-clicks.md · Retain the local origin guard and session recheck. The destination was inert. Keep cross-origin behavior, concurrent changes and subscription tracking open."
         ]
       }
     },

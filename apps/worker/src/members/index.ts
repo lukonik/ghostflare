@@ -28,6 +28,7 @@ import {
 } from "./preferences";
 import { memberComments } from "../comments";
 import { stripeWebhook, type BillingEnv } from "./stripe";
+import { recommendationClick } from "./recommendation-clicks";
 import { newsletterEvent } from "../analytics/newsletters";
 import {
   empty,
@@ -514,6 +515,8 @@ export async function handleMembers(
   if (action === "POST /members/webhooks/newsletter") return newsletterEvent(request, env);
   const ctx = members(request, env);
   if (/^\/members\/api\/comments(?:\/|$)/.test(url.pathname)) return memberComments(ctx);
+  const click = /^POST \/members\/api\/recommendations\/([^/]+)\/clicked$/.exec(action);
+  if (click) return recommendationClick(ctx, click[1]);
   if (action === "GET /members" && url.searchParams.has("token")) return exchange(ctx, url);
   switch (action) {
     case "GET /members/.well-known/jwks.json":

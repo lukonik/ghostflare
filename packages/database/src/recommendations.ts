@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { asc, count, desc, getTableColumns, sql, type SQL } from "drizzle-orm";
+import { asc, count, desc, eq, getTableColumns, sql, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import {
@@ -114,6 +114,28 @@ function serialize({ clicks, subscribers, ...row }: Row) {
         }
       : {}),
   };
+}
+
+export async function recordRecommendationClick(
+  binding: D1Database,
+  id: string,
+  member: { uuid: string; sessionId: string } | null,
+) {
+  const db = drizzle(binding);
+  const row = await db.select().from(recommendations).where(eq(recommendations.id, id)).get();
+  if (!row || !serialize({ ...row, clicks: null, subscribers: null })) return false;
+
+  // Resolve the profile inside the write. A session that ended since the
+  // request began leaves the public click anonymous. A removed entry gets no click.
+  const viewer = member
+    ? sql`(select p.id from member_profile p join member_session s on s.user_id = p.uuid
+        where p.uuid = ${member.uuid} and s.id = ${member.sessionId} and s.expires_at > ${Date.now()})`
+    : sql`null`;
+  const result = await db.run(sql`insert into recommendation_click_events
+    (id, recommendation_id, member_id, created_at)
+    select lower(hex(randomblob(12))), id, ${viewer}, current_timestamp
+    from recommendations where id = ${id}`);
+  return result.meta.changes === 1;
 }
 
 export async function browseContentRecommendations(

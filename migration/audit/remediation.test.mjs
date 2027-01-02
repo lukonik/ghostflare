@@ -111,6 +111,7 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
       "G17a",
       "G17b",
       "G17c",
+      "G17d",
       "G17e",
       "G18a",
       "G18c",
@@ -713,6 +714,11 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G02c", 380, "ghost", [], 1],
   ["G17b", 384, "ghost", [], 3],
   ["G15b", 385, "clients/admin", [], 3],
+  ["G17d", 383, "ghost", ["automation-disable.test.ts"], 3],
+  ["G02b", 387, "ghost", ["key-action-access.test.ts"], 3],
+  ["G08c", 388, "ghost", [], 3],
+  ["G09e", 389, "ghost", [], 4],
+  ["G17e", 390, "ghost", [], 4],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

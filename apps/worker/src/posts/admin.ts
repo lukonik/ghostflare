@@ -17,7 +17,7 @@ import { z } from "zod";
 import type { StaffEnv, AdminIdentity } from "../auth";
 import type { ExecutionContext } from "@cloudflare/workers-types";
 import { adminPostFields, publishedTime } from "./admin-fields";
-import { notifyPostChange } from "../webhooks/delivery";
+import { notifyPostChange, notifyTagAdded } from "../webhooks/delivery";
 import { failure, forbidden, readBody, respond } from "../auth/http";
 import { blankDocument, lexicalFromHtml, lexicalFromMobiledoc, renderLexical } from "./lexical";
 import { resolveCardUrls } from "./card-html";
@@ -267,7 +267,8 @@ export async function adminPosts(
   const match =
     /^\/ghost\/api\/admin\/(posts|pages)(?:\/(?:slug\/([^/]+)|([a-z0-9_-]+)))?\/?$/.exec(pathname);
   if (!match && !/^\/ghost\/api\/admin\/tags(?:\/|$)/.test(pathname)) return;
-  if (!match) return adminTags(request, env, staff);
+  if (!match)
+    return adminTags(request, env, staff, (tag) => execution.waitUntil(notifyTagAdded(env, tag)));
   const resource = match[1] === "pages" ? "pages" : "posts";
   const type = resource === "pages" ? "page" : "post";
   const repo = createPostRepository(env.DB, type);

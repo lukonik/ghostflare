@@ -1,5 +1,7 @@
 # One public tag creation
 
+This records the original comparison. The [direct public tag implementation](G09e-public-tag-delivery.md) now requires registration and delivery on both sites. Use its commands for current checks.
+
 2 January 2027 · [#372](https://github.com/lukonik/ghostflare/issues/372) · [G09e](../gaps.md#g09) · Requires #42, #23 and #21
 
 **Ghost accepted `tag.added` and sent one signed callback. The Worker rejected registration with 422 ValidationError.** Tag creation and editing worked on both.
