@@ -9,7 +9,7 @@ import {
   type Reader,
   type Tier,
 } from "@ghostflare/database";
-import { publicationSettings } from "@ghostflare/database/staff";
+import { publicationSettings, sourceLanguage } from "@ghostflare/database/staff";
 import { getMemberByUuid } from "@ghostflare/database/members";
 import { readAuthors } from "./authors";
 import { currentMember } from "../members";
@@ -387,7 +387,8 @@ export async function publicPage(
     privateSite || active?.templates
       ? null
       : [
-          "source",
+          // Discard built-in English-only pages cached before locale support.
+          active ? "source" : "source-v2",
           // A binding change can disable collection or change its destination
           // without a D1 write. Never serve the previous site's tracker.
           analytics
@@ -583,6 +584,7 @@ async function renderPage(
     {
       view,
       site,
+      language: active || preview || member ? "en" : await sourceLanguage(env.DB),
       origin,
       key,
       custom,

@@ -54,6 +54,7 @@ export interface SourcePost extends Partial<SharingFields> {
 }
 
 export interface SourceOptions {
+  language?: "en" | "de";
   useStructuredData?: boolean;
   featureSize?: FeatureSize;
   custom: SourceSettings;
@@ -155,7 +156,12 @@ function compile(files: SourceFiles) {
   const shell = engine.parse(files.default);
   return { engine, shell };
 }
-const bundled = compile(sourceFiles);
+// Only the built-in layout gets a language slot. Keep the exact reviewed
+// file set used to recognize and render uploaded Source packages intact.
+const bundled = compile({
+  ...sourceFiles,
+  default: layout.replace('<html lang="en"', '<html lang="{{ language }}"'),
+});
 // Ghost serves its built-in error view independently of Source's layout.
 const missing = bundled.engine.parse(error);
 export function renderMissingPage(invalidPage: boolean) {
@@ -346,6 +352,7 @@ export function renderSource(options: SourceOptions, files?: SourceFiles): strin
   return engine.renderSync(shell, {
     ...appearance(custom),
     ...sourceMetadata(options, origin + path),
+    language: options.language === "de" ? "de" : "en",
     defaultCover,
     home,
     membersEnabled: access.members_enabled,

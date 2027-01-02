@@ -4,7 +4,9 @@ The Ghost [announcement dismissal check](../../migration/remediation/G17c-announ
 
 The [Admin announcement comparison](../../migration/remediation/G17c-announcement-settings.md#reproduce) checks storage, access and reset independently. Apply local D1 migrations through 0038. Strict viewer checks still expose two missing responses and the missing script on the Worker.
 
-The [phone traffic menu](../../migration/remediation/G15f-traffic-menu.md#reproduce) and [draft revision read](../../migration/remediation/G15c-draft-revision-read.md#reproduce) require matching phone and API results. Strict mode also checks the desktop tab, plot and editor differences. The [click attribution comparison](../../migration/remediation/G17e-record-clicks.md#reproduce) checks stored events without opening any recommendation link.
+The [phone traffic menu](../../migration/remediation/G15f-traffic-menu.md#reproduce) and [draft revision read](../../migration/remediation/G15c-draft-revision-read.md#reproduce) require matching phone and API results. Strict mode also checks the desktop tab and plot differences. The [click attribution comparison](../../migration/remediation/G17e-record-clicks.md#reproduce) checks stored events without opening any recommendation link.
+
+Run [Member actions](../../migration/remediation/G16c-member-actions.md#reproduce) separately from the [direct session deletion](../../migration/remediation/G16c-session-revocation.md#reproduce). Cancel must leave both sessions active. Strict mode still exposes the [Recommendations preference](../../migration/remediation/G15b-staff-recommendations.md#reproduce) and [page search](../../migration/remediation/G12i-page-search.md#reproduce) differences.
 
 Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
 
@@ -20,7 +22,7 @@ Check [refresh action access](../../migration/remediation/G02b-refresh-access.md
 
 The [default upgrade reads](../../migration/remediation/G13c-default-upgrade-reads.md#reproduce), [oversized newsletter links](../../migration/remediation/G10c-oversized-link-fallback.md#reproduce), [verified browser return](../../migration/remediation/G02d-verified-browser-return.md#reproduce) and [timed draft recovery](../../migration/remediation/G02c-timed-draft-recovery.md#reproduce) require agreement in both modes. Strict mode still exposes the [duplicate webhook edit refusal](../../migration/remediation/G09d-webhook-edit-conflict.md#reproduce). Run the staff comparisons separately on shared ports. Use only loopback receivers and GET requests for upgrade checks.
 
-Apply [migration 0036](../database/migrations/0036_publication_locale.sql) after 0035 on every local publication. Run the [locale checks](../../migration/remediation/G05e-admin-locale.md#reproduce) for the Admin default, a fresh session and the two remaining German display differences. The [navigation comparison](../../migration/remediation/G05h-navigation-pages.md#reproduce) checks published page selection, manual entry and both listing failures.
+Apply [migration 0036](../database/migrations/0036_publication_locale.sql) after 0035 on every local publication. Run the [locale checks](../../migration/remediation/G05e-admin-locale.md#reproduce) for the Admin default and a fresh session. The [guest checks](../../migration/remediation/G05e-source-language.md#reproduce) require English, German and restored English on fresh and warm articles. The [navigation comparison](../../migration/remediation/G05h-navigation-pages.md#reproduce) checks published page selection, manual entry and both listing failures.
 
 Apply [migration 0037](../database/migrations/0037_staff_comment_notifications.sql) after 0036 on each local D1 database. Use the [staff Comments checks](../../migration/remediation/G15b-staff-comments-api.md#reproduce) for the existing staff upgrade and fresh session. The profile tab remains separate.
 
@@ -2762,7 +2764,7 @@ Expect three failures in changed mode. The checks substitute `-32` for the 33rd 
 
 ## Compare draft title edits
 
-For a draft with two saved versions, use the [history preview comparison](../../migration/remediation/G15c-draft-history.md#reproduce). It checks the stored snapshots separately from the Admin read and never restores the older version. The [backup refusal comparison](../../migration/remediation/G11c-backup-refusal.md#reproduce) uses a disposable publication to check an older snapshot after the live title changes. Keep all snapshots private.
+For a draft with two saved versions, use the [history preview comparison](../../migration/remediation/G15c-saved-preview.md#reproduce). It checks the stored snapshots separately from the Admin read and never restores the older version. The [backup refusal comparison](../../migration/remediation/G11c-backup-refusal.md#reproduce) uses a disposable publication to check an older snapshot after the live title changes. Keep all snapshots private.
 
 Run from the root with Docker, Chrome, a frozen install and ports 31061, 31063 and 31064 free. The two fixtures create disposable publications. Use ports 2530 and 2531 for the separate [credential checks](test/admin-tokens.test.ts).
 

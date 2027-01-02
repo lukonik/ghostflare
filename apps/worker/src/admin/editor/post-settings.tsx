@@ -5,11 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import type { SelectedTag } from "../tags/api";
 import type { TierReference } from "../tiers/api";
 import { KeyboardShortcuts, ShortcutButton } from "./keyboard-shortcuts";
+import { PostHistory } from "./post-history";
 import { AuthorPicker } from "./author-picker";
 import {
   editorialResources,
   visibilityOptions,
   type EditorialType,
+  type Post,
   type PostAuthor,
   type PostVisibility,
 } from "./content";
@@ -21,6 +23,7 @@ import { TierPicker } from "./tier-picker";
 export function PostSettings({
   type,
   close,
+  history,
   canManageAccess,
   disabled,
   visibility,
@@ -39,6 +42,7 @@ export function PostSettings({
 }: {
   type: EditorialType;
   close: () => void;
+  history?: { post: Post; writer: string; disabled: boolean };
   canManageAccess: boolean;
   disabled: boolean;
   visibility: PostVisibility;
@@ -55,10 +59,17 @@ export function PostSettings({
   showTitle: boolean;
   onShowTitle: (showTitle: boolean) => void;
 }) {
+  const [showHistory, setShowHistory] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const shortcutRow = useRef<HTMLButtonElement>(null);
   const schedule = scheduledAt && clock?.fields(scheduledAt);
   const { singular } = editorialResources[type];
+  const historyDisabled = disabled || !history || history.disabled;
+  // A session change or a new pending edit also invalidates an open preview.
+  useEffect(() => {
+    if (historyDisabled) setShowHistory(false);
+  }, [historyDisabled]);
+
   // Keep the settings controls mounted and restore focus once the row is visible.
   useEffect(() => {
     if (!showShortcuts) return;
@@ -68,7 +79,7 @@ export function PostSettings({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (showHistory || event.defaultPrevented || event.key !== "Escape") return;
       if (showShortcuts) {
         event.preventDefault();
         setShowShortcuts(false);
@@ -78,7 +89,7 @@ export function PostSettings({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [close, showShortcuts]);
+  }, [close, showShortcuts, showHistory]);
 
   return (
     <aside
@@ -163,6 +174,16 @@ export function PostSettings({
               <SwitchThumb className="block size-4 rounded-full bg-white shadow transition-transform group-aria-checked:translate-x-4" />
             </Switch>
           </div>
+        )}
+        {history && (
+          <PostHistory
+            post={history.post}
+            writer={history.writer}
+            clock={clock}
+            disabled={historyDisabled}
+            open={showHistory && !historyDisabled}
+            onOpenChange={setShowHistory}
+          />
         )}
         {type === "post" && (
           <ShortcutButton ref={shortcutRow} onOpen={() => setShowShortcuts(true)} />

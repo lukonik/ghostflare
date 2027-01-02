@@ -685,7 +685,7 @@
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
           297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360,
-          362, 363, 364, 369, 376, 377, 380, 385
+          362, 363, 364, 369, 376, 377, 380, 385, 395, 396
         ],
         "operations": [
           {
@@ -2953,6 +2953,54 @@
             "target": "packages/parity/test/staff-comment-preference.test.ts · Verify both saved values and a separate restricted Owner profile.",
             "gaps": ["G15"],
             "issues": [385]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/post-history-section.tsx",
+            "operation": "Offer saved draft history from Post settings and return focus after Escape",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/post-settings.tsx",
+            "gaps": ["G15"],
+            "issues": [395]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/post-history.ts",
+            "operation": "Read private revisions with the original active writer and order eligible drafts newest first",
+            "classification": "port",
+            "target": "apps/worker/src/admin/editor/post-history.tsx",
+            "gaps": ["G15"],
+            "issues": [395]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/revision-preview.tsx",
+            "operation": "Display the chosen title and an inert text preview without mounting an editable document",
+            "classification": "replace",
+            "target": "apps/worker/src/admin/editor/post-history.tsx · Extract plain text from supported paragraphs and decline other blocks.",
+            "gaps": ["G15"],
+            "issues": [395]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-settings-post-history.acceptance.test.tsx",
+            "operation": "Select an older version with Enter, dismiss the preview and check the current editor after reload",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-history-preview.test.ts",
+            "gaps": ["G15"],
+            "issues": [395]
+          },
+          {
+            "path": "clients/admin/src/members/detail/member-actions-menu.tsx",
+            "operation": "Open Sign out of all devices from the matching authorized member detail",
+            "classification": "port",
+            "target": "apps/worker/src/admin/member-actions.tsx",
+            "gaps": ["G16"],
+            "issues": [396]
+          },
+          {
+            "path": "clients/admin/src/members/detail/member-logout-modal.tsx",
+            "operation": "Focus Cancel, guard the selected member and issue one confirmed session deletion",
+            "classification": "port",
+            "target": "apps/worker/src/admin/member-actions.tsx",
+            "gaps": ["G16"],
+            "issues": [396]
           }
         ],
         "status": "in-progress",
@@ -3059,7 +3107,9 @@
           "#376 · G15g · migration/remediation/G15g-post-shortcuts.md · Ghost and the Worker showed 12, 7, 4 and 28 rows for a saved post. Escape and Close returned focus without saving. Both guest checks remained 404.",
           "#377 · G15f · migration/remediation/G15f-traffic-menu.md · The original Worker had two tabs on a phone. Both sites now show one trigger with totals three and seven, and daily points one and three. The Worker retains the views tab on resize and changes series on desktop ArrowRight.",
           "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · Both sites retained the unsaved text after Cancel and reconnect. A returning writer and a newly challenged writer each saved once. A demoted Author stayed signed in without write permission.",
-          "#385 · G15b · migration/remediation/G15b-comments-switch.md · Discard produced no write. Each save changed only the selected Administrator’s preference and survived reload. The Administrator could not edit the Owner."
+          "#385 · G15b · migration/remediation/G15b-comments-switch.md · Discard produced no write. Each save changed only the selected Administrator’s preference and survived reload. The Administrator could not edit the Owner.",
+          "#395 · G15c · migration/remediation/G15c-saved-preview.md · Verified both stored versions, newest selection, earlier text, focus, no post writes and the unchanged revision after reload.",
+          "#396 · G16c · migration/remediation/G16c-member-actions.md · Cancel left both browsers signed in. Confirmation returned 204 and kept the Owner on the selected member."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -3166,7 +3216,9 @@
           "#376 · G15g · migration/remediation/G15g-post-shortcuts.md · Independent code and paired visual review checked entry, pane, Escape and Close. Surrounding settings and outer Escape differ. Mac display and actual shortcut execution remain unverified.",
           "#377 · G15f · migration/remediation/G15f-traffic-menu.md · Independent review separated strict desktop resize diagnostics from the consistent Worker series. Phone focus and chart values were checked separately from paired views. Desktop behavior and wider reporting remain open.",
           "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · Check separate challenge, authorization and cancellation outcomes. The Copy content action and recovery during other operations remain open.",
-          "#385 · G15b · migration/remediation/G15b-comments-switch.md · Check omitted fields, preserved profile values, role restrictions and navigation. The Worker uses native discard confirmation and omits neighboring preference controls. No delivery claim."
+          "#385 · G15b · migration/remediation/G15b-comments-switch.md · Check omitted fields, preserved profile values, role restrictions and navigation. The Worker uses native discard confirmation and omits neighboring preference controls. No delivery claim.",
+          "#395 · G15c · migration/remediation/G15c-saved-preview.md · Reviewed writer checks around the read and before selection, dirty state, abort handling, inert text and private failure cases.",
+          "#396 · G16c · migration/remediation/G16c-member-actions.md · Checked role visibility, selected detail, stale address, pending lock, refusal and repeat click against the existing API."
         ]
       }
     },
@@ -9659,7 +9711,7 @@
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
           352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375, 379, 381,
-          382, 378, 380, 384, 383, 387, 388, 389, 390, 386, 391, 392, 393
+          382, 378, 380, 384, 383, 387, 388, 389, 390, 386, 391, 392, 393, 396, 397, 398, 399
         ],
         "operations": [
           {
@@ -18578,6 +18630,94 @@
             "target": "packages/parity/test/tier-trial-create.test.ts",
             "gaps": ["G16"],
             "issues": [393]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/members.js",
+            "operation": "Check the single bodyless session DELETE from the dialog independently of an unused member link",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-member-session-removal.test.ts",
+            "gaps": ["G16"],
+            "issues": [396]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/members.test.js",
+            "operation": "Verify selected and unrelated reader access after Cancel, a held refusal and confirmed sign-out",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-member-session-removal.test.ts",
+            "gaps": ["G16"],
+            "issues": [396]
+          },
+          {
+            "path": "ghost/core/shared/settings-cache/public.js",
+            "operation": "Select only a supported language for guest Source rendering without exposing arbitrary Admin values",
+            "classification": "replace",
+            "target": "packages/database/src/staff.ts · Check only for an exact German locale and return a fixed language.",
+            "gaps": ["G05"],
+            "issues": [397]
+          },
+          {
+            "path": "ghost/core/frontend/services/theme-engine/middleware/update-global-template-options.js",
+            "operation": "Set the built-in document language for guest visits without changing uploaded Source layouts",
+            "classification": "port",
+            "target": "apps/worker/src/source/index.ts",
+            "gaps": ["G05"],
+            "issues": [397]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/comments.js",
+            "operation": "Supply guest discussion language through a revision-bound Source document",
+            "classification": "port",
+            "target": "apps/worker/src/posts/public.ts",
+            "gaps": ["G05"],
+            "issues": [397]
+          },
+          {
+            "path": "ghost/core/server/data/schema/schema.ts",
+            "operation": "Check Boolean Recommendations defaults independently for three staff accounts",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-recommendation-notifications.test.ts",
+            "gaps": ["G15"],
+            "issues": [398]
+          },
+          {
+            "path": "ghost/core/server/models/user.js",
+            "operation": "Check the selected account preference beside an already disabled Comments field across a fresh login",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-recommendation-notifications.test.ts",
+            "gaps": ["G15"],
+            "issues": [398]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/users.js",
+            "operation": "Compare Recommendations-only edits, invalidation and guest and Author refusals against independent reads",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-recommendation-notifications.test.ts",
+            "gaps": ["G15"],
+            "issues": [398]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/search-index.js",
+            "operation": "Compare a draft and a published page across Owner, Author, promotion and a returning Owner",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-search-pages.test.ts",
+            "gaps": ["G12"],
+            "issues": [399]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/search-index.js",
+            "operation": "Check exact page row membership, eight projected fields and exclusion of the separate post",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-search-pages.test.ts",
+            "gaps": ["G12"],
+            "issues": [399]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/search-index.test.js",
+            "operation": "Separate ordinary page reads and guest refusal from a missing staff page index",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-search-pages.test.ts",
+            "gaps": ["G12"],
+            "issues": [399]
           }
         ],
         "status": "in-progress",
@@ -18846,7 +18986,11 @@
           "#386 · G02e · migration/remediation/G02e-report-location.md · Ghost persisted null after refusal and serialized empty JSON after success. Worker report and member projections differ in opposite cases. All three unauthorized callers received 403.",
           "#391 · G17c · migration/remediation/G17c-announcement-settings.md · Both sites retained a body-only replacement, serialized audience and background. Editor and Contributor writes were refused. Public settings omitted all three fields.",
           "#392 · G06f · migration/remediation/G06f-hidden-parent.md · Both sites retained the reply and redacted the hidden parent for readers. Only staff received the 500-character excerpt. The revoked writer got 403.",
-          "#393 · G16d · migration/remediation/G16d-trial-create.md · Ghost created all four tiers. The Worker refused explicit null alone. Author and guest got 403 before validation. Earlier benefits and trials survived."
+          "#393 · G16d · migration/remediation/G16d-trial-create.md · Ghost created all four tiers. The Worker refused explicit null alone. Author and guest got 403 before validation. Earlier benefits and trials survived.",
+          "#396 · G16c · migration/remediation/G16c-member-actions.md · Two readers lost access for one account only. Staff, peer, directory and pending link checks passed.",
+          "#397 · G05e · migration/remediation/G05e-source-language.md · English, German and restored English matched on fresh and returning article visits, including all three Worker cache hits.",
+          "#398 · G15b · migration/remediation/G15b-staff-recommendations.md · Worker returned true for a false update and all reads. Ghost saved false. Both preserved Comments, profile fields and other accounts.",
+          "#399 · G12i · migration/remediation/G12i-page-search.md · Four successful staff index reads on Ghost became empty 404s without type or cache on the Worker. Guest and ordinary access matched."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -19112,7 +19256,11 @@
           "#386 · G02e · migration/remediation/G02e-report-location.md · Check loopback counters and saved moderation state. Keep the original serialized-object assertion and its refusal failure.",
           "#391 · G17c · migration/remediation/G17c-announcement-settings.md · Check D1 upgrade order and active-role guard. Distinguish public settings exclusion from the two viewer 404s and missing bootstrap.",
           "#392 · G06f · migration/remediation/G06f-hidden-parent.md · Separate the published discussion from article access. Keep the root hidden, the peer paid and the private suffix out of the relation.",
-          "#393 · G16d · migration/remediation/G16d-trial-create.md · Keep the creation schema unchanged in this comparison. Preserve the separate null edit and both refusal checks without billing or activation."
+          "#393 · G16d · migration/remediation/G16d-trial-create.md · Keep the creation schema unchanged in this comparison. Preserve the separate null edit and both refusal checks without billing or activation.",
+          "#396 · G16c · migration/remediation/G16c-member-actions.md · Kept direct role denials and same-address staff checks separate from the intercepted Administrator error.",
+          "#397 · G05e · migration/remediation/G05e-source-language.md · Reviewed the narrow repository read, changed built-in variant, public fields, uploaded layout and malformed locale handling.",
+          "#398 · G15b · migration/remediation/G15b-staff-recommendations.md · Checked the separate authorization mutations against the opposite visible value. The result establishes API projection only.",
+          "#399 · G12i · migration/remediation/G12i-page-search.md · Reviewed a copied draft title on Ghost, a copied missing status on the Worker and independent guest errors. No policy change."
         ]
       }
     },
@@ -21960,13 +22108,15 @@
         "classification": "adapt",
         "target": "Keep translations and browser registries. Replace disk reads with bundled locales and R2 theme resources. Check interpolation and English fallback.",
         "gaps": ["G05"],
-        "issues": [28, 29, 336],
+        "issues": [28, 29, 336, 397],
         "status": "in-progress",
         "evidence": [
-          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Ghost displayed Einloggen on the German visit and Sign in on both English visits. Worker displayed Sign in throughout. Seven strict differences include the missing settings values."
+          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Ghost displayed Einloggen on the German visit and Sign in on both English visits. Worker displayed Sign in throughout. Seven strict differences include the missing settings values.",
+          "#397 · G05e · migration/remediation/G05e-source-language.md · The guest control read Einloggen in German and Sign in on both English visits. Each opened a local sign-in form."
         ],
         "review": [
-          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Independent review checked the pinned translation, accessible name and separate copied changes. German rendering with an actually saved locale is still untested on the Worker."
+          "#336 · G05e · migration/remediation/G05e-discussion-locale.md · Independent review checked the pinned translation, accessible name and separate copied changes. German rendering with an actually saved locale is still untested on the Worker.",
+          "#397 · G05e · migration/remediation/G05e-source-language.md · Checked accessible names and restoration. Other labels, catalogs and filesystem errors remain separate."
         ],
         "operations": [
           {
@@ -21976,6 +22126,14 @@
             "target": "packages/parity/test/discussion-locale.test.ts · Assert the exact accessible button name against the German translation and both English visits.",
             "gaps": ["G05"],
             "issues": [336]
+          },
+          {
+            "path": "packages/i18n/locales/de/comments.json",
+            "operation": "Use the catalog sign-in name for German guest comments while preserving the existing Portal action",
+            "classification": "reuse",
+            "target": "apps/worker/src/source/comments.js · Use the exact pinned German string for this control.",
+            "gaps": ["G05"],
+            "issues": [397]
           }
         ]
       }

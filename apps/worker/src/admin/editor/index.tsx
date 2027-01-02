@@ -201,6 +201,7 @@ function PostEditor({
   const listPath = `/${plural}/`;
   const queryClient = useQueryClient();
   const [initialPost] = useState(initial);
+  const [writerId] = useState(staff.id);
   const [title, setTitle] = useState(
     initialPost?.title === "(Untitled)" ? "" : (initialPost?.title ?? ""),
   );
@@ -794,6 +795,19 @@ function PostEditor({
           <PostSettings
             type={type}
             close={closeSettings}
+            history={
+              type === "post" && editor.post?.status === "draft" && editor.post.lexical != null
+                ? {
+                    post: editor.post,
+                    writer: writerId,
+                    disabled:
+                      editor.dirty ||
+                      !!editor.saveError ||
+                      editor.reauthenticating ||
+                      staff.id !== writerId,
+                  }
+                : undefined
+            }
             visibility={editor.visibility}
             onVisibility={editor.editVisibility}
             tiers={editor.tiers}

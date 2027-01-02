@@ -155,6 +155,7 @@ test("Source bypasses missing or malformed images until a good read at the same 
       ...overrides,
     }),
   } as unknown as ReturnType<typeof database.createPostRepository>);
+  vi.spyOn(staff, "sourceLanguage").mockResolvedValue("en");
   vi.spyOn(staff, "publicationSettings").mockResolvedValue({
     title: "Harbor",
     navigation: [],

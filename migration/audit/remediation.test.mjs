@@ -723,6 +723,13 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G17c", 391, "ghost", ["announcement-settings.test.ts"], 4],
   ["G06f", 392, "ghost", ["comment-access-hidden-parent.test.ts"], 3],
   ["G16d", 393, "ghost", ["tier-trial-create.test.ts"], 3],
+  ["G15c", 395, "clients/admin", [], 4],
+  ["G16c", 396, "clients/admin", [], 2],
+  ["G16c", 396, "ghost", [], 2],
+  ["G05e", 397, "ghost", [], 3],
+  ["G05e", 397, "packages/i18n", [], 1],
+  ["G15b", 398, "ghost", ["staff-recommendation-notifications.test.ts"], 3],
+  ["G12i", 399, "ghost", ["admin-search-pages.test.ts"], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

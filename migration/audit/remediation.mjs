@@ -12610,6 +12610,134 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 395,
+    finding: "G15c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/settings/post-history-section.tsx",
+        "Offer saved draft history from Post settings and return focus after Escape",
+      ],
+      [
+        "clients/admin/src/editor/settings/post-history.ts",
+        "Read private revisions with the original active writer and order eligible drafts newest first",
+      ],
+      [
+        "clients/admin/src/editor/settings/revision-preview.tsx",
+        "Display the chosen title and an inert text preview without mounting an editable document",
+      ],
+      [
+        "clients/admin/src/editor/editor-settings-post-history.acceptance.test.tsx",
+        "Select an older version with Enter, dismiss the preview and check the current editor after reload",
+      ],
+    ],
+  },
+  {
+    issue: 396,
+    finding: "G16c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/members/detail/member-actions-menu.tsx",
+        "Open Sign out of all devices from the matching authorized member detail",
+      ],
+      [
+        "clients/admin/src/members/detail/member-logout-modal.tsx",
+        "Focus Cancel, guard the selected member and issue one confirmed session deletion",
+      ],
+    ],
+  },
+  {
+    issue: 396,
+    finding: "G16c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/members.js",
+        "Check the single bodyless session DELETE from the dialog independently of an unused member link",
+      ],
+      [
+        "ghost/test/e2e-api/admin/members.test.js",
+        "Verify selected and unrelated reader access after Cancel, a held refusal and confirmed sign-out",
+      ],
+    ],
+  },
+  {
+    issue: 397,
+    finding: "G05e",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/shared/settings-cache/public.js",
+        "Select only a supported language for guest Source rendering without exposing arbitrary Admin values",
+      ],
+      [
+        "ghost/core/frontend/services/theme-engine/middleware/update-global-template-options.js",
+        "Set the built-in document language for guest visits without changing uploaded Source layouts",
+      ],
+      [
+        "ghost/core/frontend/helpers/comments.js",
+        "Supply guest discussion language through a revision-bound Source document",
+      ],
+    ],
+  },
+  {
+    issue: 397,
+    finding: "G05e",
+    group: "packages/i18n",
+    tests: [],
+    operations: [
+      [
+        "packages/i18n/locales/de/comments.json",
+        "Use the catalog sign-in name for German guest comments while preserving the existing Portal action",
+      ],
+    ],
+  },
+  {
+    issue: 398,
+    finding: "G15b",
+    group: "ghost",
+    tests: ["staff-recommendation-notifications.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Check Boolean Recommendations defaults independently for three staff accounts",
+      ],
+      [
+        "ghost/core/server/models/user.js",
+        "Check the selected account preference beside an already disabled Comments field across a fresh login",
+      ],
+      [
+        "ghost/core/server/api/endpoints/users.js",
+        "Compare Recommendations-only edits, invalidation and guest and Author refusals against independent reads",
+      ],
+    ],
+  },
+  {
+    issue: 399,
+    finding: "G12i",
+    group: "ghost",
+    tests: ["admin-search-pages.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/search-index.js",
+        "Compare a draft and a published page across Owner, Author, promotion and a returning Owner",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/search-index.js",
+        "Check exact page row membership, eight projected fields and exclusion of the separate post",
+      ],
+      [
+        "ghost/test/e2e-api/admin/search-index.test.js",
+        "Separate ordinary page reads and guest refusal from a missing staff page index",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

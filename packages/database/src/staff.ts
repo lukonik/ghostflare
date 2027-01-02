@@ -92,6 +92,17 @@ export async function siteTitle(db: D1Database) {
   return row?.title ?? defaults.title;
 }
 
+// Admin accepts arbitrary text. Only test for the exact supported value,
+// keeping the stored string and all other Admin fields out of the renderer.
+export async function sourceLanguage(db: D1Database) {
+  const german = await drizzle(db)
+    .select({ id: publication.id })
+    .from(publication)
+    .where(eq(publication.locale, "de"))
+    .get();
+  return german ? "de" : "en";
+}
+
 // A link request only needs the current policy and the mail subject's title.
 export async function memberLinkSettings(db: D1Database) {
   const row = await drizzle(db)

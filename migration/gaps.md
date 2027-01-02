@@ -261,6 +261,8 @@ The [Source templates](../apps/worker/src/source/) use the local upload URL and 
 
 ### G05
 
+**G05e · German guest sign-in on Source · [#397](https://github.com/lukonik/ghostflare/issues/397) · 2 January 2027.** The built-in theme now [uses the saved language](remediation/G05e-source-language.md) for guest documents and the discussion sign-in button. Other copy, locales and translation failures remain open.
+
 **G05i · Second page within a tag archive · [#356](https://github.com/lukonik/ghostflare/issues/356) · 2 January 2027.** The [bounded index query](remediation/G05i-second-page.md) now returns the second South pair without changing North pagination. Guests still receive no paid text. Other page expressions, settings and private preview remain open.
 
 **G05h · Published pages in navigation · [#347](https://github.com/lukonik/ghostflare/issues/347) · 30 December 2026.** The [primary menu](remediation/G05h-navigation-pages.md) now offers the published page by title or path. Keyboard and manual links reached the same destination. The Worker displays suggestions inline, moving the footer down.
@@ -559,6 +561,8 @@ The Worker counts existing members after submission confirmation. A click before
 
 ### G12
 
+**G12i · Page search and ordinary page reads · [#399](https://github.com/lukonik/ghostflare/issues/399) · 2 January 2027.** [The page index](remediation/G12i-page-search.md) returned both pages for four staff visits on Ghost. The Worker returned four empty 404s. Direct reads and guest denials agreed. Staff visibility policy remains open.
+
 **G12f · Discovery and site privacy · [#345](https://github.com/lukonik/ghostflare/issues/345) · 30 December 2026.** The [index access comparison](remediation/G12f-index-access.md) found that the Worker ignored the discovery setting. Both missing routes returned 404 on the public site. The private gate protected the article, but the missing index leaves 33 strict differences across the settings and response checks. Keep discovery and private routing policy open.
 
 **G12i · Staff post search · [#340](https://github.com/lukonik/ghostflare/issues/340) · 30 December 2026.** The [Admin index comparison](remediation/G12i-post-search.md) found both drafts and the published post for the Ghost Author and Owner. The Worker returned three staff 404s. Both denied the guest with 403. Review cross-author visibility before changing access.
@@ -714,6 +718,10 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
 ### G15
+
+**G15b · Staff Recommendations beside Comments · [#398](https://github.com/lukonik/ghostflare/issues/398) · 2 January 2027.** [Saving Recommendations off](remediation/G15b-staff-recommendations.md) returned false on Ghost and true on the Worker, including a fresh session. Comments stayed off. Persistence, the UI and delivery remain open.
+
+**G15c · Preview an earlier saved draft · [#395](https://github.com/lukonik/ghostflare/issues/395) · 2 January 2027.** An Owner can [inspect both saved drafts](remediation/G15c-saved-preview.md) and return to the live canvas without writing. Text paragraphs only. Rich content, restoration and deletion remain open.
 
 **G15b · Staff Comments switch · [#385](https://github.com/lukonik/ghostflare/issues/385) · 2 January 2027.** An Owner can [discard, save and restore Comments](remediation/G15b-comments-switch.md) for a separate Administrator. Other notification switches and actual delivery remain separate.
 
@@ -1155,6 +1163,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 **Newsletter reports · #38 · open differences.** The [three desktop pairs](../packages/parity/README.md#compare-newsletter-performance) cover the post and the publication’s open and click tabs. The Worker shows the same counts, rates and leading links. Ghost also shows a Total subscribers tab with growth, post Growth and sharing controls. The Worker links to the editor and omits link editing. Navigation, type, spacing and local timestamps differ. Font CSS was stubbed for Ghost. Mobile, keyboard-only operation, hover and focus states, assistive technology, multiple newsletters and varied rates remain visually unchecked.
 
 ### G16
+
+**G16c · Confirm or cancel member sign-out · [#396](https://github.com/lukonik/ghostflare/issues/396) · 2 January 2027.** [Member actions](remediation/G16c-member-actions.md) now revokes both selected sessions on confirmation. Cancel preserves them. A different reader, same-address staff and an unused sign-in link kept their access.
 
 **G16d · Create a tier with a trial · [#393](https://github.com/lukonik/ghostflare/issues/393) · 2 January 2027.** The [creation comparison](remediation/G16d-trial-create.md) matched for omission, zero and seven. Explicit null created a zero-day tier on Ghost. The Worker returned 422 and kept the directory unchanged. Editing remains separate.
 

@@ -746,7 +746,8 @@ function discussion(section) {
     cta.append(headingNode, explain, signUp);
     if (!member) {
       const signIn = node("p", "Already a member?");
-      const signInButton = portal("signin", "Sign in", "gh-comments-signin", commentId);
+      const label = document.documentElement.lang === "de" ? "Einloggen" : "Sign in";
+      const signInButton = portal("signin", label, "gh-comments-signin", commentId);
       signInButton.dataset.testid = "signin-button";
       signIn.append(signInButton);
       cta.append(signIn);

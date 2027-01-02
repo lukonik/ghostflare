@@ -9,7 +9,6 @@ import { admin, openPage, worker } from "../member-helpers";
 import { disposableGhost } from "../target";
 
 const mode = import.meta.env.MODE;
-const missing = worker && mode !== "strict";
 const first = { title: fixture.title, lexical: content(fixture.body).lexical };
 const nextBody = "The evening ferry leaves at nine.";
 const latest = { title: "Evening crossings", lexical: content(nextBody).lexical };
@@ -162,46 +161,95 @@ test("An Owner previews the older draft without replacing the current save", asy
       const sidebar = page.getByTestId("post-settings-sidebar");
       await sidebar.waitFor();
       const history = sidebar.getByRole("button", { name: "Post history", exact: true });
-      if (!worker) await history.waitFor();
+      await history.waitFor();
       await capture(page, "settings");
-      const available = await history.isVisible();
-      expect.soft(available, "Post history in settings").toBe(!missing);
-      // The history row sits below the fold at this viewport.
-      if (available) await history.scrollIntoViewIfNeeded();
-      else await sidebar.evaluate((panel) => panel.scrollTo(0, panel.scrollHeight));
+      await history.scrollIntoViewIfNeeded();
       await capture(page, "history");
-      if (available) {
-        await history.click();
-        const modal = page.getByTestId("post-history-modal");
-        await modal.waitFor();
-        const rows = modal.getByTestId("post-history-revision-list").getByRole("listitem");
-        expect(await rows.count()).toBe(2);
-        const newest = rows.first().getByRole("button").first();
-        expect(await newest.getAttribute("aria-current")).toBe("true");
-        expect(await newest.innerText()).toContain("Latest");
-        const older = rows.last().getByRole("button").first();
-        expect(await older.innerText()).not.toContain("Latest");
-        const heading = modal.getByTestId("post-history-preview-title");
-        const preview = modal.getByTestId("post-history-preview-body");
-        await preview.getByText(nextBody, { exact: true }).waitFor();
-        expect(await heading.innerText()).toBe(latest.title);
-        await older.click();
-        await preview.getByText(fixture.body, { exact: true }).waitFor();
-        expect(await older.getAttribute("aria-current")).toBe("true");
-        expect(await heading.innerText()).toBe(first.title);
-        const text = await preview.innerText();
-        expect(mode === "changed-preview" ? nextBody : text, "Earlier preview body").toBe(
-          fixture.body,
-        );
-        await capture(page, "preview");
-        expect(await read()).toEqual(before);
-        await page.keyboard.press("Escape");
-        await modal.waitFor({ state: "hidden" });
-      } else {
-        const count = await sidebar.getByText("Post history", { exact: true }).count();
-        expect(mode === "changed-preview" ? count + 1 : count, "History control absent").toBe(0);
+      await history.focus();
+      await page.keyboard.press("Enter");
+      const modal = page.getByTestId("post-history-modal");
+      await modal.waitFor();
+      const rows = modal.getByTestId("post-history-revision-list").getByRole("listitem");
+      await expect.poll(() => rows.count()).toBe(2);
+      const newest = rows.first().getByRole("button").first();
+      expect(await newest.getAttribute("aria-current")).toBe("true");
+      expect(await newest.innerText()).toContain("Latest");
+      const older = rows.last().getByRole("button").first();
+      expect(await older.innerText()).not.toContain("Latest");
+      const heading = modal.getByTestId("post-history-preview-title");
+      const preview = modal.getByTestId("post-history-preview-body");
+      await preview.getByText(nextBody, { exact: true }).waitFor();
+      expect(await heading.innerText()).toBe(latest.title);
+      expect(await older.getAttribute("aria-current")).toBe("false");
+      await older.focus();
+      await page.keyboard.press("Enter");
+      await preview.getByText(fixture.body, { exact: true }).waitFor();
+      expect(await older.getAttribute("aria-current")).toBe("true");
+      expect(await newest.getAttribute("aria-current")).toBe("false");
+      expect(await heading.innerText()).toBe(first.title);
+      const text = await preview.innerText();
+      expect(mode === "changed-preview" ? nextBody : text, "Earlier preview body").toBe(
+        fixture.body,
+      );
+      await capture(page, "preview");
+      if (worker) {
+        expect(await modal.getByRole("button", { name: "Restore" }).count()).toBe(0);
+        await page.keyboard.press("Control+s");
+        await page.keyboard.press("Control+Shift+p");
+        expect(await modal.isVisible()).toBe(true);
       }
+      expect(await read()).toEqual(before);
+      await page.keyboard.press("Escape");
+      await modal.waitFor({ state: "hidden" });
+      await expect
+        .poll(() => history.evaluate((node) => node === document.activeElement))
+        .toBe(true);
       await checkEditor();
+      if (worker && mode === "guards") {
+        const responsePath = (url: URL) =>
+          url.origin === site.origin &&
+          url.pathname === path &&
+          !!url.searchParams.get("include")?.includes("post_revisions");
+        const refusal = async (trigger = history) => {
+          await trigger.click();
+          await modal.getByRole("alert").waitFor();
+          expect(await preview.count()).toBe(0);
+          expect(await heading.count()).toBe(0);
+          expect(await rows.count()).toBe(0);
+          await modal.getByRole("button", { name: "Close", exact: true }).click();
+          await modal.waitFor({ state: "hidden" });
+          await checkEditor();
+        };
+        await page.route(
+          responsePath,
+          (route) => route.fulfill({ status: 403, json: { errors: [{ message: "Forbidden" }] } }),
+          { times: 1 },
+        );
+        await refusal();
+        await page.route(responsePath, (route) => route.abort(), { times: 1 });
+        await refusal();
+        const me = (url: URL) => url.origin === site.origin && url.pathname === admin + "users/me/";
+        const switchWriter = () =>
+          page.route(
+            me,
+            async (route) => {
+              const response = await route.fetch({ maxRedirects: 0 });
+              const { users } = await response.json();
+              await route.fulfill({
+                response,
+                json: { users: [{ ...users[0], id: randomUUID() }] },
+              });
+            },
+            { times: 1 },
+          );
+        await switchWriter();
+        await refusal();
+        // A writer change after entry must also prevent selection of a cached revision.
+        await history.click();
+        await preview.getByText(nextBody, { exact: true }).waitFor();
+        await switchWriter();
+        await refusal(older);
+      }
       await page.reload();
       await checkEditor();
       await capture(page, "reloaded");
@@ -220,6 +268,15 @@ test("An Owner previews the older draft without replacing the current save", asy
         const text = await guest.text();
         for (const secret of [first.title, latest.title, fixture.body, nextBody])
           expect(text.includes(secret)).toBe(false);
+      }
+      if (worker && mode === "guards") {
+        // Leave the editor with an unsaved title. Opening history must not flush it.
+        if (!(await history.isVisible())) await page.getByTestId("settings-menu-toggle").click();
+        await history.waitFor();
+        await title.fill("Unsaved title");
+        expect(await history.isDisabled()).toBe(true);
+        expect(await title.inputValue()).toBe("Unsaved title");
+        expect(writes).toEqual([]);
       }
     } finally {
       await browser.close();

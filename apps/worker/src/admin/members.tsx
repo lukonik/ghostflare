@@ -3,6 +3,7 @@ import { Button } from "@ui-sdk/react/button";
 import { ChevronRight, Search, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
 import { adminRequest, getAdmin } from "./api";
+import { MemberActions } from "./member-actions";
 import { readNewsletters } from "./newsletter-pages";
 import type { TierReference } from "./tiers/api";
 import { MemberSubscriptions, type Subscription } from "./tiers/complimentary";
@@ -10,6 +11,7 @@ import { MemberSubscriptions, type Subscription } from "./tiers/complimentary";
 type Newsletter = { id: string; name: string; description: string | null };
 type Member = {
   id: string;
+  uuid: string;
   email: string;
   name: string | null;
   status: "free" | "comped" | "paid";
@@ -83,13 +85,24 @@ function MemberDetails({ id }: { id: string }) {
   });
   return (
     <>
-      <nav aria-label="Breadcrumb" className="flex h-8 items-center gap-2 text-[15px] font-medium">
-        <a href="#/members" className="text-gray-500 hover:text-black">
-          Members
-        </a>
-        <ChevronRight aria-hidden size={14} className="shrink-0 text-gray-500" />
-        <span className="truncate">{title}</span>
-      </nav>
+      <header className="flex h-8 items-center justify-between gap-2">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex min-w-0 items-center gap-2 text-[15px] font-medium"
+        >
+          <a href="#/members" className="text-gray-500 hover:text-black">
+            Members
+          </a>
+          <ChevronRight aria-hidden size={14} className="shrink-0 text-gray-500" />
+          <span className="truncate">{title}</span>
+        </nav>
+        {member.id === id && (
+          <MemberActions
+            key={JSON.stringify([member.uuid, member.email, member.name])}
+            member={member}
+          />
+        )}
+      </header>
       <h1 className="mt-5 flex items-center gap-3 text-[28px] font-semibold tracking-tight">
         <Avatar member={member} />
         <span className="break-all">{title}</span>
