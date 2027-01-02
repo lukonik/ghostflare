@@ -15,7 +15,9 @@ The [default adapter](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc
 
 Each successful response had only an upgrades array with one object. Ghost used private, no-store JSON for all six reads. Both Worker guest refusals matched. Its four signed-in requests fell through the [Admin dispatcher](../../apps/worker/src/auth/index.ts) without content type or cache headers. No request started an upgrade.
 
-## Reproduce
+## Reproduce the earlier result
+
+These commands describe the comparison at [the earlier revision](https://github.com/lukonik/ghostflare/commit/f60052e6b817752b8bd61341247c8e6dcd7e8ff9). The four signed-in GETs now agree. For the current checks see [#366](G13c-default-upgrade-reads.md#reproduce).
 
 Use the [workspace](../../docs/workspace.md), Chrome and [reference](../../docs/reference.md) with disposable installations, isolated mail and free ports 28183–28184 and 2372–2373. Leave PARITY_TARGET and PARITY_WORKER unset for Ghost. Never set an upgrade host or connect a socket.
 

@@ -2,7 +2,7 @@ import type { APIRequestContext, APIResponse } from "playwright";
 import { assert, expect, test } from "vitest";
 import { content } from "../../database/test/content";
 import { fixture } from "../fixture";
-import { admin, withMemberPublication, worker } from "../member-helpers";
+import { admin, withMemberPublication } from "../member-helpers";
 import type { BulkAttempt } from "../staff-mail";
 
 const recipient = "harbor@example.test";
@@ -69,6 +69,11 @@ async function measurements(
   attempt: BulkAttempt,
   urls: string[],
 ) {
+  const site = new URL(origin);
+  assert(
+    site.protocol === "http:" && site.hostname === "127.0.0.1" && !site.username && !site.password,
+    "Expected a local publication",
+  );
   const anchors = [
     ...attempt.html.matchAll(/<a\b[^>]*?\bhref="([^"]+)"[^>]*>([^<]+)<\/a>/gi),
   ].filter(([, , label]) => labels.includes(label));
@@ -80,10 +85,11 @@ async function measurements(
   const clicks = (records: LinkRow[]) => records.map((row) => row.count.clicks).sort();
   expect(clicks(before).every((n) => n === 0)).toBe(true);
   for (const [i, [, href, label]] of anchors.entries()) {
-    const url = new URL(href.replaceAll("&amp;", "&"));
+    const direct = href.replaceAll("&amp;", "&");
+    const url = new URL(direct);
     const expected = urls[i] + "?ref=" + new URL(origin).hostname;
     if (url.origin !== origin) {
-      expect(url.href === urls[i], label + " direct destination").toBe(true);
+      expect(direct === urls[i], label + " direct destination").toBe(true);
       placements.push({ label, tracked: false });
       continue;
     }
@@ -146,9 +152,16 @@ test("Track newsletter placements on either side of the redirect length limit", 
         201,
       );
       const reader = await openViewer();
-      for (const [index, middle] of [80, 2001, 2000].entries()) {
+      const editions = [
+        [80],
+        [1999, 2001, 2000],
+        [1999, 2000, 2000],
+        [2001, 1999, 2000],
+        [1999, 2000, 2001],
+      ];
+      for (const [index, lengths] of editions.entries()) {
         const suffix = "?ref=" + new URL(origin).hostname;
-        const urls = (index ? [1999, middle, 2000] : [80]).map((n, i) =>
+        const urls = lengths.map((n, i) =>
           ("https://harbor.invalid/" + index + "/" + i + "/").padEnd(n - suffix.length, "x"),
         );
         const post = await send(api, newsletter.slug, "Report " + index, urls);
@@ -169,23 +182,18 @@ test("Track newsletter placements on either side of the redirect length limit", 
           urls,
         );
         const observed = structuredClone(result);
-        if (middle === 2001) {
+        const oversized = lengths.indexOf(2001);
+        if (oversized === 1) {
           if (import.meta.env.MODE === "changed-middle")
             observed.placements[1].tracked = !observed.placements[1].tracked;
           if (import.meta.env.MODE === "changed-neighbor") observed.rows[0].clicks++;
         }
-        // Strict mode always requires Ghost's whole-edition fallback. The Worker
-        // currently skips only the oversized destination and tracks both neighbors.
-        const oversized = middle === 2001;
-        const fallback = oversized && (!worker || import.meta.env.MODE === "strict");
+        const fallback = oversized >= 0;
         const order = labels.slice(0, urls.length);
-        expect.soft(observed, "Tagged middle length " + middle).toEqual({
-          placements: order.map((label, i) => ({
-            label,
-            tracked: !fallback && !(oversized && i === 1),
-          })),
+        expect.soft(observed, "Tagged lengths " + lengths.join("/")).toEqual({
+          placements: order.map((label) => ({ label, tracked: !fallback })),
           rows: order
-            .filter((_, i) => !oversized || i === 0 || (!fallback && i === 2))
+            .slice(0, fallback ? oversized : order.length)
             .map((label) => ({ label, clicks: fallback ? 0 : 1 })),
           readers: fallback ? 0 : 1,
         });

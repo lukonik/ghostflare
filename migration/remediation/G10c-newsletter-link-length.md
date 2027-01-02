@@ -16,7 +16,9 @@ The [Ghost redirects schema](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f
 
 The same synthetic member received all editions. The test checked the exact labels, ordering and original direct destinations in captured mail. For every tracking link it verified the publication origin, absence of credentials and fragments, local path, member query and corresponding registered destination before making two local GETs. Both returned 302 with the expected tagged Location. Each tracked placement counted once and each edition with clicks counted one distinct reader. External destinations were never requested.
 
-## Reproduce
+## Reproduce the earlier result
+
+These commands describe the comparison at [the earlier revision](https://github.com/lukonik/ghostflare/commit/1d78f0ce2024af3889321c2539c7d69f4b47b569). The Worker now keeps all links direct when an eligible tagged destination exceeds the limit. For the current checks see [#367](G10c-oversized-link-fallback.md#reproduce).
 
 Use the [local delivery fixture](../../docs/workspace.md#test-newsletter-delivery) in an isolated environment. Keep the local mailbox and bulk receiver on loopback and deny outbound delivery. Keep payloads, signed links, identifiers and logs private. Leave PARITY_TARGET unset. Run with PARITY_WORKER unset on Ghost first, then after `pnpm build` with PARITY_WORKER=1.
 

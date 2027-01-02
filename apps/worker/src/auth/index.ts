@@ -7,6 +7,7 @@ import { adminAnalytics } from "../analytics";
 import { adminLinks } from "../analytics/newsletters";
 import { authenticateAdminToken } from "./admin-token";
 import { manageKeys } from "./credentials";
+import { upgradeStatus } from "./upgrades";
 import { manageWebhook } from "../webhooks/admin";
 import { denied, failure, originError, readBody, respond } from "./http";
 import { clearLimit, clearVerificationEmailLimit, limit } from "./limits";
@@ -229,6 +230,8 @@ export async function handleStaff(
   }
 
   if (actor.role === "Admin Integration") return;
+  const upgrade = /^GET \/ghost\/api\/admin\/upgrades(?:\/([^/]+))?$/.exec(action);
+  if (upgrade) return upgradeStatus(actor.role, upgrade[1]);
   if (action === "GET /ghost/api/admin/links") return adminLinks(ctx, actor);
   // Ghost grants email_preview.read to every staff role.
   const preview = previewPath.exec(path);

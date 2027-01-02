@@ -30,16 +30,45 @@ async function adminPage(browser: Browser, origin: string) {
   return page;
 }
 
-async function authResponse(page: Page, method: string, path: string) {
-  const response = await page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.pathname === path && response.request().method() === method;
-  });
-  // Start reading before the click or navigation promise completes. Chrome
-  // drops the response body when the Admin page reloads after sign-in.
-  const status = response.status();
-  const body = status === 204 ? "" : await response.text();
-  return { status, body, contentType: response.headers()["content-type"] };
+async function authResponse(page: Page, method: string, path: string, act: () => Promise<unknown>) {
+  // Chrome can discard a successful session body on reload, even while
+  // response.text() is pending. Read it before releasing the original reply.
+  const endpoint = new URL(path, page.url()).href;
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const capture = new Promise<string>((resolve, reject) => {
+      cdp.on("Fetch.requestPaused", async ({ requestId, request, responseStatusCode }) => {
+        try {
+          if (request.method !== method || request.url !== endpoint) {
+            await cdp.send("Fetch.continueRequest", { requestId });
+            return;
+          }
+          let body = "";
+          if (responseStatusCode !== 204) {
+            const result = await cdp.send("Fetch.getResponseBody", { requestId });
+            body = result.base64Encoded
+              ? Buffer.from(result.body, "base64").toString()
+              : result.body;
+          }
+          await cdp.send("Fetch.continueRequest", { requestId });
+          resolve(body);
+        } catch {
+          reject(new Error("Could not read and release the original session response"));
+        }
+      });
+    });
+    await cdp.send("Fetch.enable", {
+      patterns: [{ urlPattern: endpoint, requestStage: "Response" }],
+    });
+    const [response, body] = await Promise.all([
+      page.waitForResponse((r) => r.url() === endpoint && r.request().method() === method),
+      capture,
+      act(),
+    ]);
+    return { status: response.status(), body, contentType: response.headers()["content-type"] };
+  } finally {
+    await cdp.detach();
+  }
 }
 
 async function enterSecret(page: Page, label: string, value: string) {
@@ -55,11 +84,19 @@ async function signIn(page: Page, password: string) {
   await page.waitForURL(signinScreen);
   await page.getByRole("textbox", { name: "Email address" }).fill(fixture.email);
   await enterSecret(page, "Password", password);
-  const [response] = await Promise.all([
-    authResponse(page, "POST", sessionPath),
+  return authResponse(page, "POST", sessionPath, () =>
     page.getByRole("button", { name: /^(Sign in|Retry)/ }).click(),
-  ]);
-  return response;
+  );
+}
+
+function expectChallenge(challenge: Awaited<ReturnType<typeof signIn>>, changeCode = false) {
+  const challengeError = JSON.parse(challenge.body).errors[0];
+  const code = changeCode ? "CHANGED_RESULT" : challengeError.code;
+  expect({ ...challengeError, code }, "New device challenge error").toMatchObject({
+    type: "Needs2FAError",
+    code: "2FA_NEW_DEVICE_DETECTED",
+    message: "User must verify session to login.",
+  });
 }
 
 async function seePosts(page: Page) {
@@ -68,10 +105,9 @@ async function seePosts(page: Page) {
 }
 
 async function signOut(page: Page) {
-  const [response] = await Promise.all([
-    authResponse(page, "DELETE", sessionPath),
+  const response = await authResponse(page, "DELETE", sessionPath, () =>
     page.goto("/ghost/#/signout"),
-  ]);
+  );
   expect(response.status, "DELETE session").toBe(204);
   await page.waitForURL(signinScreen);
   await page.getByRole("button", { name: /^Sign in/ }).waitFor();
@@ -116,16 +152,17 @@ async function denyStaff(
   expect((await write.json()).errors[0].type).toBe("NoPermissionError");
 }
 
-async function nextCode(mailUrl: string) {
+async function verificationMail(mailUrl: string, count: number) {
   // Assert mail count and subject shape without putting the verification code
   // itself in an assertion diff, including if message delivery fails.
   const response = await fetch(mailUrl, { signal: AbortSignal.timeout(5_000) });
   expect(response.status, "Read the isolated mailbox").toBe(200);
   const inbox: { to: string; subject: string }[] = await response.json();
   const messages = inbox.filter(({ subject }) => subject.includes("sign in verification code"));
-  expect(messages.length, "Verification emails delivered during staff sign-in").toBe(1);
-  expect(messages[0].to).toBe(fixture.email);
-  const code = messages[0].subject.match(/^(\d{6}) is your Ghost sign in verification code$/)?.[1];
+  expect(messages.length, "Verification emails delivered during staff sign-in").toBe(count);
+  const latest = messages[count - 1];
+  expect(latest.to).toBe(fixture.email);
+  const code = latest.subject.match(/^(\d{6}) is your Ghost sign in verification code$/)?.[1];
   assert(code, "The staff verification email must supply a six-digit code in its subject");
   return code;
 }
@@ -193,27 +230,20 @@ test("Staff sign in, verify a new device, and lose Admin API access on sign-out"
     await returning.waitForURL(signinScreen);
     const challenge = await signIn(returning, password);
     expect(challenge.status, "New device sign-in").toBe(403);
-    const challengeError = JSON.parse(challenge.body).errors[0];
-    const code = import.meta.env.MODE === "changed" ? "CHANGED_RESULT" : challengeError.code;
-    expect({ ...challengeError, code }, "New device challenge error").toMatchObject({
-      type: "Needs2FAError",
-      code: "2FA_NEW_DEVICE_DETECTED",
-      message: "User must verify session to login.",
-    });
+    expectChallenge(challenge, import.meta.env.MODE === "changed");
 
     const pendingToken = await sessionCookie(returning);
     await returning.getByRole("textbox", { name: "Verification code" }).waitFor();
     await denyStaff(returning.request, "Pending verification");
-    const token = await nextCode(mailUrl);
+    const token = await verificationMail(mailUrl, 1);
     const wrong = await returning.request.put(verifyPath, { data: { token: "invalid" } });
     expect(wrong.status(), "Incorrect verification code").toBe(401);
     expect(await wrong.text()).toBe("Unauthorized");
     await denyStaff(returning.request, "Rejected verification");
 
-    const [verified] = await Promise.all([
-      authResponse(returning, "PUT", verifyPath),
+    const verified = await authResponse(returning, "PUT", verifyPath, () =>
       enterSecret(returning, "Verification code", token),
-    ]);
+    );
     expect(verified.status, "Valid verification code").toBe(200);
     expect(verified.body).toBe("OK");
     const verifiedToken = await sessionCookie(returning);
@@ -224,6 +254,34 @@ test("Staff sign in, verify a new device, and lose Admin API access on sign-out"
     await ownerIdentity(returning.request, ownerId);
     await signOut(returning);
     await denyStaff(returning.request, "Signed out after verification");
+
+    await returning.goto(protectedScreen);
+    const returned = { ...(await signIn(returning, password)) };
+    if (import.meta.env.MODE === "changed-return") returned.status = 403;
+    expect(returned.status, "Verified browser returning after logout").toBe(201);
+    expect(returned.contentType).toMatch(/^text\/plain\b/);
+    expect(returned.body === "Created", "Returning session created").toBe(true);
+    await seePosts(returning);
+    await ownerIdentity(returning.request, ownerId);
+    await verificationMail(mailUrl, 1);
+    await denyStaff(first.request, "Original browser during return");
+
+    const fresh = await adminPage(browser, origin);
+    await fresh.goto(protectedScreen);
+    await fresh.waitForURL(signinScreen);
+    await denyStaff(fresh.request, "Fresh browser during verified return");
+
+    await signOut(returning);
+    await denyStaff(returning.request, "Signed out after return");
+
+    const observed = { ...(await signIn(fresh, password)) };
+    if (import.meta.env.MODE === "changed-fresh") observed.status = 201;
+    expect(observed.status, "Fresh browser after verified return").toBe(403);
+    expectChallenge(observed);
+    await fresh.getByRole("textbox", { name: "Verification code" }).waitFor();
+    await verificationMail(mailUrl, 2);
+    await denyStaff(fresh.request, "Fresh browser pending verification");
+    await denyStaff(returning.request, "Verified browser during fresh challenge");
   } finally {
     try {
       await browser?.close();

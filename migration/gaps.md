@@ -60,6 +60,10 @@ The pinned Bookshelf collision plugin checks changes to the main post record. A 
 
 ### G02
 
+**G02d · A verified browser after sign-out · [#373](https://github.com/lukonik/ghostflare/issues/373) · 2 January 2027.** Both publications [accepted the returning Owner](remediation/G02d-verified-browser-return.md) after a new password entry and challenged the fresh browser. Posts and verification screens still differ. Other users, mandatory verification and providers remain open.
+
+**G02c · Timed draft saves after sign-out · [#369](https://github.com/lukonik/ghostflare/issues/369) · 2 January 2027.** Both editors [kept unsaved text](remediation/G02c-draft-cancel.md). Only Ghost offered sign-in in the editor and saved once after cancellation and Retry. Worker recovery and longer replay sequences remain open.
+
 **G02b · Attribute an integration key refresh · [#368](https://github.com/lukonik/ghostflare/issues/368) · 2 January 2027.** Ghost attributed one [Admin key refresh](remediation/G02b-refresh-actor.md) to the Owner and none to the Content key. All four Worker reads returned 404. Stored actions and other integration scopes remain unverified.
 
 **G02a · Author suspension and a same-email member · [#324](https://github.com/lukonik/ghostflare/issues/324) · 30 December 2026.** The [Owner comparison](remediation/G02a-author-suspension.md) found that Ghost suspended and restored an Author while the independent member stayed signed in. The Worker offered no action and rejected the separate status change with 422. Staff suspension remains open.
@@ -483,6 +487,8 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 
 ### G09
 
+**G09d · A webhook edit that creates a duplicate · [#371](https://github.com/lukonik/ghostflare/issues/371) · 2 January 2027.** Ghost accepted a [duplicate event and destination on edit](remediation/G09d-webhook-edit-conflict.md). The Worker returned 422 with both fields unchanged. Keep the D1 constraint and the difference open pending a decision.
+
 **G09a · An unrelated grant during subscription replay · [#321](https://github.com/lukonik/ghostflare/issues/321) · 29 December 2026.** The [two-tier comparison](remediation/G09a-grant-replay.md) retained complimentary access while the other subscription was incomplete. Both sites removed the grant on activation. Stale events restored no access. Expiry, ties and cancellation policy remain open.
 
 **G09e · Open · Featured edits and revision history.** During [#49](remediation/G01a.md#review-and-limits), an Owner created drafts of one and 1,140 paragraphs, moved the initial revision back eleven minutes in each disposable database, and set only `featured: true` with the latest `updated_at`. Ghost 6.85.0 added a `background_save` to both. The Worker retained just the initial revision on ordinary rows. The [Admin update](../apps/worker/src/posts/admin.ts) now preserves that Worker result on pre-upgrade documents as well. The comparison read revision reasons directly. Trace [Ghost's selected fields](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/models/post.js#L1034) and [revision comparison](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/lib/post-revisions.ts#L131) and compare signed webhook histories and pruning with and without a custom excerpt under #23 and #42. No exception was approved.
@@ -503,9 +509,11 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 
 ### G10
 
+**G10c · Direct links after a tracking failure · [#367](https://github.com/lukonik/ghostflare/issues/367) · 2 January 2027.** Both publications keep [all links direct](remediation/G10c-oversized-link-fallback.md) when an eligible tagged destination exceeds 2,000 characters. Only registrations before it survive. Larger placement counts, scheduling, other audiences and engines remain open.
+
 **G10d · Recover after a refused page hit · [#357](https://github.com/lukonik/ghostflare/issues/357) · 2 January 2027.** Both trackers left the [rejected hit](remediation/G10d-ingestion-outage.md) out of storage and sent fresh events for the next two navigations. Visitor assignment, pixels and other failure modes remain open.
 
-**G10c · Oversized newsletter destination · [#355](https://github.com/lukonik/ghostflare/issues/355) · 2 January 2027.** One [2,001-character tagged destination](remediation/G10c-newsletter-link-length.md) left all three Ghost links direct and an unused first registration. The Worker tracked both neighbors. Keep this difference, placement limits, scheduling and other database engines open.
+**G10c · Oversized newsletter destination · [#355](https://github.com/lukonik/ghostflare/issues/355) · 2 January 2027.** One [2,001-character tagged destination](remediation/G10c-newsletter-link-length.md) left all three Ghost links direct and an unused first registration. The Worker tracked both neighbors before the [#367 correction](remediation/G10c-oversized-link-fallback.md). Placement limits, scheduling and other database engines remain open.
 
 **G10b · Reported comments by member · [#328](https://github.com/lukonik/ghostflare/issues/328) · 30 December 2026.** The [ranking](remediation/G10b-reported-ranking.md) now counts a reported comment once and returns the same member, totals and empty range to three staff roles. Four other viewers receive 403. Keep other filters, error context, time zones and remaining statistics open.
 
@@ -648,6 +656,8 @@ The Worker counts existing members after submission confirmation. A click before
 **Routing** · #27, #29, #30, #39. Check cold and repeated requests. Compare missing API and media responses, Admin deep links, custom permalinks and feeds. Detect a theme fallback swallowing errors or request state crossing viewers.
 
 ### G13
+
+**G13c · Default upgrade reads · [#366](https://github.com/lukonik/ghostflare/issues/366) · 2 January 2027.** Owner and Administrator can now read [unsupported status and an unknown job](remediation/G13c-default-upgrade-reads.md). The four earlier empty Worker responses are resolved. Host configuration, request creation, throttling and outages remain open.
 
 **G13c · Default upgrade reads · [#351](https://github.com/lukonik/ghostflare/issues/351) · 30 December 2026.** The [read-only comparison](remediation/G13c-upgrade-status.md) found four Worker 404s. Ghost reported an unsupported adapter and echoed the unknown job with status 200. Both guest denials matched. No upgrade was requested.
 

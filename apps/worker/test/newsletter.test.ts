@@ -487,6 +487,85 @@ test("resolve links against the draft and published URL without click tracking o
   expect(() => renderLexical(unsafe, origin)).toThrow("Unsupported card link");
 });
 
+test("an oversized tagged link keeps earlier registrations and sends the original message", async () => {
+  const first = "https://shore.invalid/first";
+  const long = "https://shore.invalid/".padEnd(2001 - "?ref=ferry.example.test".length, "x");
+  const article = {
+    ...post({
+      type: "email",
+      html: `<a href="${first}">First</a> <a href="${long}">Long</a> <a href="https://shore.invalid/last">Last</a>`,
+    }),
+    id: "post",
+    status: "published" as const,
+  };
+  const delivery = {
+    origin,
+    site: options.site,
+    newsletter: options.newsletter,
+    unsubscribe: options.unsubscribe,
+    member: {
+      name: "Local Reader",
+      email: "reader@example.test",
+      uuid: "reader",
+      status: "free" as const,
+      tiers: [],
+    },
+  };
+  const registered: string[] = [];
+  const result = await renderTrackedEmail(article, delivery, async (urls) => {
+    registered.push(...urls);
+    return new Map(urls.map((_, index) => [index, "redirect-" + index]));
+  });
+  expect(registered.filter((url) => url.startsWith("https://shore.invalid/"))).toEqual([
+    first + "?ref=ferry.example.test",
+  ]);
+  expect(result).toEqual(renderEmail(article, delivery));
+});
+
+test("a hidden oversized link cannot disable tracking or appear after registration fails", async () => {
+  const hidden = "https://shore.invalid/private/".padEnd(2001, "x");
+  const article = {
+    ...post(
+      card("Timetable", "status:free"),
+      { type: "paywall" },
+      { type: "button", buttonText: "Private", buttonUrl: hidden },
+    ),
+    id: "post",
+    status: "published" as const,
+  };
+  const delivery = {
+    origin,
+    site: options.site,
+    newsletter: options.newsletter,
+    unsubscribe: options.unsubscribe,
+    member: {
+      name: "Free Reader",
+      email: "reader@example.test",
+      uuid: "reader",
+      status: "free" as const,
+      tiers: [],
+    },
+  };
+  const registrations: string[][] = [];
+  const tracked = await renderTrackedEmail(article, delivery, async (urls) => {
+    registrations.push(urls);
+    return new Map([[urls.findIndex((url) => url.startsWith(origin + "/timetable/")), "ferry"]]);
+  });
+  const direct = await renderTrackedEmail(article, delivery, async (urls) => {
+    registrations.push(urls);
+    throw new Error("Registration unavailable");
+  });
+  expect(registrations).toHaveLength(2);
+  expect(registrations[1]).toEqual(registrations[0]);
+  expect(registrations.flat().join(" ")).not.toContain("shore.invalid");
+  expect(tracked.html).toContain(origin + "/r/ferry?m=reader");
+  expect(direct).toEqual(renderEmail(article, delivery));
+  for (const message of [tracked, direct]) {
+    expect(message.html).not.toContain("shore.invalid");
+    expect(message.plaintext).not.toContain("shore.invalid");
+  }
+});
+
 test("register only visible shared destinations and keep substitutions in the individual message", async () => {
   const article = post(
     card("Timetable", "status:free"),

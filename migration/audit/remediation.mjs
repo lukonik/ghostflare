@@ -12010,6 +12010,98 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 366,
+    finding: "G13c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/adapters/upgrade/NoopUpgradeAdapter.ts",
+        "Return the unconfigured status and echo an opaque job identifier as unknown without contacting a host",
+      ],
+      [
+        "ghost/core/server/api/endpoints/upgrades.ts",
+        "Apply staff authorization and job validation in order for the two default upgrade reads",
+      ],
+      [
+        "ghost/test/e2e-api/admin/upgrades.test.ts",
+        "Check default upgrade reads across an Administrator promotion, demotion and independent credentials",
+      ],
+    ],
+  },
+  {
+    issue: 367,
+    finding: "G10c",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/lib/link-replacer.ts",
+        "Discard every newsletter substitution after an oversized tagged destination while preserving earlier registrations",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Apply the redirect length boundary after audience selection and destination tagging",
+      ],
+      [
+        "ghost/test/unit/server/lib/link-replacer.test.ts",
+        "Exercise whole-message fallback with the first oversized link at three different positions",
+      ],
+    ],
+  },
+  {
+    issue: 369,
+    finding: "G02c",
+    group: "clients/admin",
+    tests: ["draft-session-cancel.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/editor-session-expiry.acceptance.test.tsx",
+        "Observe cancellation and a single explicit retry after a real timed draft refusal",
+      ],
+      [
+        "clients/admin/src/editor/engine/save-engine.ts",
+        "Count writes across a three-second debounce, sign-in abandonment, reconnect and successful recovery",
+      ],
+      [
+        "clients/admin/src/editor/session/reauth-dialog.tsx",
+        "Compare the availability of in-place sign-in after autosave and Retry",
+      ],
+    ],
+  },
+  {
+    issue: 371,
+    finding: "G09d",
+    group: "ghost",
+    tests: ["webhook-edit-conflict.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/webhooks.js",
+        "Distinguish a duplicate webhook edit from a duplicate creation for the owning integration",
+      ],
+      [
+        "ghost/test/e2e-api/admin/webhooks.test.js",
+        "Recover from a collision using a different event and verify removal through a separate staff session",
+      ],
+    ],
+  },
+  {
+    issue: 373,
+    finding: "G02d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/auth/session/session-service.ts",
+        "Recheck same-user verification after a second sign-in and independent logout without forcing trust",
+      ],
+      [
+        "ghost/test/e2e-api/admin/session.test.js",
+        "Distinguish a newly challenged browser from a previously verified browser after normal sign-out",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

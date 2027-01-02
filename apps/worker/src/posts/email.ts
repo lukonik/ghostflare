@@ -354,12 +354,17 @@ export async function renderTrackedEmail(
   collect(fragment.childNodes);
   // LinkReplacer preserves the original message on tracking failure. Never
   // catch errors in audience selection, URL validation or personalization.
+  // Ghost registers destinations in order. A redirect exceeding the schema's
+  // 2,000-character limit leaves prior rows intact but discards all replacements.
+  const oversized = targets.findIndex(({ to }) => to.length > 2000);
+  const eligible = oversized < 0 ? targets : targets.slice(0, oversized);
   let redirects;
   try {
-    redirects = await register(targets.map(({ to }) => to));
+    redirects = await register(eligible.map(({ to }) => to));
   } catch {
     return format(message);
   }
+  if (oversized >= 0) return format(message);
   for (const [index, { href }] of targets.entries()) {
     const id = redirects.get(index);
     if (id) href.value = site.origin + "/r/" + id + "?m=" + encodeURIComponent(options.member.uuid);
