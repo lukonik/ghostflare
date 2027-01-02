@@ -13,6 +13,7 @@ import { notifyScheduledPosts } from "./webhooks/delivery";
 import { deliverEmails, recoverEmails } from "./posts/delivery";
 import { siteRoute } from "./private-site";
 import { handleRedirects, publicRedirect } from "./redirects";
+import { handleRouteExport } from "./route-export";
 import { contentApi } from "./posts/content-api";
 import { preview, previewSource, publicPage } from "./posts/public";
 
@@ -29,6 +30,7 @@ async function adminResponse(
     return previewSource(request, env, actor);
   return (
     (await handleRedirects(request, env.THEMES, actor.role)) ??
+    (await handleRouteExport(request, env, actor.role)) ??
     (await adminPosts(request, env, actor, execution)) ??
     (await handleMedia(request, env, actor)) ??
     (await handleThemes(request, env, actor)) ??

@@ -43,8 +43,10 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
       "G02a",
       "G03a",
       "G03b",
+      "G03c",
       "G03d",
       "G03e",
+      "G03h",
       "G04a",
       "G04b",
       "G04c",
@@ -71,6 +73,7 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
       "G08f",
       "G09a",
       "G10b",
+      "G10c",
       "G11a",
       "G12a",
       "G12b",
@@ -651,6 +654,13 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G08d", 348, "ghost", ["newsletter-failure-access.test.ts"], 3],
   ["G13b", 350, "ghost", [], 2],
   ["G13c", 351, "ghost", ["upgrade-status.test.ts"], 3],
+  ["G11a", 349, "ghost", [], 4],
+  ["G03c", 353, "ghost", ["toggle-draft.test.ts"], 1],
+  ["G03c", 353, "koenig/kg-default-nodes", [], 1],
+  ["G03h", 354, "ghost", ["unknown-card-retry.test.ts"], 2],
+  ["G03h", 354, "koenig/kg-lexical-html-renderer", [], 1],
+  ["G10c", 355, "ghost", ["newsletter-link-length.test.ts"], 3],
+  ["G05i", 356, "ghost", [], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

@@ -115,6 +115,11 @@ const yamlMime = new Set([
   "application/x-yaml",
 ]);
 
+export async function redirectsYaml(bucket: R2Bucket) {
+  const file = await bucket.get(key);
+  return file ? file.text() : empty;
+}
+
 export async function handleRedirects(
   request: Request,
   bucket: R2Bucket,
@@ -130,7 +135,7 @@ export async function handleRedirects(
       "You do not have permission to " + (read ? "download" : "upload") + " redirects",
     );
   if (!read) return upload(request, bucket);
-  const content = (await (await bucket.get(key))?.text()) ?? empty;
+  const content = await redirectsYaml(bucket);
   const response = respond(200, content);
   response.headers.set("Content-Type", "application/yaml; charset=utf-8");
   response.headers.set("Content-Disposition", 'Attachment; filename="redirects.yaml"');

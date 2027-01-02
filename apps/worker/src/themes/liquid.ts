@@ -35,6 +35,7 @@ export interface ThemeContext {
 export interface PostQuery {
   excludeCurrent: boolean;
   tag?: string;
+  page?: 2;
   limit: number;
 }
 
@@ -42,14 +43,21 @@ export interface PostQuery {
 // Liquid runs. Never interpolate a title, URL or template string into a filter.
 function postQuery(args: string, index: boolean): PostQuery {
   const match =
-    /^posts(?:,\s*(exclude:\s*post\.id))?(?:,\s*tag:\s*(post\.primary_tag\.slug|'[\p{L}\p{N}_-]+'))?,\s*limit:\s*([1-9]|1[0-2])$/u.exec(
+    /^posts(?:,\s*(exclude:\s*post\.id))?(?:,\s*tag:\s*(post\.primary_tag\.slug|'[\p{L}\p{N}_-]+'))?,\s*limit:\s*([1-9]|1[0-2])(?:,\s*page:\s*(2))?$/u.exec(
       args,
     );
   if (!match || (index && (match[1] || match[2] === "post.primary_tag.slug"))) {
     throw new Error("Invalid posts query");
   }
-  const [, exclude, tag, limit] = match;
-  return { excludeCurrent: !!exclude, tag: tag?.replaceAll("'", ""), limit: Number(limit) };
+  const [, exclude, tag, limit, page] = match;
+  // Only an independent, literal tag listing can page inside the archive.
+  if (page && (!index || !tag)) throw new Error("Invalid posts query");
+  return {
+    excludeCurrent: !!exclude,
+    tag: tag?.replaceAll("'", ""),
+    limit: Number(limit),
+    page: page ? 2 : undefined,
+  };
 }
 
 const output =

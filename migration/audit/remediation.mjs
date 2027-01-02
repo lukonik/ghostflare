@@ -11666,6 +11666,122 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 349,
+    finding: "G11a",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Serve the fixed default routing attachment to authenticated settings readers separately from export permission",
+      ],
+      [
+        "ghost/core/server/api/endpoints/exports.js",
+        "Authorize explicit routes downloads before fetching the title or redirects and reject an empty selection",
+      ],
+      [
+        "ghost/core/server/data/exporter/site-exporter.ts",
+        "Assemble the routing pair from default routes and the current normalized redirect rules before returning headers",
+      ],
+      [
+        "ghost/test/e2e-api/admin/exports-download.test.js",
+        "Check role and token access, abandoned reads and both complete ZIP downloads after replacing the redirects file",
+      ],
+    ],
+  },
+  {
+    issue: 353,
+    finding: "G03c",
+    group: "ghost",
+    tests: ["toggle-draft.test.ts"],
+    operations: [
+      [
+        "ghost/test/e2e-api/admin/posts.test.ts",
+        "Compare a formatted Toggle insertion on a private draft and reuse the original revision after a refusal",
+      ],
+    ],
+  },
+  {
+    issue: 353,
+    finding: "G03c",
+    group: "koenig/kg-default-nodes",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-default-nodes/src/nodes/toggle/toggle-renderer.ts",
+        "Compare the closed Toggle heading and bold body before and after the card crosses a divider",
+      ],
+    ],
+  },
+  {
+    issue: 354,
+    finding: "G03h",
+    group: "ghost",
+    tests: ["unknown-card-retry.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/base/plugins/events.js",
+        "Compare the unchanged retry of a mixed document using the initial revision after discarding a completed response",
+      ],
+      [
+        "ghost/test/legacy/models/model-posts.test.js",
+        "Check the saved siblings and private draft after an identical manual retry with a stale timestamp",
+      ],
+    ],
+  },
+  {
+    issue: 354,
+    finding: "G03h",
+    group: "koenig/kg-lexical-html-renderer",
+    tests: [],
+    operations: [
+      [
+        "koenig/kg-lexical-html-renderer/src/LexicalHTMLRenderer.ts",
+        "Separate preservation of an unknown middle node in Lexical from loss of the following button in rendered HTML",
+      ],
+    ],
+  },
+  {
+    issue: 355,
+    finding: "G10c",
+    group: "ghost",
+    tests: ["newsletter-link-length.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/data/schema/schema.ts",
+        "Place an overlong tagged destination between links of 1,999 and 2,000 characters and repeat at the declared limit",
+      ],
+      [
+        "ghost/core/server/services/email-service/email-renderer.js",
+        "Compare direct fallback and partial tracking after one destination exceeds the redirect limit",
+      ],
+      [
+        "ghost/test/e2e-api/admin/links.test.js",
+        "Compare unused link registrations, two visits per tracked placement and one distinct reader across neighboring links",
+      ],
+    ],
+  },
+  {
+    issue: 356,
+    finding: "G05i",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/frontend/helpers/get.js",
+        "Select the second page of a literal tag query inside an index with a separately bounded loop",
+      ],
+      [
+        "ghost/core/frontend/helpers/get.js",
+        "Read the second filtered pair in the current viewer context without replacing the enclosing archive pagination",
+      ],
+      [
+        "ghost/test/e2e-api/admin/themes.test.js",
+        "Reject invalid page arguments without installing the candidate and preserve the first tag query until activation",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

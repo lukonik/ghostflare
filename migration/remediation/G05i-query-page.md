@@ -1,5 +1,7 @@
 # G05i · A filtered query inside a tag archive
 
+**Update, 2 January 2027.** The [second query page](G05i-second-page.md) now passes the upload, rendering, access and outer pagination checks. The following observations describe the original comparison.
+
 30 December 2026 · [#338](https://github.com/lukonik/ghostflare/issues/338) · Requires #52 and #29 through #28 · [G05](../gaps.md#g05)
 
 **Ghost rendered the second South pair on North page one. The Worker refused the upload.** Both preserved the outer archive and denied guests the paid text on every reachable page.

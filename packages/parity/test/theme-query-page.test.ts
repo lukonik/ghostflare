@@ -154,22 +154,31 @@ test("South query paging is independent of the first North archive page", async 
       expect(original).toContain(control);
       expect(original).not.toContain(candidate);
 
+      if (worker) {
+        // Handlebars accepts other page values. Keep the Liquid extension bounded.
+        for (const args of [
+          "limit: 2, page: 2",
+          "tag: 'south', limit: 2, page: pagination.page",
+          "tag: 'south', limit: 2, page: 2, page: 2",
+          "tag: 'south', limit: 2, page: 3",
+        ]) {
+          const broken = archive(candidate, "Invalid query", true, {
+            "index.liquid": `{% get posts, ${args} %}`,
+          });
+          const refusal = await json(await upload(broken), 422, args);
+          expect(refusal.errors).toMatchObject([
+            {
+              type: "ThemeValidationError",
+              message: `Theme "${candidate}" is not compatible or contains errors.`,
+            },
+          ]);
+          expect(await installed()).toEqual(original);
+          await checkActive(control);
+        }
+      }
       const second = await upload(queryTheme(candidate, 2));
       await checkActive(control);
       const names = await installed();
-      if (worker && second.status() === 422) {
-        expect((await second.json()).errors).toMatchObject([
-          {
-            type: "ThemeValidationError",
-            message: `Theme "${candidate}" is not compatible or contains errors.`,
-          },
-        ]);
-        expect(names).toEqual(original);
-        await checkArchive([9, 7], { probe: true });
-        // Keep the reference upload expectation independently reproducible after refusal checks.
-        if (mode === "strict") expect(second.status(), "Upload second query").toBe(200);
-        return;
-      }
       expect((await json(second, 200, "Upload second query")).themes).toMatchObject([
         { name: candidate, active: false },
       ]);

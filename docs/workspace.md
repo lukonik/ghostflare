@@ -411,6 +411,12 @@ const drafts = await api.posts.browse({ filter: "status:draft", limit: 5 });
 
 Keep Admin keys and signed headers out of browser bundles, URLs, logs and source control. Signing out of the browser leaves the staff key valid. A role change affects its next request. Integrations can create posts but cannot act as `users/me`, edit publication settings or invite administrators. The Owner supplies the default byline for an integration draft. See [G02](../migration/gaps.md#g02) for scope and remaining differences, including the missing settings screens for managing credentials.
 
+## Download routing files
+
+Use `GET /ghost/api/admin/settings/routes/yaml/` for the default routing file. Authenticated staff and integrations with settings read access can download it. The [routes-only export](../migration/remediation/G11a-active-routes.md) requires an Owner or Administrator session or personal token. Request `GET /ghost/api/admin/exports/download/?components=routes` to get a ZIP containing `routes.yaml` and the current `redirects.yaml`.
+
+Repeating `components=routes` still gives one copy of each file. Select routes explicitly. The Worker has no full or mixed export here. It supports the default collection and taxonomies and the [limited redirect rules](../migration/remediation/G12e-temporary-redirects.md). Custom routes remain unsupported.
+
 ## Edit a post with the Admin client
 
 Use the server-side `api` above on a disposable publication. The [client comparisons](../packages/parity/README.md#compare-admin-client-post-edits) follow each revision in Admin and check the public site before and after publication.
@@ -539,6 +545,8 @@ Save the card in `partials/card.liquid`. Each render has its own scope.
 ```
 
 A view can declare one posts query. Keep the arguments in the order shown. The required integer limit is 1–12. Both filters are optional. A literal slug such as `tag: 'harbor'` also works on the index. Current-post filters require a detail view. Without a public tag in first position, a primary-tag query returns no cards.
+
+In `index.liquid`, use `{% get posts, tag: 'harbor', limit: 2, page: 2 %}` to show the third and fourth matching articles. This [second page](../migration/remediation/G05i-second-page.md) leaves the surrounding archive on its current page. Omit `page` for the first results. Only the literal value `2` after the limit on an index query with a literal tag is supported.
 
 Use literal file names starting with a lowercase letter and containing up to 64 lowercase letters, digits, underscores or hyphens. Give each layout and partial a distinct name within the ZIP. A layout has one unnamed block. Partials can output values and cannot load other files. A render can pass `post: item`, `post: post` or `site: site`. The available values are `site.title` and the post or item's `title`, `slug`, `url`, `author`, `access`, `excerpt` and `html`. The renderer escapes all values, including HTML. It supports up to three filters from `upcase`, `downcase`, `capitalize` and `strip`. Readers without access receive the title and other public details with an empty body and excerpt.
 

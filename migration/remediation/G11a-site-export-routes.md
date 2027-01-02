@@ -1,5 +1,7 @@
 # Routes-only Admin exports
 
+**Update, 2 January 2027.** The [active routing export](G11a-active-routes.md) now passes all seven remaining strict checks on both sites, including a repeat after replacing the redirect rules. The following observations describe earlier revisions.
+
 **Update, 30 December 2026.** The [redirects attachment](G12e-temporary-redirects.md) now matches before and after the export requests. Seven strict Worker differences remain across the routes file and export requests. The original nine observations follow.
 
 [Phase 8.5 · #314](https://github.com/lukonik/ghostflare/issues/314) · 29 December 2026 · [G11a](../gaps.md#g11) · Stories 2, 3, 23 and 26 · Requires #40 and #43.

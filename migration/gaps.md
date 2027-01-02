@@ -85,6 +85,10 @@ Expanded permission arrays, account lifecycle changes, ownership transfer, confi
 
 ### G03
 
+**G03h · Unknown card after a lost reply · [#354](https://github.com/lukonik/ghostflare/issues/354) · 2 January 2027.** On an [identical retry](remediation/G03h-unknown-card-retry.md) Ghost kept both buttons and the opaque node but rendered only the first button. The Worker refused both writes and retained both original buttons. Keep the handling of unknown nodes open.
+
+**G03c · Formatted Toggle in a draft · [#353](https://github.com/lukonik/ghostflare/issues/353) · 2 January 2027.** Ghost saved, moved and removed a [formatted Toggle](remediation/G03c-toggle-draft.md). The Worker refused insertion with 422, kept both paragraphs and the divider intact and accepted a supported edit at the same revision. Keep Toggle support and the other card families open.
+
 **G03a · Google Docs bold text in HTML draft imports · [#312](https://github.com/lukonik/ghostflare/issues/312) · 29 December 2026.** The [post and page comparison](remediation/G03a-google-docs-source.md) found that Ghost converts the bold span and decodes the ampersand once. The Worker refuses all four imports with a validation error, creates no partial record and preserves the original draft. Rich imports, clipboard handling and nested links remain open.
 
 **G03e · Missing email object on a button · [#104](https://github.com/lukonik/ghostflare/issues/104) · 25 December 2026 · Open decision.** When the Owner removed only the email setting, Ghost retained the web field in Lexical but published all eight [post and page links](remediation/G03e-missing-button-email.md#published-edits). The Worker retained the previous revision for the six restricted, hidden or unrecognized settings and accepted both already-public controls. In the [paid newsletter comparison](remediation/G03e-missing-button-email.md#newsletters), the free subscriber received the link on Ghost alone. The comparison is complete. Changing the refusal or approving it as an exception needs a [maintainer decision](remediation/G03e-missing-button-email.md#access-decision).
@@ -242,6 +246,8 @@ Miniflare cannot encode GIFs and can return a still for an animated WebP. The [t
 The [Source templates](../apps/worker/src/source/) use the local upload URL and alt text supplied through the Admin API. Remote feature images, captions, the Admin picker and custom theme helpers remain open. Existing stored cards gain responsive attributes on access-checked web and Content API reads. Admin and RSS still show their stored HTML until the next save. The previous five-template Source upload from `72a6dec` upgrades in memory by whole-package hash. The feature-image partial is bundled.
 
 ### G05
+
+**G05i · Second page within a tag archive · [#356](https://github.com/lukonik/ghostflare/issues/356) · 2 January 2027.** The [bounded index query](remediation/G05i-second-page.md) now returns the second South pair without changing North pagination. Guests still receive no paid text. Other page expressions, settings and private preview remain open.
 
 **G05h · Published pages in navigation · [#347](https://github.com/lukonik/ghostflare/issues/347) · 30 December 2026.** The [primary menu](remediation/G05h-navigation-pages.md) now offers the published page by title or path. Keyboard and manual links reached the same destination. The Worker displays suggestions inline, moving the footer down.
 
@@ -493,6 +499,8 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 
 ### G10
 
+**G10c · Oversized newsletter destination · [#355](https://github.com/lukonik/ghostflare/issues/355) · 2 January 2027.** One [2,001-character tagged destination](remediation/G10c-newsletter-link-length.md) left all three Ghost links direct and an unused first registration. The Worker tracked both neighbors. Keep this difference, placement limits, scheduling and other database engines open.
+
 **G10b · Reported comments by member · [#328](https://github.com/lukonik/ghostflare/issues/328) · 30 December 2026.** The [ranking](remediation/G10b-reported-ranking.md) now counts a reported comment once and returns the same member, totals and empty range to three staff roles. Four other viewers receive 403. Keep other filters, error context, time zones and remaining statistics open.
 
 **G10b · Reported comments in staff rankings · [#315](https://github.com/lukonik/ghostflare/issues/315) · 29 December 2026.** The [role comparison](remediation/G10b-top-commenters.md) returned one reported commenter on Ghost for Owner, Administrator and Super Editor. The Worker returned an empty 404 for all six staff roles. Guest denial matched. Ranking and permissions remain open.
@@ -510,6 +518,8 @@ The local provider groups controlled user agents by UTC day. Actual ingestion, s
 The Worker counts existing members after submission confirmation. A click before confirmation may go uncounted. It tracks up to 200 eligible HTTP(S) placements of at most 2,000 characters each per rendered message. Personalized and unsubscribe links stay direct. Ghost can substitute a member UUID at redirect time. Link editing, broader filters, different audience segments sharing a destination, multiple editions, MySQL ratios and hosted volumes need further comparisons. See [G08](#g08) for delivery events and [G15](#g15) for Admin differences.
 
 ### G11
+
+**G11a · Active routing files · [#349](https://github.com/lukonik/ghostflare/issues/349) · 2 January 2027.** The [two-file export](remediation/G11a-active-routes.md) cleared all seven remaining #314 differences. Ordinary staff can read the default routes file. Only Owners and Administrators can export both files. Non-Latin title slugs, other components and large transfers remain open.
 
 **G11a · Routes-only site export · [#314](https://github.com/lukonik/ghostflare/issues/314) · 29 December 2026.** The [archive comparison](remediation/G11a-site-export-routes.md) found that Ghost returns both active YAML files exactly once for a single or repeated routes parameter. The Worker denies the guest but returns 404 for authenticated requests. Archive contents and settings preservation remain unverified on the Worker.
 

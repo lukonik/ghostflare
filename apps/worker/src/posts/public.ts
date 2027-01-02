@@ -522,7 +522,7 @@ async function renderPage(
     const tag = byPrimaryTag ? current?.primaryTag?.slug : query.tag;
     if (byPrimaryTag && !tag) return [];
     const { posts } = await repo.listPublic({
-      page: 1,
+      page: query.page ?? 1,
       limit: query.limit,
       reader: omitTiers && typeof reader === "object" ? { ...reader, omitTiers: true } : reader,
       tag,
