@@ -685,7 +685,7 @@
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
           297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360,
-          362, 363, 364, 369, 376
+          362, 363, 364, 369, 376, 377
         ],
         "operations": [
           {
@@ -2873,6 +2873,30 @@
             "target": "packages/parity/test/editor-shortcuts-escape.test.ts · Check the post revision and guest refusals before and after navigation.",
             "gaps": ["G15"],
             "issues": [376]
+          },
+          {
+            "path": "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+            "operation": "Switch the publication traffic metric in an end-aligned compact menu and restore trigger focus",
+            "classification": "port",
+            "target": "apps/worker/src/admin/analytics/traffic-metric-menu.tsx · Use the existing totals, colors and menu primitives.",
+            "gaps": ["G15"],
+            "issues": [377]
+          },
+          {
+            "path": "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+            "operation": "Keep the chosen series through the mobile boundary independently of desktop arrow activation",
+            "classification": "port",
+            "target": "apps/worker/src/admin/analytics/index.tsx · Share one selected metric across the menu, tabs and chart.",
+            "gaps": ["G15"],
+            "issues": [377]
+          },
+          {
+            "path": "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+            "operation": "Verify the traffic trigger, menu alignment, selection, date and daily tooltip on both sides of 640 pixels",
+            "classification": "adapt",
+            "target": "packages/parity/test/mobile-traffic-metrics.test.ts · Check keyboard cancellation, return and resize independently.",
+            "gaps": ["G15"],
+            "issues": [377]
           }
         ],
         "status": "in-progress",
@@ -2976,7 +3000,8 @@
           "#363 · G15f · migration/remediation/G15f-traffic-keyboard.md · Both sites displayed three visitors and seven views. The Worker lacked the phone menu and changed the desktop point from one to three on ArrowRight. Ghost waited for Enter.",
           "#364 · G16c · migration/remediation/G16c-admin-session-removal.md · Ghost cancelled without a request and confirmed with one 204. Both target browsers lost access. On the Worker the missing action and direct 404 left both signed in. The other member and Owner retained access.",
           "#369 · G02c · migration/remediation/G02c-draft-cancel.md · Both editors kept the local edit after a refused timed save and reconnect. Ghost offered cancellation and saved once after Retry and sign-in. The Worker repeated the refusal without a dialog.",
-          "#376 · G15g · migration/remediation/G15g-post-shortcuts.md · Ghost and the Worker showed 12, 7, 4 and 28 rows for a saved post. Escape and Close returned focus without saving. Both guest checks remained 404."
+          "#376 · G15g · migration/remediation/G15g-post-shortcuts.md · Ghost and the Worker showed 12, 7, 4 and 28 rows for a saved post. Escape and Close returned focus without saving. Both guest checks remained 404.",
+          "#377 · G15f · migration/remediation/G15f-traffic-menu.md · The original Worker had two tabs on a phone. Both sites now show one trigger with totals three and seven, and daily points one and three. The Worker retains the views tab on resize and changes series on desktop ArrowRight."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -3080,7 +3105,8 @@
           "#363 · G15f · migration/remediation/G15f-traffic-keyboard.md · Independent review added the missing strict desktop assertion and separate viewport labels. Paired review confirmed the selected total and plotted value can differ. Menu cancellation was reachable only on Ghost.",
           "#364 · G16c · migration/remediation/G16c-admin-session-removal.md · Review checked four independent contexts, identities and record reads. Paired detail captures show the missing action. The after-action reader views follow different operations.",
           "#369 · G02c · migration/remediation/G02c-draft-cancel.md · Independent code and visual review checked the unchanged revision and matched four editor stages. Recovery and reopening were observable only on Ghost. Challenge policy remains separate.",
-          "#376 · G15g · migration/remediation/G15g-post-shortcuts.md · Independent code and paired visual review checked entry, pane, Escape and Close. Surrounding settings and outer Escape differ. Mac display and actual shortcut execution remain unverified."
+          "#376 · G15g · migration/remediation/G15g-post-shortcuts.md · Independent code and paired visual review checked entry, pane, Escape and Close. Surrounding settings and outer Escape differ. Mac display and actual shortcut execution remain unverified.",
+          "#377 · G15f · migration/remediation/G15f-traffic-menu.md · Independent review separated strict desktop resize diagnostics from the consistent Worker series. Phone focus and chart values were checked separately from paired views. Desktop behavior and wider reporting remain open."
         ]
       }
     },
@@ -3630,11 +3656,32 @@
         "classification": "reuse",
         "target": "Announcement script. Compare published banners, absent settings, dismissal and local preview without a fetch.",
         "gaps": ["G17"],
-        "issues": [19],
-        "status": "planned",
-        "evidence": [],
+        "issues": [19, 382],
+        "status": "in-progress",
+        "evidence": [
+          "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Ghost showed the first notice to a free member, hid it across reload and showed its replacement. The Worker exposed no client or close control."
+        ],
         "review": [
-          "#19 · Publication details and menus do not exercise the announcement script. Its configuration, delivery and dismissal remain unverified for inventory reconciliation."
+          "#19 · Publication details and menus do not exercise the announcement script. Its configuration, delivery and dismissal remain unverified for inventory reconciliation.",
+          "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Independent review required a reproducible local build and matched captures. Paid viewers, other visibility choices, preview and Worker integration remain open."
+        ],
+        "operations": [
+          {
+            "path": "clients/announcement-bar/src/components/announcement-bar.tsx",
+            "operation": "Observe session dismissal across a reload and reappearance when only the notice changes",
+            "classification": "reuse",
+            "target": "packages/parity/test/free-announcement-dismissal.test.ts · Run a digest-checked client built from the pin on Ghost only.",
+            "gaps": ["G17"],
+            "issues": [382]
+          },
+          {
+            "path": "clients/announcement-bar/test/acceptance/app.test.tsx",
+            "operation": "Verify a fresh authorized read on reload and separate the absent Worker client from a successful close",
+            "classification": "adapt",
+            "target": "packages/parity/test/free-announcement-dismissal.test.ts · Compare separate viewers through the second announcement on the same public page.",
+            "gaps": ["G17"],
+            "issues": [382]
+          }
         ]
       }
     },
@@ -9551,7 +9598,8 @@
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
-          352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375
+          352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375, 379, 381,
+          382
         ],
         "operations": [
           {
@@ -18078,6 +18126,94 @@
             "target": "packages/parity/test/staff-comment-notifications-api.test.ts · Recheck both accounts and separate rejected profile changes from valid combined saves.",
             "gaps": ["G15"],
             "issues": [375]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Read ordered snapshots for a single draft at the requested saved version without applying a webhook cutoff",
+            "classification": "replace",
+            "target": "packages/database/src/post-revisions.ts · Guard the draft version, pin retained IDs and load each document separately.",
+            "gaps": ["G15"],
+            "issues": [379]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/schemas/api-contracts/admin/posts.ts",
+            "operation": "Expose revision fields only on the explicit Admin draft detail relation",
+            "classification": "port",
+            "target": "apps/worker/src/posts/admin.ts · Preserve ordinary detail reads and existing credential checks.",
+            "gaps": ["G15"],
+            "issues": [379]
+          },
+          {
+            "path": "ghost/core/server/models/post-revision.js",
+            "operation": "Remove the writer reference and include a private profile only for nested author requests",
+            "classification": "port",
+            "target": "apps/worker/src/posts/revision-read.ts · Stream one snapshot at a time with the current staff projection minus its URL.",
+            "gaps": ["G15"],
+            "issues": [379]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/post-fields.test.ts",
+            "operation": "Check draft revision projections across sessions, staff keys, a legacy integration and denied readers",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-revision-read.test.ts · Compare both posts, exact keys and a saved false preference.",
+            "gaps": ["G15"],
+            "issues": [379]
+          },
+          {
+            "path": "ghost/core/server/lib/post-revisions.ts",
+            "operation": "Verify oldest-first order of the two stored versions independently of editor preview availability",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-history-preview.test.ts · Compare the relation with the saved drafts and keep the separate missing control visible.",
+            "gaps": ["G15"],
+            "issues": [379]
+          },
+          {
+            "path": "ghost/core/server/services/recommendations/service/recommendation-controller.ts",
+            "operation": "Distinguish an anonymous click from a verified free reader on the same recommendation",
+            "classification": "adapt",
+            "target": "packages/parity/test/recommendation-clicks.test.ts · Compare the two POST responses without navigating to the destination.",
+            "gaps": ["G17"],
+            "issues": [381]
+          },
+          {
+            "path": "ghost/core/server/services/recommendations/service/recommendation-service.ts",
+            "operation": "Verify recommendation and member identity after each click without adding a subscription",
+            "classification": "adapt",
+            "target": "packages/parity/test/recommendation-clicks.test.ts · Check exact per-reader and total changes in isolated storage.",
+            "gaps": ["G17"],
+            "issues": [381]
+          },
+          {
+            "path": "ghost/test/e2e-api/members/recommendations.test.js",
+            "operation": "Retain the unrelated directory entry and empty subscription history while measuring missing click writes",
+            "classification": "adapt",
+            "target": "packages/parity/test/recommendation-clicks.test.ts · Preserve strict reference outcomes and check both missing writes separately.",
+            "gaps": ["G17"],
+            "issues": [381]
+          },
+          {
+            "path": "ghost/core/frontend/helpers/ghost_head.js",
+            "operation": "Check the announcement bootstrap and same-site endpoint after a free-only Owner edit",
+            "classification": "adapt",
+            "target": "packages/parity/test/free-announcement-dismissal.test.ts · Inspect the emitted attributes and serve only the pinned local client.",
+            "gaps": ["G17"],
+            "issues": [382]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/announcements.js",
+            "operation": "Compare guest and verified free audience responses before and after replacing the announcement body",
+            "classification": "adapt",
+            "target": "packages/parity/test/free-announcement-dismissal.test.ts · Require isolated API reads and check the independent settings readback.",
+            "gaps": ["G17"],
+            "issues": [382]
+          },
+          {
+            "path": "ghost/test/e2e-api/members/announcement.test.js",
+            "operation": "Check the empty guest announcement envelope separately from a missing members route",
+            "classification": "adapt",
+            "target": "packages/parity/test/free-announcement-dismissal.test.ts · Check private, non-stored responses where a client can load them.",
+            "gaps": ["G17"],
+            "issues": [382]
           }
         ],
         "status": "in-progress",
@@ -18331,7 +18467,10 @@
           "#370 · G02e · migration/remediation/G02e-negative-voters.md · Ghost returned a private page with both negative voters. The Worker Owner received a bare 404. Guest and member reads returned private 403 on both. Totals were unchanged.",
           "#372 · G09e · migration/remediation/G09e-tag-added.md · Ghost registered tag.added and sent one signed callback. The Worker returned 422 and kept only the supported post hook. Both allowed the tag changes and final cleanup.",
           "#374 · G17b · migration/remediation/G17b-disabled-installations.md · Both guests received private 403 JSON. The Owner received typed private 404 JSON on Ghost and a bodyless 404 without media or cache headers on the Worker.",
-          "#375 · G15b · migration/remediation/G15b-staff-comments-api.md · The Worker originally echoed true. Both sites now save false and true for the selected Administrator, preserve omissions and reject invalid combined changes. A populated 203-row upgrade retained all earlier columns."
+          "#375 · G15b · migration/remediation/G15b-staff-comments-api.md · The Worker originally echoed true. Both sites now save false and true for the selected Administrator, preserve omissions and reject invalid combined changes. A populated 203-row upgrade retained all earlier columns.",
+          "#379 · G15c · migration/remediation/G15c-draft-revision-read.md · All four include choices agreed for fifteen credential cases. The separate large draft retained its writer and false Comments setting. A rotated snapshot failed instead of substituting another draft. The Worker still lacks the editor control.",
+          "#381 · G17e · migration/remediation/G17e-recommendation-clicks.md · Ghost recorded a null member and then the verified reader. The Worker returned 404 twice with no rows. No second recommendation or subscription changed.",
+          "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Ghost saved the audience and served only the free reader. The Worker omitted all three fields and returned an empty 404 for each direct read."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -18582,7 +18721,10 @@
           "#370 · G02e · migration/remediation/G02e-negative-voters.md · Independent review checked the absent route, voter identities and denial privacy. The separate reporter assertion still fails on Ghost when location lookup fails.",
           "#372 · G09e · migration/remediation/G09e-tag-added.md · Independent review checked the loopback receiver, exact body signature, registration branches and the two 1.1 second observations. Delivery on the Worker was unreachable.",
           "#374 · G17b · migration/remediation/G17b-disabled-installations.md · Independent review distinguished the fallback and suggested a stronger credential screen and active status check. Enabled installation permissions were outside the comparison.",
-          "#375 · G15b · migration/remediation/G15b-staff-comments-api.md · Independent review checked D1 defaults, role guards, atomicity and cache safety. The missing profile tab, concurrent changes and notification delivery remain open."
+          "#375 · G15b · migration/remediation/G15b-staff-comments-api.md · Independent review checked D1 defaults, role guards, atomicity and cache safety. The missing profile tab, concurrent changes and notification delivery remain open.",
+          "#379 · G15c · migration/remediation/G15c-draft-revision-read.md · Independent review checked role and projection boundaries, private caching, retained IDs and the separate webhook cutoff. Mixed relations, simultaneous changes, hosted capacity and restoration remain open.",
+          "#381 · G17e · migration/remediation/G17e-recommendation-clicks.md · Independent review checked session isolation and SQL constraints. Failed storage checks have separate sanitized diagnostics. The absent route leaves authorization and implementation open.",
+          "#382 · G17c · migration/remediation/G17c-announcement-dismissal.md · Independent review prompted explicit default and automatic cache checks. Missing Worker settings and responses leave the audience gate unverified."
         ]
       }
     },

@@ -703,6 +703,10 @@ Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/serv
 
 ### G15
 
+**G15c · Admin draft revision reads · [#379](https://github.com/lukonik/ghostflare/issues/379) · 2 January 2027.** The [private draft detail](remediation/G15c-draft-revision-read.md) now returns ordered saved versions with optional authors. Webhook delivery keeps its original cutoff. Post history is still missing from Worker settings.
+
+**G15f · Phone traffic menu · [#377](https://github.com/lukonik/ghostflare/issues/377) · 2 January 2027.** The [compact menu](remediation/G15f-traffic-menu.md) now switches metrics and returns focus. The Worker keeps the selected label aligned with the plotted series at desktop widths. Ghost resets its tab on resize and waits for Enter after an arrow. Both differences remain visible.
+
 **G15g · The Post settings shortcut reference · [#376](https://github.com/lukonik/ghostflare/issues/376) · 2 January 2027.** The [four shortcut groups](remediation/G15g-post-shortcuts.md) now open on the Worker. Escape and Close return focus to the same row without a post write. Parent dismissal and styling still differ. Actual shortcuts remain separate.
 
 **G15b · Persisting staff Comments notices · [#375](https://github.com/lukonik/ghostflare/issues/375) · 2 January 2027.** The [authorized profile edit](remediation/G15b-staff-comments-api.md) now retains the Comments preference through reload and a fresh sign-in. The Worker profile still lacks the Email Notifications tab. Delivery remains untested.
@@ -1251,6 +1255,10 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17c · Free member announcement dismissal · [#382](https://github.com/lukonik/ghostflare/issues/382) · 2 January 2027.** Ghost [kept the notice hidden](remediation/G17c-announcement-dismissal.md) in the same tab until the content changed. The Worker omitted the settings, route and script. Its missing banner cannot verify dismissal or audience selection.
+
+**G17e · Recommendation click attribution · [#381](https://github.com/lukonik/ghostflare/issues/381) · 2 January 2027.** The [isolated click check](remediation/G17e-recommendation-clicks.md) found two empty 204 responses and two attributed rows on Ghost. The Worker returned two empty 404s and stored no events. The directory still works. The click route remains open.
 
 **G17b · The installation list with apps disabled · [#374](https://github.com/lukonik/ghostflare/issues/374) · 2 January 2027.** Both sites [refused a guest before the Owner read](remediation/G17b-disabled-installations.md). Only Ghost returned a private typed 404 for the Owner. The Worker lacks this route. Enabled apps and installation remain separate.
 

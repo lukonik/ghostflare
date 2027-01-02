@@ -12214,6 +12214,110 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 377,
+    finding: "G15f",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+        "Switch the publication traffic metric in an end-aligned compact menu and restore trigger focus",
+      ],
+      [
+        "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+        "Keep the chosen series through the mobile boundary independently of desktop arrow activation",
+      ],
+      [
+        "clients/admin/src/analytics/views/stats/web/components/web-kpis.tsx",
+        "Verify the traffic trigger, menu alignment, selection, date and daily tooltip on both sides of 640 pixels",
+      ],
+    ],
+  },
+  {
+    issue: 379,
+    finding: "G15c",
+    group: "ghost",
+    tests: ["draft-revision-read.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/models/post.js",
+        "Read ordered snapshots for a single draft at the requested saved version without applying a webhook cutoff",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/schemas/api-contracts/admin/posts.ts",
+        "Expose revision fields only on the explicit Admin draft detail relation",
+      ],
+      [
+        "ghost/core/server/models/post-revision.js",
+        "Remove the writer reference and include a private profile only for nested author requests",
+      ],
+      [
+        "ghost/test/e2e-api/admin/post-fields.test.ts",
+        "Check draft revision projections across sessions, staff keys, a legacy integration and denied readers",
+      ],
+      [
+        "ghost/core/server/lib/post-revisions.ts",
+        "Verify oldest-first order of the two stored versions independently of editor preview availability",
+      ],
+    ],
+  },
+  {
+    issue: 381,
+    finding: "G17e",
+    group: "ghost",
+    tests: ["recommendation-clicks.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/recommendations/service/recommendation-controller.ts",
+        "Distinguish an anonymous click from a verified free reader on the same recommendation",
+      ],
+      [
+        "ghost/core/server/services/recommendations/service/recommendation-service.ts",
+        "Verify recommendation and member identity after each click without adding a subscription",
+      ],
+      [
+        "ghost/test/e2e-api/members/recommendations.test.js",
+        "Retain the unrelated directory entry and empty subscription history while measuring missing click writes",
+      ],
+    ],
+  },
+  {
+    issue: 382,
+    finding: "G17c",
+    group: "ghost",
+    tests: ["free-announcement-dismissal.test.ts"],
+    operations: [
+      [
+        "ghost/core/frontend/helpers/ghost_head.js",
+        "Check the announcement bootstrap and same-site endpoint after a free-only Owner edit",
+      ],
+      [
+        "ghost/core/server/api/endpoints/announcements.js",
+        "Compare guest and verified free audience responses before and after replacing the announcement body",
+      ],
+      [
+        "ghost/test/e2e-api/members/announcement.test.js",
+        "Check the empty guest announcement envelope separately from a missing members route",
+      ],
+    ],
+  },
+  {
+    issue: 382,
+    finding: "G17c",
+    group: "clients/announcement-bar",
+    tests: [],
+    operations: [
+      [
+        "clients/announcement-bar/src/components/announcement-bar.tsx",
+        "Observe session dismissal across a reload and reappearance when only the notice changes",
+      ],
+      [
+        "clients/announcement-bar/test/acceptance/app.test.tsx",
+        "Verify a fresh authorized read on reload and separate the absent Worker client from a successful close",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

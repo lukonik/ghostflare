@@ -110,6 +110,8 @@ const check = (modules = saved.modules, tests = files, later = laterFindings) =>
       "G16f",
       "G17a",
       "G17b",
+      "G17c",
+      "G17e",
       "G18a",
       "G18c",
     ]),
@@ -701,6 +703,11 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G17b", 374, "ghost", ["app-installations-disabled.test.ts"], 3],
   ["G15b", 375, "ghost", ["staff-comment-notifications-api.test.ts"], 5],
   ["G15g", 376, "clients/admin", [], 4],
+  ["G15f", 377, "clients/admin", [], 3],
+  ["G15c", 379, "ghost", ["draft-revision-read.test.ts"], 5],
+  ["G17e", 381, "ghost", ["recommendation-clicks.test.ts"], 3],
+  ["G17c", 382, "ghost", ["free-announcement-dismissal.test.ts"], 3],
+  ["G17c", 382, "clients/announcement-bar", [], 2],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

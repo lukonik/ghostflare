@@ -2,6 +2,8 @@
 
 2 January 2027 · [#363](https://github.com/lukonik/ghostflare/issues/363) · Phase 8.5 · Requires #37 and #38 · [Open scope](../gaps.md#g15)
 
+The [phone menu update](G15f-traffic-menu.md) now requires one compact selector on both sites. The original results below predate that change. The desktop activation difference remains open.
+
 ## What the comparison showed
 
 The Owner opened Web traffic at 390 × 844 and 1280 × 900. Both sites displayed Last 30 days, October 20 through November 18, 2026 UTC. Local guest visits produced three unique visitors and seven views in range. Hovering November 16 gave one visitor or three views. Neither document overflowed horizontally.

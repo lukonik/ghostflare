@@ -93,7 +93,7 @@ test("An Owner previews the older draft without replacing the current save", asy
       expect(saved).toMatchObject({ id, ...latest, status: "draft" });
       expect(Date.parse(saved.updated_at)).toBeGreaterThan(Date.parse(draft.updated_at));
 
-      // Independently verify both stored versions, even when the Admin read omits history.
+      // Independently verify both stored versions before and after the editor visit.
       async function checkStorage() {
         if ("db" in site) {
           const rows = await site.db
@@ -119,11 +119,15 @@ test("An Owner previews the older draft without replacing the current save", asy
       const before = await read();
       const current = { id, ...latest, status: "draft", updated_at: saved.updated_at };
       expect(before).toMatchObject(current);
-      expect.soft(Object.hasOwn(before, "post_revisions"), "Admin history relation").toBe(!missing);
-      expect
-        .soft(before.post_revisions?.length, "Admin history projection")
-        .toBe(missing ? undefined : 2);
+      expect.soft(Object.hasOwn(before, "post_revisions"), "Admin history relation").toBe(true);
+      expect.soft(before.post_revisions?.length, "Admin history projection").toBe(2);
       if (before.post_revisions) {
+        const versions = before.post_revisions.slice();
+        if (mode === "changed-order") versions.reverse();
+        expect(
+          versions.map((row) => row.title === first.title),
+          "Oldest draft first",
+        ).toEqual([true, false]);
         expect(before.post_revisions).toMatchObject(
           [first, latest].map((doc) => ({
             ...doc,

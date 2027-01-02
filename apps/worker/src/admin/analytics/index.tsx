@@ -19,6 +19,7 @@ import { newsletterPolling, postAnalyticsUrl, useReportNewsletters } from "./new
 import { PostNewsletterReport } from "./newsletter-post";
 import { PublicationNewsletters } from "./newsletters";
 import { RepublicationDialog } from "./republication-dialog";
+import { metrics, TrafficMetricMenu, type TrafficMetric } from "./traffic-metric-menu";
 
 const ranges = [
   { value: "1", label: "Today", period: "today" },
@@ -34,16 +35,6 @@ const contentKinds = [
   { value: "all", label: "Posts & pages", title: "Top content", description: "posts or pages" },
   { value: "post", label: "Posts", title: "Top posts", description: "posts" },
   { value: "page", label: "Pages", title: "Top pages", description: "pages" },
-] as const;
-
-const metrics = [
-  {
-    value: "visits",
-    label: "Unique visitors",
-    color: "bg-[#7bd4ff]",
-    testId: "unique-visitors-kpi",
-  },
-  { value: "pageviews", label: "Total views", color: "bg-[#77d6e4]", testId: "total-views-kpi" },
 ] as const;
 
 const card = "rounded-xl border border-black/[.09] bg-white";
@@ -108,8 +99,34 @@ function EmptyVisitors({ period, detail = false }: { period: string; detail?: bo
 }
 
 function WebGraph({ rows, today, post }: { rows: WebMetric[]; today: boolean; post: boolean }) {
+  const [metric, setMetric] = useState<TrafficMetric>("visits");
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const compact = window.matchMedia("(width < 640px)");
+    const update = () => setPhone(compact.matches);
+    update();
+    compact.addEventListener("change", update);
+    return () => compact.removeEventListener("change", update);
+  }, []);
+
+  if (phone && !post) {
+    return (
+      <div data-testid="web-graph" className={card}>
+        <TrafficMetricMenu rows={rows} value={metric} onChange={setMetric} />
+        <TrafficChart rows={rows} metric={metric} today={today} />
+      </div>
+    );
+  }
+
   return (
-    <Tabs defaultValue="visits" data-testid="web-graph" className={card}>
+    <Tabs
+      value={metric}
+      onValueChange={(value) => {
+        if (value) setMetric(value);
+      }}
+      data-testid="web-graph"
+      className={card}
+    >
       <TabsList
         aria-label="Web traffic metrics"
         className="grid grid-cols-2 border-b border-black/[.09]"

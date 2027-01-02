@@ -23,6 +23,7 @@ import { blankDocument, lexicalFromHtml, lexicalFromMobiledoc, renderLexical } f
 import { resolveCardUrls } from "./card-html";
 import { emptyLexicalError, invalidPost, postSchemaError } from "./post-validation";
 import { listingOptions, listingPagination, listingError, projectListing } from "./listing";
+import { draftRevisionResponse, revisionInclude } from "./revision-read";
 import { contentText } from "./plaintext";
 import { slugify } from "./slug";
 import { afterPublication, postNewsletters, publicationEmail } from "./newsletter";
@@ -304,7 +305,18 @@ export async function adminPosts(
     return response;
   }
   if (request.method === "GET") {
-    if (existing) return show(existing);
+    if (existing) {
+      const include =
+        id && type === "post" && existing.status === "draft"
+          ? revisionInclude(searchParams)
+          : undefined;
+      if (!include) return show(existing);
+      // An explicit revision include replaces the default relations. In
+      // particular, never return a byline as a substitute for a saved writer.
+      const newsletters = await postNewsletters(env, [existing]);
+      const detail = serialize(existing, origin, new Map(), formats, [], newsletters);
+      return draftRevisionResponse(env, origin, existing, detail, include);
+    }
     const options = listingOptions(searchParams, resource, "admin");
     if (options instanceof Response) return options;
     const { page, limit, query, include, fields } = options;

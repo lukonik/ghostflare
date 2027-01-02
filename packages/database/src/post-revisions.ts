@@ -87,13 +87,64 @@ export function revisionAuthor(
   ];
 }
 
-// Private webhook payloads only. Never substitute revisions made after
-// the saved post that caused this delivery.
-export async function listPostRevisions(
+// A recovery snapshot may be newer than the last edit. Pin the ordered
+// IDs at the requested draft version, independently of the webhook cutoff.
+// A left join distinguishes an empty history from a stale or missing draft.
+async function draftHistory(binding: D1Database, postId: string, updatedAt: string) {
+  const { results } = await binding
+    .prepare(`SELECT r.id, r.author_id FROM posts p
+      LEFT JOIN post_revisions r ON r.post_id = p.id
+      WHERE p.id = ? AND p.type = 'post' AND p.status = 'draft' AND p.updated_at = ?
+      ORDER BY r.created_at`)
+    .bind(postId, updatedAt)
+    .all<{ id: string | null; author_id: string | null }>();
+  if (!results.length) return null;
+  const db = drizzle(binding);
+  // Retention can evict a revision during a read. Never substitute the
+  // row at its former offset or return a silently shortened history.
+  async function read(id: string) {
+    const row = await db
+      .select()
+      .from(revisions)
+      .where(and(eq(revisions.post_id, postId), eq(revisions.id, id)))
+      .get();
+    if (!row) throw new Error("Revision unavailable");
+    return {
+      ...row,
+      created_at: row.created_at.replace(/\.\d{3}Z$/, ".000Z"),
+      created_at_ts: Date.parse(row.created_at),
+      feature_image_caption: null,
+    };
+  }
+  return results.flatMap(({ id, author_id }) =>
+    id === null ? [] : [{ author_id, read: () => read(id) }],
+  );
+}
+
+type DraftRead = { kind: "draft"; updatedAt: string };
+export function listPostRevisions(
+  binding: D1Database,
+  postId: string,
+  request: DraftRead,
+): ReturnType<typeof draftHistory>;
+export function listPostRevisions(
   binding: D1Database,
   postId: string,
   throughUpdatedAt: string,
+): ReturnType<typeof webhookHistory>;
+export function listPostRevisions(
+  binding: D1Database,
+  postId: string,
+  request: string | DraftRead,
 ) {
+  return typeof request === "string"
+    ? webhookHistory(binding, postId, request)
+    : draftHistory(binding, postId, request.updatedAt);
+}
+
+// Private webhook payloads only. Never substitute revisions made after
+// the saved post that caused this delivery.
+async function webhookHistory(binding: D1Database, postId: string, throughUpdatedAt: string) {
   const rows = await drizzle(binding)
     .select()
     .from(revisions)

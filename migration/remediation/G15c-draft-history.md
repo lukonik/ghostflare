@@ -6,6 +6,8 @@
 
 The [pinned acceptance test](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/editor/editor-settings-post-history.acceptance.test.tsx) exercises the history panel. [Revision entries](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/editor/settings/post-history.ts) order the list for the [modal](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/clients/admin/src/editor/settings/post-history-modal.tsx). The [Admin contract](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/api/endpoints/utils/serializers/output/schemas/api-contracts/admin/posts.ts) projects revisions and optional authors. Compare the [Worker read](../../apps/worker/src/posts/admin.ts), [revision storage](../../packages/database/src/post-revisions.ts) and [settings](../../apps/worker/src/admin/editor/post-settings.tsx).
 
+The [later Admin read](G15c-draft-revision-read.md) now supplies both snapshots on the Worker. The missing editor control remains open. The results below describe the earlier comparison.
+
 ## Results
 
 The [paired test](../../packages/parity/test/draft-history-preview.test.ts) created a private Lexical draft A, aged only the first snapshot timestamp by 11 minutes to cross the [snapshot interval](https://github.com/TryGhost/Ghost/blob/a52d8d396e3f39618fc704244f0bf5e925f25dd5/ghost/core/server/lib/post-revisions.ts) and saved B using A’s current revision. No history row was inserted by the fixture. Independent SQLite and D1 checks found A then B with both original titles, bodies and draft states before and after the visit.

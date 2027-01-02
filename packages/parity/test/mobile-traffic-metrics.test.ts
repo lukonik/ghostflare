@@ -69,7 +69,7 @@ async function focused(item: Locator) {
 async function capture(page: Page, scene: string) {
   await page.screenshot({
     animations: "disabled",
-    path: `test-results/mobile-traffic-metrics/${worker ? "worker" : "ghost"}-${scene}.png`,
+    path: `${process.env.PARITY_CAPTURE ?? "test-results/mobile-traffic-metrics"}/${worker ? "worker" : "ghost"}-${scene}.png`,
   });
 }
 
@@ -85,7 +85,7 @@ async function checkMetric(
     ? graph.getByRole("button", { name: new RegExp(name) })
     : graph.getByRole("tab", { name: new RegExp(name), selected: true });
   await selected.waitFor();
-  if (scene !== "initial" || !dropdown) await focused(selected);
+  if (!scene.startsWith("resize-") && (scene !== "initial" || !dropdown)) await focused(selected);
   expect(await page.getByRole("menu").count()).toBe(0);
   if (dropdown) expect(await selected.getAttribute("aria-expanded")).toBe("false");
   const period = page
@@ -137,8 +137,7 @@ async function tabs(page: Page) {
   await focused(second);
   // The pinned tabs update their own selection on arrows, while Web KPIs
   // changes its series on click. Observe the two states independently.
-  const fallback = page.viewportSize()?.width === phone.width;
-  const immediate = worker && (fallback || mode !== "strict");
+  const immediate = worker && mode !== "strict";
   await checkMetric(page, "arrow", views, false, immediate ? views : visitors);
   await second.press("Enter");
   await checkMetric(page, "views", views, false);
@@ -161,15 +160,49 @@ async function selector(page: Page) {
   };
   await checkMetric(page, "initial", visitors, true);
   await open(views);
+  const menu = page.getByRole("menu");
+  expect(await menu.getByRole("menuitem").allTextContents()).toEqual([visitors, views]);
+  const button = await trigger.boundingBox();
+  assert(button);
+  const popup = await menu.boundingBox();
+  assert(popup);
+  expect(Math.abs(button.x + button.width - popup.x - popup.width)).toBeLessThan(12);
+  expect(Math.abs(popup.y - button.y - button.height)).toBeLessThan(12);
   await capture(page, "phone-menu");
   await page.keyboard.press("Escape");
   await checkMetric(page, "cancelled", visitors, true);
   await open(views);
   await page.keyboard.press("Enter");
   await checkMetric(page, "views", views, true);
+  await resize(page);
   await open(visitors);
   await page.keyboard.press("Enter");
   await checkMetric(page, "returned", visitors, true);
+}
+
+async function resize(page: Page) {
+  const graph = page.getByTestId("web-graph");
+  for (const width of [639, 640, desktop.width, phone.width]) {
+    const compact = width < 640;
+    await page.setViewportSize({
+      width,
+      height: width === desktop.width ? desktop.height : phone.height,
+    });
+    await expect
+      .poll(async () => ({
+        buttons: await graph.getByRole("button").count(),
+        tabs: await graph.getByRole("tab").count(),
+      }))
+      .toEqual(compact ? { buttons: 1, tabs: 0 } : { buttons: 0, tabs: 2 });
+    // Ghost's tablist retains its own initial selection when the phone menu
+    // changes the series. Keep the Worker label in sync with the displayed series.
+    const selected = compact || worker ? views : visitors;
+    await checkMetric(page, "resize-" + width, selected, compact, views);
+    if (!compact && mode === "strict") {
+      const tab = graph.getByRole("tab", { selected: true });
+      expect.soft(await tab.innerText(), "Selected tab at " + width).toContain(visitors);
+    }
+  }
 }
 
 test("switches Web traffic metrics by keyboard on phone and desktop", async () => {
@@ -195,13 +228,8 @@ test("switches Web traffic metrics by keyboard on phone and desktop", async () =
         if (viewport === phone) {
           const observed =
             mode === "changed" ? { ...controls, buttons: 1 - controls.buttons } : controls;
-          expect
-            .soft(observed, "phone metric controls")
-            .toEqual(
-              worker && mode !== "strict" ? { buttons: 0, tabs: 2 } : { buttons: 1, tabs: 0 },
-            );
-          if (controls.buttons) await selector(page);
-          else await tabs(page);
+          expect.soft(observed, "phone metric controls").toEqual({ buttons: 1, tabs: 0 });
+          await selector(page);
         } else {
           expect(controls).toEqual({ buttons: 0, tabs: 2 });
           await tabs(page);
