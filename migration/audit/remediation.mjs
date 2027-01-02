@@ -12738,6 +12738,114 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 394,
+    finding: "G15a",
+    group: "clients/admin",
+    tests: ["admin-site-role.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/layout/app-sidebar/nav-main.tsx",
+        "Compare the internal Site link and separate external action for an Owner and an Administrator at two widths",
+      ],
+      [
+        "clients/admin/src/layout/app-sidebar/user-menu.tsx",
+        "Check where a Contributor finds the external site action without opening it",
+      ],
+      [
+        "clients/admin/src/view-site/view-site.acceptance.test.tsx",
+        "Compare direct Contributor Site navigation with the public headline, frame, Back and keyboard focus",
+      ],
+    ],
+  },
+  {
+    issue: 400,
+    finding: "G15g",
+    group: "clients/admin",
+    tests: ["shortcut-validation-focus.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/editor/editor-settings-authors.acceptance.test.tsx",
+        "Remove the only draft author, invoke Preview and verify the visible error before opening Keyboard shortcuts",
+      ],
+      [
+        "clients/admin/src/editor/settings/post-settings-sidebar.tsx",
+        "Check whether a pending author error is revealed from the shortcuts pane after Preview",
+      ],
+      [
+        "clients/admin/src/editor/settings/focus-settings-field.ts",
+        "Compare author focus separately from draft writes, recovery and private reads",
+      ],
+    ],
+  },
+  {
+    issue: 401,
+    finding: "G09e",
+    group: "ghost",
+    tests: ["tag-edited-webhook.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/tags.js",
+        "Queue an edit callback only after the direct tag write returns a committed row",
+      ],
+      [
+        "ghost/core/server/models/tag.js",
+        "Suppress edit delivery if either saved version is internal or the public fields did not change",
+      ],
+      [
+        "ghost/core/server/services/webhooks/listen.js",
+        "Allow tag.edited registration independently of tag.added and keep the existing target checks",
+      ],
+      [
+        "ghost/core/server/services/webhooks/serialize.js",
+        "Pair the committed Admin tag with only its changed prior fields and previous timestamp",
+      ],
+      [
+        "ghost/test/e2e-webhooks/tags.test.js",
+        "Check separate signed creation and edit receipts for a stable slug and silence after refusal and removal",
+      ],
+    ],
+  },
+  {
+    issue: 402,
+    finding: "G17b",
+    group: "ghost",
+    tests: ["app-installations-slash.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/web/api/endpoints/admin/routes.js",
+        "Exercise only the disabled installation list with and without a trailing slash and query",
+      ],
+      [
+        "ghost/core/server/web/api/endpoints/admin/middleware.js",
+        "Verify Owner and Editor identity separately from guest and signed-out denials before canonicalization",
+      ],
+      [
+        "ghost/core/server/web/shared/middleware/pretty-urls.js",
+        "Compare exact relative redirects, cache policy, media and body without following an installation redirect",
+      ],
+    ],
+  },
+  {
+    issue: 404,
+    finding: "G16d",
+    group: "ghost",
+    tests: [],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/input/tiers.js",
+        "Normalize an explicit null trial for creation without supplying an omitted edit field",
+      ],
+      [
+        "ghost/core/server/services/tiers/tier.js",
+        "Check numeric values, null, absence and nonnumeric refusals in the shared tier input",
+      ],
+      [
+        "ghost/test/e2e-api/admin/tiers.test.js",
+        "Require matching null trial creation and reread with independent directory and permission controls",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

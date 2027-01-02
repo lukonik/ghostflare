@@ -24,19 +24,14 @@ const tierFields = z
     currency: z.string(),
     monthly_price: z.number().nullable(),
     yearly_price: z.number().nullable(),
-    trial_days: z.number(),
+    // Ghost maps explicit null to zero on both writes. Omission keeps a saved trial.
+    trial_days: z
+      .number()
+      .nullable()
+      .transform((days) => days ?? 0),
   })
   .partial();
 export const tierBody = z.object({ tiers: z.tuple([tierFields]) });
-// Ghost's trialDays setter clears an explicit null. Omission keeps the saved value.
-const editFields = tierFields.extend({
-  trial_days: z
-    .number()
-    .nullable()
-    .transform((days) => days ?? 0)
-    .optional(),
-});
-export const editTierBody = z.object({ tiers: z.tuple([editFields]) });
 
 function serialize(tier: Tier) {
   const { currency, monthly_price, yearly_price, ...common } = tier;
@@ -106,7 +101,7 @@ export async function adminTiers(ctx: StaffContext, staff: AdminIdentity, id?: s
     return refused();
   const input = await readBody(request);
   if (input instanceof Response) return input;
-  const parsed = (id ? editTierBody : tierBody).safeParse(input);
+  const parsed = tierBody.safeParse(input);
   const invalid = (context?: string) =>
     failure(
       422,

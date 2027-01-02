@@ -148,7 +148,7 @@ export async function adminTags(
   request: Request,
   env: StaffEnv,
   staff: AdminIdentity,
-  onAdded: (tag: Tag) => void,
+  onChange: (before: Tag | null, saved: Tag) => void,
 ) {
   const url = new URL(request.url);
   if (request.method === "GET") return readTags(url, env, true);
@@ -217,10 +217,9 @@ export async function adminTags(
         },
       ],
     });
-    if (!existing) {
+    if (!existing)
       response.headers.set("Location", url.origin + "/ghost/api/admin/tags/" + saved.id + "/");
-      onAdded(saved);
-    }
+    onChange(existing, saved);
     response.headers.set("X-Cache-Invalidate", "/*");
     return response;
   } catch (error) {

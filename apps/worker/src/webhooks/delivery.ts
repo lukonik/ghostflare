@@ -4,9 +4,11 @@ import {
   findWebhooksByEvent,
   isWebhookCurrent,
   recordWebhookResult,
+  sharingFields,
   type Post,
-  type Tag,
   type ScheduledPublication,
+  type SharingFields,
+  type Tag,
   type WebhookTarget,
 } from "@ghostflare/database";
 import type { StaffEnv } from "../auth/staff";
@@ -96,15 +98,26 @@ function failed() {
   console.warn("Could not complete a webhook delivery.");
 }
 
-export async function notifyTagAdded(env: StaffEnv, tag: Tag) {
-  // Use the committed visibility. A leading # overrides an explicit public input.
-  if (!env.ADMIN_ORIGIN || tag.visibility !== "public") return;
+export async function notifyTagChange(env: StaffEnv, before: Tag | null, saved: Tag) {
+  // A leading # overrides public input. Neither side may expose an internal tag.
+  if (!env.ADMIN_ORIGIN || saved.visibility !== "public") return;
+  if (before && (before.id !== saved.id || before.visibility !== "public")) return;
   try {
-    const event = "tag.added";
+    const previous: Record<string, string | null> = {};
+    if (before) {
+      // Ghost selects changed model columns, excluding computed URLs and post counts.
+      const sharing = Object.keys(sharingFields(before)) as (keyof SharingFields)[];
+      for (const key of ["name", "slug", "description", ...sharing] as const) {
+        if (before[key] !== saved[key]) previous[key] = before[key];
+      }
+      if (!Object.keys(previous).length) return;
+      previous.updated_at = before.updatedAt;
+    }
+    const event = before ? "tag.edited" : "tag.added";
     const hooks = await findWebhooksByEvent(env.DB, event);
     if (!hooks.length) return;
-    const current = serializeTag(tag, new URL(env.ADMIN_ORIGIN).origin, true);
-    const body = JSON.stringify({ event, tag: { current, previous: {} } });
+    const current = serializeTag(saved, new URL(env.ADMIN_ORIGIN).origin, true);
+    const body = JSON.stringify({ event, tag: { current, previous } });
     for (const hook of hooks) await send(env, hook, body).catch(failed);
   } catch {
     failed();

@@ -2,7 +2,7 @@ import type { APIResponse } from "playwright";
 import { expect, test } from "vitest";
 import { inviteAuthor } from "../author-helpers";
 import { fixture } from "../fixture";
-import { admin, withMemberPublication, worker } from "../member-helpers";
+import { admin, withMemberPublication } from "../member-helpers";
 
 const tiers = admin + "tiers/";
 const mode = import.meta.env.MODE;
@@ -88,18 +88,6 @@ test("Creating unconnected tiers preserves the trial on each distinct tier", asy
         const created = await observe(await owner.post(tiers, options));
         const copy = { ...created };
         if (label === "Zero" && mode === "changed-create") copy.status = 422;
-        if (label === "Null" && worker && mode !== "strict") {
-          expect(copy.status, label + " creation").toBe(422);
-          expect(copy.invalidation).toBeUndefined();
-          expect(copy.body.errors).toHaveLength(1);
-          expect(copy.body.errors[0]).toMatchObject({
-            type: "ValidationError",
-            message: "Validation error, cannot save tier.",
-            context: null,
-          });
-          await checkDirectory("Owner rejected null");
-          continue;
-        }
         expect(copy.status, label + " creation").toBe(201);
         expect(created.invalidation).toBe("/*");
         expect(Object.keys(created.body)).toEqual(["tiers"]);

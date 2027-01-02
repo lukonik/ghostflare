@@ -501,6 +501,8 @@ The [D1 records](../packages/database/README.md#newsletter-performance) store fi
 
 ### G09
 
+**G09e · Signed callbacks for public tag edits · [#401](https://github.com/lukonik/ghostflare/issues/401) · 2 January 2027.** A [direct public rename](remediation/G09e-public-tag-rename.md) now sends one signed callback with the prior name and timestamp. Removal stops further edit callbacks. Preserve the visibility and revision checks. Indirect edits, imports and concurrent changes remain open.
+
 **G09e · Deliver a public tag callback · [#389](https://github.com/lukonik/ghostflare/issues/389) · 2 January 2027.** Direct Admin creation of a [public tag](remediation/G09e-public-tag-delivery.md) now sends one signed callback per matching registration. Failed creation, internal tags, renames and removed destinations stay quiet. Keep other tag events and delayed delivery open.
 
 **G09e · One public tag creation · [#372](https://github.com/lukonik/ghostflare/issues/372) · 2 January 2027.** Ghost [registered the event and delivered one signed callback](remediation/G09e-tag-added.md). The Worker refused registration with 422. The post control worked on both. Other events and longer delivery windows remain open.
@@ -718,6 +720,10 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
 ### G15
+
+**G15g · Preview with a missing author · [#400](https://github.com/lukonik/ghostflare/issues/400) · 2 January 2027.** After [Preview from Keyboard shortcuts](remediation/G15g-author-validation-focus.md) Ghost revealed and focused the missing author. The Worker left focus on Preview. Neither wrote during validation. Only Ghost sent a PUT after reselecting the Owner.
+
+**G15a · View site by staff role · [#394](https://github.com/lukonik/ghostflare/issues/394) · 2 January 2027.** [Direct Site navigation](remediation/G15a-site-by-role.md) showed the home preview to a Contributor on Ghost. The Worker retained the hash but displayed Posts. The external actions, drawer and focus differed. Access policy remains open.
 
 **G15b · Staff Recommendations beside Comments · [#398](https://github.com/lukonik/ghostflare/issues/398) · 2 January 2027.** [Saving Recommendations off](remediation/G15b-staff-recommendations.md) returned false on Ghost and true on the Worker, including a fresh session. Comments stayed off. Persistence, the UI and delivery remain open.
 
@@ -1164,6 +1170,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 
 ### G16
 
+**G16d · Create a tier with a null trial · [#404](https://github.com/lukonik/ghostflare/issues/404) · 2 January 2027.** An [explicit null trial](remediation/G16d-null-trial-create.md) now creates a tier with numeric zero. Omitted edits preserve the saved value. The earlier refusal remains recorded under #393. Billing and grants remain separate.
+
 **G16c · Confirm or cancel member sign-out · [#396](https://github.com/lukonik/ghostflare/issues/396) · 2 January 2027.** [Member actions](remediation/G16c-member-actions.md) now revokes both selected sessions on confirmation. Cancel preserves them. A different reader, same-address staff and an unused sign-in link kept their access.
 
 **G16d · Create a tier with a trial · [#393](https://github.com/lukonik/ghostflare/issues/393) · 2 January 2027.** The [creation comparison](remediation/G16d-trial-create.md) matched for omission, zero and seven. Explicit null created a zero-day tier on Ghost. The Worker returned 422 and kept the directory unchanged. Editing remains separate.
@@ -1283,6 +1291,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17b · Installation list without a trailing slash · [#402](https://github.com/lukonik/ghostflare/issues/402) · 2 January 2027.** [The slashless list](remediation/G17b-installation-slash.md) returned a relative 301 for staff on Ghost and an empty 404 on the Worker. Direct canonical refusals and anonymous denials agreed. No redirect was followed.
 
 **G17c · Save an announcement in Admin · [#391](https://github.com/lukonik/ghostflare/issues/391) · 2 January 2027.** Both sites now [save and reread the three settings](remediation/G17c-announcement-settings.md). Public settings exclude the notice. The Worker still returns 404 to both viewers and has no announcement client.
 

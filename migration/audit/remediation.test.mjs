@@ -730,6 +730,11 @@ for (const [finding, issue, group, comparisons, count = 2] of [
   ["G05e", 397, "packages/i18n", [], 1],
   ["G15b", 398, "ghost", ["staff-recommendation-notifications.test.ts"], 3],
   ["G12i", 399, "ghost", ["admin-search-pages.test.ts"], 3],
+  ["G15a", 394, "clients/admin", ["admin-site-role.test.ts"], 3],
+  ["G15g", 400, "clients/admin", ["shortcut-validation-focus.test.ts"], 3],
+  ["G09e", 401, "ghost", ["tag-edited-webhook.test.ts"], 5],
+  ["G17b", 402, "ghost", ["app-installations-slash.test.ts"], 3],
+  ["G16d", 404, "ghost", [], 3],
 ]) {
   test(`${finding} checks the assignment, operations and comparison files for ${group} #${issue}`, () => {
     const pair = finding + " #" + issue;

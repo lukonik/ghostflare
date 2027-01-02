@@ -2207,7 +2207,7 @@ try {
 
 The [trial edit comparison](../../migration/remediation/G16d-clear-trial.md#reproduce) uses a separate disposable tier and ports 28461–28462. It checks the difference between omitting `trial_days` and sending null, then checks a numeric zero, both refusal paths and fresh Owner reads. No payment provider is connected.
 
-The [creation comparison](../../migration/remediation/G16d-trial-create.md#reproduce) uses 28379–28380. An explicit null on creation returns 201 and numeric zero on Ghost, while the Worker refuses it with 422. Both accept omission, zero and seven.
+The [creation comparison](../../migration/remediation/G16d-null-trial-create.md#reproduce) uses 28379–28380. Both targets return 201 and numeric zero for omission, zero and explicit null. Both retain seven. The [original comparison](../../migration/remediation/G16d-trial-create.md) records the earlier Worker refusal.
 
 Run from the workspace root with Chrome, Docker and frozen dependencies. Leave loopback ports 2372–2373, 2396–2397 and 2490–2491 free. Use disposable publications and the loopback mailbox. No external payment account or keys are needed.
 
@@ -2781,6 +2781,8 @@ done
 Expect three failures in changed mode. The API comparisons substitute a suffixed address after the stale request for both resources. The editor comparison removes the suffix from the occupied page’s submitted slug. Normal mode must pass. See [results and limits](../../migration/remediation/G12d-title-edits.md).
 
 ## Compare publication webhooks
+
+Compare [public tag creation](../../migration/remediation/G09e-public-tag-delivery.md#reproduce) and [a public rename](../../migration/remediation/G09e-public-tag-rename.md#reproduce) with separate registrations on the local receiver. The rename check uses 28573–28574. Check the signed bytes, previous fields and receipt before removing the edit registration.
 
 Run from the repository root with Docker and the frozen workspace install. Leave loopback ports 2393, 2394 and 2538 free. The [receiver](webhook-receiver.ts) runs beside [disposable Ghost](webhook-ghost-target.ts) in its network namespace, then on a temporary loopback port for the Worker. The [management test](test/webhook-permissions.test.ts) registers destinations without sending any posts. Keep raw captures private.
 

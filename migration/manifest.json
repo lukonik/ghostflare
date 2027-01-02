@@ -685,7 +685,7 @@
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
           297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360,
-          362, 363, 364, 369, 376, 377, 380, 385, 395, 396
+          362, 363, 364, 369, 376, 377, 380, 385, 395, 396, 394, 400
         ],
         "operations": [
           {
@@ -3001,6 +3001,54 @@
             "target": "apps/worker/src/admin/member-actions.tsx",
             "gaps": ["G16"],
             "issues": [396]
+          },
+          {
+            "path": "clients/admin/src/layout/app-sidebar/nav-main.tsx",
+            "operation": "Compare the internal Site link and separate external action for an Owner and an Administrator at two widths",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-site-role.test.ts",
+            "gaps": ["G15"],
+            "issues": [394]
+          },
+          {
+            "path": "clients/admin/src/layout/app-sidebar/user-menu.tsx",
+            "operation": "Check where a Contributor finds the external site action without opening it",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-site-role.test.ts",
+            "gaps": ["G15"],
+            "issues": [394]
+          },
+          {
+            "path": "clients/admin/src/view-site/view-site.acceptance.test.tsx",
+            "operation": "Compare direct Contributor Site navigation with the public headline, frame, Back and keyboard focus",
+            "classification": "adapt",
+            "target": "packages/parity/test/admin-site-role.test.ts",
+            "gaps": ["G15"],
+            "issues": [394]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-settings-authors.acceptance.test.tsx",
+            "operation": "Remove the only draft author, invoke Preview and verify the visible error before opening Keyboard shortcuts",
+            "classification": "adapt",
+            "target": "packages/parity/test/shortcut-validation-focus.test.ts",
+            "gaps": ["G15"],
+            "issues": [400]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/post-settings-sidebar.tsx",
+            "operation": "Check whether a pending author error is revealed from the shortcuts pane after Preview",
+            "classification": "adapt",
+            "target": "packages/parity/test/shortcut-validation-focus.test.ts",
+            "gaps": ["G15"],
+            "issues": [400]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/focus-settings-field.ts",
+            "operation": "Compare author focus separately from draft writes, recovery and private reads",
+            "classification": "adapt",
+            "target": "packages/parity/test/shortcut-validation-focus.test.ts",
+            "gaps": ["G15"],
+            "issues": [400]
           }
         ],
         "status": "in-progress",
@@ -3109,7 +3157,9 @@
           "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · Both sites retained the unsaved text after Cancel and reconnect. A returning writer and a newly challenged writer each saved once. A demoted Author stayed signed in without write permission.",
           "#385 · G15b · migration/remediation/G15b-comments-switch.md · Discard produced no write. Each save changed only the selected Administrator’s preference and survived reload. The Administrator could not edit the Owner.",
           "#395 · G15c · migration/remediation/G15c-saved-preview.md · Verified both stored versions, newest selection, earlier text, focus, no post writes and the unchanged revision after reload.",
-          "#396 · G16c · migration/remediation/G16c-member-actions.md · Cancel left both browsers signed in. Confirmation returned 204 and kept the Owner on the selected member."
+          "#396 · G16c · migration/remediation/G16c-member-actions.md · Cancel left both browsers signed in. Confirmation returned 204 and kept the Owner on the selected member.",
+          "#394 · G15a · migration/remediation/G15a-site-by-role.md · Owner and Administrator visits loaded the local home on both sites. Only Ghost showed the preview on direct Contributor navigation.",
+          "#400 · G15g · migration/remediation/G15g-author-validation-focus.md · Ghost returned to the author input. The Worker stayed in shortcuts. Both retained the saved draft and denied guest reads."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -3218,7 +3268,9 @@
           "#380 · G02c · migration/remediation/G02c-timed-draft-recovery.md · Check separate challenge, authorization and cancellation outcomes. The Copy content action and recovery during other operations remain open.",
           "#385 · G15b · migration/remediation/G15b-comments-switch.md · Check omitted fields, preserved profile values, role restrictions and navigation. The Worker uses native discard confirmation and omits neighboring preference controls. No delivery claim.",
           "#395 · G15c · migration/remediation/G15c-saved-preview.md · Reviewed writer checks around the read and before selection, dirty state, abort handling, inert text and private failure cases.",
-          "#396 · G16c · migration/remediation/G16c-member-actions.md · Checked role visibility, selected detail, stale address, pending lock, refusal and repeat click against the existing API."
+          "#396 · G16c · migration/remediation/G16c-member-actions.md · Checked role visibility, selected detail, stale address, pending lock, refusal and repeat click against the existing API.",
+          "#394 · G15a · migration/remediation/G15a-site-by-role.md · Checked the direct hash independently of the offered links and distinguished the Worker Posts fallback from an explicit denial.",
+          "#400 · G15g · migration/remediation/G15g-author-validation-focus.md · Reviewed real controls, focus and stored content, separating zero invalid writes from the recovery PUT observed on Ghost."
         ]
       }
     },
@@ -9711,7 +9763,8 @@
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
           352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375, 379, 381,
-          382, 378, 380, 384, 383, 387, 388, 389, 390, 386, 391, 392, 393, 396, 397, 398, 399
+          382, 378, 380, 384, 383, 387, 388, 389, 390, 386, 391, 392, 393, 396, 397, 398, 399, 401,
+          402, 404
         ],
         "operations": [
           {
@@ -18718,6 +18771,94 @@
             "target": "packages/parity/test/admin-search-pages.test.ts",
             "gaps": ["G12"],
             "issues": [399]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/tags.js",
+            "operation": "Queue an edit callback only after the direct tag write returns a committed row",
+            "classification": "port",
+            "target": "apps/worker/src/posts/tags.ts",
+            "gaps": ["G09"],
+            "issues": [401]
+          },
+          {
+            "path": "ghost/core/server/models/tag.js",
+            "operation": "Suppress edit delivery if either saved version is internal or the public fields did not change",
+            "classification": "adapt",
+            "target": "apps/worker/src/webhooks/delivery.ts",
+            "gaps": ["G09"],
+            "issues": [401]
+          },
+          {
+            "path": "ghost/core/server/services/webhooks/listen.js",
+            "operation": "Allow tag.edited registration independently of tag.added and keep the existing target checks",
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/admin.ts",
+            "gaps": ["G09"],
+            "issues": [401]
+          },
+          {
+            "path": "ghost/core/server/services/webhooks/serialize.js",
+            "operation": "Pair the committed Admin tag with only its changed prior fields and previous timestamp",
+            "classification": "port",
+            "target": "apps/worker/src/webhooks/delivery.ts",
+            "gaps": ["G09"],
+            "issues": [401]
+          },
+          {
+            "path": "ghost/test/e2e-webhooks/tags.test.js",
+            "operation": "Check separate signed creation and edit receipts for a stable slug and silence after refusal and removal",
+            "classification": "adapt",
+            "target": "packages/parity/test/tag-edited-webhook.test.ts",
+            "gaps": ["G09"],
+            "issues": [401]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/routes.js",
+            "operation": "Exercise only the disabled installation list with and without a trailing slash and query",
+            "classification": "adapt",
+            "target": "packages/parity/test/app-installations-slash.test.ts",
+            "gaps": ["G17"],
+            "issues": [402]
+          },
+          {
+            "path": "ghost/core/server/web/api/endpoints/admin/middleware.js",
+            "operation": "Verify Owner and Editor identity separately from guest and signed-out denials before canonicalization",
+            "classification": "adapt",
+            "target": "packages/parity/test/app-installations-slash.test.ts",
+            "gaps": ["G17"],
+            "issues": [402]
+          },
+          {
+            "path": "ghost/core/server/web/shared/middleware/pretty-urls.js",
+            "operation": "Compare exact relative redirects, cache policy, media and body without following an installation redirect",
+            "classification": "adapt",
+            "target": "packages/parity/test/app-installations-slash.test.ts",
+            "gaps": ["G17"],
+            "issues": [402]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/input/tiers.js",
+            "operation": "Normalize an explicit null trial for creation without supplying an omitted edit field",
+            "classification": "port",
+            "target": "apps/worker/src/auth/tiers.ts",
+            "gaps": ["G16"],
+            "issues": [404]
+          },
+          {
+            "path": "ghost/core/server/services/tiers/tier.js",
+            "operation": "Check numeric values, null, absence and nonnumeric refusals in the shared tier input",
+            "classification": "adapt",
+            "target": "apps/worker/test/tier-trial-edit.test.ts",
+            "gaps": ["G16"],
+            "issues": [404]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/tiers.test.js",
+            "operation": "Require matching null trial creation and reread with independent directory and permission controls",
+            "classification": "adapt",
+            "target": "packages/parity/test/tier-trial-create.test.ts",
+            "gaps": ["G16"],
+            "issues": [404]
           }
         ],
         "status": "in-progress",
@@ -18990,7 +19131,10 @@
           "#396 · G16c · migration/remediation/G16c-member-actions.md · Two readers lost access for one account only. Staff, peer, directory and pending link checks passed.",
           "#397 · G05e · migration/remediation/G05e-source-language.md · English, German and restored English matched on fresh and returning article visits, including all three Worker cache hits.",
           "#398 · G15b · migration/remediation/G15b-staff-recommendations.md · Worker returned true for a false update and all reads. Ghost saved false. Both preserved Comments, profile fields and other accounts.",
-          "#399 · G12i · migration/remediation/G12i-page-search.md · Four successful staff index reads on Ghost became empty 404s without type or cache on the Worker. Guest and ordinary access matched."
+          "#399 · G12i · migration/remediation/G12i-page-search.md · Four successful staff index reads on Ghost became empty 404s without type or cache on the Worker. Guest and ordinary access matched.",
+          "#401 · G09e · migration/remediation/G09e-public-tag-rename.md · One signed edit followed the public rename. The prior name and timestamp matched the fresh reads. The rejected edit and post-removal rename added no callback.",
+          "#402 · G17b · migration/remediation/G17b-installation-slash.md · Owner and Editor got empty Worker 404s instead of public redirects. The direct disabled response and unauthenticated denials matched.",
+          "#404 · G16d · migration/remediation/G16d-null-trial-create.md · Explicit null now returns 201 and numeric zero on the response and subsequent read. Both lower privilege requests leave the directory unchanged."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -19260,7 +19404,10 @@
           "#396 · G16c · migration/remediation/G16c-member-actions.md · Kept direct role denials and same-address staff checks separate from the intercepted Administrator error.",
           "#397 · G05e · migration/remediation/G05e-source-language.md · Reviewed the narrow repository read, changed built-in variant, public fields, uploaded layout and malformed locale handling.",
           "#398 · G15b · migration/remediation/G15b-staff-recommendations.md · Checked the separate authorization mutations against the opposite visible value. The result establishes API projection only.",
-          "#399 · G12i · migration/remediation/G12i-page-search.md · Reviewed a copied draft title on Ghost, a copied missing status on the Worker and independent guest errors. No policy change."
+          "#399 · G12i · migration/remediation/G12i-page-search.md · Reviewed a copied draft title on Ghost, a copied missing status on the Worker and independent guest errors. No policy change.",
+          "#401 · G09e · migration/remediation/G09e-public-tag-rename.md · Reviewed both visibility checks, conditional writes, payload fields, target and receipt revisions. The collision check simulates a zero-row update.",
+          "#402 · G17b · migration/remediation/G17b-installation-slash.md · Checked exact paths and query, private refusal bodies and identity on either side of every request group. Enabled applications remain outside scope.",
+          "#404 · G16d · migration/remediation/G16d-null-trial-create.md · Reviewed the shared partial schema, retained omission, separate Author and guest refusals and the Owner-only preview filter."
         ]
       }
     },
