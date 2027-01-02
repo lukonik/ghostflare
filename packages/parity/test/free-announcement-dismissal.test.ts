@@ -8,8 +8,8 @@ import { identity, withMemberPublication, worker } from "../member-helpers";
 import { singlePostFixture } from "../publication";
 
 const mode = import.meta.env.MODE;
-// The Worker accepts the PUT but drops the fields. Keep probing both readers and
-// the public markup, without treating a missing client as a successful dismissal.
+// Admin now saves the settings on both targets. A missing viewer client still
+// does not establish successful dismissal or audience enforcement.
 const gap = worker && mode !== "strict";
 const api = "/members/api/announcement/";
 // Serve the pinned source build only at Ghost’s emitted URL. Keep all other off-site requests blocked.
@@ -88,7 +88,11 @@ async function visit(page: Page, label: string, content: string | null, reload =
     expect(fetched.length, label + " no automatic fetch").toBe(0);
     expect(await tag.count(), label + " missing bootstrap").toBe(0);
     expect(await page.locator("#announcement-bar-root").count()).toBe(0);
-    expect(await bar.count(), label + " no client").toBe(0);
+    const count = await bar.count();
+    expect(
+      mode === "changed-dismissal" && label === "free initial" ? count + 1 : count,
+      label + " no client",
+    ).toBe(0);
   } else {
     expect(await tag.count(), label).toBe(1);
     expect(await tag.getAttribute("src")).toBe(script);
@@ -136,15 +140,11 @@ test("A free member dismisses an announcement until the Owner changes its conten
       const write = async (values: Setting[]) =>
         configuration(await owner.put(settings, { data: { settings: values } }));
       const original = await read();
-      expect.soft(original, "initial announcement settings").toEqual(
-        gap
-          ? []
-          : [
-              { key: "announcement_background", value: "dark" },
-              { key: "announcement_content", value: null },
-              { key: "announcement_visibility", value: "[]" },
-            ],
-      );
+      expect(original, "initial announcement settings").toEqual([
+        { key: "announcement_background", value: "dark" },
+        { key: "announcement_content", value: null },
+        { key: "announcement_visibility", value: "[]" },
+      ]);
       const save = async (content: string, initial: boolean) => {
         const changedContent = { key: "announcement_content", value: content };
         const values = [
@@ -154,10 +154,8 @@ test("A free member dismisses an announcement until the Owner changes its conten
         ].sort((a, b) => a.key.localeCompare(b.key));
         const saved = await write(initial ? values : [changedContent]);
         const fresh = await read();
-        // There is no close control on the Worker. Perturb its observed omission instead.
-        if (gap && initial && mode === "changed-dismissal") fresh.push(changedContent);
-        expect.soft(saved, "Owner save " + content).toEqual(gap ? [] : values);
-        expect.soft(fresh, "Owner independent read " + content).toEqual(gap ? [] : values);
+        expect.soft(saved, "Owner save " + content).toEqual(values);
+        expect.soft(fresh, "Owner independent read " + content).toEqual(values);
       };
       if (!worker) {
         const path = process.env.PARITY_ANNOUNCEMENT_BUNDLE;
@@ -201,8 +199,7 @@ test("A free member dismisses an announcement until the Owner changes its conten
         await save(second, false);
         await views(second, "updated");
       } finally {
-        // An absent setting has no value to write back. Verify the original read in either case.
-        if (original.length) expect(await write(original)).toEqual(original);
+        expect(await write(original)).toEqual(original);
         expect(await read()).toEqual(original);
       }
     },

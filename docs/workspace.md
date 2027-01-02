@@ -294,6 +294,8 @@ Apply [migration 0036](../packages/database/migrations/0036_publication_locale.s
 
 Apply [migration 0037](../packages/database/migrations/0037_staff_comment_notifications.sql) after 0036 on each local D1 database. Run the local D1 migration command above against the same persistence directory before starting the updated Worker. Staff Comments notices default to enabled. The [Admin API comparison](../migration/remediation/G15b-staff-comments-api.md#reproduce) checks a saved change after a fresh sign-in.
 
+Apply [migration 0038](../packages/database/migrations/0038_announcement_settings.sql) after 0037 in the same local D1 directory before starting this build. An Owner or Administrator can save [announcement settings](../migration/remediation/G17c-announcement-settings.md) through the Admin API. Use `GET /ghost/api/admin/settings/?group=announcement` to check the saved content, serialized audience list and background. Public settings omit these fields. Saving the notice does not display it on the Worker.
+
 Choose **Edit** to [correct a saved question](../packages/parity/README.md#compare-edits-to-a-saved-comment). The caret starts at the end. Clearing the field disables **Save**. **Cancel** and **Escape** discard the change. **Save** updates the paragraph. In Chrome, **Ctrl+Enter** inserts a line break and saves. The byline shows **(edited)** and the reply stays visible.
 
 For a question or direct answer with [one link in a single paragraph](../packages/parity/README.md#edit-words-after-a-link), replace the words after the link and choose **Save**. The underlined label should still point to the same destination. Reload as the other subscriber and check the link and any replies.

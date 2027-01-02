@@ -9659,7 +9659,7 @@
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
           336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
           352, 359, 360, 361, 357, 364, 365, 368, 366, 367, 371, 373, 370, 372, 374, 375, 379, 381,
-          382, 378, 380, 384, 383, 387, 388, 389, 390
+          382, 378, 380, 384, 383, 387, 388, 389, 390, 386, 391, 392, 393
         ],
         "operations": [
           {
@@ -18466,6 +18466,118 @@
             "target": "packages/parity/test/recommendation-clicks.test.ts · Include spoofed fields, sign-out and both invalid ID cases.",
             "gaps": ["G17"],
             "issues": [390]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-ssr.js",
+            "operation": "Complete two existing member sessions after location lookup refusal on isolated loopback",
+            "classification": "adapt",
+            "target": "packages/parity/report-location-fixture.cjs",
+            "gaps": ["G02"],
+            "issues": [386]
+          },
+          {
+            "path": "ghost/core/server/services/members/members-api/members-api.js",
+            "operation": "Compare a refused lookup with two successful empty local responses and reread the reporter on disk",
+            "classification": "adapt",
+            "target": "packages/parity/report-location-target.ts",
+            "gaps": ["G02"],
+            "issues": [386]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/comment-reports.js",
+            "operation": "Check the Owner report and separate member projection while refusing the reporter, answer author and guest",
+            "classification": "adapt",
+            "target": "packages/parity/test/report-location.test.ts",
+            "gaps": ["G02"],
+            "issues": [386]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/comments.test.js",
+            "operation": "Keep reporter identity separate from the reported author and exclude moderation details from the public discussion",
+            "classification": "adapt",
+            "target": "packages/parity/test/report-location.test.ts",
+            "gaps": ["G02"],
+            "issues": [386]
+          },
+          {
+            "path": "ghost/core/server/data/schema/default-settings/default-settings.json",
+            "operation": "Add announcement defaults after existing locale and staff settings without replacing saved publication metadata",
+            "classification": "replace",
+            "target": "packages/database/migrations/0038_announcement_settings.sql",
+            "gaps": ["G17"],
+            "issues": [391]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/settings.js",
+            "operation": "Read the announcement group and replace only supplied fields behind an active Owner or Administrator check",
+            "classification": "port",
+            "target": "packages/database/src/staff.ts",
+            "gaps": ["G17"],
+            "issues": [391]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/validators/input/settings.js",
+            "operation": "Validate the serialized audience, background and announcement body before writing Admin settings",
+            "classification": "port",
+            "target": "apps/worker/src/auth/settings.ts",
+            "gaps": ["G17"],
+            "issues": [391]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/settings.test.js",
+            "operation": "Check announcement readback, demotion and public settings exclusion through reset",
+            "classification": "adapt",
+            "target": "packages/parity/test/announcement-settings.test.ts",
+            "gaps": ["G17"],
+            "issues": [391]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+            "operation": "Check hidden parent text and related post fields on direct, nested, child and reply-list reads after revocation",
+            "classification": "adapt",
+            "target": "packages/parity/test/comment-access-hidden-parent.test.ts",
+            "gaps": ["G06"],
+            "issues": [392]
+          },
+          {
+            "path": "ghost/core/server/services/comments/comments-service.js",
+            "operation": "Keep a published reply and its counts while revoking the hidden root author’s complimentary grant",
+            "classification": "adapt",
+            "target": "packages/parity/test/comment-access-hidden-parent.test.ts",
+            "gaps": ["G06"],
+            "issues": [392]
+          },
+          {
+            "path": "ghost/test/e2e-api/members-comments/post-access.test.js",
+            "operation": "Verify loss of paid article access and refusal of a further reply independently of the peer, guest and Owner",
+            "classification": "adapt",
+            "target": "packages/parity/test/comment-access-hidden-parent.test.ts",
+            "gaps": ["G06"],
+            "issues": [392]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/tiers.js",
+            "operation": "Check tier creation permission before validating an explicit null trial on an unconnected publication",
+            "classification": "adapt",
+            "target": "packages/parity/test/tier-trial-create.test.ts",
+            "gaps": ["G16"],
+            "issues": [393]
+          },
+          {
+            "path": "ghost/core/server/services/tiers/tier.js",
+            "operation": "Distinguish omitted and explicit null trials from numeric zero and seven on tier creation",
+            "classification": "adapt",
+            "target": "packages/parity/test/tier-trial-create.test.ts",
+            "gaps": ["G16"],
+            "issues": [393]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/tiers.test.js",
+            "operation": "Verify the exact trial type and benefits on independent Owner reads and preserve the directory after refusal",
+            "classification": "adapt",
+            "target": "packages/parity/test/tier-trial-create.test.ts",
+            "gaps": ["G16"],
+            "issues": [393]
           }
         ],
         "status": "in-progress",
@@ -18730,7 +18842,11 @@
           "#387 · G02b · migration/remediation/G02b-refresh-access.md · Ghost allowed the Owner, promoted Administrator and legacy integration. Author and guest received 403. The Worker returned eight staff 404s and two denials.",
           "#388 · G08c · migration/remediation/G08c-provider-counts.md · Two parsed messages and two acceptances persisted across restart with no other counted requests. The isolated refused lookup counted once. Eight strict differences remain.",
           "#389 · G09e · migration/remediation/G09e-public-tag-delivery.md · Both publications accepted tag.added and delivered the exact saved record with a valid signature and a 204 receipt. Internal and failed local writes produced no callback.",
-          "#390 · G17e · migration/remediation/G17e-record-clicks.md · Both publications returned four empty 204s and saved two anonymous clicks and two reader clicks. Invalid and unknown IDs created no events."
+          "#390 · G17e · migration/remediation/G17e-record-clicks.md · Both publications returned four empty 204s and saved two anonymous clicks and two reader clicks. Invalid and unknown IDs created no events.",
+          "#386 · G02e · migration/remediation/G02e-report-location.md · Ghost persisted null after refusal and serialized empty JSON after success. Worker report and member projections differ in opposite cases. All three unauthorized callers received 403.",
+          "#391 · G17c · migration/remediation/G17c-announcement-settings.md · Both sites retained a body-only replacement, serialized audience and background. Editor and Contributor writes were refused. Public settings omitted all three fields.",
+          "#392 · G06f · migration/remediation/G06f-hidden-parent.md · Both sites retained the reply and redacted the hidden parent for readers. Only staff received the 500-character excerpt. The revoked writer got 403.",
+          "#393 · G16d · migration/remediation/G16d-trial-create.md · Ghost created all four tiers. The Worker refused explicit null alone. Author and guest got 403 before validation. Earlier benefits and trials survived."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -18992,7 +19108,11 @@
           "#387 · G02b · migration/remediation/G02b-refresh-access.md · Verify the staff role through each credential. Keep the missing route distinct from permission and storage.",
           "#388 · G08c · migration/remediation/G08c-provider-counts.md · Preserve the raw count, check all diagnostics before it and halt if actual acceptance history changes. Never retry an accepted edition.",
           "#389 · G09e · migration/remediation/G09e-public-tag-delivery.md · Check the committed visibility, prior draft writer guard and current target before every send. Preserve D1 uniqueness and the duplicate edit difference.",
-          "#390 · G17e · migration/remediation/G17e-record-clicks.md · Retain the local origin guard and session recheck. The destination was inert. Keep cross-origin behavior, concurrent changes and subscription tracking open."
+          "#390 · G17e · migration/remediation/G17e-record-clicks.md · Retain the local origin guard and session recheck. The destination was inert. Keep cross-origin behavior, concurrent changes and subscription tracking open.",
+          "#386 · G02e · migration/remediation/G02e-report-location.md · Check loopback counters and saved moderation state. Keep the original serialized-object assertion and its refusal failure.",
+          "#391 · G17c · migration/remediation/G17c-announcement-settings.md · Check D1 upgrade order and active-role guard. Distinguish public settings exclusion from the two viewer 404s and missing bootstrap.",
+          "#392 · G06f · migration/remediation/G06f-hidden-parent.md · Separate the published discussion from article access. Keep the root hidden, the peer paid and the private suffix out of the relation.",
+          "#393 · G16d · migration/remediation/G16d-trial-create.md · Keep the creation schema unchanged in this comparison. Preserve the separate null edit and both refusal checks without billing or activation."
         ]
       }
     },

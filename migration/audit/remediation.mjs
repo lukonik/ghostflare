@@ -12522,6 +12522,94 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 386,
+    finding: "G02e",
+    group: "ghost",
+    tests: ["report-location.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/members/members-ssr.js",
+        "Complete two existing member sessions after location lookup refusal on isolated loopback",
+      ],
+      [
+        "ghost/core/server/services/members/members-api/members-api.js",
+        "Compare a refused lookup with two successful empty local responses and reread the reporter on disk",
+      ],
+      [
+        "ghost/core/server/api/endpoints/comment-reports.js",
+        "Check the Owner report and separate member projection while refusing the reporter, answer author and guest",
+      ],
+      [
+        "ghost/test/e2e-api/admin/comments.test.js",
+        "Keep reporter identity separate from the reported author and exclude moderation details from the public discussion",
+      ],
+    ],
+  },
+  {
+    issue: 391,
+    finding: "G17c",
+    group: "ghost",
+    tests: ["announcement-settings.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/data/schema/default-settings/default-settings.json",
+        "Add announcement defaults after existing locale and staff settings without replacing saved publication metadata",
+      ],
+      [
+        "ghost/core/server/api/endpoints/settings.js",
+        "Read the announcement group and replace only supplied fields behind an active Owner or Administrator check",
+      ],
+      [
+        "ghost/core/server/api/endpoints/utils/validators/input/settings.js",
+        "Validate the serialized audience, background and announcement body before writing Admin settings",
+      ],
+      [
+        "ghost/test/e2e-api/admin/settings.test.js",
+        "Check announcement readback, demotion and public settings exclusion through reset",
+      ],
+    ],
+  },
+  {
+    issue: 392,
+    finding: "G06f",
+    group: "ghost",
+    tests: ["comment-access-hidden-parent.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/utils/serializers/output/mappers/comments.js",
+        "Check hidden parent text and related post fields on direct, nested, child and reply-list reads after revocation",
+      ],
+      [
+        "ghost/core/server/services/comments/comments-service.js",
+        "Keep a published reply and its counts while revoking the hidden root author’s complimentary grant",
+      ],
+      [
+        "ghost/test/e2e-api/members-comments/post-access.test.js",
+        "Verify loss of paid article access and refusal of a further reply independently of the peer, guest and Owner",
+      ],
+    ],
+  },
+  {
+    issue: 393,
+    finding: "G16d",
+    group: "ghost",
+    tests: ["tier-trial-create.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/tiers.js",
+        "Check tier creation permission before validating an explicit null trial on an unconnected publication",
+      ],
+      [
+        "ghost/core/server/services/tiers/tier.js",
+        "Distinguish omitted and explicit null trials from numeric zero and seven on tier creation",
+      ],
+      [
+        "ghost/test/e2e-api/admin/tiers.test.js",
+        "Verify the exact trial type and benefits on independent Owner reads and preserve the directory after refusal",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

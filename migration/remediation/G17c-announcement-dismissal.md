@@ -1,5 +1,7 @@
 # Dismiss a free member’s announcement
 
+The observations below describe #382. [Admin storage in #391](G17c-announcement-settings.md) supersedes the missing settings results. The current test requires the same saves, independent reads and reset on both sites. The Worker dismissal control now changes a copy of the observed banner count. The viewer endpoint and client remain missing.
+
 2 January 2027 · [#382](https://github.com/lukonik/ghostflare/issues/382) · [G17c](../gaps.md#g17) · Requires #18, #19 and #31
 
 **On Ghost, dismissal survived a reload in the same tab. Changing only the text made the notice appear again.** The Worker returned 200 for the settings edits but omitted the fields. It had no announcement endpoint or browser client. A blank page area there establishes neither successful dismissal nor audience enforcement.

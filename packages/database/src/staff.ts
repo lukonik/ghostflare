@@ -39,6 +39,12 @@ export const emailRecipientModes = ["disabled", "visibility", "filter"] as const
 const defaultRecipientFilter = "all";
 const defaultTimezone = "Etc/UTC";
 const defaultLocale = "en";
+export const announcementBackgrounds = ["accent", "dark", "light"] as const;
+const announcementDefaults = {
+  announcement_content: null,
+  announcement_visibility: "[]",
+  announcement_background: "dark" as const,
+};
 
 export const publication = sqliteTable("publication", {
   id: integer("id").primaryKey(),
@@ -65,6 +71,11 @@ export const publication = sqliteTable("publication", {
   title: text("title").notNull(),
   timezone: text().notNull().default(defaultTimezone),
   locale: text().notNull().default(defaultLocale),
+  announcement_content: text(),
+  announcement_visibility: text().notNull().default(announcementDefaults.announcement_visibility),
+  announcement_background: text({ enum: announcementBackgrounds })
+    .notNull()
+    .default(announcementDefaults.announcement_background),
   description: text("description").notNull().default(defaults.description),
   navigation: text("navigation", { mode: "json" })
     .$type<NavigationItem[]>()
@@ -131,6 +142,10 @@ const adminFields = {
   ...settingsFields,
   timezone: publication.timezone,
   locale: publication.locale,
+  // Only Admin settings may include an announcement regardless of its audience.
+  announcement_content: publication.announcement_content,
+  announcement_visibility: publication.announcement_visibility,
+  announcement_background: publication.announcement_background,
   editor_default_email_recipients_filter: publication.editor_default_email_recipients_filter,
 };
 export type PublicationSettings = Pick<
@@ -157,6 +172,7 @@ export async function adminPublicationSettings(db: D1Database): Promise<AdminPub
       ...structuredClone(defaults),
       timezone: defaultTimezone,
       locale: defaultLocale,
+      ...announcementDefaults,
       editor_default_email_recipients_filter: defaultRecipientFilter,
     }
   );

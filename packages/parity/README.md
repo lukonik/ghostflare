@@ -2,6 +2,8 @@
 
 The Ghost [announcement dismissal check](../../migration/remediation/G17c-announcement-dismissal.md#build-the-reference-client) needs a local build of the pinned client. Set `PARITY_ANNOUNCEMENT_BUNDLE` before running it or the complete reference suite. Keep the build and browser captures private.
 
+The [Admin announcement comparison](../../migration/remediation/G17c-announcement-settings.md#reproduce) checks storage, access and reset independently. Apply local D1 migrations through 0038. Strict viewer checks still expose two missing responses and the missing script on the Worker.
+
 The [phone traffic menu](../../migration/remediation/G15f-traffic-menu.md#reproduce) and [draft revision read](../../migration/remediation/G15c-draft-revision-read.md#reproduce) require matching phone and API results. Strict mode also checks the desktop tab, plot and editor differences. The [click attribution comparison](../../migration/remediation/G17e-record-clicks.md#reproduce) checks stored events without opening any recommendation link.
 
 Run the [publishing scenario](test/publishing.test.ts) from the repository root. Vitest runs the HTTP assertions and drives [Playwright](browser.ts) in installed Google Chrome. The [fixture](fixture.ts) follows the [Phase 1 publishing trace](../../migration/inventory/publish.md). No upstream package installation is needed.
@@ -1320,7 +1322,7 @@ try {
 
 Report the answer once as the questioner. As the owner, hover over the question’s gray flag and click it. No dialog should open. Click the answer’s red flag and read the author, article title, links, reporter and times. Choose **OK**. From the answer’s **Comment actions**, press **Shift+Tab** and **Enter**. Tab from OK through the two links and back to OK. Dismiss with **Escape**. Reopen by pointer and click outside. The report, public discussion and both subscribers’ controls should remain unchanged.
 
-Changed mode substitutes the answer author’s ID for the observed reporter’s ID in the comparison only. Expect **Reporter identity** failures at 1280 and 390. The restored runs should pass. Inspect `test-results/report-details/` against the [paired results and limits](../../migration/remediation/G15d-report-details.md).
+Changed mode substitutes the answer author’s ID for the observed reporter’s ID in the comparison only. With two successful empty local location replies, expect **Reporter identity** failures at 1280 and 390 and passing restored runs. When both lookups are refused, Ghost stops earlier at the unchanged reporter location assertion. Use the [isolated lookup comparison](../../migration/remediation/G02e-report-location.md#reproduce) to distinguish these outcomes. Inspect `test-results/report-details/` against the [paired results and limits](../../migration/remediation/G15d-report-details.md).
 
 ## Open a reply thread in Admin Comments
 
@@ -2202,6 +2204,8 @@ try {
 ## Compare paid tiers and access
 
 The [trial edit comparison](../../migration/remediation/G16d-clear-trial.md#reproduce) uses a separate disposable tier and ports 28461–28462. It checks the difference between omitting `trial_days` and sending null, then checks a numeric zero, both refusal paths and fresh Owner reads. No payment provider is connected.
+
+The [creation comparison](../../migration/remediation/G16d-trial-create.md#reproduce) uses 28379–28380. An explicit null on creation returns 201 and numeric zero on Ghost, while the Worker refuses it with 422. Both accept omission, zero and seven.
 
 Run from the workspace root with Chrome, Docker and frozen dependencies. Leave loopback ports 2372–2373, 2396–2397 and 2490–2491 free. Use disposable publications and the loopback mailbox. No external payment account or keys are needed.
 

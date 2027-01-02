@@ -155,6 +155,8 @@ test("staff see the original report with the current member and no private data 
   expect(zone).toBe("Etc/UTC");
   await db.prepare("UPDATE publication SET timezone = 'Pacific/Auckland'").run();
   await migrate(db, "0036_publication_locale.sql");
+  await migrate(db, "0037_staff_comment_notifications.sql");
+  await migrate(db, "0038_announcement_settings.sql");
   expect(await adminPublicationSettings(db)).toMatchObject({
     title: "Harbor",
     timezone: "Pacific/Auckland",

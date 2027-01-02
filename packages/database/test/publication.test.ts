@@ -34,6 +34,9 @@ const initial = {
 };
 const adminInitial = {
   ...initial,
+  announcement_content: null,
+  announcement_visibility: "[]",
+  announcement_background: "dark",
   timezone: "Etc/UTC",
   locale: "en",
   editor_default_email_recipients_filter: "all",
@@ -76,6 +79,8 @@ beforeEach(async () => {
   await migrate(db, "0035_publication_timezone.sql");
   expect(await publicRevision(db)).toBe(beforeZone);
   await migrate(db, "0036_publication_locale.sql");
+  await migrate(db, "0037_staff_comment_notifications.sql");
+  await migrate(db, "0038_announcement_settings.sql");
   expect(await publicRevision(db)).toBe(beforeZone);
 });
 
@@ -396,6 +401,9 @@ test("a pending edit loses permission after demotion, suspension or account remo
   const pending = () =>
     updatePublicationSettings(db, "admin", {
       title: "Denied",
+      announcement_content: "Denied",
+      announcement_visibility: '["visitors"]',
+      announcement_background: "light",
       locale: "de",
       timezone: "Pacific/Auckland",
       members_signup_access: "invite",

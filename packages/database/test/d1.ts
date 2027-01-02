@@ -113,6 +113,7 @@ export async function migrateThroughLocale(db: TestDatabase) {
 export async function migrateAfterAuthors(db: TestDatabase) {
   await migrateThroughLocale(db);
   await migrate(db, "0037_staff_comment_notifications.sql");
+  await migrate(db, "0038_announcement_settings.sql");
 }
 
 export async function migratePosts(db: TestDatabase) {

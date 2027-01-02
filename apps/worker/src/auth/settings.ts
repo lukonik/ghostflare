@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   adminPublicationSettings,
+  announcementBackgrounds,
   emailRecipientModes,
   privateSiteSettings,
   signupPolicies,
@@ -25,6 +26,8 @@ const input = z.object({
 });
 const signupPolicy = z.enum(signupPolicies);
 const recipientMode = z.enum(emailRecipientModes);
+const background = z.enum(announcementBackgrounds);
+const audiences = new Set(["visitors", "free_members", "paid_members"]);
 
 function validIcon(value: string) {
   if (!value) return true;
@@ -78,6 +81,37 @@ function invalidChoice(key: string, value: unknown) {
       ? `ValidationError: Validation (isEmpty) failed for ${key}\n`
       : "";
   return invalid(empty + `ValidationError: Validation (isIn) failed for ${key}`);
+}
+
+function announcementVisibility(value: unknown) {
+  // The pin parses the serialized list again during validation. Return its
+  // generic error for unparsable input without throwing or echoing the input.
+  const malformed = () =>
+    failure(500, "InternalServerError", "Internal server error, cannot edit setting.", {
+      context: "An unexpected error occurred, please try again.",
+    });
+  const notList = () => invalid("Value in announcement_visibility should be an array.", "value");
+  // JSON.parse coerces these primitives to valid JSON, but neither is a list.
+  if (typeof value === "number" || typeof value === "boolean") return notList();
+  if (typeof value !== "string") return malformed();
+  let choices: unknown;
+  try {
+    choices = JSON.parse(value);
+  } catch {
+    return malformed();
+  }
+  if (choices === null) return malformed();
+  if (!Array.isArray(choices)) {
+    // A truthy length leads the reference to call forEach before returning
+    // the array validation error. Non-lists cannot satisfy that call.
+    if (typeof choices === "string" || (typeof choices === "object" && "length" in choices))
+      return choices.length ? malformed() : notList();
+    return notList();
+  }
+  if (choices.some((choice) => !audiences.has(choice)))
+    return invalid("Please enter a valid announcement visibility value", "announcement_visibility");
+  // Return exactly the serialized setting, including spacing and duplicates.
+  return value;
 }
 
 function navigation(key: string, value: unknown, origin: string) {
@@ -150,6 +184,12 @@ async function browse(
       },
     );
   }
+  if (!groups || groups.includes("announcement"))
+    settings.push(
+      { key: "announcement_content", value: site.announcement_content },
+      { key: "announcement_visibility", value: site.announcement_visibility },
+      { key: "announcement_background", value: site.announcement_background },
+    );
   if (!groups || groups.includes("comments"))
     settings.push({ key: "comments_enabled", value: site.comments_enabled });
   if (!groups || groups.includes("analytics")) {
@@ -246,11 +286,25 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
       const mode = recipientMode.safeParse(value);
       if (mode.success) patch[key] = mode.data;
       else modelError ??= invalidChoice(key, value);
-    } else if (key === "locale") {
+    } else if (key === "announcement_background") {
+      const choice = background.safeParse(value);
+      if (!choice.success)
+        return invalid("Please enter a valid announcement background value", key);
+      patch[key] = choice.data;
+    } else if (key === "announcement_visibility") {
+      const text = announcementVisibility(value);
+      if (text instanceof Response) return text;
+      if (!isLength(text, { max: 65535 }))
+        modelError ??= invalid(
+          "Value in [settings.value] exceeds maximum length of 65535 characters. settings.value",
+        );
+      else patch[key] = text;
+    } else if (key === "locale" || key === "announcement_content") {
       if (value === undefined) invalidateWithoutWrite = true;
-      else if (value === "" || value === null)
-        modelError ??= invalid("ValidationError: Validation (isEmpty) failed for locale");
-      else {
+      else if (value === "" || value === null) {
+        if (key === "announcement_content") patch[key] = null;
+        else modelError ??= invalid("ValidationError: Validation (isEmpty) failed for locale");
+      } else {
         // The reference stores strings verbatim, objects as JSON and boolean
         // bindings as numeric text in this string setting.
         const text =
@@ -263,7 +317,7 @@ export async function settings(ctx: StaffContext, actor: AdminIdentity) {
           modelError ??= invalid(
             "Value in [settings.value] exceeds maximum length of 65535 characters. settings.value",
           );
-        else patch.locale = text;
+        else patch[key] = text;
       }
     } else if (key === "timezone") {
       // A missing value keeps the setting, but changesSite still invalidates.

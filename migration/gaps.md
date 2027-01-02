@@ -60,6 +60,8 @@ The pinned Bookshelf collision plugin checks changes to the main post record. A 
 
 ### G02
 
+**G02e · Reporter location after sign-in · [#386](https://github.com/lukonik/ghostflare/issues/386) · 2 January 2027.** The [isolated report comparison](remediation/G02e-report-location.md) found null on Ghost after refusal and serialized empty JSON after success. The Worker always returned the string on the report and null on the member. The original refusal failure remains.
+
 **G02b · Read a key refresh after a role change · [#387](https://github.com/lukonik/ghostflare/issues/387) · 2 January 2027.** The [refresh action](remediation/G02b-refresh-access.md) followed the current role on Ghost. The Worker returned eight staff 404s and refused the legacy integration. Both denied the guest.
 
 **G02c · Recover a timed draft save · [#380](https://github.com/lukonik/ghostflare/issues/380) · 2 January 2027.** After a refused save the editor can [sign the original writer back in](remediation/G02c-timed-draft-recovery.md), keep the draft and save once. Cancel holds the edit. Role loss stays distinct. The Worker still lacks the copy action.
@@ -324,6 +326,8 @@ The original tests covered anonymous and free-member sessions, short paragraphs 
 The [Source loader](../apps/worker/src/source/index.ts) recognizes the previous reviewed layout in R2 from `e3da19c` by digest, verifies the remaining files and renders the updated bundled templates without changing the stored upload. A two-Worker Miniflare check saw the edited menu on a fresh read and a cache hit. Appending text to the old layout caused 503. Other mismatches still need replacement or reactivation of bundled Source.
 
 ### G06
+
+**G06f · A hidden question after revocation · [#392](https://github.com/lukonik/ghostflare/issues/392) · 2 January 2027.** Both sites [kept the published reply](remediation/G06f-hidden-parent.md) and hid the parent text from readers. The former subscriber lost article access and could no longer reply. Only staff received the generated excerpt.
 
 **G06d · Author websites with a port · [#344](https://github.com/lukonik/ghostflare/issues/344) · 30 December 2026.** The [website correction](remediation/G06d-website-port.md) clears all four #330 differences. Both dotted hosts saved with HTTP when the scheme was absent. Explicit HTTP and HTTPS survived. Refusals preserved the last secure value. Keep other URL forms, slug handling and byline filters separate.
 
@@ -1152,6 +1156,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 
 ### G16
 
+**G16d · Create a tier with a trial · [#393](https://github.com/lukonik/ghostflare/issues/393) · 2 January 2027.** The [creation comparison](remediation/G16d-trial-create.md) matched for omission, zero and seven. Explicit null created a zero-day tier on Ghost. The Worker returned 422 and kept the directory unchanged. Editing remains separate.
+
 **G16c · Revoke one member’s reader sessions · [#378](https://github.com/lukonik/ghostflare/issues/378) · 2 January 2027.** The [Admin sessions DELETE](remediation/G16c-session-revocation.md) ends both sessions for the selected reader. It leaves other readers, staff and pending sign-in links intact. The Admin confirmation action is still missing.
 
 **G16f · Refuse private and unknown member fields · [#365](https://github.com/lukonik/ghostflare/issues/365) · 2 January 2027.** Ghost rejected both [field writes](remediation/G16f-field-refusals.md) with 422 and preserved the two views. The Worker returned four empty 404s during setup. Its validation and persistence remain untested.
@@ -1267,6 +1273,8 @@ The Worker exposes tier creation without a payment connection. Ghost's Admin com
 - **Admin and delivery.** Batch 14 implemented member browse, exact email filtering, search, ID reads and a read-only detail screen. Batch 15 added complimentary controls. Ghost's remaining editable controls, activity history, analytics, advanced filters and full newsletter administration remain open. Both Admin views show the same selected newsletters. Their different page heights prevent a direct comparison of scroll positions. The tested publication enables comment notifications and has automation settings off. Mail delivery, suppression events and outbound webhooks remain unverified. See [G09](#g09) for inbound billing events. See [G02](#g02) for staff access and [G15](#g15) for earlier navigation differences.
 
 ### G17
+
+**G17c · Save an announcement in Admin · [#391](https://github.com/lukonik/ghostflare/issues/391) · 2 January 2027.** Both sites now [save and reread the three settings](remediation/G17c-announcement-settings.md). Public settings exclude the notice. The Worker still returns 404 to both viewers and has no announcement client.
 
 **G17e · Record recommendation clicks · [#390](https://github.com/lukonik/ghostflare/issues/390) · 2 January 2027.** The [clicked endpoint](remediation/G17e-record-clicks.md) records anonymous and signed-in visits without opening the destination. The session determines the member even if the request names someone else. Keep subscription events and concurrent edits open.
 
