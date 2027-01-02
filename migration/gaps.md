@@ -431,6 +431,8 @@ The Worker uses the current UTC publication setting. Its native date field follo
 
 ### G08
 
+**G08h · Test newsletter recipients · [#352](https://github.com/lukonik/ghostflare/issues/352) · 2 January 2027.** The [loopback receiver](remediation/G08h-proof-recipients.md) refused three empty Ghost envelopes. The Worker submitted a consecutive-dot address and rejected a display name and a group locally. Keep mailbox validation, headers and international domains open.
+
 **G08d · Failure detail by role and edition · [#348](https://github.com/lukonik/ghostflare/issues/348) · 30 December 2026.** The [two-edition comparison](remediation/G08d-failure-access.md) found one temporary failure for the Ghost Owner and Editor on the first edition. Both guests received 403. Eight empty staff 404s on the Worker leave permissions unresolved.
 
 **G08c · Accepted newsletter without a receipt · [#341](https://github.com/lukonik/ghostflare/issues/341) · 30 December 2026.** With [two locally accepted editions](remediation/G08c-null-receipt.md), Ghost reported both submitted. The Worker reported the edition without a receipt as failed and ineligible for retry. Status and saved edition differed at four points. Neither publication repeated either attempt after restart and two more ticks. Delivery policy remains open.
@@ -518,6 +520,8 @@ The local provider groups controlled user agents by UTC day. Actual ingestion, s
 The Worker counts existing members after submission confirmation. A click before confirmation may go uncounted. It tracks up to 200 eligible HTTP(S) placements of at most 2,000 characters each per rendered message. Personalized and unsubscribe links stay direct. Ghost can substitute a member UUID at redirect time. Link editing, broader filters, different audience segments sharing a destination, multiple editions, MySQL ratios and hosted volumes need further comparisons. See [G08](#g08) for delivery events and [G15](#g15) for Admin differences.
 
 ### G11
+
+**G11c · Backup replacement refusals · [#359](https://github.com/lukonik/ghostflare/issues/359) · 2 January 2027.** A [named snapshot](remediation/G11c-backup-refusal.md) on disposable Ghost kept the original draft after two refused requests. The Worker lacked the authenticated route. Both denied the guest. Keep storage, retention and other maintenance actions open.
 
 **G11a · Active routing files · [#349](https://github.com/lukonik/ghostflare/issues/349) · 2 January 2027.** The [two-file export](remediation/G11a-active-routes.md) cleared all seven remaining #314 differences. Ordinary staff can read the default routes file. Only Owners and Administrators can export both files. Non-Latin title slugs, other components and large transfers remain open.
 
@@ -680,6 +684,10 @@ The [generated gap index](manifest/README.md#read-the-map) also lists groups wit
 Use `ghost/test/e2e-api/admin/presence.test.js` and `ghost/test/integration/services/editor-presence/redis-presence-store.test.ts`. Compare two staff members with overlapping tabs, an integration and a signed-out reader against both stores. Check one initial lease holder, takeover, expiry, leave with another tab still active, disabled polling and rejection of unauthorized reads. Leases remain advisory. Stale saves must still return `UPDATE_COLLISION`. Ghost and Worker comparisons are unrun. Keep staff isolation and simultaneous editing open.
 
 ### G15
+
+**G15c · Earlier draft preview · [#360](https://github.com/lukonik/ghostflare/issues/360) · 2 January 2027.** Both sites stored two revisions. Ghost exposed an [earlier draft preview](remediation/G15c-draft-history.md) and kept the newer draft current. The Worker omitted the history relation and control. Keep restoration, retention and concurrent saves open.
+
+**G15b · Staff Comments notices · [#358](https://github.com/lukonik/ghostflare/issues/358) · 2 January 2027.** Ghost discarded, saved and restored a [staff preference](remediation/G15b-staff-comments.md). Both Worker sessions read the enabled setting, but the profile had no Email Notifications tab. Keep direct edits, other preferences and delivery separate.
 
 **G15a · View site inside Admin · [#323](https://github.com/lukonik/ghostflare/issues/323) · 30 December 2026.** The primary link now [opens the local homepage in Admin](remediation/G15a-site-preview.md) at both widths. Back returns to Posts and Forward restores the frame. The external action stays separate. Keep other roles, onboarding and shell layout open.
 
@@ -1103,6 +1111,8 @@ The Worker shows one Access field in general Settings. Its Admin queue offers st
 **Newsletter reports · #38 · open differences.** The [three desktop pairs](../packages/parity/README.md#compare-newsletter-performance) cover the post and the publication’s open and click tabs. The Worker shows the same counts, rates and leading links. Ghost also shows a Total subscribers tab with growth, post Growth and sharing controls. The Worker links to the editor and omits link editing. Navigation, type, spacing and local timestamps differ. Font CSS was stubbed for Ghost. Mobile, keyboard-only operation, hover and focus states, assistive technology, multiple newsletters and varied rates remain visually unchecked.
 
 ### G16
+
+**G16d · Clear a tier trial · [#361](https://github.com/lukonik/ghostflare/issues/361) · 2 January 2027.** An [explicit null trial edit](remediation/G16d-clear-trial.md) now saves numeric zero on both sites. Omitting the field retains seven days. The two denied callers cannot change the tier. Other coercions, billing and grants remain separate.
 
 **G16a · Dismissal and Retry after a failed signup · [#322](https://github.com/lukonik/ghostflare/issues/322) · 29 December 2026.** The Worker now [offers Retry and a dismissible notification](remediation/G16a-signup-retry.md) for a signup 500 without a supplied message. Both widths recover after one manual submission. Notification height, surrounding layout, Owner mail and attribution remain separate.
 

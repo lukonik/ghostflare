@@ -684,7 +684,7 @@
           35, 36, 37, 38, 40, 42, 43, 47, 57, 61, 70, 71, 72, 74, 75, 76, 77, 78, 79, 80, 81, 103,
           105, 107, 110, 111, 112, 113, 121, 122, 123, 124, 125, 126, 127, 128, 178, 179, 180, 181,
           182, 183, 184, 185, 186, 187, 188, 189, 190, 206, 207, 248, 266, 273, 285, 289, 294, 298,
-          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347
+          297, 301, 303, 300, 305, 306, 308, 313, 307, 324, 327, 323, 319, 326, 339, 347, 358, 360
         ],
         "operations": [
           {
@@ -2736,6 +2736,38 @@
             "target": "packages/parity/test/navigation-page-suggestion.test.ts · Verify the group order, draft exclusion, relative selection, independent manual save and anonymous visits.",
             "gaps": ["G05"],
             "issues": [347]
+          },
+          {
+            "path": "clients/admin/src/settings/general/users/email-notifications-tab.tsx",
+            "operation": "Open the Comments preference for another Administrator and compare switching it off and back on",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-comment-preference.test.ts · Check the tab and switch separately from the returned setting and compare reloads.",
+            "gaps": ["G15"],
+            "issues": [358]
+          },
+          {
+            "path": "clients/admin/src/settings/general/staff-profile.acceptance.test.tsx",
+            "operation": "Distinguish discarding a changed staff Comments preference from saving it for one account",
+            "classification": "adapt",
+            "target": "packages/parity/test/staff-comment-preference.test.ts · Record scoped user writes and compare the saved account, other preferences and unchanged Owner from separate sessions.",
+            "gaps": ["G15"],
+            "issues": [358]
+          },
+          {
+            "path": "clients/admin/src/editor/settings/post-history-modal.tsx",
+            "operation": "Open the newest draft entry and select the prior title and body without invoking Restore",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-history-preview.test.ts · Compare the visible row, selection and preview, preserving the missing Worker control.",
+            "gaps": ["G15"],
+            "issues": [360]
+          },
+          {
+            "path": "clients/admin/src/editor/editor-settings-post-history.acceptance.test.tsx",
+            "operation": "Dismiss a prior draft preview without a post mutation and reopen the unchanged latest save",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-history-preview.test.ts · Observe post requests, reload the editor and compare the current title, body and revision.",
+            "gaps": ["G15"],
+            "issues": [360]
           }
         ],
         "status": "in-progress",
@@ -2832,7 +2864,9 @@
           "#319 · G04e · migration/remediation/G04e-draft-feature-save.md · packages/parity/test/editor-feature-image.test.ts · #306 strict and normal checks agree on six desktop drafts per site. Both mutations failed as intended. apps/worker/test/editor-feature-image.test.ts covers abort, ordering, invalid responses and retry.",
           "#326 · G17a · migration/remediation/G17a-private-network.md · Ghost shows a disabled unchecked switch and prioritizes the private warning. Worker Access saves and reopens but the Network section is absent. Seventeen strict differences remain across the API and UI.",
           "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Ghost offered only the published page. The Worker found the control post but offered no page. Manual relative entry, persistence and anonymous visits agreed.",
-          "#347 · G05h · migration/remediation/G05h-navigation-pages.md · The missing page suggestion in #339 now appears. ArrowDown and Enter, manual entry, guest navigation and both source failures matched."
+          "#347 · G05h · migration/remediation/G05h-navigation-pages.md · The missing page suggestion in #339 now appears. ArrowDown and Enter, manual entry, guest navigation and both source failures matched.",
+          "#358 · G15b · migration/remediation/G15b-staff-comments.md · Ghost retained the enabled preference on discard and persisted both changes on save. The Worker returned the setting but lacked the tab. No Worker write was attempted.",
+          "#360 · G15c · migration/remediation/G15c-draft-history.md · Both sites stored two drafts in order. Ghost previewed the older one without a write. The Worker omitted history from the read and settings. Both reloaded the latest save."
         ],
         "review": [
           "#9 Independent review found no remaining sign-in blocker. Admin visuals, onboarding and recovery still need comparison.",
@@ -2929,7 +2963,9 @@
           "#319 · G04e · migration/remediation/G04e-draft-feature-save.md · Independent code and visual reviews confirmed the saved-alt correction and all twelve paired desktop states. Provider icon, typography and small offsets still differ. Other roles, published edits, removal and mobile remain open.",
           "#326 · G17a · migration/remediation/G17a-private-network.md · Independent code and visual reviews checked warning precedence, write keys and six private crops. The masked Worker Access images cannot establish Network absence. The page probes do that separately.",
           "#339 · G05h · migration/remediation/G05h-page-suggestion.md · Independent review checked the warmed post search, empty result, keyboard path and saved destination. Visual review confirmed the missing page list with the same query and focus.",
-          "#347 · G05h · migration/remediation/G05h-navigation-pages.md · Independent review found an index race and stale suggestions across modal openings. The correction waits for both sources and clears their cache on close. Visual review confirmed the matching page and the remaining inline versus overlay layout difference."
+          "#347 · G05h · migration/remediation/G05h-navigation-pages.md · Independent review found an index race and stale suggestions across modal openings. The correction waits for both sources and clears their cache on close. Visual review confirmed the matching page and the remaining inline versus overlay layout difference.",
+          "#358 · G15b · migration/remediation/G15b-staff-comments.md · Independent review checked both staff identities, the discard path, user-specific writes, reloads and restoration. The missing tab prevents testing those writes on the Worker.",
+          "#360 · G15c · migration/remediation/G15c-draft-history.md · Independent review checked both stored versions independently of the API, the two different presentation orders, guest denials and the absence of a post write while previewing."
         ]
       }
     },
@@ -9399,7 +9435,8 @@
           228, 229, 230, 233, 241, 244, 245, 246, 251, 250, 257, 258, 259, 261, 263, 264, 266, 267,
           269, 270, 272, 275, 276, 278, 282, 283, 286, 290, 291, 292, 298, 299, 303, 304, 295, 312,
           310, 314, 311, 315, 317, 318, 320, 321, 325, 324, 328, 329, 326, 331, 332, 330, 333, 335,
-          336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356
+          336, 342, 334, 337, 341, 338, 340, 344, 345, 346, 348, 350, 351, 349, 353, 354, 355, 356,
+          352, 359, 360, 361
         ],
         "operations": [
           {
@@ -17566,6 +17603,94 @@
             "target": "packages/parity/test/theme-query-page.test.ts · Check four refusals and the valid inactive upload, names, active identity, exact links, paid bodies and outer metadata.",
             "gaps": ["G05"],
             "issues": [356]
+          },
+          {
+            "path": "ghost/core/server/services/email-service/sending-service.js",
+            "operation": "Distinguish a filtered proof recipient from a skipped provider call for three single-mailbox inputs",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-mailbox.test.ts · Compare status and error metadata, proof counts and draft, subscriber and edition reads after every submission.",
+            "gaps": ["G08"],
+            "issues": [352]
+          },
+          {
+            "path": "ghost/core/server/lib/mailgun/mailgun-client.js",
+            "operation": "Count a proof submission without a recipient separately from accepted deliveries and raw requests",
+            "classification": "adapt",
+            "target": "packages/parity/staff-mail.ts · Count an empty variables map with no recipient fields before enforcing the existing single-recipient guard.",
+            "gaps": ["G08"],
+            "issues": [352]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/email-previews.test.js",
+            "operation": "Keep a valid unregistered test recipient as a fresh control for consecutive dots, a display name and a group",
+            "classification": "adapt",
+            "target": "packages/parity/test/newsletter-mailbox.test.ts · Check the authenticated draft path with a sealed local provider and one unrelated subscriber.",
+            "gaps": ["G08"],
+            "issues": [352]
+          },
+          {
+            "path": "ghost/core/server/api/endpoints/db.js",
+            "operation": "Request one local backup name as Owner, Editor and guest before and after a draft change",
+            "classification": "adapt",
+            "target": "packages/parity/test/backup-refusal.test.ts · Check status, private caching, attachment behavior, response shape and absence of draft or file details in refusals.",
+            "gaps": ["G11"],
+            "issues": [359]
+          },
+          {
+            "path": "ghost/core/server/data/db/backup.js",
+            "operation": "Read the original draft snapshot after each refused replacement while the live draft has a different title",
+            "classification": "adapt",
+            "target": "packages/parity/test/backup-refusal.test.ts · Compare snapshot membership and identical bytes privately and reread the live draft independently.",
+            "gaps": ["G11"],
+            "issues": [359]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/backup.test.js",
+            "operation": "Separate an absent authenticated backup operation from a role refusal on a disposable database",
+            "classification": "adapt",
+            "target": "packages/parity/test/backup-refusal.test.ts · Repeat a constant basename on local fixtures only and check the exact empty authenticated responses independently of guest denial.",
+            "gaps": ["G11"],
+            "issues": [359]
+          },
+          {
+            "path": "ghost/core/server/lib/post-revisions.ts",
+            "operation": "Check two independently stored draft snapshots and their ordering before and after viewing the older one",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-history-preview.test.ts · Age only the initial fixture timestamp and compare both stored drafts independently of the Admin projection.",
+            "gaps": ["G15"],
+            "issues": [360]
+          },
+          {
+            "path": "ghost/core/server/models/post.js",
+            "operation": "Request the saved revision relation with authors while keeping the current draft and timestamp intact",
+            "classification": "adapt",
+            "target": "packages/parity/test/draft-history-preview.test.ts · Compare the Owner projection before and after the preview, then deny the guest both the Admin read and public path.",
+            "gaps": ["G15"],
+            "issues": [360]
+          },
+          {
+            "path": "ghost/core/server/services/tiers/tiers-api.js",
+            "operation": "Preserve an omitted trial during a name-only tier edit and distinguish an explicitly present null",
+            "classification": "port",
+            "target": "apps/worker/src/auth/tiers.ts · Use separate edit and creation schemas after the existing authorization checks.",
+            "gaps": ["G16"],
+            "issues": [361]
+          },
+          {
+            "path": "ghost/core/server/services/tiers/tier.js",
+            "operation": "Normalize a present null trial to numeric zero on an authorized Admin edit",
+            "classification": "adapt",
+            "target": "apps/worker/test/tier-trial-edit.test.ts · Check null, omission, numeric values, malformed input and unchanged creation validation.",
+            "gaps": ["G16"],
+            "issues": [361]
+          },
+          {
+            "path": "ghost/test/e2e-api/admin/tiers.test.js",
+            "operation": "Clear seven trial days with null and compare independent reads, denial and a numeric zero edit",
+            "classification": "adapt",
+            "target": "packages/parity/test/tier-trial-edit.test.ts · Compare invalidation, field types, benefits, pricing and identity with separate Owner, Author and guest requests.",
+            "gaps": ["G16"],
+            "issues": [361]
           }
         ],
         "status": "in-progress",
@@ -17803,7 +17928,11 @@
           "#353 · G03c · migration/remediation/G03c-toggle-draft.md · Ghost saved all three edits. The Worker refused the first with ValidationError and retained the original revision. A supported change at that revision succeeded.",
           "#354 · G03h · migration/remediation/G03h-unknown-card-retry.md · Ghost returned 200 twice and advanced the revision only once. Both Worker attempts returned 422 and kept the original revision. A supported manual edit succeeded on both.",
           "#355 · G10c · migration/remediation/G10c-newsletter-link-length.md · Ghost with SQLite sent three direct links and kept one unused row. Local D1 tracked both neighbors once each for one reader. Both tracked every placement at the limit.",
-          "#356 · G05i · migration/remediation/G05i-second-page.md · The single #338 upload refusal cleared. North page one retained four rows across two pages while the South pair advanced from 9 and 7 to 5 and 3. Only the entitled reader saw the corresponding paid text."
+          "#356 · G05i · migration/remediation/G05i-second-page.md · The single #338 upload refusal cleared. North page one retained four rows across two pages while the South pair advanced from 9 and 7 to 5 and 3. Only the entitled reader saw the corresponding paid text.",
+          "#352 · G08h · migration/remediation/G08h-proof-recipients.md · Ghost sent one ordinary proof and three empty envelopes to the local receiver. The Worker sent the control and the consecutive-dot input only. Neither site recorded a list edition.",
+          "#359 · G11c · migration/remediation/G11c-backup-refusal.md · Ghost retained identical backup bytes and the newer live draft after both refusals. The Worker returned empty 404s to Owner and Editor. Both denied guests with 403.",
+          "#360 · G15c · migration/remediation/G15c-draft-history.md · Both sites stored two drafts in order. Ghost previewed the older one without a write. The Worker omitted history from the read and settings. Both reloaded the latest save.",
+          "#361 · G16d · migration/remediation/G16d-clear-trial.md · The Worker originally refused the null edit. Both sites now return and save zero. Omission and both refused requests preserve seven days and the other tier fields."
         ],
         "review": [
           "#7 · Independent review checked the harness against pinned Ghost tests and the deliberate permalink failure. Worker behavior remains unverified.",
@@ -18038,7 +18167,11 @@
           "#353 · G03c · migration/remediation/G03c-toggle-draft.md · Independent review checked the exact refusal, unchanged neighbors and recovery. Movement and removal are unreachable on the Worker. Keep UI and email behavior separate.",
           "#354 · G03h · migration/remediation/G03h-unknown-card-retry.md · Independent review checked the simulated lost response, original timestamp and seven strict differences. Keep unknown-node policy and automatic retry separate.",
           "#355 · G10c · migration/remediation/G10c-newsletter-link-length.md · Independent review checked strict and target-specific assertions, closed local delivery and redirect restrictions. Leave the difference, other engines and placement caps open.",
-          "#356 · G05i · migration/remediation/G05i-second-page.md · Independent review checked literal parsing, query bounds, viewer context and outer totals. Preserve upload limits and X01. Dynamic pages, other values and unfiltered pagination changes remain separate."
+          "#356 · G05i · migration/remediation/G05i-second-page.md · Independent review checked literal parsing, query bounds, viewer context and outer totals. Preserve upload limits and X01. Dynamic pages, other values and unfiltered pagination changes remain separate.",
+          "#352 · G08h · migration/remediation/G08h-proof-recipients.md · Independent review checked the distinction between an empty envelope and no request, the unchanged receiver guard and isolation. The reviewer also verified the change to stop immediately on a failed ordinary proof. Subsequent comparisons can collect several differences.",
+          "#359 · G11c · migration/remediation/G11c-backup-refusal.md · Independent review checked the separate Owner, Editor and guest results, response metadata, private byte comparison and live draft rereads. No Worker snapshot was available to inspect.",
+          "#360 · G15c · migration/remediation/G15c-draft-history.md · Independent review checked both stored versions independently of the API, the two different presentation orders, guest denials and the absence of a post write while previewing.",
+          "#361 · G16d · migration/remediation/G16d-clear-trial.md · Independent review checked the pre-fix response and saved value, permission checks before parsing, edit-only conversion and unchanged numeric and storage rules. The final test stops at the status mismatch on the old Worker. A separate pre-fix probe established the seven-day reread."
         ]
       }
     },

@@ -157,6 +157,8 @@ Apply [0016_tiers.sql](../packages/database/migrations/0016_tiers.sql) after 001
 2. Open **Post settings → Post access**. Choose **Paid-members only** for any paid tier or **Specific tier(s)** and select the new tier. Save the draft or choose **Update** on a published post. A public preview divider in the body makes the preceding content visible to everyone. Without a divider, a locked article shows no body. Keep titles, explicit excerpts and sharing fields suitable for public display.
 3. In **Members**, open a free reader and choose **Add complimentary subscription**. Select the tier and confirm. Reload the same article as that reader. **Remove complimentary subscription** locks the article on the next request. These changes preserve newsletter choices.
 
+To [clear the trial length](../migration/remediation/G16d-clear-trial.md) on a tier, send `{"tiers":[{"trial_days":null}]}` to `PUT /ghost/api/admin/tiers/{id}/`. A fresh read returns `trial_days: 0`. Omit the field to keep the previous length. This changes the tier settings. Existing customer subscriptions were outside the comparison.
+
 The Admin API accepts one active paid tier in `PUT /ghost/api/admin/members/{id}/` using `{"members":[{"tiers":[{"id":"TIER_ID"}]}]}`. An empty `tiers` array removes the staff grant. The grant has no expiry and creates no charge. Provider subscriptions have their own lifecycle. A keyed Content API request always gets the public view. Keep UUID preview URLs private. See [G06](../migration/gaps.md#g06) and [G16](../migration/gaps.md#g16) for the tested boundaries.
 
 ## Check billing events

@@ -11782,6 +11782,114 @@ const assignments = [
       ],
     ],
   },
+  {
+    issue: 352,
+    finding: "G08h",
+    group: "ghost",
+    tests: ["newsletter-mailbox.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/email-service/sending-service.js",
+        "Distinguish a filtered proof recipient from a skipped provider call for three single-mailbox inputs",
+      ],
+      [
+        "ghost/core/server/lib/mailgun/mailgun-client.js",
+        "Count a proof submission without a recipient separately from accepted deliveries and raw requests",
+      ],
+      [
+        "ghost/test/e2e-api/admin/email-previews.test.js",
+        "Keep a valid unregistered test recipient as a fresh control for consecutive dots, a display name and a group",
+      ],
+    ],
+  },
+  {
+    issue: 358,
+    finding: "G15b",
+    group: "clients/admin",
+    tests: ["staff-comment-preference.test.ts"],
+    operations: [
+      [
+        "clients/admin/src/settings/general/users/email-notifications-tab.tsx",
+        "Open the Comments preference for another Administrator and compare switching it off and back on",
+      ],
+      [
+        "clients/admin/src/settings/general/staff-profile.acceptance.test.tsx",
+        "Distinguish discarding a changed staff Comments preference from saving it for one account",
+      ],
+    ],
+  },
+  {
+    issue: 359,
+    finding: "G11c",
+    group: "ghost",
+    tests: ["backup-refusal.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/api/endpoints/db.js",
+        "Request one local backup name as Owner, Editor and guest before and after a draft change",
+      ],
+      [
+        "ghost/core/server/data/db/backup.js",
+        "Read the original draft snapshot after each refused replacement while the live draft has a different title",
+      ],
+      [
+        "ghost/test/e2e-api/admin/backup.test.js",
+        "Separate an absent authenticated backup operation from a role refusal on a disposable database",
+      ],
+    ],
+  },
+  {
+    issue: 360,
+    finding: "G15c",
+    group: "ghost",
+    tests: ["draft-history-preview.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/lib/post-revisions.ts",
+        "Check two independently stored draft snapshots and their ordering before and after viewing the older one",
+      ],
+      [
+        "ghost/core/server/models/post.js",
+        "Request the saved revision relation with authors while keeping the current draft and timestamp intact",
+      ],
+    ],
+  },
+  {
+    issue: 360,
+    finding: "G15c",
+    group: "clients/admin",
+    tests: [],
+    operations: [
+      [
+        "clients/admin/src/editor/settings/post-history-modal.tsx",
+        "Open the newest draft entry and select the prior title and body without invoking Restore",
+      ],
+      [
+        "clients/admin/src/editor/editor-settings-post-history.acceptance.test.tsx",
+        "Dismiss a prior draft preview without a post mutation and reopen the unchanged latest save",
+      ],
+    ],
+  },
+  {
+    issue: 361,
+    finding: "G16d",
+    group: "ghost",
+    tests: ["tier-trial-edit.test.ts"],
+    operations: [
+      [
+        "ghost/core/server/services/tiers/tiers-api.js",
+        "Preserve an omitted trial during a name-only tier edit and distinguish an explicitly present null",
+      ],
+      [
+        "ghost/core/server/services/tiers/tier.js",
+        "Normalize a present null trial to numeric zero on an authorized Admin edit",
+      ],
+      [
+        "ghost/test/e2e-api/admin/tiers.test.js",
+        "Clear seven trial days with null and compare independent reads, denial and a numeric zero edit",
+      ],
+    ],
+  },
 ];
 
 // A later finding can have separate tickets for different reader flows.

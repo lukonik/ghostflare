@@ -93,6 +93,8 @@ Repeat the [invitations](#compare-editorial-roles), [address changes](#verify-a-
 
 ## Compare editorial roles
 
+Use the [staff Comments preference comparison](../../migration/remediation/G15b-staff-comments.md#reproduce) to check an Administrator’s profile from two staff sessions. It compares discarding and saving the setting where available, without creating a comment or sending a notification.
+
 Use the owner-session prerequisites and leave both target variables unset. The tests create disposable publications on loopback, accept staff invitations through the isolated mailbox and discard all credentials. Neither test accepts a supplied publication.
 
 ```powershell
@@ -2187,6 +2189,8 @@ try {
 
 ## Compare paid tiers and access
 
+The [trial edit comparison](../../migration/remediation/G16d-clear-trial.md#reproduce) uses a separate disposable tier and ports 28461–28462. It checks the difference between omitting `trial_days` and sending null, then checks a numeric zero, both refusal paths and fresh Owner reads. No payment provider is connected.
+
 Run from the workspace root with Chrome, Docker and frozen dependencies. Leave loopback ports 2372–2373, 2396–2397 and 2490–2491 free. Use disposable publications and the loopback mailbox. No external payment account or keys are needed.
 
 ```powershell
@@ -2468,6 +2472,8 @@ Expect five local submissions with distinct identities and no newsletter edition
 
 ## Send a draft test from the editor
 
+To check recipient handling at the Admin API boundary, use the [test mailbox comparison](../../migration/remediation/G08h-proof-recipients.md#reproduce). It counts requests before the isolated receiver checks recipients, so a refused empty envelope can be distinguished from a request that never left the application.
+
 Use the [local delivery setup](#compare-newsletter-delivery) with Docker, Chrome and ports 37530 and 37531 free. Start with `PARITY_TARGET`, `PARITY_WORKER` and `PARITY_SCHEDULE_SQLITE` unset. The [browser comparison](test/newsletter-editor-test.test.ts) uses a fresh publication per run with two newsletters, one free subscriber and a loopback receiver. The controlled clock fixture supplies an independent edition count.
 
 ```powershell
@@ -2737,6 +2743,8 @@ done
 Expect three failures in changed mode. The checks substitute `-32` for the 33rd saved slug in both collections and the previous suffix for the integration’s published slug. The ordinary run must pass all three. See the [expected sequence, stale write and limits](../../migration/remediation/G12d-draft-slugs.md).
 
 ## Compare draft title edits
+
+For a draft with two saved versions, use the [history preview comparison](../../migration/remediation/G15c-draft-history.md#reproduce). It checks the stored snapshots separately from the Admin read and never restores the older version. The [backup refusal comparison](../../migration/remediation/G11c-backup-refusal.md#reproduce) uses a disposable publication to check an older snapshot after the live title changes. Keep all snapshots private.
 
 Run from the root with Docker, Chrome, a frozen install and ports 31061, 31063 and 31064 free. The two fixtures create disposable publications. Use ports 2530 and 2531 for the separate [credential checks](test/admin-tokens.test.ts).
 

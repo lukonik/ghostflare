@@ -58,11 +58,23 @@ function replyJson(response: ServerResponse, status: number, data: unknown) {
 async function mailgunEnvelope(
   request: IncomingMessage,
   newsletterAnalytics: boolean,
+  onEmpty: () => void,
 ): Promise<Omit<BulkAttempt, "outcome">> {
   const form = await new Response(await requestBody(request, 1_000_000), {
     headers: { "content-type": request.headers["content-type"] ?? "" },
   }).formData();
   const [to, ...otherRecipients] = form.getAll("to");
+  // Count the pinned empty multipart submission before the existing single-recipient
+  // guard rejects it. Retain no fields from a refused envelope.
+  if (
+    to === undefined &&
+    form.getAll("recipient-variables").length === 1 &&
+    form.get("recipient-variables") === "{}" &&
+    !form.has("cc") &&
+    !form.has("bcc")
+  ) {
+    onEmpty();
+  }
   if (!syntheticAddress(to) || otherRecipients.length)
     throw new Error("Expected one test recipient");
   const variables = JSON.parse(String(form.get("recipient-variables")));
@@ -101,6 +113,7 @@ async function mailgunEnvelope(
 }
 
 function bulkMailbox(newsletterAnalytics: boolean) {
+  let emptyEnvelopes = 0;
   const attempts: BulkAttempt[] = [];
   const acceptances: { to: string; subject: string; receipt: boolean }[] = [];
   let events: MailgunEvent[] = [];
@@ -182,7 +195,7 @@ function bulkMailbox(newsletterAnalytics: boolean) {
         return;
       }
       if (request.url === "/bulk-mail/attempts/" && request.method === "GET") {
-        replyJson(response, 200, { attempts, acceptances, waiting: [...waiting] });
+        replyJson(response, 200, { attempts, acceptances, waiting: [...waiting], emptyEnvelopes });
         return;
       }
       if (request.method !== "POST") {
@@ -191,7 +204,7 @@ function bulkMailbox(newsletterAnalytics: boolean) {
       }
       let envelope: Omit<BulkAttempt, "outcome">;
       if (request.url?.endsWith("/messages")) {
-        envelope = await mailgunEnvelope(request, newsletterAnalytics);
+        envelope = await mailgunEnvelope(request, newsletterAnalytics, () => emptyEnvelopes++);
       } else {
         const data = JSON.parse((await requestBody(request, 1_000_000)).toString());
         const { to, subject, html, plaintext, unsubscribeUrl, headers } = data;
